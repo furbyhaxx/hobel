@@ -1,0 +1,1 @@
+- Fix debug builds panicking with `paint keep (scroll): ... would have copied what differs: drawn rects` when scrolling a long list at a fractional scale such as 1.1: the scroll self-check now compares sizes and hit rects within a few ulps of the coordinate that produced them, since a row's drawn height far down a list moves by one ulp of its far edge as it scrolls.

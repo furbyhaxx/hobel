@@ -690,7 +690,7 @@ pub(super) fn check_shifted(rt: &mut RuntimeCore, r: usize, o: usize, plan: Shif
         });
         if !same { differ.push("instances"); }
         let near_rect = |a: [f32; 4], b: [f32; 4]| {
-            if pow2 { a == b } else { (0..4).all(|e| (a[e] - b[e]).abs() <= 1e-4) }
+            if pow2 { a == b } else { (0..4).all(|e| near(a[e], b[e], a[e].abs())) }
         };
         let (ah, bh) = (&rt.hit.hits[range(now.hits)], &k.hits[range(was.hits)]);
         if ah.len() != bh.len() || ah.iter().zip(bh).any(|(&(id1, r1), &(id2, r2))| id1 != id2 || !near_rect(r1, shift_hit(r2, &plan))) {
@@ -730,12 +730,15 @@ pub(super) fn check_shifted(rt: &mut RuntimeCore, r: usize, o: usize, plan: Shif
             None
         };
         let b = shift_drawn(k.drawn[old_idx], &h, &plan, s, pow2, unsnapped);
+        // A size is the difference of two snapped device-pixel edges divided by the scale, so at
+        // a fractional scale it moves by an ulp of the far edge as the subtree scrolls.
+        let size_near = |e: usize| near(a[e + 2], b[e + 2], a[e].abs() + a[e + 2].abs());
         if snap_off {
-            if on_grid { a != b } else { (0..4).any(|e| (a[e] - b[e]).abs() > 1e-4) }
+            if on_grid { a != b } else { !(near(a[0], b[0], a[0].abs()) && near(a[1], b[1], a[1].abs()) && size_near(0) && size_near(1)) }
         } else if pow2 {
             a != b
         } else {
-            a[0] != b[0] || a[1] != b[1] || (a[2] - b[2]).abs() > 1e-4 || (a[3] - b[3]).abs() > 1e-4
+            a[0] != b[0] || a[1] != b[1] || !size_near(0) || !size_near(1)
         }
     });
     if drawn_differ || rt.paint.drawn_scale[r..r + len] != k.drawn_scale[o..o + len] || rt.paint.seen[r..r + len] != k.seen[o..o + len] {
@@ -746,7 +749,7 @@ pub(super) fn check_shifted(rt: &mut RuntimeCore, r: usize, o: usize, plan: Shif
             let a = rt.scroll.sticky_frame[r + d];
             let sf = k.sticky_frame[o + d];
             let b = [sf[0], sf[1], sf[2] + plan.ddy, sf[3] + plan.ddy, sf[4], sf[5], sf[6] + plan.ddx, sf[7] + plan.ddx];
-            if pow2 { a != b } else { (0..8).any(|e| a[e] != b[e] && (a[e] - b[e]).abs() > 1e-4) }
+            if pow2 { a != b } else { (0..8).any(|e| a[e] != b[e] && !near(a[e], b[e], a[e].abs())) }
         });
         if sticky_differ { differ.push("sticky frames"); }
     }
@@ -757,6 +760,13 @@ pub(super) fn check_shifted(rt: &mut RuntimeCore, r: usize, o: usize, plan: Shif
         let path = rt.tree.nodes[r].path.as_str();
         rt.paint.keep.record_mismatch(true, path, &differ);
     }
+}
+
+/// Whether two values one fractional-scale paint apart are the same: within 1e-4 pt, or within
+/// a few ulps of `magnitude`, the coordinate whose rounding produced them.
+#[inline(always)]
+fn near(a: f32, b: f32, magnitude: f32) -> bool {
+    (a - b).abs() <= 1e-4_f32.max(magnitude * 4.0 * f32::EPSILON)
 }
 
 #[cfg(test)]

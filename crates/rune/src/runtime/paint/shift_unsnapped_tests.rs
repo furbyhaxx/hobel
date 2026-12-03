@@ -251,3 +251,32 @@ fn onscreen_pixel_snap_false_and_snapped_companions_match_fresh() {
         assert_drawn_and_instances_match(&copy, &fresh, &format!("onscreen companions scale={scale}"));
     }
 }
+
+#[test]
+fn far_rows_at_a_fractional_scale_scroll_without_a_strict_mismatch() {
+    // A row's drawn height is the difference of two snapped device-pixel edges over the scale; at
+    // 1.1 and y ≈ 1500 pt that difference moves by an ulp of the far edge as the list scrolls.
+    let view = |_: &(), _: &mut Cx<()>| {
+        col()
+            .key("list")
+            .size(390.0, 640.0)
+            .scroll(ScrollSpec { stick_bottom: false })
+            .child(col().children((0..60).map(|_| el().w(390.0).h(60.0).fill(Color::WHITE))))
+    };
+    for scale in [1.1f32, 1.2, 1.75] {
+        let mut strict = Runtime::new((), view, (390.0, 640.0), Env::new(true, scale));
+        #[cfg(debug_assertions)]
+        strict.set_paint_keep_strict(true);
+        strict.frame(0.0);
+        let mut y = 0.0f32;
+        for (step, dy) in [0.71f32, 37.3, 120.0, -12.9, 0.29].into_iter().cycle().take(40).enumerate() {
+            y += dy;
+            strict.update_if(|_, tx| {
+                tx.scroll_to_instant("list", 0.0, y);
+                false
+            });
+            strict.frame(1.0 / 60.0);
+            assert_eq!(strict.paint_keep_mismatches(), 0, "scale={scale} step={step}");
+        }
+    }
+}
