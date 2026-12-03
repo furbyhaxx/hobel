@@ -114,6 +114,8 @@ jobs:
           sudo dpkg -i ~/.debs/*.deb
       - name: Test the page
         working-directory: .
+        env:
+          RUNE_PAINT_KEEP_STRICT: "1"
         run: |
           cargo test -p rune-www
           cargo test -p kit-gallery explorer

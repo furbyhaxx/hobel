@@ -55,6 +55,8 @@ jobs:
       # One job per core: serial builds ran past the timeout with no cache, so no cache was ever saved.
       CARGO_BUILD_JOBS: 3
       CARGO_INCREMENTAL: 0
+      # Tests panic on a paint-reuse self-check mismatch; running apps only log it.
+      RUNE_PAINT_KEEP_STRICT: 1
       CARGO_PROFILE_TEST_DEBUG: 0
       CARGO_PROFILE_TEST_STRIP: debuginfo
     steps:

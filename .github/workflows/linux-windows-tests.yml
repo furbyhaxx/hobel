@@ -20,6 +20,8 @@ concurrency:
 
 env:
   CARGO_INCREMENTAL: "0"
+  # Tests panic on a paint-reuse self-check mismatch; running apps only log it.
+  RUNE_PAINT_KEEP_STRICT: "1"
   CARGO_PROFILE_TEST_DEBUG: "0"
   CARGO_PROFILE_TEST_STRIP: debuginfo
 
