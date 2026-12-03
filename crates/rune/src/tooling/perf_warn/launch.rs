@@ -110,13 +110,39 @@ pub(crate) fn report(setup: f64, init: f64, view: f64, total: f64) -> Option<Str
 /// How long this process has run, from the system's record of its start: with [marks](crate::marks),
 /// what places a launch's steps from the process's start, the time before `main` included. In a
 /// browser, how long the page has existed, from the start of its navigation: the time spent
-/// fetching and compiling the module included.
+/// fetching and compiling the module included. Under `cargo run` on macOS and Linux, from when
+/// the app's code first ran: cargo execs the app in its own process, whose start is cargo's.
 pub fn process_age() -> Option<std::time::Duration> {
     #[cfg(target_arch = "wasm32")]
     return crate::time::page_age();
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    if std::env::var_os("CARGO").is_some() && let Some(start) = image_start() {
+        return Some(start.elapsed());
+    }
     #[cfg(not(target_arch = "wasm32"))]
     system_process_age()
 }
+
+/// When the app's code first ran, before `main`, set from the loader's initializer list. Read
+/// through the hook so the linker keeps the entry.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn image_start() -> Option<std::time::Instant> {
+    std::hint::black_box(&MARK_IMAGE_START);
+    IMAGE_START.get().copied()
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+static IMAGE_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[allow(unsafe_code)]
+#[used]
+#[cfg_attr(target_os = "linux", unsafe(link_section = ".init_array"))]
+#[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,__mod_init_func"))]
+static MARK_IMAGE_START: extern "C" fn() = {
+    extern "C" fn mark() { IMAGE_START.get_or_init(crate::time::now); }
+    mark
+};
 
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(unsafe_code)]
