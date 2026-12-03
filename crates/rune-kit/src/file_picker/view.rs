@@ -489,10 +489,10 @@ impl<'a, S: 'static> FilePicker<'a, S> {
             ),
             ListingState::Error { message, .. } => {
                 let callout = col()
-                    .key("fp-error").w_full().max_w(420.0).px(12.0).py(12.0).gap(10.0)
-                    .fill(k.c.danger.bg).border(1.0, k.c.danger.border).radius(k.radius.md)
+                    .key("fp-error").w_full().max_w(440.0).px(12.0).py(12.0).gap(10.0)
+                    .fill(k.c.danger.bg).border(1.0, k.c.danger.border).radius(k.radius.md).clip_soft(0.0)
                     .child(
-                        row().gap(8.0)
+                        row().w_full().min_w(0.0).gap(8.0)
                             .child(icon(&ICON_ALERT, 16.0).color(k.c.danger.icon).a11y_hidden())
                             .child(
                                 text(message).font(k.ty.ui_compact).color(k.c.danger.fg)
@@ -597,6 +597,7 @@ fn build_entry_row<S: 'static>(k: &Kit, index: usize, item: &RowView, on_event: 
     let text_color = if item.muted { k.c.text_faint } else { k.c.text_base };
 
     let mut r = row()
+        .key(format!("fp-row-{}", item.path))
         .role("option").focus_selected(item.selected).w_full().h(ROW_HEIGHT).px(10.0).gap(8.0).center_y().hit()
         .child(icon(entry_icon(item), 16.0).color(icon_color).a11y_hidden())
         .child(
@@ -611,6 +612,18 @@ fn build_entry_row<S: 'static>(k: &Kit, index: usize, item: &RowView, on_event: 
     if let Some(size) = item.size {
         r = r.child(
             text(format_bytes(size)).font(k.ty.mono).color(if item.muted { k.c.text_faint } else { k.c.text_muted }).nowrap(),
+        );
+    }
+    if item.kind == EntryKind::Dir && let Some(cb) = &on_event {
+        let cb_open = Rc::clone(cb);
+        r = r.child(
+            IconButton::new(&glyphs::CHEVRON_RIGHT)
+                .variant(IconButtonVariant::Ghost)
+                .control_size(ControlSize::Mini)
+                .label(format!("Open {}", item.name))
+                .help("Open folder")
+                .on_press_tx(move |s: &mut S, tx: &mut Tx| cb_open(s, FilePickerEvent::ActivateIndex(index), tx))
+                .build(k),
         );
     }
     r = if item.selected { r.fill(k.c.layer_03) } else { k.interactive(r) };
