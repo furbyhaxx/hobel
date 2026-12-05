@@ -77,15 +77,16 @@ pub(crate) unsafe fn android_gpu_and_surface(
         let surface = unsafe { create_android_surface(&gpu.instance, native_window) }?;
         return Ok((Arc::clone(gpu), surface));
     }
-    let instance = Gpu::instance();
-    // SAFETY: caller guarantees `native_window` is a valid `ANativeWindow*`.
-    let surface = unsafe { create_android_surface(&instance, native_window) }?;
-    let gpu = Arc::new(Gpu::try_with_surface(
-        instance,
-        &surface,
-        wgpu::Features::empty(),
-        transparent,
-    )?);
+    let (gpu, surface) = crate::gpu::pick::try_android_backends(|backend| {
+        let instance = Gpu::android_instance(backend);
+        // SAFETY: caller guarantees `native_window` is a valid `ANativeWindow*`.
+        let surface = unsafe { create_android_surface(&instance, native_window) }?;
+        let gpu = Gpu::try_with_surface(instance, &surface, wgpu::Features::empty(), transparent)?;
+        Ok::<_, String>((gpu, surface))
+    }).map_err(|(vulkan, gles)| format!("Android GPU unavailable (Vulkan: {vulkan}; GLES: {gles})"))?;
+    let info = gpu.adapter.get_info();
+    eprintln!("rune: Android GPU {:?} ({:?})", info.name, info.backend);
+    let gpu = Arc::new(gpu);
     *slot = Some(Arc::clone(&gpu));
     Ok((gpu, surface))
 }
