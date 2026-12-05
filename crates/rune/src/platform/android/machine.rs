@@ -5,8 +5,9 @@
 //! [`Effect`]s instead of performing JNI or GPU work directly.
 
 use super::editor::EditorConfig;
+use super::preferences::{Preferences, sanitize_font_scale};
 use super::touch;
-use crate::TouchPhase;
+use crate::{SystemAccent, TouchPhase};
 use crate::machine::Effects;
 
 /// Current `ANativeWindow` attachment state.
@@ -24,6 +25,22 @@ pub(crate) enum Surface {
     },
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Activity {
+    // Embedders that only forward pause/resume still follow their surface's visibility.
+    #[default]
+    Unreported,
+    Started,
+    Stopped,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Presentation {
+    Hidden,
+    Visible,
+    Focused,
+}
+
 /// Complete host lifecycle state for one `RuneView` instance.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct State {
@@ -31,6 +48,11 @@ pub(crate) struct State {
     pub(crate) resumed: bool,
     pub(crate) pending_wake: bool,
     pub(crate) dark: bool,
+    pub(crate) preferences: Preferences,
+    activity: Activity,
+    window_focused: bool,
+    // Android reserves pointer IDs 0..=31.
+    active_touches: u32,
     /// Hardware system bars and display cutout insets `[top, right, bottom, left]` in logical dp.
     /// Never includes transient software keyboard height.
     pub(crate) safe_area: [f32; 4],
@@ -51,6 +73,10 @@ impl Default for State {
             resumed: false,
             pending_wake: false,
             dark: true,
+            preferences: Preferences::default(),
+            activity: Activity::default(),
+            window_focused: false,
+            active_touches: 0,
             safe_area: [0.0; 4],
             keyboard_inset: 0.0,
             long_press_secs: None,
@@ -61,6 +87,13 @@ impl Default for State {
 }
 
 impl State {
+    pub(super) fn presentation(&self) -> Presentation {
+        if self.destroyed || self.activity == Activity::Stopped || self.surface == Surface::Detached {
+            return Presentation::Hidden;
+        }
+        if self.window_focused { Presentation::Focused } else { Presentation::Visible }
+    }
+
     #[cfg(test)]
     #[inline]
     pub(crate) fn is_attached(&self) -> bool {
@@ -71,6 +104,7 @@ impl State {
     fn can_draw(&self) -> bool {
         !self.destroyed
             && self.resumed
+            && self.activity != Activity::Stopped
             && matches!(self.surface, Surface::Attached { width_px, height_px, .. } if width_px > 0 && height_px > 0)
     }
 }
@@ -81,6 +115,9 @@ impl State {
 pub(crate) enum Event {
     Resumed,
     Paused,
+    VisibilityChanged(bool),
+    FocusChanged(bool),
+    MemoryWarning { level: u32 },
     SurfaceCreated {
         width_px: u32,
         height_px: u32,
@@ -113,6 +150,10 @@ pub(crate) enum Event {
         scale: f32,
     },
     DarkModeChanged(bool),
+    TextScaleChanged(f32),
+    ReduceMotionChanged(bool),
+    IncreasedContrastChanged(bool),
+    AccentChanged(SystemAccent),
     /// System Back button or gesture pressed.
     BackPressed,
     /// Outcome of [`Effect::DispatchBack`]: whether Rune consumed `Key::Escape`.
@@ -149,6 +190,9 @@ pub(crate) enum Effect {
     SetSafeArea([f32; 4]),
     SetKeyboardInset(f32),
     SetDark(bool),
+    SetPreferences(Preferences),
+    SetPresentation(Presentation),
+    TrimMemory { all: bool, memory_warning: bool },
     /// Update `Runtime::set_touch_long_press` (`None` restores Rune's 0.5 s default).
     SetTouchLongPress(Option<f64>),
     /// Deliver one touch sample in logical dp and seconds to `Runtime::touch`.
@@ -211,6 +255,53 @@ fn request_frame(state: &mut State, effects: &mut Effects<Effect>) {
     }
 }
 
+fn cancel_active_touches(state: &mut State, effects: &mut Effects<Effect>) {
+    let mut active = std::mem::take(&mut state.active_touches);
+    while active != 0 {
+        let id = active.trailing_zeros();
+        active &= active - 1;
+        effects.push(Effect::Touch {
+            id: u64::from(id),
+            phase: TouchPhase::Cancelled,
+            x: 0.0,
+            y: 0.0,
+            time_secs: 0.0,
+        });
+    }
+}
+
+fn cancel_frame(state: &mut State, effects: &mut Effects<Effect>) {
+    if let Surface::Attached { frame_scheduled, .. } = &mut state.surface
+        && std::mem::take(frame_scheduled)
+    {
+        state.pending_wake = true;
+        effects.push(Effect::CancelFrame);
+    }
+}
+
+fn sync_presentation(state: &mut State, previous: Presentation, effects: &mut Effects<Effect>) {
+    let next = state.presentation();
+    if previous == next {
+        return;
+    }
+    if next == Presentation::Hidden {
+        cancel_active_touches(state, effects);
+    }
+    effects.push(Effect::SetPresentation(next));
+    if next == Presentation::Hidden {
+        effects.push(Effect::TrimMemory { all: true, memory_warning: false });
+    } else {
+        request_frame(state, effects);
+    }
+}
+
+fn sync_preferences(state: &mut State, previous: Preferences, effects: &mut Effects<Effect>) {
+    if state.preferences != previous {
+        effects.push(Effect::SetPreferences(state.preferences));
+        request_frame(state, effects);
+    }
+}
+
 /// Advances the Android host state machine by one [`Event`], returning the ordered [`Effect`]s
 /// the native bridge should execute.
 pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
@@ -226,10 +317,10 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
             scale,
             dark,
         } => {
-            if let Surface::Attached { frame_scheduled, .. } = state.surface {
-                if frame_scheduled {
-                    effects.push(Effect::CancelFrame);
-                }
+            let previous = state.presentation();
+            if matches!(state.surface, Surface::Attached { .. }) {
+                cancel_frame(state, &mut effects);
+                cancel_active_touches(state, &mut effects);
                 effects.push(Effect::DetachSurface);
             }
             let scale = sanitize_scale(scale);
@@ -248,6 +339,7 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
             if state.long_press_secs.is_some() {
                 effects.push(Effect::SetTouchLongPress(state.long_press_secs));
             }
+            sync_presentation(state, previous, &mut effects);
             request_frame(state, &mut effects);
         }
         Event::SurfaceChanged {
@@ -289,12 +381,35 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
             }
         }
         Event::SurfaceDestroyed => {
-            if let Surface::Attached { frame_scheduled, .. } = state.surface {
-                if frame_scheduled {
-                    effects.push(Effect::CancelFrame);
-                }
+            if matches!(state.surface, Surface::Attached { .. }) {
+                let previous = state.presentation();
+                cancel_frame(state, &mut effects);
                 state.surface = Surface::Detached;
                 effects.push(Effect::DetachSurface);
+                sync_presentation(state, previous, &mut effects);
+            }
+        }
+        Event::VisibilityChanged(visible) => {
+            let previous = state.presentation();
+            state.activity = if visible { Activity::Started } else { Activity::Stopped };
+            if !visible {
+                state.window_focused = false;
+                cancel_frame(state, &mut effects);
+            }
+            sync_presentation(state, previous, &mut effects);
+        }
+        Event::FocusChanged(focused) => {
+            let previous = state.presentation();
+            state.window_focused = focused;
+            sync_presentation(state, previous, &mut effects);
+        }
+        Event::MemoryWarning { level } => {
+            // ComponentCallbacks2: RUNNING_LOW, RUNNING_CRITICAL, UI_HIDDEN, BACKGROUND+.
+            if matches!(level, 10 | 15 | 20 | 40..) {
+                effects.push(Effect::TrimMemory { all: true, memory_warning: true });
+                if state.can_draw() {
+                    request_frame(state, &mut effects);
+                }
             }
         }
         Event::Resumed => {
@@ -306,13 +421,7 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
         }
         Event::Paused => {
             state.resumed = false;
-            if let Surface::Attached { frame_scheduled, .. } = &mut state.surface
-                && *frame_scheduled
-            {
-                *frame_scheduled = false;
-                state.pending_wake = true;
-                effects.push(Effect::CancelFrame);
-            }
+            cancel_frame(state, &mut effects);
             if state.ime_editor.take().is_some() {
                 effects.push(Effect::FinishComposition);
                 effects.push(Effect::SetIme {
@@ -415,6 +524,26 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
                 request_frame(state, &mut effects);
             }
         }
+        Event::TextScaleChanged(scale) => {
+            let previous = state.preferences;
+            state.preferences.text_scale = sanitize_font_scale(scale);
+            sync_preferences(state, previous, &mut effects);
+        }
+        Event::ReduceMotionChanged(reduced) => {
+            let previous = state.preferences;
+            state.preferences.reduced_motion = reduced;
+            sync_preferences(state, previous, &mut effects);
+        }
+        Event::IncreasedContrastChanged(increased) => {
+            let previous = state.preferences;
+            state.preferences.increased_contrast = increased;
+            sync_preferences(state, previous, &mut effects);
+        }
+        Event::AccentChanged(accent) => {
+            let previous = state.preferences;
+            state.preferences.accent = accent;
+            sync_preferences(state, previous, &mut effects);
+        }
         Event::BackPressed => {
             effects.push(Effect::DispatchBack);
         }
@@ -446,9 +575,21 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
             let Some(phase) = touch::action_to_phase(action, flags) else {
                 return effects;
             };
+            if state.activity == Activity::Stopped || !(0..32).contains(&pointer_id) {
+                return effects;
+            }
+            let bit = 1u32 << pointer_id;
+            if phase != TouchPhase::Started && state.active_touches & bit == 0 {
+                return effects;
+            }
             let Some((x, y)) = touch::px_to_dp_point(x_px, y_px, scale) else {
                 return effects;
             };
+            match phase {
+                TouchPhase::Started => state.active_touches |= bit,
+                TouchPhase::Ended | TouchPhase::Cancelled => state.active_touches &= !bit,
+                TouchPhase::Moved => {}
+            }
             effects.push(Effect::Touch {
                 id: touch::pointer_id_to_u64(pointer_id),
                 phase,
@@ -459,6 +600,7 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
             request_frame(state, &mut effects);
         }
         Event::Destroy => {
+            let previous = state.presentation();
             state.destroyed = true;
             state.resumed = false;
             if state.ime_editor.take().is_some() {
@@ -467,13 +609,12 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
                     restart: false,
                 });
             }
-            if let Surface::Attached { frame_scheduled, .. } = state.surface {
-                if frame_scheduled {
-                    effects.push(Effect::CancelFrame);
-                }
+            if matches!(state.surface, Surface::Attached { .. }) {
+                cancel_frame(state, &mut effects);
                 state.surface = Surface::Detached;
                 effects.push(Effect::DetachSurface);
             }
+            sync_presentation(state, previous, &mut effects);
             effects.push(Effect::Shutdown);
         }
     }

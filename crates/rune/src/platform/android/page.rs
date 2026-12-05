@@ -44,29 +44,10 @@ use super::selection::ToolbarActions;
 #[cfg(target_os = "android")]
 use super::surface::AndroidSurface;
 
-/// Display, inset, and theme state shared across every page in the Android activity.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct StackEnv {
-    pub(crate) viewport: (f32, f32),
-    pub(crate) scale: f32,
-    pub(crate) dark: bool,
-    pub(crate) safe_area: [f32; 4],
-    pub(crate) keyboard_inset: f32,
-    pub(crate) touch_long_press: Option<f64>,
-}
-
-impl Default for StackEnv {
-    fn default() -> Self {
-        Self {
-            viewport: (360.0, 800.0),
-            scale: 1.0,
-            dark: true,
-            safe_area: [0.0; 4],
-            keyboard_inset: 0.0,
-            touch_long_press: None,
-        }
-    }
-}
+#[path = "lifecycle.rs"]
+mod lifecycle;
+pub(crate) use lifecycle::StackEnv;
+use super::{machine::Presentation, preferences::Preferences};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PageShellAction {
@@ -110,6 +91,7 @@ impl PageEntry {
         let on_ready = app.on_ready.take();
         let on_close_request = app.on_close_request;
         let on_close = app.on_close;
+        let lifecycle = lifecycle::Hooks::from_app(&app);
         let shared_defaults = SharedWindowDefaults::from_app(&app);
         let shared_state = app.shared_state.take();
         let (app_spec, state, shared, runtime_config) = app.into_parts(None);
@@ -146,6 +128,7 @@ impl PageEntry {
             on_ready,
             on_close_request,
             on_close,
+            lifecycle,
             pending: Some(pending),
             rt: None,
             #[cfg(target_os = "android")]
@@ -202,6 +185,7 @@ impl PageEntry {
             on_ready,
             on_close_request,
             on_close,
+            lifecycle: lifecycle::Hooks::default(),
             pending: Some(PendingPage::SharedSecondary {
                 spec: Box::new(crate::SharedWindowSpec {
                     on_created: None,
@@ -253,11 +237,14 @@ pub(super) trait AndroidPage {
     fn connect_shared(&mut self, wake: Waker);
     fn ensure_runtime(&mut self, env: StackEnv, wake: &Waker);
     fn sync_env(&mut self, env: StackEnv);
+    fn sync_preferences(&mut self, preferences: Preferences);
     fn set_color_scheme(&mut self, scheme: ColorScheme, system_dark: bool);
     #[cfg(target_os = "android")]
     fn srgb_blend(&self) -> bool;
     fn announce_created(&mut self);
     fn set_active(&mut self, active: bool, env: StackEnv, wake: &Waker);
+    fn set_presentation(&mut self, presentation: Presentation);
+    fn trim_memory(&mut self, all: bool, memory_warning: bool, #[cfg(target_os = "android")] device: Option<&wgpu::Device>);
     fn mark_closed(&mut self);
     fn drain_shared(&mut self, env: StackEnv, wake: &Waker) -> WindowRequests;
     fn has_pending_shared_windows(&self) -> bool;
@@ -356,6 +343,7 @@ struct TypedPage<S: 'static> {
     on_ready: Option<crate::app::OnWindow>,
     on_close_request: Option<fn(&mut S, &mut Tx) -> CloseResponse>,
     on_close: Option<fn(&mut S, &mut Tx)>,
+    lifecycle: lifecycle::Hooks<S>,
     pending: Option<PendingPage<S>>,
     rt: Option<HostRuntime<S>>,
     #[cfg(target_os = "android")]
@@ -491,6 +479,7 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         core.frame.set_record_events(false);
         core.set_safe_area(env.safe_area);
         core.set_keyboard_inset(env.keyboard_inset);
+        env.preferences.apply(core);
         if let Some(secs) = env.touch_long_press {
             core.set_touch_long_press(secs);
         }
@@ -515,6 +504,12 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             core.set_touch_long_press(env.touch_long_press.unwrap_or(0.0));
         }
         self.handle.set_non_winit_scale(Some(f64::from(env.scale)));
+    }
+
+    fn sync_preferences(&mut self, preferences: Preferences) {
+        if let Some(rt) = &mut self.rt {
+            preferences.apply(rt.core_mut());
+        }
     }
 
     fn set_color_scheme(&mut self, scheme: ColorScheme, system_dark: bool) {
@@ -555,48 +550,19 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     }
 
     fn set_active(&mut self, active: bool, env: StackEnv, wake: &Waker) {
-        self.shared.set_visible(active);
-        if active {
-            self.ensure_runtime(env, wake);
-            self.sync_env(env);
-            if let Some(rt) = &mut self.rt {
-                rt.with_driver(&mut |core, app| {
-                    core.set_live_visible(app, true);
-                    core.window_focus(app, true);
-                });
-                #[cfg(target_os = "android")]
-                {
-                    rt.core_mut().edit.ime_reset = true;
-                }
-                rt.core_mut().invalidate();
-            }
-        } else {
-            self.handle.set_non_winit_scale(None);
-            if let Some(rt) = &mut self.rt {
-                #[cfg(target_os = "android")]
-                rt.core_mut().finish_composition();
-                rt.with_driver(&mut |core, app| {
-                    core.window_focus(app, false);
-                    core.set_live_visible(app, false);
-                });
-            }
-            #[cfg(target_os = "android")]
-            self.ime_window.clear();
-        }
+        self.activate(active, env, wake);
+    }
+
+    fn set_presentation(&mut self, presentation: Presentation) {
+        self.apply_presentation(presentation);
+    }
+
+    fn trim_memory(&mut self, all: bool, memory_warning: bool, #[cfg(target_os = "android")] device: Option<&wgpu::Device>) {
+        self.trim(all, memory_warning, #[cfg(target_os = "android")] device);
     }
 
     fn mark_closed(&mut self) {
-        self.notify_released();
-        self.ready_notified = false;
-        self.handle.set_ready(false);
-        self.handle.set_non_winit_scale(None);
-        self.shared.set_visible(false);
-        if let Some(rt) = &mut self.rt {
-            rt.with_driver(&mut |core, app| {
-                core.window_focus(app, false);
-                core.set_live_visible(app, false);
-            });
-        }
+        self.close();
     }
 
     fn drain_shared(&mut self, env: StackEnv, wake: &Waker) -> WindowRequests {

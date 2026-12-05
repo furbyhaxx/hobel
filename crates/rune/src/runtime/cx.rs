@@ -478,8 +478,9 @@ impl<S> Cx<S> {
     pub fn system_reduced_motion(&self) -> bool { self.core.system_reduced_motion() }
     /// The system's text-size scale factor (`1.0` by default): Windows Settings > Accessibility >
     /// Text size (`UISettings.TextScaleFactor`, `1.0..=2.25`), iOS Dynamic Type relative to the
-    /// default `Large` body size, Linux's `org.gnome.desktop.interface` `text-scaling-factor`,
-    /// and the browser's root `font-size` divided by `16px` on the web (`1.0` on macOS).
+    /// default `Large` body size, Android's `Configuration.fontScale`, Linux's
+    /// `org.gnome.desktop.interface` `text-scaling-factor`, and the browser's root `font-size`
+    /// divided by `16px` on the web (`1.0` on macOS).
     ///
     /// Re-runs the view and its memos when the preference changes. Headless captures can override
     /// it with `RUNE_TEXT_SCALE=<factor>`. Apps decide whether to pass this to [`Cx::zoom`] or

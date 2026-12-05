@@ -1,5 +1,5 @@
 //! Minimal native Android Rune app demonstrating `rune::android_main!`, edge-to-edge
-//! `Cx::safe_area()`, separate `Cx::keyboard_inset()`, dark mode, and Back-to-Escape focus blur.
+//! `Cx::safe_area()`, separate `Cx::keyboard_inset()`, system appearance, and Back-to-Escape focus blur.
 //!
 //! Build an APK with `scripts/android-run.sh --build-only`.
 
@@ -25,10 +25,11 @@ impl Default for State {
 fn view(s: &State, cx: &mut Cx<State>) -> El {
     let dark = cx.system_dark();
     let t = tok::theme(dark);
+    let text_scale = cx.system_text_scale();
     let [top, right, bottom, left] = cx.safe_area();
     let bottom_pad = bottom.max(cx.keyboard_inset());
     let label = text(if s.on { "Lights on" } else { "Lights off" })
-        .font(type_::TITLE)
+        .font(tok::TextStyle { size: type_::TITLE.size * text_scale, ..type_::TITLE })
         .color(t.text);
     let knob = el()
         .key("knob")
@@ -44,17 +45,18 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         .focusable(true)
         .size(49.0, 28.0)
         .radius(14.0)
-        .fill(if s.on { tok::accent(0, dark) } else { t.control_off })
+        .fill(if s.on { cx.accent() } else { t.control_off })
         .motion(motion::SNAPPY)
         .on_press(|s: &mut State| s.on = !s.on)
         .child(knob);
-    let field = text_input(&s.note, type_::BODY)
+    let body = tok::TextStyle { size: type_::BODY.size * text_scale, ..type_::BODY };
+    let field = text_input(&s.note, body)
         .key("note")
         .label("Note")
         .placeholder("Type a note", t.text_secondary)
         .color(t.text)
         .w(240.0)
-        .h(44.0)
+        .h(44.0 + (body.size - type_::BODY.size).max(0.0) * 1.25)
         .padding(12.0)
         .radius(10.0)
         .fill(t.card)
@@ -75,7 +77,20 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 pub fn start() {
-    App::new(AppSpec::new("Hello Android", (360.0, 800.0), State::default, view)).run();
+    let app = App::new(AppSpec::new("Hello Android", (360.0, 800.0), State::default, view));
+    #[cfg(all(target_os = "android", debug_assertions))]
+    let app = app
+        .on_visibility(|_, visible, _| eprintln!("android-hello: visible={visible}"))
+        .on_focus(|_, focused, _| eprintln!("android-hello: focused={focused}"))
+        .on_rest(|_, _| {
+            eprintln!("android-hello: rest");
+            false
+        })
+        .on_memory_warning(|_, _| {
+            eprintln!("android-hello: memory warning");
+            false
+        });
+    app.run();
 }
 
 rune::android_main!(start);

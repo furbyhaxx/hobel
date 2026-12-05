@@ -106,8 +106,8 @@ impl<S: 'static> App<S> {
     }
 
     /// Runs when a window rests: it has drawn nothing for 10 s (1 s while the system says memory
-    /// is low), or it was hidden, minimised or covered whole (and on iOS when the app enters the
-    /// background or receives `UIApplicationDidReceiveMemoryWarningNotification`). By then its
+    /// is low), or it was hidden, minimised or covered whole. On iOS and Android this also runs
+    /// when the app enters the background or the system reports memory pressure. By then its
     /// renderer and Rune's own caches have given back what they keep for frames to come
     /// (`window::rest`); this is for the app's caches of what isn't on screen. Return whether
     /// state the view reads changed (normally false: nothing on screen should).
@@ -116,11 +116,9 @@ impl<S: 'static> App<S> {
         self
     }
 
-    /// Runs when the operating system reports memory pressure
-    /// (`UIApplicationDidReceiveMemoryWarningNotification` on iOS), after Rune has trimmed its
-    /// own image atlases, glyph/text caches, and GPU scratch buffers (and after [`Self::on_rest`]
-    /// if registered). Drop non-essential app caches here and return whether visible state
-    /// changed (normally `false`).
+    /// Runs when the operating system reports memory pressure, after Rune has trimmed its image
+    /// atlases, glyph/text caches, and GPU scratch buffers and called [`Self::on_rest`] if registered.
+    /// Drop non-essential app caches here and return whether visible state changed (normally `false`).
     pub fn on_memory_warning(mut self, f: fn(&mut S, &mut Tx) -> bool) -> Self {
         self.on_memory_warning = Some(f);
         self

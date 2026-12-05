@@ -167,8 +167,8 @@ pub(super) fn dispatch(
     let mut pending_ui: Option<(Arc<Mutex<Option<ViewBridge>>>, f32, Presentation)> = None;
     #[cfg(feature = "accessibility")]
     let mut queued_a11y_events: Option<accesskit_android::QueuedEvents> = None;
-    let is_suspend = matches!(event, Event::Paused | Event::SurfaceDestroyed | Event::Destroy);
-    let is_resume = matches!(event, Event::Resumed | Event::SurfaceCreated { .. });
+    let is_suspend = matches!(event, Event::Paused | Event::VisibilityChanged(false) | Event::SurfaceDestroyed | Event::Destroy);
+    let is_resume = matches!(event, Event::Resumed | Event::VisibilityChanged(true) | Event::SurfaceCreated { .. });
 
     HOST.with(|slot| {
         let mut borrow = slot.borrow_mut();
@@ -255,6 +255,16 @@ pub(super) fn dispatch(
                 Effect::SetSafeArea(insets) => host.stack.set_safe_area(insets),
                 Effect::SetKeyboardInset(points) => host.stack.set_keyboard_inset(points),
                 Effect::SetDark(dark) => host.stack.set_dark(dark),
+                Effect::SetPreferences(preferences) => host.stack.set_preferences(preferences),
+                Effect::SetPresentation(presentation) => {
+                    if presentation == host.state.presentation() {
+                        host.stack.set_presentation(presentation);
+                    }
+                }
+                Effect::TrimMemory { all, memory_warning } => {
+                    let device = host.surface.as_ref().map(AndroidSurface::device);
+                    host.stack.trim_memory(all, memory_warning, device);
+                }
                 Effect::SetTouchLongPress(secs) => host.stack.set_touch_long_press(secs),
                 Effect::Touch { id, phase, x, y, time_secs } => {
                     host.stack.touch(id, phase, x, y, time_secs);

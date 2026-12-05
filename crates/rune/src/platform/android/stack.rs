@@ -23,6 +23,7 @@ use crate::{ColorScheme, KeyEvent, TouchPhase};
 
 use super::page::{AndroidPage, PageShellAction, StackEnv};
 pub(crate) use super::page::PageEntry;
+use super::{machine::Presentation, preferences::Preferences};
 #[cfg(target_os = "android")]
 use super::host::ViewBridge;
 #[cfg(target_os = "android")]
@@ -111,44 +112,45 @@ impl PageStack {
         }
     }
 
-    pub(crate) fn set_viewport(&mut self, viewport: (f32, f32), scale: f32) {
-        self.env.viewport = viewport;
-        self.env.scale = scale;
+    fn sync_env(&mut self, update: impl FnOnce(&mut StackEnv)) {
+        update(&mut self.env);
         let env = self.env;
-        if let Some(top) = self.top_page_mut() {
-            top.sync_env(env);
-        }
+        if let Some(top) = self.top_page_mut() { top.sync_env(env); }
+    }
+
+    pub(crate) fn set_viewport(&mut self, viewport: (f32, f32), scale: f32) {
+        self.sync_env(|env| { env.viewport = viewport; env.scale = scale; });
     }
 
     pub(crate) fn set_safe_area(&mut self, insets: [f32; 4]) {
-        self.env.safe_area = insets;
-        let env = self.env;
-        if let Some(top) = self.top_page_mut() {
-            top.sync_env(env);
-        }
+        self.sync_env(|env| env.safe_area = insets);
     }
 
     pub(crate) fn set_keyboard_inset(&mut self, points: f32) {
-        self.env.keyboard_inset = points;
-        let env = self.env;
-        if let Some(top) = self.top_page_mut() {
-            top.sync_env(env);
-        }
+        self.sync_env(|env| env.keyboard_inset = points);
     }
 
     pub(crate) fn set_dark(&mut self, dark: bool) {
-        self.env.dark = dark;
-        let env = self.env;
-        if let Some(top) = self.top_page_mut() {
-            top.sync_env(env);
-        }
+        self.sync_env(|env| env.dark = dark);
     }
 
     pub(crate) fn set_touch_long_press(&mut self, secs: Option<f64>) {
-        self.env.touch_long_press = secs;
-        let env = self.env;
-        if let Some(top) = self.top_page_mut() {
-            top.sync_env(env);
+        self.sync_env(|env| env.touch_long_press = secs);
+    }
+
+    pub(crate) fn set_preferences(&mut self, preferences: Preferences) {
+        self.env.preferences = preferences;
+        if let Some(top) = self.top_page_mut() { top.sync_preferences(preferences); }
+    }
+
+    pub(crate) fn set_presentation(&mut self, presentation: Presentation) {
+        self.env.presentation = presentation;
+        if let Some(top) = self.top_page_mut() { top.set_presentation(presentation); }
+    }
+
+    pub(crate) fn trim_memory(&mut self, all: bool, memory_warning: bool, #[cfg(target_os = "android")] device: Option<&wgpu::Device>) {
+        for page in self.slots.iter_mut().flatten() {
+            page.trim_memory(all, memory_warning, #[cfg(target_os = "android")] device);
         }
     }
 

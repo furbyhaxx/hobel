@@ -1,6 +1,7 @@
 //! System text-size scale factor: Windows Settings > Accessibility > Text size
 //! (`UISettings.TextScaleFactor` / `HKCU\Software\Microsoft\Accessibility\TextScaleFactor`),
 //! iOS Dynamic Type (`UIFont` body text size / `UIApplication.preferredContentSizeCategory`),
+//! Android `Configuration.fontScale`,
 //! Linux `org.gnome.desktop.interface` `text-scaling-factor` (XDG Settings portal with
 //! off-UI-thread GSettings fallback), and `1.0` on macOS and headless runs.
 //!
@@ -148,11 +149,17 @@ fn platform_current() -> f32 { ios::current() }
 #[cfg(target_os = "ios")]
 fn platform_cached() -> f32 { ios::cached() }
 
-#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "ios")))]
+#[cfg(target_os = "android")]
+fn platform_current() -> f32 { super::android::preferences::current().1.text_scale }
+
+#[cfg(target_os = "android")]
+fn platform_cached() -> f32 { platform_current() }
+
+#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "ios", target_os = "android")))]
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn platform_current() -> f32 { DEFAULT }
 
-#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "ios")))]
+#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "ios", target_os = "android")))]
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn platform_cached() -> f32 { DEFAULT }
 
