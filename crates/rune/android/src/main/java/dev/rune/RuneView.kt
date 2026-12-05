@@ -119,8 +119,10 @@ open class RuneView(
         isFocusable = true
         isFocusableInTouchMode = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        setOnApplyWindowInsetsListener { _, insets ->
-            dispatchInsets(insets)
+        if (Build.VERSION.SDK_INT >= 30) {
+            RuneImeAnimation.install(this, ::dispatchInsets)
+        } else {
+            setOnApplyWindowInsetsListener { _, insets -> dispatchInsets(insets) }
         }
         nativeInit()
         syncLongPressTimeout()
