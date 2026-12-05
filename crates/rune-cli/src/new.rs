@@ -136,20 +136,29 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
         ))
     })?;
 
-    write_file(
-        &target_dir.join("Cargo.toml"),
-        &render_cargo_toml(&pkg_name, &source, &patches),
-    )?;
+    let mut cargo_toml = render_cargo_toml(&pkg_name, &source, &patches);
+    let title = display_title(&pkg_name);
+    if opts.android {
+        let lib = pkg_name.replace('-', "_");
+        cargo_toml.push_str("\n[lib]\ncrate-type = [\"cdylib\", \"rlib\"]\n");
+        write_file(&src_dir.join("lib.rs"), &render_app_rs(&title, true))?;
+        write_file(&src_dir.join("main.rs"), &format!("fn main() {{\n    {lib}::start();\n}}\n"))?;
+        let manifest = crate::android::MANIFEST
+            .replace("__RUNE_APP_ID__", &format!("dev.rune.app_{}", lib.to_ascii_lowercase()))
+            .replace("__RUNE_VERSION__", "0.1.0")
+            .replace("__RUNE_LABEL__", &title)
+            .replace("__RUNE_LIB__", &lib);
+        write_file(&target_dir.join("AndroidManifest.xml"), &manifest)?;
+    } else {
+        write_file(&src_dir.join("main.rs"), &render_app_rs(&title, false))?;
+    }
+    write_file(&target_dir.join("Cargo.toml"), &cargo_toml)?;
     write_file(&target_dir.join("rune.toml"), &render_rune_toml(&pkg_name))?;
-    write_file(
-        &src_dir.join("main.rs"),
-        &render_main_rs(&display_title(&pkg_name)),
-    )?;
     write_file(&src_dir.join("view.rs"), RENDER_VIEW_RS)?;
     write_file(&target_dir.join(".gitignore"), "/target\n")?;
     write_file(
         &target_dir.join("README.md"),
-        &render_readme(&pkg_name, &source),
+        &render_readme(&pkg_name, &source, opts.android),
     )?;
 
     if !opts.no_git && !inside_git_repo(&target_dir) {
@@ -174,6 +183,10 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
     println!("Next steps:");
     println!("  cd {}", opts.target.display());
     println!("  rune dev");
+    if opts.android {
+        println!("  rune doctor --android");
+        println!("  rune android run");
+    }
     Ok(())
 }
 
@@ -224,7 +237,12 @@ pub fn render_rune_toml(pkg_name: &str) -> String {
     )
 }
 
-fn render_main_rs(title: &str) -> String {
+fn render_app_rs(title: &str, android: bool) -> String {
+    let (entry, android_entry) = if android {
+        ("pub fn start", "\nrune::android_main!(start);\n")
+    } else {
+        ("fn main", "")
+    };
     format!(
         r#"#![forbid(unsafe_code)]
 
@@ -237,13 +255,13 @@ pub struct State {{
     pub on: bool,
 }}
 
-fn main() {{
+{entry}() {{
     rune::run(AppSpec::<State> {{
         scenes: &[("on", |s| s.on = true)],
         ..AppSpec::new("{title}", (360.0, 220.0), State::default, view::view)
     }});
 }}
-
+{android_entry}
 #[cfg(test)]
 mod tests {{
     use super::*;
@@ -331,7 +349,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 "#;
 
-fn render_readme(pkg_name: &str, source: &RuneSource) -> String {
+fn render_readme(pkg_name: &str, source: &RuneSource, android: bool) -> String {
     let pin_note = match source {
         RuneSource::Git { rev: Some(rev), .. } => {
             let short = &rev[..rev.len().min(12)];
@@ -347,8 +365,13 @@ fn render_readme(pkg_name: &str, source: &RuneSource) -> String {
         }
     };
 
+    let (platforms, android_docs) = if android {
+        ("desktop and Android", "\n## Android\n\nWith an emulator running or a device connected:\n\n```sh\nrune doctor --android\nrune android run\n```\n")
+    } else {
+        ("desktop", "")
+    };
     format!(
-        "# {pkg_name}\n\nA Rune desktop application.\n\n## Develop\n\n```sh\nrune dev\n```\n\nEdit `src/view.rs` to see live updates. Struct/state or signature changes automatically trigger a rebuild and relaunch.\n\n## Verify\n\n```sh\nrune check\ncargo test\ncargo run -- --snap preview.png --scene on\n```\n\n## Rune pin\n\n{pin_note}"
+        "# {pkg_name}\n\nA Rune {platforms} application.\n\n## Develop\n\n```sh\nrune dev\n```\n\nEdit `src/view.rs` to see live updates. Struct/state or signature changes automatically trigger a rebuild and relaunch.\n{android_docs}\n## Verify\n\n```sh\nrune check\ncargo test\ncargo run -- --snap preview.png --scene on\n```\n\n## Rune pin\n\n{pin_note}"
     )
 }
 

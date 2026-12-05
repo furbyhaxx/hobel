@@ -42,6 +42,7 @@ pub struct NewArgs {
     pub force: bool,
     pub no_git: bool,
     pub no_lockfile: bool,
+    pub android: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,6 +74,40 @@ pub struct CheckArgs {
 pub struct DoctorArgs {
     pub manifest_path: Option<PathBuf>,
     pub rune_manifest: Option<PathBuf>,
+    pub android: bool,
+}
+
+/// Android operation selected before forwarding its options to the packager.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AndroidAction {
+    /// Build a signed APK or bundle.
+    Build,
+    /// Build, install, and launch an APK.
+    Run,
+    /// List ADB devices.
+    Devices,
+    /// Read device logs.
+    Logcat,
+}
+
+impl AndroidAction {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Build => "build",
+            Self::Run => "run",
+            Self::Devices => "devices",
+            Self::Logcat => "logcat",
+        }
+    }
+}
+
+/// Android command and its verbatim packager arguments.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AndroidArgs {
+    /// Selected Android operation.
+    pub action: AndroidAction,
+    /// Options specific to the selected operation.
+    pub args: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +116,7 @@ pub enum Command {
     Dev(DevArgs),
     Check(CheckArgs),
     Doctor(DoctorArgs),
+    Android(AndroidArgs),
     Help(Option<String>),
     Version,
 }
@@ -111,6 +147,7 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
         "dev" => parse_dev(&slice[1..]),
         "check" => parse_check(&slice[1..]),
         "doctor" => parse_doctor(&slice[1..]),
+        "android" => parse_android(&slice[1..]),
         other => Err(CliError::usage(format!(
             "unknown command '{other}'. Run `rune --help` to see available commands."
         ))),
@@ -152,6 +189,7 @@ fn parse_new(args: &[String]) -> Result<Command, CliError> {
     let mut force = false;
     let mut no_git = false;
     let mut no_lockfile = false;
+    let mut android = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -168,6 +206,7 @@ fn parse_new(args: &[String]) -> Result<Command, CliError> {
             "--force" => force = true,
             "--no-git" => no_git = true,
             "--no-lockfile" => no_lockfile = true,
+            "--android" => android = true,
             other if other.starts_with('-') => {
                 return Err(CliError::usage(format!("unknown flag for `rune new`: {other}")));
             }
@@ -204,6 +243,7 @@ fn parse_new(args: &[String]) -> Result<Command, CliError> {
         force,
         no_git,
         no_lockfile,
+        android,
     }))
 }
 
@@ -375,6 +415,7 @@ fn parse_doctor(args: &[String]) -> Result<Command, CliError> {
     let mut opts = DoctorArgs {
         manifest_path: None,
         rune_manifest: None,
+        android: false,
     };
 
     let mut i = 0;
@@ -391,6 +432,7 @@ fn parse_doctor(args: &[String]) -> Result<Command, CliError> {
                 let v = value_or_next(args, &mut i, "--rune-manifest", inline)?;
                 opts.rune_manifest = Some(PathBuf::from(v));
             }
+            "--android" => opts.android = true,
             other => {
                 return Err(CliError::usage(format!(
                     "unknown argument for `rune doctor`: {other}"
@@ -401,6 +443,20 @@ fn parse_doctor(args: &[String]) -> Result<Command, CliError> {
     }
 
     Ok(Command::Doctor(opts))
+}
+
+fn parse_android(args: &[String]) -> Result<Command, CliError> {
+    let action = match args.first().map(String::as_str) {
+        None | Some("-h" | "--help") => return Ok(Command::Help(Some("android".to_string()))),
+        Some("build") => AndroidAction::Build,
+        Some("run") => AndroidAction::Run,
+        Some("devices") => AndroidAction::Devices,
+        Some("logcat") => AndroidAction::Logcat,
+        Some(other) => return Err(CliError::usage(format!(
+            "unknown Android command '{other}'; run `rune android --help`"
+        ))),
+    };
+    Ok(Command::Android(AndroidArgs { action, args: args[1..].to_vec() }))
 }
 
 pub fn help_text(topic: Option<&str>) -> &'static str {
@@ -415,6 +471,7 @@ Options:
   --rev <rev>         Pin a specific Rune git revision (defaults to upstream `dev`)
   --git <url>         Use a custom Rune git URL or mirror
   --path <rune-dir>   Depend on a local Rune checkout instead of git
+  --android          Include a Rust cdylib and Android manifest, alongside the desktop app
   --force             Write into a non-empty target directory
   --no-git            Do not run `git init` in the new project
   --no-lockfile       Do not run `cargo generate-lockfile` after creating the project
@@ -469,7 +526,23 @@ Usage:
 Options:
   --manifest-path <Cargo.toml>  Path to a Rune app's Cargo.toml
   --rune-manifest <Cargo.toml>  Rune root Cargo.toml to check [patch.crates-io] against
+  --android                    Require a working Android toolchain (otherwise advisory)
   -h, --help                    Show this help message
+",
+        Some("android") => "Build and run Android apps without Gradle.
+
+Usage:
+  rune android build [crate-path] [options]
+  rune android run [crate-path] [options]
+  rune android devices
+  rune android logcat [-s SERIAL] [-- <adb-logcat-args>...]
+
+Examples:
+  rune android build --abi all --release
+  rune android run --manifest-path my-app/Cargo.toml -s emulator-5554
+  rune android logcat -- -d -s Rune
+
+Run `rune android build --help` for packaging options or `rune doctor --android` for setup checks.
 ",
         _ => "Rune CLI — project scaffolding, pin checks, and cross-platform guarded hot reload.
 
@@ -481,6 +554,7 @@ Commands:
   dev          Run the app with guarded hot patching (or automatic watch-and-restart fallback)
   check        Verify Rune git/[patch.crates-io] pins and run `cargo check`
   doctor       Check Rust toolchain, `dx` 0.7.10 status, platform libraries, and project config
+  android      Build and run Android apps, list ADB devices, or read device logs
   help [cmd]   Show help for a command
 
 Flags:

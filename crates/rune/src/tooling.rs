@@ -308,11 +308,15 @@ pub fn run<S: 'static>(spec: AppSpec<S>) {
 /// Create independent windows from a display-aware factory. Headless tools invoke the same
 /// factory with one virtual display and select one retained tree using `--window KEY`.
 /// Windows may have different state types: return `AnyWindowSpec`s (`WindowSpec::boxed`).
+///
+/// On Android this registers the factory with the Activity and returns immediately. Let the
+/// function passed to [`crate::android_main!`] return normally; do not block or exit the process.
 pub fn run_windows<I: IntoIterator<Item: Into<crate::AnyWindowSpec>>>(factory: impl FnOnce(&[crate::Display]) -> I + 'static) {
     run_windows_with(crate::RunOptions::default(), factory);
 }
 
 /// Run a window factory with process-level options, such as macOS accessory activation.
+/// See [`run_windows`] for Android's non-blocking contract.
 pub fn run_windows_with<I: IntoIterator<Item: Into<crate::AnyWindowSpec>>>(options: crate::RunOptions, factory: impl FnOnce(&[crate::Display]) -> I + 'static) {
     finish_start(run_window_factory(options, window_args(None, Args::parse), erase(factory)));
 }
@@ -320,18 +324,21 @@ pub fn run_windows_with<I: IntoIterator<Item: Into<crate::AnyWindowSpec>>>(optio
 /// `run_windows_with`, returning an error instead of exiting when the event loop can't start
 /// (no display over ssh or in CI, no Wayland or X11 server), fails, or no initial window can
 /// be created.
+/// On Android, `Ok(())` means the factory was registered, not that the app closed.
 pub fn try_run_windows_with<I: IntoIterator<Item: Into<crate::AnyWindowSpec>>>(options: crate::RunOptions, factory: impl FnOnce(&[crate::Display]) -> I + 'static) -> Result<(), String> {
     run_window_factory(options, window_args(None, Args::parse), erase(factory)).map_err(StartError::message)
 }
 
 /// Run a window factory with explicit Rune arguments, without reading the host CLI.
 /// Pass `[]` to isolate an embedding application's flags before display discovery.
+/// See [`run_windows`] for Android's non-blocking contract.
 pub fn run_windows_with_args<I: IntoIterator<Item: Into<crate::AnyWindowSpec>>>(options: crate::RunOptions, args: impl IntoIterator<Item = String>, factory: impl FnOnce(&[crate::Display]) -> I + 'static) {
     finish_start(run_window_factory(options, window_args(Some(args.into_iter().collect()), Args::parse), erase(factory)));
 }
 
 /// `run_windows_with_args`, returning an error instead of exiting when the event loop can't
 /// start, fails, or no initial window can be created.
+/// On Android, `Ok(())` means the factory was registered, not that the app closed.
 pub fn try_run_windows_with_args<I: IntoIterator<Item: Into<crate::AnyWindowSpec>>>(options: crate::RunOptions, args: impl IntoIterator<Item = String>, factory: impl FnOnce(&[crate::Display]) -> I + 'static) -> Result<(), String> {
     run_window_factory(options, window_args(Some(args.into_iter().collect()), Args::parse), erase(factory)).map_err(StartError::message)
 }

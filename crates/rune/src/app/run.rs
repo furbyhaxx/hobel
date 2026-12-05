@@ -40,12 +40,13 @@ impl<S: 'static> App<S> {
         self
     }
 
-    /// Runs until the app quits. Agent-tooling arguments (`--snap`, `--tree`, ...) render
-    /// headless instead: the window requests are ignored there, and updates apply each frame.
-    /// Prints the error to stderr and exits 1 when the app can't start (no display, or the first
-    /// window can't be created) or loses its display connection, or exits 2 when a headless
-    /// tooling run (`--snap`, `--tree`, ...) fails (panics on wasm32); use [`App::try_run`] to
-    /// receive the error instead of exiting. See `keep_running`.
+    /// Runs until the app quits on desktop. On Android, this registers the app and returns
+    /// immediately so the Activity can drive it. See [`App::try_run`] for the Android contract.
+    ///
+    /// Agent-tooling arguments (`--snap`, `--tree`, ...) render headless instead: the window
+    /// requests are ignored there, and updates apply each frame. On desktop, exits 1 when the
+    /// app cannot start or loses its display, or exits 2 when headless tooling fails. Use
+    /// [`App::try_run`] to receive the error instead. See [`App::keep_running`] for lifetimes.
     pub fn run(self) {
         #[cfg(target_arch = "wasm32")]
         crate::tooling::started(self.try_run());
@@ -72,6 +73,10 @@ impl<S: 'static> App<S> {
     }
 
     #[cfg(target_os = "android")]
+    /// Registers the app with the Android host and returns immediately. `Ok(())` means registration
+    /// succeeded, not that the first frame rendered or the app closed. Return normally from the
+    /// entry function passed to [`crate::android_main!`]; do not block or call `std::process::exit`.
+    /// The Activity owns the event loop and drives the registered app after this call returns.
     pub fn try_run(self) -> Result<(), String> {
         crate::platform::android::run(self)
     }
@@ -82,6 +87,11 @@ impl<S: 'static> App<S> {
     }
 
     #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android"), not(target_os = "ios")))]
+    /// Runs the app, returning a startup or event-loop error instead of exiting the process.
+    ///
+    /// This call blocks on desktop. On Android it registers the app and returns immediately:
+    /// `Ok(())` does not mean the app quit. Let the Android entry function return without calling
+    /// `std::process::exit`, so the Activity can drive the registered app.
     pub fn try_run(self) -> Result<(), String> {
         self.try_run_start().map_err(crate::tooling::StartError::message)
     }

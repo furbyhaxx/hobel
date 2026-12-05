@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rune_cli::args::{Command, DevArgs, DevMode, NewArgs, parse};
+use rune_cli::args::{AndroidAction, AndroidArgs, Command, DevArgs, DevMode, NewArgs, parse};
 use rune_cli::config::{resolve_dev_config};
 use rune_cli::dev::hot::{ChangeDecision, build_dx_args, classify_change};
 use rune_cli::dev::mirror::{
@@ -71,6 +71,7 @@ fn args_parse_all_commands_and_cargo_subcommand_prefix() {
             force: false,
             no_git: true,
             no_lockfile: true,
+            android: false,
         })
     );
 
@@ -105,6 +106,43 @@ fn args_parse_all_commands_and_cargo_subcommand_prefix() {
     assert!(parse(&svec(&["rune", "dev", "--port", "0"])).is_err());
     assert!(parse(&svec(&["rune", "dev", "--mode", "bogus"])).is_err());
     assert!(parse(&svec(&["rune", "unknown"])).is_err());
+}
+
+#[test]
+fn android_commands_route_abi_options_and_adb_arguments() {
+    for (verb, action, rest) in [
+        ("build", AndroidAction::Build, &["my app", "--abi", "all", "--release"][..]),
+        ("run", AndroidAction::Run, &["--manifest-path=app/Cargo.toml", "-s", "emulator-5554"][..]),
+        ("devices", AndroidAction::Devices, &[][..]),
+        ("logcat", AndroidAction::Logcat, &["-s", "emulator-5554", "--", "-d", "-s", "Rune"][..]),
+    ] {
+        let mut argv = svec(&["cargo-rune", "rune", "android", verb]);
+        argv.extend(svec(rest));
+        assert_eq!(parse(&argv).unwrap(), Command::Android(AndroidArgs { action, args: svec(rest) }));
+    }
+    assert!(matches!(parse(&svec(&["rune", "new", "demo", "--android"])), Ok(Command::New(args)) if args.android));
+    assert!(matches!(parse(&svec(&["rune", "doctor", "--android"])), Ok(Command::Doctor(args)) if args.android));
+    assert_eq!(parse(&svec(&["rune", "android", "deploy"])).unwrap_err().exit_code, 2);
+}
+
+#[test]
+#[cfg(unix)]
+fn android_doctor_reports_missing_sdk_without_breaking_desktop_diagnostics() {
+    let dir = TempDir::new("android-doctor");
+    let mut rune = std::process::Command::new(env!("CARGO_BIN_EXE_rune"));
+    rune.arg("doctor").current_dir(dir.path())
+        .env("ANDROID_HOME", dir.path().join("missing-sdk"))
+        .env_remove("ANDROID_SDK_ROOT")
+        .env_remove("ANDROID_NDK_HOME")
+        .env_remove("ANDROID_NDK_LATEST_HOME");
+    let optional = rune.output().unwrap();
+    let strict = rune.arg("--android").output().unwrap();
+    assert!(optional.status.success());
+    assert!(String::from_utf8_lossy(&optional.stdout).contains("missing Android SDK"));
+    assert_eq!(strict.status.code(), Some(1));
+    let output = String::from_utf8_lossy(&strict.stdout);
+    assert!(output.contains("missing Android SDK: install the Android SDK and set ANDROID_HOME"), "{output}");
+    assert!(output.contains("missing Android build-tools") && output.contains("sdkmanager"), "{output}");
 }
 
 #[test]
@@ -264,6 +302,7 @@ fn rune_new_scaffolds_valid_pinned_project_and_passes_pin_checks() {
         force: false,
         no_git: true,
         no_lockfile: true,
+        android: false,
     })
     .unwrap();
 
@@ -296,6 +335,7 @@ fn rune_new_scaffolds_valid_pinned_project_and_passes_pin_checks() {
         force: false,
         no_git: true,
         no_lockfile: true,
+        android: false,
     }).is_err());
 
     assert!(validate_package_name("good-app_1").is_ok());
