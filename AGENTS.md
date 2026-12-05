@@ -17,13 +17,13 @@ A Rust GPU UI framework (wgpu, winit) for apps that feel like SwiftUI on iOS at 
 - `vendor/accesskit_atspi_common`: accesskit_atspi_common as published plus `vendor/accesskit_atspi_common.patch` (reads an item node's own `size_of_set` on item roles before falling back to `size_of_set_from_container`, matching `vendor/accesskit_windows.patch`; and a table cell's TableCell place, span and table), through `[patch.crates-io]`. When AccessKit is bumped, run `scripts/vendor-accesskit-atspi-common.sh <new version>` (Git Bash on Windows) and update the `[patch.crates-io]` rev in apps that build Rune.
 - `vendor/accesskit_unix`: accesskit_unix as published plus `vendor/accesskit_unix.patch` (registers AT-SPI's TableCell interface on a table cell with its row and column, so Orca reads a merged cell's span), through `[patch.crates-io]`. When AccessKit is bumped, run `scripts/vendor-accesskit-unix.sh <new version>` (Git Bash on Windows) and update the `[patch.crates-io]` rev in apps that build Rune.
 - `ARCHITECTURE.md`: how Rune works today (crate layering, single-thread frame flow, state ownership, hosts, renderer). `PLAN.md`: direction and milestones. `research/`: notes behind decisions. `demo/`: images the docs show.
-- `.project/`: development artifacts (plans, handoffs); committed, never in `docs/`. Load skill `dot-project` before writing, revising or deleting one. Only what currently applies or is planned stays; delete finished plans and consumed handoffs with `Artifact-*` commit trailers. Keep `.project/` out of upstream PRs to the public repo.
+- `.project/` — development artifacts; never in `docs/`; committed. Load skill `dot-project` before writing, revising or deleting one. Only what currently applies or is planned stays; superseded artifacts are deleted with `Artifact-*` commit trailers, never archived. Do not read deleted artifacts from git history unless asked. Open work: `BACKLOG.md` pointers + `.project/backlog/`; live claims: project-scope `tasks`. Never put drift/TODOs in AGENTS.md.
 
 ## Commands
 
 - `cargo test -p rune -p rune-mermaid -p rune-kit --features rune-kit/markdown,rune-kit/mermaid`
 - `cargo check --workspace --all-targets`
-- `bash scripts/check-local.sh` runs opt-in local checks (file sizes, folder shape, public-repo hygiene, `cargo check`, `cargo clippy --lib --bins`; supports `--wasm`, `--hot`, `--features`, `--all`, `--tests`).
+- `bash scripts/check-local.sh` runs opt-in local checks (file sizes, folder shape, public-repo hygiene, `.project/` artifacts via `python3 scripts/check_artifacts.py .`, `cargo check`, `cargo clippy --lib --bins`; supports `--wasm`, `--hot`, `--features`, `--all`, `--tests`).
 - Cargo aliases in `.cargo/config.toml`: `cargo lint`, `cargo lint-all`, `cargo check-wasm`, `cargo check-webgl`, `cargo check-hot`, `cargo check-gpu-tests`, `cargo check-win-material`, `cargo check-linux-noop`, and `cargo test-fast`.
 - Workspace-wide commands (`cargo check --workspace --all-targets`, `cargo test --workspace`, `cargo lint-all`, `scripts/check-local.sh --all`) also build `crates/rune-psychoscript` and `examples/psychoscript-panel` (pure Rust, no C++ compiler or WASI SDK required); default-member commands (`cargo check`, `cargo test`, `cargo lint`, `scripts/check-local.sh`) and per-package commands (`-p rune ...`, `cargo test-fast`) check only the core default members.
 - Web checks: `cargo check-wasm` and `cargo check-webgl` (or `scripts/check-local.sh --wasm`) treat warnings as warnings for everyday development.
@@ -76,5 +76,4 @@ Everything pushed stays public in history. Before committing, run `git diff --ca
 - session IDs, chat or Slack links, and quotes from private sessions, chats or calls;
 - teammates' names attached to their plans, opinions or internal discussions, and private repos or branches;
 - quotes of, or citations to, internal guides and rules. Say what the code does and why on its own terms;
-- agent handoff notes (`REVIEW-TO-PARENT.md` and similar), raw evidence, logs and benchmark dumps;
 - generated videos and strips nothing links to. Commit the stills a doc shows.

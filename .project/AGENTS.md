@@ -1,10 +1,11 @@
-Development artifacts. Committed. Never in `docs/`.
+Development artifacts. Committed. Never in `docs/`. Full standard: skill `dot-project`.
 
 Only what currently applies or is planned stays here. Agents act on whatever they read, so a stale file is a wrong instruction.
 
 | Dir | Content | Deleted when |
 |---|---|---|
 | `plans/` | executable work; `NNNN-<slug>/plan.md` | its work is merged |
+| `backlog/` | open work items `B-NNNN-<slug>.md`; pointers in code-tree `BACKLOG.md` | fixed or dropped |
 | `handoff/` | resume briefs | consumed |
 
 - Same topic, new facts: overwrite in place, bump `revision`, replace the single changelog entry. No second file, no "superseded" sections.

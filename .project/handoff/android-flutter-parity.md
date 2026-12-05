@@ -5,15 +5,15 @@ document:
   title: "Handoff: level up Rune Android support toward Flutter parity"
   description: "Cold-start brief for an independent agent executing PLAN-0001 on rune-framework"
   status: "published"
-  revision: 1
+  revision: 2
   created_at: "2026-12-05T13:48:25+01:00"
-  updated_at: "2026-12-05T13:48:25+01:00"
+  updated_at: "2026-12-05T21:09:48+01:00"
   created_by: "orchestrator"
   updated_by: "orchestrator"
   changelog:
-    - revision: 1
-      reason: "initial handoff prepared after OpenCode Android APK bring-up"
-      changes: ["created cold-start handoff for PLAN-0001"]
+    - revision: 2
+      reason: "align handoff with dot-project standard enabled in rune-framework"
+      changes: ["removed obsolete upstream-PR handoff restriction after AGENTS.md update"]
 ---
 
 ## Goal
@@ -25,7 +25,7 @@ Execute `.project/plans/0001-android-flutter-parity/plan.md` (`PLAN-0001`) slice
 - **Repo:** `rune-framework` (remotes: `origin` = internal fork, `upstream` = public `anomalyco/rune`).
 - **Branch:** `dev`, base commit `1a8c2c843` (`fix: keep paint keep self-check strict in tests only`), plus the commit adding `.project/` with `PLAN-0001` and this handoff.
 - **Branch rule:** `dev` is fast-forward-only. Never force-push or rewrite history. Never push to `origin` or `upstream` without explicit user approval.
-- **Public-repo note:** `AGENTS.md` carries upstream's "This repo is public" hygiene rules. Keep all commits free of local home paths, machine names, tailnet hostnames, credentials, and session IDs. Do not include `.project/handoff/` in any PR sent to `upstream`.
+- **Hygiene:** keep all commits free of local home paths, machine names, tailnet hostnames, credentials, and session IDs (`scripts/check-local.sh` runs both the hygiene scan and `scripts/check_artifacts.py`).
 
 ## What already works on Android (do not rebuild)
 

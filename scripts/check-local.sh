@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast, opt-in local developer checks for Rune (pure POSIX bash/awk/grep; no Python required).
+# Fast, opt-in local developer checks for Rune.
 # Usage: scripts/check-local.sh [--wasm] [--hot] [--features] [--all] [--tests] [--help]
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -8,13 +8,14 @@ usage() {
   cat <<'EOF'
 Usage: scripts/check-local.sh [options]
 
-Fast, opt-in local checks for Rune (no Python required).
+Fast, opt-in local checks for Rune.
 
 Default steps:
   1. scripts/file-size.sh (includes scripts/folder-shape.sh)
   2. Public-repo hygiene scan on staged + unstaged diff (git diff HEAD)
-  3. cargo check (default workspace members)
-  4. cargo clippy --lib --bins (default workspace members)
+  3. scripts/check_artifacts.py (dot-project artifact tree)
+  4. cargo check (default workspace members)
+  5. cargo clippy --lib --bins (default workspace members)
 
 Options:
   --wasm        Also run cargo check-wasm and cargo check-webgl (warnings warn)
@@ -125,6 +126,7 @@ total_start="$SECONDS"
 
 run_step "file-size" bash scripts/file-size.sh
 run_step "public-repo hygiene" check_hygiene
+run_step "dot-project artifacts" python3 scripts/check_artifacts.py .
 
 if [ "$run_all" -eq 1 ]; then
   run_step "cargo check --workspace --all-targets" cargo check --workspace --all-targets
