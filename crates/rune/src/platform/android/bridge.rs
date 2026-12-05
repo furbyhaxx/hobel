@@ -325,7 +325,7 @@ pub(super) unsafe fn call_void_4_ints(
     }
 }
 
-unsafe fn jni_delete_local_ref(env: *mut JNIEnv, obj: jobject) {
+pub(super) unsafe fn jni_delete_local_ref(env: *mut JNIEnv, obj: jobject) {
     if obj.is_null() || env.is_null() {
         return;
     }

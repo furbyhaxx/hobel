@@ -8,6 +8,7 @@ Kotlin host (`dev.rune.*`) driving `rune::embed::LayerHost` over `ANativeWindow`
 - `src/main/java/dev/rune/RuneInputConnection.kt`: custom `InputConnection` for IME/autocorrect/surrounding text.
 - `src/main/java/dev/rune/RuneSelectionOverlay.kt`: native selection handles, magnifier, floating `ActionMode` toolbar.
 - `src/main/java/dev/rune/RuneClipboard.kt`, `RuneClipboardProvider.kt`: clipboard text/HTML/sensitive/image copy & paste.
+- `src/main/java/dev/rune/RunePermissions.kt`: multiplexed runtime permission requests for `RuneActivity`, bound by `crates/rune/src/platform/android/permissions.rs`.
 
 ## Invariants & cross-updates
 - Keep `dev.rune.*` free of AndroidX dependencies so Gradle-less `kotlinc` + `d8` + `aapt2` builds (`scripts/android-run.sh`) keep working.

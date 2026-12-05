@@ -78,6 +78,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         }
         // SAFETY: `env` is a valid JNIEnv; missing `RuneClipboard` class is handled non-fatally.
         unsafe { bridge::register_clipboard_natives(env) };
+        crate::platform::android::permissions::register(env);
         JNI_VERSION_1_6
     })
 }
@@ -226,6 +227,7 @@ unsafe extern "system" fn native_init(env: *mut JNIEnv, this: jobject) {
             });
             *slot.borrow_mut() = Some(host);
         });
+        crate::video::enable_playback();
         if let Some(entry) = APP_ENTRY.get() { entry(); }
         let pending_translucent = HOST.with(|slot| {
             let mut borrow = slot.borrow_mut();

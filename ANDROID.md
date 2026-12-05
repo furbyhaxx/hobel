@@ -95,3 +95,17 @@ Pass `WindowOptions { transparent: true, ..Default::default() }` via `App::windo
 - Rune clears the surface to transparent black (`[0, 0, 0, 0]`) and configures a translucent swapchain composite alpha mode (`PreMultiplied`, `PostMultiplied` with straight-alpha conversion, or `Inherit` on Vulkan; premultiplied EGL buffer compositing on GLES).
 - The hosting Android `Window` must also allow translucency for content behind it to show through: for an overlay window (such as `TYPE_ACCESSIBILITY_OVERLAY`) set `WindowManager.LayoutParams.format = PixelFormat.TRANSLUCENT` and a transparent window background; for an `Activity`, use a translucent theme (`android:windowIsTranslucent="true"`, `android:windowBackground="@android:color/transparent"`). When compositing `RuneView` over sibling Android `View`s inside the same window, call `setZOrderOnTop(true)` (or `setZOrderMediaOverlay(true)` over another `SurfaceView`) on `RuneView`.
 - `View.alpha` multiplies the whole surface layer uniformly and does not enable per-pixel surface transparency; leave `View.alpha` at `1.0` and use `WindowOptions::transparent` instead.
+
+### Play audio and record the microphone
+
+`AudioOutput` plays PCM through Android's audio device without a manifest permission. It follows the default output and reopens the stream when Android disconnects it.
+
+To use `Recorder`, add this line directly under `<manifest>` in `AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+```
+
+Call `Recorder::to_file(path).start()` in response to a user action. Rune requests access when needed and reports the result through `Recorder::state()`. Choose a writable app path ending in `.m4a` (AAC) or `.wav` (PCM).
+
+Custom embedding activities using `RuneView` call `RunePermissions.attach(this)` before creating the view, forward `onRequestPermissionsResult` to `RunePermissions.deliver`, and call `RunePermissions.detach(this)` during destruction. `RuneActivity` does this for you.

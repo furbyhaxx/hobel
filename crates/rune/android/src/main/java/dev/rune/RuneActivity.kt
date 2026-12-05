@@ -66,6 +66,7 @@ open class RuneActivity : Activity() {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         configureEdgeToEdge()
         lastDark = isDark(resources.configuration)
+        RunePermissions.attach(this)
         runeView = RuneView(this, nativeLibraryName())
         runeView.onDocumentPick = { requestId, intent ->
             launchDocumentPicker(requestId, intent)
@@ -163,6 +164,12 @@ open class RuneActivity : Activity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        RunePermissions.deliver(this, requestCode, permissions, grantResults)
+    }
+
     override fun onDestroy() {
         if (Build.VERSION.SDK_INT >= 33) {
             (backCallback as? OnBackInvokedCallback)?.let { cb ->
@@ -170,6 +177,7 @@ open class RuneActivity : Activity() {
             }
             backCallback = null
         }
+        RunePermissions.detach(this)
         runeView.onDestroy()
         super.onDestroy()
     }

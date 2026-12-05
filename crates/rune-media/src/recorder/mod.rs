@@ -1,15 +1,22 @@
 //! Audio recording: a cheap, cloneable [`Recorder`] handle that records the microphone to a
 //! file, with elapsed time and a smoothed input level to draw.
 //!
-//! In a window on macOS, AVAudioRecorder records on its own thread (AAC or WAV, metering built
-//! in) and publishes the level 30 times a second while recording. Elsewhere starting fails with
-//! a clear state.
+//! macOS and Android record AAC or WAV on a worker and publish a smoothed level while recording.
 //!
 //! Headless runs (no window event loop yet, as with `Player`) never open a device: recorders
 //! hear a [`FakeMicrophone`], elapsed time follows the virtual clock of the runtime stepping
 //! on the thread that started them, levels come from the fake samples in 10 ms blocks (so they
 //! don't depend on the frame rate), and `stop` writes a real WAV.
 
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(target_os = "android")]
+mod android_file;
+#[cfg(target_os = "android")]
+use android as backend;
+#[cfg(target_os = "android")]
+#[doc(hidden)]
+pub use android::set_android_mic_permission;
 mod control;
 mod fake;
 mod meter;
@@ -17,9 +24,9 @@ mod meter;
 mod macos;
 #[cfg(target_os = "macos")]
 use macos as backend;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
 mod unsupported;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
 use unsupported as backend;
 
 pub use fake::FakeMicrophone;
