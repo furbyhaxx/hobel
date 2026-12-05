@@ -46,6 +46,7 @@ open class RuneView(
 ) : SurfaceView(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var messageDialogs: RuneDialogs? = RuneDialogs()
     private var frameScheduled = false
     private var surfaceTranslucent = false
     private var imeEnabled = false
@@ -133,6 +134,7 @@ open class RuneView(
 
     override fun onDetachedFromWindow() {
         selectionOverlay.dismissAll()
+        messageDialogs?.dismissAll()
         super.onDetachedFromWindow()
     }
 
@@ -671,6 +673,24 @@ open class RuneView(
         return null
     }
 
+    /** Posts presentation so an AlertDialog cannot re-enter Rust during the current input frame. */
+    fun postMessageDialog(
+        id: Long, title: String, body: String, caution: Boolean, labels: Array<String>,
+        slots: IntArray, defaultIndex: Int,
+    ): Boolean = mainHandler.post {
+        val resolve: (Int) -> Unit = { result ->
+            nativeMessageDialogResult(id, result)
+            if (isAttachedToWindow) postWake()
+        }
+        val dialogs = messageDialogs
+        val activity = if (isAttachedToWindow) findActivity(context) else null
+        if (dialogs == null || activity == null) {
+            resolve(RuneDialogs.UNSUPPORTED)
+        } else {
+            dialogs.show(activity, title, body, caution, labels, slots, defaultIndex, resolve)
+        }
+    }
+
     /**
      * Called by Rust (UI thread) when the app invokes `Tx::pick_file`, `Tx::pick_files`, or
      * `Tx::pick_save_file`.
@@ -839,6 +859,9 @@ open class RuneView(
 
     fun onDestroy() {
         selectionOverlay.dismissAll()
+        val dialogs = messageDialogs
+        messageDialogs = null
+        dialogs?.dismissAll()
         cancelFrame()
         nativeDestroy()
     }
@@ -884,6 +907,7 @@ open class RuneView(
     )
     private external fun nativeFilePickCancelled(requestId: Long)
     private external fun nativeFilePickError(requestId: Long, message: String)
+    private external fun nativeMessageDialogResult(id: Long, result: Int)
     private external fun nativeCommitText(text: String)
     private external fun nativeSetComposingText(text: String, newCursorPosition: Int)
     private external fun nativeSetComposingRegion(start: Int, end: Int)

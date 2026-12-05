@@ -54,7 +54,7 @@ pub(crate) use bridge::{clipboard_revision, open_url};
 #[cfg(target_os = "android")]
 pub use host::jni_on_load;
 #[cfg(target_os = "android")]
-pub(crate) use host::{notify_opened, run, run_windows};
+pub(crate) use host::{notify_opened, post_message_dialog, run, run_windows};
 
 /// `winit`'s Android backend links `android-activity`'s `NativeActivity` glue, whose exported
 /// `ANativeActivity_onCreate` calls `android_main`. Rune hosts Android apps through

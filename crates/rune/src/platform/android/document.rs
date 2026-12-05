@@ -138,7 +138,7 @@ pub(super) fn start_pick(
             delete_local_ref(env, local_view);
             return Err("failed to allocate JNI string for MIME type".into());
         };
-        let Some(extra_arr) = new_jstring_array(env, &req.extra_mime_types) else {
+        let Some(extra_arr) = bridge::to_jstring_array(env, req.extra_mime_types.iter().map(String::as_str)) else {
             delete_local_ref(env, mime_jstr);
             delete_local_ref(env, name_jstr);
             delete_local_ref(env, local_view);
@@ -311,40 +311,6 @@ unsafe fn jstring_to_string(env: *mut JNIEnv, s: jstring) -> String {
         let out = String::from_utf16_lossy(slice);
         rel_chars(env, s, chars);
         out
-    }
-}
-
-unsafe fn new_jstring_array(env: *mut JNIEnv, items: &[String]) -> Option<jobjectArray> {
-    // SAFETY: `env` is valid.
-    unsafe {
-        let find_class = (**env).FindClass?;
-        let new_array = (**env).NewObjectArray?;
-        let set_elem = (**env).SetObjectArrayElement?;
-        let cls = find_class(env, c"java/lang/String".as_ptr());
-        if cls.is_null() {
-            jni_clear_exception(env);
-            return None;
-        }
-        let arr = new_array(env, items.len() as jsize, cls, ptr::null_mut());
-        delete_local_ref(env, cls);
-        if arr.is_null() {
-            jni_clear_exception(env);
-            return None;
-        }
-        for (i, item) in items.iter().enumerate() {
-            let Some(jstr) = new_jstring(env, item) else {
-                delete_local_ref(env, arr);
-                return None;
-            };
-            set_elem(env, arr, i as jsize, jstr);
-            delete_local_ref(env, jstr);
-            if let Some(check) = (**env).ExceptionCheck && check(env) != JNI_FALSE {
-                jni_clear_exception(env);
-                delete_local_ref(env, arr);
-                return None;
-            }
-        }
-        Some(arr)
     }
 }
 

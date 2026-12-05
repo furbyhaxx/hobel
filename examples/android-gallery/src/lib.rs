@@ -5,8 +5,10 @@
 
 #![forbid(unsafe_code)]
 
+mod dialog_scene;
+
 pub fn start() {
-    kit_gallery::build_app().run();
+    kit_gallery::build_app().on_key_capture(dialog_scene::open_shortcut).run();
 }
 
 rune::android_main!(start);
