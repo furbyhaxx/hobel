@@ -70,6 +70,7 @@ open class RuneActivity : Activity() {
         runeView.onDocumentPick = { requestId, intent ->
             launchDocumentPicker(requestId, intent)
         }
+        forwardOpenUrl(intent)
         setContentView(runeView)
         actionBar?.hide()
 
@@ -84,6 +85,18 @@ open class RuneActivity : Activity() {
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT,
                 cb,
             )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        forwardOpenUrl(intent)
+    }
+
+    private fun forwardOpenUrl(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            intent.dataString?.let(runeView::handleOpenUrl)
         }
     }
 

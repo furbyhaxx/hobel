@@ -319,8 +319,11 @@ impl<S: 'static> App<S> {
     /// URL value (`--server http://localhost:4096`) is one too. Linux: the same (never a `file:`
     /// URI), and `org.freedesktop.Application.Open`'s links; see the README. iOS: custom URL
     /// schemes and universal links delivered to `RuneIosAppDelegate`, `RuneIosSceneDelegate`,
-    /// embedded `RuneView`, or `rune::ios::handle_open_url` / `rune_ios_open_url`. Never called
-    /// on other platforms.
+    /// embedded `RuneView`, or `rune::ios::handle_open_url` / `rune_ios_open_url`.
+    /// Android: custom URL schemes and App Links dispatched by `RuneActivity` from
+    /// `ACTION_VIEW` intents, or forwarded by embedding hosts to `rune::android::handle_open_url`.
+    /// The first listening page gets the link in a UI-thread transaction before the next frame.
+    /// Never called on other platforms.
     pub fn on_open_url(mut self, f: fn(&mut S, &str, &mut Tx)) -> Self {
         self.on_open_url = Some(f);
         self

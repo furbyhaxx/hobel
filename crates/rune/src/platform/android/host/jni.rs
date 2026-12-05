@@ -69,6 +69,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
             jni_method(c"nativeFilePickCancelled", c"(J)V", document::native_file_pick_cancelled as *const () as *mut c_void),
             jni_method(c"nativeFilePickError", c"(JLjava/lang/String;)V", document::native_file_pick_error as *const () as *mut c_void),
             jni_method(c"nativeLocalesChanged", c"(Ljava/lang/String;)V", app_context::native_locales_changed as *const () as *mut c_void),
+            jni_method(c"nativeOpenUrl", c"(Ljava/lang/String;)V", super::super::links::native_open_url as *const () as *mut c_void),
         ];
         methods.extend(input::jni::native_methods());
         methods.extend(a11y::native_methods());

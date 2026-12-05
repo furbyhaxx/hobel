@@ -26,6 +26,8 @@
 //! doesn't receive. On iOS, `RuneIosAppDelegate` (`application:openURL:options:` and
 //! `application:continueUserActivity:restorationHandler:`), `RuneIosSceneDelegate`, embedded
 //! `RuneView` (`handleOpenURL:`), and `rune_ios_open_url` forward incoming URLs here.
+//! On Android, `RuneActivity` forwards `ACTION_VIEW` intents through `RuneView` on both launch
+//! and `onNewIntent`. Custom hosts can forward them through `rune::android::handle_open_url`.
 // The web build runs no native window, so nothing here is reached there.
 #![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 use std::path::PathBuf;
@@ -33,6 +35,42 @@ use std::sync::{Arc, Mutex};
 
 use crate::app::{App, AppHandle};
 use crate::el::Tx;
+
+/// Bounds incoming URLs while allowing OAuth callbacks with long tokens.
+#[cfg(any(target_os = "ios", target_os = "android", test))]
+pub(crate) const MAX_INCOMING_URL_LEN: usize = 16_384;
+
+/// Trims an incoming URL and checks its scheme and body without changing its spelling or escapes.
+/// App hooks must still check that the scheme and route are ones they intend to handle.
+#[cfg(any(target_os = "ios", target_os = "android", test))]
+pub(crate) fn sanitize_incoming_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_INCOMING_URL_LEN {
+        return None;
+    }
+    if trimmed.starts_with("//") {
+        return None;
+    }
+    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return None;
+    }
+    let colon = trimmed.find([':', '/', '?', '#'])?;
+    if trimmed.as_bytes()[colon] != b':' {
+        return None;
+    }
+    let (scheme, rest) = trimmed.split_at(colon);
+    let body = &rest[1..];
+    if scheme.is_empty()
+        || body.is_empty()
+        || !scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+        || !scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    {
+        return None;
+    }
+    Some(trimmed.to_owned())
+}
 
 /// `App::on_open_url`'s hook.
 pub(crate) type OnOpenUrl<S> = fn(&mut S, &str, &mut Tx);
@@ -135,7 +173,7 @@ impl<T: Send + 'static> Inbox<T> {
     }
 
     /// A delivery arrived: to the first listener, kept before one exists, else dropped.
-    #[cfg_attr(not(any(test, target_os = "macos", target_os = "windows", target_os = "linux")), allow(dead_code))]
+    #[cfg_attr(not(any(test, target_os = "macos", target_os = "windows", target_os = "linux", target_os = "android")), allow(dead_code))]
     pub(crate) fn receive(&self, item: T) {
         let _ = self.try_receive(item);
     }
@@ -164,6 +202,24 @@ impl<T: Send + 'static> Inbox<T> {
 }
 
 impl Inbox<String> {
+    /// An Android activity can be recreated in the same process after its old pages closed.
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn begin_android_launch(&self) {
+        let mut state = self.state.lock().unwrap_or_else(|err| err.into_inner());
+        match &state.funnel {
+            Funnel::Listening { listeners } if listeners.is_empty() => {}
+            Funnel::Closed => {}
+            _ => return,
+        }
+        state.funnel = Funnel::Unprepared { kept: Vec::new() };
+    }
+
+    /// Discards any cold-start links left over after the initial Android pages were registered.
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn settle_urls(&self) {
+        self.settle(&NativeUrl);
+    }
+
     /// The links the app was launched with, ahead of any that arrived since.
     #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
     pub(crate) fn launched(&self, urls: Vec<String>) {
@@ -176,8 +232,25 @@ impl Inbox<String> {
     /// if the app has the hook. Installs the handler if `prepare` didn't.
     #[inline]
     pub(crate) fn listen<S: 'static>(&'static self, app: &App<S>, glue: &dyn Glue) -> Option<Listening<String>> {
-        let hook = app.on_open_url?;
-        let handle: AppHandle<S> = app.handle();
+        self.listen_hook(app.on_open_url?, app.handle(), glue)
+    }
+
+    /// Sends URLs to a page that has already taken ownership of its app state and handle.
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn listen_page<S: 'static>(
+        &'static self,
+        hook: OnOpenUrl<S>,
+        handle: AppHandle<S>,
+    ) -> Option<Listening<String>> {
+        self.listen_hook(hook, handle, &NativeUrl)
+    }
+
+    fn listen_hook<S: 'static>(
+        &'static self,
+        hook: OnOpenUrl<S>,
+        handle: AppHandle<S>,
+        glue: &dyn Glue,
+    ) -> Option<Listening<String>> {
         self.listen_sink(glue, Arc::new(move |url: String| {
             handle.update(move |s, tx| {
                 #[cfg(feature = "hot")]
@@ -328,9 +401,12 @@ pub(crate) fn prepare() {
     }
 }
 
-/// A link from a later launch of the app (Windows, Linux, `single_instance`), or the Dock menu's
-/// jump list entry (macOS, `native_menu`).
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+/// The inbox used by the Android activity and embedding hosts.
+#[cfg(target_os = "android")]
+pub(crate) fn android_inbox() -> &'static Inbox { &INBOX }
+
+/// A link from the desktop or an Android `ACTION_VIEW` intent.
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos", target_os = "android"))]
 pub(crate) fn receive(url: String) { INBOX.receive(url); }
 
 /// A link from iOS (`UIApplicationDelegate`, `UISceneDelegate`, embedded `RuneView`, or
@@ -376,11 +452,9 @@ pub(crate) fn settle() {
 #[cfg(target_os = "macos")]
 use mac as platform;
 
-/// Windows and Linux: links come in launch arguments and down `single_instance`'s pipe or socket,
-/// so there is no handler to install, and nothing else can have taken it. Files come as launch
-/// arguments on Windows, so the open-files handler stays inactive there; Linux takes them from
-/// `org.freedesktop.Application.Open`.
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "ios"))]
+/// These platforms forward links without installing an OS handler. Linux alone forwards
+/// opened files to `App::on_open_files` through `org.freedesktop.Application.Open`.
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "ios", target_os = "android"))]
 mod platform {
     pub(super) fn handled_elsewhere() -> bool { false }
     pub(super) fn install() -> bool { true }
@@ -390,7 +464,7 @@ mod platform {
     pub(super) fn files_remove() {}
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios", target_os = "android")))]
 mod platform {
     pub(super) fn handled_elsewhere() -> bool { false }
     pub(super) fn install() -> bool { false }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::open_url::OpenUrlError;
-use crate::open_url::incoming::{Glue, Inbox};
+use crate::open_url::incoming::{Glue, Inbox, MAX_INCOMING_URL_LEN, sanitize_incoming_url};
 use crate::{App, AppSpec, Cx, Env, Runtime, el};
 
 use super::links::*;
@@ -29,6 +29,10 @@ impl Glue for IosGlue {
 
 fn fresh_inbox() -> &'static Inbox<String> {
     Box::leak(Box::new(Inbox::new()))
+}
+
+fn dispatch_incoming_url(inbox: &Inbox<String>, raw: &str) -> bool {
+    sanitize_incoming_url(raw).is_some_and(|url| inbox.try_receive(url))
 }
 
 #[test]

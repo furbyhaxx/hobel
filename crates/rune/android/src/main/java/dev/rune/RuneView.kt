@@ -825,6 +825,11 @@ open class RuneView(
         nativeLocalesChanged(locales.toLanguageTags())
     }
 
+    /** Forwards a deep link from the host activity to the first listening Rune page. */
+    fun handleOpenUrl(url: String) {
+        nativeOpenUrl(url)
+    }
+
     /** Returns true if Rune consumed Back (routed as Escape); false lets the Activity go back. */
     fun handleBack(): Boolean = nativeBack()
 
@@ -865,6 +870,7 @@ open class RuneView(
         languageTags: String,
     )
     private external fun nativeLocalesChanged(languageTags: String)
+    private external fun nativeOpenUrl(url: String)
     private external fun nativeSurfaceCreated(
         surface: Surface,
         width: Int,

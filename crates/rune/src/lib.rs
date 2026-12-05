@@ -361,6 +361,12 @@ pub use overlay::wayland_layer::WaylandLayer;
 pub use pixels::Pixels;
 pub use platform::accent::SystemAccent;
 pub use platform::accent::system_accent;
+/// Incoming link integration for hosts embedding Rune on Android.
+#[cfg(target_os = "android")]
+pub mod android {
+    pub use crate::platform::android::handle_open_url;
+}
+
 #[cfg(target_os = "android")]
 #[doc(hidden)]
 pub use platform::android as __android;

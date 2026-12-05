@@ -12,7 +12,9 @@ pub fn start() {
         let languages = rune_i18n::system_languages();
         eprintln!("Android gallery startup: dirs={dirs:?}, languages={languages:?}");
     }
-    kit_gallery::build_app().run();
+    kit_gallery::build_app()
+        .on_open_url(|_, url, _| eprintln!("Android gallery received URL: {url}"))
+        .run();
 }
 
 rune::android_main!(start);

@@ -44,6 +44,9 @@ use super::selection::ToolbarActions;
 #[cfg(target_os = "android")]
 use super::surface::AndroidSurface;
 
+mod hooks;
+use hooks::PageLinks;
+
 /// Display, inset, and theme state shared across every page in the Android activity.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct StackEnv {
@@ -110,6 +113,7 @@ impl PageEntry {
         let on_ready = app.on_ready.take();
         let on_close_request = app.on_close_request;
         let on_close = app.on_close;
+        let on_open_url = app.on_open_url;
         let shared_defaults = SharedWindowDefaults::from_app(&app);
         let shared_state = app.shared_state.take();
         let (app_spec, state, shared, runtime_config) = app.into_parts(None);
@@ -146,6 +150,7 @@ impl PageEntry {
             on_ready,
             on_close_request,
             on_close,
+            links: PageLinks::new(on_open_url),
             pending: Some(pending),
             rt: None,
             #[cfg(target_os = "android")]
@@ -202,6 +207,7 @@ impl PageEntry {
             on_ready,
             on_close_request,
             on_close,
+            links: PageLinks::new(None),
             pending: Some(PendingPage::SharedSecondary {
                 spec: Box::new(crate::SharedWindowSpec {
                     on_created: None,
@@ -250,13 +256,13 @@ pub(super) trait AndroidPage {
     fn start_visible(&self) -> bool;
     fn transparent(&self) -> bool;
     fn handle(&self) -> &WindowHandle;
-    fn connect_shared(&mut self, wake: Waker);
+    fn connect_shared(&mut self, wake: Waker, links: &'static crate::open_url::incoming::Inbox);
     fn ensure_runtime(&mut self, env: StackEnv, wake: &Waker);
     fn sync_env(&mut self, env: StackEnv);
     fn set_color_scheme(&mut self, scheme: ColorScheme, system_dark: bool);
     #[cfg(target_os = "android")]
     fn srgb_blend(&self) -> bool;
-    fn announce_created(&mut self);
+    fn announce_created(&mut self, links: &'static crate::open_url::incoming::Inbox);
     fn set_active(&mut self, active: bool, env: StackEnv, wake: &Waker);
     fn mark_closed(&mut self);
     fn drain_shared(&mut self, env: StackEnv, wake: &Waker) -> WindowRequests;
@@ -356,6 +362,7 @@ struct TypedPage<S: 'static> {
     on_ready: Option<crate::app::OnWindow>,
     on_close_request: Option<fn(&mut S, &mut Tx) -> CloseResponse>,
     on_close: Option<fn(&mut S, &mut Tx)>,
+    links: PageLinks<S>,
     pending: Option<PendingPage<S>>,
     rt: Option<HostRuntime<S>>,
     #[cfg(target_os = "android")]
@@ -376,27 +383,6 @@ struct TypedPage<S: 'static> {
 impl<S: 'static> Drop for TypedPage<S> {
     fn drop(&mut self) {
         self.notify_released();
-    }
-}
-
-impl<S: 'static> TypedPage<S> {
-    fn notify_released(&mut self) {
-        if self.announced {
-            self.announced = false;
-            if let Some(on_released) = self.on_window_released.as_mut() {
-                on_released(&self.handle);
-            }
-        }
-    }
-
-    fn notify_ready_after_draw(&mut self) {
-        if !self.ready_notified {
-            self.ready_notified = true;
-            self.handle.set_ready(true);
-            if let Some(on_ready) = self.on_ready.as_mut() {
-                on_ready(&self.handle);
-            }
-        }
     }
 }
 
@@ -421,7 +407,7 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         &self.handle
     }
 
-    fn connect_shared(&mut self, wake: Waker) {
+    fn connect_shared(&mut self, wake: Waker, links: &'static crate::open_url::incoming::Inbox) {
         #[cfg(target_os = "android")]
         self.clipboard.connect(wake.clone());
         self.shared_waker = wake.clone();
@@ -429,6 +415,7 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             rt.update_peer_waker(wake.clone());
         }
         self.shared.connect(wake);
+        self.links.listen(links, &self.shared);
     }
 
     fn ensure_runtime(&mut self, env: StackEnv, wake: &Waker) {
@@ -541,11 +528,12 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         )
     }
 
-    fn announce_created(&mut self) {
+    fn announce_created(&mut self, links: &'static crate::open_url::incoming::Inbox) {
         if self.announced {
             return;
         }
         self.announced = true;
+        self.links.listen(links, &self.shared);
         if let Some(created) = self.on_created.take() {
             created(self.handle.clone());
         }

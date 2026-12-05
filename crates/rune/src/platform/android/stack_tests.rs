@@ -5,6 +5,7 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use crate::open_url::incoming::Inbox;
 use crate::tok::type_;
 use crate::{
     App, AppSpec, CloseResponse, ColorScheme, Key, KeyEvent, Mods, TextEdit, TouchPhase, Tx,
@@ -14,11 +15,19 @@ use crate::{
 use super::stack::{BackOutcome, PageStack};
 
 fn make_stack() -> (PageStack, Arc<AtomicUsize>) {
+    static INBOX: Inbox = Inbox::new();
+    make_stack_with_links(&INBOX)
+}
+
+fn make_stack_with_links(links: &'static Inbox) -> (PageStack, Arc<AtomicUsize>) {
     let wakes = Arc::new(AtomicUsize::new(0));
     let wakes_cb = Arc::clone(&wakes);
-    let stack = PageStack::new(Arc::new(move || {
-        wakes_cb.fetch_add(1, Ordering::Relaxed);
-    }));
+    let stack = PageStack::new(
+        Arc::new(move || {
+            wakes_cb.fetch_add(1, Ordering::Relaxed);
+        }),
+        links,
+    );
     (stack, wakes)
 }
 
@@ -479,6 +488,56 @@ fn app_window_secondary_retains_state_across_close_and_reopen() {
     assert!(stack.pump());
     assert_eq!(close_count.load(Ordering::Relaxed), 2);
     assert_eq!(seen_counter.load(Ordering::Relaxed), 43);
+}
+
+#[test]
+fn deep_links_reach_first_listening_page_until_it_closes() {
+    static INBOX: Inbox = Inbox::new();
+    let received = Arc::new(Mutex::new(Vec::new()));
+    let state = received.clone();
+    let listener = App::new(AppSpec::new("Listener", (360.0, 800.0), Arc::<Mutex<Vec<String>>>::default, |_, _| el()))
+        .init(move || state)
+        .on_open_url(|seen, url, _| seen.lock().unwrap().push(url.to_owned()));
+    let mut root = App::new(AppSpec::new("Root", (360.0, 800.0), || (), |_, _| el()));
+    let (_, window) = root.window(WindowSpec::from_app("listener", listener));
+    let (mut stack, wakes) = make_stack_with_links(&INBOX);
+
+    INBOX.receive("rune-gallery://test?from=cold1".into());
+    INBOX.receive("rune-gallery://test?from=cold2".into());
+    stack.set_initial(vec![WindowSpec::from_app("root", root).into()]);
+    stack.step_top_frame(0.0);
+    assert_eq!(*received.lock().unwrap(), [
+        "rune-gallery://test?from=cold1",
+        "rune-gallery://test?from=cold2",
+    ]);
+
+    let wake_count = wakes.load(Ordering::Relaxed);
+    INBOX.receive("https://example.com/warm".into());
+    assert!(wakes.load(Ordering::Relaxed) > wake_count);
+    stack.pump();
+    assert_eq!(received.lock().unwrap().last().unwrap(), "https://example.com/warm");
+
+    window.close();
+    stack.pump();
+    assert!(stack.has_live_key("listener"));
+    assert!(!INBOX.try_receive("rune-gallery://test?from=closed".into()));
+
+    window.open();
+    stack.pump();
+    INBOX.receive("rune-gallery://test?from=reopened".into());
+    stack.pump();
+    assert_eq!(*received.lock().unwrap(), [
+        "rune-gallery://test?from=cold1",
+        "rune-gallery://test?from=cold2",
+        "https://example.com/warm",
+        "rune-gallery://test?from=reopened",
+    ]);
+
+    stack.shutdown();
+    assert!(!INBOX.try_receive("rune-gallery://test?from=destroyed".into()));
+    INBOX.begin_android_launch();
+    assert!(INBOX.try_receive("rune-gallery://test?from=recreated".into()));
+    INBOX.settle_urls();
 }
 
 #[test]
