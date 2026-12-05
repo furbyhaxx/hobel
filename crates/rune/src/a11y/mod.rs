@@ -1,14 +1,14 @@
 //! Accessibility on the OS side: each window and overlay gets an AccessKit platform adapter
 //! (UI Automation on Windows, NSAccessibility on macOS, AT-SPI on Linux, TalkBack on Android,
-//! UIAccessibility on iOS). The adapter's handlers run wherever the OS calls them; they only
-//! queue what they heard and wake the host, whose thread then activates the runtime's tree
-//! (`a11y/tree.rs`), runs the actions and sends tree updates. Until a client asks, the runtime
-//! builds nothing.
+//! iOS). Desktop and iOS adapter handlers queue requests for the host thread. Android's node
+//! provider already runs on the host thread and answers the first query with the live tree.
+//! Actions are queued and handled on the host thread. Until a client asks, the runtime builds
+//! no accessibility tree.
 #![cfg_attr(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android", target_os = "ios"))), allow(dead_code))]
 
 use std::sync::{Arc, Mutex};
 
-use accesskit::{ActionHandler, ActionRequest, ActivationHandler, DeactivationHandler, TreeUpdate};
+use accesskit::{ActionHandler, ActionRequest, DeactivationHandler, TreeUpdate};
 
 use crate::runtime::Runtime;
 
@@ -125,8 +125,10 @@ impl Shared {
     }
 }
 
+#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 pub(super) struct Activation(pub(super) Arc<Shared>);
-impl ActivationHandler for Activation {
+#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+impl accesskit::ActivationHandler for Activation {
     fn request_initial_tree(&mut self) -> Option<TreeUpdate> {
         // The host's thread builds the tree on the wake; the adapter answers with a
         // placeholder until then.

@@ -73,6 +73,15 @@ rune::android_main!(start);
 
 Include `crates/rune/android/src/main/java` in your Android project and declare `dev.rune.RuneActivity` with `android:theme="@android:style/Theme.DeviceDefault.NoActionBar"` (avoiding a title bar on the starting window; `RuneActivity` also requests `Window.FEATURE_NO_TITLE`), `<meta-data android:name="dev.rune.lib_name" android:value="your_crate" />`, and `android:windowSoftInputMode="adjustNothing"`.
 
+### Accessibility
+
+With Rune's default `accessibility` feature, TalkBack and UI Automator can read the current
+Rune widget tree on their first query. Give controls accessible names with `El::label` when
+their visible text does not already provide one.
+
+Use `tx.announce("Saved", LiveRegion::Polite)` in a handler to report a change without moving
+focus. Use `LiveRegion::Assertive` for messages that need immediate attention.
+
 ### Clipboard image copy (`RuneClipboardProvider`)
 
 Plain text, HTML, sensitive secret copy, and image paste work out of the box. To also allow `Tx::copy_image` and rich image copies on Android, declare `dev.rune.RuneClipboardProvider` inside `<application>` in your `AndroidManifest.xml` (unexported, with temporary URI grants enabled so only the pasting app can read the image):

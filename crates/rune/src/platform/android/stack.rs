@@ -211,6 +211,11 @@ impl PageStack {
     }
 
     #[cfg(all(target_os = "android", feature = "accessibility"))]
+    pub(super) fn a11y_initial_tree(&mut self, link: &mut crate::a11y::AccessibilityLink) -> Option<(accesskit::TreeUpdate, bool)> {
+        self.top_page_mut()?.a11y_initial_tree(link)
+    }
+
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
     pub(crate) fn a11y_receive(&mut self, a11y: &mut crate::a11y::android::Adapter) -> bool {
         self.top_page_mut().is_some_and(|p| p.a11y_receive(a11y))
     }

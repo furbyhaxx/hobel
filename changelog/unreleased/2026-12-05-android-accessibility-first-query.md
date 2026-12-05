@@ -1,0 +1,1 @@
+- Android accessibility clients such as TalkBack and UI Automator now see Rune's controls on their first query, without waiting for another frame.

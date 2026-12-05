@@ -108,7 +108,9 @@ unsafe extern "system" fn native_a11y_create_node_info(
                 unsafe { accesskit_android::jni::objects::JObject::from_raw(this.cast()) };
             super::host::with_host_mut(|host| {
                 host.a11y
-                    .create_accessibility_node_info(&mut ak_env, &host_obj, virtual_view_id)
+                    .create_accessibility_node_info(&mut ak_env, &host_obj, virtual_view_id, |link| {
+                        host.stack.a11y_initial_tree(link)
+                    })
                     .into_raw()
                     .cast()
             })
@@ -144,7 +146,9 @@ unsafe extern "system" fn native_a11y_find_focus(
                 unsafe { accesskit_android::jni::objects::JObject::from_raw(this.cast()) };
             super::host::with_host_mut(|host| {
                 host.a11y
-                    .find_focus(&mut ak_env, &host_obj, focus_type)
+                    .find_focus(&mut ak_env, &host_obj, focus_type, |link| {
+                        host.stack.a11y_initial_tree(link)
+                    })
                     .into_raw()
                     .cast()
             })
@@ -219,8 +223,10 @@ unsafe extern "system" fn native_a11y_hover(
             if env.is_null() || this.is_null() {
                 return JNI_FALSE;
             }
-            let events = super::host::with_host_mut(|host| host.a11y.on_hover_event(action, x, y))
-                .flatten();
+            let events = super::host::with_host_mut(|host| {
+                host.a11y.on_hover_event(action, x, y, |link| host.stack.a11y_initial_tree(link))
+            })
+            .flatten();
             let Some(events) = events else {
                 return JNI_FALSE;
             };
