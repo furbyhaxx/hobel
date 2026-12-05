@@ -99,6 +99,7 @@ open class RuneActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        runeView.onLocalesChanged(newConfig.locales)
         val dark = isDark(newConfig)
         if (dark != lastDark) {
             lastDark = dark

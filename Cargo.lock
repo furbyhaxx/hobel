@@ -151,6 +151,7 @@ version = "0.0.1"
 dependencies = [
  "kit-gallery",
  "rune",
+ "rune-i18n",
 ]
 
 [[package]]
@@ -4190,6 +4191,7 @@ dependencies = [
  "rune-core",
  "rune-edit",
  "rune-gpu",
+ "rune-i18n",
  "rune-image",
  "rune-media",
  "rune-motion",

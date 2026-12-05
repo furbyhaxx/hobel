@@ -41,6 +41,8 @@ pub use format::PluralCategory;
 pub use i18n::I18n;
 pub use locale::negotiate;
 pub use system::posix_languages;
+#[cfg(target_os = "android")]
+pub use system::set_android_languages;
 pub use system::system_languages;
 pub use template::Part;
 pub use template::parts;

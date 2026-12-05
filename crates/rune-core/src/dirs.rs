@@ -7,17 +7,19 @@
 //! let crash_log = dirs.logs().join("crash.log");
 //! ```
 //!
-//! | Folder | macOS, iOS | Windows | elsewhere (XDG) |
-//! | --- | --- | --- | --- |
-//! | config | `~/Library/Application Support/<id>` | `%APPDATA%\<id>` | `$XDG_CONFIG_HOME/<id>` (`~/.config`) |
-//! | data | `~/Library/Application Support/<id>` | `%APPDATA%\<id>` | `$XDG_DATA_HOME/<id>` (`~/.local/share`) |
-//! | cache | `~/Library/Caches/<id>` | `%LOCALAPPDATA%\<id>\Cache` | `$XDG_CACHE_HOME/<id>` (`~/.cache`) |
-//! | state | `~/Library/Application Support/<id>` | `%LOCALAPPDATA%\<id>` | `$XDG_STATE_HOME/<id>` (`~/.local/state`) |
-//! | logs | `~/Library/Logs/<id>` | `%LOCALAPPDATA%\<id>\Logs` | `$XDG_STATE_HOME/<id>/logs` |
+//! | Folder | macOS, iOS | Windows | Android | elsewhere (XDG) |
+//! | --- | --- | --- | --- | --- |
+//! | config | `~/Library/Application Support/<id>` | `%APPDATA%\<id>` | `filesDir/config/<id>` | `$XDG_CONFIG_HOME/<id>` (`~/.config`) |
+//! | data | `~/Library/Application Support/<id>` | `%APPDATA%\<id>` | `filesDir/data/<id>` | `$XDG_DATA_HOME/<id>` (`~/.local/share`) |
+//! | cache | `~/Library/Caches/<id>` | `%LOCALAPPDATA%\<id>\Cache` | `cacheDir/<id>` | `$XDG_CACHE_HOME/<id>` (`~/.cache`) |
+//! | state | `~/Library/Application Support/<id>` | `%LOCALAPPDATA%\<id>` | `(noBackupFilesDir or filesDir)/state/<id>` | `$XDG_STATE_HOME/<id>` (`~/.local/state`) |
+//! | logs | `~/Library/Logs/<id>` | `%LOCALAPPDATA%\<id>\Logs` | `cacheDir/<id>/logs` | `$XDG_STATE_HOME/<id>/logs` |
 //!
 //! Home is `HOME`, or `USERPROFILE` on Windows. Windows falls back to `<home>\AppData\Roaming`
 //! and `<home>\AppData\Local` when `APPDATA` or `LOCALAPPDATA` is unset, and a relative XDG
 //! variable is ignored, as the XDG spec says.
+//! The Android host uses `filesDir` for home and app-scoped external Downloads, if available.
+//! Android processes without a Rune host use the XDG rules.
 //!
 //! [`ROOT_ENV`] (`RUNE_DIRS_ROOT`) moves every folder an app writes under one root,
 //! `<root>/{config,data,cache,state,logs}/<id>` and `<root>/downloads`, so a test or an isolated
@@ -34,6 +36,29 @@ use std::{
 /// Puts every folder of every app under this one, for tests and isolated runs.
 pub const ROOT_ENV: &str = "RUNE_DIRS_ROOT";
 
+#[cfg(any(target_os = "android", test))]
+struct AndroidPaths {
+    files: PathBuf,
+    cache: PathBuf,
+    no_backup_files: Option<PathBuf>,
+    downloads: Option<PathBuf>,
+}
+
+#[cfg(target_os = "android")]
+static ANDROID_PATHS: std::sync::OnceLock<AndroidPaths> = std::sync::OnceLock::new();
+
+/// Registers the app sandbox directories received from Android's application context.
+#[cfg(target_os = "android")]
+#[doc(hidden)]
+pub fn set_android_paths(
+    files: PathBuf,
+    cache: PathBuf,
+    no_backup_files: Option<PathBuf>,
+    downloads: Option<PathBuf>,
+) {
+    let _ = ANDROID_PATHS.set(AndroidPaths { files, cache, no_backup_files, downloads });
+}
+
 /// An app's folders. Resolve them once at startup with [`AppDirs::new`] (or
 /// [`AppDirs::from_env`] with an injected lookup) and pass the value to the code that writes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,7 +74,8 @@ pub struct AppDirs {
 
 impl AppDirs {
     /// The folders of the app with this id (a reverse-DNS name is conventional), from the
-    /// process environment. `None` on the web, or when no home folder can be found.
+    /// Android host or the process environment. `None` on the web, or when the necessary
+    /// folders can't be resolved.
     pub fn new(app_id: &str) -> Option<AppDirs> {
         Self::from_env(app_id, |k| std::env::var_os(k))
     }
@@ -60,10 +86,9 @@ impl AppDirs {
         Some(Bases::resolve(&var)?.app(app_id))
     }
 
-    /// Every folder under `root` (the [`ROOT_ENV`] layout), with the real home from the process
-    /// environment.
+    /// Every folder under `root` (the [`ROOT_ENV`] layout), with the real platform home.
     pub fn rooted(root: impl Into<PathBuf>, app_id: &str) -> AppDirs {
-        let home = home_from(|k| std::env::var_os(k));
+        let home = home();
         Bases::rooted(root.into(), home).app(app_id)
     }
 
@@ -101,13 +126,17 @@ impl AppDirs {
     pub fn is_rooted(&self) -> bool { self.bases.rooted }
 }
 
-/// The user's home folder from the process environment: `HOME`, or `USERPROFILE` (then
-/// `HOMEDRIVE` + `HOMEPATH`) on Windows.
+/// The user's home folder: the Android app's files directory when hosted, `USERPROFILE`
+/// (then `HOMEDRIVE` + `HOMEPATH`) on Windows, or `HOME` elsewhere.
 pub fn home() -> Option<PathBuf> {
+    #[cfg(target_os = "android")]
+    if let Some(paths) = ANDROID_PATHS.get() {
+        return Some(paths.files.clone());
+    }
     home_from(|k| std::env::var_os(k))
 }
 
-/// [`home`] with the environment looked up through `var`.
+/// Looks up the user's home folder through the supplied environment.
 pub fn home_from(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     let set = |k: &str| var(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     #[cfg(target_os = "windows")]
@@ -205,12 +234,44 @@ impl Bases {
     }
 
     fn resolve(var: &impl Fn(&str) -> Option<OsString>) -> Option<Bases> {
+        #[cfg(target_os = "android")]
+        if let Some(paths) = ANDROID_PATHS.get() {
+            return Some(Self::resolve_android(var, paths));
+        }
         let set = |k: &str| var(k).filter(|v| !v.is_empty()).map(PathBuf::from);
         let home = home_from(var);
-        if let Some(root) = set(ROOT_ENV) {
-            return Some(Bases::rooted(root, home));
+        if let Some(root) = Self::root_from(var) {
+            return Some(Self::rooted(root, home));
         }
-        Bases::platform(&set, home)
+        Self::platform(&set, home)
+    }
+
+    fn root_from(var: &impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+        var(ROOT_ENV).filter(|value| !value.is_empty()).map(PathBuf::from)
+    }
+
+    #[cfg(any(target_os = "android", test))]
+    fn resolve_android(var: &impl Fn(&str) -> Option<OsString>, paths: &AndroidPaths) -> Bases {
+        if let Some(root) = Self::root_from(var) {
+            Self::rooted(root, Some(paths.files.clone()))
+        } else {
+            Self::from_android(paths)
+        }
+    }
+
+    #[cfg(any(target_os = "android", test))]
+    fn from_android(paths: &AndroidPaths) -> Bases {
+        let state = paths.no_backup_files.as_ref().unwrap_or(&paths.files);
+        Self {
+            config: Place::at(paths.files.join("config")),
+            data: Place::at(paths.files.join("data")),
+            cache: Place::at(paths.cache.clone()),
+            state: Place::at(state.join("state")),
+            logs: Place::nested(paths.cache.clone(), "logs"),
+            home: Some(paths.files.clone()),
+            downloads: paths.downloads.clone(),
+            rooted: false,
+        }
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -267,3 +328,7 @@ impl Bases {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "dirs_tests.rs"]
+mod tests;

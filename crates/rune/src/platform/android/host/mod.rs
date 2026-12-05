@@ -30,6 +30,7 @@ use super::surface::AndroidSurface;
 
 use self::emit::post_wake_from_any_thread;
 
+mod app_context;
 mod emit;
 mod jni;
 mod selection;

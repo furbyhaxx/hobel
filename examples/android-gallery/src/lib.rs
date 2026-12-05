@@ -6,6 +6,12 @@
 #![forbid(unsafe_code)]
 
 pub fn start() {
+    #[cfg(target_os = "android")]
+    {
+        let dirs = rune::dirs::AppDirs::new("dev.rune.gallery");
+        let languages = rune_i18n::system_languages();
+        eprintln!("Android gallery startup: dirs={dirs:?}, languages={languages:?}");
+    }
     kit_gallery::build_app().run();
 }
 

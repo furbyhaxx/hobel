@@ -3,7 +3,8 @@
 /// The OS's preferred languages: Windows' Preferred languages list
 /// (`HKCU\Control Panel\International\User Profile\Languages`, falling back to
 /// `GetUserPreferredUILanguages`), macOS' and iOS' `NSLocale.preferredLanguages`, the browser's
-/// `navigator.languages`, and the POSIX locale variables elsewhere ([`posix_languages`]).
+/// `navigator.languages`, Android's `LocaleList` when hosted by Rune, and the POSIX locale
+/// variables elsewhere ([`posix_languages`]).
 pub fn system_languages() -> Vec<String> {
     platform()
 }
@@ -27,7 +28,7 @@ pub fn posix_languages(var: impl Fn(&str) -> Option<String>) -> Vec<String> {
 
 /// Trims whitespace, skips empty entries, and removes duplicates while keeping preference order.
 #[cfg_attr(
-    not(any(test, target_os = "windows", target_os = "macos", target_os = "ios", target_arch = "wasm32")),
+    not(any(test, target_os = "android", target_os = "windows", target_os = "macos", target_os = "ios", target_arch = "wasm32")),
     allow(dead_code)
 )]
 fn normalize_tags<I, S>(tags: I) -> Vec<String>
@@ -44,6 +45,27 @@ where
         out.push(tag.to_owned());
     }
     out
+}
+
+#[cfg(any(test, target_os = "android"))]
+fn parse_android_locale_list(tags: &str) -> Vec<String> {
+    normalize_tags(tags.split(','))
+}
+
+#[cfg(target_os = "android")]
+static ANDROID_LANGUAGES: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::new());
+
+/// Updates the preferred languages from Android's `LocaleList.toLanguageTags()`.
+#[cfg(target_os = "android")]
+#[doc(hidden)]
+pub fn set_android_languages(tags: &str) {
+    let languages = parse_android_locale_list(tags);
+    *ANDROID_LANGUAGES.write().unwrap_or_else(|err| err.into_inner()) = languages;
+}
+
+#[cfg(target_os = "android")]
+fn platform() -> Vec<String> {
+    ANDROID_LANGUAGES.read().unwrap_or_else(|err| err.into_inner()).clone()
 }
 
 /// Parses a Windows double-NUL-terminated (`ZZ` / `MULTI_SZ`) UTF-16 language list, stopping at
@@ -117,7 +139,7 @@ fn platform() -> Vec<String> {
     normalize_tags(nav.language())
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "ios", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "android", target_os = "windows", target_os = "macos", target_os = "ios", target_arch = "wasm32")))]
 fn platform() -> Vec<String> {
     posix_languages(|name| std::env::var_os(name).and_then(|value| value.into_string().ok()))
 }

@@ -1,0 +1,1 @@
+- Android apps can use `AppDirs`, `Prefs`, and `rune_i18n::system_languages()` at startup without setting environment variables. Rune uses the app's sandbox and refreshes the preferred languages when the Android configuration changes.
