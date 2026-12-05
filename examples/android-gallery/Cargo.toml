@@ -12,5 +12,8 @@ crate-type = ["cdylib", "rlib"]
 kit-gallery = { path = "../kit-gallery" }
 rune = { workspace = true, default-features = true }
 
+[target.'cfg(target_os = "android")'.dependencies]
+rune-notify = { workspace = true }
+
 [lints]
 workspace = true

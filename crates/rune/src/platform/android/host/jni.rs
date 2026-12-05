@@ -78,6 +78,8 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         }
         // SAFETY: `env` is a valid JNIEnv; missing `RuneClipboard` class is handled non-fatally.
         unsafe { bridge::register_clipboard_natives(env) };
+        // SAFETY: `env` is this thread's live JNI environment during `JNI_OnLoad`.
+        unsafe { rune_notify::android::register_jni(env) };
         JNI_VERSION_1_6
     })
 }

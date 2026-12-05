@@ -5,8 +5,14 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(target_os = "android")]
+mod notify_scene;
+
 pub fn start() {
-    kit_gallery::build_app().run();
+    let app = kit_gallery::build_app();
+    #[cfg(target_os = "android")]
+    let app = notify_scene::install(app);
+    app.run();
 }
 
 rune::android_main!(start);

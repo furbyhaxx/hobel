@@ -3,7 +3,10 @@ name = "rune-notify"
 version = "0.0.1"
 edition.workspace = true
 license.workspace = true
-description = "System notifications for Rune apps: UNUserNotificationCenter on macOS, toast notifications on Windows, org.freedesktop.Notifications on Linux."
+description = "Native system notifications for Android, Linux, macOS, and Windows."
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { workspace = true }

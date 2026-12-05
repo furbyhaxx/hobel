@@ -73,6 +73,55 @@ rune::android_main!(start);
 
 Include `crates/rune/android/src/main/java` in your Android project and declare `dev.rune.RuneActivity` with `android:theme="@android:style/Theme.DeviceDefault.NoActionBar"` (avoiding a title bar on the starting window; `RuneActivity` also requests `Window.FEATURE_NO_TITLE`), `<meta-data android:name="dev.rune.lib_name" android:value="your_crate" />`, and `android:windowSoftInputMode="adjustNothing"`.
 
+### Notifications
+
+To ask for permission and post notifications with [`rune-notify`](crates/rune-notify), target
+Android API 33 or later and add this outside `<application>` in `AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+```
+
+Install `rune_notify::on_click` at app launch. Call `rune_notify::request_permission` in response
+to a user action, then post when the callback reports `permission.is_allowed()`. Android 8–12 have
+no prompt; the same call reports the current setting. Posting by itself never prompts.
+
+```rust,ignore
+rune_notify::on_click(|click| {
+    println!("Opened {} via {:?}", click.id, click.action());
+});
+// From a button or other user action:
+rune_notify::request_permission(|permission| {
+    if permission.is_allowed() {
+        rune_notify::post(&rune_notify::Notification::new("ready", "Export ready")
+            .body("Tap to return to the app.")
+            .action("open", "Open"));
+    }
+});
+```
+
+In `examples/android-gallery`, use **Request permission**, then **Post notification**. Open the
+notification shade and tap **Open demo** to see the action id returned to the gallery.
+
+`RuneActivity` delivers a tap on the notification or one of its buttons whether the app is
+already running or Android needs to start it. Treat click data as untrusted input because the
+launcher activity is exported. Keep incoming deep links on the separate `ACTION_VIEW` path.
+
+Notifications are silent by default and `sound(true)` uses a separate channel with the system
+sound. The channels use the app label unless `rune_notify::register` supplies a name. Users can
+change their settings for each channel.
+
+The launcher icon is used as the small notification icon by default. Supply a monochrome icon
+by putting this inside `<application>`:
+
+```xml
+<meta-data android:name="dev.rune.notification_icon" android:resource="@drawable/ic_stat_notification" />
+```
+
+Custom host activities should pass an Activity context to `RuneView` and forward `onCreate`
+(after constructing the view), `onNewIntent`, `onRequestPermissionsResult` and `onDestroy` to
+`RuneNotify.deliver`, `deliver`, `permissionResult` and `detach`, respectively.
+
 ### Clipboard image copy (`RuneClipboardProvider`)
 
 Plain text, HTML, sensitive secret copy, and image paste work out of the box. To also allow `Tx::copy_image` and rich image copies on Android, declare `dev.rune.RuneClipboardProvider` inside `<application>` in your `AndroidManifest.xml` (unexported, with temporary URI grants enabled so only the pasting app can read the image):

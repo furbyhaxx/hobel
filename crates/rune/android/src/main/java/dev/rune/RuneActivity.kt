@@ -72,6 +72,7 @@ open class RuneActivity : Activity() {
         }
         setContentView(runeView)
         actionBar?.hide()
+        RuneNotify.deliver(intent)
 
         if (Build.VERSION.SDK_INT >= 33) {
             val cb = OnBackInvokedCallback {
@@ -85,6 +86,21 @@ open class RuneActivity : Activity() {
                 cb,
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        RuneNotify.deliver(intent)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        RuneNotify.permissionResult(this, requestCode)
     }
 
     override fun onResume() {
@@ -170,6 +186,7 @@ open class RuneActivity : Activity() {
             }
             backCallback = null
         }
+        RuneNotify.detach(this)
         runeView.onDestroy()
         super.onDestroy()
     }
