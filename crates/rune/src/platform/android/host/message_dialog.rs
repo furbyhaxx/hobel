@@ -10,6 +10,7 @@ use jni_sys::{JNI_OK, JNI_TRUE, JNIEnv, JNINativeMethod, jint, jlong, jobject, j
 
 use crate::message_dialog::android::Request;
 use crate::platform::android::bridge::{self, LocalRef, jni_clear_exception, jni_guard, jni_method};
+use crate::platform::android::jni_strings::to_jstring_array;
 
 use super::ViewBridge;
 
@@ -92,7 +93,7 @@ unsafe fn post_rune_view(
         let result = (|| {
             let title = bridge::to_jstring(env, request.title)?;
             let body = bridge::to_jstring(env, request.body)?;
-            let labels = bridge::to_jstring_array(env, request.buttons.iter().map(|b| b.label()))?;
+            let labels = to_jstring_array(env, request.buttons.iter().map(|b| b.label()))?;
             let slots = bridge::to_jint_array(env, &request.slots)?;
             let args = [
                 jvalue { j: id }, jvalue { l: title }, jvalue { l: body },

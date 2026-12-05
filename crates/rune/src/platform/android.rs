@@ -27,6 +27,8 @@ pub(crate) mod input;
 #[cfg(test)]
 mod input_tests;
 #[cfg(target_os = "android")]
+mod jni_strings;
+#[cfg(target_os = "android")]
 mod logcat;
 pub(crate) mod machine;
 #[cfg(test)]

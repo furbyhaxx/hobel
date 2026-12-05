@@ -17,6 +17,7 @@ use crate::file_dialog::FileHandleProvider;
 
 use super::bridge::{self, jni_clear_exception, jni_guard};
 use super::host::{self, ViewBridge};
+use super::jni_strings::to_jstring_array;
 use super::picker::{PickAction, PickAnswer, PickRequest, PickedDocument};
 
 /// [`FileHandleProvider`] backed by an Android `content://` document URI.
@@ -138,7 +139,7 @@ pub(super) fn start_pick(
             delete_local_ref(env, local_view);
             return Err("failed to allocate JNI string for MIME type".into());
         };
-        let Some(extra_arr) = bridge::to_jstring_array(env, req.extra_mime_types.iter().map(String::as_str)) else {
+        let Some(extra_arr) = to_jstring_array(env, req.extra_mime_types.iter().map(String::as_str)) else {
             delete_local_ref(env, mime_jstr);
             delete_local_ref(env, name_jstr);
             delete_local_ref(env, local_view);
