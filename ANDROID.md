@@ -73,6 +73,14 @@ rune::android_main!(start);
 
 Include `crates/rune/android/src/main/java` in your Android project and declare `dev.rune.RuneActivity` with `android:theme="@android:style/Theme.DeviceDefault.NoActionBar"` (avoiding a title bar on the starting window; `RuneActivity` also requests `Window.FEATURE_NO_TITLE`), `<meta-data android:name="dev.rune.lib_name" android:value="your_crate" />`, and `android:windowSoftInputMode="adjustNothing"`.
 
+### Dialogs and the soft keyboard
+
+Open **Open keyboard dialog** in `examples/android-gallery` and tap the text field.
+Rune-kit dialogs, anchored menus and popovers, and toast regions stay inside the
+visible area. Use `Dialog::footer` for actions that should stay visible while the
+body scrolls, or `Dialog::bottom_aligned` for a sheet. On Android 11 and later,
+overlays follow the system keyboard animation.
+
 ### Clipboard image copy (`RuneClipboardProvider`)
 
 Plain text, HTML, sensitive secret copy, and image paste work out of the box. To also allow `Tx::copy_image` and rich image copies on Android, declare `dev.rune.RuneClipboardProvider` inside `<application>` in your `AndroidManifest.xml` (unexported, with temporary URI grants enabled so only the pasting app can read the image):

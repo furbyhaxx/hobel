@@ -5,8 +5,12 @@
 
 #![forbid(unsafe_code)]
 
+mod keyboard_dialog;
+
 pub fn start() {
-    kit_gallery::build_app().run();
+    let mut gallery = kit_gallery::build_app();
+    gallery.window(keyboard_dialog::scene());
+    gallery.run();
 }
 
 rune::android_main!(start);

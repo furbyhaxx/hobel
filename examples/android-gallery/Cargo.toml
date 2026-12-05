@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 kit-gallery = { path = "../kit-gallery" }
 rune = { workspace = true, default-features = true }
+rune-kit.workspace = true
 
 [lints]
 workspace = true

@@ -163,7 +163,8 @@ impl<'a, S: 'static> FilePicker<'a, S> {
         let narrow = self.width.is_some_and(|w| w < NARROW_BREAKPOINT);
         let mut root = col().key("file-picker").fill(k.c.bg_base).radius(k.radius.lg).border(1.0, k.c.border_base).clip_rounded(k.radius.lg);
         root = match self.width { Some(w) => root.w(w), None => root.w_full() };
-        root = match self.height { Some(h) => root.h(h), None => root.h_full().min_h(320.0) };
+        root = match self.height { Some(h) => root.h(h), None => root.h_full() };
+        root = root.shrink().min_h(0.0);
 
         root = root
             .child(self.build_header(k))

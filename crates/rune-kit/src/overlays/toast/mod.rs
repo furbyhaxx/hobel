@@ -112,8 +112,8 @@ impl Toast {
     }
 }
 
-/// The bottom-right stack toasts live in (32 points from the right, 48 from the bottom,
-/// 12 apart). Mount it with `crate::root` as an overlay.
+/// The bottom-right stack toasts live in (32 points from the visible right, 48 from the visible
+/// bottom, 12 apart). Mount it with `crate::root` as an overlay.
 pub struct ToastRegion {
     toasts: Vec<El>,
 }
@@ -127,13 +127,14 @@ impl ToastRegion {
         self
     }
     pub fn build(self, _k: &Kit) -> El {
-        col()
-            .key("toast-region")
-            .role("region")
-            .label("Notifications")
-            .pin(None, None, Some(32.0), Some(48.0))
-            .gap(12.0)
-            .children(self.toasts)
+        col().key("toast-layer").absolute(0.0, 0.0).w_full().h_full()
+            .window_inset_padding([0.0, 32.0, 48.0, 0.0])
+            .justify_end()
+            .child(row().w_full().shrink().min_h(0.0).justify_end().child(
+                col().key("toast-region").role("region").label("Notifications")
+                    .shrink().min_w(0.0).min_h(0.0).gap(12.0)
+                    .children(self.toasts.into_iter().map(|toast| toast.max_w_frac(1.0))),
+            ))
     }
 }
 

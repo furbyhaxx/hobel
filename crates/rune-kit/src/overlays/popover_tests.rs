@@ -214,3 +214,23 @@ fn long_description_wraps_inside_surface() {
         );
     }
 }
+
+#[test]
+fn anchored_popover_fits_above_keyboard_inside_safe_area() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let k = Kit::neutral(true);
+        let trigger = el().key("t").absolute(410.0, 345.0).size(30.0, 30.0);
+        let popup = anchored(&k, el().key("popup").size(260.0, 350.0), "t", Placement::BottomStart, 4.0);
+        crate::root(col().child(trigger), [popup])
+    }
+    let mut rt = Runtime::new((), view, (500.0, 600.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    rt.set_safe_area([32.0, 45.0, 24.0, 20.0]);
+    rt.set_keyboard_inset(300.0);
+    rt.frame(0.0);
+
+    let [x, y, w, h] = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("popup")).unwrap().rect;
+    assert!(x >= 20.0 && x + w <= 455.0);
+    assert!(y >= 32.0 && y + h <= 300.0);
+    assert!(h > 100.0);
+}
