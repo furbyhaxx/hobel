@@ -139,8 +139,18 @@ class Toolchain:
         return Check("kotlinc", self.kotlinc, "")
 
     def jdk_check(self) -> Check:
-        return Check("JDK (java, javac, keytool, jarsigner)", self.jdk["java"] if all(self.jdk.values()) else None,
-                     "install JDK 17 or later and set JAVA_HOME to it")
+        label = "JDK (java, javac, keytool, jarsigner)"
+        hint = "install JDK 17 or later and set JAVA_HOME to it"
+        javac = self.jdk["javac"]
+        if javac is None or not all(self.jdk.values()):
+            return Check(label, None, hint)
+        result = subprocess.run([javac, "-version"], capture_output=True, text=True, check=False)
+        version = re.search(r"\bjavac\s+(\d+)[^\s]*", result.stdout + result.stderr)
+        if result.returncode or version is None:
+            return Check(label, None, f"could not read the version from {javac}; {hint}")
+        if int(version[1]) < 17:
+            return Check(label, None, f"found javac {version[1]}; {hint}")
+        return Check(label, f"{self.jdk['java']} ({version[0]})", "")
 
 
 def rust_targets(cwd: Path) -> set[str]:

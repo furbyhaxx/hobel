@@ -128,10 +128,20 @@ fn android_commands_route_abi_options_and_adb_arguments() {
 #[test]
 #[cfg(unix)]
 fn android_doctor_reports_missing_sdk_without_breaking_desktop_diagnostics() {
+    use std::os::unix::fs::PermissionsExt;
+
     let dir = TempDir::new("android-doctor");
+    let jdk_bin = dir.path().join("jdk/bin");
+    fs::create_dir_all(&jdk_bin).unwrap();
+    for tool in ["java", "javac", "keytool", "jarsigner"] {
+        let path = jdk_bin.join(tool);
+        fs::write(&path, "#!/bin/sh\nprintf 'javac 11.0.1\\n'\n").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
     let mut rune = std::process::Command::new(env!("CARGO_BIN_EXE_rune"));
     rune.arg("doctor").current_dir(dir.path())
         .env("ANDROID_HOME", dir.path().join("missing-sdk"))
+        .env("JAVA_HOME", dir.path().join("jdk"))
         .env_remove("ANDROID_SDK_ROOT")
         .env_remove("ANDROID_NDK_HOME")
         .env_remove("ANDROID_NDK_LATEST_HOME");
@@ -143,6 +153,7 @@ fn android_doctor_reports_missing_sdk_without_breaking_desktop_diagnostics() {
     let output = String::from_utf8_lossy(&strict.stdout);
     assert!(output.contains("missing Android SDK: install the Android SDK and set ANDROID_HOME"), "{output}");
     assert!(output.contains("missing Android build-tools") && output.contains("sdkmanager"), "{output}");
+    assert!(output.contains("found javac 11; install JDK 17 or later"), "{output}");
 }
 
 #[test]

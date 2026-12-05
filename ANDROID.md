@@ -108,7 +108,7 @@ The Rune packager replaces `${applicationId}` with the final application ID. If 
 
 ## Use `dev.rune` in a Gradle app
 
-Build the Kotlin host as an Android library archive (AAR) with Gradle 8.13, JDK 17+, and Android SDK platform 36:
+Build the Kotlin host as an Android library archive (AAR) with Gradle 8.13, JDK 17+, Android SDK platform 36, and Build Tools 36.0.0:
 
 ```sh
 gradle -p crates/rune/android assembleRelease
