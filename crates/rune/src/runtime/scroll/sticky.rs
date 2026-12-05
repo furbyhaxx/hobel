@@ -95,9 +95,9 @@ pub(in crate::runtime) fn anchored_target(
     scrolls: &HashMap<NodeId, ScrollState>,
     virtuals: &HashMap<String, crate::el::virtual_list::VirtualList>,
     j: usize,
-    viewport: (f32, f32),
+    window: [f32; 4],
 ) -> [f32; 4] {
-    anchored_target_inner(nodes, scrolls, virtuals, j, viewport, 0)
+    anchored_target_inner(nodes, scrolls, virtuals, j, window, 0)
 }
 
 pub(in crate::runtime) fn anchored_target_inner(
@@ -105,7 +105,7 @@ pub(in crate::runtime) fn anchored_target_inner(
     scrolls: &HashMap<NodeId, ScrollState>,
     virtuals: &HashMap<String, crate::el::virtual_list::VirtualList>,
     j: usize,
-    viewport: (f32, f32),
+    window: [f32; 4],
     depth: usize,
 ) -> [f32; 4] {
     let mut t = nodes[j].target;
@@ -121,9 +121,9 @@ pub(in crate::runtime) fn anchored_target_inner(
         && let Some(a) = &nodes[anc].above
         && let Some(k) = super::anchor_index(nodes, anc, a)
     {
-        let at = anchored_target_inner(nodes, scrolls, virtuals, k, viewport, depth + 1);
+        let at = anchored_target_inner(nodes, scrolls, virtuals, k, window, depth + 1);
         let b = crate::runtime::anchor::boundary_index(nodes, anc);
-        let bounds = crate::runtime::anchor::anchor_bounds_depth(nodes, scrolls, virtuals, b, viewport, depth + 1);
+        let bounds = crate::runtime::anchor::anchor_bounds_depth(nodes, scrolls, virtuals, b, window, depth + 1);
         let (w, h) = (nodes[anc].target[2] - nodes[anc].target[0], nodes[anc].target[3] - nodes[anc].target[1]);
         let (ax, ay, _, _) = super::anchor_position(a, at, (w, h), bounds);
         dx += ax - nodes[anc].target[0];

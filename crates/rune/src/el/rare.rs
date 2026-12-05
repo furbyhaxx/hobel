@@ -109,6 +109,7 @@ pub(crate) struct ElCold {
     pub(crate) matched_motion: Option<Box<Anim>>,
     pub(crate) scroll: Option<ScrollSpec>,
     pub(crate) scroll_axes: ScrollAxes,
+    pub(crate) window_inset_padding: Option<[f32; 4]>,
     /// `El::wheel_scrolls`: the viewport a wheel over this element scrolls, in place of what it
     /// starts on.
     pub(crate) wheel_scrolls: Option<Box<str>>,
@@ -208,6 +209,7 @@ impl Empty for ElCold {
         matched_motion: None,
         scroll: None,
         scroll_axes: ScrollAxes::Y,
+        window_inset_padding: None,
         wheel_scrolls: None,
         on_path: None,
         sticky: None,

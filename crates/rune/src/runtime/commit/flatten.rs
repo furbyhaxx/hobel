@@ -413,6 +413,14 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
     let selection_off = crate::el::selection_off(el_ref.cold.selection_enabled, parent.is_some_and(|p| t.nodes[p].selection_off));
     let mirror = dir_effect == crate::el::DirEffect::Mirror;
     let (mut s, mut input) = el.new_scratch();
+    if let Some([top, right, bottom, left]) = el.as_el().cold.window_inset_padding {
+        let [t, r, b, l] = t.window_insets;
+        let style = el.style_mut(&mut s);
+        style.set_pad_top(top + t);
+        style.set_pad_right(right + r);
+        style.set_pad_bottom(bottom + b);
+        style.set_pad_left(left + l);
+    }
     if let Some(sx) = parent_sx { apply_scroll_x_child(el.style_mut(&mut s), sx); }
     let (measure, secure_measure) = {
         let text = el.text_mut(&mut s);
