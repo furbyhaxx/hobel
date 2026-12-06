@@ -312,6 +312,8 @@ pub(super) trait AndroidPage {
     #[cfg(target_os = "android")]
     fn handle_release(&mut self);
     #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_initial_tree(&mut self, link: &mut crate::a11y::AccessibilityLink) -> Option<(accesskit::TreeUpdate, bool)>;
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
     fn a11y_receive(&mut self, a11y: &mut crate::a11y::android::Adapter) -> bool;
     #[cfg(all(target_os = "android", feature = "accessibility"))]
     fn a11y_sync(
@@ -841,6 +843,11 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         if let Some(rt) = &mut self.rt {
             rt.core_mut().touch_handle_release();
         }
+    }
+
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_initial_tree(&mut self, link: &mut crate::a11y::AccessibilityLink) -> Option<(accesskit::TreeUpdate, bool)> {
+        crate::a11y::android::initial_update(self.rt.as_mut()?, link)
     }
 
     #[cfg(all(target_os = "android", feature = "accessibility"))]

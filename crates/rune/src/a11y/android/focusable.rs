@@ -184,6 +184,11 @@ impl AndroidTreeIndex {
         self.dirty = true;
     }
 
+    #[cfg(all(feature = "accessibility", target_os = "android"))]
+    pub(super) fn has_tree(&self) -> bool {
+        self.root.is_some()
+    }
+
     /// True before the first tree update or while keyboard focus sits on the root `Window` node.
     #[inline]
     pub(crate) fn focus_is_root(&self) -> bool {
