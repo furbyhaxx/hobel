@@ -1,8 +1,12 @@
 //! Media playback, zero-copy native video surfaces and audio recording for Rune. Apps normally
 //! reach these types through `rune`, which re-exports them.
 
+#[cfg(target_os = "android")]
+mod aaudio;
 pub mod audio;
 mod lock;
+#[cfg(target_os = "android")]
+mod media_ndk;
 pub mod native_surface;
 pub mod recorder;
 pub mod video;

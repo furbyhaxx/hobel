@@ -20,7 +20,6 @@ import java.lang.ref.WeakReference
 
 /** Notification bridge used by RuneActivity and by hosts embedding a RuneView. */
 object RuneNotify {
-    private const val REQUEST_CODE = 0x524e
     private const val UNAVAILABLE = 0
     private const val DENIED = 1
     private const val ALLOWED = 2
@@ -46,14 +45,8 @@ object RuneNotify {
         }
     }
 
-    private sealed interface PermissionRequest {
-        data object Idle : PermissionRequest
-        data class Waiting(val owner: Activity, val ticket: Long) : PermissionRequest
-    }
-
     @Volatile private var host: Host? = null
     private var activity = WeakReference<Activity>(null)
-    private var request: PermissionRequest = PermissionRequest.Idle
     private val main = Handler(Looper.getMainLooper())
 
     /** Called on the main thread before the Rust app starts. RuneView does this automatically. */
@@ -65,7 +58,6 @@ object RuneNotify {
     /** Called on the main thread when the host Activity is destroyed. */
     fun detach(owner: Activity) {
         if (activity.get() === owner) activity.clear()
-        finishRequest(owner, UNAVAILABLE)
     }
 
     /** Delivers and consumes only Rune's notification intents, not ACTION_VIEW deep links. */
@@ -87,18 +79,6 @@ object RuneNotify {
         nativeClick(id, action, info)
     }
 
-    /** Forwards Activity.onRequestPermissionsResult; only Rune's request code is handled. */
-    fun permissionResult(owner: Activity, requestCode: Int) {
-        if (requestCode == REQUEST_CODE) finishRequest(owner, permission())
-    }
-
-    private fun finishRequest(owner: Activity, status: Int) {
-        val waiting = request as? PermissionRequest.Waiting ?: return
-        if (waiting.owner !== owner) return
-        request = PermissionRequest.Idle
-        nativePermissionResult(waiting.ticket, status)
-    }
-
     @JvmStatic private fun available(): Boolean = host?.manager != null
 
     @JvmStatic private fun permission(): Int {
@@ -110,7 +90,6 @@ object RuneNotify {
         return if (manager.areNotificationsEnabled()) ALLOWED else DENIED
     }
 
-    @Suppress("DEPRECATION")
     @JvmStatic private fun requestPermission(ticket: Long): Boolean = main.post {
         val status = permission()
         val owner = activity.get()
@@ -118,15 +97,8 @@ object RuneNotify {
             status != DENIED || Build.VERSION.SDK_INT < 33 -> nativePermissionResult(ticket, status)
             owner == null || owner.isFinishing || owner.isDestroyed -> nativePermissionResult(ticket, UNAVAILABLE)
             owner.applicationInfo.targetSdkVersion < 33 -> nativePermissionResult(ticket, status)
-            else -> {
-                request = PermissionRequest.Waiting(owner, ticket)
-                try {
-                    owner.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_CODE)
-                } catch (_: IllegalStateException) {
-                    finishRequest(owner, UNAVAILABLE)
-                } catch (_: SecurityException) {
-                    finishRequest(owner, DENIED)
-                }
+            else -> RunePermissions.request(Manifest.permission.POST_NOTIFICATIONS) {
+                nativePermissionResult(ticket, permission())
             }
         }
     }

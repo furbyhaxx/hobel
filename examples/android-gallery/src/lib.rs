@@ -8,6 +8,8 @@
 mod dialog_scene;
 mod keyboard_dialog;
 #[cfg(target_os = "android")]
+mod media;
+#[cfg(target_os = "android")]
 mod notify_scene;
 
 pub fn start() {
@@ -23,6 +25,8 @@ pub fn start() {
     gallery.window(keyboard_dialog::scene());
     #[cfg(target_os = "android")]
     let gallery = notify_scene::install(gallery);
+    #[cfg(target_os = "android")]
+    let gallery = gallery.on_ready(|_| media::open());
     gallery.run();
 }
 

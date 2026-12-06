@@ -36,6 +36,8 @@ pub(crate) mod machine;
 #[cfg(test)]
 mod machine_tests;
 mod page;
+#[cfg(target_os = "android")]
+pub(crate) mod permissions;
 pub(crate) mod picker;
 #[cfg(test)]
 mod picker_tests;

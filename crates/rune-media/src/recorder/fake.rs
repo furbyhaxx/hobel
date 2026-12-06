@@ -162,7 +162,7 @@ pub(super) fn write_wav(path: &Path, input: &Input, frames: u64) -> Result<(), S
     let fail = |e: std::io::Error| format!("couldn't write {}: {e}", path.display());
     let bytes = frames.checked_mul(2).filter(|b| *b <= u32::MAX as u64 - 36).ok_or_else(|| "the recording is too long for a WAV file".to_string())?;
     let mut out = BufWriter::new(std::fs::File::create(path).map_err(fail)?);
-    out.write_all(&wav_header(input.rate, bytes as u32)).map_err(fail)?;
+    out.write_all(&wav_header(input.rate, 1, bytes as u32)).map_err(fail)?;
     for i in 0..frames {
         let s = (input.sample(i).clamp(-1.0, 1.0) * 32767.0).round() as i16;
         out.write_all(&s.to_le_bytes()).map_err(fail)?;
@@ -170,7 +170,8 @@ pub(super) fn write_wav(path: &Path, input: &Input, frames: u64) -> Result<(), S
     out.flush().map_err(fail)
 }
 
-fn wav_header(rate: u32, data: u32) -> [u8; 44] {
+pub(super) fn wav_header(rate: u32, channels: u16, data: u32) -> [u8; 44] {
+    let frame_bytes = channels * 2;
     let mut h = [0u8; 44];
     let put = |h: &mut [u8; 44], at: usize, b: &[u8]| h[at..at + b.len()].copy_from_slice(b);
     put(&mut h, 0, b"RIFF");
@@ -178,10 +179,10 @@ fn wav_header(rate: u32, data: u32) -> [u8; 44] {
     put(&mut h, 8, b"WAVEfmt ");
     put(&mut h, 16, &16u32.to_le_bytes());
     put(&mut h, 20, &1u16.to_le_bytes()); // PCM
-    put(&mut h, 22, &1u16.to_le_bytes()); // mono
+    put(&mut h, 22, &channels.to_le_bytes());
     put(&mut h, 24, &rate.to_le_bytes());
-    put(&mut h, 28, &rate.saturating_mul(2).to_le_bytes());
-    put(&mut h, 32, &2u16.to_le_bytes());
+    put(&mut h, 28, &rate.saturating_mul(u32::from(frame_bytes)).to_le_bytes());
+    put(&mut h, 32, &frame_bytes.to_le_bytes());
     put(&mut h, 34, &16u16.to_le_bytes());
     put(&mut h, 36, b"data");
     put(&mut h, 40, &data.to_le_bytes());

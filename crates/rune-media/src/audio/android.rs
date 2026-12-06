@@ -1,0 +1,67 @@
+//! AAudio PCM sink, driven by the common audio worker and ring buffer.
+
+use super::{AudioBackend, AudioOutputError, SinkDevice, SinkError, ValidatedSpec};
+use crate::aaudio::{Config, Error, Stream};
+
+pub(super) fn open(spec: &ValidatedSpec) -> Result<Box<dyn SinkDevice>, AudioOutputError> {
+    let config = Config { format: spec.format, rate: spec.sample_rate, channels: spec.channels };
+    let stream = Stream::output(config).map_err(|e| AudioOutputError::OpenFailed(e.to_string()))?;
+    Ok(Box::new(Sink { config, state: State::Open(stream) }))
+}
+
+enum State {
+    Closed,
+    Open(Stream),
+    Running(Stream),
+}
+
+struct Sink {
+    config: Config,
+    state: State,
+}
+
+impl Sink {
+    fn write_once(&mut self, pcm: &[u8]) -> Result<usize, Error> {
+        if let State::Running(stream) = &mut self.state {
+            return stream.write(pcm);
+        }
+        let mut stream = match std::mem::replace(&mut self.state, State::Closed) {
+            State::Open(stream) | State::Running(stream) => stream,
+            State::Closed => Stream::output(self.config)?,
+        };
+        stream.start()?;
+        self.state = State::Running(stream);
+        let State::Running(stream) = &mut self.state else { unreachable!() };
+        stream.write(pcm)
+    }
+}
+
+impl SinkDevice for Sink {
+    fn backend(&self) -> AudioBackend { AudioBackend::AAudio }
+
+    fn write(&mut self, pcm: &[u8]) -> Result<usize, SinkError> {
+        match self.write_once(pcm) {
+            Err(e) if e.disconnected() => {
+                self.state = State::Closed;
+                self.write_once(pcm).map_err(|e| SinkError::Lost(e.to_string()))
+            }
+            result => result.map_err(|e| SinkError::Lost(e.to_string())),
+        }
+    }
+
+    fn latency_frames(&mut self) -> Result<u64, SinkError> {
+        let State::Running(stream) = &mut self.state else { return Ok(0) };
+        match stream.queued() {
+            Err(e) if e.disconnected() => {
+                self.state = State::Closed;
+                Ok(0)
+            }
+            result => result.map_err(|e| SinkError::Lost(e.to_string())),
+        }
+    }
+
+    fn flush(&mut self) -> Result<(), SinkError> {
+        self.state = State::Closed;
+        Ok(())
+    }
+}

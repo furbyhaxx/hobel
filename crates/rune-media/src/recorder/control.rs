@@ -245,6 +245,9 @@ impl Control {
             (Phase::Asking { attempt } | Phase::Opening { attempt, .. }, Event::Failed { attempt: a, error }) if a == attempt => {
                 (Phase::Failed(error), Effects::none())
             }
+            (Phase::Recording { attempt, .. } | Phase::Paused { attempt, .. }, Event::Failed { attempt: a, error }) if a == attempt => {
+                (Phase::Failed(error), Effects::one(Silence))
+            }
 
             (Phase::Recording { attempt, source, mut anchor }, Event::Interrupted { attempt: a, reason, duration }) if a == attempt => {
                 advance(&mut self.elapsed, &mut anchor, now);

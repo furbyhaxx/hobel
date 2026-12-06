@@ -5,6 +5,8 @@
 //!
 //! Callers normally reach these types through `rune`, which re-exports them.
 
+#[cfg(target_os = "android")]
+mod android;
 mod buffer;
 pub(crate) mod input;
 #[cfg(target_os = "linux")]
@@ -20,7 +22,7 @@ pub use input::AudioInputState;
 pub use input::AudioInputStream;
 pub use input::list_audio_input_devices;
 mod silent;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
 mod unsupported;
 mod worker;
 
@@ -32,9 +34,11 @@ use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 use worker::{Shared, apply_event};
 
+#[cfg(target_os = "android")]
+use android as backend;
 #[cfg(target_os = "linux")]
 use linux as backend;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
 use unsupported as backend;
 
 /// Minimum supported sample rate in Hz.
@@ -92,6 +96,8 @@ impl SampleFormat {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum AudioBackend {
+    /// Android's native AAudio API.
+    AAudio,
     /// PulseAudio (including PipeWire via `pipewire-pulse`).
     PulseAudio,
     /// Advanced Linux Sound Architecture (ALSA).

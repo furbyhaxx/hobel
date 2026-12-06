@@ -60,6 +60,7 @@ open class RuneActivity : Activity() {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         configureEdgeToEdge()
+        RunePermissions.attach(this)
         runeView = RuneView(this, nativeLibraryName())
         runeView.onDocumentPick = { requestId, intent ->
             launchDocumentPicker(requestId, intent)
@@ -94,15 +95,6 @@ open class RuneActivity : Activity() {
         if (intent?.action == Intent.ACTION_VIEW) {
             intent.dataString?.let(runeView::handleOpenUrl)
         }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        RuneNotify.permissionResult(this, requestCode)
     }
 
     override fun onStart() {
@@ -200,6 +192,12 @@ open class RuneActivity : Activity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        RunePermissions.deliver(this, requestCode, permissions, grantResults)
+    }
+
     override fun onDestroy() {
         if (Build.VERSION.SDK_INT >= 33) {
             (backCallback as? OnBackInvokedCallback)?.let { cb ->
@@ -208,6 +206,7 @@ open class RuneActivity : Activity() {
             backCallback = null
         }
         RuneNotify.detach(this)
+        RunePermissions.detach(this)
         runeView.onDestroy()
         super.onDestroy()
     }
