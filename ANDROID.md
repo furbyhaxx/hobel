@@ -25,35 +25,50 @@ Rune runs natively on Android without `winit`'s event loop at runtime: a small K
   - Soft keyboard overlap maps separately to `Cx::keyboard_inset()` (dp from bottom) so `El::on_edge_drag` bands stay bound to hardware chrome while views can pad by `cx.safe_area()[2].max(cx.keyboard_inset())` and focused text fields auto-scroll above the keyboard.
   - System Back always routes `Key::Escape` through a synchronous zero-dt frame and asks the runtime whether the key was consumed (`take_key_consumed`). Consumed (closing a modal/panel, blurring a focused text field, cancelling a drag, or an app `on_key` returning `true`) keeps the Activity open and schedules a redraw; unconsumed (including when a non-text control such as a button keeps focus) delegates to Android to leave the Activity.
 
-## Prerequisites
+## Build and run an APK
 
-- Rust targets:
-  ```sh
-  rustup target add aarch64-linux-android x86_64-linux-android
-  ```
-- Android SDK (`ANDROID_HOME`) with a platform (`platforms/android-*`) and build-tools (`aapt2`, `d8`, `zipalign`, `apksigner`).
-- Android NDK (`ANDROID_NDK_LATEST_HOME` or `$ANDROID_HOME/ndk/*`).
-- `kotlinc` and `keytool` (JDK) on `PATH`.
-
-## Building and running `examples/android-hello`
-
-Build a signed debug APK without Gradle:
+From a Rune checkout, build and run the gallery on a connected Android device or emulator:
 
 ```sh
-bash scripts/android-run.sh --build-only --abi x86_64
+scripts/android-app examples/android-gallery --install --launch
 ```
 
-Install and launch on a running emulator or connected device:
+Or use the installed [Rune CLI](crates/rune-cli/README.md) in your own app:
 
 ```sh
-bash scripts/android-run.sh --abi x86_64       # x86_64 emulator
-bash scripts/android-run.sh --abi arm64-v8a    # arm64 device or emulator
-adb logcat -s Rune
+rune doctor --android
+rune android run --manifest-path my-app/Cargo.toml
 ```
+
+Builds need a Linux or macOS host, Python 3.10+, JDK 17+, the Kotlin command-line compiler, and the Android SDK and NDK. Set `ANDROID_HOME` to the SDK directory. Install the SDK packages and the Rust targets for the ABIs you want to build:
+
+```sh
+sdkmanager 'platforms;android-35' 'build-tools;36.0.0' 'ndk;28.2.13676358' platform-tools
+rustup target add aarch64-linux-android x86_64-linux-android
+```
+
+Use `rune android devices` to get a serial and pass `-s SERIAL` or set `ANDROID_SERIAL` if more than one device is connected. `rune android logcat -s SERIAL` streams the `Rune` tag; add `-- -d -s Rune` to print existing messages and exit. The legacy `scripts/android-run.sh` still defaults to building, installing, and launching `examples/android-hello` for `x86_64`; use `--build-only` to skip the device.
+
+## Build for distribution
+
+```sh
+rune android build --manifest-path my-app/Cargo.toml --abi all --release \
+  --app-id com.example.myapp --name 'My App' --version-code 2 --version-name 1.0.1 \
+  --icon path/to/icon.png
+```
+
+- `--abi all` packages `arm64-v8a` and `x86_64` in one APK. `armeabi-v7a` is not supported. With neither `--abi` nor a device action, the default is `arm64-v8a`; with a device action, the packager chooses a supported ABI from the device.
+- Artifacts go under Cargo's target directory in `android/<package>/<abi>/`, with release artifacts in `release/`. Pass `--out` to change the directory. Release packaging strips the copied Rust library and checks its JNI entry point and native dependencies before signing.
+- Upgrades need the same signing key. Local builds reuse `~/.android/debug.keystore`; even a `--release` build uses that debug key unless you provide a distribution key. If an old APK used a different key, reinstalling it with the same package name requires removing the old app and its data first.
+- For distribution, set `RUNE_ANDROID_KS`, `RUNE_ANDROID_KS_ALIAS`, and `RUNE_ANDROID_KS_PASS` in your shell or CI secret store. You can also supply `--ks`, `--ks-alias`, and `--ks-pass`, but use the environment for passwords to keep them out of shell history. Set `RUNE_ANDROID_KEY_PASS` if the private key has a different password.
+- Add `--aab` for a signed Android App Bundle alongside the APK. Install `bundletool` on `PATH` or set `BUNDLETOOL_JAR` to the [standalone JAR](https://github.com/google/bundletool/releases). Use the APK for `adb install`; the bundle is for an app store or `bundletool build-apks`.
+- `--icon` creates launcher images for six Android densities. Supply your own adaptive icon layers in `res/` and reference them from your manifest if you need an adaptive icon.
+
+Run `rune android build --help` or `scripts/android-app --help` for every flag.
 
 ## Writing an Android Rune app
 
-Compile your crate as a `cdylib` and export the entry point with `rune::android_main!`:
+`rune new my-app --android` creates a desktop and Android starter, including the manifest. For an existing crate, add `[lib]` with `crate-type = ["cdylib", "rlib"]` in `Cargo.toml` and export the entry point with `rune::android_main!`:
 
 ```rust,ignore
 use rune::{App, AppSpec, Cx, El, col, text};
@@ -71,7 +86,11 @@ pub fn start() {
 rune::android_main!(start);
 ```
 
-Include `crates/rune/android/src/main/java` in your Android project and declare `dev.rune.RuneActivity` with `android:theme="@android:style/Theme.DeviceDefault.NoActionBar"` (avoiding a title bar on the starting window; `RuneActivity` also requests `Window.FEATURE_NO_TITLE`), `<meta-data android:name="dev.rune.lib_name" android:value="your_crate" />`, and `android:windowSoftInputMode="adjustNothing"`.
+**Return from the Android entry function.** `App::try_run`, `App::run`, and the `run_windows` family register the app or window factory and return immediately on Android. `Ok(())` means registration succeeded, not that your app closed or the first frame rendered. Android's Activity drives Rune from its event loop. Do not wait after the call, start a competing event loop, or call `std::process::exit`.
+
+If there is no `AndroidManifest.xml` next to `Cargo.toml`, the packager creates one with the Rune launcher activity, shared library name, and clipboard provider. Keep a custom manifest there or pass `--android-manifest`; the script compiles a `res/` directory beside it. `--scheme my-app` adds a browsable intent filter for `my-app:` links to `RuneActivity` and sets `singleTask` so an existing Activity can receive the intent. `--permission RECORD_AUDIO` adds a manifest declaration; permissions that Android grants at runtime still need an in-app request.
+
+For a custom manifest, declare `dev.rune.RuneActivity` with `android:theme="@android:style/Theme.DeviceDefault.NoActionBar"` and `android:windowSoftInputMode="adjustNothing"`. Set `dev.rune.lib_name` on the Activity to your Cargo library name without `lib` or `.so` (the packager sets this automatically on `RuneActivity`).
 
 Use this Activity attribute to keep the Rust app alive across rotation, split-screen resizing, and changes to locale, density, text size, and dark mode:
 
@@ -168,7 +187,20 @@ Plain text, HTML, sensitive secret copy, and image paste work out of the box. To
     android:grantUriPermissions="true" />
 ```
 
-When packaging directly with `aapt2` without Gradle, substitute your manifest `package` name for `${applicationId}` (for example `dev.rune.hello.rune.clipboard`). Apps that omit the `<provider>` entry receive `CopyImageError::Failed` on image copy without crashing or modifying the existing clipboard.
+The Rune packager replaces `${applicationId}` with the final application ID. If you invoke `aapt2` yourself, substitute the ID before linking. Without this provider, image copy returns `CopyImageError::Failed` without modifying the clipboard.
+
+## Use `dev.rune` in a Gradle app
+
+Build the Kotlin host as an Android library archive (AAR) with Gradle 8.13, JDK 17+, Android SDK platform 36, and Build Tools 36.0.0:
+
+```sh
+gradle -p crates/rune/android assembleRelease
+# Output: crates/rune/android/build/outputs/aar/rune-android-release.aar
+```
+
+The AAR includes the Kotlin host, clipboard provider, and rules that keep JNI names intact when shrinking. It does not include your app's Rust library. Copy the AAR to your Android app module's `libs/` and add `implementation(files("libs/rune-android-release.aar"))` and `implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.21")` in the `dependencies` block. A local AAR does not carry Maven dependency metadata.
+
+Add your Cargo-built `lib<name>.so` files under `src/main/jniLibs/<abi>/` and register `RuneActivity` and its `dev.rune.lib_name` meta-data in your app manifest as shown above. Build the AAR from the same Rune revision your Rust crate uses.
 
 ### Translucent surfaces
 

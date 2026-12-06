@@ -3,6 +3,7 @@
 //! Workspace lints enforce `deny(unsafe_code)` across the crate; only the leaf process-group
 //! signal helpers in `dev::proc` opt in locally.
 
+mod android;
 pub mod args;
 pub mod config;
 pub mod dev;
@@ -106,5 +107,6 @@ pub fn run(argv: &[String]) -> Result<(), CliError> {
         args::Command::Dev(opts) => dev::run(&opts),
         args::Command::Check(opts) => pins::run_check(&opts),
         args::Command::Doctor(opts) => doctor::run(&opts),
+        args::Command::Android(opts) => android::run(opts),
     }
 }

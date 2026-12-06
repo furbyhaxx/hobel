@@ -1,6 +1,6 @@
 # rune-cli
 
-First-class cross-platform CLI (`rune`) for creating, checking, and running Rune applications without repository scripts, Bash, or Python.
+Create, check, and run Rune apps with `rune`. The CLI works outside the Rune checkout. Desktop commands need no Bash or Python; Android packaging uses Python 3.10+ and the standard Android toolchain.
 
 ## Install
 
@@ -22,6 +22,7 @@ cargo install --path crates/rune-cli
   - When `dx` `0.7.10` is not installed — or by default on Windows, where stock upstream `dx` `0.7.10` has known patching bugs — automatically falls back to a native watch-and-restart `cargo run` loop. Pass `--mode hot` to require `dx` hot patching or `--mode restart` to always use watch-and-restart. Set `RUNE_DX=/path/to/dx` (or `RUNE_DX_UNPINNED=1`) to use a patched or newer Dioxus CLI build without hitting the exact `0.7.10` version pin. Hot-patch builds default `CARGO_TARGET_DIR` to the workspace's own `target/` directory (overridable via `--target-dir` or `RUNE_DEV_TARGET_DIR`).
 - `rune check` — verifies Rune git URL, revision, `[patch.crates-io]` list, and `Cargo.lock` alignment (plus optional `--wasm-bindgen-cli`), then runs `cargo check` (or `--pins-only`).
 - `rune doctor` — inspects `rustc`, `cargo`, platform prerequisites (Windows GNU `dlltool`, Linux `libxkbcommon`/`libwayland-client`), `dx` `0.7.10` status, and the current project's config and pins.
+- `rune android run` — builds, installs, and launches an Android app. Start with `rune new my-app --android` for a new app and `rune doctor --android` to check your tools. See the [Android guide](../../ANDROID.md) for signing, multi-ABI builds, and App Bundles.
 
 ## Project configuration
 

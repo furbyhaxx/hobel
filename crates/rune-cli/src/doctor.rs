@@ -70,17 +70,20 @@ pub fn run(opts: &DoctorArgs) -> Result<(), CliError> {
 
     let cwd = env::current_dir()
         .map_err(|err| CliError::new(format!("cannot read current directory: {err}")))?;
-    match find_manifest(opts.manifest_path.as_deref(), &cwd) {
+    let android_cwd = match find_manifest(opts.manifest_path.as_deref(), &cwd) {
         Ok(manifest) => {
             errors += check_project(&manifest, opts.rune_manifest.as_deref());
+            manifest.parent().unwrap_or(&cwd).to_path_buf()
         }
         Err(err) => {
             if opts.manifest_path.is_some() {
                 return Err(err);
             }
             println!("[info] project: no Cargo.toml found in current directory");
+            cwd
         }
-    }
+    };
+    errors += check_android(opts, &android_cwd);
 
     if errors > 0 {
         Err(CliError::new(format!(
@@ -88,6 +91,24 @@ pub fn run(opts: &DoctorArgs) -> Result<(), CliError> {
         )))
     } else {
         Ok(())
+    }
+}
+
+fn check_android(opts: &DoctorArgs, cwd: &Path) -> usize {
+    let configured = ["ANDROID_HOME", "ANDROID_SDK_ROOT", "ANDROID_NDK_HOME", "ANDROID_NDK_LATEST_HOME"]
+        .iter()
+        .any(|name| env::var_os(name).is_some_and(|value| !value.is_empty()));
+    if !opts.android && !configured {
+        println!("[info] Android SDK not configured; run `rune doctor --android` for Android setup checks");
+        return 0;
+    }
+    match crate::android::invoke("doctor", [cwd]) {
+        Ok(0) => 0,
+        Ok(_) => usize::from(opts.android),
+        Err(err) => {
+            println!("[warn] Android: {err}");
+            usize::from(opts.android)
+        }
     }
 }
 

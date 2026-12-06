@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo 'android-app: install Python 3.10 or later and add python3 to PATH' >&2
+  exit 1
+fi
+exec python3 -B "$(dirname "$0")/android_app.py" "$@"
