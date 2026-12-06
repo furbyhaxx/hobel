@@ -522,7 +522,14 @@ impl Measurement<'_> {
                 let (root_id, _) = flatten::flatten_with_buf(
                     root,
                     flatten::Place::root(),
-                    &mut flatten::FlattenTarget { path_buf: &mut path_buf, taffy: &mut taffy, nodes: &mut nodes, scale, memo_ctx: &mut memo_ctx },
+                    &mut flatten::FlattenTarget {
+                        path_buf: &mut path_buf,
+                        taffy: &mut taffy,
+                        nodes: &mut nodes,
+                        scale,
+                        window_insets: crate::runtime::anchor::window_insets(self.safe_area, self.keyboard_inset),
+                        memo_ctx: &mut memo_ctx,
+                    },
                 );
                 let (pending, reused, taken_paths, missed) = (memo_ctx.pending, memo_ctx.reused, memo_ctx.taken_paths, memo_ctx.missed_virtual_memo);
                 path_buf.clear();

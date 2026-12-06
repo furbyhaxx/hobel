@@ -99,6 +99,7 @@ fn same_el_cold(a: &crate::el::ElCold, b: &crate::el::ElCold, expanded_virtual_r
         virtual_rows_version, virtual_rows_append_only, virtual_overscan, virtual_row_set_pos, virtual_sticky_headers, virtual_items, glide, input, time_scale, help, help_icons, help_cut, help_side, help_delay, help_anchor, help_open, material, aspect_fit, list_disc, a11y, selection_enabled, wheel_scrolls, on_path, data,
         expanded_memo: _,
         virtual_flat: _,
+        window_inset_padding,
         #[cfg(debug_assertions)]
         scroll_source: _,
         #[cfg(debug_assertions)]
@@ -136,6 +137,7 @@ fn same_el_cold(a: &crate::el::ElCold, b: &crate::el::ElCold, expanded_virtual_r
         && opt_box_eq(&a.matched_motion, matched_motion)
         && a.scroll == *scroll
         && a.scroll_axes == *scroll_axes
+        && a.window_inset_padding == *window_inset_padding
         && opt_box_eq(&a.sticky, sticky)
         && a.scroll_edges == *scroll_edges
         && opt_box_eq(&a.growth, growth)

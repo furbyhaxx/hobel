@@ -132,6 +132,14 @@ their visible text does not already provide one.
 Use `tx.announce("Saved", LiveRegion::Polite)` in a handler to report a change without moving
 focus. Use `LiveRegion::Assertive` for messages that need immediate attention.
 
+### Dialogs and the soft keyboard
+
+Open **Open keyboard dialog** in `examples/android-gallery` and tap the text field.
+Rune-kit dialogs, anchored menus and popovers, and toast regions stay inside the
+visible area. Use `Dialog::footer` for actions that should stay visible while the
+body scrolls, or `Dialog::bottom_aligned` for a sheet. On Android 11 and later,
+overlays follow the system keyboard animation.
+
 ### Clipboard image copy (`RuneClipboardProvider`)
 
 Plain text, HTML, sensitive secret copy, and image paste work out of the box. To also allow `Tx::copy_image` and rich image copies on Android, declare `dev.rune.RuneClipboardProvider` inside `<application>` in your `AndroidManifest.xml` (unexported, with temporary URI grants enabled so only the pasting app can read the image):

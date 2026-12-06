@@ -34,6 +34,15 @@ impl El {
         self.style.set_padding_all(p);
         self
     }
+
+    /// Pads a full-window container by the safe area and any soft keyboard overlap, plus the
+    /// extra spacing `[top, right, bottom, left]` in points. Use it on the content layer of an
+    /// overlay, leaving its scrim full-window. This replaces the element's other padding.
+    pub fn window_inset_padding(mut self, spacing: [f32; 4]) -> Self {
+        self.cold_mut().window_inset_padding = Some(spacing);
+        self
+    }
+
     #[inline]
     pub fn px(mut self, p: f32) -> Self {
         self.set_px(p);
@@ -384,6 +393,12 @@ impl El {
         self.style.set_max_width(length(w));
         self
     }
+    /// Caps this box's width at a fraction of its parent's inner width.
+    pub fn max_w_frac(mut self, fraction: f32) -> Self {
+        self.style.set_max_width(percent(fraction));
+        self
+    }
+
     /// Minimum height in points.
     ///
     /// Flex items default to a minimum of their content height (CSS `min-height: auto`), so a

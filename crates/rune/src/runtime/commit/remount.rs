@@ -140,6 +140,7 @@ struct EmitCtx<'a> {
     next_id: &'a mut u64,
     foreground: Option<Color>,
     scale: f32,
+    window_insets: [f32; 4],
     virtuals: &'a HashMap<String, crate::el::virtual_list::VirtualList>,
     on_spine: &'a [bool],
     plans: Vec<Option<Plan>>,
@@ -215,7 +216,14 @@ impl EmitCtx<'_> {
         let res = flatten::flatten_with_buf(
             el,
             flatten::Place::child(parent_idx, pos, motion, in_row, parent_row),
-            &mut flatten::FlattenTarget { path_buf: &mut self.path_buf, taffy: &mut self.taffy, nodes: &mut self.nodes, scale: self.scale, memo_ctx: &mut memo_ctx },
+            &mut flatten::FlattenTarget {
+                path_buf: &mut self.path_buf,
+                taffy: &mut self.taffy,
+                nodes: &mut self.nodes,
+                scale: self.scale,
+                window_insets: self.window_insets,
+                memo_ctx: &mut memo_ctx,
+            },
         );
         self.pending = memo_ctx.pending;
         self.reused = memo_ctx.reused;
@@ -784,6 +792,7 @@ impl Measurement<'_> {
             next_id: self.next_id,
             foreground: self.defaults.foreground,
             scale,
+            window_insets: crate::runtime::anchor::window_insets(self.safe_area, self.keyboard_inset),
             virtuals: self.virtuals,
             on_spine: &on_spine,
             plans: plans.into_iter().map(Some).collect(),

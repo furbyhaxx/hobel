@@ -26,14 +26,15 @@ pub struct Anchor {
 }
 
 impl El {
-    /// Position an out-of-flow overlay above a keyed element, clamped to the window.
+    /// Position an out-of-flow overlay above a keyed element, clamped to the visible window.
     /// Attach the overlay at the root to escape the anchor's clipping ancestors.
     pub fn above(self, key: impl Into<String>, gutter: f32) -> Self {
         self.anchored(key, Side::Top, Align::Start, gutter)
     }
     /// Position an out-of-flow overlay on `side` of a keyed element, aligned along that
     /// side, `gap` points away. It flips to the opposite side when it doesn't fit, and stays
-    /// 8 points inside the window. Attach it at the root to escape clipping ancestors; an overlay
+    /// 8 points inside the visible window (excluding safe-area insets and the soft keyboard).
+    /// Attach it at the root to escape clipping ancestors; an overlay
     /// mounted before its anchor lifts to draw above it.
     ///
     /// It draws at its anchor's zoom: inside a page drawn at [`El::scale`]`(1.6)`, the overlay

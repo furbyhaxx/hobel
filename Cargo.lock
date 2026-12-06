@@ -152,6 +152,7 @@ dependencies = [
  "kit-gallery",
  "rune",
  "rune-i18n",
+ "rune-kit",
 ]
 
 [[package]]

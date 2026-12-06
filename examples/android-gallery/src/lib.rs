@@ -5,6 +5,8 @@
 
 #![forbid(unsafe_code)]
 
+mod keyboard_dialog;
+
 pub fn start() {
     #[cfg(target_os = "android")]
     {
@@ -12,9 +14,10 @@ pub fn start() {
         let languages = rune_i18n::system_languages();
         eprintln!("Android gallery startup: dirs={dirs:?}, languages={languages:?}");
     }
-    kit_gallery::build_app()
-        .on_open_url(|_, url, _| eprintln!("Android gallery received URL: {url}"))
-        .run();
+    let mut gallery = kit_gallery::build_app()
+        .on_open_url(|_, url, _| eprintln!("Android gallery received URL: {url}"));
+    gallery.window(keyboard_dialog::scene());
+    gallery.run();
 }
 
 rune::android_main!(start);

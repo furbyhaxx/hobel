@@ -253,6 +253,7 @@ pub(in crate::runtime::commit) struct FlattenTarget<'a, 'm> {
     pub(in crate::runtime::commit) taffy: &'a mut LayoutEngine,
     pub(in crate::runtime::commit) nodes: &'a mut Vec<Node>,
     pub(in crate::runtime::commit) scale: f32,
+    pub(in crate::runtime::commit) window_insets: [f32; 4],
     pub(in crate::runtime::commit) memo_ctx: &'a mut memo_reuse::MemoFlattenCtx<'m>,
 }
 
