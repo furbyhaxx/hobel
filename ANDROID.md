@@ -109,3 +109,9 @@ To use `Recorder`, add this line directly under `<manifest>` in `AndroidManifest
 Call `Recorder::to_file(path).start()` in response to a user action. Rune requests access when needed and reports the result through `Recorder::state()`. Choose a writable app path ending in `.m4a` (AAC) or `.wav` (PCM).
 
 Custom embedding activities using `RuneView` call `RunePermissions.attach(this)` before creating the view, forward `onRequestPermissionsResult` to `RunePermissions.deliver`, and call `RunePermissions.detach(this)` during destruction. `RuneActivity` does this for you.
+
+### Play video and load thumbnails
+
+Use `Player::file(path)` for a local MP4, draw it with `.video(&player, SurfaceFit::Fit)`, and call `player.play()` to start. Videos start muted; call `player.set_muted(false)` if you want their audio. `Thumbnails::request(path).at(seconds).start()` extracts a still without playing the clip.
+
+Android uses the device's media codecs and uploads decoded frames through Rune's CPU-backed video surface. Remote HTTP(S) media needs `android.permission.INTERNET`; the Android NDK extractor does not support custom request headers.

@@ -388,6 +388,9 @@ impl Recorder {
     }
 }
 
+#[cfg(target_os = "android")]
+const DENIED: &str = "microphone access is denied: allow Microphone in the app's Android permissions";
+#[cfg(not(target_os = "android"))]
 const DENIED: &str = "microphone access is denied: allow it in System Settings > Privacy & Security > Microphone";
 const RESTRICTED: &str = "microphone access is restricted on this device";
 

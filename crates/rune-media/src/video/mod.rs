@@ -26,12 +26,19 @@
 //! On Windows, Media Foundation decodes on a thread per clip, on the GPU where it can, into
 //! shared NV12 textures Rune samples in place; WASAPI plays the sound (`windows`).
 //!
+//! On Android, the NDK decodes local or network media on workers and uploads YUV frames.
+//! AAudio plays the sound. Custom HTTP headers are not supported.
+//!
 //! On the web, with `web-video`, the browser handles decoding and audio output, and a detached
 //! `<video>` feeds decoded pictures to the GPU. Same-origin or CORS-enabled URLs are supported;
 //! custom headers are not, and audible playback typically needs a user gesture.
 //!
 //! Other platforms report [`PlayerState::Failed`] and draw a neutral placeholder for video.
 
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(target_os = "android")]
+use android as backend;
 mod control;
 #[cfg(all(target_os = "macos", feature = "ogg-audio"))]
 mod foreign;
@@ -39,7 +46,7 @@ mod foreign;
 mod macos;
 #[cfg(target_os = "macos")]
 use macos as backend;
-#[cfg(any(target_os = "windows", test))]
+#[cfg(any(target_os = "android", target_os = "windows", test))]
 mod nv12;
 #[cfg(any(target_os = "windows", test))]
 mod pcm;
@@ -51,9 +58,9 @@ mod thumbnails;
 #[cfg(any(target_os = "macos", test))]
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod turn;
-#[cfg(not(any(target_os = "macos", target_os = "windows", all(target_arch = "wasm32", feature = "web-video"))))]
+#[cfg(not(any(target_os = "android", target_os = "macos", target_os = "windows", all(target_arch = "wasm32", feature = "web-video"))))]
 mod unsupported;
-#[cfg(not(any(target_os = "macos", target_os = "windows", all(target_arch = "wasm32", feature = "web-video"))))]
+#[cfg(not(any(target_os = "android", target_os = "macos", target_os = "windows", all(target_arch = "wasm32", feature = "web-video"))))]
 use unsupported as backend;
 mod waker;
 #[cfg(any(all(target_arch = "wasm32", feature = "web-video"), test))]
@@ -65,6 +72,9 @@ use self::web as backend;
 mod windows;
 #[cfg(target_os = "windows")]
 use self::windows as backend;
+#[cfg(all(test, not(target_os = "android")))]
+#[path = "android/yuv.rs"]
+mod yuv;
 
 pub(crate) use control::Control;
 pub use control::fold;

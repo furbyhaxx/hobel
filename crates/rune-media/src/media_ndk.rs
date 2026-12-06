@@ -76,6 +76,9 @@ impl Drop for Format {
 
 pub(crate) struct Extractor(NonNull<AMediaExtractor>);
 
+// SAFETY: The synchronous extractor is exclusively owned and keeps no thread-local borrows.
+unsafe impl Send for Extractor {}
+
 impl Extractor {
     pub(crate) fn open(source: &MediaSource, headers: &[(String, String)]) -> Result<Self, String> {
         if !headers.is_empty() { return Err("Android NDK media does not support custom request headers".into()); }
@@ -150,6 +153,9 @@ impl Drop for Extractor {
 
 pub(crate) struct Codec(NonNull<AMediaCodec>);
 
+// SAFETY: The synchronous codec is exclusively owned and any leased buffer borrows it.
+unsafe impl Send for Codec {}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Feed { Waiting, Queued, End }
 
@@ -172,6 +178,11 @@ impl Codec {
     pub(crate) unsafe fn decoder(format: &Format, window: *mut ANativeWindow) -> Result<Self, String> {
         // SAFETY: The caller provides the window lifetime; this format identifies the decoder MIME.
         unsafe { Self::open(format, window, false) }
+    }
+
+    pub(crate) fn buffer_decoder(format: &Format) -> Result<Self, String> {
+        // SAFETY: Buffer mode has no external window to keep alive.
+        unsafe { Self::open(format, ptr::null_mut(), false) }
     }
 
     pub(crate) fn encoder(format: &Format) -> Result<Self, String> {

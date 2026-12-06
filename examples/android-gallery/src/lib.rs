@@ -5,8 +5,14 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(target_os = "android")]
+mod media;
+
 pub fn start() {
-    kit_gallery::build_app().run();
+    let app = kit_gallery::build_app();
+    #[cfg(target_os = "android")]
+    let app = app.on_ready(|_| media::open());
+    app.run();
 }
 
 rune::android_main!(start);
