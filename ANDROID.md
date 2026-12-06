@@ -73,6 +73,22 @@ rune::android_main!(start);
 
 Include `crates/rune/android/src/main/java` in your Android project and declare `dev.rune.RuneActivity` with `android:theme="@android:style/Theme.DeviceDefault.NoActionBar"` (avoiding a title bar on the starting window; `RuneActivity` also requests `Window.FEATURE_NO_TITLE`), `<meta-data android:name="dev.rune.lib_name" android:value="your_crate" />`, and `android:windowSoftInputMode="adjustNothing"`.
 
+Use this Activity attribute to keep the Rust app alive across rotation, split-screen resizing, and changes to locale, density, text size, and dark mode:
+
+```xml
+android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+```
+
+### System preferences and lifecycle
+
+Scale your type ramp with `Cx::system_text_scale()`, or pass it to `Cx::zoom()` if the whole interface should grow. `Cx::system_dark()`, `Cx::system_reduced_motion()`, `Cx::system_increased_contrast()`, and `Cx::accent()` also update while the app is running. Rune treats the Android animator duration setting of zero as reduced motion. Accent colors come from the device's dynamic palette on Android 12 and later, or the Activity theme's `colorAccent` on older versions.
+
+Use `App::on_visibility` to start or stop work when the Activity appears or goes into the background, and `App::on_focus` to react to window focus. `App::on_rest` lets an app reclaim memory when it goes into the background; `App::on_memory_warning` also runs on memory pressure. Rune releases disposable render caches without dropping app state.
+
+If you host `RuneView` in your own Activity, forward `onStart`, `onResume`, `onPause`, `onStop`, `onDestroy`, `onTrimMemory`, and `onConfigurationChanged` (as `onHostConfigurationChanged`) to the view. Forward `onLowMemory` as `onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)`. The view handles window focus itself.
+
+On Android 11 and later, Rune reads the keyboard inset directly. On Android 8–10 the view uses the bottom window inset to detect overlap when it extends beyond the stable navigation bar inset.
+
 ### App directories and preferred languages
 
 `rune::dirs::AppDirs::new("com.example.notes")` and `Prefs` use the Android app sandbox as soon as your Rust entry point runs. No `HOME` setup is needed.

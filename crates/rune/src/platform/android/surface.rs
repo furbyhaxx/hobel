@@ -323,6 +323,10 @@ impl AndroidSurface {
         self.generation
     }
 
+    pub(super) fn device(&self) -> &wgpu::Device {
+        &self.gpu.device
+    }
+
     /// Re-syncs an existing per-page [`Renderer`] after swapchain reattachment.
     pub(crate) fn sync_renderer(&self, renderer: &mut Renderer, rt: &mut RuntimeCore) {
         if let Some(attached) = &self.surface {

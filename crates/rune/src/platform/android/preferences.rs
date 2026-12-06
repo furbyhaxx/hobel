@@ -1,0 +1,79 @@
+//! Android accessibility preferences and Material accent conversion.
+
+use crate::platform::text_scale;
+use crate::{Color, SystemAccent};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Preferences {
+    pub(crate) text_scale: f32,
+    pub(crate) reduced_motion: bool,
+    pub(crate) increased_contrast: bool,
+    pub(crate) accent: SystemAccent,
+}
+
+impl Preferences {
+    const DEFAULT: Self = Self {
+        text_scale: text_scale::DEFAULT,
+        reduced_motion: false,
+        increased_contrast: false,
+        accent: SystemAccent::DEFAULT,
+    };
+
+    pub(super) fn apply(self, core: &mut crate::runtime::RuntimeCore) {
+        core.set_system_text_scale(text_scale::preset().unwrap_or(self.text_scale));
+        core.set_system_reduced_motion(self.reduced_motion);
+        core.set_system_increased_contrast(
+            self.increased_contrast || crate::platform::preferences::increased_contrast_preset(),
+        );
+        core.set_system_accent(self.accent);
+    }
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+pub(super) fn sanitize_font_scale(scale: f32) -> f32 {
+    text_scale::sanitize(scale).unwrap_or(text_scale::DEFAULT)
+}
+
+#[cfg(target_os = "android")]
+static CURRENT: std::sync::Mutex<(bool, Preferences)> =
+    std::sync::Mutex::new((true, Preferences::DEFAULT));
+
+#[cfg(target_os = "android")]
+pub(crate) fn current() -> (bool, Preferences) {
+    *CURRENT.lock().unwrap_or_else(|err| err.into_inner())
+}
+
+#[cfg(target_os = "android")]
+pub(super) fn store(dark: bool, prefs: Preferences) {
+    *CURRENT.lock().unwrap_or_else(|err| err.into_inner()) = (dark, prefs);
+}
+
+/// JNI sends each unsigned 32-bit ARGB as a long; a negative value means the colour was unavailable.
+pub(super) fn accent_from_argb(light: i64, dark: i64) -> SystemAccent {
+    let color = |argb| u32::try_from(argb).ok().map(decode_argb);
+    match (color(light), color(dark)) {
+        (Some(light), Some(dark)) => SystemAccent::new(light, dark),
+        (Some(color), None) | (None, Some(color)) => SystemAccent::new(color, color),
+        (None, None) => SystemAccent::DEFAULT,
+    }
+}
+
+fn decode_argb(argb: u32) -> Color {
+    let [a, r, g, b] = argb.to_be_bytes();
+    let decode = |c: u8| crate::color::srgb_decode(f32::from(c) / 255.0);
+    Color {
+        r: decode(r),
+        g: decode(g),
+        b: decode(b),
+        a: f32::from(a) / 255.0,
+    }
+}
+
+#[cfg(test)]
+#[path = "preferences_tests.rs"]
+mod tests;

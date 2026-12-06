@@ -1,5 +1,4 @@
-//! The user's accent colour and keyboard focus ring colour. macOS reads `controlAccentColor` and
-//! `keyboardFocusIndicatorColor` and follows changes; other platforms use macOS's default blue.
+//! The user's accent colour and keyboard focus ring colour, resolved by the native host.
 
 use crate::Color;
 
@@ -54,13 +53,16 @@ impl Default for SystemAccent {
 /// The user's accent and focus ring colours. On macOS, the accent picked in System Settings
 /// (`NSColor.controlAccentColor` and `keyboardFocusIndicatorColor`), read on the main thread
 /// and kept up to date while a window is open; on iOS, the active view's UIKit `tintColor`
-/// resolved for light and dark appearances; elsewhere [`SystemAccent::DEFAULT`].
+/// resolved for light and dark appearances; on Android, Material You or the Activity theme.
+/// Elsewhere, returns [`SystemAccent::DEFAULT`].
 pub fn system_accent() -> SystemAccent {
     #[cfg(target_os = "macos")]
     return mac::current();
     #[cfg(target_os = "ios")]
     return ios::current();
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(target_os = "android")]
+    return super::android::preferences::current().1.accent;
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
     SystemAccent::DEFAULT
 }
 

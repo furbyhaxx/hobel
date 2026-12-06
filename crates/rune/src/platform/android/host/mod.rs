@@ -33,6 +33,7 @@ use self::emit::post_wake_from_any_thread;
 mod app_context;
 mod emit;
 mod jni;
+mod preferences_jni;
 mod selection;
 
 pub use self::jni::jni_on_load;
@@ -95,11 +96,18 @@ impl Host {
         let waker: Waker = Arc::new(move || post_wake_from_any_thread(&wake_bridge));
         let links = crate::open_url::incoming::android_inbox();
         links.begin_android_launch();
-        let stack = PageStack::new(waker.clone(), links);
+        let mut stack = PageStack::new(waker.clone(), links);
+        let (dark, preferences) = super::preferences::current();
+        let mut state = State::default();
+        state.dark = dark;
+        state.preferences = preferences;
+        stack.set_dark(dark);
+        stack.set_preferences(preferences);
+        stack.set_presentation(state.presentation());
         #[cfg(feature = "accessibility")]
         let a11y = crate::a11y::android::Adapter::new(waker.clone());
         Self {
-            state: State::default(),
+            state,
             selection: super::selection::State::default(),
             started_at: std::time::Instant::now(),
             stack,

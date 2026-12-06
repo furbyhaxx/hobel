@@ -62,6 +62,7 @@ open class RuneView(
         context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
     private val tmpRect = Rect()
     private val tmpLocation = IntArray(2)
+    private val systemPrefs = RuneSystemPrefs(context, mainHandler) { syncSystemPreferences() }
 
     private val a11yProvider = object : AccessibilityNodeProvider() {
         override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? {
@@ -126,6 +127,7 @@ open class RuneView(
         } else {
             setOnApplyWindowInsetsListener { _, insets -> dispatchInsets(insets) }
         }
+        syncSystemPreferences(initial = true)
         val app = context.applicationContext
         nativeInit(
             app.filesDir.absolutePath,
@@ -139,12 +141,20 @@ open class RuneView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        systemPrefs.start()
+        syncSystemPreferences()
         requestApplyInsets()
     }
 
     override fun onDetachedFromWindow() {
+        systemPrefs.stop()
         selectionOverlay.dismissAll()
         super.onDetachedFromWindow()
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        nativeFocusChanged(hasWindowFocus)
     }
 
     override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = a11yProvider
@@ -426,6 +436,11 @@ open class RuneView(
         nativeLongPressTimeout(ViewConfiguration.getLongPressTimeout())
     }
 
+    private fun syncSystemPreferences(
+        configuration: Configuration = resources.configuration,
+        initial: Boolean = false,
+    ): Unit = systemPrefs.sync(configuration, initial, ::nativeSystemPreferences)
+
     private fun dispatchInsets(insets: WindowInsets): WindowInsets {
         val scale = density()
         if (Build.VERSION.SDK_INT >= 30) {
@@ -437,12 +452,17 @@ open class RuneView(
             return WindowInsets.CONSUMED
         }
         @Suppress("DEPRECATION")
+        val bottom = insets.systemWindowInsetBottom
+        @Suppress("DEPRECATION")
+        val stableBottom = insets.stableInsetBottom
+        val imeBottom = if (bottom > stableBottom) bottom else 0
+        @Suppress("DEPRECATION")
         nativeInsets(
             insets.systemWindowInsetTop,
             insets.systemWindowInsetRight,
-            insets.systemWindowInsetBottom,
+            minOf(bottom, stableBottom),
             insets.systemWindowInsetLeft,
-            0,
+            imeBottom,
             scale,
         )
         @Suppress("DEPRECATION")
@@ -807,8 +827,30 @@ open class RuneView(
             ?: "document"
     }
 
+    /** Forward the hosting Activity's `onStart`. */
+    fun onStart() = nativeVisibilityChanged(true)
+
+    /** Forward the hosting Activity's `onStop`. */
+    fun onStop() {
+        cancelFrame()
+        nativeVisibilityChanged(false)
+    }
+
+    /** Forward the hosting Activity's `onTrimMemory` level. */
+    fun onTrimMemory(level: Int) = nativeMemoryWarning(level)
+
+    /** Refresh display density, insets, and preferences without rebuilding the Rust app. */
+    fun onHostConfigurationChanged(configuration: Configuration) {
+        syncSystemPreferences(configuration)
+        val frame = holder.surfaceFrame
+        if (holder.surface.isValid) nativeSurfaceChanged(frame.width(), frame.height(), density())
+        rootWindowInsets?.let(::dispatchInsets)
+        requestApplyInsets()
+    }
+
     fun onResume() {
         syncLongPressTimeout()
+        syncSystemPreferences()
         nativeResume()
     }
 
@@ -894,6 +936,18 @@ open class RuneView(
     private external fun nativeDarkMode(dark: Boolean)
     private external fun nativeResume()
     private external fun nativePause()
+    private external fun nativeSystemPreferences(
+        dark: Boolean,
+        fontScale: Float,
+        reducedMotion: Boolean,
+        increasedContrast: Boolean,
+        lightArgb: Long,
+        darkArgb: Long,
+        initial: Boolean,
+    )
+    private external fun nativeVisibilityChanged(visible: Boolean)
+    private external fun nativeFocusChanged(focused: Boolean)
+    private external fun nativeMemoryWarning(level: Int)
     private external fun nativeBack(): Boolean
     private external fun nativeTouch(
         action: Int,

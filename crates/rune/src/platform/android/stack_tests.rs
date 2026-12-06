@@ -761,3 +761,55 @@ fn window_options_transparent_propagates_to_runtime_and_page_stack() {
     assert!(hud_core.transparent);
     assert_eq!(hud_core.clear_color(), [0.0; 4]);
 }
+
+#[test]
+fn android_window_focus_visibility_and_memory_hooks_run_in_order() {
+    use super::machine::Presentation::{Focused, Hidden, Visible};
+
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let app_events = events.clone();
+    let app = App::new(AppSpec::new("Hooks", (360.0, 800.0), Arc::<Mutex<Vec<&'static str>>>::default, |_, _| el()))
+        .init(move || app_events)
+        .on_focus(|s, focused, _| s.lock().unwrap().push(if focused { "focus" } else { "blur" }))
+        .on_visibility(|s, visible, _| s.lock().unwrap().push(if visible { "show" } else { "hide" }))
+        .on_rest(|s, _| { s.lock().unwrap().push("rest"); false })
+        .on_memory_warning(|s, _| { s.lock().unwrap().push("warning"); false });
+    let (mut stack, _) = make_stack();
+    stack.set_presentation(Hidden);
+    stack.set_initial(vec![WindowSpec::from_app("main", app).into()]);
+    stack.set_presentation(Visible);
+    stack.set_presentation(Focused);
+    stack.step_top_frame(0.0);
+    stack.set_presentation(Hidden);
+    stack.trim_memory(true, false, #[cfg(target_os = "android")] None);
+    stack.trim_memory(true, true, #[cfg(target_os = "android")] None);
+    stack.set_presentation(Focused);
+    assert_eq!(*events.lock().unwrap(), ["focus", "blur", "hide", "rest", "rest", "warning", "show", "focus"]);
+}
+
+#[test]
+fn android_preference_changes_reach_the_view_and_persist_when_a_page_is_covered() {
+    use super::preferences::{Preferences, accent_from_argb};
+    clear_thread_opened();
+    type Observed = Arc<Mutex<Option<(f32, bool, bool, crate::Color)>>>;
+    let observed = Observed::default();
+    let app_observed = observed.clone();
+    let app = App::new(AppSpec::new("Preferences", (360.0, 800.0), Observed::default, |s, cx| {
+        *s.lock().unwrap() = Some((cx.system_text_scale(), cx.system_reduced_motion(), cx.system_increased_contrast(), cx.accent()));
+        el()
+    })).init(move || app_observed);
+    let (mut stack, _) = make_stack();
+    stack.set_dark(false);
+    stack.set_initial(vec![WindowSpec::from_app("main", app).into()]);
+    stack.step_top_frame(0.0);
+    assert_eq!(observed.lock().unwrap().unwrap().0, 1.0);
+
+    open_window(WindowSpec::new("above", AppSpec::new("Above", (360.0, 800.0), || (), |_, _| el())));
+    stack.pump();
+    let accent = accent_from_argb(0xff55_0044, 0xffff_88ff);
+    stack.set_preferences(Preferences { text_scale: 1.5, reduced_motion: true, increased_contrast: true, accent });
+    assert_eq!(observed.lock().unwrap().unwrap().0, 1.0);
+    assert_eq!(stack.handle_back(), BackOutcome::Consumed);
+    stack.step_top_frame(0.0);
+    assert_eq!(*observed.lock().unwrap(), Some((1.5, true, true, accent.accent(false))));
+}

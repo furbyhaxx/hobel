@@ -28,6 +28,25 @@ use crate::tooling::runtime_for;
 use crate::tooling::runtime_for_configured;
 use crate::window::Missed;
 
+pub(super) fn trim_caches(
+    rt: &mut RuntimeCore,
+    renderer: Option<(&mut Renderer, &wgpu::Device)>,
+    all: bool,
+) {
+    if all {
+        rt.drop_images();
+        if !rt.live_visible() { rt.drop_hidden_masks(); }
+    }
+    rt.rest();
+    if let Some((renderer, device)) = renderer {
+        renderer.give_back(all, &mut rt.text.atlas.resident_caches, &rt.images);
+        if all {
+            rune_gpu::health::poll(device, wgpu::PollType::Poll).ok();
+            renderer.trim_uploads();
+        }
+    }
+}
+
 #[cfg(target_vendor = "apple")]
 static SHARED_GPU: OnceLock<Result<Arc<Gpu>, String>> = OnceLock::new();
 
@@ -638,19 +657,7 @@ impl<S: 'static> LayerHost<S> {
     /// (`UIApplicationDidReceiveMemoryWarningNotification` on iOS). Never acquires a swapchain
     /// drawable or blocks on the GPU.
     pub fn trim_memory(&mut self, all: bool) {
-        let rt = self.rt.core_mut();
-        if all {
-            rt.drop_images();
-            if !rt.live_visible() {
-                rt.drop_hidden_masks();
-            }
-        }
-        rt.rest();
-        self.core.renderer.give_back(all, &mut rt.text.atlas.resident_caches, &rt.images);
-        if all {
-            rune_gpu::health::poll(&self.core.gpu.device, wgpu::PollType::Poll).ok();
-            self.core.renderer.trim_uploads();
-        }
+        trim_caches(self.rt.core_mut(), Some((&mut self.core.renderer, &self.core.gpu.device)), all);
     }
 
     fn frame_inner(&mut self, target: Option<Instant>) -> EmbedFrame {

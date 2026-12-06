@@ -21,7 +21,7 @@ import android.window.OnBackInvokedDispatcher
  * (defaulting to `rune_app`), requests [Window.FEATURE_NO_TITLE] so no system action bar covers
  * the edge-to-edge surface even when an app omits a `NoActionBar` theme, configures
  * `SOFT_INPUT_ADJUST_NOTHING` so soft keyboards report [dev.rune.RuneView] IME overlap without
- * resizing the layout viewport, forwards dark mode and lifecycle events, and delegates Back
+ * resizing the layout viewport, forwards system preferences and lifecycle events, and delegates Back
  * presses to Rune (as `Key::Escape`). When Back is unconsumed, task-root activities move to the
  * back (preserving app state across launcher re-entry) while non-root activities finish.
  */
@@ -30,7 +30,6 @@ open class RuneActivity : Activity() {
     protected lateinit var runeView: RuneView
         private set
 
-    private var lastDark: Boolean = false
     private var backCallback: Any? = null
     private var pendingPickRequestId: Long? = null
 
@@ -39,10 +38,6 @@ open class RuneActivity : Activity() {
         @Suppress("DEPRECATION")
         val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
         return info.metaData?.getString(META_LIB_NAME) ?: DEFAULT_LIB_NAME
-    }
-
-    private fun isDark(config: Configuration): Boolean {
-        return (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
 
     @Suppress("DEPRECATION")
@@ -65,7 +60,6 @@ open class RuneActivity : Activity() {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         configureEdgeToEdge()
-        lastDark = isDark(resources.configuration)
         runeView = RuneView(this, nativeLibraryName())
         runeView.onDocumentPick = { requestId, intent ->
             launchDocumentPicker(requestId, intent)
@@ -100,6 +94,11 @@ open class RuneActivity : Activity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        runeView.onStart()
+    }
+
     override fun onResume() {
         super.onResume()
         runeView.onResume()
@@ -110,14 +109,27 @@ open class RuneActivity : Activity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        runeView.onStop()
+        super.onStop()
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::runeView.isInitialized) runeView.onTrimMemory(level)
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (::runeView.isInitialized) runeView.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         runeView.onLocalesChanged(newConfig.locales)
-        val dark = isDark(newConfig)
-        if (dark != lastDark) {
-            lastDark = dark
-            runeView.onDarkModeChanged(dark)
-        }
+        runeView.onHostConfigurationChanged(newConfig)
     }
 
     /** Starts a Storage Access Framework picker intent on behalf of [runeView]. */

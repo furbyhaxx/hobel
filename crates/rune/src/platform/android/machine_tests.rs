@@ -2,7 +2,7 @@
 //! repeated Home/return background trips, rotation, insets and keyboard overlap without viewport
 //! resize, dark mode, Back navigation, IME keyboard sync, and Choreographer deduplication.
 
-use super::machine::{Effect, Event, State, Surface, dispatch_back_escape, step};
+use super::machine::{Effect, Event, Presentation, State, Surface, dispatch_back_escape, step};
 
 fn run(state: &mut State, event: Event) -> Vec<Effect> {
     step(state, event).into_iter().collect()
@@ -22,6 +22,82 @@ fn frame_done(animating: bool, wake_after_secs: Option<f64>) -> Event {
     }
 }
 
+const BACKGROUND: Effect = Effect::TrimMemory { all: true, memory_warning: false };
+const MEMORY_WARNING: Effect = Effect::TrimMemory { all: true, memory_warning: true };
+const HIDE: Effect = Effect::SetPresentation(Presentation::Hidden);
+
+#[test]
+fn activity_stop_cancels_held_touches_hides_and_rests_once_across_surface_loss() {
+    use super::touch::{ACTION_DOWN, ACTION_POINTER_DOWN, ACTION_UP};
+    use crate::TouchPhase;
+
+    let mut s = State::default();
+    let surface = Event::SurfaceCreated { width_px: 1080, height_px: 2400, scale: 3.0, dark: false };
+    assert!(run(&mut s, Event::FocusChanged(true)).is_empty(), "no focus before visibility");
+    assert!(run(&mut s, Event::VisibilityChanged(true)).is_empty());
+    assert!(has(&run(&mut s, surface), Effect::SetPresentation(Presentation::Focused)));
+    assert_eq!(run(&mut s, Event::Resumed), [Effect::ScheduleFrame]);
+    assert_eq!(run(&mut s, Event::Frame), [Effect::DrawFrame]);
+    assert_eq!(
+        run(&mut s, Event::FocusChanged(false)),
+        [Effect::SetPresentation(Presentation::Visible), Effect::ScheduleFrame],
+    );
+    assert!(run(&mut s, Event::FocusChanged(false)).is_empty());
+
+    let touch = |action, pointer_id| Event::Touch { action, flags: 0, pointer_id, x_px: 300.0, y_px: 600.0, time_ms: 100 };
+    run(&mut s, touch(ACTION_DOWN, 3));
+    run(&mut s, touch(ACTION_POINTER_DOWN, 8));
+
+    let cancel = |id| Effect::Touch { id, phase: TouchPhase::Cancelled, x: 0.0, y: 0.0, time_secs: 0.0 };
+    assert_eq!(run(&mut s, Event::VisibilityChanged(false)), [
+        Effect::CancelFrame, cancel(3), cancel(8), HIDE, BACKGROUND,
+    ]);
+    assert!(run(&mut s, touch(ACTION_UP, 8)).is_empty());
+    assert!(run(&mut s, Event::Frame).is_empty());
+    assert_eq!(run(&mut s, Event::SurfaceDestroyed), [Effect::DetachSurface]);
+    assert!(run(&mut s, Event::VisibilityChanged(false)).is_empty());
+    assert_eq!(run(&mut s, Event::MemoryWarning { level: 20 }), [MEMORY_WARNING]);
+}
+
+#[test]
+fn memory_pressure_levels_reclaim_caches_even_without_a_surface() {
+    let mut s = State::default();
+    for level in [0, 5, 30] {
+        assert!(run(&mut s, Event::MemoryWarning { level }).is_empty());
+    }
+    for level in [10, 15, 20, 40, 60, 80] {
+        assert_eq!(run(&mut s, Event::MemoryWarning { level }), [MEMORY_WARNING]);
+    }
+    run(&mut s, Event::Resumed);
+    run(&mut s, Event::SurfaceCreated { width_px: 100, height_px: 100, scale: 1.0, dark: true });
+    run(&mut s, Event::Frame);
+    assert_eq!(run(&mut s, Event::MemoryWarning { level: 15 }), [MEMORY_WARNING, Effect::ScheduleFrame]);
+}
+
+#[test]
+fn preference_events_update_while_detached_and_redraw_once_on_live_changes() {
+    use super::preferences::{Preferences, accent_from_argb};
+
+    let mut s = State::default();
+    let mut expected = Preferences { text_scale: 1.5, ..Preferences::default() };
+    assert_eq!(run(&mut s, Event::TextScaleChanged(1.5)), [Effect::SetPreferences(expected)]);
+    assert!(run(&mut s, Event::TextScaleChanged(1.5)).is_empty());
+    run(&mut s, Event::Resumed);
+    run(&mut s, Event::SurfaceCreated { width_px: 100, height_px: 100, scale: 1.0, dark: true });
+    run(&mut s, Event::Frame);
+
+    expected.reduced_motion = true;
+    assert_eq!(run(&mut s, Event::ReduceMotionChanged(true)), [Effect::SetPreferences(expected), Effect::ScheduleFrame]);
+    expected.increased_contrast = true;
+    assert_eq!(run(&mut s, Event::IncreasedContrastChanged(true)), [Effect::SetPreferences(expected)]);
+    expected.accent = accent_from_argb(0xff00_5500, 0xff80_ff80);
+    assert_eq!(run(&mut s, Event::AccentChanged(expected.accent)), [Effect::SetPreferences(expected)]);
+    assert!(run(&mut s, Event::AccentChanged(expected.accent)).is_empty());
+    expected.text_scale = 1.0;
+    assert_eq!(run(&mut s, Event::TextScaleChanged(f32::NAN)), [Effect::SetPreferences(expected)]);
+    assert!(run(&mut s, Event::TextScaleChanged(-1.0)).is_empty());
+}
+
 #[test]
 fn surface_loss_and_recreation_preserves_state_and_redraws() {
     let mut s = State::default();
@@ -39,7 +115,7 @@ fn surface_loss_and_recreation_preserves_state_and_redraws() {
     assert!(run(&mut s, frame_done(false, None)).is_empty());
 
     // Surface lost: detaches cleanly without destroying host.
-    assert_eq!(run(&mut s, Event::SurfaceDestroyed), [Effect::DetachSurface]);
+    assert_eq!(run(&mut s, Event::SurfaceDestroyed), [Effect::DetachSurface, HIDE, BACKGROUND]);
     assert_eq!(s.surface, Surface::Detached);
     assert!(!s.destroyed);
 
@@ -75,7 +151,7 @@ fn twenty_background_home_return_trips_detach_and_reattach_cleanly() {
         let p = run(&mut s, Event::Paused);
         assert!(!has(&p, Effect::DrawFrame));
         let d = run(&mut s, Event::SurfaceDestroyed);
-        assert_eq!(d, [Effect::DetachSurface], "trip {trip}: detach once");
+        assert_eq!(d, [Effect::DetachSurface, HIDE, BACKGROUND], "trip {trip}: detach and rest once");
         detaches += 1;
 
         // Background wakes while detached must not draw or schedule frames.
@@ -451,7 +527,7 @@ fn zero_size_surface_suspends_drawing_until_nonzero_and_destroy_shuts_down() {
     );
 
     // Destroy cancels pending frame, detaches surface, and emits Shutdown.
-    assert_eq!(run(&mut s, Event::Destroy), [Effect::CancelFrame, Effect::DetachSurface, Effect::Shutdown]);
+    assert_eq!(run(&mut s, Event::Destroy), [Effect::CancelFrame, Effect::DetachSurface, HIDE, BACKGROUND, Effect::Shutdown]);
     assert!(s.destroyed);
 
     // Post-destroy events are ignored.
@@ -607,6 +683,8 @@ fn ime_sync_enables_restarts_pauses_and_hides_keyboard() {
         [
             Effect::SetIme { editor: None, restart: false },
             Effect::DetachSurface,
+            HIDE,
+            BACKGROUND,
             Effect::Shutdown,
         ],
     );
@@ -631,7 +709,7 @@ fn unhandled_root_back_moves_to_background_and_resumes_without_losing_state() {
     assert_eq!(run(&mut s, Event::BackPressed), [Effect::DispatchBack]);
     assert!(run(&mut s, Event::BackDone { consumed: false }).is_empty());
     let _ = run(&mut s, Event::Paused);
-    assert_eq!(run(&mut s, Event::SurfaceDestroyed), [Effect::DetachSurface]);
+    assert_eq!(run(&mut s, Event::SurfaceDestroyed), [Effect::DetachSurface, HIDE, BACKGROUND]);
     assert!(!s.destroyed, "moving a root task to the back must keep the host alive");
 
     // Returning from the launcher reattaches the surface, replays cached insets, and redraws.

@@ -552,7 +552,10 @@ pub(crate) fn reduced_motion() -> bool {
     unsafe { UIAccessibilityIsReduceMotionEnabled().as_bool() }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios")))]
+#[cfg(target_os = "android")]
+pub(crate) fn reduced_motion() -> bool { super::android::preferences::current().1.reduced_motion }
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios", target_os = "android")))]
 pub(crate) fn reduced_motion() -> bool { false }
 
 /// `RUNE_INCREASE_CONTRAST=1`: [`increased_contrast_with`] on, for captures and checks.
@@ -602,7 +605,12 @@ pub(crate) fn increased_contrast_with(has_contrast: bool) -> bool {
             redraw_fallback_windows,
         )
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(target_os = "android")]
+    {
+        let _ = has_contrast;
+        super::android::preferences::current().1.increased_contrast
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "android")))]
     {
         let _ = has_contrast;
         false
