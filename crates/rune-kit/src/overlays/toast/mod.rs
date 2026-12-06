@@ -127,7 +127,7 @@ impl ToastRegion {
         self
     }
     pub fn build(self, _k: &Kit) -> El {
-        col().key("toast-layer").absolute(0.0, 0.0).w_full().h_full()
+        col().absolute(0.0, 0.0).w_full().h_full()
             .window_inset_padding([0.0, 32.0, 48.0, 0.0])
             .justify_end()
             .child(row().w_full().shrink().min_h(0.0).justify_end().child(
