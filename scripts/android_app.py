@@ -572,8 +572,15 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
     if adb and args.install:
         command([*adb, "install", "-r", apk_out], label="adb install -r (check the device, its ABI, and the previous build's signing key)")
     if adb and args.launch:
-        command([*adb, "shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
-                 "-c", "android.intent.category.LAUNCHER", "-p", app_id], label=f"launch {app_id}")
+        # An implicit MAIN/LAUNCHER `am start -p` doesn't resolve on Android 17 images; name the
+        # launcher component the package manager resolves, as the home screen does.
+        resolved = command([*adb, "shell", "cmd", "package", "resolve-activity", "--brief",
+                            "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", app_id],
+                           capture=True, label=f"resolve {app_id} launcher activity")
+        component = next((line.strip() for line in reversed(resolved.splitlines()) if "/" in line), None)
+        if component is None:
+            raise AndroidError(f"{app_id} has no launcher activity (MAIN/LAUNCHER intent filter)")
+        command([*adb, "shell", "am", "start", "-W", "-n", component], label=f"launch {app_id}")
     if adb and args.logcat:
         command([*adb, "logcat", "-s", "Rune"])
 
