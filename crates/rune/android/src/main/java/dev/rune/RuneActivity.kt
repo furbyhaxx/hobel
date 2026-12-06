@@ -70,6 +70,7 @@ open class RuneActivity : Activity() {
         runeView.onDocumentPick = { requestId, intent ->
             launchDocumentPicker(requestId, intent)
         }
+        forwardOpenUrl(intent)
         setContentView(runeView)
         actionBar?.hide()
 
@@ -87,6 +88,18 @@ open class RuneActivity : Activity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        forwardOpenUrl(intent)
+    }
+
+    private fun forwardOpenUrl(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            intent.dataString?.let(runeView::handleOpenUrl)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         runeView.onResume()
@@ -99,6 +112,7 @@ open class RuneActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        runeView.onLocalesChanged(newConfig.locales)
         val dark = isDark(newConfig)
         if (dark != lastDark) {
             lastDark = dark

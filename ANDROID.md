@@ -73,6 +73,56 @@ rune::android_main!(start);
 
 Include `crates/rune/android/src/main/java` in your Android project and declare `dev.rune.RuneActivity` with `android:theme="@android:style/Theme.DeviceDefault.NoActionBar"` (avoiding a title bar on the starting window; `RuneActivity` also requests `Window.FEATURE_NO_TITLE`), `<meta-data android:name="dev.rune.lib_name" android:value="your_crate" />`, and `android:windowSoftInputMode="adjustNothing"`.
 
+### App directories and preferred languages
+
+`rune::dirs::AppDirs::new("com.example.notes")` and `Prefs` use the Android app sandbox as soon as your Rust entry point runs. No `HOME` setup is needed.
+
+| `AppDirs` method | Android path |
+| --- | --- |
+| `config()` | `filesDir/config/<id>` |
+| `data()` | `filesDir/data/<id>` |
+| `state()` | `noBackupFilesDir/state/<id>`, or `filesDir/state/<id>` |
+| `cache()` | `cacheDir/<id>` |
+| `logs()` | `cacheDir/<id>/logs` |
+| `home()` | `filesDir` |
+| `downloads()` | App-scoped external Downloads, or `None` if unavailable |
+
+`RUNE_DIRS_ROOT` still overrides every writable path, but leaves `home()` in the sandbox.
+An Android command-line program without a `RuneView` falls back to XDG and `HOME`.
+
+`rune_i18n::system_languages()` returns the app's Android `LocaleList` in preference order (for example `["en-US", "de-DE"]`). `RuneActivity` refreshes it on configuration changes. A custom activity that handles locale changes itself should forward them with `runeView.onLocalesChanged(newConfig.locales)`. Include `locale|layoutDirection` in the activity's `android:configChanges` if you want those changes delivered without recreating the activity.
+
+### Receive a deep link or App Link
+
+Add a filter to your activity in `AndroidManifest.xml`. The gallery uses this one:
+
+```xml
+<activity
+    android:name="dev.rune.RuneActivity"
+    android:exported="true"
+    android:launchMode="singleTask">
+    <meta-data android:name="dev.rune.lib_name" android:value="android_gallery" />
+    <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="rune-gallery" />
+    </intent-filter>
+</activity>
+```
+
+Register `App::on_open_url` to parse and route the link. For example, to send a URL to an installed gallery:
+
+```sh
+adb shell am start -a android.intent.action.VIEW -d 'rune-gallery://test?from=adb'
+```
+
+The first running page with the hook receives the URL in a UI-thread transaction. This works on a cold launch and while the app is running: `singleTask` delivers later links to the existing activity's `onNewIntent`.
+
+For HTTPS [Android App Links](https://developer.android.com/training/app-links), define a separate filter with `android:autoVerify="true"`, declare your `https` scheme and host, and serve the matching Digital Asset Links file at `/.well-known/assetlinks.json` on that host. Custom schemes do not use `autoVerify`. Treat incoming URLs as untrusted input and validate the scheme, route, and arguments in your hook.
+
+Custom hosts can forward `ACTION_VIEW` URLs from `onCreate` and `onNewIntent` to `RuneView.handleOpenUrl(url)`, or from Rust with `rune::android::handle_open_url(url)`.
+
 ### Clipboard image copy (`RuneClipboardProvider`)
 
 Plain text, HTML, sensitive secret copy, and image paste work out of the box. To also allow `Tx::copy_image` and rich image copies on Android, declare `dev.rune.RuneClipboardProvider` inside `<application>` in your `AndroidManifest.xml` (unexported, with temporary URI grants enabled so only the pasting app can read the image):

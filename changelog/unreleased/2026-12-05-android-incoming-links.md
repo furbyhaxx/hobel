@@ -1,0 +1,1 @@
+- Android apps can receive custom-scheme links and verified App Links in `App::on_open_url`, both at launch and while running. A custom host can forward the same links through `RuneView.handleOpenUrl` or `rune::android::handle_open_url`.

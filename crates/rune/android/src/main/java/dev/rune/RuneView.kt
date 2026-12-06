@@ -11,7 +11,9 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.text.InputType
@@ -122,7 +124,14 @@ open class RuneView(
         setOnApplyWindowInsetsListener { _, insets ->
             dispatchInsets(insets)
         }
-        nativeInit()
+        val app = context.applicationContext
+        nativeInit(
+            app.filesDir.absolutePath,
+            app.cacheDir.absolutePath,
+            app.noBackupFilesDir?.absolutePath,
+            app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.absolutePath,
+            resources.configuration.locales.toLanguageTags(),
+        )
         syncLongPressTimeout()
     }
 
@@ -811,6 +820,16 @@ open class RuneView(
         nativeDarkMode(dark)
     }
 
+    /** Updates Rune's preferred languages after a host configuration change. */
+    fun onLocalesChanged(locales: LocaleList) {
+        nativeLocalesChanged(locales.toLanguageTags())
+    }
+
+    /** Forwards a deep link from the host activity to the first listening Rune page. */
+    fun handleOpenUrl(url: String) {
+        nativeOpenUrl(url)
+    }
+
     /** Returns true if Rune consumed Back (routed as Escape); false lets the Activity go back. */
     fun handleBack(): Boolean = nativeBack()
 
@@ -843,7 +862,15 @@ open class RuneView(
         nativeDestroy()
     }
 
-    private external fun nativeInit()
+    private external fun nativeInit(
+        filesDir: String,
+        cacheDir: String,
+        noBackupFilesDir: String?,
+        downloadsDir: String?,
+        languageTags: String,
+    )
+    private external fun nativeLocalesChanged(languageTags: String)
+    private external fun nativeOpenUrl(url: String)
     private external fun nativeSurfaceCreated(
         surface: Surface,
         width: Int,

@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use jni_sys::{
     JNI_ERR, JNI_FALSE, JNI_OK, JNI_TRUE, JNI_VERSION_1_6, JNIEnv, JavaVM, jboolean, jfloat, jint,
-    jlong, jobject,
+    jlong, jobject, jstring,
 };
 
 use crate::platform::android::bridge::{self, jni_clear_exception, jni_guard, jni_method};
@@ -24,6 +24,7 @@ use crate::platform::android::selection::{self, Presentation};
 use crate::platform::android::{a11y, document, haptics, logcat, selection_jni};
 use crate::{Key, KeyEvent};
 
+use super::app_context;
 use super::emit::dispatch;
 use super::selection::step_selection;
 use super::{APP_ENTRY, HOST, Host, PENDING_SPECS, ViewBridge};
@@ -50,7 +51,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         let env = env_ptr.cast::<JNIEnv>();
 
         let mut methods = vec![
-            jni_method(c"nativeInit", c"()V", native_init as *const () as *mut c_void),
+            jni_method(c"nativeInit", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", native_init as *const () as *mut c_void),
             jni_method(c"nativeSurfaceCreated", c"(Landroid/view/Surface;IIFZ)V", native_surface_created as *const () as *mut c_void),
             jni_method(c"nativeSurfaceChanged", c"(IIF)V", native_surface_changed as *const () as *mut c_void),
             jni_method(c"nativeSurfaceDestroyed", c"()V", native_surface_destroyed as *const () as *mut c_void),
@@ -67,6 +68,8 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
             jni_method(c"nativeFilePickResult", c"(J[Ljava/lang/String;[Ljava/lang/String;)V", document::native_file_pick_result as *const () as *mut c_void),
             jni_method(c"nativeFilePickCancelled", c"(J)V", document::native_file_pick_cancelled as *const () as *mut c_void),
             jni_method(c"nativeFilePickError", c"(JLjava/lang/String;)V", document::native_file_pick_error as *const () as *mut c_void),
+            jni_method(c"nativeLocalesChanged", c"(Ljava/lang/String;)V", app_context::native_locales_changed as *const () as *mut c_void),
+            jni_method(c"nativeOpenUrl", c"(Ljava/lang/String;)V", super::super::links::native_open_url as *const () as *mut c_void),
         ];
         methods.extend(input::jni::native_methods());
         methods.extend(a11y::native_methods());
@@ -209,13 +212,23 @@ pub(crate) fn deliver_key_up(env: *mut JNIEnv, event: KeyEvent) -> bool {
     consumed
 }
 
-unsafe extern "system" fn native_init(env: *mut JNIEnv, this: jobject) {
+unsafe extern "system" fn native_init(
+    env: *mut JNIEnv,
+    this: jobject,
+    files: jstring,
+    cache: jstring,
+    no_backup_files: jstring,
+    downloads: jstring,
+    locales: jstring,
+) {
     jni_guard((), || {
         // SAFETY: `env` and `this` are valid JNI handles for `RuneView`.
         let Some(bridge) = (unsafe { build_view_bridge(env, this) }) else {
             eprintln!("rune: failed to bind dev.rune.RuneView JNI callbacks");
             return;
         };
+        // SAFETY: all strings are live references passed by `RuneView`, or null if unavailable.
+        unsafe { app_context::register(env, files, cache, no_backup_files, downloads, locales) };
         HOST.with(|slot| {
             if let Some(mut old) = slot.borrow_mut().take() { old.shutdown(env); }
             let mut host = Host::new(bridge);

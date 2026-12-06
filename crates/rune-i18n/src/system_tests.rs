@@ -1,4 +1,4 @@
-use super::{normalize_tags, parse_wide_multi_sz, posix_languages};
+use super::{normalize_tags, parse_android_locale_list, parse_wide_multi_sz, posix_languages};
 
 fn encode_multi_sz(entries: &[&str]) -> Vec<u16> {
     let mut buf = Vec::new();
@@ -67,6 +67,16 @@ fn normalize_tags_trims_and_deduplicates_preserving_order() {
         normalize_tags(["  zh-CN ", "", "en-US", "zh-CN", "   ", "it-IT"]),
         vec!["zh-CN", "en-US", "it-IT"],
     );
+}
+
+#[test]
+fn android_locale_list_preserves_preferred_order_and_script() {
+    assert_eq!(
+        parse_android_locale_list(" , zh-Hant-TW, en-GB ,zh-Hant-TW,,\t,de-DE"),
+        ["zh-Hant-TW", "en-GB", "de-DE"],
+    );
+    assert!(parse_android_locale_list("").is_empty());
+    assert!(parse_android_locale_list(", \t,").is_empty());
 }
 
 #[cfg(target_os = "windows")]

@@ -8,6 +8,7 @@
 use std::sync::{Arc, Mutex};
 
 use crate::app::{Activation, CloseResponse, WindowRequest};
+use crate::open_url::incoming::Inbox;
 #[cfg(target_os = "android")]
 use crate::platform::embed::EmbedFrame;
 use crate::runtime::Waker;
@@ -58,18 +59,20 @@ pub(crate) struct PageStack {
     visible_stack: Vec<usize>,
     handle_events: Arc<Mutex<Vec<WakeEvent>>>,
     waker: Waker,
+    links: &'static Inbox,
     env: StackEnv,
     #[cfg(target_os = "android")]
     pending_pick_owner: Option<(u64, usize)>,
 }
 
 impl PageStack {
-    pub(crate) fn new(waker: Waker) -> Self {
+    pub(crate) fn new(waker: Waker, links: &'static Inbox) -> Self {
         Self {
             slots: Vec::new(),
             visible_stack: Vec::new(),
             handle_events: Arc::new(Mutex::new(Vec::new())),
             waker,
+            links,
             env: StackEnv::default(),
             #[cfg(target_os = "android")]
             pending_pick_owner: None,
@@ -109,6 +112,7 @@ impl PageStack {
         for (index, spec) in flat.into_iter().enumerate() {
             self.add_spec(spec, index == 0);
         }
+        self.links.settle_urls();
     }
 
     pub(crate) fn set_viewport(&mut self, viewport: (f32, f32), scale: f32) {
@@ -276,7 +280,7 @@ impl PageStack {
             }),
             slot,
         );
-        page.connect_shared(self.waker.clone());
+        page.connect_shared(self.waker.clone(), self.links);
         self.slots.push(Some(page));
         if start_visible {
             self.push_visible(slot);
@@ -303,7 +307,7 @@ impl PageStack {
         let wake = self.waker.clone();
         if let Some(Some(page)) = self.slots.get_mut(slot) {
             page.set_active(true, env, &wake);
-            page.announce_created();
+            page.announce_created(self.links);
         }
     }
 

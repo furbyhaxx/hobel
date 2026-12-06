@@ -30,6 +30,7 @@ use super::surface::AndroidSurface;
 
 use self::emit::post_wake_from_any_thread;
 
+mod app_context;
 mod emit;
 mod jni;
 mod selection;
@@ -92,7 +93,9 @@ impl Host {
         let bridge = Arc::new(Mutex::new(Some(bridge)));
         let wake_bridge = Arc::clone(&bridge);
         let waker: Waker = Arc::new(move || post_wake_from_any_thread(&wake_bridge));
-        let stack = PageStack::new(waker.clone());
+        let links = crate::open_url::incoming::android_inbox();
+        links.begin_android_launch();
+        let stack = PageStack::new(waker.clone(), links);
         #[cfg(feature = "accessibility")]
         let a11y = crate::a11y::android::Adapter::new(waker.clone());
         Self {

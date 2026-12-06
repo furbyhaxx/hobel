@@ -260,6 +260,7 @@ accesskit_android = { version = "0.9.1", optional = true }
 # Raw JNI and Android NDK bindings for `platform::android` (already in the dependency graph via `winit`).
 jni-sys = "0.3"
 ndk-sys = "0.6"
+rune-i18n = { path = "../rune-i18n", default-features = false }
 # Android emulators and older drivers may expose GLES without Vulkan.
 wgpu = { workspace = true, features = ["gles"] }
 # `winit` pulls `android-activity` on Android, which requires choosing an activity backend.
