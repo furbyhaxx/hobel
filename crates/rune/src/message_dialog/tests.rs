@@ -89,6 +89,13 @@ fn headless_and_test_mode_never_block_or_show_ui() {
         .ok_cancel("Retry", "Quit");
     assert_eq!(dialog.try_show(), MessageResult::Unsupported);
     assert_eq!(dialog.show(), None);
+    let called = std::rc::Rc::new(std::cell::Cell::new(false));
+    let observed = called.clone();
+    dialog.show_then(move |result| {
+        assert_eq!(result, MessageResult::Unsupported);
+        observed.set(true);
+    });
+    assert!(called.get());
 }
 
 #[test]

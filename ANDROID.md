@@ -251,6 +251,32 @@ The AAR includes the Kotlin host, clipboard provider, and rules that keep JNI na
 
 Add your Cargo-built `lib<name>.so` files under `src/main/jniLibs/<abi>/` and register `RuneActivity` and its `dev.rune.lib_name` meta-data in your app manifest as shown above. Build the AAR from the same Rune revision your Rust crate uses.
 
+### Native message dialogs
+
+```rust,ignore
+rune::MessageDialog::warning("Discard the draft?")
+    .title("Unsaved changes")
+    .ok_cancel("Discard", "Keep editing")
+    .show_then(|result| {
+        if result.clicked() == Some(0) {
+            // Discard the draft.
+        }
+    });
+```
+
+Call `show_then` on the Rune UI thread. It returns immediately, then delivers the result on that
+thread after the native Android dialog closes. The dialog follows system light and dark mode.
+Back and outside taps select the cancel button, or return `MessageResult::Dismissed` if none is set.
+
+Without an attached Activity, the callback receives `MessageResult::Unsupported` instead of
+waiting. The blocking `try_show` and `show` methods never present UI on Android.
+
+On the Android gallery's component index, press `F9` to open the native dialog demo.
+
+### GPU selection
+
+Rune uses Vulkan first and only opens the GLES backend if Vulkan cannot create a compatible device.
+
 ### Translucent surfaces
 
 Pass `WindowOptions { transparent: true, ..Default::default() }` via `App::window_options` or `WindowSpec::options` (and leave the root element without an opaque fill) to composite per-pixel alpha over what sits behind the `RuneView`:

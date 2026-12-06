@@ -32,6 +32,7 @@
 //! when a display GPU exists. Without overrides, a compositor device or a display's GPU, Rune
 //! takes the lowest-power adapter. `RUNE_GPU_LOG=1` prints every pick in a process with its
 //! reason; without it, a machine with more than one GPU still prints the first once per process.
+//! Android tries Vulkan first, looking for a GLES adapter only if Vulkan cannot serve the request.
 
 use crate::fallback::same_pci;
 
@@ -117,6 +118,10 @@ pub fn pick(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, pres
         let (pick, adapters) = picked.inspect_err(|error| log_failure(error))?;
         return Ok(log(pick, Some(adapters)));
     }
+    #[cfg(target_os = "android")]
+    if cfg!(target_os = "android") {
+        return pick_android(instance, surface);
+    }
     let usable = |adapter: &wgpu::Adapter| surface.is_none_or(|s| adapter.is_surface_supported(s));
     let compositor = compositor_pci();
     let mut enumerated = None;
@@ -157,6 +162,50 @@ pub fn pick(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, pres
     }
     let adapter = request(instance, surface, wgpu::PowerPreference::LowPower)?;
     Ok(log(Pick { adapter, reason: Reason::LowPower, compositor }, enumerated))
+}
+
+/// Runs an Android GPU operation with Vulkan, then with GLES only if Vulkan fails.
+///
+/// Both errors are returned if neither backend succeeds, in attempt order.
+#[cfg(any(test, target_os = "android"))]
+#[doc(hidden)]
+pub fn try_android_backends<T, E>(
+    mut attempt: impl FnMut(wgpu::Backends) -> Result<T, E>,
+) -> Result<T, (E, E)> {
+    match attempt(wgpu::Backends::VULKAN) {
+        Ok(value) => Ok(value),
+        Err(vulkan) => attempt(wgpu::Backends::GL).map_err(|gles| (vulkan, gles)),
+    }
+}
+
+#[cfg(target_os = "android")]
+fn pick_android(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<Pick, String> {
+    let name = rune_core::env::var("WGPU_ADAPTER_NAME");
+    let needle = name.as_ref().map(|name| name.to_lowercase());
+    let power = wgpu::PowerPreference::from_env();
+    let reason = if name.is_some() { Reason::EnvName } else if power.is_some() { Reason::EnvPower } else { Reason::LowPower };
+    let adapter = try_android_backends(|backend| {
+        let mut adapters = pollster::block_on(instance.enumerate_adapters(backend))
+            .into_iter()
+            .filter(|adapter| surface.is_none_or(|s| adapter.is_surface_supported(s)));
+        let adapter = if let Some(needle) = &needle {
+            adapters.find(|adapter| adapter.get_info().name.to_lowercase().contains(needle))
+        } else {
+            adapters.min_by_key(|adapter| {
+                let rank = power_rank(adapter.get_info().device_type);
+                match power {
+                    Some(wgpu::PowerPreference::None) => 0,
+                    Some(wgpu::PowerPreference::HighPerformance) if rank <= 1 => 1 - rank,
+                    _ => rank,
+                }
+            })
+        };
+        adapter.ok_or(())
+    }).map_err(|_| match name {
+        Some(name) => format!("no GPU adapter matches WGPU_ADAPTER_NAME={name:?}"),
+        None => "no GPU adapter: No suitable graphics adapter found".to_owned(),
+    })?;
+    Ok(log(Pick { adapter, reason, compositor: None }, None))
 }
 
 /// Picks a software GPU adapter (`DeviceType::Cpu`: DX12 WARP on Windows, `force_fallback_adapter`

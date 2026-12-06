@@ -181,3 +181,26 @@ fn skip_test_without_gpu_skips_only_missing_adapter_when_opted_in() {
         assert!(panicked.is_err(), "real GPU error must not be skipped even with opt-in: {error}");
     }
 }
+
+#[test]
+fn android_does_not_probe_gles_when_vulkan_works() {
+    use wgpu::Backends as B;
+    let chosen = super::try_android_backends(|backend| {
+        assert_eq!(backend, B::VULKAN, "GLES must not be initialized");
+        Ok::<_, ()>(backend)
+    });
+    assert_eq!(chosen, Ok(B::VULKAN));
+}
+
+#[test]
+fn android_probes_gles_after_vulkan_fails() {
+    use wgpu::Backends as B;
+    let mut attempts = Vec::new();
+    let chosen = super::try_android_backends(|backend| {
+        attempts.push(backend);
+        if backend == B::VULKAN { Err("no Vulkan device") } else { Ok(backend) }
+    });
+    assert_eq!(attempts, [B::VULKAN, B::GL]);
+    assert_eq!(chosen, Ok(B::GL));
+    assert_eq!(super::try_android_backends(Err::<(), _>), Err((B::VULKAN, B::GL)));
+}

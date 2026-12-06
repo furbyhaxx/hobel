@@ -74,6 +74,16 @@ fn required_device_limits_uses_adapter_buffer_sizes_within_adapter_caps() {
     assert!(requested.check_limits(&downlevel));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn required_device_limits_respect_a_smaller_compute_grid_on_gles() {
+    let mut gles = wgpu::Limits::downlevel_defaults();
+    gles.max_compute_workgroups_per_dimension = 1024;
+    let requested = Gpu::required_device_limits(&gles, 0);
+    assert_eq!(requested.max_compute_workgroups_per_dimension, 1024);
+    assert!(requested.check_limits(&gles));
+}
+
 #[test]
 fn web_required_limits_use_adapter_buffer_sizes_within_adapter_caps() {
     const MIB: u64 = 1 << 20;

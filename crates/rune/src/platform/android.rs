@@ -27,6 +27,8 @@ pub(crate) mod input;
 #[cfg(test)]
 mod input_tests;
 #[cfg(target_os = "android")]
+mod jni_strings;
+#[cfg(target_os = "android")]
 mod links;
 #[cfg(target_os = "android")]
 mod logcat;
@@ -57,7 +59,7 @@ pub(crate) use bridge::{clipboard_revision, open_url};
 #[cfg(target_os = "android")]
 pub use host::jni_on_load;
 #[cfg(target_os = "android")]
-pub(crate) use host::{notify_opened, run, run_windows};
+pub(crate) use host::{notify_opened, post_message_dialog, run, run_windows};
 #[cfg(target_os = "android")]
 pub use links::handle_open_url;
 

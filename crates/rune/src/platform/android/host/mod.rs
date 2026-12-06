@@ -33,12 +33,14 @@ use self::emit::post_wake_from_any_thread;
 mod app_context;
 mod emit;
 mod jni;
+mod message_dialog;
 mod preferences_jni;
 mod selection;
 
 pub use self::jni::jni_on_load;
 #[cfg(feature = "accessibility")]
 pub(super) use self::emit::schedule_a11y_wake;
+pub(crate) use self::message_dialog::post as post_message_dialog;
 pub(super) use self::jni::{
     deliver_file_pick_from_jni, deliver_ime_edit, deliver_key_up, deliver_text_input,
     query_ime_window,
@@ -67,6 +69,7 @@ pub(super) struct ViewBridge {
     pub(super) open_document_fd: jmethodID,
     pub(super) update_selection_ui: jmethodID,
     pub(super) set_surface_translucent: jmethodID,
+    post_message_dialog: jmethodID,
 }
 
 // SAFETY: JNI global references and `jmethodID`s are process-wide and safe to pass across threads
@@ -92,6 +95,7 @@ pub(super) struct Host {
 impl Host {
     fn new(bridge: ViewBridge) -> Self {
         let bridge = Arc::new(Mutex::new(Some(bridge)));
+        message_dialog::register_view(Arc::downgrade(&bridge));
         let wake_bridge = Arc::clone(&bridge);
         let waker: Waker = Arc::new(move || post_wake_from_any_thread(&wake_bridge));
         let links = crate::open_url::incoming::android_inbox();

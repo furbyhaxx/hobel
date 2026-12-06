@@ -269,6 +269,8 @@ impl Gpu {
             max_immediate_size,
             max_non_sampler_bindings: views,
             max_buffer_size: adapter_limits.max_buffer_size,
+            max_compute_workgroups_per_dimension: base.max_compute_workgroups_per_dimension
+                .min(adapter_limits.max_compute_workgroups_per_dimension),
             max_storage_buffer_binding_size: adapter_limits.max_storage_buffer_binding_size,
             ..base
                 .using_resolution(adapter_limits.clone())
@@ -478,6 +480,12 @@ impl Gpu {
         let _serial = GPU_INIT.lock().unwrap_or_else(|e| e.into_inner());
         let unlimited = Self::direct_vulkan_bypassed();
         Self::wgpu_instance_on(wgpu::Backends::all(), unlimited)
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn android_instance(backend: wgpu::Backends) -> wgpu::Instance {
+        let _serial = GPU_INIT.lock().unwrap_or_else(|e| e.into_inner());
+        Self::wgpu_instance_on(backend, false)
     }
 
     /// An unlimited wgpu instance with every installed Vulkan driver loaded (used when a Linux

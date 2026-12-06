@@ -1,9 +1,8 @@
-//! Native modal message dialogs for questions and fatal notices shown before a window exists or
-//! while the app is quitting.
+//! Native modal message dialogs for questions and fatal notices.
 //!
 //! Unlike in-window overlays such as `rune-kit`'s `Dialog`, [`MessageDialog`] talks directly to
-//! the operating system so an app can present a blocking system-styled alert before `App::run`
-//! opens a window, when startup fails early, or during `on_close` / `on_quit` confirmation:
+//! the operating system. Desktop apps can show a blocking dialog before `App::run`, when startup
+//! fails, or to confirm an action during `on_close` or `on_quit`.
 //!
 //! - **macOS**: AppKit `NSAlert` (`setMessageText:`, `setInformativeText:`, `setAlertStyle:`,
 //!   `addButtonWithTitle:`, `runModal`), calling `NSApplication.sharedApplication` first so it
@@ -15,14 +14,12 @@
 //! - **Linux**: `zenity` with `kdialog` fallback when a graphical session (`DISPLAY` or
 //!   `WAYLAND_DISPLAY`) is present; returns [`MessageResult::Unsupported`] when headless or when
 //!   neither helper is installed (never panics).
-//! - **Web, Android, iOS, and headless runs**: safe no-op returning
-//!   [`MessageResult::Unsupported`] (`MessageDialog::show` returns `None`).
-//!
-//! Verification status: builder defaults, button role resolution, headless handling, Windows
-//! `TASKDIALOGCONFIG` / `MessageBoxW` mapping, macOS `NSAlert` response mapping, and Linux
-//! `zenity` / `kdialog` argument and exit-code parsing are covered by unit tests. Live native
-//! dialog UI on macOS, Windows, and Linux desktops was not clicked interactively.
+//! - **Android**: [`MessageDialog::show_then`] presents an `AlertDialog` without blocking when
+//!   called on the UI thread with an attached `Activity`.
+//! - **Web, iOS, and headless runs**: return [`MessageResult::Unsupported`].
 
+#[cfg(any(test, target_os = "android"))]
+pub(crate) mod android;
 #[cfg(any(test, target_os = "linux"))]
 mod linux;
 #[cfg(any(test, target_os = "macos"))]
@@ -126,8 +123,8 @@ pub enum MessageResult {
     /// [`MessageButtonRole::Cancel`]).
     Dismissed,
     /// No native message dialog could be shown on this platform or environment (for example
-    /// headless mode, Web, Android, iOS, off-main-thread macOS, or Linux without `zenity` /
-    /// `kdialog`). Apps can fall back to an in-window dialog when this is returned.
+    /// headless mode, Web, iOS, Android without an attached `Activity`, off-main-thread macOS,
+    /// or Linux without `zenity` / `kdialog`). Apps can fall back to an in-window dialog.
     Unsupported,
 }
 
@@ -151,11 +148,11 @@ impl MessageResult {
     }
 }
 
-/// Builder for a blocking, platform-native modal message dialog.
+/// Builder for a platform-native modal message dialog.
 ///
-/// Works before any Rune window exists, on early startup errors, and during `on_close` /
-/// `on_quit` shutdown hooks. When no buttons are configured, a single default `"OK"` button is
-/// presented.
+/// Desktop dialogs work before any Rune window exists, including on early startup errors and
+/// during `on_close` / `on_quit` shutdown hooks. On Android, use [`Self::show_then`].
+/// When no buttons are configured, a single default `"OK"` button is presented.
 ///
 /// ```no_run
 /// use rune::{MessageButton, MessageDialog};
@@ -313,7 +310,7 @@ impl MessageDialog {
         resolve_cancel_button_index(&buttons)
     }
 
-    /// Reports whether native message dialogs are available in the current environment.
+    /// Reports whether blocking native message dialogs ([`Self::try_show`]) are available.
     ///
     /// Always returns `false` in headless/test runs and on Web, Android, and iOS.
     pub fn is_supported() -> bool {
@@ -327,8 +324,8 @@ impl MessageDialog {
     /// callers distinguish user dismissal ([`MessageResult::Dismissed`]) from an unavailable
     /// platform backend ([`MessageResult::Unsupported`]).
     ///
-    /// In headless runs and tests this never spawns OS UI and returns
-    /// [`MessageResult::Unsupported`].
+    /// On Android, Web, iOS, and in headless runs and tests, this returns
+    /// [`MessageResult::Unsupported`] without showing UI. On Android, use [`Self::show_then`].
     pub fn try_show(&self) -> MessageResult {
         if headless() {
             return MessageResult::Unsupported;
@@ -339,9 +336,27 @@ impl MessageDialog {
     /// Presents the native modal message dialog and returns the 0-based index of the clicked
     /// button, or `None` if dismissed or unsupported.
     ///
-    /// In headless runs and tests this never spawns OS UI and returns `None`.
+    /// On Android this always returns `None`. Use [`Self::show_then`] instead.
     pub fn show(&self) -> Option<usize> {
         self.try_show().clicked()
+    }
+
+    /// Presents the dialog and calls `callback` once with its result.
+    ///
+    /// On Android, call this on the Rune UI thread. Presentation returns immediately and the
+    /// result arrives on that thread. If no Activity can present it, the callback receives
+    /// [`MessageResult::Unsupported`]; it may run inline if there is no Rune host on this thread.
+    /// Back and outside taps select the first cancel button, or return [`MessageResult::Dismissed`]
+    /// when there is none.
+    ///
+    /// On other platforms, this calls [`Self::try_show`] and delivers the result inline.
+    pub fn show_then(self, callback: impl FnOnce(MessageResult) + 'static) {
+        #[cfg(target_os = "android")]
+        if !headless() {
+            android::show(self, callback);
+            return;
+        }
+        callback(self.try_show());
     }
 }
 
@@ -361,7 +376,7 @@ pub(crate) fn resolve_cancel_button_index(buttons: &[MessageButton]) -> Option<u
     buttons.iter().position(|b| b.role() == MessageButtonRole::Cancel)
 }
 
-#[cfg(any(test, target_os = "windows", target_os = "linux"))]
+#[cfg(any(test, target_os = "android", target_os = "windows", target_os = "linux"))]
 pub(crate) fn combined_body(message: &str, detail: Option<&str>) -> String {
     match (message.is_empty(), detail.filter(|d| !d.is_empty())) {
         (false, Some(detail)) => format!("{message}\n\n{detail}"),
