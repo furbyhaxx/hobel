@@ -34,16 +34,16 @@ fn synthesized_primary_and_hover_do_not_enter_the_touch_state() {
 }
 
 #[test]
-fn wheel_preserves_fractional_axes_in_density_independent_points_at_the_event_position() {
+fn wheel_keeps_winit_signs_and_fractional_axes_in_density_independent_points() {
     let mut state = State::default();
     let mods = Mods { shift: true, ..Mods::default() };
     let effects: Vec<_> = step(&mut state, Event::Wheel {
         at: AT, axes: (-0.5, -1.5), factors: (120.0, 72.0), mods,
     }, 3.0).into_iter().collect();
     assert!(matches!(effects.as_slice(), [Effect::Wheel { at: AT, input }]
-        if input.dx == -20.0 && input.dy == 36.0 && input.mods == mods && input.precise && !input.notch));
+        if input.dx == 20.0 && input.dy == -36.0 && input.mods == mods && input.precise && !input.notch));
 
     let wheel = wheel_input((1.0, 2.0), (120.0, 72.0), 3.0, Mods::default()).unwrap();
-    assert_eq!((wheel.dx, wheel.dy, wheel.ticks, wheel.notch), (40.0, -48.0, Some(-2.0), true));
+    assert_eq!((wheel.dx, wheel.dy, wheel.ticks, wheel.notch), (-40.0, 48.0, Some(2.0), true));
     assert!(wheel_input((0.0, 0.0), (120.0, 72.0), 3.0, mods).is_none());
 }

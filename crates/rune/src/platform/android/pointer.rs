@@ -45,15 +45,17 @@ pub(crate) enum Effect {
     Wheel { at: (f32, f32), input: WheelInput },
 }
 
+// Android's AXIS_VSCROLL is positive away from the user and AXIS_HSCROLL positive to the right;
+// `WheelInput` keeps winit's signs, where positive moves the content right and down.
 fn wheel_input(axes: (f32, f32), factors: (f32, f32), density: f32, mods: Mods) -> Option<WheelInput> {
     let (horizontal, vertical) = axes;
-    let (dx, dy) = (horizontal * factors.0 / density, -vertical * factors.1 / density);
+    let (dx, dy) = (-horizontal * factors.0 / density, vertical * factors.1 / density);
     if !dx.is_finite() || !dy.is_finite() || (dx == 0.0 && dy == 0.0) {
         return None;
     }
     let notch = horizontal.fract() == 0.0 && vertical.fract() == 0.0;
     Some(WheelInput {
-        dx, dy, ticks: (notch && vertical != 0.0).then_some(-vertical), mods,
+        dx, dy, ticks: (notch && vertical != 0.0).then_some(vertical), mods,
         phase: GesturePhase::Moved, precise: !notch, notch, pinch: true,
     })
 }
