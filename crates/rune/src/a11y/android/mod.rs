@@ -152,6 +152,23 @@ mod bridge {
             outcome
         }
 
+        /// Replaces the platform tree with `initial`'s whole tree once a client is connected
+        /// (another page came to the top of the view).
+        pub(crate) fn reseed(
+            &mut self,
+            initial: impl FnOnce(&mut AccessibilityLink) -> Option<(TreeUpdate, bool)>,
+        ) -> Option<QueuedEvents> {
+            if !self.index.has_tree() {
+                return None;
+            }
+            let (tree, scrolling) = initial(&mut self.link)?;
+            self.index.apply_update(&tree);
+            self.reset_throttle();
+            let now = crate::time::now();
+            let _ = throttle::step(&mut self.seq, &mut self.throttle, Event::Frame { now, scrolling });
+            self.inner.update_if_active(|| tree)
+        }
+
         fn prepare_query(
             &mut self,
             initial: impl FnOnce(&mut AccessibilityLink) -> Option<(TreeUpdate, bool)>,

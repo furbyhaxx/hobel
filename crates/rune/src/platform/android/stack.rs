@@ -64,6 +64,9 @@ pub(crate) struct PageStack {
     env: StackEnv,
     #[cfg(target_os = "android")]
     pending_pick_owner: Option<(u64, usize)>,
+    /// Slot whose page tree the view's accessibility adapter holds.
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    a11y_slot: Option<usize>,
 }
 
 impl PageStack {
@@ -77,6 +80,8 @@ impl PageStack {
             env: StackEnv::default(),
             #[cfg(target_os = "android")]
             pending_pick_owner: None,
+            #[cfg(all(target_os = "android", feature = "accessibility"))]
+            a11y_slot: None,
         }
     }
 
@@ -228,6 +233,7 @@ impl PageStack {
 
     #[cfg(all(target_os = "android", feature = "accessibility"))]
     pub(super) fn a11y_initial_tree(&mut self, link: &mut crate::a11y::AccessibilityLink) -> Option<(accesskit::TreeUpdate, bool)> {
+        self.a11y_take_top();
         self.top_page_mut()?.a11y_initial_tree(link)
     }
 
@@ -236,13 +242,36 @@ impl PageStack {
         self.top_page_mut().is_some_and(|p| p.a11y_receive(a11y))
     }
 
+    /// Syncs the top page's tree after a frame. When another page came to the top, the adapter
+    /// gets that page's whole tree instead: one adapter serves the view while pages swap
+    /// runtimes under it, and a page's runtime only builds a tree while activated.
     #[cfg(all(target_os = "android", feature = "accessibility"))]
     pub(crate) fn a11y_sync(
         &mut self,
         a11y: &mut crate::a11y::android::Adapter,
         now: crate::time::Instant,
     ) -> Option<crate::a11y::android::SyncOutcome> {
+        if self.a11y_take_top() {
+            let page = self.top_page_mut()?;
+            let events = a11y.reseed(|link| page.a11y_initial_tree(link));
+            return Some(crate::a11y::android::SyncOutcome { events, wake_after: None });
+        }
         self.top_page_mut()?.a11y_sync(a11y, now)
+    }
+
+    /// Records the top slot as the one the adapter follows and drops the previous page's tree.
+    /// Returns whether the top page changed.
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_take_top(&mut self) -> bool {
+        let top = self.visible_stack.last().copied();
+        let previous = std::mem::replace(&mut self.a11y_slot, top);
+        if previous == top {
+            return false;
+        }
+        if let Some(Some(page)) = previous.and_then(|slot| self.slots.get_mut(slot)) {
+            page.a11y_deactivate();
+        }
+        true
     }
 
     #[cfg(all(target_os = "android", feature = "accessibility"))]

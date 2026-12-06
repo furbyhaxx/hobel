@@ -303,6 +303,9 @@ pub(super) trait AndroidPage {
     fn a11y_initial_tree(&mut self, link: &mut crate::a11y::AccessibilityLink) -> Option<(accesskit::TreeUpdate, bool)>;
     #[cfg(all(target_os = "android", feature = "accessibility"))]
     fn a11y_receive(&mut self, a11y: &mut crate::a11y::android::Adapter) -> bool;
+    /// Drops the page's accessibility tree when it leaves the top of the stack.
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_deactivate(&mut self);
     #[cfg(all(target_os = "android", feature = "accessibility"))]
     fn a11y_sync(
         &mut self,
@@ -804,6 +807,13 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     #[cfg(all(target_os = "android", feature = "accessibility"))]
     fn a11y_receive(&mut self, a11y: &mut crate::a11y::android::Adapter) -> bool {
         self.rt.as_mut().is_some_and(|rt| a11y.receive(rt.core_mut(), ""))
+    }
+
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_deactivate(&mut self) {
+        if let Some(rt) = &mut self.rt {
+            rt.core_mut().a11y_deactivate();
+        }
     }
 
     #[cfg(all(target_os = "android", feature = "accessibility"))]
