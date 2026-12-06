@@ -143,9 +143,13 @@ impl PageStack {
         if let Some(top) = self.top_page_mut() { top.sync_preferences(preferences); }
     }
 
-    pub(crate) fn set_presentation(&mut self, presentation: Presentation) {
+    pub(crate) fn set_presentation(&mut self, presentation: Presentation) -> bool {
+        if self.env.presentation == presentation {
+            return false;
+        }
         self.env.presentation = presentation;
         if let Some(top) = self.top_page_mut() { top.set_presentation(presentation); }
+        true
     }
 
     pub(crate) fn trim_memory(&mut self, all: bool, memory_warning: bool, #[cfg(target_os = "android")] device: Option<&wgpu::Device>) {

@@ -149,6 +149,11 @@ impl Drop for AttachGuard<'_> {
     }
 }
 
+fn trim_memory(host: &mut Host, all: bool, memory_warning: bool) {
+    let device = host.surface.as_ref().map(AndroidSurface::device);
+    host.stack.trim_memory(all, memory_warning, device);
+}
+
 pub(super) fn dispatch(
     env: *mut JNIEnv,
     view_obj: jobject,
@@ -233,6 +238,11 @@ pub(super) fn dispatch(
                             Err(err) => eprintln!("rune: android surface attach failed: {err}"),
                         }
                     }
+                    let failed = !guard.committed;
+                    drop(guard);
+                    if failed && host.stack.set_presentation(machine::Presentation::Hidden) {
+                        trim_memory(host, true, false);
+                    }
                 }
                 Effect::ResizeSurface { viewport, scale } => {
                     if let Some(surface) = &mut host.surface {
@@ -261,10 +271,7 @@ pub(super) fn dispatch(
                         host.stack.set_presentation(presentation);
                     }
                 }
-                Effect::TrimMemory { all, memory_warning } => {
-                    let device = host.surface.as_ref().map(AndroidSurface::device);
-                    host.stack.trim_memory(all, memory_warning, device);
-                }
+                Effect::TrimMemory { all, memory_warning } => trim_memory(host, all, memory_warning),
                 Effect::SetTouchLongPress(secs) => host.stack.set_touch_long_press(secs),
                 Effect::Touch { id, phase, x, y, time_secs } => {
                     host.stack.touch(id, phase, x, y, time_secs);
