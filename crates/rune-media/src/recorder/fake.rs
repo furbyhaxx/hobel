@@ -171,7 +171,7 @@ pub(super) fn write_wav(path: &Path, input: &Input, frames: u64) -> Result<(), S
 }
 
 pub(super) fn wav_header(rate: u32, channels: u16, data: u32) -> [u8; 44] {
-    let frame_bytes = channels * 2;
+    let frame_bytes = channels.saturating_mul(2);
     let mut h = [0u8; 44];
     let put = |h: &mut [u8; 44], at: usize, b: &[u8]| h[at..at + b.len()].copy_from_slice(b);
     put(&mut h, 0, b"RIFF");

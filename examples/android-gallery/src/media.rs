@@ -4,7 +4,7 @@ use rune::{
 };
 use rune::native_surface::SurfaceFit;
 use rune::color::oklch;
-use rune::video::{Player, PlayerState, Thumbnails};
+use rune::{Player, PlayerState, Thumbnails};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 
@@ -153,8 +153,8 @@ fn button(id: &'static str, label: &str, press: impl Fn(&mut Media, &mut Tx) + '
 
 fn view(state: &Media, cx: &mut Cx<Media>) -> El {
     let [top, right, bottom, left] = cx.safe_area();
-    let ink = if cx.env().dark { Color::WHITE } else { Color::BLACK };
-    let page = if cx.env().dark { oklch(0.22, 0.025, 251.0) } else { oklch(0.97, 0.012, 251.0) };
+    let ink = if cx.system_dark() { Color::WHITE } else { Color::BLACK };
+    let page = if cx.system_dark() { oklch(0.22, 0.025, 251.0) } else { oklch(0.97, 0.012, 251.0) };
     let label = |s: &str| text(s).color(ink);
     let tone = match &state.tone {
         Tone::Idle => "A 440 Hz test tone plays for half a second.",

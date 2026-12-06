@@ -15,8 +15,6 @@ rune-kit.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
 rune-i18n = { path = "../../crates/rune-i18n", default-features = false }
-
-[target.'cfg(target_os = "android")'.dependencies]
 rune-notify = { workspace = true }
 
 [lints]
