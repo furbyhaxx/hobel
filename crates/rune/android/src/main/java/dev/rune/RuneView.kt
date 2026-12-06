@@ -337,6 +337,26 @@ open class RuneView(
         return super.onKeyUp(keyCode, event)
     }
 
+    // Before Android 13, Back reaches views as a key: close an open text toolbar before the
+    // keyboard or the app sees it, as TextView does. Later versions use the overlay's callback.
+    override fun onKeyPreIme(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && selectionOverlay.toolbarShown) {
+            val state = keyDispatcherState
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                state?.startTracking(event, this)
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_UP) {
+                state?.handleUpEvent(event)
+                if (event.isTracking && !event.isCanceled) {
+                    selectionOverlay.dismissToolbar()
+                    return true
+                }
+            }
+        }
+        return super.onKeyPreIme(keyCode, event)
+    }
+
     @Suppress("DEPRECATION")
     override fun onKeyMultiple(keyCode: Int, repeatCount: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_UNKNOWN) {

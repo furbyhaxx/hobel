@@ -282,7 +282,8 @@ pub(super) fn dispatch(
                 Effect::TrimMemory { all, memory_warning } => trim_memory(host, all, memory_warning),
                 Effect::SetTouchLongPress(secs) => host.stack.set_touch_long_press(secs),
                 Effect::Touch { id, phase, x, y, time_secs } => {
-                    if phase == TouchPhase::Started {
+                    // On the lift: a system gesture (Back swipe) starts as a touch, then is cancelled.
+                    if phase == TouchPhase::Ended {
                         press_source(host, Source::Touch, &mut pending_ui);
                     }
                     host.stack.touch(id, phase, x, y, time_secs);

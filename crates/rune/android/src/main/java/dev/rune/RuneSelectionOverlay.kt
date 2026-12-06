@@ -15,6 +15,8 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.Magnifier
 import android.widget.PopupWindow
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -43,6 +45,7 @@ internal class RuneSelectionOverlay(
     private var toolbarActions: Int = 0
     private val toolbarRect = Rect()
     private var magnifier: Any? = null
+    private var backCallback: Pair<OnBackInvokedDispatcher, OnBackInvokedCallback>? = null
 
     private val actionModeCallback = object : ActionMode.Callback2() {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
@@ -75,6 +78,7 @@ internal class RuneSelectionOverlay(
             if (actionMode === mode) {
                 actionMode = null
             }
+            unregisterBack()
             if (!suppressDestroyCallback) {
                 toolbarActions = 0
                 onToolbarAction(TOOLBAR_DISMISSED)
@@ -108,6 +112,19 @@ internal class RuneSelectionOverlay(
         caretHandle.dismiss()
         dismissMagnifier()
         finishActionModeSilently()
+    }
+
+    /** Whether the floating text toolbar is showing. */
+    val toolbarShown: Boolean get() = actionMode != null
+
+    /**
+     * Closes the floating text toolbar, telling Rune it was dismissed, as Back does in a platform
+     * text view. Returns false when no toolbar is showing.
+     */
+    fun dismissToolbar(): Boolean {
+        val mode = actionMode ?: return false
+        mode.finish()
+        return true
     }
 
     private fun populateMenu(menu: Menu, actions: Int) {
@@ -160,6 +177,7 @@ internal class RuneSelectionOverlay(
             } catch (_: Throwable) {
                 null
             }
+            if (actionMode != null) registerBack()
         } else {
             if (actionsChanged) {
                 existing.invalidate()
@@ -174,6 +192,7 @@ internal class RuneSelectionOverlay(
         toolbarActions = 0
         val mode = actionMode ?: return
         actionMode = null
+        unregisterBack()
         suppressDestroyCallback = true
         try {
             mode.finish()
@@ -182,6 +201,23 @@ internal class RuneSelectionOverlay(
         } finally {
             suppressDestroyCallback = false
         }
+    }
+
+    // Back closes the toolbar first, as in a platform text field. At overlay priority this runs
+    // before the keyboard's own Back callback.
+    private fun registerBack() {
+        if (Build.VERSION.SDK_INT < 33 || backCallback != null) return
+        val dispatcher = hostView.findOnBackInvokedDispatcher() ?: return
+        val callback = OnBackInvokedCallback { dismissToolbar() }
+        dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
+        backCallback = dispatcher to callback
+    }
+
+    private fun unregisterBack() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val (dispatcher, callback) = backCallback ?: return
+        backCallback = null
+        dispatcher.unregisterOnBackInvokedCallback(callback)
     }
 
     private fun updateMagnifier(show: Boolean, xPx: Float, yPx: Float) {

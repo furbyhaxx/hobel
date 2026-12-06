@@ -115,8 +115,10 @@ On Android 11 and later, Rune reads the keyboard inset directly. On Android 8–
 
 A mouse hovers and clicks like it does on desktop. A secondary click opens an element's context
 menu, and the wheel scrolls the content under the pointer with Android's scroll distance.
-Finger and pen contact still use touch gestures, including the touch-and-hold delay. A hovering
-pen can highlight controls and show tooltips. Rune's touch API does not expose pen pressure or tilt.
+Text selected with a mouse gets the text toolbar without touch handles; the next tap brings
+the handles back. Finger and pen contact still use touch gestures, including the touch-and-hold
+delay. A hovering pen can highlight controls and show tooltips. Rune's touch API does not expose
+pen pressure or tilt.
 With touch exploration enabled, TalkBack receives accessibility hover instead.
 
 The viewport and insets follow a live resize without replacing the Rust page or restarting its
@@ -131,7 +133,8 @@ The generated manifest already opts in.
 On Android 14 and later, Rune claims Back when it can dismiss a modal or popover, leave a
 stacked page, or clear text focus. A cancelled swipe leaves the page untouched. At the root,
 with no Rune Back target, Android owns the gesture and plays the system navigation animation.
-If the soft keyboard is open, Android can dismiss it before Rune handles Back.
+If the soft keyboard is open, Android can dismiss it before Rune handles Back. An open text
+toolbar (Cut, Copy, Paste) closes first, before the keyboard, as in Android's own text fields.
 
 Rune routes a committed Back through `Key::Escape`. It cannot know whether an arbitrary
 `on_key`, `on_key_capture`, or other key handler will consume Escape without running it.
