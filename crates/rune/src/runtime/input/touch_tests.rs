@@ -266,6 +266,29 @@ fn an_active_modal_blocks_touch_window_drag() {
 }
 
 #[test]
+fn a_finger_dismisses_a_modal_only_when_it_lifts_outside() {
+    let mut rt = bar_rig();
+    rt.update(|s, _| s.modal_open = true);
+    rt.frame(1.0 / 60.0);
+    // A system Back swipe starts as a touch on the backdrop, then is cancelled.
+    rt.touch(1, TouchPhase::Started, 250.0, 100.0, 0.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.modal_open, "a finger down outside leaves the modal open");
+    rt.touch(1, TouchPhase::Cancelled, 250.0, 100.0, 0.02);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.modal_open, "a cancelled touch outside leaves the modal open");
+    rt.touch(2, TouchPhase::Started, 60.0, 80.0, 0.1);
+    rt.touch(2, TouchPhase::Moved, 250.0, 100.0, 0.12);
+    rt.touch(2, TouchPhase::Ended, 250.0, 100.0, 0.14);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.modal_open, "a drag from inside that lifts outside leaves the modal open");
+    rt.touch(3, TouchPhase::Started, 250.0, 100.0, 0.2);
+    rt.touch(3, TouchPhase::Ended, 250.0, 100.0, 0.22);
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.modal_open, "a tap outside dismisses");
+}
+
+#[test]
 fn touch_on_window_resize_emits_resize_action_and_clears_cleanly() {
     use crate::ResizeEdge;
     fn view(_: &(), _: &mut Cx<()>) -> El {

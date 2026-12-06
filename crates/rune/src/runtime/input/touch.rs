@@ -434,6 +434,7 @@ impl RuntimeCore {
                 TouchEffect::EndScroll { scroll, velocity } => self.touch_scroll_end(scroll, velocity),
                 TouchEffect::BeginTouchSelectionDrag { origin: (x, y) } => self.begin_touch_selection_drag(x, y),
                 TouchEffect::CommitTap((x, y)) => self.commit_touch_tap(app, x, y),
+                TouchEffect::ReleaseOutsideModal { origin, pos } => self.release_outside_modal(origin, pos),
                 TouchEffect::CommitWindowDragTap => {
                     if self.kbd.focus.path().is_some() {
                         self.frame.queue.push(Action::Blur);
@@ -644,6 +645,17 @@ impl RuntimeCore {
             && (self.selectable_at(x, y).is_some() || self.marker_anchor_at(x, y).is_some())
         {
             self.press_selection(target, x, y);
+        }
+    }
+
+    /// A finger that pressed at `origin` and lifted at `pos` outside the same click-outside modal
+    /// dismisses it, as a platform dialog does on a touch's release outside its bounds.
+    fn release_outside_modal(&mut self, origin: (f32, f32), pos: (f32, f32)) {
+        let Some(i) = self.modal_blocking_point(origin.0, origin.1) else { return };
+        if self.modal_blocking_point(pos.0, pos.1) == Some(i)
+            && self.tree.nodes[i].handlers.modal.as_ref().is_some_and(|m| m.outside && m.dismiss.is_some())
+        {
+            self.frame.queue.push(Action::Dismiss(self.tree.nodes[i].path.clone()));
         }
     }
 

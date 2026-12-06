@@ -140,7 +140,9 @@ impl RuntimeCore {
         }
         if let Some(i) = self.modal_blocking_point(x, y) {
             self.host.titlebar.other_press();
-            if self.tree.nodes[i].handlers.modal.as_ref().is_some_and(|m| m.outside && m.dismiss.is_some()) {
+            // A finger dismisses when it lifts (`release_outside_modal`): a system gesture that
+            // starts as a touch here, such as Android's Back swipe, is cancelled, not a tap.
+            if !touch && self.tree.nodes[i].handlers.modal.as_ref().is_some_and(|m| m.outside && m.dismiss.is_some()) {
                 self.frame.queue.push(Action::Dismiss(self.tree.nodes[i].path.clone()));
             }
             return false;

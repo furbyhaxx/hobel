@@ -289,6 +289,9 @@ pub(super) enum TouchEffect {
     EndScroll { scroll: Option<NodeId>, velocity: f32 },
     BeginTouchSelectionDrag { origin: (f32, f32) },
     CommitTap((f32, f32)),
+    /// A finger lifted (not cancelled) after pressing at `origin`: a click-outside modal both
+    /// points block dismisses, as a platform dialog does on a touch's release outside it.
+    ReleaseOutsideModal { origin: (f32, f32), pos: (f32, f32) },
     CommitWindowDragTap,
     PointerMove((f32, f32)),
     PointerUp((f32, f32)),
@@ -537,6 +540,7 @@ fn step_single_end(
     }
     // A pan cancelled the press, so its release clicks nothing.
     let release_pos = if pan { f.origin } else { pos };
+    effects.push(TouchEffect::ReleaseOutsideModal { origin: f.origin, pos: release_pos });
     if matches!(f.mode, Mode::Pending { tap_focus: true, .. }) {
         effects.push(TouchEffect::CommitTap(release_pos));
     }

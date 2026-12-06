@@ -657,7 +657,9 @@ impl El {
         self.cold_mut().focus.ring_off = true;
         self
     }
-    /// Trap focus and make the background inert while mounted. Escape requests dismissal.
+    /// Trap focus and make the background inert while mounted. Escape requests dismissal, and so
+    /// does a press outside when `click_outside` is set: a mouse's on the way down, a finger's
+    /// when it lifts outside without being cancelled.
     ///
     /// Accessibility follows WAI-ARIA 1.2 and Chromium: only `dialog` and `alertdialog` modals
     /// (including a plain `group` box, which resolves to `dialog` when modal) report the `modal`
