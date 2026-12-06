@@ -76,22 +76,51 @@ impl RuntimeCore {
         true
     }
 
+    pub(in crate::runtime) fn escape_surface_target(&self, layer_scope: Option<usize>) -> Option<usize> {
+        (0..self.tree.nodes.len()).rev().find(|&i| {
+            self.tree.nodes[i].handlers.get().is_some_and(|h| h.on_escape.is_some())
+                && self.allowed(i)
+                && !self.subtree_exiting(i)
+                && !self.subtree_unmounted(i)
+                && layer_scope.is_none_or(|l| self.node_inside_layer(i, l))
+        })
+    }
+
+    /// Whether Escape has a declarative target or a focused handler that may take it.
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn has_escape_target(&self) -> bool {
+        if self.focused_input().is_some() || self.escape_modal().is_some() || self.pointer_captured()
+            || self.edit.app_ime_composing()
+        {
+            return true;
+        }
+        let layer = self.active_key_layer();
+        if layer.is_some_and(|l| self.tree.nodes[l].handlers.get().is_some_and(|h| h.key_layer.is_some()))
+            || self.escape_surface_target(layer.filter(|&l| self.focus_inside_layer(l))).is_some()
+        {
+            return true;
+        }
+        self.focused_index().filter(|&i| self.can_focus(i)).is_some_and(|i| {
+            std::iter::successors(Some(i), |&j| self.tree.nodes[j].parent)
+                .take_while(|&j| self.allowed(j) && !self.subtree_exiting(j))
+                .any(|j| {
+                    let focus = &self.tree.nodes[j].focus;
+                    focus.key.is_some() || focus.key_preview.is_some()
+                })
+        })
+    }
+
     /// Escape for the topmost open surface with `El::on_escape` (a popover) that an open modal
     /// allows (one inside it; one behind it is left to the modal's own Escape): mounted and not
     /// leaving, however far its entrance has come. True when one took it (a held Escape's
     /// repeats included, which do nothing more).
     pub(in crate::runtime) fn escape_surface(&mut self, app: &mut dyn AppDriver, tx: &mut Tx, layer_scope: Option<usize>) -> bool {
-        let Some((i, f)) = (0..self.tree.nodes.len()).rev().find_map(|i| {
-            let f = self.tree.nodes[i].handlers.get()?.on_escape.clone()?;
-            (self.allowed(i)
-                && !self.subtree_exiting(i)
-                && !self.subtree_unmounted(i)
-                && layer_scope.is_none_or(|l| self.node_inside_layer(i, l)))
-            .then_some((i, f))
-        }) else { return false };
+        let Some(i) = self.escape_surface_target(layer_scope) else { return false };
         if tx.key_repeat { return true; }
         log_event!(self, "escape {}", self.tree.nodes[i].path);
-        f(app.states(), tx);
+        if let Some(f) = self.tree.nodes[i].handlers.get().and_then(|h| h.on_escape.clone()) {
+            f(app.states(), tx);
+        }
         true
     }
 

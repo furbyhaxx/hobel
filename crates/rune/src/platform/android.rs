@@ -10,6 +10,7 @@
 
 #[cfg(target_os = "android")]
 mod a11y;
+mod back;
 #[cfg(target_os = "android")]
 pub(crate) mod bridge;
 #[cfg(target_os = "android")]
@@ -41,6 +42,7 @@ pub(crate) mod permissions;
 pub(crate) mod picker;
 #[cfg(test)]
 mod picker_tests;
+mod pointer;
 pub(crate) mod preferences;
 pub(crate) mod selection;
 #[cfg(target_os = "android")]

@@ -1,0 +1,1 @@
+- Android now supports mouse hover, smooth wheel scrolling, and right-click menus, plus pen hover and predictive Back. Rune handles Back when there is a local target and otherwise lets Android animate the return to the previous screen or Home.

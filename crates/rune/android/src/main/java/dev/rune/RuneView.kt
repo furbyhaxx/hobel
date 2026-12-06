@@ -18,6 +18,7 @@ import android.os.Looper
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.Choreographer
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
@@ -64,6 +65,8 @@ open class RuneView(
     private val tmpRect = Rect()
     private val tmpLocation = IntArray(2)
     private val systemPrefs = RuneSystemPrefs(context, mainHandler) { syncSystemPreferences() }
+    private var pointerConfiguration = ViewConfiguration.get(context)
+    internal var onBackSync: (() -> Unit)? = null
 
     private val a11yProvider = object : AccessibilityNodeProvider() {
         override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? {
@@ -174,6 +177,17 @@ open class RuneView(
             return true
         }
         return super.dispatchHoverEvent(event)
+    }
+
+    override fun onHoverEvent(event: MotionEvent): Boolean =
+        forwardPointerHover(event) || super.onHoverEvent(event)
+
+    private fun forwardPointerHover(event: MotionEvent): Boolean {
+        if (accessibilityManager?.isTouchExplorationEnabled == true ||
+            !event.isFromSource(InputDevice.SOURCE_CLASS_POINTER)
+        ) return false
+        forwardPointer(event)
+        return true
     }
 
     private fun makeRootPassive(info: AccessibilityNodeInfo) {
@@ -477,7 +491,50 @@ open class RuneView(
         return true
     }
 
+    private fun isMouse(event: MotionEvent): Boolean =
+        event.pointerCount > 0 && event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE
+
+    private fun forwardPointer(event: MotionEvent) {
+        val action = if (event.actionMasked == MotionEvent.ACTION_UP && event.flags and FLAG_CANCELED != 0) {
+            MotionEvent.ACTION_CANCEL
+        } else {
+            event.actionMasked
+        }
+        nativePointer(action, event.x, event.y, event.buttonState, event.actionButton, event.metaState)
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean = when (event.actionMasked) {
+        MotionEvent.ACTION_SCROLL -> {
+            if (!event.isFromSource(InputDevice.SOURCE_CLASS_POINTER)) {
+                super.onGenericMotionEvent(event)
+            } else {
+                nativeWheel(
+                    event.x, event.y,
+                    event.getAxisValue(MotionEvent.AXIS_HSCROLL), event.getAxisValue(MotionEvent.AXIS_VSCROLL),
+                    pointerConfiguration.scaledHorizontalScrollFactor, pointerConfiguration.scaledVerticalScrollFactor,
+                    event.metaState,
+                )
+                true
+            }
+        }
+        MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT ->
+            forwardPointerHover(event) || super.onGenericMotionEvent(event)
+        MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {
+            if (isMouse(event)) {
+                forwardPointer(event)
+                true
+            } else {
+                super.onGenericMotionEvent(event)
+            }
+        }
+        else -> super.onGenericMotionEvent(event)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (isMouse(event)) {
+            forwardPointer(event)
+            return true
+        }
         val action = event.actionMasked
         val flags = event.flags
         val count = event.pointerCount
@@ -590,6 +647,7 @@ open class RuneView(
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         nativeSurfaceChanged(width, height, density())
+        requestApplyInsets()
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
@@ -601,6 +659,7 @@ open class RuneView(
     override fun doFrame(frameTimeNanos: Long) {
         frameScheduled = false
         nativeFrame()
+        onBackSync?.invoke()
     }
 
     /** Called by Rust (UI thread) when a redraw is needed on the next vsync. */
@@ -862,6 +921,7 @@ open class RuneView(
 
     /** Refresh display density, insets, and preferences without rebuilding the Rust app. */
     fun onHostConfigurationChanged(configuration: Configuration) {
+        pointerConfiguration = ViewConfiguration.get(context)
         syncSystemPreferences(configuration)
         val frame = holder.surfaceFrame
         if (holder.surface.isValid) nativeSurfaceChanged(frame.width(), frame.height(), density())
@@ -897,6 +957,16 @@ open class RuneView(
 
     /** Returns true if Rune consumed Back (routed as Escape); false lets the Activity go back. */
     fun handleBack(): Boolean = nativeBack()
+
+    internal enum class BackPhase(val code: Int) { START(0), PROGRESS(1), CANCEL(2), COMMIT(3) }
+
+    internal fun canHandleBack(): Boolean = nativeCanHandleBack()
+
+    internal fun handleBackGesture(phase: BackPhase, progress: Float = 0f): Boolean {
+        val consumed = nativeBackGesture(phase.code, progress)
+        if (phase == BackPhase.CANCEL || phase == BackPhase.COMMIT) onBackSync?.invoke()
+        return consumed
+    }
 
     /**
      * Called by Rust (UI thread) to position or hide native selection handles, the drag magnifier,
@@ -973,6 +1043,15 @@ open class RuneView(
     private external fun nativeFocusChanged(focused: Boolean)
     private external fun nativeMemoryWarning(level: Int)
     private external fun nativeBack(): Boolean
+    private external fun nativeCanHandleBack(): Boolean
+    private external fun nativeBackGesture(phase: Int, progress: Float): Boolean
+    private external fun nativePointer(
+        action: Int, xPx: Float, yPx: Float, buttons: Int, actionButton: Int, metaState: Int,
+    )
+    private external fun nativeWheel(
+        xPx: Float, yPx: Float, horizontal: Float, vertical: Float,
+        horizontalFactor: Float, verticalFactor: Float, metaState: Int,
+    )
     private external fun nativeTouch(
         action: Int,
         flags: Int,

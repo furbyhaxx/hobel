@@ -289,8 +289,15 @@ fn back_press_dispatches_and_schedules_frame_only_when_consumed() {
     // Unconsumed Back schedules no frame (Activity is about to leave).
     assert!(run(&mut s, Event::BackDone { consumed: false }).is_empty());
 
+    use super::back::Event as Back;
+    let gesture = |s: &mut State, event| run(s, Event::BackGesture(event));
+    assert!(gesture(&mut s, Back::Start).is_empty());
+    assert!(gesture(&mut s, Back::Progress(0.6)).is_empty());
+    assert!(gesture(&mut s, Back::Cancel).is_empty());
+    assert!(gesture(&mut s, Back::Start).is_empty());
+
     // Consumed Back schedules a redraw so the dismissed/blurred UI presents.
-    assert_eq!(run(&mut s, Event::BackPressed), [Effect::DispatchBack]);
+    assert_eq!(gesture(&mut s, Back::Commit), [Effect::DispatchBack]);
     assert_eq!(run(&mut s, Event::BackDone { consumed: true }), [Effect::ScheduleFrame]);
 
     // Already-scheduled frame is not duplicated if another consumed Back arrives before vsync.
@@ -622,6 +629,14 @@ fn ime_sync_enables_restarts_pauses_and_hides_keyboard() {
     assert!(e.is_empty());
     assert_eq!(s.ime_editor, Some(text));
 
+    // Live bounds and density changes in split screen must not restart the input connection.
+    run(&mut s, Event::FocusChanged(true));
+    let e = run(&mut s, Event::SurfaceChanged { width_px: 600, height_px: 720, scale: 2.0 });
+    assert_eq!(e, [Effect::ResizeSurface { viewport: (300.0, 360.0), scale: 2.0 }]);
+    assert_eq!(run(&mut s, Event::Frame), [Effect::DrawFrame]);
+    assert_eq!(s.presentation(), Presentation::Focused);
+    assert_eq!(s.ime_editor, Some(text));
+
     // Resetting mid-composition (e.g. caret jump) restarts input while keeping keyboard open.
     let e = run(&mut s, Event::FrameDone {
         animating: false,
@@ -744,7 +759,7 @@ fn rune_activity_requests_no_title_before_content_and_moves_task_root_to_back() 
     assert!(no_title < set_content, "FEATURE_NO_TITLE must precede setContentView(runeView)");
 
     // Unhandled Back moves task-root activities to the back before falling back to finish(),
-    // and both API 33+ OnBackInvokedCallback and API < 33 onBackPressed() share onUnhandledBack().
+    // regardless of the Android Back callback that delivered it.
     let unhandled_fn = src
         .find("fun onUnhandledBack()")
         .expect("RuneActivity must define onUnhandledBack()");
@@ -756,9 +771,4 @@ fn rune_activity_requests_no_title_before_content_and_moves_task_root_to_back() 
         .find("finish()")
         .expect("onUnhandledBack() must fall back to finish() for non-root activities");
     assert!(move_back < finish_call, "moveTaskToBack(true) must precede finish()");
-    assert_eq!(
-        src.matches("onUnhandledBack()").count(),
-        3,
-        "onUnhandledBack() must be defined once and called by both OnBackInvokedCallback and onBackPressed()",
-    );
 }

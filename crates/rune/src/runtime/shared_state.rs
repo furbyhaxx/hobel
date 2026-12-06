@@ -492,6 +492,16 @@ impl<S: 'static> HostRuntime<S> {
         }
     }
 
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn can_handle_back(&self) -> bool {
+        let has_key_handler = match self {
+            Self::Owned(rt) => rt.on_key.is_some() || rt.hooks.on_key_capture.is_some(),
+            Self::Shared(rt) => rt.on_key.is_some() || rt.hooks.on_key_capture.is_some(),
+            Self::Transitioning => unreachable!(),
+        };
+        has_key_handler || self.core().has_escape_target()
+    }
+
     pub(crate) fn core_mut(&mut self) -> &mut RuntimeCore {
         match self {
             Self::Owned(rt) => rt.core_mut(),

@@ -276,6 +276,7 @@ pub(super) fn dispatch(
                 Effect::Touch { id, phase, x, y, time_secs } => {
                     host.stack.touch(id, phase, x, y, time_secs);
                 }
+                Effect::Pointer(effect) => host.stack.pointer(effect),
                 Effect::DispatchBack => {
                     let consumed = host.stack.handle_back() == BackOutcome::Consumed;
                     consumed_back = consumed;

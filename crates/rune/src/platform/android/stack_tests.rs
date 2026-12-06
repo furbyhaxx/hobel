@@ -293,19 +293,79 @@ fn back_on_root_leaves_activity_when_focused_button_does_not_consume_escape() {
     // Tapping a plain button gives it focus, but Escape is NOT consumed -> Back leaves activity (#2690).
     assert!(stack.tap_top("btn"));
     assert!(stack.top_has_focus());
+    assert!(!stack.can_handle_back(), "a plain focused button must leave Android in charge of the gesture");
     assert_eq!(stack.handle_back(), BackOutcome::Unhandled);
 
     // Tapping a text input: Escape blurs it -> consumed; next Back leaves activity.
     assert!(stack.tap_top("field"));
     assert!(stack.top_has_focus());
+    assert!(stack.can_handle_back(), "a focused field owns Back");
     assert_eq!(stack.handle_back(), BackOutcome::Consumed);
     assert!(!stack.top_has_focus());
+    assert!(!stack.can_handle_back());
     assert_eq!(stack.handle_back(), BackOutcome::Unhandled);
 
     // Opening a modal: Escape dismisses modal -> consumed; next Back leaves activity.
     assert!(stack.tap_top("open_modal"));
+    assert!(stack.can_handle_back(), "a modal owns Back even without focused text");
+    assert!(stack.can_handle_back(), "checking registration does not dismiss the modal");
     assert_eq!(stack.handle_back(), BackOutcome::Consumed);
+    assert!(!stack.can_handle_back());
     assert_eq!(stack.handle_back(), BackOutcome::Unhandled);
+}
+
+#[test]
+fn android_mouse_routes_right_click_and_wheel_to_the_element_under_the_event() {
+    use super::machine;
+    use super::pointer::{Effect, Event};
+    use crate::PointerButton;
+
+    #[derive(Default, Debug, PartialEq)]
+    struct Log {
+        clicks: u32,
+        menus: u32,
+        wheel: Option<(f32, f32, f32)>,
+    }
+    let log = Arc::new(Mutex::new(Log::default()));
+    let app = App::new(AppSpec::new("Pointer", (360.0, 800.0), Arc::<Mutex<Log>>::default, |_, _| {
+        col().w_full().h_full()
+            .child(el().size(120.0, 40.0))
+            .child(el().size(120.0, 40.0)
+                .on_press(|state: &mut Arc<Mutex<Log>>| state.lock().unwrap().clicks += 1)
+                .on_secondary_press(|state: &mut Arc<Mutex<Log>>, _, _| state.lock().unwrap().menus += 1)
+                .on_wheel(|state: &mut Arc<Mutex<Log>>, event, _| {
+                    state.lock().unwrap().wheel = Some((event.x, event.y, event.dy));
+                    true
+                }))
+    }))
+    .init({
+        let log = Arc::clone(&log);
+        move || log
+    });
+    let (mut stack, _) = make_stack();
+    stack.set_viewport((360.0, 800.0), 3.0);
+    stack.set_initial(vec![WindowSpec::from_app("pointer", app).into()]);
+    stack.step_top_frame(0.0);
+
+    let mods = Mods::default();
+    let at = (90.0, 150.0);
+    stack.pointer(Effect::Move((90.0, 30.0)));
+    let mut activity = machine::State::default();
+    let _ = machine::step(&mut activity, machine::Event::Resumed);
+    let _ = machine::step(&mut activity, machine::Event::SurfaceCreated { width_px: 1080, height_px: 2400, scale: 3.0, dark: false });
+    let effects = machine::step(&mut activity, machine::Event::Pointer(Event::Wheel {
+        at, axes: (0.0, -0.5), factors: (144.0, 144.0), mods,
+    }));
+    for effect in effects {
+        if let machine::Effect::Pointer(effect) = effect {
+            stack.pointer(effect);
+        }
+    }
+    for pressed in [true, false] {
+        stack.pointer(Effect::Button { at, button: PointerButton::Secondary, pressed, mods });
+    }
+    stack.step_top_frame(0.0);
+    assert_eq!(*log.lock().unwrap(), Log { clicks: 0, menus: 1, wheel: Some((30.0, 10.0, 24.0)) });
 }
 
 #[test]
