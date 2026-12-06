@@ -1,11 +1,14 @@
-//! Native Android entry point for `kit-gallery`, exercising touch taps, touch scrolling/flings,
-//! long-press menus, and `rune-kit` components on Android through `RuneView` / `RuneActivity`.
+//! Native Android gallery: a first page with what the platform reports and a button for each
+//! demo page (the `kit-gallery` components, keyboard dialog, native message dialog,
+//! notifications and media), exercising touch, insets, links and lifecycle through
+//! `RuneView` / `RuneActivity`.
 //!
 //! Build an APK with `scripts/android-run.sh --build-only examples/android-gallery`.
 
 #![forbid(unsafe_code)]
 
 mod dialog_scene;
+mod hub;
 mod keyboard_dialog;
 #[cfg(target_os = "android")]
 mod media;
@@ -19,15 +22,11 @@ pub fn start() {
         let languages = rune_i18n::system_languages();
         eprintln!("Android gallery startup: dirs={dirs:?}, languages={languages:?}");
     }
-    let mut gallery = kit_gallery::build_app()
-        .on_open_url(|_, url, _| eprintln!("Android gallery received URL: {url}"));
-    gallery.window(dialog_scene::scene());
-    gallery.window(keyboard_dialog::scene());
     #[cfg(target_os = "android")]
-    let gallery = notify_scene::install(gallery);
-    #[cfg(target_os = "android")]
-    let gallery = gallery.on_ready(|_| media::open());
-    gallery.run();
+    let app = notify_scene::install(hub::app());
+    #[cfg(not(target_os = "android"))]
+    let app = hub::app();
+    app.run();
 }
 
 rune::android_main!(start);
@@ -57,22 +56,24 @@ mod tests {
     }
 
     #[test]
-    fn android_gallery_manifest_hides_action_bar_and_pads_safe_area() {
+    fn android_gallery_manifest_hides_action_bar_and_hub_pads_safe_area() {
         let manifest = include_str!("../AndroidManifest.xml");
         assert!(
             manifest.contains(r#"android:theme="@android:style/Theme.DeviceDefault.NoActionBar""#),
             "android-gallery manifest must set a NoActionBar theme so no system title bar covers Rune",
         );
 
-        let mut rt = kit_gallery::build_app().headless_runtime((390.0, 844.0), Env::new(true, 3.0));
+        let mut rt = crate::hub::app().headless_runtime((390.0, 844.0), Env::new(true, 3.0));
         rt.set_safe_area([48.0, 0.0, 34.0, 0.0]);
         rt.frame(0.0);
-        let scroll = rt
-            .elements()
-            .into_iter()
-            .find(|e| e.key.as_deref() == Some("index-scroll"))
-            .expect("index-scroll present")
-            .rect;
+        let elements = rt.elements();
+        let scroll = elements.iter().find(|e| e.key.as_deref() == Some("hub-scroll")).expect("hub-scroll present").rect;
         assert_eq!(scroll, [0.0, 48.0, 390.0, 844.0 - 48.0 - 34.0]);
+        for demo in ["Component gallery", "Keyboard dialog", "Native message dialog"] {
+            assert!(
+                elements.iter().any(|e| e.role == "button" && e.label.as_deref() == Some(demo)),
+                "the first page offers the {demo} page",
+            );
+        }
     }
 }

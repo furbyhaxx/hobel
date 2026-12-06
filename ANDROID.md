@@ -32,6 +32,10 @@ From a Rune checkout, build and run the gallery on a connected Android device or
 scripts/android-app examples/android-gallery --install --launch
 ```
 
+The gallery opens on a page that shows what Android reports to Rune (app data folder,
+languages, text size, reduced motion, insets, the last link) and a button for each demo:
+the component gallery, a keyboard dialog, a native message dialog, notifications, and media.
+
 Or use the installed [Rune CLI](crates/rune-cli/README.md) in your own app:
 
 ```sh
@@ -197,7 +201,7 @@ focus. Use `LiveRegion::Assertive` for messages that need immediate attention.
 
 ### Dialogs and the soft keyboard
 
-Open **Open keyboard dialog** in `examples/android-gallery` and tap the text field.
+In `examples/android-gallery`, tap **Keyboard dialog**, then **Open keyboard dialog**, and tap the text field.
 Rune-kit dialogs, anchored menus and popovers, and toast regions stay inside the
 visible area. Use `Dialog::footer` for actions that should stay visible while the
 body scrolls, or `Dialog::bottom_aligned` for a sheet. On Android 11 and later,
@@ -230,7 +234,7 @@ rune_notify::request_permission(|permission| {
 });
 ```
 
-In `examples/android-gallery`, use **Request permission**, then **Post notification**. Open the
+In `examples/android-gallery`, tap **Notifications**, then **Request permission** and **Post notification**. Open the
 notification shade and tap **Open demo** to see the action id returned to the gallery.
 
 `RuneActivity` delivers a tap on the notification or one of its buttons whether the app is
@@ -300,7 +304,7 @@ Back and outside taps select the cancel button, or return `MessageResult::Dismis
 Without an attached Activity, the callback receives `MessageResult::Unsupported` instead of
 waiting. The blocking `try_show` and `show` methods never present UI on Android.
 
-The Android gallery includes a **Native Message Dialog** page.
+The Android gallery's first page has a **Native message dialog** button.
 
 ### GPU selection
 

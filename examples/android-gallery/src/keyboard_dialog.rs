@@ -10,8 +10,11 @@ pub(crate) struct State {
     saved: Option<String>,
 }
 
-pub(crate) fn scene() -> WindowSpec<State> {
-    WindowSpec::new("keyboard-dialog", AppSpec::new("Keyboard dialog", (390.0, 844.0), State::default, view))
+pub(crate) fn open() {
+    rune::open_window(WindowSpec::new(
+        "keyboard-dialog",
+        AppSpec::new("Keyboard dialog", (390.0, 844.0), State::default, view),
+    ));
 }
 
 pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {

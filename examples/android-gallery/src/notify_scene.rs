@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rune::tok::{self, Theme, radius, space, type_};
-use rune::{App, AppSpec, Cx, El, Waker, WindowSpec, col, el, text};
+use rune::{App, AppSpec, Cx, El, Waker, WindowHandle, WindowOptions, WindowSpec, col, el, text};
 use rune_notify::{Notification, Permission};
 
 const ID: &str = "rune.gallery.demo";
@@ -18,7 +18,12 @@ pub(crate) struct Scene {
     click: Option<String>,
     posts: u32,
 }
-pub(crate) fn install(mut gallery: App<kit_gallery::G>) -> App<kit_gallery::G> {
+thread_local! {
+    static WINDOW: std::cell::RefCell<Option<WindowHandle>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Registers the notifications page hidden, so a notification tap can show it on a cold start.
+pub(crate) fn install<S: 'static>(mut root: App<S>) -> App<S> {
     let app = App::new(AppSpec::<Scene> {
         setup: Some(|s, wake| s.wake = Some(wake)),
         poll: Some(|s, _, tx| {
@@ -37,7 +42,10 @@ pub(crate) fn install(mut gallery: App<kit_gallery::G>) -> App<kit_gallery::G> {
             handle.update(move |s, _| s.permission = Some(permission));
         });
     });
-    let (handle, window) = gallery.window(WindowSpec::from_app("android-notifications", app));
+    let page = WindowSpec::from_app("android-notifications", app)
+        .options(WindowOptions { visible: false, ..WindowOptions::default() });
+    let (handle, window) = root.window(page);
+    WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
     rune_notify::on_click(move |click| {
         if click.id != ID {
             return;
@@ -49,7 +57,11 @@ pub(crate) fn install(mut gallery: App<kit_gallery::G>) -> App<kit_gallery::G> {
         handle.update(move |s, _| s.click = Some(result));
         window.show();
     });
-    gallery
+    root
+}
+
+pub(crate) fn open() {
+    WINDOW.with(|w| if let Some(window) = &*w.borrow() { window.show() });
 }
 
 fn request(s: &mut Scene) {

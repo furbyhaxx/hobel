@@ -2,11 +2,11 @@
 
 use rune::{AppSpec, Color, Cx, El, LiveText, MessageButton, MessageDialog, MessageResult, WindowSpec, col, el, text};
 
-pub(super) fn scene() -> WindowSpec<LiveText> {
-    WindowSpec::new(
+pub(crate) fn open() {
+    rune::open_window(WindowSpec::new(
         "native-dialog",
         AppSpec::new("Native Message Dialog", (390.0, 844.0), || LiveText::new("No result yet"), view),
-    )
+    ));
 }
 
 fn view(result: &LiveText, cx: &mut Cx<LiveText>) -> El {
