@@ -62,6 +62,7 @@ accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "<dev rev
 accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
 accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
 accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
+accesskit_android = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
 ```
 
 Rune is pre-release. Pin a rev of `dev`; `dev` is never rewritten. Cargo does not inherit

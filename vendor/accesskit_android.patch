@@ -1,0 +1,22 @@
+diff --git a/src/node.rs b/src/node.rs
+index 5297a52..032f297 100644
+--- a/src/node.rs
++++ b/src/node.rs
+@@ -369,9 +369,16 @@ impl NodeWrapper<'_> {
+         // Without a click action, TalkBack handles a double-tap on a range
+         // control by tapping its center which can be useful to quickly
+         // set a slider value in the middle.
+-        if self.0.is_clickable(&filter) || (can_focus && !self.is_range_control()) {
++        let clickable = self.0.is_clickable(&filter);
++        if clickable || (can_focus && !self.is_range_control()) {
+             add_action(env, node_info, ACTION_CLICK);
+         }
++        // `isClickable` is a property of its own: UiAutomator's `By.clickable`, Espresso and
++        // Accessibility Scanner read it, not the action list.
++        if clickable {
++            env.call_method(node_info, "setClickable", "(Z)V", &[true.into()])
++                .unwrap();
++        }
+         if can_focus {
+             add_action(env, node_info, ACTION_FOCUS);
+         }

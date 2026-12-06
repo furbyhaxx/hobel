@@ -98,7 +98,7 @@ default-members = [
     "crates/rune-taffy",
     "themes/opencode",
 ]
-exclude = ["tools/rune-dev-guard", "tools/ratex-math-wasm", "tools/ratex-math-wasm/pack", "vendor/accesskit_atspi_common", "vendor/accesskit_macos", "vendor/accesskit_unix", "vendor/accesskit_windows", "vendor/naga", "vendor/parley_engine", "vendor/sctk-adwaita", "vendor/tiny-skia-path", "vendor/wgpu-hal", "vendor/winit"]
+exclude = ["tools/rune-dev-guard", "tools/ratex-math-wasm", "tools/ratex-math-wasm/pack", "vendor/accesskit_android", "vendor/accesskit_atspi_common", "vendor/accesskit_macos", "vendor/accesskit_unix", "vendor/accesskit_windows", "vendor/naga", "vendor/parley_engine", "vendor/sctk-adwaita", "vendor/tiny-skia-path", "vendor/wgpu-hal", "vendor/winit"]
 
 # wgpu-hal as published plus `vendor/wgpu-hal.patch`: `dx12::Instance::expose_adapter` (a `wgpu::Adapter` for the
 # one adapter Rune picks through DXGI, with no device made on the others, `crates/rune-gpu/src/pick.rs`), FXC loaded on
@@ -201,6 +201,12 @@ accesskit_unix = { path = "vendor/accesskit_unix" }
 # a merged cell. Re-made by
 # `scripts/vendor-accesskit-macos.sh <version>` when AccessKit is bumped; apps that build Rune patch it too.
 accesskit_macos = { path = "vendor/accesskit_macos" }
+# accesskit_android as published plus `vendor/accesskit_android.patch`: a node that supports
+# `Action::Click` reports `isClickable`, which UiAutomator's `By.clickable`, Espresso and
+# Accessibility Scanner read (the published adapter only adds the click action, which TalkBack
+# uses). Re-made by `scripts/vendor-accesskit-android.sh <version>` when AccessKit is bumped; apps
+# that build Rune for Android patch it too.
+accesskit_android = { path = "vendor/accesskit_android" }
 
 [workspace.package]
 edition = "2024"

@@ -35,6 +35,7 @@ accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
 accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
 accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
 accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
+accesskit_android = { git = "https://github.com/anomalyco/rune", rev = "<rev>" }
 ```
 
 Patch `winit` and `sctk-adwaita` together (Rune's `winit` calls
