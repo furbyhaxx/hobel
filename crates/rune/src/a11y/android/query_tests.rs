@@ -13,9 +13,9 @@ fn form(edit: &TextEdit, cx: &mut Cx<TextEdit>) -> El {
         .pt(top)
         .pl(left)
         .child(text("Settings").key("title").label("Settings").role("heading").level(1).size(100.0, 24.0))
-        .child(row().key("save").role("button").label("Save").focusable(true).on_press(|_: &mut TextEdit| {}))
+        .child(row().key("save").role("button").label("Save").size(120.0, 48.0).focusable(true).on_press(|_: &mut TextEdit| {}))
         .child(text_input(edit, crate::tok::type_::BODY).key("name").label("Name").single_line().on_edit(|edit| edit))
-        .child(row().key("wifi").role("switch").label("Wi-Fi").checked(true).focusable(true).on_press(|_: &mut TextEdit| {}))
+        .child(row().key("wifi").role("switch").label("Wi-Fi").size(120.0, 48.0).checked(true).focusable(true).on_press(|_: &mut TextEdit| {}))
 }
 
 #[test]
@@ -36,7 +36,7 @@ fn first_query_returns_laid_out_controls_without_an_extra_frame() {
         let (id, node) = update.nodes.iter().find(|(_, node)| node.author_id() == Some(key)).unwrap();
         assert!(root.children().contains(id));
         assert_eq!((node.role(), node.label()), (role, Some(label)));
-        assert!(node.supports_action(Action::Focus));
+        assert!(node.supports_action(Action::Focus), "{key} supports Focus");
     }
 
     let (title, _) = update.nodes.iter().find(|(_, node)| node.author_id() == Some("title")).unwrap();
