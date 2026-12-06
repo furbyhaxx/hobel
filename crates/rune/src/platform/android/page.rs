@@ -14,8 +14,10 @@ use crate::render::Renderer;
 use std::rc::Rc;
 
 use crate::runtime::{Env, HostRuntime, SharedState, SharedWindowDefaults, Waker, shared_runtime_for_spec};
-#[cfg(test)]
+#[cfg(any(test, target_os = "android"))]
 use crate::runtime::RuntimeCore;
+#[cfg(target_os = "android")]
+use crate::runtime::AppDriver;
 use crate::tooling::{AppSpec, runtime_for_configured};
 use crate::window::WindowHandle;
 use crate::windows::WindowSpec;
@@ -36,11 +38,9 @@ use super::ime_window::{self, ImeEdit, ImeWindow, WindowSync};
 #[cfg(target_os = "android")]
 use super::input::{self, TextInputAction};
 #[cfg(target_os = "android")]
-use crate::runtime::selection::touch_ui::{Handle, TouchSelectionSnapshot};
+use crate::runtime::selection::touch_ui::TouchSelectionSnapshot;
 #[cfg(target_os = "android")]
 use super::picker::{self, PickAnswer, PickStep};
-#[cfg(target_os = "android")]
-use super::selection::ToolbarActions;
 #[cfg(target_os = "android")]
 use super::surface::AndroidSurface;
 
@@ -287,18 +287,9 @@ pub(super) trait AndroidPage {
     fn clear_ime_window(&mut self);
     #[cfg(target_os = "android")]
     fn selection_snapshot(&self) -> Option<TouchSelectionSnapshot>;
+    /// Runs `f` on the page's runtime, if it has one yet.
     #[cfg(target_os = "android")]
-    fn take_text_menu(&mut self, can_select_all: bool) -> Option<ToolbarActions>;
-    #[cfg(target_os = "android")]
-    fn resolve_text_menu(&mut self, picked: Option<&str>);
-    #[cfg(target_os = "android")]
-    fn open_selection_text_menu(&mut self) -> bool;
-    #[cfg(target_os = "android")]
-    fn handle_grab(&mut self, handle: Handle, x: f32, y: f32) -> bool;
-    #[cfg(target_os = "android")]
-    fn handle_drag(&mut self, x: f32, y: f32) -> bool;
-    #[cfg(target_os = "android")]
-    fn handle_release(&mut self);
+    fn with_core(&mut self, f: &mut dyn FnMut(&mut RuntimeCore, &mut dyn AppDriver));
     #[cfg(all(target_os = "android", feature = "accessibility"))]
     fn a11y_initial_tree(&mut self, link: &mut crate::a11y::AccessibilityLink) -> Option<(accesskit::TreeUpdate, bool)>;
     #[cfg(all(target_os = "android", feature = "accessibility"))]
@@ -759,43 +750,9 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     }
 
     #[cfg(target_os = "android")]
-    fn take_text_menu(&mut self, can_select_all: bool) -> Option<ToolbarActions> {
-        let show = self.rt.as_mut()?.core_mut().take_text_menu()?;
-        Some(ToolbarActions::from_popup_menu(&show.menu, can_select_all))
-    }
-
-    #[cfg(target_os = "android")]
-    fn resolve_text_menu(&mut self, picked: Option<&str>) {
+    fn with_core(&mut self, f: &mut dyn FnMut(&mut RuntimeCore, &mut dyn AppDriver)) {
         if let Some(rt) = &mut self.rt {
-            rt.with_driver(&mut |core, app| { let _ = core.resolve_popup(app, picked); });
-        }
-    }
-
-    #[cfg(target_os = "android")]
-    fn open_selection_text_menu(&mut self) -> bool {
-        let Some(rt) = &mut self.rt else { return false };
-        let mut opened = false;
-        rt.with_driver(&mut |core, app| { opened = core.open_selection_text_menu(app); });
-        opened
-    }
-
-    #[cfg(target_os = "android")]
-    fn handle_grab(&mut self, handle: Handle, x: f32, y: f32) -> bool {
-        self.rt.as_mut().is_some_and(|rt| rt.core_mut().touch_handle_grab(handle, x, y))
-    }
-
-    #[cfg(target_os = "android")]
-    fn handle_drag(&mut self, x: f32, y: f32) -> bool {
-        let Some(rt) = &mut self.rt else { return false };
-        let mut dragged = false;
-        rt.with_driver(&mut |core, app| { dragged = core.touch_handle_drag(app, x, y); });
-        dragged
-    }
-
-    #[cfg(target_os = "android")]
-    fn handle_release(&mut self) {
-        if let Some(rt) = &mut self.rt {
-            rt.core_mut().touch_handle_release();
+            rt.with_driver(f);
         }
     }
 

@@ -1,6 +1,6 @@
 //! Touch text-selection UI bridge: caret/handle geometry (clipped to scroll viewports and the
-//! window), handle grab/drag/release for focused text fields and `El::selectable` text (including
-//! `El::selection_group`), and re-opening a text toolbar for the live selection.
+//! window) and handle grab/drag/release for focused text fields and `El::selectable` text
+//! (including `El::selection_group`). The toolbar's own actions live in `touch_menu`.
 //!
 //! Each dragged handle stops short of the opposite end so a range selection never inverts or
 //! collapses to empty; holding a handle at a viewport's top or bottom edge drives the runtime's
@@ -618,16 +618,26 @@ impl RuntimeCore {
             }
         };
         if changed {
-            if let Some(f) = selection_change {
-                let mut one = self.transaction(app);
-                one.commit = one.commit.instant();
-                f(app.states(), &mut one);
-                self.latch_requests(app, &mut one);
-                merge(&mut self.frame.pending, one);
-            }
-            self.commit.dirty = true;
+            self.field_selection_changed(app, selection_change);
         }
         changed
+    }
+
+    /// Runs the field's `on_selection_change` in an instant transaction and marks the tree dirty
+    /// after a selection change the runtime made itself (handle drag, Back collapsing it).
+    pub(in crate::runtime) fn field_selection_changed(
+        &mut self,
+        app: &mut dyn AppDriver,
+        selection_change: Option<crate::el::PressFn>,
+    ) {
+        if let Some(f) = selection_change {
+            let mut one = self.transaction(app);
+            one.commit = one.commit.instant();
+            f(app.states(), &mut one);
+            self.latch_requests(app, &mut one);
+            merge(&mut self.frame.pending, one);
+        }
+        self.commit.dirty = true;
     }
 
     /// Moves a grabbed `El::selectable` handle to view point `(x, y)`, stopping short of the
@@ -718,59 +728,6 @@ impl RuntimeCore {
             self.seal_between();
         }
         changed
-    }
-
-    /// Queues a fresh native text menu (`text_menu: true`) for the currently focused field or
-    /// non-empty `El::selectable` selection without moving the caret or selection. Used when
-    /// reopening the Android floating `ActionMode` after a handle drag, Select All, or tapping
-    /// the caret handle.
-    pub(crate) fn open_selection_text_menu(&mut self, app: &mut dyn AppDriver) -> bool {
-        if self.front_is_text_menu() {
-            // Can't fail: a front menu is open (no `NotOpen`) and a cancel picks no item.
-            self.resolve_popup(app, None).ok();
-        }
-        if let Some(i) = self.focused_index()
-            && !self.subtree_exiting(i)
-            && !self.node_disabled(i)
-            && self.tree.nodes[i].input.as_deref().is_some_and(|inp| inp.access.is_some() && inp.edit.preedit().is_none())
-        {
-            let path = self.tree.nodes[i].path.clone();
-            let Some((menu, field)) = self.build_field_menu(app, i, path, (0.0, 0.0), None) else {
-                return false;
-            };
-            self.host.popups.push_back(crate::popup_menu::Request {
-                menu,
-                anchor: crate::PopupAnchor::Point(0.0, 0.0),
-                on_pick: Box::new(|_, _, _| {}),
-                field: Some(Box::new(field)),
-                text_menu: true,
-            });
-            return true;
-        }
-        let Some((text, html)) = self.copy_content(app) else {
-            return false;
-        };
-        let Some(menu) = link_menu::build_context_menu(link_menu::ContextMenuTarget {
-            has_link: false,
-            has_on_link: false,
-            image: None,
-            selectable: true,
-            copy_enabled: true,
-        }) else {
-            return false;
-        };
-        self.host.popups.push_back(crate::popup_menu::Request {
-            menu,
-            anchor: crate::PopupAnchor::Point(0.0, 0.0),
-            on_pick: Box::new(move |_, picked, tx| {
-                if picked == Some("copy") {
-                    tx.copy_text_or_html(text, html);
-                }
-            }),
-            field: None,
-            text_menu: true,
-        });
-        true
     }
 }
 

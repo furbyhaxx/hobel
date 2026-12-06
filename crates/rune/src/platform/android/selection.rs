@@ -29,6 +29,8 @@ pub(crate) const TOOLBAR_COPY: i32 = 2;
 pub(crate) const TOOLBAR_PASTE: i32 = 3;
 /// JNI action code for `android.R.id.selectAll`.
 pub(crate) const TOOLBAR_SELECT_ALL: i32 = 4;
+/// JNI action code for Back closing the toolbar, which also collapses the selection.
+pub(crate) const TOOLBAR_BACK: i32 = 5;
 
 /// Bitmask of enabled standard actions in Android's floating `ActionMode` toolbar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -333,7 +335,8 @@ pub(crate) enum Event {
     HandleRelease { now: f64 },
     /// Finger tapped the collapsed caret handle without dragging.
     CaretHandleTapped { now: f64 },
-    /// User picked a floating `ActionMode` item (`TOOLBAR_CUT..=TOOLBAR_SELECT_ALL`).
+    /// User picked a floating `ActionMode` item (`TOOLBAR_CUT..=TOOLBAR_SELECT_ALL`), or Back
+    /// closed it (`TOOLBAR_BACK`).
     ToolbarAction { code: i32, now: f64 },
     /// Android dismissed the floating `ActionMode` externally.
     ToolbarDismissed { now: f64 },
@@ -354,6 +357,8 @@ pub(crate) enum Effect {
     ReleaseHandle,
     ResolveTextMenu(Option<&'static str>),
     RequestTextMenu,
+    /// Collapse the selection: a field's range to a caret at its moving end, selectable text to none.
+    CollapseSelection,
     Apply(Presentation),
 }
 
@@ -496,6 +501,10 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
                     emit_presentation_if_changed(state, &mut effects);
                 }
             }
+        }
+        Event::ToolbarAction { code: TOOLBAR_BACK, now } => {
+            effects = step(state, Event::ToolbarDismissed { now });
+            effects.push(Effect::CollapseSelection);
         }
         Event::ToolbarAction { code, now } => {
             if let Some(id) = ToolbarActions::action_id(code) {

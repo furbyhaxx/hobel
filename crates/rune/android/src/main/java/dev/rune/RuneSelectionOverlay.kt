@@ -42,6 +42,7 @@ internal class RuneSelectionOverlay(
 
     private var actionMode: ActionMode? = null
     private var suppressDestroyCallback: Boolean = false
+    private var dismissedByBack: Boolean = false
     private var toolbarActions: Int = 0
     private val toolbarRect = Rect()
     private var magnifier: Any? = null
@@ -79,9 +80,11 @@ internal class RuneSelectionOverlay(
                 actionMode = null
             }
             unregisterBack()
+            val code = if (dismissedByBack) TOOLBAR_BACK else TOOLBAR_DISMISSED
+            dismissedByBack = false
             if (!suppressDestroyCallback) {
                 toolbarActions = 0
-                onToolbarAction(TOOLBAR_DISMISSED)
+                onToolbarAction(code)
             }
         }
     }
@@ -118,11 +121,12 @@ internal class RuneSelectionOverlay(
     val toolbarShown: Boolean get() = actionMode != null
 
     /**
-     * Closes the floating text toolbar, telling Rune it was dismissed, as Back does in a platform
-     * text view. Returns false when no toolbar is showing.
+     * Closes the floating text toolbar as Back does in a platform text view: Rune collapses the
+     * selection to a caret at its moving end. Returns false when no toolbar is showing.
      */
     fun dismissToolbar(): Boolean {
         val mode = actionMode ?: return false
+        dismissedByBack = true
         mode.finish()
         return true
     }
@@ -454,5 +458,6 @@ internal class RuneSelectionOverlay(
         private const val TOOLBAR_COPY: Int = 2
         private const val TOOLBAR_PASTE: Int = 3
         private const val TOOLBAR_SELECT_ALL: Int = 4
+        private const val TOOLBAR_BACK: Int = 5
     }
 }

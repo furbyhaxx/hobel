@@ -192,6 +192,23 @@ fn caret_tap_toggles_toolbar_and_select_all_reopens_toolbar() {
 }
 
 #[test]
+fn back_closes_the_toolbar_and_collapses_the_selection_while_a_plain_dismiss_keeps_it() {
+    let actions = ToolbarActions(ToolbarActions::COPY);
+    let snap = range_snap(anchor(20.0, 50.0, 70.0, true), anchor(90.0, 50.0, 70.0, true), [20.0, 50.0, 90.0, 70.0]);
+
+    let mut st = State::default();
+    let _ = step(&mut st, Event::Sync { now: 1.0, snapshot: Some(snap), menu: Some(actions) });
+    let back: Vec<_> = step(&mut st, Event::ToolbarAction { code: selection::TOOLBAR_BACK, now: 1.5 }).into_iter().collect();
+    assert!(back.contains(&Effect::CollapseSelection));
+    assert!(matches!(st.mode, Mode::Range { toolbar, .. } if toolbar.is_empty()));
+
+    let mut st = State::default();
+    let _ = step(&mut st, Event::Sync { now: 1.0, snapshot: Some(snap), menu: Some(actions) });
+    let dismiss: Vec<_> = step(&mut st, Event::ToolbarAction { code: selection::TOOLBAR_DISMISSED, now: 1.5 }).into_iter().collect();
+    assert!(!dismiss.contains(&Effect::CollapseSelection));
+}
+
+#[test]
 fn toolbar_actions_respect_enabled_items_and_empty_field_select_all() {
     let menu = PopupMenu::new()
         .item(PopupItem::new("cut", "Cut").enabled(false))

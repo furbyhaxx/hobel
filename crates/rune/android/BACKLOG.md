@@ -1,1 +1,0 @@
-- B-0001 drift P3 — Android Back closing the text toolbar keeps the selection → .project/backlog/B-0001-android-back-toolbar-selection.md

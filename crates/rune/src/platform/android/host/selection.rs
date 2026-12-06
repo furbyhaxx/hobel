@@ -52,6 +52,11 @@ pub(super) fn step_selection(host: &mut Host, event: selection::Event) -> (Optio
                         needs_frame = true;
                     }
                 }
+                selection::Effect::CollapseSelection => {
+                    if host.stack.collapse_selection() {
+                        needs_frame = true;
+                    }
+                }
                 selection::Effect::Apply(p) => {
                     latest = Some(p);
                 }

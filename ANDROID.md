@@ -134,7 +134,8 @@ On Android 14 and later, Rune claims Back when it can dismiss a modal or popover
 stacked page, or clear text focus. A cancelled swipe leaves the page untouched. At the root,
 with no Rune Back target, Android owns the gesture and plays the system navigation animation.
 If the soft keyboard is open, Android can dismiss it before Rune handles Back. An open text
-toolbar (Cut, Copy, Paste) closes first, before the keyboard, as in Android's own text fields.
+toolbar (Cut, Copy, Paste) closes first, before the keyboard, and the selection collapses to a
+caret at its moving end (selected static text is deselected), as in Android's own text fields.
 
 Rune routes a committed Back through `Key::Escape`. It cannot know whether an arbitrary
 `on_key`, `on_key_capture`, or other key handler will consume Escape without running it.
