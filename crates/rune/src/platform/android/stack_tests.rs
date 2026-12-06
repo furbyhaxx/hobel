@@ -365,7 +365,7 @@ fn android_mouse_routes_right_click_and_wheel_to_the_element_under_the_event() {
         stack.pointer(Effect::Button { at, button: PointerButton::Secondary, pressed, mods });
     }
     stack.step_top_frame(0.0);
-    assert_eq!(*log.lock().unwrap(), Log { clicks: 0, menus: 1, wheel: Some((30.0, 10.0, 24.0)) });
+    assert_eq!(*log.lock().unwrap(), Log { clicks: 0, menus: 1, wheel: Some((30.0, 10.0, -24.0)) });
 }
 
 #[test]

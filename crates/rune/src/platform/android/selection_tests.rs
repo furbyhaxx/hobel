@@ -1,7 +1,7 @@
 use super::selection::{
     self, CARET_HANDLE_TIMEOUT_SECS, Effect, Event, HANDLE_TARGET_DP, HandleKind, HandlePose,
-    Mode, Presentation, State, TOOLBAR_COPY, TOOLBAR_CUT, TOOLBAR_SELECT_ALL, ToolbarActions,
-    step,
+    Mode, Presentation, Source, State, TOOLBAR_COPY, TOOLBAR_CUT, TOOLBAR_SELECT_ALL,
+    ToolbarActions, step,
 };
 use crate::runtime::selection::touch_ui::{
     HandleAnchor, TouchSelectionKind, TouchSelectionSnapshot,
@@ -79,6 +79,24 @@ fn toolbar_content_rect_clears_foot_of_48dp_handle_targets() {
     let [Effect::Apply(p)] = eff.as_slice() else { panic!("expected single Apply, got {eff:?}") };
     assert_eq!(p.toolbar_actions, actions);
     assert_eq!(p.toolbar_rect, [20.0, 100.0, 110.0, 120.0 + HANDLE_TARGET_DP]);
+}
+
+#[test]
+fn mouse_selection_shows_the_toolbar_without_handles_until_the_next_touch() {
+    let mut st = State::default();
+    let actions = ToolbarActions(ToolbarActions::COPY | ToolbarActions::PASTE);
+    let rect = [20.0, 100.0, 110.0, 120.0];
+    let snap = range_snap(anchor(20.0, 100.0, 120.0, true), anchor(110.0, 100.0, 120.0, true), rect);
+    let _ = step(&mut st, Event::Press(Source::Mouse));
+    let eff: Vec<_> = step(&mut st, Event::Sync { now: 1.0, snapshot: Some(snap), menu: Some(actions) }).into_iter().collect();
+    let [Effect::Apply(p)] = eff.as_slice() else { panic!("expected single Apply, got {eff:?}") };
+    assert_eq!((p.start, p.end, p.caret), (None, None, None));
+    assert_eq!((p.toolbar_actions, p.toolbar_rect), (actions, rect));
+
+    let touch: Vec<_> = step(&mut st, Event::Press(Source::Touch)).into_iter().collect();
+    let [Effect::Apply(p)] = touch.as_slice() else { panic!("expected single Apply, got {touch:?}") };
+    assert_eq!(p.start, Some(HandlePose { x: 20.0, top: 100.0, bottom: 120.0 }));
+    assert_eq!(p.end, Some(HandlePose { x: 110.0, top: 100.0, bottom: 120.0 }));
 }
 
 #[test]

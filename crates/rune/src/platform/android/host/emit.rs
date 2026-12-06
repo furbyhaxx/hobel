@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use jni_sys::{JNIEnv, jlong, jmethodID, jobject, jvalue};
 
+use crate::TouchPhase;
 use crate::platform::android::bridge::{
     self, LocalRef, call_void_0, call_void_4_ints, call_void_bool, call_void_bool_bool_int_int,
     call_void_long, jni_clear_exception, jni_delete_global_ref,
@@ -18,7 +19,8 @@ use crate::platform::android::haptics;
 use crate::platform::android::ime_window::SelectionState;
 use crate::platform::android::machine::{self, Effect, Event, Surface};
 use crate::platform::android::picker::{PickAnswer, PickRequest, PickStep};
-use crate::platform::android::selection::{self, Presentation};
+use crate::platform::android::pointer;
+use crate::platform::android::selection::{self, Presentation, Source};
 use crate::platform::android::selection_jni;
 use crate::platform::android::stack::BackOutcome;
 use crate::platform::android::surface::AndroidSurface;
@@ -154,6 +156,12 @@ fn trim_memory(host: &mut Host, all: bool, memory_warning: bool) {
     host.stack.trim_memory(all, memory_warning, device);
 }
 
+fn press_source(host: &mut Host, source: Source, pending_ui: &mut Option<(Arc<Mutex<Option<ViewBridge>>>, f32, Presentation)>) {
+    if let (Some(p), _) = step_selection(host, selection::Event::Press(source)) {
+        *pending_ui = Some((Arc::clone(&host.bridge), host.current_scale(), p));
+    }
+}
+
 pub(super) fn dispatch(
     env: *mut JNIEnv,
     view_obj: jobject,
@@ -274,9 +282,17 @@ pub(super) fn dispatch(
                 Effect::TrimMemory { all, memory_warning } => trim_memory(host, all, memory_warning),
                 Effect::SetTouchLongPress(secs) => host.stack.set_touch_long_press(secs),
                 Effect::Touch { id, phase, x, y, time_secs } => {
+                    if phase == TouchPhase::Started {
+                        press_source(host, Source::Touch, &mut pending_ui);
+                    }
                     host.stack.touch(id, phase, x, y, time_secs);
                 }
-                Effect::Pointer(effect) => host.stack.pointer(effect),
+                Effect::Pointer(effect) => {
+                    if matches!(effect, pointer::Effect::Button { pressed: true, .. }) {
+                        press_source(host, Source::Mouse, &mut pending_ui);
+                    }
+                    host.stack.pointer(effect);
+                }
                 Effect::DispatchBack => {
                     let consumed = host.stack.handle_back() == BackOutcome::Consumed;
                     consumed_back = consumed;

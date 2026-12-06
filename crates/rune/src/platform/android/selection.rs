@@ -169,6 +169,16 @@ pub(crate) fn toolbar_avoidance_rect(base: [f32; 4], handles: [Option<HandlePose
     acc.unwrap_or([0.0; 4])
 }
 
+/// The kind of press that last landed in the view. Android's own text views and Flutter show
+/// selection handles only for touch; a mouse selection gets the toolbar alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+pub(crate) enum Source {
+    #[default]
+    Touch,
+    Mouse,
+}
+
 /// Explicit mode of the Android text-selection overlay.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
@@ -214,6 +224,7 @@ pub(crate) struct State {
     dismissed_caret_rev: Option<u64>,
     pub(crate) suspended: bool,
     restore_toolbar: bool,
+    source: Source,
     last_applied: Presentation,
 }
 
@@ -227,6 +238,7 @@ impl Default for State {
             dismissed_caret_rev: Some(0),
             suspended: false,
             restore_toolbar: false,
+            source: Source::Touch,
             last_applied: Presentation::default(),
         }
     }
@@ -250,11 +262,13 @@ impl State {
         if self.suspended {
             return Presentation::default();
         }
+        let shown = |pose: Option<HandlePose>| pose.filter(|_| self.source == Source::Touch);
         match self.mode {
             Mode::Hidden => Presentation::default(),
             Mode::Caret { caret, toolbar, content_rect, .. } => {
                 let any_visible = caret.is_some() || rect_non_empty(content_rect);
                 let toolbar_actions = if any_visible { toolbar } else { ToolbarActions::NONE };
+                let caret = shown(caret);
                 let toolbar_rect = if toolbar_actions.is_empty() {
                     [0.0; 4]
                 } else {
@@ -272,6 +286,7 @@ impl State {
             Mode::Range { start, end, toolbar, content_rect } => {
                 let any_visible = start.is_some() || end.is_some() || rect_non_empty(content_rect);
                 let toolbar_actions = if any_visible { toolbar } else { ToolbarActions::NONE };
+                let (start, end) = (shown(start), shown(end));
                 let toolbar_rect = if toolbar_actions.is_empty() {
                     [0.0; 4]
                 } else {
@@ -322,6 +337,8 @@ pub(crate) enum Event {
     ToolbarAction { code: i32, now: f64 },
     /// Android dismissed the floating `ActionMode` externally.
     ToolbarDismissed { now: f64 },
+    /// A touch or mouse press landed in the view.
+    Press(Source),
     /// Activity paused or surface destroyed.
     Suspend,
     /// Activity resumed with a live surface.
@@ -373,6 +390,10 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
         }
         Event::Resume => {
             state.suspended = false;
+            emit_presentation_if_changed(state, &mut effects);
+        }
+        Event::Press(source) => {
+            state.source = source;
             emit_presentation_if_changed(state, &mut effects);
         }
         Event::Tick { now } => {
