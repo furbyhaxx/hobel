@@ -4,7 +4,9 @@
 //! Every mode is encoded explicitly in [`State`] and [`Surface`]; [`step`] returns declarative
 //! [`Effect`]s instead of performing JNI or GPU work directly.
 
+use super::back;
 use super::editor::EditorConfig;
+use super::pointer;
 use super::preferences::{Preferences, sanitize_font_scale};
 use super::touch;
 use crate::{SystemAccent, TouchPhase};
@@ -53,6 +55,8 @@ pub(crate) struct State {
     window_focused: bool,
     // Android reserves pointer IDs 0..=31.
     active_touches: u32,
+    pointer: pointer::State,
+    pub(super) back: back::State,
     /// Hardware system bars and display cutout insets `[top, right, bottom, left]` in logical dp.
     /// Never includes transient software keyboard height.
     pub(crate) safe_area: [f32; 4],
@@ -77,6 +81,8 @@ impl Default for State {
             activity: Activity::default(),
             window_focused: false,
             active_touches: 0,
+            pointer: pointer::State::default(),
+            back: back::State::default(),
             safe_area: [0.0; 4],
             keyboard_inset: 0.0,
             long_press_secs: None,
@@ -156,6 +162,7 @@ pub(crate) enum Event {
     AccentChanged(SystemAccent),
     /// System Back button or gesture pressed.
     BackPressed,
+    BackGesture(back::Event),
     /// Outcome of [`Effect::DispatchBack`]: whether Rune consumed `Key::Escape`.
     BackDone {
         consumed: bool,
@@ -171,6 +178,7 @@ pub(crate) enum Event {
         y_px: f32,
         time_ms: i64,
     },
+    Pointer(pointer::Event),
     /// Activity destroyed.
     Destroy,
 }
@@ -203,6 +211,7 @@ pub(crate) enum Effect {
         y: f32,
         time_secs: f64,
     },
+    Pointer(pointer::Effect),
     /// Queue `Key::Escape`, run one synchronous zero-dt frame to route it, and feed
     /// [`Event::BackDone`] with whether Rune consumed the key (`Runtime::take_key_consumed`).
     DispatchBack,
@@ -286,6 +295,7 @@ fn sync_presentation(state: &mut State, previous: Presentation, effects: &mut Ef
     }
     if next == Presentation::Hidden {
         cancel_active_touches(state, effects);
+        state.pointer = pointer::State::default();
     }
     effects.push(Effect::SetPresentation(next));
     if next == Presentation::Hidden {
@@ -401,6 +411,7 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
         Event::FocusChanged(focused) => {
             let previous = state.presentation();
             state.window_focused = focused;
+            if !focused { state.pointer = pointer::State::default(); }
             sync_presentation(state, previous, &mut effects);
         }
         Event::MemoryWarning { level } => {
@@ -422,6 +433,10 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
         Event::Paused => {
             state.resumed = false;
             cancel_frame(state, &mut effects);
+            state.back = back::State::Idle;
+            for effect in pointer::step(&mut state.pointer, pointer::Event::Cancel, 1.0) {
+                effects.push(Effect::Pointer(effect));
+            }
             if state.ime_editor.take().is_some() {
                 effects.push(Effect::FinishComposition);
                 effects.push(Effect::SetIme {
@@ -547,6 +562,11 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
         Event::BackPressed => {
             effects.push(Effect::DispatchBack);
         }
+        Event::BackGesture(event) => {
+            for back::Effect::DispatchBack in back::step(&mut state.back, event) {
+                effects.push(Effect::DispatchBack);
+            }
+        }
         Event::BackDone { consumed } => {
             if consumed {
                 request_frame(state, &mut effects);
@@ -559,6 +579,14 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
                 if matches!(state.surface, Surface::Attached { .. }) {
                     effects.push(Effect::SetTouchLongPress(next));
                 }
+            }
+        }
+        Event::Pointer(event) => {
+            if state.can_draw() && let Surface::Attached { scale, .. } = state.surface {
+                for effect in pointer::step(&mut state.pointer, event, scale) {
+                    effects.push(Effect::Pointer(effect));
+                }
+                if !effects.is_empty() { request_frame(state, &mut effects); }
             }
         }
         Event::Touch {

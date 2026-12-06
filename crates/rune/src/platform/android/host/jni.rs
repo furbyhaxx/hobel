@@ -21,7 +21,7 @@ use crate::platform::android::input::{self, TextInputAction};
 use crate::platform::android::machine::Event;
 use crate::platform::android::picker::PickAnswer;
 use crate::platform::android::selection::{self, Presentation};
-use crate::platform::android::{a11y, document, haptics, logcat, selection_jni};
+use crate::platform::android::{a11y, back, document, haptics, logcat, pointer, selection_jni};
 use crate::{Key, KeyEvent};
 
 use super::app_context;
@@ -61,6 +61,10 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
             jni_method(c"nativeResume", c"()V", native_resume as *const () as *mut c_void),
             jni_method(c"nativePause", c"()V", native_pause as *const () as *mut c_void),
             jni_method(c"nativeBack", c"()Z", native_back as *const () as *mut c_void),
+            jni_method(c"nativeCanHandleBack", c"()Z", native_can_handle_back as *const () as *mut c_void),
+            jni_method(c"nativeBackGesture", c"(IF)Z", native_back_gesture as *const () as *mut c_void),
+            jni_method(c"nativePointer", c"(IFFIII)V", native_pointer as *const () as *mut c_void),
+            jni_method(c"nativeWheel", c"(FFFFFFI)V", native_wheel as *const () as *mut c_void),
             jni_method(c"nativeTouch", c"(IIIFFJ)V", native_touch as *const () as *mut c_void),
             jni_method(c"nativeLongPressTimeout", c"(I)V", native_long_press_timeout as *const () as *mut c_void),
             jni_method(c"nativeWake", c"()V", native_wake as *const () as *mut c_void),
@@ -351,6 +355,51 @@ unsafe extern "system" fn native_pause(env: *mut JNIEnv, this: jobject) {
 unsafe extern "system" fn native_back(env: *mut JNIEnv, this: jobject) -> jboolean {
     jni_guard(JNI_FALSE, || {
         if dispatch(env, this, Event::BackPressed, ptr::null_mut()) { JNI_TRUE } else { JNI_FALSE }
+    })
+}
+
+unsafe extern "system" fn native_can_handle_back(_: *mut JNIEnv, _: jobject) -> jboolean {
+    jni_guard(JNI_FALSE, || HOST.with(|slot| {
+        let Ok(host) = slot.try_borrow() else { return JNI_FALSE };
+        if host.as_ref().is_some_and(|h| h.state.back.tracking() || h.stack.can_handle_back()) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    }))
+}
+
+unsafe extern "system" fn native_back_gesture(env: *mut JNIEnv, this: jobject, phase: jint, progress: jfloat) -> jboolean {
+    jni_guard(JNI_FALSE, || {
+        let event = match phase {
+            0 => back::Event::Start,
+            1 => back::Event::Progress(progress),
+            2 => back::Event::Cancel,
+            3 => back::Event::Commit,
+            _ => return JNI_FALSE,
+        };
+        if dispatch(env, this, Event::BackGesture(event), ptr::null_mut()) { JNI_TRUE } else { JNI_FALSE }
+    })
+}
+
+unsafe extern "system" fn native_pointer(
+    env: *mut JNIEnv, this: jobject, action: jint, x: jfloat, y: jfloat, buttons: jint, changed: jint, meta: jint,
+) {
+    jni_guard((), || {
+        let event = pointer::Event::Motion { action, buttons, changed, at: (x, y), mods: input::map_mods(meta) };
+        dispatch(env, this, Event::Pointer(event), ptr::null_mut());
+    })
+}
+
+unsafe extern "system" fn native_wheel(
+    env: *mut JNIEnv, this: jobject, x: jfloat, y: jfloat, horizontal: jfloat, vertical: jfloat,
+    horizontal_factor: jfloat, vertical_factor: jfloat, meta: jint,
+) {
+    jni_guard((), || {
+        let event = pointer::Event::Wheel {
+            at: (x, y), axes: (horizontal, vertical), factors: (horizontal_factor, vertical_factor), mods: input::map_mods(meta),
+        };
+        dispatch(env, this, Event::Pointer(event), ptr::null_mut());
     })
 }
 

@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import android.window.BackEvent
+import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 
@@ -30,7 +32,7 @@ open class RuneActivity : Activity() {
     protected lateinit var runeView: RuneView
         private set
 
-    private var backCallback: Any? = null
+    private var clearBackCallback: (() -> Unit)? = null
     private var pendingPickRequestId: Long? = null
 
     /** Override to supply the Rust cdylib name without manifest meta-data. */
@@ -70,17 +72,56 @@ open class RuneActivity : Activity() {
         actionBar?.hide()
         RuneNotify.deliver(intent)
 
-        if (Build.VERSION.SDK_INT >= 33) {
-            val cb = OnBackInvokedCallback {
-                if (!runeView.handleBack()) {
-                    onUnhandledBack()
+        when {
+            Build.VERSION.SDK_INT >= 34 -> installPredictiveBack()
+            Build.VERSION.SDK_INT == 33 -> {
+                val callback = OnBackInvokedCallback {
+                    if (!runeView.handleBack()) onUnhandledBack()
+                }
+                onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback,
+                )
+                clearBackCallback = { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback) }
+            }
+        }
+    }
+
+    @android.annotation.TargetApi(34)
+    private fun installPredictiveBack() {
+        val callback = object : OnBackAnimationCallback {
+            override fun onBackStarted(backEvent: BackEvent) {
+                runeView.handleBackGesture(RuneView.BackPhase.START)
+            }
+
+            override fun onBackProgressed(backEvent: BackEvent) {
+                runeView.handleBackGesture(RuneView.BackPhase.PROGRESS, backEvent.progress)
+            }
+
+            override fun onBackCancelled() {
+                runeView.handleBackGesture(RuneView.BackPhase.CANCEL)
+            }
+
+            override fun onBackInvoked() {
+                if (!runeView.handleBackGesture(RuneView.BackPhase.COMMIT)) onUnhandledBack()
+            }
+        }
+        var registered = false
+        runeView.onBackSync = {
+            val enabled = runeView.canHandleBack()
+            if (enabled != registered) {
+                registered = enabled
+                if (enabled) {
+                    onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                        OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback,
+                    )
+                } else {
+                    onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback)
                 }
             }
-            backCallback = cb
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                cb,
-            )
+        }
+        clearBackCallback = {
+            runeView.onBackSync = null
+            if (registered) onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback)
         }
     }
 
@@ -171,7 +212,8 @@ open class RuneActivity : Activity() {
     }
 
     /**
-     * Called when Rune did not consume a Back press.
+     * Legacy fallback when a Back press reached Rune but was not consumed. Predictive Back at
+     * the root with no Rune target goes directly to Android instead.
      *
      * Matches Android 12+'s root-activity Back behaviour: moves a task-root activity to the back
      * so the activity, [runeView], and Rust app state survive returning from the launcher, and
@@ -199,12 +241,8 @@ open class RuneActivity : Activity() {
     }
 
     override fun onDestroy() {
-        if (Build.VERSION.SDK_INT >= 33) {
-            (backCallback as? OnBackInvokedCallback)?.let { cb ->
-                onBackInvokedDispatcher.unregisterOnBackInvokedCallback(cb)
-            }
-            backCallback = null
-        }
+        clearBackCallback?.invoke()
+        clearBackCallback = null
         RuneNotify.detach(this)
         RunePermissions.detach(this)
         runeView.onDestroy()

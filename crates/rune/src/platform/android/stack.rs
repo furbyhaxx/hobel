@@ -170,6 +170,12 @@ impl PageStack {
         }
     }
 
+    pub(super) fn pointer(&mut self, effect: super::pointer::Effect) {
+        if let Some(top) = self.top_page_mut() {
+            top.pointer(effect);
+        }
+    }
+
     #[cfg(target_os = "android")]
     pub(crate) fn take_haptics(&mut self) -> Vec<Haptic> {
         self.top_page_mut().map(|p| p.take_haptics()).unwrap_or_default()
@@ -569,6 +575,11 @@ impl PageStack {
             }
         }
         any
+    }
+
+    /// A read-only registration hint: app handlers are not called until Back commits.
+    pub(super) fn can_handle_back(&self) -> bool {
+        self.visible_stack.len() > 1 || self.top_page().is_some_and(AndroidPage::can_handle_back)
     }
 
     /// Handles Android system Back on the top page:

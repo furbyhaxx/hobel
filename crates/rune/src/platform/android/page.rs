@@ -45,6 +45,7 @@ use super::selection::ToolbarActions;
 use super::surface::AndroidSurface;
 
 mod hooks;
+mod page_input;
 mod lifecycle;
 use hooks::PageLinks;
 pub(crate) use lifecycle::StackEnv;
@@ -255,6 +256,8 @@ pub(super) trait AndroidPage {
     fn take_pending_shared_windows(&mut self) -> Vec<crate::AnyWindowSpec>;
     fn take_shell_action(&mut self) -> PageShellAction;
     fn dispatch_escape(&mut self, env: StackEnv, wake: &Waker) -> bool;
+    fn can_handle_back(&self) -> bool;
+    fn pointer(&mut self, effect: super::pointer::Effect);
     fn run_on_close_request(&mut self, env: StackEnv, wake: &Waker) -> Option<CloseResponse>;
     fn run_on_close(&mut self, env: StackEnv, wake: &Waker);
     #[allow(clippy::too_many_arguments)]
@@ -597,31 +600,15 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     }
 
     fn dispatch_escape(&mut self, env: StackEnv, wake: &Waker) -> bool {
-        self.ensure_runtime(env, wake);
-        let Some(rt) = &mut self.rt else {
-            return false;
-        };
-        #[cfg(target_os = "android")]
-        let was_animating =
-            rt.core().animating || self.compositor.as_ref().is_some_and(|c| c.animating()) || rt.core().frame.compositor_redraw_requested();
-        let mut consumed = false;
-        rt.with_driver(&mut |core, app| {
-            if core.commit.commits == 0 {
-                core.frame(app, 0.0);
-            }
-            consumed = super::machine::dispatch_back_escape_core(core, app);
-            crate::platform::embed_frame::flush_requests_with(core, app, true);
-        });
-        #[cfg(target_os = "android")]
-        {
-            self.clipboard.flush_core(rt.core_mut());
-            if !was_animating && consumed
-                && let Some(clock) = &mut self.clock
-            {
-                clock.hold(crate::time::now());
-            }
-        }
-        consumed
+        self.deliver_escape(env, wake)
+    }
+
+    fn can_handle_back(&self) -> bool {
+        self.rt.as_ref().is_some_and(HostRuntime::can_handle_back)
+    }
+
+    fn pointer(&mut self, effect: super::pointer::Effect) {
+        self.deliver_pointer(effect);
     }
 
     fn run_on_close_request(&mut self, env: StackEnv, wake: &Waker) -> Option<CloseResponse> {

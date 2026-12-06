@@ -1,16 +1,12 @@
-//! Native message dialog demo, opened from the gallery with F9.
+//! Native message dialog gallery page.
 
-use rune::{AppSpec, Color, Cx, El, Key, KeyEvent, LiveText, MessageButton, MessageDialog, MessageResult, Tx, WindowSpec, col, el, text};
+use rune::{AppSpec, Color, Cx, El, LiveText, MessageButton, MessageDialog, MessageResult, WindowSpec, col, el, text};
 
-pub(super) fn open_shortcut(_: &mut kit_gallery::G, event: &KeyEvent, _: &mut Tx) -> bool {
-    if event.key != Key::Function(9) {
-        return false;
-    }
-    rune::open_window(WindowSpec::new(
+pub(super) fn scene() -> WindowSpec<LiveText> {
+    WindowSpec::new(
         "native-dialog",
         AppSpec::new("Native Message Dialog", (390.0, 844.0), || LiveText::new("No result yet"), view),
-    ));
-    true
+    )
 }
 
 fn view(result: &LiveText, cx: &mut Cx<LiveText>) -> El {

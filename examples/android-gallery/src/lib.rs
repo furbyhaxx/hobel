@@ -20,8 +20,8 @@ pub fn start() {
         eprintln!("Android gallery startup: dirs={dirs:?}, languages={languages:?}");
     }
     let mut gallery = kit_gallery::build_app()
-        .on_key_capture(dialog_scene::open_shortcut)
         .on_open_url(|_, url, _| eprintln!("Android gallery received URL: {url}"));
+    gallery.window(dialog_scene::scene());
     gallery.window(keyboard_dialog::scene());
     #[cfg(target_os = "android")]
     let gallery = notify_scene::install(gallery);

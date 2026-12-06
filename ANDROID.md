@@ -13,17 +13,16 @@ Rune runs natively on Android without `winit`'s event loop at runtime: a small K
   - Supports `LayerHost::detach_surface` and `LayerHost::attach_native_window` so the `Runtime<S>`, app state, and GPU device survive across Home/return surface destruction.
   - Uses `wgpu::Limits::downlevel_defaults()` automatically on adapters with 16 KiB uniform buffer limits (Android GLES) while supporting Vulkan and GLES.
 - **Kotlin host (`crates/rune/android/src/main/java/dev/rune/`)**:
-  - `RuneActivity`: full-screen edge-to-edge `Activity` requesting `Window.FEATURE_NO_TITLE` and `SOFT_INPUT_ADJUST_NOTHING`, reading the shared library name from manifest meta-data `dev.rune.lib_name`, moving task-root activities to the back on unhandled Back so state survives launcher re-entry, and launching Storage Access Framework document pickers for `RuneView`.
+  - `RuneActivity`: full-screen edge-to-edge `Activity` requesting `Window.FEATURE_NO_TITLE` and `SOFT_INPUT_ADJUST_NOTHING`, reading the shared library name from manifest meta-data `dev.rune.lib_name`, and launching Storage Access Framework document pickers for `RuneView`.
   - `RuneView`: `SurfaceView` + `Choreographer.FrameCallback` forwarding surface lifecycle, display density, system bars/display cutout, soft keyboard inset, dark mode, Back presses, `Intent.ACTION_VIEW` link launches, and Storage Access Framework document picks (`onDocumentPick`, `onDocumentPickActivityResult`, `deliverDocumentPick`, `openDocumentFd`).
   - `RuneClipboard` / `RuneClipboardProvider`: wraps Android's `ClipboardManager` for plain text, HTML, sensitive secrets (`ClipDescription.EXTRA_IS_SENSITIVE`), change revisions (`OnPrimaryClipChangedListener`), image paste via `ContentResolver`, and image copy via an unexported `ContentProvider`.
 - **Document picker (`Tx::pick_file`, `Tx::pick_files`, `Tx::pick_save_file`)**:
   - Handle-based dialogs launch `ACTION_OPEN_DOCUMENT` (single or multi-select with filter extensions mapped to MIME types) or `ACTION_CREATE_DOCUMENT` (with the suggested file name).
   - Picked `content://` URIs are wrapped in `FileHandle::from_provider` backed by `ContentResolver.openFileDescriptor(..).detachFd()`, streaming directly through `std::fs::File` without copying into app cache.
   - Path-based dialogs (`open_file`, `open_files`, `save_file`, `open_folder`) are refused with a `FileDialogError`. Embedding hosts with their own `Activity` set `RuneView.onDocumentPick` and hand the result back via `onDocumentPickActivityResult` or `deliverDocumentPick`.
-- **Insets and Back**:
+- **Insets**:
   - Hardware system bars and display cutouts map to `Cx::safe_area()` (`[top, right, bottom, left]` in dp).
   - Soft keyboard overlap maps separately to `Cx::keyboard_inset()` (dp from bottom) so `El::on_edge_drag` bands stay bound to hardware chrome while views can pad by `cx.safe_area()[2].max(cx.keyboard_inset())` and focused text fields auto-scroll above the keyboard.
-  - System Back always routes `Key::Escape` through a synchronous zero-dt frame and asks the runtime whether the key was consumed (`take_key_consumed`). Consumed (closing a modal/panel, blurring a focused text field, cancelling a drag, or an app `on_key` returning `true`) keeps the Activity open and schedules a redraw; unconsumed (including when a non-text control such as a button keeps focus) delegates to Android to leave the Activity.
 
 ## Build and run an APK
 
@@ -107,6 +106,35 @@ Use `App::on_visibility` to start or stop work when the Activity appears or goes
 If you host `RuneView` in your own Activity, forward `onStart`, `onResume`, `onPause`, `onStop`, `onDestroy`, `onTrimMemory`, and `onConfigurationChanged` (as `onHostConfigurationChanged`) to the view. Forward `onLowMemory` as `onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)`. The view handles window focus itself.
 
 On Android 11 and later, Rune reads the keyboard inset directly. On Android 8–10 the view uses the bottom window inset to detect overlap when it extends beyond the stable navigation bar inset.
+
+### Mouse, pen, and window resizing
+
+A mouse hovers and clicks like it does on desktop. A secondary click opens an element's context
+menu, and the wheel scrolls the content under the pointer with Android's scroll distance.
+Finger and pen contact still use touch gestures, including the touch-and-hold delay. A hovering
+pen can highlight controls and show tooltips. Rune's touch API does not expose pen pressure or tilt.
+With touch exploration enabled, TalkBack receives accessibility hover instead.
+
+The viewport and insets follow a live resize without replacing the Rust page or restarting its
+editor. Set the `android:configChanges` attribute above to keep the same Activity in portrait,
+landscape, split-screen, and freeform windows.
+
+### Back gestures
+
+Set `android:enableOnBackInvokedCallback="true"` on `<application>` in a custom manifest.
+The generated manifest already opts in.
+
+On Android 14 and later, Rune claims Back when it can dismiss a modal or popover, leave a
+stacked page, or clear text focus. A cancelled swipe leaves the page untouched. At the root,
+with no Rune Back target, Android owns the gesture and plays the system navigation animation.
+If the soft keyboard is open, Android can dismiss it before Rune handles Back.
+
+Rune routes a committed Back through `Key::Escape`. It cannot know whether an arbitrary
+`on_key`, `on_key_capture`, or other key handler will consume Escape without running it.
+When such a handler could take Escape, Rune registers for Back and calls the handler only
+on commit. If it declines and nothing else handles Back, the Activity goes back without
+the predictive system animation. Prefer a mounted `El::on_escape` for dismissible panels.
+Android 13 uses a discrete callback; Android 8–12 use the legacy Back press.
 
 ### App directories and preferred languages
 
@@ -272,7 +300,7 @@ Back and outside taps select the cancel button, or return `MessageResult::Dismis
 Without an attached Activity, the callback receives `MessageResult::Unsupported` instead of
 waiting. The blocking `try_show` and `show` methods never present UI on Android.
 
-On the Android gallery's component index, press `F9` to open the native dialog demo.
+The Android gallery includes a **Native Message Dialog** page.
 
 ### GPU selection
 
