@@ -838,6 +838,7 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         };
         let effective_transparent = surface.sync_transparent(self.transparent, rt.core().srgb_blend());
         rt.core_mut().transparent = effective_transparent;
+        rt.core_mut().sync_os_languages_if_changed();
         let clock = self.clock.get_or_insert_with(|| FrameClock::new(crate::time::now()));
         let generation = surface.generation();
         if self.renderer.is_none() {

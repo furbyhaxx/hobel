@@ -2,12 +2,12 @@
 //! pay zero cost before their first frame.
 
 use std::sync::OnceLock;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "android"))]
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static CACHED: OnceLock<Vec<String>> = OnceLock::new();
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "android"))]
 static LANG_SETTING_GEN: AtomicU64 = AtomicU64::new(0);
 
 /// Lazily queried, process-cached platform preferred languages (most preferred first).
@@ -16,14 +16,14 @@ pub(crate) fn cached() -> &'static [String] {
 }
 
 /// Whether the process-wide lazy language cache has already been populated.
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "android"))]
 pub(crate) fn is_cached() -> bool {
     CACHED.get().is_some()
 }
 
 /// Queries the platform preferred languages directly (used when Windows broadcasts a
-/// `WM_SETTINGCHANGE` `"Intl"` update).
-#[cfg(target_os = "windows")]
+/// `WM_SETTINGCHANGE` `"Intl"` update or Android reports a new `LocaleList`).
+#[cfg(any(target_os = "windows", target_os = "android"))]
 pub(crate) fn current() -> Vec<String> {
     platform()
 }
@@ -34,15 +34,16 @@ pub(crate) fn is_locale_setting_change_area(area: Option<&str>) -> bool {
     matches!(area, Some(s) if s.eq_ignore_ascii_case("intl"))
 }
 
-/// Bumps the Windows locale-change generation when `WM_SETTINGCHANGE` (`"Intl"`) arrives.
-#[cfg(target_os = "windows")]
+/// Bumps the locale-change generation when Windows broadcasts `WM_SETTINGCHANGE` (`"Intl"`) or
+/// the Android host view reports a configuration change.
+#[cfg(any(target_os = "windows", target_os = "android"))]
 #[inline]
 pub(crate) fn notify_setting_change() {
     LANG_SETTING_GEN.fetch_add(1, Ordering::Release);
 }
 
-/// Current Windows `WM_SETTINGCHANGE` (`"Intl"`) generation.
-#[cfg(target_os = "windows")]
+/// Current locale-change generation.
+#[cfg(any(target_os = "windows", target_os = "android"))]
 #[inline]
 pub(crate) fn setting_generation() -> u64 {
     LANG_SETTING_GEN.load(Ordering::Acquire)
@@ -85,7 +86,7 @@ pub(crate) fn parse_wide_multi_sz(units: &[u16]) -> Vec<String> {
 /// The languages POSIX locale variables name, read through `var`: `LANGUAGE`'s colon list, then
 /// `LC_ALL`, `LC_MESSAGES` and `LANG`, each turned from `de_AT.UTF-8@euro` into `de-AT`, without
 /// `C`, `POSIX` and repeats.
-#[cfg(any(test, not(any(target_os = "windows", target_os = "macos", target_os = "ios", target_arch = "wasm32"))))]
+#[cfg(any(test, not(any(target_os = "windows", target_os = "macos", target_os = "ios", target_os = "android", target_arch = "wasm32"))))]
 pub(crate) fn posix_languages(var: impl Fn(&str) -> Option<String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let names = var("LANGUAGE").unwrap_or_default();
@@ -201,7 +202,12 @@ fn platform() -> Vec<String> {
     out
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "ios", target_arch = "wasm32")))]
+#[cfg(target_os = "android")]
+fn platform() -> Vec<String> {
+    rune_i18n::system_languages()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "ios", target_os = "android", target_arch = "wasm32")))]
 fn platform() -> Vec<String> {
     posix_languages(|name| std::env::var_os(name).and_then(|value| value.into_string().ok()))
 }

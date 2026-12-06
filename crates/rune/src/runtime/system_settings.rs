@@ -179,7 +179,7 @@ impl window_requests::HostState {
 
     /// Updates OS-derived languages without marking an explicit override, comparing against the
     /// effective list (including the lazy platform cache) so unchanged lists keep the runtime idle.
-    #[cfg(any(test, target_os = "windows"))]
+    #[cfg(any(test, target_os = "windows", target_os = "android"))]
     pub(super) fn set_os_languages(&mut self, languages: Vec<String>) -> bool {
         if self.system_languages_override {
             return false;
@@ -519,12 +519,12 @@ impl RuntimeCore {
         changed
     }
 
-    /// Re-samples Windows preferred languages only when `WM_SETTINGCHANGE` (`"Intl"`) bumped the
-    /// generation and the app has already read (or previously synced) OS languages without an
-    /// explicit [`Self::set_languages`] override.
-    #[cfg(target_os = "windows")]
+    /// Re-samples OS preferred languages only when a locale change (Windows `WM_SETTINGCHANGE`
+    /// `"Intl"`, Android `LocaleList`) bumped the generation and the app has already read (or
+    /// previously synced) OS languages without an explicit [`Self::set_languages`] override.
+    #[cfg(any(target_os = "windows", target_os = "android"))]
     #[inline]
-    pub(crate) fn sync_windows_languages_if_changed(&mut self) -> bool {
+    pub(crate) fn sync_os_languages_if_changed(&mut self) -> bool {
         let current_gen = crate::platform::languages::setting_generation();
         if current_gen == self.host.languages_setting_gen {
             return false;
@@ -538,7 +538,7 @@ impl RuntimeCore {
         self.sync_os_languages_with(crate::platform::languages::current)
     }
 
-    #[cfg(any(test, target_os = "windows"))]
+    #[cfg(any(test, target_os = "windows", target_os = "android"))]
     pub(crate) fn sync_os_languages_with(&mut self, read: impl FnOnce() -> Vec<String>) -> bool {
         if self.host.system_languages_override {
             return false;

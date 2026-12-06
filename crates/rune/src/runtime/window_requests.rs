@@ -38,11 +38,11 @@ pub(crate) struct HostState {
     /// Preferred languages set via `Runtime::set_languages`, browser `languagechange`, or Windows `WM_SETTINGCHANGE` (`None`: lazy OS query).
     pub(in crate::runtime) system_languages: Option<Rc<[String]>>,
     /// True when `Runtime::set_languages` explicitly overrode OS language detection.
-    #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", target_os = "android", test)), allow(dead_code))]
     pub(in crate::runtime) system_languages_override: bool,
     /// Incremented whenever `system_languages` changes, so memos rebuild without querying the OS.
     pub(in crate::runtime) languages_gen: u64,
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "android"))]
     pub(in crate::runtime) languages_setting_gen: u64,
     pub(crate) native_overlay: bool,
     /// True on non-activating overlays (`KeyPolicy::None`) that intentionally never take OS
@@ -226,7 +226,7 @@ impl HostState {
             system_languages: None,
             system_languages_override: false,
             languages_gen: 0,
-            #[cfg(target_os = "windows")]
+            #[cfg(any(target_os = "windows", target_os = "android"))]
             languages_setting_gen: 0,
             native_overlay: false,
             nonactivating_overlay: false,

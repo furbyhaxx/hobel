@@ -53,7 +53,7 @@ impl Host {
             #[cfg(target_os = "windows")]
             {
                 rt.sync_windows_tablet_mode_if_changed();
-                rt.sync_windows_languages_if_changed();
+                rt.sync_os_languages_if_changed();
             }
             #[cfg(target_os = "linux")]
             {
