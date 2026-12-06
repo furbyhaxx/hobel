@@ -33,11 +33,17 @@
                   "role": "group"
                 },
                 {
+                  "actions": [
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
                   "children": [
                     {
                       "actions": [
                         "click",
-                        "focus"
+                        "focus",
+                        "scroll-into-view"
                       ],
                       "key": "confirm-delete",
                       "name": "Delete",
@@ -45,7 +51,10 @@
                     }
                   ],
                   "key": "body",
-                  "role": "group"
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
                 }
               ],
               "description": "This can't be undone.",
