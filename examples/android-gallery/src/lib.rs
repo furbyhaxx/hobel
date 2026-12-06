@@ -6,6 +6,8 @@
 #![forbid(unsafe_code)]
 
 mod keyboard_dialog;
+#[cfg(target_os = "android")]
+mod notify_scene;
 
 pub fn start() {
     #[cfg(target_os = "android")]
@@ -17,6 +19,8 @@ pub fn start() {
     let mut gallery = kit_gallery::build_app()
         .on_open_url(|_, url, _| eprintln!("Android gallery received URL: {url}"));
     gallery.window(keyboard_dialog::scene());
+    #[cfg(target_os = "android")]
+    let gallery = notify_scene::install(gallery);
     gallery.run();
 }
 

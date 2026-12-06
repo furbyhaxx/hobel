@@ -9,6 +9,7 @@ Kotlin host (`dev.rune.*`) driving `rune::embed::LayerHost` over `ANativeWindow`
 - `src/main/java/dev/rune/RuneSelectionOverlay.kt`: native selection handles, magnifier, floating `ActionMode` toolbar.
 - `src/main/java/dev/rune/RuneClipboard.kt`, `RuneClipboardProvider.kt`: clipboard text/HTML/sensitive/image copy & paste.
 - `build.gradle.kts`, `settings.gradle.kts`, `src/main/AndroidManifest.xml`: optional AAR build of the same Kotlin sources; see `ANDROID.md` for consumption. Keep native callbacks and their classes in `consumer-rules.pro` so JNI survives shrinking.
+- `src/main/java/dev/rune/RuneNotify.kt`: channels, runtime permission and click intents; JNI signatures in `crates/rune-notify/src/android.rs`.
 
 ## Invariants & cross-updates
 - Keep `dev.rune.*` free of AndroidX dependencies so Gradle-less builds (`scripts/android-app`) keep working.

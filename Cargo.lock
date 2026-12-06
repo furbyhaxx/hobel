@@ -153,6 +153,7 @@ dependencies = [
  "rune",
  "rune-i18n",
  "rune-kit",
+ "rune-notify",
 ]
 
 [[package]]
@@ -4196,6 +4197,7 @@ dependencies = [
  "rune-image",
  "rune-media",
  "rune-motion",
+ "rune-notify",
  "rune-spell",
  "rune-staging",
  "rune-taffy",
@@ -4471,6 +4473,7 @@ dependencies = [
  "async-io",
  "block2 0.6.2",
  "futures-lite",
+ "jni 0.21.1",
  "objc2 0.6.5",
  "windows",
  "windows-core",
