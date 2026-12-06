@@ -586,6 +586,7 @@ impl RuntimeCore {
             if self.commit.relayout && !ran && !self.commit.dirty {
                 if self.commit.is_viewport_stepped() { tx.window_step = true } else { tx.relayout = true }
             }
+            if self.commit.take_insets_stepped() { tx.window_step = true; }
             match self.commit.pending_settle() {
                 commit::PendingSettle::PinBottom => tx.commit = Commit::Settle,
                 commit::PendingSettle::KeepScroll => tx.commit = tx.commit.merge(Commit::SettleKeepScroll),

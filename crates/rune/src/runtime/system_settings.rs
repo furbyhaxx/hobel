@@ -557,9 +557,10 @@ impl RuntimeCore {
 
     /// Sets the safe-area insets `[top, right, bottom, left]` in logical points reported by
     /// [`Cx::safe_area`] and used for [`El::on_edge_drag`] bands. Negative or non-finite values
-    /// clamp to `0.0`. A change re-runs the view and its memos.
+    /// clamp to `0.0`. A change re-runs the view and its memos, and content at rest moves to the
+    /// new bounds at once, as it does for a window resize step.
     pub fn set_safe_area(&mut self, insets: [f32; 4]) {
-        if self.host.set_safe_area(insets) { self.commit.dirty = true; }
+        if self.host.set_safe_area(insets) { self.commit.step_insets(); }
     }
 
     /// Current on-screen software keyboard bottom overlap in logical points (`0.0` when closed).
@@ -571,10 +572,11 @@ impl RuntimeCore {
     /// Sets the bottom overlap of an on-screen software keyboard in logical points reported by
     /// [`Cx::keyboard_inset`]. Kept separate from [`Self::set_safe_area`] so edge-drag bands stay
     /// unaffected. Negative or non-finite values clamp to `0.0`. A change re-runs the view and
-    /// its memos, and scrolls a focused text field into view above the keyboard when positive.
+    /// its memos, moves content at rest with each keyboard sample at once, and scrolls a focused
+    /// text field into view above the keyboard when positive.
     pub fn set_keyboard_inset(&mut self, points: f32) {
         if self.host.set_keyboard_inset(points) {
-            self.commit.dirty = true;
+            self.commit.step_insets();
             if self.host.keyboard_inset() > 0.0 {
                 self.edit.caret_follow = true;
             }

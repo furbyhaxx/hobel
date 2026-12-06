@@ -45,6 +45,9 @@ pub(crate) struct CommitState {
     /// Every viewport change since the last commit came from the window's own resize
     /// animation (`step_viewport`), not the user or the system.
     viewport_stepped: bool,
+    /// The safe area or the soft keyboard moved since the last commit, so content at rest
+    /// follows the visible window bounds like a window resize step.
+    insets_stepped: bool,
     settle: PendingSettle,
     /// True when the commit in flight is for scroll/layout only (`self.state` wasn't mutated).
     state_unchanged: bool,
@@ -122,6 +125,7 @@ impl CommitState {
             dirty: true,
             relayout: false,
             viewport_stepped: false,
+            insets_stepped: false,
             settle: PendingSettle::None,
             state_unchanged: false,
             reuse: Default::default(),
@@ -161,6 +165,17 @@ impl CommitState {
     #[inline]
     pub(in crate::runtime) fn set_viewport_stepped(&mut self, stepped: bool) {
         self.viewport_stepped = stepped;
+    }
+
+    #[inline]
+    pub(in crate::runtime) fn step_insets(&mut self) {
+        self.dirty = true;
+        self.insets_stepped = true;
+    }
+
+    #[inline]
+    pub(in crate::runtime) fn take_insets_stepped(&mut self) -> bool {
+        std::mem::take(&mut self.insets_stepped)
     }
 
     #[inline]
