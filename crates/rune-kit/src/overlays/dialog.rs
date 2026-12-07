@@ -2,9 +2,9 @@
 //! the app's; its focus lifecycle is Rune's modal stack (`runtime/input/modal_focus.rs`), as
 //! Desktop's dialog stack has it (`ui/src/context/dialog-machine.ts`): the top dialog holds the
 //! trap, opens on its content and hands focus back to where it was before it opened.
-use rune::{El, ScrollSpec, TextStyle, col, el, row, text};
 use super::overlay::scrim_key;
 use crate::{ControlSize, IconButton, IconButtonVariant, Kit};
+use rune::{col, el, row, text, El, ScrollSpec, TextStyle};
 
 pub struct Dialog {
     key: String,
@@ -25,26 +25,64 @@ pub struct Dialog {
 }
 impl Dialog {
     pub fn new(key: impl Into<String>, title: impl Into<String>) -> Self {
-        Self { key: key.into(), title: title.into(), description: None, body: Vec::new(), open: false,
-            outside: true, width: 480.0, fit: false, bottom_aligned: false, footer: None,
-            close_label: None, close_disabled: false, close: None, button: None, close_button: true }
+        Self {
+            key: key.into(),
+            title: title.into(),
+            description: None,
+            body: Vec::new(),
+            open: false,
+            outside: true,
+            width: 480.0,
+            fit: false,
+            bottom_aligned: false,
+            footer: None,
+            close_label: None,
+            close_disabled: false,
+            close: None,
+            button: None,
+            close_button: true,
+        }
     }
-    pub fn open(mut self, open: bool) -> Self { self.open = open; self }
-    pub fn description(mut self, description: impl Into<String>) -> Self { self.description = Some(description.into()); self }
-    pub fn child(mut self, body: El) -> Self { self.body.push(body); self }
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = open;
+        self
+    }
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+    pub fn child(mut self, body: El) -> Self {
+        self.body.push(body);
+        self
+    }
     /// Places actions below the scrollable body so they remain visible in a short dialog.
-    pub fn footer(mut self, footer: El) -> Self { self.footer = Some(footer); self }
+    pub fn footer(mut self, footer: El) -> Self {
+        self.footer = Some(footer);
+        self
+    }
 
     /// Aligns the dialog to the bottom of the visible area instead of centering it.
     /// Use with [`Self::fit`] for a sheet that sizes itself to its content.
-    pub fn bottom_aligned(mut self) -> Self { self.bottom_aligned = true; self }
+    pub fn bottom_aligned(mut self) -> Self {
+        self.bottom_aligned = true;
+        self
+    }
 
-    pub fn width(mut self, width: f32) -> Self { self.width = width; self }
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = width;
+        self
+    }
     /// Sizes the panel to its header and body instead of the standard 368 point height, for
     /// short dialogs such as a confirmation. The panel is capped at the visible window's height
     /// less its 16 point margin; long body content scrolls without moving the header or footer.
-    pub fn fit(mut self) -> Self { self.fit = true; self }
-    pub fn click_outside(mut self, close: bool) -> Self { self.outside = close; self }
+    pub fn fit(mut self) -> Self {
+        self.fit = true;
+        self
+    }
+    pub fn click_outside(mut self, close: bool) -> Self {
+        self.outside = close;
+        self
+    }
     /// The accessible name for the header's close button (the web's `aria-label`), `"Close"` by
     /// default. Accessibility-only (not drawn); blank values fall back to `"Close"`.
     ///
@@ -60,7 +98,10 @@ impl Dialog {
     ///     .on_close(|s: &mut App| s.open = false)
     ///     .build(&kit, &mut layer);
     /// ```
-    pub fn close_label(mut self, label: impl Into<String>) -> Self { self.close_label = Some(label.into()); self }
+    pub fn close_label(mut self, label: impl Into<String>) -> Self {
+        self.close_label = Some(label.into());
+        self
+    }
     /// Disables dismissal while an action is in flight (such as saving): when `true` and
     /// [`Self::on_close`] is set, the header's close button stays visible in its disabled state
     /// and Escape and outside clicks are ignored. Without [`Self::on_close`], the close button
@@ -78,11 +119,17 @@ impl Dialog {
     ///     .on_close(|s: &mut App| s.open = false)
     ///     .build(&kit, &mut layer);
     /// ```
-    pub fn close_disabled(mut self, disabled: bool) -> Self { self.close_disabled = disabled; self }
+    pub fn close_disabled(mut self, disabled: bool) -> Self {
+        self.close_disabled = disabled;
+        self
+    }
     /// Shows the header's close button (the default). `false` leaves it out while Escape and
     /// outside clicks still request dismissal through [`Self::on_close`]: for a dialog whose own
     /// Cancel already says no, so there aren't two ways to.
-    pub fn close_button(mut self, shown: bool) -> Self { self.close_button = shown; self }
+    pub fn close_button(mut self, shown: bool) -> Self {
+        self.close_button = shown;
+        self
+    }
     /// Requests to dismiss the dialog: the header's close button, Escape, and outside clicks
     /// (when [`Self::click_outside`] is true). Without it the dialog still opens as a modal,
     /// leaves out the close button, and closes only from its own controls.
@@ -95,51 +142,105 @@ impl Dialog {
     }
     /// Mounts a full-window scrim and lays out the panel inside the safe area, above the keyboard.
     pub fn build(self, k: &Kit, layer: &mut Vec<El>) {
-        if !self.open { return; }
+        if !self.open {
+            return;
+        }
         let dm = k.dialog_metrics();
         let title_font = dm.title.unwrap_or_else(|| {
-            if self.description.is_some() { TextStyle { size: 15.0, tracking: -0.13, ..k.ty.ui_medium }.lh(20.0) }
-            else { k.ty.ui_medium.lh(16.0) }
+            if self.description.is_some() {
+                TextStyle { size: 15.0, tracking: -0.13, ..k.ty.ui_medium }.lh(20.0)
+            } else {
+                k.ty.ui_medium.lh(16.0)
+            }
         });
         // The title wraps, as the description does: a long one (a translation, a file's name) takes
         // a second line instead of running under the close button beside it.
-        let mut title = col().grow(1.0).shrink().gap(4.0).child(text(self.title.clone())
-            .font(title_font).color(k.c.text_base).wrap().w_full());
+        let mut title = col()
+            .grow(1.0)
+            .shrink()
+            .gap(4.0)
+            .child(text(self.title.clone()).font(title_font).color(k.c.text_base).wrap().w_full());
         if let Some(description) = self.description.clone() {
             title = title.child(text(description).font(k.ty.ui.lh(20.0)).color(k.c.text_muted).wrap().w_full());
         }
         let mut header = row().key("header").w_full().padding(dm.padding).items_start().child(title);
         if let Some(button) = self.button.filter(|_| self.close_button) {
-            let close_label = self.close_label
+            let close_label = self
+                .close_label
                 .filter(|l| !l.trim().is_empty())
                 .unwrap_or_else(|| rune::labels::label(rune::Label::Close));
-            let dismiss = IconButton::new(k.glyph.close).variant(IconButtonVariant::Ghost)
-                .control_size(ControlSize::Regular).label(close_label).disabled(self.close_disabled)
-                .build(k).key("close");
-            let dismiss = if self.close_disabled { dismiss } else { button(dismiss) }
-                .size(20.0, 20.0).mt(-2.0).mr(-2.0);
+            let close_size = k.metrics.icon_button.map_or(20.0, |ib| ib.get(ControlSize::Regular).size.max(20.0));
+            let dismiss = IconButton::new(k.glyph.close)
+                .variant(IconButtonVariant::Ghost)
+                .control_size(ControlSize::Regular)
+                .label(close_label)
+                .disabled(self.close_disabled)
+                .build(k)
+                .key("close");
+            let dismiss = if self.close_disabled { dismiss } else { button(dismiss) };
+            let dismiss = if close_size > 20.0 {
+                dismiss.size(close_size, close_size)
+            } else {
+                dismiss.size(20.0, 20.0).mt(-2.0).mr(-2.0)
+            };
             header = header.child(dismiss);
         }
-        let body = col().key("body").w_full().shrink().min_h(0.0)
-            .scroll(ScrollSpec { stick_bottom: false }).children(self.body);
+        let body = col()
+            .key("body")
+            .w_full()
+            .shrink()
+            .min_h(0.0)
+            .scroll(ScrollSpec { stick_bottom: false })
+            .children(self.body);
         let (panel, body) = if self.fit { (col(), body) } else { (col().h(368.0), body.grow(1.0)) };
         let panel = panel.description(self.description.unwrap_or_default());
-        let panel = k.elevate(panel.key(format!("{}-dialog", self.key)).role("dialog").label(self.title.clone())
-            .w_full().max_w(self.width).shrink().min_h(0.0).radius(dm.radius).fill(k.c.layer_01)
-            .child(header)
-            .child(body)
-            .children(self.footer)
-            .token_motion(k.motion.overlay), &k.elevation.overlay);
+        let panel = k.elevate(
+            panel
+                .key(format!("{}-dialog", self.key))
+                .role("dialog")
+                .label(self.title.clone())
+                .w_full()
+                .max_w(self.width)
+                .shrink()
+                .min_h(0.0)
+                .radius(dm.radius)
+                .fill(k.c.layer_01)
+                .child(header)
+                .child(body)
+                .children(self.footer)
+                .token_motion(k.motion.overlay),
+            &k.elevation.overlay,
+        );
         let panel = match (self.close, self.close_disabled) {
             (Some(close), false) => close(panel).modal_click_outside(self.outside),
             _ => panel.modal_trap(),
         };
-        layer.push(el().key(scrim_key(&self.key)).absolute(0.0, 0.0).w_full().h_full()
-            .fill(k.c.scrim).token_motion(k.motion.overlay).a11y_hidden());
-        let frame = col().key(format!("{}-layer", self.key)).absolute(0.0, 0.0)
-            .w_full().h_full().window_inset_padding([16.0; 4]).items_center();
+        layer.push(
+            el().key(scrim_key(&self.key))
+                .absolute(0.0, 0.0)
+                .w_full()
+                .h_full()
+                .fill(k.c.scrim)
+                .token_motion(k.motion.overlay)
+                .a11y_hidden(),
+        );
+        let frame = col()
+            .key(format!("{}-layer", self.key))
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .window_inset_padding([16.0; 4])
+            .items_center();
         let frame = if self.bottom_aligned { frame.justify_end() } else { frame.center() };
         layer.push(frame.child(panel));
+    }
+
+    /// Mounts the dialog directly into `cx`'s view-scoped overlay layer
+    /// ([`Cx::push_overlay`](rune::Cx::push_overlay)) without requiring a `&mut Vec<El>`.
+    pub fn mount<S: 'static>(self, k: &Kit, cx: &mut rune::Cx<S>) {
+        let mut layer = Vec::new();
+        self.build(k, &mut layer);
+        cx.extend_overlays(layer);
     }
 }
 

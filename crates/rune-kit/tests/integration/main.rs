@@ -36,6 +36,7 @@ mod menu_submenu_nav;
 mod modal_wheel_outside;
 mod number_field;
 mod overlay_metrics;
+mod overlay_mount_and_touch;
 mod palette_seed_compat;
 mod popover_escape;
 mod popover_focus;

@@ -403,6 +403,15 @@ impl Select {
         trigger
     }
 
+    /// Builds the trigger and mounts any open listbox into `cx`'s view-scoped overlay layer
+    /// ([`Cx::push_overlay`](rune::Cx::push_overlay)).
+    pub fn mount<S: 'static>(self, k: &Kit, cx: &mut rune::Cx<S>) -> El {
+        let mut layer = Vec::new();
+        let trigger = self.build(k, &mut layer);
+        cx.extend_overlays(layer);
+        trigger
+    }
+
     /// The closed or open field: label, chevron, and the press that toggles the listbox.
     fn field(&mut self, k: &Kit) -> El {
         let c = &k.c;

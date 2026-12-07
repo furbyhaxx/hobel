@@ -25,6 +25,9 @@ pub(super) enum Read {
     FieldSelection(String, Rc<[[f32; 4]]>),
     /// A `Cx::window_size` read, and the content size in view points it returned.
     WindowSize((f32, f32)),
+    /// The build pushed an overlay via `Cx::push_overlay`; never reusable because
+    /// replaying a cached `El` would skip the overlay side effect.
+    OverlayPushed,
 }
 
 impl PartialEq for Read {
@@ -36,6 +39,7 @@ impl PartialEq for Read {
             (Read::Selection(a), Read::Selection(b)) => a == b,
             (Read::FieldSelection(a, x), Read::FieldSelection(b, y)) => a == b && x == y,
             (Read::WindowSize(a), Read::WindowSize(b)) => a == b,
+            (Read::OverlayPushed, Read::OverlayPushed) => true,
             _ => false,
         }
     }
@@ -58,6 +62,7 @@ impl Seen {
             Read::Selection(boxes) => !boxes_moved(boxes, &self.layout.selection),
             Read::FieldSelection(key, boxes) => !boxes_moved(boxes, field_selection_of(&self.layout.field_selection, key)),
             Read::WindowSize(size) => self.window_size == *size,
+            Read::OverlayPushed => false,
         }
     }
 }
@@ -82,6 +87,7 @@ pub(super) fn replay_cx(cx: &[Read], replayed: &mut Replayed) {
             Read::Selection(_) => note_read(&mut replayed.layout, SELECTION, None),
             Read::FieldSelection(k, _) => note_read(&mut replayed.layout, &field_selection_key(k), None),
             Read::WindowSize(_) => replayed.window_size = true,
+            Read::OverlayPushed => {}
         }
     }
 }
@@ -140,6 +146,12 @@ pub(crate) fn read_layout_with(key: &str, same: &Same, rect: Option<[f32; 4]>) {
 /// Records a `Cx::anchor_placement` read for the memo building, if any.
 pub(crate) fn read_anchor_placement(key: &str, placement: Option<(crate::Side, crate::Align)>) {
     record(|| Read::AnchorPlacement(key.to_owned(), placement));
+}
+
+/// Marks the currently building memo/region non-reusable because it pushed an overlay
+/// onto [`Cx`](crate::Cx) (reusing a cached `El` would drop that side effect).
+pub(crate) fn note_overlay_pushed() {
+    record(|| Read::OverlayPushed);
 }
 
 /// [`Cx::layout`](crate::Cx::layout) for a component that builds inside a view without taking

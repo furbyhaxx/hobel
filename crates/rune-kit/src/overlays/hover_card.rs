@@ -1,9 +1,9 @@
 //! Hover card (`@opencode/ui` components/hover-card): rich preview content anchored beside
 //! its trigger, with configurable placement, gutter, width, surface hover and ARIA attributes.
 
-use rune::{Color, El, Tx, col};
+use rune::{col, Color, El, Tx};
 
-use super::overlay::{Placement, anchor_trigger, anchor_with, trigger_key};
+use super::overlay::{anchor_trigger, anchor_with, trigger_key, Placement};
 use super::popover::raised_with;
 use crate::Kit;
 
@@ -195,6 +195,15 @@ impl HoverCard {
         }
         let surface = raised_with(k, content, k.radius.lg, self.backdrop_blur, self.surface_fill);
         layer.push(anchor_with(k.motion.overlay, surface, &anchor_key, self.placement, self.gutter));
+        trigger
+    }
+
+    /// Builds the trigger and mounts any open card into `cx`'s view-scoped overlay layer
+    /// ([`Cx::push_overlay`](rune::Cx::push_overlay)).
+    pub fn mount<S: 'static>(self, k: &Kit, cx: &mut rune::Cx<S>) -> El {
+        let mut layer = Vec::new();
+        let trigger = self.build(k, &mut layer);
+        cx.extend_overlays(layer);
         trigger
     }
 }

@@ -12,11 +12,19 @@ mod overlays;
 pub use overlays::{DialogMetrics, MenuMetrics, PopoverMetrics, PopupBackdrop, PopupRowMetrics, SelectMetrics};
 
 pub(crate) fn non_neg(v: f32) -> f32 {
-    if v.is_finite() && v > 0.0 { v } else { 0.0 }
+    if v.is_finite() && v > 0.0 {
+        v
+    } else {
+        0.0
+    }
 }
 
 pub(crate) fn unit_alpha(v: f32) -> f32 {
-    if v.is_nan() { 1.0 } else { v.clamp(0.0, 1.0) }
+    if v.is_nan() {
+        1.0
+    } else {
+        v.clamp(0.0, 1.0)
+    }
 }
 
 /// One value per [`ControlSize`].
@@ -121,7 +129,13 @@ pub struct SwitchMetrics {
 impl SwitchMetrics {
     /// The built-in table: `NSSwitch`'s track and knob, measured on macOS 27.
     pub const NS_SWITCH: BySize<SwitchMetrics> = {
-        const fn m(track_width: f32, track_height: f32, knob_width: f32, knob_height: f32, inset: f32) -> SwitchMetrics {
+        const fn m(
+            track_width: f32,
+            track_height: f32,
+            knob_width: f32,
+            knob_height: f32,
+            inset: f32,
+        ) -> SwitchMetrics {
             SwitchMetrics { track_width, track_height, knob_width, knob_height, inset }
         }
         BySize {
@@ -161,7 +175,13 @@ impl SwitchLook {
     /// The built-in look: sheen and knob depth, no track border (`c.border_base` off and
     /// `c.bg_accent` on once a width is set).
     pub fn kit(k: &Kit) -> SwitchLook {
-        SwitchLook { sheen: true, knob_depth: true, track_border: 0.0, track_border_off: k.c.border_base, track_border_on: k.c.bg_accent }
+        SwitchLook {
+            sheen: true,
+            knob_depth: true,
+            track_border: 0.0,
+            track_border_off: k.c.border_base,
+            track_border_on: k.c.bg_accent,
+        }
     }
 
     /// Plain fills: no sheen, no knob gradient or rim, no track border.
@@ -217,7 +237,10 @@ pub struct TextAreaMetrics {
 impl TextAreaMetrics {
     /// The built-in look: `k.ty.ui` on a 1.35 line, 8 points in.
     pub fn kit(k: &Kit) -> TextAreaMetrics {
-        TextAreaMetrics { style: TextStyle { line_height: (13.0f32 * 1.35 * 2.0).round() / 2.0, ..k.ty.ui }, padding: 8.0 }
+        TextAreaMetrics {
+            style: TextStyle { line_height: (13.0f32 * 1.35 * 2.0).round() / 2.0, ..k.ty.ui },
+            padding: 8.0,
+        }
     }
 }
 
@@ -481,6 +504,60 @@ pub struct Metrics {
     /// [`Combobox`](crate::Combobox), [`HoverCard`](crate::HoverCard), and
     /// [`popover::raised`](crate::popover::raised)); else [`PopupBackdrop::NONE`].
     pub popup_backdrop: Option<PopupBackdrop>,
+}
+
+impl Metrics {
+    /// Touch-friendly component metrics targeting ≥44 pt interactive hit targets on regular and
+    /// larger controls (buttons, icon buttons, fields, segmented controls, popup rows, disclosure
+    /// headers, switches, and dialog/toast close buttons) while deriving radii and colours from `k`.
+    ///
+    /// Apply directly via [`Kit::with_touch_metrics`], or adaptively from a view context via
+    /// [`Kit::for_cx`] / [`Kit::adapt_to_cx`].
+    pub fn touch(k: &Kit) -> Metrics {
+        let btn = |height, padding_x, radius, icon| ButtonMetrics { height, padding_x, radius, icon };
+        let ib = |size, radius, icon| IconButtonMetrics { size, radius, icon };
+        let sw = |track_width, track_height, knob_width, knob_height, inset| SwitchMetrics {
+            track_width,
+            track_height,
+            knob_width,
+            knob_height,
+            inset,
+        };
+        Metrics {
+            button: Some(BySize {
+                mini: btn(32.0, 12.0, k.radius.sm, 16.0),
+                small: btn(36.0, 14.0, k.radius.md, 18.0),
+                regular: btn(44.0, 16.0, k.radius.md, 20.0),
+                large: btn(48.0, 20.0, k.radius.lg, 20.0),
+                extra_large: btn(52.0, 24.0, k.radius.xl, 22.0),
+            }),
+            icon_button: Some(BySize {
+                mini: ib(36.0, k.radius.sm, 16.0),
+                small: ib(40.0, k.radius.md, 18.0),
+                regular: ib(44.0, k.radius.md, 20.0),
+                large: ib(48.0, k.radius.lg, 22.0),
+                extra_large: ib(52.0, k.radius.xl, 24.0),
+            }),
+            switch: Some(BySize {
+                mini: sw(52.0, 32.0, 28.0, 28.0, 2.0),
+                small: sw(56.0, 34.0, 30.0, 30.0, 2.0),
+                regular: sw(60.0, 36.0, 32.0, 32.0, 2.0),
+                large: sw(68.0, 40.0, 36.0, 36.0, 2.0),
+                extra_large: sw(76.0, 44.0, 40.0, 40.0, 2.0),
+            }),
+            field: Some(FieldMetrics { height: 44.0, large_height: 48.0, padding_x: 12.0, ..FieldMetrics::kit(k) }),
+            segmented: Some(SegmentedMetrics { height: 44.0, padding_x: 16.0, ..SegmentedMetrics::kit(k) }),
+            disclosure_header_height: Some(48.0),
+            standard_switch: Some(StandardSwitchMetrics {
+                track_width: 52.0,
+                track_height: 32.0,
+                thumb: 28.0,
+                inset: 2.0,
+            }),
+            popup_row: Some(PopupRowMetrics { height: 44.0, radius: k.radius.md }),
+            ..k.metrics
+        }
+    }
 }
 
 impl Kit {

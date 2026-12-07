@@ -8,7 +8,7 @@
 
 use std::rc::Rc;
 
-use rune::{Align, Color, El, Shadow, Side, TextStyle, Transition, Tx, col, el, row, text};
+use rune::{col, el, row, text, Align, Color, El, Shadow, Side, TextStyle, Transition, Tx};
 use rune_motion::{Spring, Vec2};
 
 use super::popover::{fit, raised_with};
@@ -160,7 +160,11 @@ pub fn scrim<S: 'static>(key: impl Into<String>, close: impl Fn(&mut S) + 'stati
 pub fn scrim_tx<S: 'static>(key: impl Into<String>, close: impl Fn(&mut S, &mut Tx) + 'static) -> El {
     let close = Rc::new(close);
     let secondary = close.clone();
-    el().key(key).role("none").absolute(0.0, 0.0).w_full().h_full()
+    el().key(key)
+        .role("none")
+        .absolute(0.0, 0.0)
+        .w_full()
+        .h_full()
         .on_press_tx(move |s: &mut S, tx: &mut Tx| close(s, tx))
         .on_secondary_press(move |s: &mut S, _, tx: &mut Tx| secondary(s, tx))
 }
@@ -416,7 +420,9 @@ impl Popover {
         if !self.open {
             return trigger;
         }
-        let mut content = col().key(content_key(&self.key)).role("dialog")
+        let mut content = col()
+            .key(content_key(&self.key))
+            .role("dialog")
             .description(self.description.clone().unwrap_or_default())
             .focus_return(&anchor_key);
         let pm = k.popover_metrics();
@@ -447,7 +453,10 @@ impl Popover {
         }
         if let Some(d) = &self.description {
             content = content.child(
-                row().key("description").px(12.0).child(text(d.clone()).font(k.ty.text_small).color(c.std_text).wrap().shrink()),
+                row()
+                    .key("description")
+                    .px(12.0)
+                    .child(text(d.clone()).font(k.ty.text_small).color(c.std_text).wrap().shrink()),
             );
         }
         content = content.child(col().key("body").padding(self.padding).shrink().min_h(0.0).children(self.body));
@@ -467,6 +476,15 @@ impl Popover {
             self.gutter,
             (self.backdrop_blur, self.surface_fill),
         );
+        trigger
+    }
+
+    /// Builds the trigger and mounts any open overlay elements into `cx`'s view-scoped overlay
+    /// layer ([`Cx::push_overlay`](rune::Cx::push_overlay)).
+    pub fn mount<S: 'static>(self, k: &Kit, cx: &mut rune::Cx<S>) -> El {
+        let mut layer = Vec::new();
+        let trigger = self.build(k, &mut layer);
+        cx.extend_overlays(layer);
         trigger
     }
 }
@@ -529,9 +547,11 @@ impl TooltipStyle {
         };
         match appearance {
             TooltipAppearance::Compact => base,
-            TooltipAppearance::Large => {
-                TooltipStyle { padding: (12.0, 12.0), font: tabular(TextStyle { weight: 530.0, ..k.ty.ui_compact }), ..base }
-            }
+            TooltipAppearance::Large => TooltipStyle {
+                padding: (12.0, 12.0),
+                font: tabular(TextStyle { weight: 530.0, ..k.ty.ui_compact }),
+                ..base
+            },
             TooltipAppearance::Standard => TooltipStyle {
                 fill: c.surface_float,
                 border: Some((1.0, c.border_weak)),
@@ -643,7 +663,11 @@ impl TooltipStyle {
 /// Compact and large tooltips set their figures tabular (`tooltip.css`), unless the type
 /// already sets its own features.
 fn tabular(t: TextStyle) -> TextStyle {
-    if t.features.is_empty() { t.features("'tnum' 1") } else { t }
+    if t.features.is_empty() {
+        t.features("'tnum' 1")
+    } else {
+        t
+    }
 }
 
 /// A tooltip: `Tooltip::new("save-tip").trigger(btn).text(&kit, "Save").open(hovered).build(&kit, &mut layer)`,
@@ -723,6 +747,15 @@ impl Tooltip {
         self.render(&style, layer)
     }
 
+    /// Builds the trigger and mounts any open tooltip into `cx`'s view-scoped overlay layer
+    /// ([`Cx::push_overlay`](rune::Cx::push_overlay)).
+    pub fn mount<S: 'static>(self, k: &Kit, cx: &mut rune::Cx<S>) -> El {
+        let mut layer = Vec::new();
+        let trigger = self.build(k, &mut layer);
+        cx.extend_overlays(layer);
+        trigger
+    }
+
     /// Builds with `style` instead of a kit's tokens (the appearance is then up to the style).
     pub fn render(self, style: &TooltipStyle, layer: &mut Vec<El>) -> El {
         let anchor_key = trigger_key(&self.key);
@@ -730,10 +763,14 @@ impl Tooltip {
             return anchor_trigger(anchor_key, self.trigger);
         }
         // While it shows, the tooltip's text describes its trigger (ARIA `aria-describedby`).
-        let words: Vec<&str> = self.value.iter().filter_map(|c| match c {
-            Content::Text(s, _) => Some(s.as_str()),
-            Content::El(_) => None,
-        }).collect();
+        let words: Vec<&str> = self
+            .value
+            .iter()
+            .filter_map(|c| match c {
+                Content::Text(s, _) => Some(s.as_str()),
+                Content::El(_) => None,
+            })
+            .collect();
         let described = words.join(" ");
         let named = described.clone();
         let trigger = anchor_trigger(
@@ -748,7 +785,11 @@ impl Tooltip {
                 let (font, ink) = look.unwrap_or((style.font, style.ink));
                 // The tooltip's name reads it.
                 let t = text(s).font(font).color(ink).a11y_hidden();
-                if style.max_w.is_some() { t.wrap().shrink() } else { t }
+                if style.max_w.is_some() {
+                    t.wrap().shrink()
+                } else {
+                    t
+                }
             }
         });
         let mut body = row().key(format!("{}-tooltip", self.key)).role("tooltip").center_y().gap(6.0).children(value);

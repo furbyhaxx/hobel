@@ -19,6 +19,7 @@ mod caret_blink;
 mod caret_follow;
 mod clip;
 mod cutout_circles;
+mod cx_overlays;
 mod deco_api;
 mod dim_browser;
 mod drag_cancel;

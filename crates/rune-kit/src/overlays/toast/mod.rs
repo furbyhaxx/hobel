@@ -2,7 +2,7 @@
 
 pub mod stack;
 
-use rune::{Edge, El, Icon, TextStyle, Transition, Tx, col, el, icon, row, text};
+use rune::{col, el, icon, row, text, Edge, El, Icon, TextStyle, Transition, Tx};
 
 use crate::{Acts, Button, ButtonVariant, ControlSize, Kit};
 
@@ -78,19 +78,22 @@ impl Toast {
         }
         top = top.child(content);
         if let Some(a) = self.close {
-            let b = k.interactive(k.focus_ring(
-                row()
-                    .key("close")
-                    .role("button")
-                    .label(rune::labels::label(rune::Label::Close))
-                    .size(20.0, 20.0)
-                    .center()
-                    .radius(4.0)
-                    .focusable(true)
-                    .child(icon(k.glyph.close, 16.0).color(c.icon_muted)),
-                2.0,
-                0.0,
-            ));
+            let close_size = k.metrics.icon_button.map_or(20.0, |ib| ib.get(ControlSize::Regular).size.max(20.0));
+            let b = k.interactive(
+                k.focus_ring(
+                    row()
+                        .key("close")
+                        .role("button")
+                        .label(rune::labels::label(rune::Label::Close))
+                        .size(close_size, close_size)
+                        .center()
+                        .radius(4.0)
+                        .focusable(true)
+                        .child(icon(k.glyph.close, 16.0).color(c.icon_muted)),
+                    2.0,
+                    0.0,
+                ),
+            );
             top = top.child(a.apply(b, true));
         }
         let mut root = col()
@@ -127,14 +130,25 @@ impl ToastRegion {
         self
     }
     pub fn build(self, _k: &Kit) -> El {
-        col().absolute(0.0, 0.0).w_full().h_full()
-            .window_inset_padding([0.0, 32.0, 48.0, 0.0])
-            .justify_end()
-            .child(row().w_full().shrink().min_h(0.0).justify_end().child(
-                col().key("toast-region").role("region").label("Notifications")
-                    .shrink().min_w(0.0).min_h(0.0).gap(12.0)
+        col().absolute(0.0, 0.0).w_full().h_full().window_inset_padding([0.0, 32.0, 48.0, 0.0]).justify_end().child(
+            row().w_full().shrink().min_h(0.0).justify_end().child(
+                col()
+                    .key("toast-region")
+                    .role("region")
+                    .label("Notifications")
+                    .shrink()
+                    .min_w(0.0)
+                    .min_h(0.0)
+                    .gap(12.0)
                     .children(self.toasts.into_iter().map(|toast| toast.max_w_frac(1.0))),
-            ))
+            ),
+        )
+    }
+
+    /// Mounts the toast region directly into `cx`'s view-scoped overlay layer
+    /// ([`Cx::push_overlay`](rune::Cx::push_overlay)).
+    pub fn mount<S: 'static>(self, k: &Kit, cx: &mut rune::Cx<S>) {
+        cx.push_overlay(self.build(k));
     }
 }
 
@@ -143,4 +157,3 @@ impl Default for ToastRegion {
         Self::new()
     }
 }
-

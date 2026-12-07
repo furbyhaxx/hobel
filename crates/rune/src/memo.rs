@@ -70,6 +70,7 @@ pub(crate) use built::el_has_pixels;
 pub(crate) use built::has_focused_input;
 pub(crate) use reads::Reads;
 pub(crate) use reads::Replayed;
+pub(crate) use reads::note_overlay_pushed;
 pub(crate) use reads::read_anchor_placement;
 pub(crate) use reads::read_caret;
 pub(crate) use reads::read_field_selection;
@@ -575,6 +576,7 @@ fn report_miss(key: &str, same_version: bool, reads: &Reads, seen: &Seen) {
             Read::Selection(_) => "selection".into(),
             Read::FieldSelection(k, _) => format!("field_selection {k}"),
             Read::WindowSize(_) => "window_size".into(),
+            Read::OverlayPushed => "push_overlay".into(),
         };
         return eprintln!("rune-miss {key} {why}");
     }

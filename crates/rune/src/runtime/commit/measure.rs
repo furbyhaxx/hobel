@@ -181,7 +181,23 @@ impl Measurement<'_> {
         self.wrap_root_chrome(root, cx)
     }
 
-    fn wrap_root_chrome(&self, root: El, cx: cx::CxCore) -> (El, cx::CxCore) {
+    fn wrap_root_chrome(&self, root: El, mut cx: cx::CxCore) -> (El, cx::CxCore) {
+        let overlays = cx.take_overlays();
+        let root = if overlays.is_empty() {
+            root
+        } else {
+            let within = root.hover_within_curves();
+            let wrapped = crate::el()
+                .key("rune-overlay-root")
+                .w_full()
+                .h_full()
+                .child(root.w_full().h_full())
+                .children(overlays);
+            match within {
+                Some((enter, exit)) => wrapped.hover_motion_within(enter, exit),
+                None => wrapped,
+            }
+        };
         // The Windows caption buttons go over everything the view drew, in a frame around it.
         if let Some(caption) = &self.caption {
             let symbol = cx.caption_color.unwrap_or(if self.env.system_dark { Color::WHITE } else { Color::BLACK });
@@ -372,6 +388,7 @@ impl Measurement<'_> {
             keyboard_inset: this.keyboard_inset,
             layout: this.layout_seen.clone(),
             layout_reads: Default::default(),
+            overlays: Vec::new(),
         };
         let mut keep_windows = true;
         loop {
