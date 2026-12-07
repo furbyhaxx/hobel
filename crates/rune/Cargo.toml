@@ -110,7 +110,7 @@ wayland-csd-title = ["winit/wayland-csd-adwaita"]
 # Wayland session's global shortcuts return `ShortcutError::Unsupported` (X11 shortcuts keep
 # working with the `x11` feature) and `Credentials::system` returns `CredentialError::Unsupported`.
 # No effect on other platforms.
-dbus = ["dep:async-channel", "dep:async-executor", "dep:async-io", "dep:futures-lite", "dep:serde", "dep:zbus"]
+dbus = ["dep:async-channel", "dep:async-executor", "dep:async-io", "dep:futures-lite", "dep:serde", "dep:zbus", "rune-media/dbus"]
 # Linux and the BSDs: X11 windows (winit's X11 backend), the XWayland overlay fallback, X11 global
 # shortcuts, X11 window menus, WM state, aspect-ratio hints and pointer/display queries (x11rb),
 # and the clipboard through arboard. Off, none of them are built and no X library is linked:

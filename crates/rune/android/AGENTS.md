@@ -12,6 +12,7 @@ Kotlin host (`dev.rune.*`) driving `rune::embed::LayerHost` over `ANativeWindow`
 - `src/main/java/dev/rune/RuneNotify.kt`: channels, runtime permission and click intents; JNI signatures in `crates/rune-notify/src/android.rs`.
 - `src/main/java/dev/rune/RunePermissions.kt`: multiplexed runtime permission requests for `RuneActivity`, bound by `crates/rune/src/platform/android/permissions.rs` (`rune::android::permissions`).
 - `src/main/java/dev/rune/RuneCredentials.kt`: Android Keystore (AES-256-GCM) + app-private `SharedPreferences` credential store backing `rune::credentials::Credentials::system()` (`crates/rune/src/credentials/android.rs`).
+- `src/main/java/dev/rune/RuneMediaService.kt`: AndroidX-free `MediaSession`, `Notification.MediaStyle` foreground service (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`), `AudioManager` focus manager, and `ACTION_AUDIO_BECOMING_NOISY` receiver backing `rune::MediaControls` (`crates/rune-media/src/session/android.rs`).
 
 ## Invariants & cross-updates
 - Keep `dev.rune.*` free of AndroidX dependencies so Gradle-less builds (`scripts/android-app`) keep working.

@@ -9,6 +9,7 @@ mod lock;
 mod media_ndk;
 pub mod native_surface;
 pub mod recorder;
+pub mod session;
 pub mod video;
 #[cfg(all(test, not(target_os = "windows")))]
 #[path = "video/windows/state.rs"]
@@ -41,6 +42,12 @@ pub use recorder::RecordFormat;
 pub use recorder::Recorder;
 pub use recorder::RecorderState;
 pub use recorder::Recording;
+pub use session::AudioFocusEvent;
+pub use session::MediaAction;
+pub use session::MediaControls;
+pub use session::MediaMetadata;
+pub use session::MediaPlaybackStatus;
+pub use session::MediaSession;
 pub use video::MediaRequest;
 pub use video::MediaSource;
 pub use video::Player;

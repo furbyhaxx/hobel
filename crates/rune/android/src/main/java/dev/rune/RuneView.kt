@@ -115,6 +115,7 @@ open class RuneView(
         System.loadLibrary(libName)
         RuneNotify.attach(context)
         RuneCredentials.attach(context)
+        RuneMediaService.attach(context)
         clipboard = RuneClipboard.getOrCreate(context)
         selectionOverlay = RuneSelectionOverlay(
             hostView = this,

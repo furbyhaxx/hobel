@@ -90,6 +90,8 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         unsafe { bridge::register_clipboard_natives(env) };
         // SAFETY: `env` is this thread's live JNI environment during `JNI_OnLoad`.
         unsafe { rune_notify::android::register_jni(env) };
+        // SAFETY: `env` is this thread's live JNI environment during `JNI_OnLoad`.
+        unsafe { rune_media::session::android::register_jni(env.cast()) };
         crate::platform::android::permissions::register(env);
         crate::credentials::android::register(env);
         JNI_VERSION_1_6

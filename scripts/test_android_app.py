@@ -66,5 +66,60 @@ class ExtraKotlinSourcesTests(unittest.TestCase):
         self.assertEqual(args.kotlin_src, [Path("a"), Path("b")])
 
 
+class MediaPlaybackManifestTests(unittest.TestCase):
+    def make_app(self, root: Path) -> android_app.AppCrate:
+        manifest = root / "Cargo.toml"
+        manifest.write_text("[package]\nname = 'demo'\n", encoding="utf-8")
+        return android_app.AppCrate(
+            manifest=manifest,
+            target_dir=root / "target",
+            package={
+                "id": "demo",
+                "name": "demo",
+                "version": "0.1.0",
+                "manifest_path": str(manifest),
+                "targets": [],
+            },
+            lib="demo",
+            kotlin=root / "rune-kotlin",
+        )
+
+    def test_media_playback_flag_adds_permissions_and_service(self) -> None:
+        template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
+            encoding="utf-8"
+        )
+        parser = android_app.build_parser("android-app")
+        args = parser.parse_args(["--media-playback"])
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self.make_app(Path(tmp))
+            root, _, _ = android_app.manifest_for(app, args, template)
+        a = android_app.A
+        perms = {el.get(a + "name") for el in root.findall("uses-permission")}
+        self.assertIn("android.permission.FOREGROUND_SERVICE", perms)
+        self.assertIn("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", perms)
+        app_el = root.find("application")
+        self.assertIsNotNone(app_el)
+        assert app_el is not None
+        svc = app_el.find(f"service[@{a}name='dev.rune.RuneMediaService']")
+        self.assertIsNotNone(svc)
+        assert svc is not None
+        self.assertEqual(svc.get(a + "exported"), "false")
+        self.assertEqual(svc.get(a + "foregroundServiceType"), "mediaPlayback")
+
+    def test_without_media_playback_flag_omits_service(self) -> None:
+        template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
+            encoding="utf-8"
+        )
+        parser = android_app.build_parser("android-app")
+        args = parser.parse_args([])
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self.make_app(Path(tmp))
+            root, _, _ = android_app.manifest_for(app, args, template)
+        a = android_app.A
+        app_el = root.find("application")
+        assert app_el is not None
+        self.assertIsNone(app_el.find(f"service[@{a}name='dev.rune.RuneMediaService']"))
+
+
 if __name__ == "__main__":
     unittest.main()
