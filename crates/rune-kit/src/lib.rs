@@ -34,6 +34,7 @@ pub mod markdown;
 pub mod math;
 #[cfg(feature = "mermaid")]
 pub mod mermaid;
+pub mod nav;
 #[cfg(feature = "markdown")]
 pub mod notes;
 mod overlays;
@@ -175,6 +176,17 @@ pub use markdown::QuoteFrame;
 pub use markdown::TableShrink;
 #[cfg(feature = "markdown")]
 pub use markdown::TaskActiveMark;
+pub use nav::NavEffect;
+pub use nav::NavEntry;
+pub use nav::NavEvent;
+pub use nav::NavStack;
+pub use nav::NavTransition;
+pub use nav::Navigator;
+pub use nav::RoutePath;
+pub use nav::TabNav;
+pub use nav::TabNavEffect;
+pub use nav::TabNavEvent;
+pub use nav::TransitionKind;
 #[cfg(feature = "markdown")]
 pub use notes::Note;
 pub use overlays::combobox::Combobox;

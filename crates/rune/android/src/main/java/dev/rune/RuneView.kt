@@ -1012,8 +1012,8 @@ open class RuneView(
 
     internal fun canHandleBack(): Boolean = nativeCanHandleBack()
 
-    internal fun handleBackGesture(phase: BackPhase, progress: Float = 0f): Boolean {
-        val consumed = nativeBackGesture(phase.code, progress)
+    internal fun handleBackGesture(phase: BackPhase, progress: Float = 0f, edge: Int = 0): Boolean {
+        val consumed = nativeBackGesture(phase.code, progress, edge)
         if (phase == BackPhase.CANCEL || phase == BackPhase.COMMIT) onBackSync?.invoke()
         return consumed
     }
@@ -1094,7 +1094,7 @@ open class RuneView(
     private external fun nativeMemoryWarning(level: Int)
     private external fun nativeBack(): Boolean
     private external fun nativeCanHandleBack(): Boolean
-    private external fun nativeBackGesture(phase: Int, progress: Float): Boolean
+    private external fun nativeBackGesture(phase: Int, progress: Float, edge: Int): Boolean
     private external fun nativePointer(
         action: Int, xPx: Float, yPx: Float, buttons: Int, actionButton: Int, metaState: Int,
     )

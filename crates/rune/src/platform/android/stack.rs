@@ -611,6 +611,24 @@ impl PageStack {
         self.visible_stack.len() > 1 || self.top_page().is_some_and(AndroidPage::can_handle_back)
     }
 
+    /// Updates the top page's live predictive-Back progress (`0.0..=1.0`) and swipe edge with zero
+    /// view commits.
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn set_back_gesture(&mut self, progress: f32, edge: crate::BackEdge) {
+        if let Some(top) = self.top_page_mut() {
+            top.set_back_gesture(progress, edge);
+        }
+    }
+
+    /// Ends the top page's active predictive-Back gesture (springing back on cancel, snapping on
+    /// commit).
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn end_back_gesture(&mut self, committed: bool) {
+        if let Some(top) = self.top_page_mut() {
+            top.end_back_gesture(committed);
+        }
+    }
+
     /// Handles Android system Back on the top page:
     /// 1. Deliver `Key::Escape` to the top page and step its input.
     /// 2. Stay if `Key::Escape` was consumed (or if its handler closed the page).

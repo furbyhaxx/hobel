@@ -128,6 +128,7 @@ pub(crate) struct CxCore {
     pub(super) primary_pointer_read: std::cell::Cell<bool>,
     pub(super) safe_area: [f32; 4],
     pub(super) keyboard_inset: f32,
+    pub(super) predictive_back: predictive_back::PredictiveBack,
     pub(super) layout: layout_read::LayoutRects,
     pub(super) layout_reads: std::cell::RefCell<layout_read::LayoutReads>,
     /// View-scoped overlays collected via [`Cx::push_overlay`] and mounted at the root
@@ -173,6 +174,7 @@ impl Clone for CxCore {
             primary_pointer_read: self.primary_pointer_read.clone(),
             safe_area: self.safe_area,
             keyboard_inset: self.keyboard_inset,
+            predictive_back: self.predictive_back.clone(),
             layout: self.layout.clone(),
             layout_reads: self.layout_reads.clone(),
             overlays: Vec::new(),

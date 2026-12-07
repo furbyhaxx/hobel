@@ -94,6 +94,8 @@ mod paint_probe;
 pub(crate) mod panic_recovery;
 mod pick;
 mod playground;
+pub(crate) mod predictive_back;
+pub use predictive_back::{BackEdge, PREDICTIVE_BACK_CANCEL_SPRING, PREDICTIVE_BACK_SCALE_DROP, PREDICTIVE_BACK_SHIFT_PT, PredictiveBack};
 mod rest;
 pub use rest::register_thread_rest_hook;
 mod scroll;

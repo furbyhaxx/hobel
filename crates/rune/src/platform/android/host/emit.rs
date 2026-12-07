@@ -302,6 +302,12 @@ pub(super) fn dispatch(
                         apply_view_schedule(env, &host.bridge, next);
                     }
                 }
+                Effect::UpdateBackGesture { progress, edge } => {
+                    host.stack.set_back_gesture(progress, edge);
+                }
+                Effect::EndBackGesture { committed } => {
+                    host.stack.end_back_gesture(committed);
+                }
                 Effect::FinishComposition => {
                     host.stack.finish_composition();
                     host.stack.clear_ime_window();

@@ -108,11 +108,19 @@ open class RuneActivity : Activity() {
     private fun installPredictiveBack() {
         val callback = object : OnBackAnimationCallback {
             override fun onBackStarted(backEvent: BackEvent) {
-                runeView.handleBackGesture(RuneView.BackPhase.START)
+                runeView.handleBackGesture(
+                    RuneView.BackPhase.START,
+                    backEvent.progress,
+                    backEvent.swipeEdge,
+                )
             }
 
             override fun onBackProgressed(backEvent: BackEvent) {
-                runeView.handleBackGesture(RuneView.BackPhase.PROGRESS, backEvent.progress)
+                runeView.handleBackGesture(
+                    RuneView.BackPhase.PROGRESS,
+                    backEvent.progress,
+                    backEvent.swipeEdge,
+                )
             }
 
             override fun onBackCancelled() {

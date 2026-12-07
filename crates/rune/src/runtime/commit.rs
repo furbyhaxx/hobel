@@ -544,6 +544,7 @@ pub(super) struct Measurement<'a> {
     pub(super) chrome: crate::ChromeInsets,
     pub(super) safe_area: [f32; 4],
     pub(super) keyboard_inset: f32,
+    pub(super) predictive_back: predictive_back::PredictiveBack,
     pub(super) maximized: bool,
     pub(super) full_screen: bool,
     pub(super) keep_awake: bool,

@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use crate::open_url::incoming::Inbox;
 use crate::tok::type_;
 use crate::{
-    App, AppSpec, CloseResponse, ColorScheme, Key, KeyEvent, Mods, TextEdit, TouchPhase, Tx,
-    WindowHandle, WindowOptions, WindowSpec, col, el, open_window, text_input,
+    col, el, open_window, text_input, App, AppSpec, CloseResponse, ColorScheme, Key, KeyEvent,
+    Mods, TextEdit, TouchPhase, Tx, WindowHandle, WindowOptions, WindowSpec,
 };
 
 use super::stack::{BackOutcome, PageStack};
@@ -74,13 +74,20 @@ fn open_window_pushes_page_over_root_and_back_pops_running_on_close() {
                                 "Preferences",
                                 (360.0, 800.0),
                                 PrefsState::default,
-                                |_, _| col().w_full().h_full().child(el().key("prefs_body").size(100.0, 40.0)),
+                                |_, _| {
+                                    col()
+                                        .w_full()
+                                        .h_full()
+                                        .child(el().key("prefs_body").size(100.0, 40.0))
+                                },
                             ),
                         )
                         .state(PrefsState { events: ev_close })
                         .on_created(move |_| ev_created.lock().unwrap().push("prefs:created"))
                         .on_window(move |_| ev_window.lock().unwrap().push("prefs:window"))
-                        .on_window_released(move |_| ev_released.lock().unwrap().push("prefs:released"))
+                        .on_window_released(move |_| {
+                            ev_released.lock().unwrap().push("prefs:released")
+                        })
                         .on_ready(move |_| ev_ready.lock().unwrap().push("prefs:ready"))
                         .on_close(|p: &mut PrefsState, _| {
                             p.events.lock().unwrap().push("prefs:close");
@@ -91,12 +98,16 @@ fn open_window_pushes_page_over_root_and_back_pops_running_on_close() {
             )
         },
     ))
-    .init(move || MainState { events: ev_main, prefs_handle: handle_slot })
+    .init(move || MainState {
+        events: ev_main,
+        prefs_handle: handle_slot,
+    })
     .on_visibility(|s: &mut MainState, visible, _| {
-        s.events
-            .lock()
-            .unwrap()
-            .push(if visible { "main:visible" } else { "main:hidden" });
+        s.events.lock().unwrap().push(if visible {
+            "main:visible"
+        } else {
+            "main:hidden"
+        });
     });
 
     let (mut stack, _) = make_stack();
@@ -108,7 +119,11 @@ fn open_window_pushes_page_over_root_and_back_pops_running_on_close() {
     // Tap the gear button -> open_window pushes Preferences full-screen over Main.
     assert!(stack.tap_top("gear"));
     assert_eq!(stack.visible_keys(), ["main", "prefs"]);
-    let prefs_handle = prefs_handle_slot.lock().unwrap().clone().expect("prefs handle recorded");
+    let prefs_handle = prefs_handle_slot
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("prefs handle recorded");
     assert!(!prefs_handle.is_ready(), "not ready before first frame");
     assert_eq!(prefs_handle.scale(), Some(3.0));
 
@@ -119,7 +134,10 @@ fn open_window_pushes_page_over_root_and_back_pops_running_on_close() {
     // Back pops Preferences, runs on_close, drops it, and returns to Main.
     assert_eq!(stack.handle_back(), BackOutcome::Consumed);
     assert_eq!(stack.visible_keys(), ["main"]);
-    assert!(!stack.has_live_key("prefs"), "non-keep_running page is dropped on pop");
+    assert!(
+        !stack.has_live_key("prefs"),
+        "non-keep_running page is dropped on pop"
+    );
     assert!(!prefs_handle.is_ready());
     assert_eq!(prefs_handle.scale(), None);
 
@@ -167,7 +185,12 @@ fn back_on_page_runs_escape_first_then_on_close_request_then_pops() {
         }
     }
 
-    let main_app = App::new(AppSpec::new("Main", (360.0, 800.0), || (), |_, _| el().w_full().h_full()));
+    let main_app = App::new(AppSpec::new(
+        "Main",
+        (360.0, 800.0),
+        || (),
+        |_, _| el().w_full().h_full(),
+    ));
     let (mut stack, _) = make_stack();
     stack.set_initial(vec![WindowSpec::from_app("main", main_app).into()]);
     stack.step_top_frame(0.0);
@@ -175,19 +198,14 @@ fn back_on_page_runs_escape_first_then_on_close_request_then_pops() {
     let _handle = open_window(
         WindowSpec::new(
             "prefs",
-            AppSpec::new(
-                "Preferences",
-                (360.0, 800.0),
-                Prefs::default,
-                |s, _| {
-                    col().w_full().h_full().child(
-                        text_input(&s.note, type_::BODY)
-                            .key("note")
-                            .size(240.0, 44.0)
-                            .on_edit(|s: &mut Prefs| &mut s.note),
-                    )
-                },
-            ),
+            AppSpec::new("Preferences", (360.0, 800.0), Prefs::default, |s, _| {
+                col().w_full().h_full().child(
+                    text_input(&s.note, type_::BODY)
+                        .key("note")
+                        .size(240.0, 44.0)
+                        .on_edit(|s: &mut Prefs| &mut s.note),
+                )
+            }),
         )
         .state(Prefs {
             note: TextEdit::new("draft"),
@@ -252,7 +270,10 @@ fn back_on_root_leaves_activity_when_focused_button_does_not_consume_escape() {
     let main_app = App::new(AppSpec::new(
         "Root",
         (360.0, 800.0),
-        || RootState { modal_open: false, note: TextEdit::new("") },
+        || RootState {
+            modal_open: false,
+            note: TextEdit::new(""),
+        },
         |s, _| {
             let mut root = col()
                 .w_full()
@@ -293,7 +314,10 @@ fn back_on_root_leaves_activity_when_focused_button_does_not_consume_escape() {
     // Tapping a plain button gives it focus, but Escape is NOT consumed -> Back leaves activity (#2690).
     assert!(stack.tap_top("btn"));
     assert!(stack.top_has_focus());
-    assert!(!stack.can_handle_back(), "a plain focused button must leave Android in charge of the gesture");
+    assert!(
+        !stack.can_handle_back(),
+        "a plain focused button must leave Android in charge of the gesture"
+    );
     assert_eq!(stack.handle_back(), BackOutcome::Unhandled);
 
     // Tapping a text input: Escape blurs it -> consumed; next Back leaves activity.
@@ -307,8 +331,14 @@ fn back_on_root_leaves_activity_when_focused_button_does_not_consume_escape() {
 
     // Opening a modal: Escape dismisses modal -> consumed; next Back leaves activity.
     assert!(stack.tap_top("open_modal"));
-    assert!(stack.can_handle_back(), "a modal owns Back even without focused text");
-    assert!(stack.can_handle_back(), "checking registration does not dismiss the modal");
+    assert!(
+        stack.can_handle_back(),
+        "a modal owns Back even without focused text"
+    );
+    assert!(
+        stack.can_handle_back(),
+        "checking registration does not dismiss the modal"
+    );
     assert_eq!(stack.handle_back(), BackOutcome::Consumed);
     assert!(!stack.can_handle_back());
     assert_eq!(stack.handle_back(), BackOutcome::Unhandled);
@@ -327,17 +357,24 @@ fn android_mouse_routes_right_click_and_wheel_to_the_element_under_the_event() {
         wheel: Option<(f32, f32, f32)>,
     }
     let log = Arc::new(Mutex::new(Log::default()));
-    let app = App::new(AppSpec::new("Pointer", (360.0, 800.0), Arc::<Mutex<Log>>::default, |_, _| {
-        col().w_full().h_full()
-            .child(el().size(120.0, 40.0))
-            .child(el().size(120.0, 40.0)
-                .on_press(|state: &mut Arc<Mutex<Log>>| state.lock().unwrap().clicks += 1)
-                .on_secondary_press(|state: &mut Arc<Mutex<Log>>, _, _| state.lock().unwrap().menus += 1)
-                .on_wheel(|state: &mut Arc<Mutex<Log>>, event, _| {
-                    state.lock().unwrap().wheel = Some((event.x, event.y, event.dy));
-                    true
-                }))
-    }))
+    let app = App::new(AppSpec::new(
+        "Pointer",
+        (360.0, 800.0),
+        Arc::<Mutex<Log>>::default,
+        |_, _| {
+            col().w_full().h_full().child(el().size(120.0, 40.0)).child(
+                el().size(120.0, 40.0)
+                    .on_press(|state: &mut Arc<Mutex<Log>>| state.lock().unwrap().clicks += 1)
+                    .on_secondary_press(|state: &mut Arc<Mutex<Log>>, _, _| {
+                        state.lock().unwrap().menus += 1
+                    })
+                    .on_wheel(|state: &mut Arc<Mutex<Log>>, event, _| {
+                        state.lock().unwrap().wheel = Some((event.x, event.y, event.dy));
+                        true
+                    }),
+            )
+        },
+    ))
     .init({
         let log = Arc::clone(&log);
         move || log
@@ -352,20 +389,46 @@ fn android_mouse_routes_right_click_and_wheel_to_the_element_under_the_event() {
     stack.pointer(Effect::Move((90.0, 30.0)));
     let mut activity = machine::State::default();
     let _ = machine::step(&mut activity, machine::Event::Resumed);
-    let _ = machine::step(&mut activity, machine::Event::SurfaceCreated { width_px: 1080, height_px: 2400, scale: 3.0, dark: false });
-    let effects = machine::step(&mut activity, machine::Event::Pointer(Event::Wheel {
-        at, axes: (0.0, -0.5), factors: (144.0, 144.0), mods,
-    }));
+    let _ = machine::step(
+        &mut activity,
+        machine::Event::SurfaceCreated {
+            width_px: 1080,
+            height_px: 2400,
+            scale: 3.0,
+            dark: false,
+        },
+    );
+    let effects = machine::step(
+        &mut activity,
+        machine::Event::Pointer(Event::Wheel {
+            at,
+            axes: (0.0, -0.5),
+            factors: (144.0, 144.0),
+            mods,
+        }),
+    );
     for effect in effects {
         if let machine::Effect::Pointer(effect) = effect {
             stack.pointer(effect);
         }
     }
     for pressed in [true, false] {
-        stack.pointer(Effect::Button { at, button: PointerButton::Secondary, pressed, mods });
+        stack.pointer(Effect::Button {
+            at,
+            button: PointerButton::Secondary,
+            pressed,
+            mods,
+        });
     }
     stack.step_top_frame(0.0);
-    assert_eq!(*log.lock().unwrap(), Log { clicks: 0, menus: 1, wheel: Some((30.0, 10.0, -24.0)) });
+    assert_eq!(
+        *log.lock().unwrap(),
+        Log {
+            clicks: 0,
+            menus: 1,
+            wheel: Some((30.0, 10.0, -24.0))
+        }
+    );
 }
 
 #[test]
@@ -385,7 +448,12 @@ fn window_handle_close_focus_hide_open_and_tx_close_window_work() {
         closed: Arc<AtomicUsize>,
     }
 
-    let main_app = App::new(AppSpec::new("Main", (360.0, 800.0), || (), |_, _| el().w_full().h_full()));
+    let main_app = App::new(AppSpec::new(
+        "Main",
+        (360.0, 800.0),
+        || (),
+        |_, _| el().w_full().h_full(),
+    ));
     let (mut stack, wakes) = make_stack();
     stack.set_initial(vec![WindowSpec::from_app("main", main_app).into()]);
     stack.step_top_frame(0.0);
@@ -393,9 +461,14 @@ fn window_handle_close_focus_hide_open_and_tx_close_window_work() {
     let handle_a = open_window(
         WindowSpec::new(
             "a",
-            AppSpec::new("A", (360.0, 800.0), PageA::default, |_, _| el().w_full().h_full()),
+            AppSpec::new("A", (360.0, 800.0), PageA::default, |_, _| {
+                el().w_full().h_full()
+            }),
         )
-        .state(PageA { req: Arc::clone(&close_req_a), closed: Arc::clone(&close_a) })
+        .state(PageA {
+            req: Arc::clone(&close_req_a),
+            closed: Arc::clone(&close_a),
+        })
         .on_close_request(|s: &mut PageA, _| {
             s.req.fetch_add(1, Ordering::Relaxed);
             CloseResponse::Defer
@@ -408,20 +481,17 @@ fn window_handle_close_focus_hide_open_and_tx_close_window_work() {
     let handle_b = open_window(
         WindowSpec::new(
             "b",
-            AppSpec::new(
-                "B",
-                (360.0, 800.0),
-                PageB::default,
-                |_, _| {
-                    col().w_full().h_full().child(
-                        el().key("done")
-                            .size(100.0, 44.0)
-                            .on_press_tx(|_: &mut PageB, tx: &mut Tx| tx.close_window()),
-                    )
-                },
-            ),
+            AppSpec::new("B", (360.0, 800.0), PageB::default, |_, _| {
+                col().w_full().h_full().child(
+                    el().key("done")
+                        .size(100.0, 44.0)
+                        .on_press_tx(|_: &mut PageB, tx: &mut Tx| tx.close_window()),
+                )
+            }),
         )
-        .state(PageB { closed: Arc::clone(&close_b) })
+        .state(PageB {
+            closed: Arc::clone(&close_b),
+        })
         .on_close(|s: &mut PageB, _| {
             s.closed.fetch_add(1, Ordering::Relaxed);
         }),
@@ -454,7 +524,11 @@ fn window_handle_close_focus_hide_open_and_tx_close_window_work() {
     handle_a.close();
     assert!(stack.pump());
     assert_eq!(stack.visible_keys(), ["main", "b"]);
-    assert_eq!(close_req_a.load(Ordering::Relaxed), 0, "WindowHandle::close bypasses on_close_request");
+    assert_eq!(
+        close_req_a.load(Ordering::Relaxed),
+        0,
+        "WindowHandle::close bypasses on_close_request"
+    );
     assert_eq!(close_a.load(Ordering::Relaxed), 1);
     assert!(!stack.has_live_key("a"));
 
@@ -472,14 +546,26 @@ fn window_handle_close_focus_hide_open_and_tx_close_window_work() {
 fn pre_bind_window_handle_close_queued_before_pump_applies_once_bound() {
     clear_thread_opened();
     let closed = Arc::new(AtomicUsize::new(0));
-    let main_app = App::new(AppSpec::new("Main", (360.0, 800.0), || (), |_, _| el().w_full().h_full()));
+    let main_app = App::new(AppSpec::new(
+        "Main",
+        (360.0, 800.0),
+        || (),
+        |_, _| el().w_full().h_full(),
+    ));
     let (mut stack, _) = make_stack();
     stack.set_initial(vec![WindowSpec::from_app("main", main_app).into()]);
 
     let handle = open_window(
-        WindowSpec::new("ephemeral", AppSpec::new("E", (360.0, 800.0), Arc::<AtomicUsize>::default, |_, _| el()))
-            .state(Arc::clone(&closed))
-            .on_close(|c: &mut Arc<AtomicUsize>, _| { c.fetch_add(1, Ordering::Relaxed); }),
+        WindowSpec::new(
+            "ephemeral",
+            AppSpec::new("E", (360.0, 800.0), Arc::<AtomicUsize>::default, |_, _| {
+                el()
+            }),
+        )
+        .state(Arc::clone(&closed))
+        .on_close(|c: &mut Arc<AtomicUsize>, _| {
+            c.fetch_add(1, Ordering::Relaxed);
+        }),
     );
     // Called immediately before the host binds the handle.
     handle.close();
@@ -502,14 +588,28 @@ fn app_window_secondary_retains_state_across_close_and_reopen() {
         seen: Arc<AtomicUsize>,
     }
 
-    let mut main_app = App::new(AppSpec::new("Main", (360.0, 800.0), || (), |_, _| el().w_full().h_full()));
+    let mut main_app = App::new(AppSpec::new(
+        "Main",
+        (360.0, 800.0),
+        || (),
+        |_, _| el().w_full().h_full(),
+    ));
     let (prefs_app, prefs_win) = main_app.window(
         WindowSpec::new(
             "prefs",
-            AppSpec::new("Prefs", (360.0, 800.0), Prefs::default, |_, _| el().w_full().h_full()),
+            AppSpec::new("Prefs", (360.0, 800.0), Prefs::default, |_, _| {
+                el().w_full().h_full()
+            }),
         )
-        .state(Prefs { count: 0, closes: Arc::clone(&close_count), seen: Arc::clone(&seen_counter) })
-        .options(WindowOptions { visible: false, ..Default::default() })
+        .state(Prefs {
+            count: 0,
+            closes: Arc::clone(&close_count),
+            seen: Arc::clone(&seen_counter),
+        })
+        .options(WindowOptions {
+            visible: false,
+            ..Default::default()
+        })
         .on_close(|p: &mut Prefs, _| {
             p.closes.fetch_add(1, Ordering::Relaxed);
             p.seen.store(p.count, Ordering::Relaxed);
@@ -519,7 +619,10 @@ fn app_window_secondary_retains_state_across_close_and_reopen() {
     let (mut stack, _) = make_stack();
     stack.set_initial(vec![WindowSpec::from_app("main", main_app).into()]);
     assert_eq!(stack.visible_keys(), ["main"]);
-    assert!(stack.has_live_key("prefs"), "secondary window registered hidden");
+    assert!(
+        stack.has_live_key("prefs"),
+        "secondary window registered hidden"
+    );
 
     // Open via WindowHandle and update state via AppHandle.
     prefs_win.open();
@@ -555,9 +658,14 @@ fn deep_links_reach_first_listening_page_until_it_closes() {
     static INBOX: Inbox = Inbox::new();
     let received = Arc::new(Mutex::new(Vec::new()));
     let state = received.clone();
-    let listener = App::new(AppSpec::new("Listener", (360.0, 800.0), Arc::<Mutex<Vec<String>>>::default, |_, _| el()))
-        .init(move || state)
-        .on_open_url(|seen, url, _| seen.lock().unwrap().push(url.to_owned()));
+    let listener = App::new(AppSpec::new(
+        "Listener",
+        (360.0, 800.0),
+        Arc::<Mutex<Vec<String>>>::default,
+        |_, _| el(),
+    ))
+    .init(move || state)
+    .on_open_url(|seen, url, _| seen.lock().unwrap().push(url.to_owned()));
     let mut root = App::new(AppSpec::new("Root", (360.0, 800.0), || (), |_, _| el()));
     let (_, window) = root.window(WindowSpec::from_app("listener", listener));
     let (mut stack, wakes) = make_stack_with_links(&INBOX);
@@ -566,16 +674,22 @@ fn deep_links_reach_first_listening_page_until_it_closes() {
     INBOX.receive("rune-gallery://test?from=cold2".into());
     stack.set_initial(vec![WindowSpec::from_app("root", root).into()]);
     stack.step_top_frame(0.0);
-    assert_eq!(*received.lock().unwrap(), [
-        "rune-gallery://test?from=cold1",
-        "rune-gallery://test?from=cold2",
-    ]);
+    assert_eq!(
+        *received.lock().unwrap(),
+        [
+            "rune-gallery://test?from=cold1",
+            "rune-gallery://test?from=cold2",
+        ]
+    );
 
     let wake_count = wakes.load(Ordering::Relaxed);
     INBOX.receive("https://example.com/warm".into());
     assert!(wakes.load(Ordering::Relaxed) > wake_count);
     stack.pump();
-    assert_eq!(received.lock().unwrap().last().unwrap(), "https://example.com/warm");
+    assert_eq!(
+        received.lock().unwrap().last().unwrap(),
+        "https://example.com/warm"
+    );
 
     window.close();
     stack.pump();
@@ -586,12 +700,15 @@ fn deep_links_reach_first_listening_page_until_it_closes() {
     stack.pump();
     INBOX.receive("rune-gallery://test?from=reopened".into());
     stack.pump();
-    assert_eq!(*received.lock().unwrap(), [
-        "rune-gallery://test?from=cold1",
-        "rune-gallery://test?from=cold2",
-        "https://example.com/warm",
-        "rune-gallery://test?from=reopened",
-    ]);
+    assert_eq!(
+        *received.lock().unwrap(),
+        [
+            "rune-gallery://test?from=cold1",
+            "rune-gallery://test?from=cold2",
+            "https://example.com/warm",
+            "rune-gallery://test?from=reopened",
+        ]
+    );
 
     stack.shutdown();
     assert!(!INBOX.try_receive("rune-gallery://test?from=destroyed".into()));
@@ -603,17 +720,28 @@ fn deep_links_reach_first_listening_page_until_it_closes() {
 #[test]
 fn duplicate_open_window_key_is_ignored_and_env_syncs_across_pages() {
     clear_thread_opened();
-    let main_app = App::new(AppSpec::new("Main", (360.0, 800.0), || (), |_, _| el().w_full().h_full()));
+    let main_app = App::new(AppSpec::new(
+        "Main",
+        (360.0, 800.0),
+        || (),
+        |_, _| el().w_full().h_full(),
+    ));
     let (mut stack, _) = make_stack();
     stack.set_viewport((360.0, 800.0), 3.0);
     stack.set_dark(true);
     stack.set_initial(vec![WindowSpec::from_app("main", main_app).into()]);
 
     let _h1 = open_window(
-        WindowSpec::new("prefs", AppSpec::new("P1", (360.0, 800.0), || (), |_, _| el()))
-            .color_scheme(ColorScheme::Light),
+        WindowSpec::new(
+            "prefs",
+            AppSpec::new("P1", (360.0, 800.0), || (), |_, _| el()),
+        )
+        .color_scheme(ColorScheme::Light),
     );
-    let _h2 = open_window(WindowSpec::new("prefs", AppSpec::new("P2", (360.0, 800.0), || (), |_, _| el())));
+    let _h2 = open_window(WindowSpec::new(
+        "prefs",
+        AppSpec::new("P2", (360.0, 800.0), || (), |_, _| el()),
+    ));
     assert!(stack.pump());
     assert_eq!(stack.depth(), 2);
     assert_eq!(stack.top_key(), Some("prefs"));
@@ -642,22 +770,43 @@ fn shutdown_runs_on_close_top_to_bottom_and_clears_ready() {
     let order: Arc<Mutex<Vec<&'static str>>> = Arc::new(Mutex::new(Vec::new()));
 
     let o_main = Arc::clone(&order);
-    let main_app = App::new(AppSpec::new("Main", (360.0, 800.0), Arc::<Mutex<Vec<&'static str>>>::default, |_, _| el()))
-        .init(move || o_main)
-        .on_close(|o: &mut Arc<Mutex<Vec<&'static str>>>, _| o.lock().unwrap().push("main"));
+    let main_app = App::new(AppSpec::new(
+        "Main",
+        (360.0, 800.0),
+        Arc::<Mutex<Vec<&'static str>>>::default,
+        |_, _| el(),
+    ))
+    .init(move || o_main)
+    .on_close(|o: &mut Arc<Mutex<Vec<&'static str>>>, _| o.lock().unwrap().push("main"));
 
     let (mut stack, _) = make_stack();
     stack.set_initial(vec![WindowSpec::from_app("main", main_app).into()]);
 
     let h_a = open_window(
-        WindowSpec::new("a", AppSpec::new("A", (360.0, 800.0), Arc::<Mutex<Vec<&'static str>>>::default, |_, _| el()))
-            .state(Arc::clone(&order))
-            .on_close(|o: &mut Arc<Mutex<Vec<&'static str>>>, _| o.lock().unwrap().push("a")),
+        WindowSpec::new(
+            "a",
+            AppSpec::new(
+                "A",
+                (360.0, 800.0),
+                Arc::<Mutex<Vec<&'static str>>>::default,
+                |_, _| el(),
+            ),
+        )
+        .state(Arc::clone(&order))
+        .on_close(|o: &mut Arc<Mutex<Vec<&'static str>>>, _| o.lock().unwrap().push("a")),
     );
     let h_b = open_window(
-        WindowSpec::new("b", AppSpec::new("B", (360.0, 800.0), Arc::<Mutex<Vec<&'static str>>>::default, |_, _| el()))
-            .state(Arc::clone(&order))
-            .on_close(|o: &mut Arc<Mutex<Vec<&'static str>>>, _| o.lock().unwrap().push("b")),
+        WindowSpec::new(
+            "b",
+            AppSpec::new(
+                "B",
+                (360.0, 800.0),
+                Arc::<Mutex<Vec<&'static str>>>::default,
+                |_, _| el(),
+            ),
+        )
+        .state(Arc::clone(&order))
+        .on_close(|o: &mut Arc<Mutex<Vec<&'static str>>>, _| o.lock().unwrap().push("b")),
     );
     assert!(stack.pump());
     stack.step_top_frame(0.0);
@@ -676,11 +825,21 @@ fn on_key_escape_handler_returning_true_stays_on_page_while_false_pops() {
     struct Panel {
         panel_open: bool,
     }
-    let main_app = App::new(AppSpec::new("Main", (360.0, 800.0), || (), |_, _| el().w_full().h_full()));
+    let main_app = App::new(AppSpec::new(
+        "Main",
+        (360.0, 800.0),
+        || (),
+        |_, _| el().w_full().h_full(),
+    ));
     let (mut stack, _) = make_stack();
     stack.set_initial(vec![WindowSpec::from_app("main", main_app).into()]);
 
-    let mut inspector_spec = AppSpec::new("Inspector", (360.0, 800.0), || Panel { panel_open: true }, |_, _| el());
+    let mut inspector_spec = AppSpec::new(
+        "Inspector",
+        (360.0, 800.0),
+        || Panel { panel_open: true },
+        |_, _| el(),
+    );
     inspector_spec.on_key = Some(|s: &mut Panel, ev: &KeyEvent, _| {
         if ev.key == Key::Escape && s.panel_open {
             s.panel_open = false;
@@ -702,7 +861,10 @@ fn on_key_escape_handler_returning_true_stays_on_page_while_false_pops() {
     assert_eq!(stack.visible_keys(), ["main"]);
 
     // Third Back: on root with no handler -> Unhandled (activity goes back).
-    stack.send_key_top(KeyEvent { key: Key::Tab, mods: Mods::default() });
+    stack.send_key_top(KeyEvent {
+        key: Key::Tab,
+        mods: Mods::default(),
+    });
     assert_eq!(stack.handle_back(), BackOutcome::Unhandled);
 }
 
@@ -717,14 +879,20 @@ fn touch_input_routes_only_to_top_page_not_covered_root() {
         (360.0, 800.0),
         Arc::<AtomicUsize>::default,
         |_, _| {
-            col().w_full().h_full().child(
-                el().key("target")
-                    .size(200.0, 200.0)
-                    .on_press(|c: &mut Arc<AtomicUsize>| { c.fetch_add(1, Ordering::Relaxed); }),
-            )
+            col()
+                .w_full()
+                .h_full()
+                .child(el().key("target").size(200.0, 200.0).on_press(
+                    |c: &mut Arc<AtomicUsize>| {
+                        c.fetch_add(1, Ordering::Relaxed);
+                    },
+                ))
         },
     ))
-    .init({ let c = Arc::clone(&root_taps); move || c });
+    .init({
+        let c = Arc::clone(&root_taps);
+        move || c
+    });
 
     let (mut stack, _) = make_stack();
     stack.set_viewport((360.0, 800.0), 3.0);
@@ -740,11 +908,14 @@ fn touch_input_routes_only_to_top_page_not_covered_root() {
                 (360.0, 800.0),
                 Arc::<AtomicUsize>::default,
                 |_, _| {
-                    col().w_full().h_full().child(
-                        el().key("target")
-                            .size(200.0, 200.0)
-                            .on_press(|c: &mut Arc<AtomicUsize>| { c.fetch_add(1, Ordering::Relaxed); }),
-                    )
+                    col()
+                        .w_full()
+                        .h_full()
+                        .child(el().key("target").size(200.0, 200.0).on_press(
+                            |c: &mut Arc<AtomicUsize>| {
+                                c.fetch_add(1, Ordering::Relaxed);
+                            },
+                        ))
                 },
             ),
         )
@@ -776,7 +947,12 @@ fn window_options_transparent_propagates_to_runtime_and_page_stack() {
     clear_thread_opened();
 
     // Default Android page stays opaque.
-    let opaque_app = App::new(AppSpec::new("Opaque", (360.0, 800.0), || (), |_, _| el().w_full().h_full()));
+    let opaque_app = App::new(AppSpec::new(
+        "Opaque",
+        (360.0, 800.0),
+        || (),
+        |_, _| el().w_full().h_full(),
+    ));
     let (mut stack, _) = make_stack();
     stack.set_viewport((360.0, 800.0), 3.0);
     stack.set_initial(vec![WindowSpec::from_app("main", opaque_app).into()]);
@@ -784,22 +960,41 @@ fn window_options_transparent_propagates_to_runtime_and_page_stack() {
     assert!(!stack.top_transparent(), "Android pages default to opaque");
     let root_core = stack.top_runtime_core().expect("root runtime");
     assert!(!root_core.transparent);
-    assert_eq!(root_core.clear_color()[3], 1.0, "opaque Android runtime clears with alpha 1");
+    assert_eq!(
+        root_core.clear_color()[3],
+        1.0,
+        "opaque Android runtime clears with alpha 1"
+    );
 
     // Pushing a transparent WindowSpec switches top transparency and clears to transparent black.
     let _overlay = open_window(
         WindowSpec::new(
             "overlay",
-            AppSpec::new("Overlay", (360.0, 800.0), || (), |_, _| el().w_full().h_full()),
+            AppSpec::new(
+                "Overlay",
+                (360.0, 800.0),
+                || (),
+                |_, _| el().w_full().h_full(),
+            ),
         )
-        .options(WindowOptions { transparent: true, ..Default::default() }),
+        .options(WindowOptions {
+            transparent: true,
+            ..Default::default()
+        }),
     );
     assert!(stack.pump());
     stack.step_top_frame(0.0);
-    assert!(stack.top_transparent(), "transparent WindowSpec updates stack top_transparent");
+    assert!(
+        stack.top_transparent(),
+        "transparent WindowSpec updates stack top_transparent"
+    );
     let overlay_core = stack.top_runtime_core().expect("overlay runtime");
     assert!(overlay_core.transparent);
-    assert_eq!(overlay_core.clear_color(), [0.0; 4], "transparent Android page clears to transparent black");
+    assert_eq!(
+        overlay_core.clear_color(),
+        [0.0; 4],
+        "transparent Android page clears to transparent black"
+    );
 
     // Popping the transparent page restores opaque root state.
     assert_eq!(stack.handle_back(), BackOutcome::Consumed);
@@ -810,12 +1005,23 @@ fn window_options_transparent_propagates_to_runtime_and_page_stack() {
     assert_eq!(restored_core.clear_color()[3], 1.0);
 
     // Root App configured with App::window_options(transparent: true) starts transparent immediately.
-    let transparent_app = App::new(AppSpec::new("Hud", (360.0, 800.0), || (), |_, _| el().w_full().h_full()))
-        .window_options(WindowOptions { transparent: true, ..Default::default() });
+    let transparent_app = App::new(AppSpec::new(
+        "Hud",
+        (360.0, 800.0),
+        || (),
+        |_, _| el().w_full().h_full(),
+    ))
+    .window_options(WindowOptions {
+        transparent: true,
+        ..Default::default()
+    });
     let (mut hud_stack, _) = make_stack();
     hud_stack.set_viewport((360.0, 800.0), 3.0);
     hud_stack.set_initial(vec![WindowSpec::from_app("hud", transparent_app).into()]);
-    assert!(hud_stack.top_transparent(), "App::window_options(transparent: true) is visible before first frame");
+    assert!(
+        hud_stack.top_transparent(),
+        "App::window_options(transparent: true) is visible before first frame"
+    );
     hud_stack.step_top_frame(0.0);
     let hud_core = hud_stack.top_runtime_core().expect("hud runtime");
     assert!(hud_core.transparent);
@@ -828,12 +1034,31 @@ fn android_window_focus_visibility_and_memory_hooks_run_in_order() {
 
     let events = Arc::new(Mutex::new(Vec::new()));
     let app_events = events.clone();
-    let app = App::new(AppSpec::new("Hooks", (360.0, 800.0), Arc::<Mutex<Vec<&'static str>>>::default, |_, _| el()))
-        .init(move || app_events)
-        .on_focus(|s, focused, _| s.lock().unwrap().push(if focused { "focus" } else { "blur" }))
-        .on_visibility(|s, visible, _| s.lock().unwrap().push(if visible { "show" } else { "hide" }))
-        .on_rest(|s, _| { s.lock().unwrap().push("rest"); false })
-        .on_memory_warning(|s, _| { s.lock().unwrap().push("warning"); false });
+    let app = App::new(AppSpec::new(
+        "Hooks",
+        (360.0, 800.0),
+        Arc::<Mutex<Vec<&'static str>>>::default,
+        |_, _| el(),
+    ))
+    .init(move || app_events)
+    .on_focus(|s, focused, _| {
+        s.lock()
+            .unwrap()
+            .push(if focused { "focus" } else { "blur" })
+    })
+    .on_visibility(|s, visible, _| {
+        s.lock()
+            .unwrap()
+            .push(if visible { "show" } else { "hide" })
+    })
+    .on_rest(|s, _| {
+        s.lock().unwrap().push("rest");
+        false
+    })
+    .on_memory_warning(|s, _| {
+        s.lock().unwrap().push("warning");
+        false
+    });
     let (mut stack, _) = make_stack();
     stack.set_presentation(Hidden);
     stack.set_initial(vec![WindowSpec::from_app("main", app).into()]);
@@ -841,35 +1066,128 @@ fn android_window_focus_visibility_and_memory_hooks_run_in_order() {
     stack.set_presentation(Focused);
     stack.step_top_frame(0.0);
     stack.set_presentation(Hidden);
-    stack.trim_memory(true, false, #[cfg(target_os = "android")] None);
-    stack.trim_memory(true, true, #[cfg(target_os = "android")] None);
+    stack.trim_memory(
+        true,
+        false,
+        #[cfg(target_os = "android")]
+        None,
+    );
+    stack.trim_memory(
+        true,
+        true,
+        #[cfg(target_os = "android")]
+        None,
+    );
     stack.set_presentation(Focused);
-    assert_eq!(*events.lock().unwrap(), ["focus", "blur", "hide", "rest", "rest", "warning", "show", "focus"]);
+    assert_eq!(
+        *events.lock().unwrap(),
+        ["focus", "blur", "hide", "rest", "rest", "warning", "show", "focus"]
+    );
 }
 
 #[test]
 fn android_preference_changes_reach_the_view_and_persist_when_a_page_is_covered() {
-    use super::preferences::{Preferences, accent_from_argb};
+    use super::preferences::{accent_from_argb, Preferences};
     clear_thread_opened();
     type Observed = Arc<Mutex<Option<(f32, bool, bool, crate::Color)>>>;
     let observed = Observed::default();
     let app_observed = observed.clone();
-    let app = App::new(AppSpec::new("Preferences", (360.0, 800.0), Observed::default, |s, cx| {
-        *s.lock().unwrap() = Some((cx.system_text_scale(), cx.system_reduced_motion(), cx.system_increased_contrast(), cx.accent()));
-        el()
-    })).init(move || app_observed);
+    let app = App::new(AppSpec::new(
+        "Preferences",
+        (360.0, 800.0),
+        Observed::default,
+        |s, cx| {
+            *s.lock().unwrap() = Some((
+                cx.system_text_scale(),
+                cx.system_reduced_motion(),
+                cx.system_increased_contrast(),
+                cx.accent(),
+            ));
+            el()
+        },
+    ))
+    .init(move || app_observed);
     let (mut stack, _) = make_stack();
     stack.set_dark(false);
     stack.set_initial(vec![WindowSpec::from_app("main", app).into()]);
     stack.step_top_frame(0.0);
     assert_eq!(observed.lock().unwrap().unwrap().0, 1.0);
 
-    open_window(WindowSpec::new("above", AppSpec::new("Above", (360.0, 800.0), || (), |_, _| el())));
+    open_window(WindowSpec::new(
+        "above",
+        AppSpec::new("Above", (360.0, 800.0), || (), |_, _| el()),
+    ));
     stack.pump();
     let accent = accent_from_argb(0xff55_0044, 0xffff_88ff);
-    stack.set_preferences(Preferences { text_scale: 1.5, reduced_motion: true, increased_contrast: true, accent });
+    stack.set_preferences(Preferences {
+        text_scale: 1.5,
+        reduced_motion: true,
+        increased_contrast: true,
+        accent,
+    });
     assert_eq!(observed.lock().unwrap().unwrap().0, 1.0);
     assert_eq!(stack.handle_back(), BackOutcome::Consumed);
     stack.step_top_frame(0.0);
-    assert_eq!(*observed.lock().unwrap(), Some((1.5, true, true, accent.accent(false))));
+    assert_eq!(
+        *observed.lock().unwrap(),
+        Some((1.5, true, true, accent.accent(false)))
+    );
+}
+
+#[test]
+fn predictive_back_updates_live_channels_without_view_commits_and_springs_back_on_cancel() {
+    clear_thread_opened();
+    let builds = Arc::new(AtomicUsize::new(0));
+    let builds_init = builds.clone();
+    let app = App::new(AppSpec::new(
+        "Main",
+        (360.0, 800.0),
+        Arc::<AtomicUsize>::default,
+        |s, cx| {
+            s.fetch_add(1, Ordering::Relaxed);
+            let back = cx.predictive_back();
+            el().key("page")
+                .w_full()
+                .h_full()
+                .live_scale(back.scale.smooth(crate::Spring::new(0.28, 0.0)))
+                .live_offset(back.offset.smooth(crate::Spring::new(0.28, 0.0)))
+        },
+    ))
+    .init(move || builds_init);
+    let (mut stack, _) = make_stack();
+    stack.set_initial(vec![WindowSpec::from_app("main", app).into()]);
+    stack.step_top_frame(0.0);
+    let initial_builds = builds.load(Ordering::Relaxed);
+    assert_eq!(initial_builds, 1);
+
+    for p in [0.15_f32, 0.4, 0.75] {
+        stack.set_back_gesture(p, crate::BackEdge::Left);
+        stack.step_top_frame(1.0 / 60.0);
+        assert_eq!(
+            builds.load(Ordering::Relaxed),
+            initial_builds,
+            "predictive back drag must not rebuild view"
+        );
+        let core = stack.top_runtime_core().unwrap();
+        assert!((core.back_progress().get() - p).abs() < 1e-4);
+        assert_eq!(core.back_edge(), crate::BackEdge::Left);
+    }
+
+    stack.end_back_gesture(false);
+    let mut animating = false;
+    for _ in 0..90 {
+        if stack.step_top_frame(1.0 / 60.0) {
+            animating = true;
+        }
+    }
+    assert!(
+        animating,
+        "cancelled predictive back should animate smoothly back to rest"
+    );
+    assert_eq!(
+        builds.load(Ordering::Relaxed),
+        initial_builds,
+        "cancel settle must not rebuild view"
+    );
+    assert_eq!(stack.top_runtime_core().unwrap().back_progress().get(), 0.0);
 }

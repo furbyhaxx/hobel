@@ -23,61 +23,85 @@ impl Default for ScrollBarHost {
 impl window_requests::HostState {
     #[inline]
     pub(super) fn set_titlebar_inset(&mut self, points: f32) -> bool {
-        if points == self.titlebar_inset { return false; }
+        if points == self.titlebar_inset {
+            return false;
+        }
         self.titlebar_inset = points;
         true
     }
 
     #[inline]
     pub(super) fn set_maximized(&mut self, maximized: bool) -> bool {
-        if maximized == self.maximized { return false; }
+        if maximized == self.maximized {
+            return false;
+        }
         self.maximized = maximized;
         true
     }
 
     #[inline]
     pub(super) fn set_full_screen(&mut self, full_screen: bool) -> bool {
-        if full_screen == self.full_screen { return false; }
+        if full_screen == self.full_screen {
+            return false;
+        }
         self.full_screen = full_screen;
         true
     }
 
     #[inline]
     pub(super) fn set_window_backdrop(&mut self, backdrop: crate::WindowBackdrop) -> bool {
-        if backdrop == self.window_backdrop { return false; }
+        if backdrop == self.window_backdrop {
+            return false;
+        }
         self.window_backdrop = backdrop;
         true
     }
 
     #[inline]
-    pub(super) fn set_window_backdrop_supported(&mut self, backdrop: crate::WindowBackdrop, supported: bool) -> bool {
+    pub(super) fn set_window_backdrop_supported(
+        &mut self,
+        backdrop: crate::WindowBackdrop,
+        supported: bool,
+    ) -> bool {
         let bit = backdrop.support_bit();
         if bit == 0 {
             return false;
         }
-        let next = if supported { self.window_backdrop_supported | bit } else { self.window_backdrop_supported & !bit };
-        if next == self.window_backdrop_supported { return false; }
+        let next = if supported {
+            self.window_backdrop_supported | bit
+        } else {
+            self.window_backdrop_supported & !bit
+        };
+        if next == self.window_backdrop_supported {
+            return false;
+        }
         self.window_backdrop_supported = next;
         true
     }
 
     #[inline]
     pub(super) fn set_window_backdrop_supported_mask(&mut self, mask: u8) -> bool {
-        if mask == self.window_backdrop_supported { return false; }
+        if mask == self.window_backdrop_supported {
+            return false;
+        }
         self.window_backdrop_supported = mask;
         true
     }
 
     #[inline]
     pub(super) fn set_renderer_kind(&mut self, kind: crate::RendererKind) -> bool {
-        if kind == self.renderer_kind { return false; }
+        if kind == self.renderer_kind {
+            return false;
+        }
         self.renderer_kind = kind;
         true
     }
 
     #[inline]
     pub(super) fn set_backdrop_opaque_fallback(&mut self, fallback: bool) -> bool {
-        if fallback == self.backdrop_opaque_fallback { return false; }
+        if fallback == self.backdrop_opaque_fallback {
+            return false;
+        }
         self.backdrop_opaque_fallback = fallback;
         true
     }
@@ -93,28 +117,36 @@ impl window_requests::HostState {
 
     #[inline]
     pub(super) fn set_system_accent(&mut self, accent: crate::SystemAccent) -> bool {
-        if accent == self.system_accent { return false; }
+        if accent == self.system_accent {
+            return false;
+        }
         self.system_accent = accent;
         true
     }
 
     #[inline]
     pub(super) fn set_system_contrast(&mut self, contrast: Option<crate::SystemContrast>) -> bool {
-        if contrast == self.system_contrast { return false; }
+        if contrast == self.system_contrast {
+            return false;
+        }
         self.system_contrast = contrast;
         true
     }
 
     #[inline]
     pub(super) fn set_system_increased_contrast(&mut self, on: bool) -> bool {
-        if on == self.system_increased_contrast { return false; }
+        if on == self.system_increased_contrast {
+            return false;
+        }
         self.system_increased_contrast = on;
         true
     }
 
     #[inline]
     pub(super) fn set_system_reduced_transparency(&mut self, reduced: bool) -> bool {
-        if self.system_reduced_transparency == reduced { return false; }
+        if self.system_reduced_transparency == reduced {
+            return false;
+        }
         self.system_reduced_transparency = reduced;
         true
     }
@@ -127,7 +159,9 @@ impl window_requests::HostState {
 
     #[inline]
     pub(super) fn set_system_reduced_motion(&mut self, reduced: bool) -> bool {
-        if self.system_reduced_motion == reduced { return false; }
+        if self.system_reduced_motion == reduced {
+            return false;
+        }
         self.system_reduced_motion = reduced;
         true
     }
@@ -139,14 +173,21 @@ impl window_requests::HostState {
     }
 
     #[inline]
-    pub(super) fn set_system_caret_blink(&mut self, timing: Option<crate::platform::caret_blink::CaretBlinkTiming>) -> bool {
-        if self.system_caret_blink == timing { return false; }
+    pub(super) fn set_system_caret_blink(
+        &mut self,
+        timing: Option<crate::platform::caret_blink::CaretBlinkTiming>,
+    ) -> bool {
+        if self.system_caret_blink == timing {
+            return false;
+        }
         self.system_caret_blink = timing;
         true
     }
 
     #[inline]
-    pub(crate) fn system_caret_blink(&self) -> Option<crate::platform::caret_blink::CaretBlinkTiming> {
+    pub(crate) fn system_caret_blink(
+        &self,
+    ) -> Option<crate::platform::caret_blink::CaretBlinkTiming> {
         self.system_caret_blink
     }
 
@@ -154,7 +195,9 @@ impl window_requests::HostState {
     pub(super) fn set_system_text_scale(&mut self, scale: f32) -> bool {
         let clean = crate::platform::text_scale::sanitize(scale)
             .unwrap_or(crate::platform::text_scale::DEFAULT);
-        if clean.to_bits() == self.system_text_scale.to_bits() { return false; }
+        if clean.to_bits() == self.system_text_scale.to_bits() {
+            return false;
+        }
         self.system_text_scale = clean;
         self.languages_gen = self.languages_gen.wrapping_add(1);
         true
@@ -199,7 +242,8 @@ impl window_requests::HostState {
 
     #[inline]
     pub(crate) fn safe_area(&self) -> [f32; 4] {
-        self.safe_area.unwrap_or_else(crate::runtime::cx::safe_area_insets)
+        self.safe_area
+            .unwrap_or_else(crate::runtime::cx::safe_area_insets)
     }
 
     pub(super) fn set_safe_area(&mut self, insets: [f32; 4]) -> bool {
@@ -219,7 +263,11 @@ impl window_requests::HostState {
     }
 
     pub(super) fn set_keyboard_inset(&mut self, points: f32) -> bool {
-        let clean = if points.is_finite() { points.max(0.0) } else { 0.0 };
+        let clean = if points.is_finite() {
+            points.max(0.0)
+        } else {
+            0.0
+        };
         if self.keyboard_inset == clean {
             return false;
         }
@@ -229,13 +277,20 @@ impl window_requests::HostState {
     }
 
     #[inline]
-    pub(crate) fn system_scroll_bars_state(&self) -> crate::platform::scroll_bars::SystemScrollBars {
+    pub(crate) fn system_scroll_bars_state(
+        &self,
+    ) -> crate::platform::scroll_bars::SystemScrollBars {
         self.scroll_bars.state
     }
 
     #[inline]
-    pub(super) fn set_system_scroll_bars_state(&mut self, next: crate::platform::scroll_bars::SystemScrollBars) -> bool {
-        if next == self.scroll_bars.state { return false; }
+    pub(super) fn set_system_scroll_bars_state(
+        &mut self,
+        next: crate::platform::scroll_bars::SystemScrollBars,
+    ) -> bool {
+        if next == self.scroll_bars.state {
+            return false;
+        }
         self.scroll_bars.state = next;
         true
     }
@@ -290,14 +345,18 @@ impl window_requests::HostState {
 
     #[inline]
     pub(super) fn set_window_manager_state(&mut self, state: crate::WindowManagerState) -> bool {
-        if state == self.wm_state { return false; }
+        if state == self.wm_state {
+            return false;
+        }
         self.wm_state = state;
         true
     }
 
     #[inline]
     pub(super) fn set_primary_pointer(&mut self, pointer: cx::PrimaryPointer) -> bool {
-        if pointer == self.primary_pointer { return false; }
+        if pointer == self.primary_pointer {
+            return false;
+        }
         self.primary_pointer = pointer;
         self.languages_gen = self.languages_gen.wrapping_add(1);
         true
@@ -309,7 +368,9 @@ impl RuntimeCore {
     /// when the state changed.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn set_keep_awake(&mut self, keep_awake: bool) -> bool {
-        if self.host.keep_awake == keep_awake { return false; }
+        if self.host.keep_awake == keep_awake {
+            return false;
+        }
         self.host.keep_awake = keep_awake;
         self.commit.dirty = true;
         true
@@ -326,14 +387,18 @@ impl RuntimeCore {
     /// every resize, full screen included; a change re-runs the view.
     #[inline]
     pub fn set_titlebar_inset(&mut self, points: f32) {
-        if self.host.set_titlebar_inset(points) { self.commit.dirty = true; }
+        if self.host.set_titlebar_inset(points) {
+            self.commit.dirty = true;
+        }
     }
 
     /// What [`Cx::is_maximized`] and [`Tx::window_maximized`] report. Native windows set it from confirmed OS window state
     /// on create, resize, scale change, and focus; a change re-runs the view and its memos.
     #[inline]
     pub fn set_maximized(&mut self, maximized: bool) {
-        if self.host.set_maximized(maximized) { self.commit.dirty = true; }
+        if self.host.set_maximized(maximized) {
+            self.commit.dirty = true;
+        }
     }
 
     /// What [`Cx::is_full_screen`] reports. On macOS this flips at the start of the Space
@@ -341,11 +406,16 @@ impl RuntimeCore {
     /// and Linux it updates from confirmed OS window state. A change re-runs the view and its memos.
     #[inline]
     pub fn set_full_screen(&mut self, full_screen: bool) {
-        if self.host.set_full_screen(full_screen) { self.commit.dirty = true; }
+        if self.host.set_full_screen(full_screen) {
+            self.commit.dirty = true;
+        }
     }
 
     /// What [`Cx::window_backdrop`] currently reports.
-    #[cfg_attr(not(all(target_os = "windows", feature = "windows-system-material")), allow(dead_code))]
+    #[cfg_attr(
+        not(all(target_os = "windows", feature = "windows-system-material")),
+        allow(dead_code)
+    )]
     #[inline]
     pub(crate) fn window_backdrop(&self) -> crate::WindowBackdrop {
         self.host.window_backdrop
@@ -355,15 +425,23 @@ impl RuntimeCore {
     /// backdrop is active; a change re-runs the view and its memos.
     #[inline]
     pub fn set_window_backdrop(&mut self, backdrop: crate::WindowBackdrop) {
-        if self.host.set_window_backdrop(backdrop) { self.commit.dirty = true; }
+        if self.host.set_window_backdrop(backdrop) {
+            self.commit.dirty = true;
+        }
     }
 
     /// Sets whether `backdrop` is reported supported by [`Cx::window_backdrop_supported`] for
     /// headless tests or hosts; a change re-runs the view and its memos. `WindowBackdrop::None` is
     /// always supported and ignores changes.
     #[inline]
-    pub fn set_window_backdrop_supported(&mut self, backdrop: crate::WindowBackdrop, supported: bool) {
-        if self.host.set_window_backdrop_supported(backdrop, supported) { self.commit.dirty = true; }
+    pub fn set_window_backdrop_supported(
+        &mut self,
+        backdrop: crate::WindowBackdrop,
+        supported: bool,
+    ) {
+        if self.host.set_window_backdrop_supported(backdrop, supported) {
+            self.commit.dirty = true;
+        }
     }
 
     /// Replaces the entire supported-backdrop bitmask atomically; a change re-runs the view and
@@ -371,14 +449,21 @@ impl RuntimeCore {
     #[cfg_attr(
         not(any(
             target_os = "windows",
-            all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")),
+            all(
+                unix,
+                not(target_os = "macos"),
+                not(target_os = "ios"),
+                not(target_os = "android")
+            ),
             test
         )),
         allow(dead_code)
     )]
     #[inline]
     pub(crate) fn set_window_backdrop_supported_mask(&mut self, mask: u8) {
-        if self.host.set_window_backdrop_supported_mask(mask) { self.commit.dirty = true; }
+        if self.host.set_window_backdrop_supported_mask(mask) {
+            self.commit.dirty = true;
+        }
     }
 
     /// What [`Cx::renderer_kind`] reports; a change re-runs the view and its memos. The image
@@ -386,11 +471,20 @@ impl RuntimeCore {
     /// the GPU drops (`Backing::Gpu`), so a window that falls back to the CPU gets them again.
     #[inline]
     pub fn set_renderer_kind(&mut self, kind: crate::RendererKind) {
-        if self.host.set_renderer_kind(kind) { self.commit.dirty = true; }
-        self.images.set_backing(if kind.is_cpu() { crate::pixels::Backing::Cpu } else { crate::pixels::Backing::Gpu });
+        if self.host.set_renderer_kind(kind) {
+            self.commit.dirty = true;
+        }
+        self.images.set_backing(if kind.is_cpu() {
+            crate::pixels::Backing::Cpu
+        } else {
+            crate::pixels::Backing::Gpu
+        });
     }
 
-    #[cfg_attr(not(any(all(target_os = "windows", feature = "windows-system-material"), test)), allow(dead_code))]
+    #[cfg_attr(
+        not(any(all(target_os = "windows", feature = "windows-system-material"), test)),
+        allow(dead_code)
+    )]
     #[inline]
     pub(crate) fn renderer_kind(&self) -> crate::RendererKind {
         self.host.renderer_kind
@@ -399,14 +493,21 @@ impl RuntimeCore {
     #[cfg_attr(
         not(any(
             target_os = "windows",
-            all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")),
+            all(
+                unix,
+                not(target_os = "macos"),
+                not(target_os = "ios"),
+                not(target_os = "android")
+            ),
             test
         )),
         allow(dead_code)
     )]
     #[inline]
     pub(crate) fn set_backdrop_opaque_fallback(&mut self, fallback: bool) {
-        if self.host.set_backdrop_opaque_fallback(fallback) { self.commit.dirty = true; }
+        if self.host.set_backdrop_opaque_fallback(fallback) {
+            self.commit.dirty = true;
+        }
     }
 
     #[inline]
@@ -416,7 +517,9 @@ impl RuntimeCore {
 
     #[inline]
     pub fn set_system_accent(&mut self, accent: crate::SystemAccent) {
-        if self.host.set_system_accent(accent) { self.commit.dirty = true; }
+        if self.host.set_system_accent(accent) {
+            self.commit.dirty = true;
+        }
     }
 
     /// Tab visits every control when on, else only text fields and lists, like macOS with
@@ -430,7 +533,14 @@ impl RuntimeCore {
         self.kbd.tab_visits_controls = on;
     }
     /// What [`Cx::system_contrast`] currently reports.
-    #[cfg_attr(not(any(test, target_os = "linux", all(target_os = "windows", feature = "windows-system-material"))), allow(dead_code))]
+    #[cfg_attr(
+        not(any(
+            test,
+            target_os = "linux",
+            all(target_os = "windows", feature = "windows-system-material")
+        )),
+        allow(dead_code)
+    )]
     #[inline]
     pub(crate) fn system_contrast(&self) -> Option<crate::SystemContrast> {
         self.host.system_contrast
@@ -449,7 +559,9 @@ impl RuntimeCore {
     #[inline]
     pub fn set_system_contrast(&mut self, contrast: Option<crate::SystemContrast>) -> bool {
         let changed = self.host.set_system_contrast(contrast);
-        if changed { self.commit.dirty = true; }
+        if changed {
+            self.commit.dirty = true;
+        }
         changed
     }
     /// What [`Cx::system_increased_contrast`] reports. Native windows and web hosts set it from
@@ -458,7 +570,9 @@ impl RuntimeCore {
     #[inline]
     pub fn set_system_increased_contrast(&mut self, on: bool) -> bool {
         let changed = self.host.set_system_increased_contrast(on);
-        if changed { self.commit.dirty = true; }
+        if changed {
+            self.commit.dirty = true;
+        }
         changed
     }
     /// What [`Cx::system_reduced_transparency`] reports. Native windows and the web set it from
@@ -467,20 +581,27 @@ impl RuntimeCore {
     #[inline]
     pub fn set_system_reduced_transparency(&mut self, reduced: bool) -> bool {
         let changed = self.host.set_system_reduced_transparency(reduced);
-        if changed { self.commit.dirty = true; }
+        if changed {
+            self.commit.dirty = true;
+        }
         changed
     }
     /// Returns whether the stored reduced-motion preference changed.
     #[inline]
     pub fn set_system_reduced_motion(&mut self, reduced: bool) -> bool {
         let changed = self.host.set_system_reduced_motion(reduced);
-        if changed { self.commit.dirty = true; }
+        if changed {
+            self.commit.dirty = true;
+        }
         changed
     }
 
     /// Platform caret blink timing (on/off seconds), or `None` when OS disables blinking.
     #[inline]
-    pub(crate) fn set_system_caret_blink(&mut self, timing: Option<crate::platform::caret_blink::CaretBlinkTiming>) -> bool {
+    pub(crate) fn set_system_caret_blink(
+        &mut self,
+        timing: Option<crate::platform::caret_blink::CaretBlinkTiming>,
+    ) -> bool {
         let changed = self.host.set_system_caret_blink(timing);
         if changed {
             if timing.is_none() {
@@ -506,7 +627,9 @@ impl RuntimeCore {
     #[inline]
     pub fn set_system_text_scale(&mut self, scale: f32) -> bool {
         let changed = self.host.set_system_text_scale(scale);
-        if changed { self.commit.dirty = true; }
+        if changed {
+            self.commit.dirty = true;
+        }
         changed
     }
 
@@ -515,7 +638,9 @@ impl RuntimeCore {
     /// the view and its memos. Returns whether the normalized language list changed.
     pub fn set_languages(&mut self, languages: Vec<String>) -> bool {
         let changed = self.host.set_languages(languages);
-        if changed { self.commit.dirty = true; }
+        if changed {
+            self.commit.dirty = true;
+        }
         changed
     }
 
@@ -544,7 +669,9 @@ impl RuntimeCore {
             return false;
         }
         let changed = self.host.set_os_languages(read());
-        if changed { self.commit.dirty = true; }
+        if changed {
+            self.commit.dirty = true;
+        }
         changed
     }
 
@@ -560,7 +687,9 @@ impl RuntimeCore {
     /// clamp to `0.0`. A change re-runs the view and its memos, and content at rest moves to the
     /// new bounds at once, as it does for a window resize step.
     pub fn set_safe_area(&mut self, insets: [f32; 4]) {
-        if self.host.set_safe_area(insets) { self.commit.step_insets(); }
+        if self.host.set_safe_area(insets) {
+            self.commit.step_insets();
+        }
     }
 
     /// Current on-screen software keyboard bottom overlap in logical points (`0.0` when closed).
@@ -584,13 +713,20 @@ impl RuntimeCore {
     }
 
     #[inline]
-    pub(crate) fn system_scroll_bars_state(&self) -> crate::platform::scroll_bars::SystemScrollBars {
+    pub(crate) fn system_scroll_bars_state(
+        &self,
+    ) -> crate::platform::scroll_bars::SystemScrollBars {
         self.host.system_scroll_bars_state()
     }
 
     #[inline]
-    pub(crate) fn set_system_scroll_bars_state(&mut self, next: crate::platform::scroll_bars::SystemScrollBars) {
-        if self.host.set_system_scroll_bars_state(next) { self.commit.dirty = true; }
+    pub(crate) fn set_system_scroll_bars_state(
+        &mut self,
+        next: crate::platform::scroll_bars::SystemScrollBars,
+    ) {
+        if self.host.set_system_scroll_bars_state(next) {
+            self.commit.dirty = true;
+        }
     }
 
     /// What [`Cx::scroll_bars`] reports. Native macOS windows set it from `AppleShowScrollBars` and
@@ -598,7 +734,9 @@ impl RuntimeCore {
     /// Headless runs default to [`ScrollBars::WhenScrolling`](crate::ScrollBars::WhenScrolling).
     #[inline]
     pub fn set_system_scroll_bars(&mut self, bars: crate::ScrollBars) {
-        if self.host.set_system_scroll_bars(bars) { self.commit.dirty = true; }
+        if self.host.set_system_scroll_bars(bars) {
+            self.commit.dirty = true;
+        }
     }
 
     /// Whether the connected pointing device prefers overlay scroll bars under
@@ -606,7 +744,9 @@ impl RuntimeCore {
     /// surface, `false` for a mouse). Headless runs default to `true`.
     #[inline]
     pub fn set_system_scroller_overlay(&mut self, overlay: bool) {
-        if self.host.set_system_scroller_overlay(overlay) { self.commit.dirty = true; }
+        if self.host.set_system_scroller_overlay(overlay) {
+            self.commit.dirty = true;
+        }
     }
 
     /// Whether a click in a scroll bar's track jumps to the spot clicked (`true`) or pages toward
@@ -614,11 +754,21 @@ impl RuntimeCore {
     /// `AppleScrollerPagingBehavior`; headless runs default to paging. A change re-runs the view.
     #[inline]
     pub fn set_system_scroller_jumps(&mut self, jumps: bool) {
-        if self.host.set_system_scroller_jumps(jumps) { self.commit.dirty = true; }
+        if self.host.set_system_scroller_jumps(jumps) {
+            self.commit.dirty = true;
+        }
     }
 
     /// The last stored [`crate::WindowManagerState`].
-    #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
+    #[cfg_attr(
+        not(all(
+            unix,
+            not(target_os = "macos"),
+            not(target_os = "ios"),
+            not(target_os = "android")
+        )),
+        allow(dead_code)
+    )]
     #[inline]
     pub(crate) fn window_manager_state(&self) -> crate::WindowManagerState {
         self.host.wm_state
@@ -629,8 +779,12 @@ impl RuntimeCore {
     /// committed view read any of those accessors. Returns whether the runtime was dirtied.
     #[inline]
     pub(crate) fn sync_window_manager_state(&mut self, state: crate::WindowManagerState) -> bool {
-        if !self.host.set_window_manager_state(state) { return false; }
-        if !self.host.wm_state_read { return false; }
+        if !self.host.set_window_manager_state(state) {
+            return false;
+        }
+        if !self.host.wm_state_read {
+            return false;
+        }
         self.commit.dirty = true;
         true
     }
@@ -653,8 +807,12 @@ impl RuntimeCore {
     /// Returns whether the runtime was dirtied.
     #[inline]
     pub(crate) fn sync_primary_pointer(&mut self, pointer: cx::PrimaryPointer) -> bool {
-        if !self.host.set_primary_pointer(pointer) { return false; }
-        if !self.host.primary_pointer_read { return false; }
+        if !self.host.set_primary_pointer(pointer) {
+            return false;
+        }
+        if !self.host.primary_pointer_read {
+            return false;
+        }
         self.commit.dirty = true;
         true
     }
@@ -671,7 +829,11 @@ impl RuntimeCore {
         if prev == Some(tablet) {
             return false;
         }
-        let target = if tablet { cx::PrimaryPointer::Touch } else { cx::PrimaryPointer::Hover };
+        let target = if tablet {
+            cx::PrimaryPointer::Touch
+        } else {
+            cx::PrimaryPointer::Hover
+        };
         self.sync_primary_pointer(target)
     }
 
@@ -699,9 +861,42 @@ impl RuntimeCore {
     /// natively. A change re-runs the view and its memos.
     #[inline]
     pub fn set_touch_controls(&mut self, touch: bool) -> bool {
-        let pointer = if touch { cx::PrimaryPointer::Touch } else { cx::PrimaryPointer::Hover };
+        let pointer = if touch {
+            cx::PrimaryPointer::Touch
+        } else {
+            cx::PrimaryPointer::Hover
+        };
         let changed = self.host.set_primary_pointer(pointer);
-        if changed { self.commit.dirty = true; }
+        if changed {
+            self.commit.dirty = true;
+        }
         changed
+    }
+
+    /// Updates the live predictive-Back progress (`0.0..=1.0`) and swipe edge on the
+    /// live channels exposed by [`Cx::back_progress`], [`Cx::back_edge`], and
+    /// [`Cx::predictive_back`]. Publishes lock-free with zero view commits (`live_only`
+    /// semantics). Returns whether any channel changed.
+    pub fn set_back_gesture(&mut self, progress: f32, edge: crate::BackEdge) -> bool {
+        self.host.predictive_back.set_gesture(progress, edge)
+    }
+
+    /// Ends an active predictive-Back gesture. When `committed` is `false` (cancelled), the live
+    /// channels spring smoothly back to rest (`0.0` progress / `1.0` scale / `[0.0, 0.0]` offset)
+    /// without rebuilding the view; when `committed` is `true`, they snap immediately back to rest.
+    pub fn end_back_gesture(&mut self, committed: bool) -> bool {
+        self.host.predictive_back.end_gesture(committed)
+    }
+
+    /// Current live predictive-Back progress handle (`0.0..=1.0`).
+    #[inline]
+    pub fn back_progress(&self) -> crate::Live<f32> {
+        self.host.predictive_back.progress()
+    }
+
+    /// Current predictive-Back swipe edge.
+    #[inline]
+    pub fn back_edge(&self) -> crate::BackEdge {
+        self.host.predictive_back.edge()
     }
 }

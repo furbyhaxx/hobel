@@ -26,7 +26,9 @@ impl<S> Cx<S> {
     /// assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("narrow")));
     /// ```
     #[inline(always)]
-    pub fn window_size(&self) -> (f32, f32) { self.core.window_size() }
+    pub fn window_size(&self) -> (f32, f32) {
+        self.core.window_size()
+    }
     /// Points from the window's leading edge to the trailing edge of the macOS traffic lights
     /// drawn over the content, for a top bar's leading inset: 0 when nothing is drawn there (full
     /// screen, a titled window whose content starts below its titlebar, other platforms). On
@@ -36,7 +38,9 @@ impl<S> Cx<S> {
     /// it changes. Headless runs report [`Chrome::titlebar_inset`](crate::Chrome::titlebar_inset).
     /// A `memo` closure that reads it needs it in its version.
     #[inline(always)]
-    pub fn titlebar_inset(&self) -> f32 { self.core.titlebar_inset() }
+    pub fn titlebar_inset(&self) -> f32 {
+        self.core.titlebar_inset()
+    }
     /// What the window's own controls take of a titlebar the app draws (`App::titlebar`):
     /// the macOS traffic lights at the leading edge, the Windows caption buttons at the
     /// trailing edge, the band's height, and the revealed macOS full-screen menu bar and
@@ -46,7 +50,9 @@ impl<S> Cx<S> {
     /// [`Runtime::set_full_screen_top_inset`](crate::Runtime::set_full_screen_top_inset) or
     /// [`Runtime::set_chrome_insets`](crate::Runtime::set_chrome_insets)).
     #[inline(always)]
-    pub fn chrome_insets(&self) -> crate::ChromeInsets { self.core.chrome_insets() }
+    pub fn chrome_insets(&self) -> crate::ChromeInsets {
+        self.core.chrome_insets()
+    }
     /// Height in view points (divided by [`Self::zoom`]) that the revealed macOS full-screen
     /// menu bar and titlebar currently cover at the top of the window's content.
     ///
@@ -58,7 +64,9 @@ impl<S> Cx<S> {
     ///
     /// The view and any `memo` closures rebuild automatically when this changes.
     #[inline(always)]
-    pub fn full_screen_top_inset(&self) -> f32 { self.core.full_screen_top_inset() }
+    pub fn full_screen_top_inset(&self) -> f32 {
+        self.core.full_screen_top_inset()
+    }
     /// Confirmed decoration mode reported by the window manager or compositor.
     ///
     /// - **Linux Wayland**: read directly from `xdg-decoration` / `xdg_toplevel` configure state
@@ -93,7 +101,9 @@ impl<S> Cx<S> {
     /// }
     /// ```
     #[inline(always)]
-    pub fn decoration_mode(&self) -> crate::DecorationMode { self.core.decoration_mode() }
+    pub fn decoration_mode(&self) -> crate::DecorationMode {
+        self.core.decoration_mode()
+    }
     /// Confirmed per-edge tiled state reported by the window manager or compositor.
     ///
     /// Returns `None` when unknown and `Some(TiledEdges::NONE)` when known untiled.
@@ -123,7 +133,9 @@ impl<S> Cx<S> {
     /// }
     /// ```
     #[inline(always)]
-    pub fn tiled_edges(&self) -> Option<crate::TiledEdges> { self.core.tiled_edges() }
+    pub fn tiled_edges(&self) -> Option<crate::TiledEdges> {
+        self.core.tiled_edges()
+    }
     /// Window actions the window manager allows for this window, with `None` for any action the
     /// platform or window manager did not report.
     ///
@@ -154,7 +166,9 @@ impl<S> Cx<S> {
     /// }
     /// ```
     #[inline(always)]
-    pub fn window_actions(&self) -> crate::WindowActions { self.core.window_actions() }
+    pub fn window_actions(&self) -> crate::WindowActions {
+        self.core.window_actions()
+    }
     /// Whether the host window is currently maximized (zoomed on macOS), as confirmed by the
     /// window system. The view and any `memo` closures rebuild automatically when this changes;
     /// `Tx::toggle_maximized` never flips it optimistically before the OS confirms the change.
@@ -170,7 +184,9 @@ impl<S> Cx<S> {
     /// }
     /// ```
     #[inline(always)]
-    pub fn is_maximized(&self) -> bool { self.core.is_maximized() }
+    pub fn is_maximized(&self) -> bool {
+        self.core.is_maximized()
+    }
     /// Whether the host window is currently in full screen (a native full-screen Space on
     /// macOS, borderless full screen over its display on Windows and Linux).
     ///
@@ -201,13 +217,17 @@ impl<S> Cx<S> {
     /// }
     /// ```
     #[inline(always)]
-    pub fn is_full_screen(&self) -> bool { self.core.is_full_screen() }
+    pub fn is_full_screen(&self) -> bool {
+        self.core.is_full_screen()
+    }
     /// Whether this window currently requests keeping the display awake
     /// ([`App::keep_awake`](crate::App::keep_awake),
     /// [`Tx::set_keep_awake`](crate::Tx::set_keep_awake),
     /// [`WindowHandle::set_keep_awake`](crate::WindowHandle::set_keep_awake)).
     #[inline(always)]
-    pub fn keep_awake(&self) -> bool { self.core.keep_awake() }
+    pub fn keep_awake(&self) -> bool {
+        self.core.keep_awake()
+    }
     /// The whole-window system backdrop material currently active behind this window or overlay,
     /// as confirmed by the operating system.
     ///
@@ -246,7 +266,9 @@ impl<S> Cx<S> {
     /// }
     /// ```
     #[inline(always)]
-    pub fn window_backdrop(&self) -> crate::WindowBackdrop { self.core.window_backdrop() }
+    pub fn window_backdrop(&self) -> crate::WindowBackdrop {
+        self.core.window_backdrop()
+    }
     /// Whether the active surface and OS/compositor can currently activate `backdrop`, even while
     /// [`WindowBackdrop::None`](crate::WindowBackdrop::None) is selected.
     ///
@@ -298,13 +320,17 @@ impl<S> Cx<S> {
     /// rt.frame(0.0);
     /// ```
     #[inline(always)]
-    pub fn renderer_kind(&self) -> crate::RendererKind { self.core.renderer_kind() }
+    pub fn renderer_kind(&self) -> crate::RendererKind {
+        self.core.renderer_kind()
+    }
     /// The colour of the Windows caption buttons' symbols (Electron's `titleBarOverlay`
     /// `symbolColor`), for a titlebar whose colours follow the app's theme rather than the
     /// system's light or dark setting: by default black in light mode, white in dark. Their
     /// hover and press washes are this colour at 10% and 20%; close turns red either way.
     #[inline(always)]
-    pub fn caption_color(&mut self, color: Color) { self.core.caption_color(color); }
+    pub fn caption_color(&mut self, color: Color) {
+        self.core.caption_color(color);
+    }
     /// The height of the titlebar the app draws (`App::titlebar`), in window points, in place of
     /// `Titlebar::new`'s while the view keeps setting it: a band that scales with the app's UI
     /// zoom, as Electron's `setTitleBarOverlay({ height })` does. The Windows caption buttons
@@ -316,7 +342,9 @@ impl<S> Cx<S> {
     /// The height is in window points; [`Self::chrome_insets`] reports it in the view's, over
     /// [`Self::zoom`]. Over [`Self::set_titlebar`], it sets that titlebar's height.
     #[inline(always)]
-    pub fn titlebar_height(&mut self, points: f32) { self.core.titlebar_height(points); }
+    pub fn titlebar_height(&mut self, points: f32) {
+        self.core.titlebar_height(points);
+    }
     /// The titlebar the app draws (`App::titlebar`), in place of the app's while the view keeps
     /// setting it: its height and, on macOS, where the traffic lights sit
     /// (`Titlebar::traffic_lights`), for a switch between layouts whose titlebars differ. The
@@ -324,17 +352,42 @@ impl<S> Cx<S> {
     /// [`Self::chrome_insets`] and [`Self::titlebar_inset`] report the new controls from the
     /// next frame on. A window without `App::titlebar` keeps its native frame.
     #[inline(always)]
-    pub fn set_titlebar(&mut self, titlebar: crate::Titlebar) { self.core.set_titlebar(titlebar); }
+    pub fn set_titlebar(&mut self, titlebar: crate::Titlebar) {
+        self.core.set_titlebar(titlebar);
+    }
     /// The user's accent colour (System Settings › Appearance on macOS) for this window's
     /// appearance, [`SystemAccent::DEFAULT`](crate::SystemAccent::DEFAULT)'s blue elsewhere and
     /// headless. The view re-runs, memos included, when the user picks another accent.
     #[inline(always)]
-    pub fn accent(&self) -> Color { self.core.accent() }
+    pub fn accent(&self) -> Color {
+        self.core.accent()
+    }
     /// The keyboard focus ring colour for this window's appearance: AppKit's
     /// `keyboardFocusIndicatorColor`, the accent at 50% elsewhere. Elements with no ring of
     /// their own draw their default focus ring in it.
     #[inline(always)]
-    pub fn focus_color(&self) -> Color { self.core.focus_color() }
+    pub fn focus_color(&self) -> Color {
+        self.core.focus_color()
+    }
+    /// Live normalized progress (`0.0..=1.0`) of an active Android predictive-Back swipe gesture
+    /// (`0.0` at rest). Bind via [`El::live_scale`](crate::El::live_scale) /
+    /// [`El::live_offset`](crate::El::live_offset) or read [`Self::predictive_back`] so routes
+    /// follow the finger at 120 Hz with zero view commits per drag frame.
+    #[inline(always)]
+    pub fn back_progress(&self) -> crate::Live<f32> {
+        self.core.predictive_back.progress.clone()
+    }
+    /// Screen edge from which the current or most recent predictive-Back swipe started.
+    #[inline(always)]
+    pub fn back_edge(&self) -> crate::BackEdge {
+        self.core.predictive_back.edge
+    }
+    /// Complete predictive-Back live channel bundle (`progress`, derived `scale`, `offset`,
+    /// `scrim_opacity`, and `edge`) for zero-commit interactive back-swipe animation.
+    #[inline(always)]
+    pub fn predictive_back(&self) -> crate::PredictiveBack {
+        self.core.predictive_back.clone()
+    }
 }
 
 #[cfg(test)]

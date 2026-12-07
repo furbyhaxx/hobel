@@ -215,6 +215,16 @@ pub(crate) enum Effect {
     /// Queue `Key::Escape`, run one synchronous zero-dt frame to route it, and feed
     /// [`Event::BackDone`] with whether Rune consumed the key (`Runtime::take_key_consumed`).
     DispatchBack,
+    /// Update the top page's live predictive-Back progress (`0.0..=1.0`) and swipe edge with zero
+    /// view commits (`live_only`).
+    UpdateBackGesture {
+        progress: f32,
+        edge: crate::BackEdge,
+    },
+    /// End an active predictive-Back gesture on the top page (spring back on cancel, snap on commit).
+    EndBackGesture {
+        committed: bool,
+    },
     /// Synchronize `RuneView`'s `InputConnection`, `EditorInfo`, and soft keyboard visibility.
     SetIme {
         editor: Option<EditorConfig>,
@@ -433,7 +443,10 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
         Event::Paused => {
             state.resumed = false;
             cancel_frame(state, &mut effects);
-            state.back = back::State::Idle;
+            if state.back.tracking() {
+                state.back = back::State::Idle;
+                effects.push(Effect::EndBackGesture { committed: true });
+            }
             for effect in pointer::step(&mut state.pointer, pointer::Event::Cancel, 1.0) {
                 effects.push(Effect::Pointer(effect));
             }
@@ -563,8 +576,24 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
             effects.push(Effect::DispatchBack);
         }
         Event::BackGesture(event) => {
-            for back::Effect::DispatchBack in back::step(&mut state.back, event) {
-                effects.push(Effect::DispatchBack);
+            let mut request_redraw = false;
+            for eff in back::step(&mut state.back, event) {
+                match eff {
+                    back::Effect::UpdateGesture { progress, edge } => {
+                        effects.push(Effect::UpdateBackGesture { progress, edge });
+                        request_redraw = true;
+                    }
+                    back::Effect::EndGesture { committed } => {
+                        effects.push(Effect::EndBackGesture { committed });
+                        request_redraw = true;
+                    }
+                    back::Effect::DispatchBack => {
+                        effects.push(Effect::DispatchBack);
+                    }
+                }
+            }
+            if request_redraw {
+                request_frame(state, &mut effects);
             }
         }
         Event::BackDone { consumed } => {

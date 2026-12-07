@@ -63,7 +63,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
             jni_method(c"nativePause", c"()V", native_pause as *const () as *mut c_void),
             jni_method(c"nativeBack", c"()Z", native_back as *const () as *mut c_void),
             jni_method(c"nativeCanHandleBack", c"()Z", native_can_handle_back as *const () as *mut c_void),
-            jni_method(c"nativeBackGesture", c"(IF)Z", native_back_gesture as *const () as *mut c_void),
+            jni_method(c"nativeBackGesture", c"(IFI)Z", native_back_gesture as *const () as *mut c_void),
             jni_method(c"nativePointer", c"(IFFIII)V", native_pointer as *const () as *mut c_void),
             jni_method(c"nativeWheel", c"(FFFFFFI)V", native_wheel as *const () as *mut c_void),
             jni_method(c"nativeTouch", c"(IIIFFJ)V", native_touch as *const () as *mut c_void),
@@ -379,11 +379,18 @@ unsafe extern "system" fn native_can_handle_back(_: *mut JNIEnv, _: jobject) -> 
     }))
 }
 
-unsafe extern "system" fn native_back_gesture(env: *mut JNIEnv, this: jobject, phase: jint, progress: jfloat) -> jboolean {
+unsafe extern "system" fn native_back_gesture(
+    env: *mut JNIEnv,
+    this: jobject,
+    phase: jint,
+    progress: jfloat,
+    edge: jint,
+) -> jboolean {
     jni_guard(JNI_FALSE, || {
+        let edge = crate::BackEdge::from_android(edge);
         let event = match phase {
-            0 => back::Event::Start,
-            1 => back::Event::Progress(progress),
+            0 => back::Event::Start { progress, edge },
+            1 => back::Event::Progress { progress, edge },
             2 => back::Event::Cancel,
             3 => back::Event::Commit,
             _ => return JNI_FALSE,

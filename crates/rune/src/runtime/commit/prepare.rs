@@ -24,14 +24,26 @@ impl<S: 'static> ViewDriver for PrepareView<'_, S> {
     }
 
     fn view(&self, cx: cx::CxCore, _viewport: (f32, f32)) -> (El, cx::CxCore) {
-        let mut cx = Cx { core: cx, _s: PhantomData };
+        let mut cx = Cx {
+            core: cx,
+            _s: PhantomData,
+        };
         let root = crate::playground::call(self.view, self.state, &mut cx);
         (root, cx.core)
     }
 
-    fn has_panic_fallback(&self) -> bool { false }
+    fn has_panic_fallback(&self) -> bool {
+        false
+    }
 
-    fn panic_fallback(&self, _: &panic_recovery::PanicReport, _: cx::CxCore, _: (f32, f32)) -> Option<(El, cx::CxCore)> { None }
+    fn panic_fallback(
+        &self,
+        _: &panic_recovery::PanicReport,
+        _: cx::CxCore,
+        _: (f32, f32),
+    ) -> Option<(El, cx::CxCore)> {
+        None
+    }
 }
 
 impl<S: 'static> Runtime<S> {
@@ -50,23 +62,42 @@ impl<S: 'static> Runtime<S> {
 
     /// Measures `view` at `size` (points) with this window's text system and scratch everything
     /// else, then drops it. Returns the layouts it added.
-    pub(crate) fn prepare_text(&mut self, view: fn(&S, &mut Cx<S>) -> El, size: (f32, f32)) -> usize {
+    pub(crate) fn prepare_text(
+        &mut self,
+        view: fn(&S, &mut Cx<S>) -> El,
+        size: (f32, f32),
+    ) -> usize {
         let (core, app) = self.split_mut();
-        let prepare = PrepareView { state: &*app.state, view };
+        let prepare = PrepareView {
+            state: &*app.state,
+            view,
+        };
         core.prepare_text_with(&prepare, size)
     }
 }
 
 impl RuntimeCore {
     pub(super) fn prepare_text_with(&mut self, app: &dyn ViewDriver, size: (f32, f32)) -> usize {
-        let _warm = crate::frame::stage::StageGuard::enter(crate::frame::stage::FrameStage::TextWarm);
+        let _warm =
+            crate::frame::stage::StageGuard::enter(crate::frame::stage::FrameStage::TextWarm);
         let before = self.text.layout_keys();
-        let (mut nodes, mut spare_nodes, mut layout) = (Vec::new(), Vec::new(), LayoutEngine::new());
-        let (mut node_index, mut path_ids, mut memo) = (NodeIndex::default(), HashMap::default(), crate::memo::MemoCache::default());
-        let (mut next_id, mut scrolls, mut virtuals) = (0u64, HashMap::default(), HashMap::default());
+        let (mut nodes, mut spare_nodes, mut layout) =
+            (Vec::new(), Vec::new(), LayoutEngine::new());
+        let (mut node_index, mut path_ids, mut memo) = (
+            NodeIndex::default(),
+            HashMap::default(),
+            crate::memo::MemoCache::default(),
+        );
+        let (mut next_id, mut scrolls, mut virtuals) =
+            (0u64, HashMap::default(), HashMap::default());
         let mut virtual_items = virtual_items::VirtualItemsState::default();
         let scroll_requests = scroll::requests::Requests::default();
-        let (mut virtual_culled, mut virtual_inputs, mut stats, mut key_warnings) = (HashSet::default(), HashMap::default(), FrameStats::default(), None);
+        let (mut virtual_culled, mut virtual_inputs, mut stats, mut key_warnings) = (
+            HashSet::default(),
+            HashMap::default(),
+            FrameStats::default(),
+            None,
+        );
         let mut panic = panic_recovery::PanicRecovery::default();
         panic.set_enabled(self.commit.panic.enabled());
         let m = Measurement {
@@ -83,6 +114,7 @@ impl RuntimeCore {
             chrome: self.host.titlebar.insets.zoomed(self.host.zoom.k),
             safe_area: self.safe_area(),
             keyboard_inset: self.keyboard_inset(),
+            predictive_back: self.host.predictive_back.snapshot(),
             maximized: self.host.maximized,
             full_screen: self.host.full_screen,
             keep_awake: self.host.keep_awake,

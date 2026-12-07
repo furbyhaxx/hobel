@@ -34,6 +34,7 @@ mod menu_open;
 mod menu_submenu_keys;
 mod menu_submenu_nav;
 mod modal_wheel_outside;
+mod nav;
 mod number_field;
 mod overlay_metrics;
 mod overlay_mount_and_touch;

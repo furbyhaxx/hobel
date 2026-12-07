@@ -24,7 +24,8 @@ pub(crate) struct HostState {
     pub(in crate::runtime) backdrop_opaque_fallback: bool,
     pub(in crate::runtime) system_reduced_motion: bool,
     /// Platform caret blink timing (on/off seconds), or `None` when OS disables blinking.
-    pub(in crate::runtime) system_caret_blink: Option<crate::platform::caret_blink::CaretBlinkTiming>,
+    pub(in crate::runtime) system_caret_blink:
+        Option<crate::platform::caret_blink::CaretBlinkTiming>,
     pub(in crate::runtime) system_accent: crate::SystemAccent,
     /// What [`Cx::system_contrast`] reports.
     pub(in crate::runtime) system_contrast: Option<crate::SystemContrast>,
@@ -38,7 +39,10 @@ pub(crate) struct HostState {
     /// Preferred languages set via `Runtime::set_languages`, browser `languagechange`, or Windows `WM_SETTINGCHANGE` (`None`: lazy OS query).
     pub(in crate::runtime) system_languages: Option<Rc<[String]>>,
     /// True when `Runtime::set_languages` explicitly overrode OS language detection.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "android", test)), allow(dead_code))]
+    #[cfg_attr(
+        not(any(target_os = "windows", target_os = "android", test)),
+        allow(dead_code)
+    )]
     pub(in crate::runtime) system_languages_override: bool,
     /// Incremented whenever `system_languages` changes, so memos rebuild without querying the OS.
     pub(in crate::runtime) languages_gen: u64,
@@ -138,7 +142,8 @@ pub(crate) struct HostState {
     #[cfg(test)]
     pub(crate) force_popup_menu_fallback: bool,
     /// Pending text-field menu delivered to `App::on_field_menu`, awaiting `Tx::resolve_field_menu`.
-    pub(in crate::runtime) field_menu_fallback: Option<Box<crate::runtime::field_menu::PendingFieldMenu>>,
+    pub(in crate::runtime) field_menu_fallback:
+        Option<Box<crate::runtime::field_menu::PendingFieldMenu>>,
     /// Monotonic token tagging each opened fallback field menu so a deferred pick never matches a newer menu.
     pub(in crate::runtime) field_menu_seq: u64,
     /// `Tx::resolve_field_menu(Some(id))` deferred until after the frame's commit unmounts a closing modal.
@@ -152,7 +157,10 @@ pub(crate) struct HostState {
     /// select the word under the finger.
     pub(crate) text_menus: bool,
     /// True when the embedding host presents file dialogs itself rather than refusing them.
-    #[cfg_attr(not(any(test, target_vendor = "apple", target_os = "android")), allow(dead_code))]
+    #[cfg_attr(
+        not(any(test, target_vendor = "apple", target_os = "android")),
+        allow(dead_code)
+    )]
     pub(crate) file_dialogs: bool,
     /// The file dialog asked for (`Tx::open_file`, `Tx::pick_file`, `Tx::save_file`) and not yet answered.
     pub(in crate::runtime) file_dialog: crate::file_dialog::DialogState,
@@ -195,6 +203,8 @@ pub(crate) struct HostState {
     /// smaller than the layout viewport (e.g. an on-screen keyboard under `resizes-visual`), or
     /// `None` when the full layout viewport is visible.
     pub(in crate::runtime) visual_viewport_y: Option<(f32, f32)>,
+    /// Live predictive-Back gesture channels (`Cx::back_progress`, `Cx::back_edge`, `Cx::predictive_back`).
+    pub(in crate::runtime) predictive_back: predictive_back::PredictiveBackState,
     /// Shared secondary windows queued via [`Tx::open_shared_window`] waiting for the host to
     /// promote state and launch them.
     pub(crate) pending_shared_windows: Vec<crate::el::SharedWindowRequest>,
@@ -206,7 +216,11 @@ impl HostState {
     #[inline]
     pub(in crate::runtime) fn new(viewport: (f32, f32), env: &Env) -> Self {
         Self {
-            zoom: zoom::Zoom { k: 1.0, window: viewport, window_scale: env.scale },
+            zoom: zoom::Zoom {
+                k: 1.0,
+                window: viewport,
+                window_scale: env.scale,
+            },
             titlebar: Default::default(),
             titlebar_inset: 0.0,
             maximized: false,
@@ -298,6 +312,7 @@ impl HostState {
             safe_area: None,
             keyboard_inset: 0.0,
             visual_viewport_y: None,
+            predictive_back: predictive_back::PredictiveBackState::new(),
             pending_shared_windows: Vec::new(),
         }
     }
@@ -310,7 +325,9 @@ impl HostState {
     /// Updates the cached global screen origin; returns true when it changed.
     #[inline]
     pub(super) fn set_window_origin(&mut self, origin: (f32, f32)) -> bool {
-        if self.window_origin == origin { return false; }
+        if self.window_origin == origin {
+            return false;
+        }
         self.window_origin = origin;
         true
     }
@@ -333,7 +350,13 @@ impl HostState {
     }
 
     #[cfg_attr(
-        not(any(test, all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))),
+        not(any(
+            test,
+            all(
+                unix,
+                not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+            )
+        )),
         allow(dead_code)
     )]
     #[inline]
@@ -417,23 +440,43 @@ impl HostState {
         // An overlay resizes through its host in window points at `window_scale`, matching
         // `measure_content` and `OverlayCore::canvas_size` under `Cx::zoom`.
         if self.native_overlay {
-            let w = if self.content_sizing.fits_width() { self.content_height_from(size.0) } else { self.zoom.window.0 };
-            let h = if self.content_sizing.fits_height() { self.content_height_from(size.1) } else { self.zoom.window.1 };
+            let w = if self.content_sizing.fits_width() {
+                self.content_height_from(size.0)
+            } else {
+                self.zoom.window.0
+            };
+            let h = if self.content_sizing.fits_height() {
+                self.content_height_from(size.1)
+            } else {
+                self.zoom.window.1
+            };
             let next = (w, h);
-            if next == self.zoom.window { return; }
+            if next == self.zoom.window {
+                return;
+            }
             self.overlay_fit = Some(next);
             return;
         }
-        if !self.content_sizing.fits_height() { return; }
+        if !self.content_sizing.fits_height() {
+            return;
+        }
         let height = size.1.ceil_to(scale).max(1.0);
         let center = self.fit.take_center_on_first_fit();
-        if !self.fit.ask(height, viewport.1) { return; }
+        if !self.fit.ask(height, viewport.1) {
+            return;
+        }
         let jump = first || tx.commit.snaps() || tx.relayout || reduced_motion;
         // Only a macOS window and headless runs move the frame on a spring.
-        if !jump && self.window_resting && (cfg!(target_os = "macos") || headless) { self.fit.hold = FitHold::Asked; }
+        if !jump && self.window_resting && (cfg!(target_os = "macos") || headless) {
+            self.fit.hold = FitHold::Asked;
+        }
         let request = crate::window::frame::FrameRequest {
-            size: Some((viewport.0, height)), animate: !jump,
-            spring: (!jump).then(|| tx.motion.map_or(crate::tok::motion::DEFAULT, MotionSource::spring)),
+            size: Some((viewport.0, height)),
+            animate: !jump,
+            spring: (!jump).then(|| {
+                tx.motion
+                    .map_or(crate::tok::motion::DEFAULT, MotionSource::spring)
+            }),
             center,
             resize_drag: None,
         };
@@ -442,12 +485,18 @@ impl HostState {
 
     #[inline]
     pub(super) fn content_height_from(&self, view_height: f32) -> f32 {
-        (view_height * self.zoom.k).ceil_to(self.zoom.window_scale).max(1.0)
+        (view_height * self.zoom.k)
+            .ceil_to(self.zoom.window_scale)
+            .max(1.0)
     }
 
     #[inline]
     pub(crate) fn set_fit_height(&mut self, on: bool) {
-        self.content_sizing = if on { crate::ContentSizing::FitHeight } else { crate::ContentSizing::Fixed };
+        self.content_sizing = if on {
+            crate::ContentSizing::FitHeight
+        } else {
+            crate::ContentSizing::Fixed
+        };
     }
 
     #[inline]
@@ -465,7 +514,11 @@ impl HostState {
     /// goes back to the content's height.
     #[inline]
     pub(super) fn fit_resized(&mut self, height: f32, current_height: f32) -> bool {
-        self.content_sizing.fits_height() && !self.native_overlay && self.page.is_none() && self.window_resting && self.fit.resized(height, current_height)
+        self.content_sizing.fits_height()
+            && !self.native_overlay
+            && self.page.is_none()
+            && self.window_resting
+            && self.fit.resized(height, current_height)
     }
 
     /// Whether this frame holds its motion for the window (see [`FitHold`]).
@@ -502,7 +555,9 @@ pub(super) enum TitleEvent {
 impl Title {
     /// The title the window opens with, before any handler sets one.
     pub(crate) fn start(&mut self, title: &str) {
-        *self = std::mem::take(self).step(TitleEvent::Start(title.to_owned())).0;
+        *self = std::mem::take(self)
+            .step(TitleEvent::Start(title.to_owned()))
+            .0;
     }
 
     pub(super) fn set(&mut self, title: String) {
@@ -528,7 +583,9 @@ impl Title {
         match (self, event) {
             (Title::Unset, TitleEvent::Start(title)) => (Title::Shown(title), false),
             (title, TitleEvent::Start(_)) => (title, false),
-            (title, TitleEvent::Set(next)) if title.current() == Some(next.as_str()) => (title, false),
+            (title, TitleEvent::Set(next)) if title.current() == Some(next.as_str()) => {
+                (title, false)
+            }
             (_, TitleEvent::Set(title)) => (Title::Pending(title), false),
             (Title::Pending(title), TitleEvent::Shown) => (Title::Shown(title), true),
             (title, TitleEvent::Shown) => (title, false),
@@ -589,7 +646,9 @@ impl<T: PartialEq> Latched<T> {
     pub(crate) fn take_change(&mut self) -> Option<&T> {
         let (next, changed) = std::mem::take(self).step(LatchedEvent::TakeChange);
         *self = next;
-        if !changed { return None; }
+        if !changed {
+            return None;
+        }
         match &*self {
             Latched::Applied(v) => Some(v),
             _ => None,
@@ -600,14 +659,37 @@ impl<T: PartialEq> Latched<T> {
         match (self, event) {
             (Latched::Unset, LatchedEvent::Seed(v)) => (Latched::Applied(v), false),
             (state, LatchedEvent::Seed(_)) => (state, false),
-            (Latched::Unset, LatchedEvent::Set(v)) => (Latched::Pending { applied: None, next: v }, false),
+            (Latched::Unset, LatchedEvent::Set(v)) => (
+                Latched::Pending {
+                    applied: None,
+                    next: v,
+                },
+                false,
+            ),
             (Latched::Applied(a), LatchedEvent::Set(v)) if a == v => (Latched::Applied(a), false),
-            (Latched::Applied(a), LatchedEvent::Set(v)) => (Latched::Pending { applied: Some(a), next: v }, false),
-            (Latched::Pending { applied: Some(a), .. }, LatchedEvent::Set(v)) if a == v => (Latched::Applied(a), false),
-            (Latched::Pending { applied, .. }, LatchedEvent::Set(v)) => (Latched::Pending { applied, next: v }, false),
-            (Latched::Pending { next, .. }, LatchedEvent::TakeChange) => (Latched::Applied(next), true),
+            (Latched::Applied(a), LatchedEvent::Set(v)) => (
+                Latched::Pending {
+                    applied: Some(a),
+                    next: v,
+                },
+                false,
+            ),
+            (
+                Latched::Pending {
+                    applied: Some(a), ..
+                },
+                LatchedEvent::Set(v),
+            ) if a == v => (Latched::Applied(a), false),
+            (Latched::Pending { applied, .. }, LatchedEvent::Set(v)) => {
+                (Latched::Pending { applied, next: v }, false)
+            }
+            (Latched::Pending { next, .. }, LatchedEvent::TakeChange) => {
+                (Latched::Applied(next), true)
+            }
             (state, LatchedEvent::TakeChange) => (state, false),
-            (Latched::Pending { next, .. }, LatchedEvent::MarkApplied) => (Latched::Applied(next), false),
+            (Latched::Pending { next, .. }, LatchedEvent::MarkApplied) => {
+                (Latched::Applied(next), false)
+            }
             (state, LatchedEvent::MarkApplied) => (state, false),
         }
     }
@@ -642,7 +724,9 @@ impl FitWindow {
     /// Whether the window should be asked for `height`: it isn't already asked for it, nor
     /// (asked for nothing since it was last resized) already `current` tall.
     fn ask(&mut self, height: f32, current: f32) -> bool {
-        if self.asked.unwrap_or(current) == height { return false; }
+        if self.asked.unwrap_or(current) == height {
+            return false;
+        }
         self.asked = Some(height);
         true
     }
@@ -651,14 +735,20 @@ impl FitWindow {
     /// commit asks for the content's height again. True when that differs from what it asked
     /// (or, never asked, from `current`).
     fn resized(&mut self, height: f32, current: f32) -> bool {
-        if (self.asked.unwrap_or(current) - height).abs() <= 0.5 { return false; }
+        if (self.asked.unwrap_or(current) - height).abs() <= 0.5 {
+            return false;
+        }
         self.asked = None;
         true
     }
 
     /// The frame steps its motion: whether a commit asked it to hold.
     fn frame_holds(&mut self) -> bool {
-        self.hold = if self.hold == FitHold::Asked { FitHold::Held } else { FitHold::None };
+        self.hold = if self.hold == FitHold::Asked {
+            FitHold::Held
+        } else {
+            FitHold::None
+        };
         self.hold == FitHold::Held
     }
 
@@ -686,7 +776,15 @@ impl RuntimeCore {
     /// commit, a viewport change and `Tx::instant` jump.
     #[inline]
     pub(super) fn fit_window(&mut self, size: (f32, f32), tx: &Tx, first: bool) {
-        self.host.fit_window(size, self.viewport, self.env.scale, self.reduced_motion, self.wall_start.is_none(), tx, first);
+        self.host.fit_window(
+            size,
+            self.viewport,
+            self.env.scale,
+            self.reduced_motion,
+            self.wall_start.is_none(),
+            tx,
+            first,
+        );
     }
 
     /// Grid-aligned vertical offset (in view points) placing a `fit_content_height` root against
@@ -694,8 +792,15 @@ impl RuntimeCore {
     /// height differs from the root's fitted target height. Zero at rest, under top anchors, in
     /// web page mode, or for native overlays.
     #[inline]
-    pub(in crate::runtime) fn fit_anchor_offset_for(&self, root_h: f32, anchor: crate::ResizeAnchor) -> f32 {
-        if !self.host.content_sizing.fits_height() || self.host.native_overlay || self.host.page.is_some() {
+    pub(in crate::runtime) fn fit_anchor_offset_for(
+        &self,
+        root_h: f32,
+        anchor: crate::ResizeAnchor,
+    ) -> f32 {
+        if !self.host.content_sizing.fits_height()
+            || self.host.native_overlay
+            || self.host.page.is_some()
+        {
             return 0.0;
         }
         let frac = anchor.vertical_fraction();
@@ -709,13 +814,19 @@ impl RuntimeCore {
             return 0.0;
         }
         let snapped = (raw * scale).round() / scale;
-        if snapped == 0.0 { 0.0 } else { snapped }
+        if snapped == 0.0 {
+            0.0
+        } else {
+            snapped
+        }
     }
 
     /// Current fitted-window vertical anchor offset for the committed root.
     #[inline]
     pub(in crate::runtime) fn fit_anchor_offset(&self) -> f32 {
-        let Some(root) = self.tree.nodes.first() else { return 0.0 };
+        let Some(root) = self.tree.nodes.first() else {
+            return 0.0;
+        };
         self.fit_anchor_offset_for(root.local.h, self.host.resize_anchor)
     }
 
@@ -724,7 +835,10 @@ impl RuntimeCore {
     /// height.
     pub(crate) fn content_height(&mut self, app: &dyn ViewDriver) -> f32 {
         let measured = self.measure_pass(app, &Tx::default(), false);
-        let height = measured.nodes.first().map_or(self.viewport.1, |root| root.local.h);
+        let height = measured
+            .nodes
+            .first()
+            .map_or(self.viewport.1, |root| root.local.h);
         self.discard_measured(measured);
         self.host.content_height_from(height)
     }
@@ -735,7 +849,10 @@ impl RuntimeCore {
     pub(crate) fn measure_content(&mut self, app: &dyn ViewDriver) -> (f32, f32) {
         let measured = self.measure_pass(app, &Tx::default(), false);
         let zoom = measured.zoom;
-        let size = measured.nodes.first().map_or(self.viewport, |root| (root.local.w, root.local.h));
+        let size = measured
+            .nodes
+            .first()
+            .map_or(self.viewport, |root| (root.local.w, root.local.h));
         self.discard_measured(measured);
         (size.0 * zoom, size.1 * zoom)
     }
@@ -745,7 +862,10 @@ impl RuntimeCore {
     #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn committed_content_size(&self) -> Option<(f32, f32)> {
         let root = self.tree.nodes.first()?;
-        Some((root.local.w * self.host.zoom.k, root.local.h * self.host.zoom.k))
+        Some((
+            root.local.w * self.host.zoom.k,
+            root.local.h * self.host.zoom.k,
+        ))
     }
 
     /// Someone resized a window that fits its content (not a page's band) to `height`: it

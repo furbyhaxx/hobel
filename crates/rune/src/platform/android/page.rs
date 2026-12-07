@@ -256,6 +256,10 @@ pub(super) trait AndroidPage {
     fn take_pending_shared_windows(&mut self) -> Vec<crate::AnyWindowSpec>;
     fn take_shell_action(&mut self) -> PageShellAction;
     fn dispatch_escape(&mut self, env: StackEnv, wake: &Waker) -> bool;
+    #[cfg(any(target_os = "android", test))]
+    fn set_back_gesture(&mut self, progress: f32, edge: crate::BackEdge);
+    #[cfg(any(target_os = "android", test))]
+    fn end_back_gesture(&mut self, committed: bool);
     fn can_handle_back(&self) -> bool;
     fn pointer(&mut self, effect: super::pointer::Effect);
     fn run_on_close_request(&mut self, env: StackEnv, wake: &Waker) -> Option<CloseResponse>;
@@ -595,6 +599,20 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
 
     fn dispatch_escape(&mut self, env: StackEnv, wake: &Waker) -> bool {
         self.deliver_escape(env, wake)
+    }
+
+    #[cfg(any(target_os = "android", test))]
+    fn set_back_gesture(&mut self, progress: f32, edge: crate::BackEdge) {
+        if let Some(rt) = &mut self.rt {
+            rt.core_mut().set_back_gesture(progress, edge);
+        }
+    }
+
+    #[cfg(any(target_os = "android", test))]
+    fn end_back_gesture(&mut self, committed: bool) {
+        if let Some(rt) = &mut self.rt {
+            rt.core_mut().end_back_gesture(committed);
+        }
     }
 
     fn can_handle_back(&self) -> bool {
