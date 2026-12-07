@@ -6,6 +6,7 @@ members = [
     "crates/rune-core",
     "crates/rune-edit",
     "crates/rune-gpu",
+    "crates/rune-icons",
     "crates/rune-image",
     "crates/rune-media",
     "crates/rune-spell",
@@ -80,6 +81,7 @@ default-members = [
     "crates/rune-core",
     "crates/rune-edit",
     "crates/rune-gpu",
+    "crates/rune-icons",
     "crates/rune-image",
     "crates/rune-media",
     "crates/rune-spell",
@@ -221,6 +223,7 @@ rune-edit = { path = "crates/rune-edit" }
 rune-fx = { path = "crates/rune-fx" }
 rune-gpu = { path = "crates/rune-gpu", default-features = false }
 rune-highlights = { path = "crates/rune-highlights" }
+rune-icons = { path = "crates/rune-icons" }
 rune-image = { path = "crates/rune-image", default-features = false }
 rune-kit = { path = "crates/rune-kit", default-features = false }
 rune-knobs = { path = "crates/rune-knobs" }

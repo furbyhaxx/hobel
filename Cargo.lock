@@ -4341,6 +4341,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-icons"
+version = "0.1.0"
+dependencies = [
+ "rune-text",
+]
+
+[[package]]
 name = "rune-image"
 version = "0.0.1"
 dependencies = [
