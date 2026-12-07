@@ -10,6 +10,21 @@ fn touch_metrics(k: &Kit) -> bool {
     k.icon_button_metrics(ControlSize::Regular).size >= 44.0 || k.button_metrics(ControlSize::Regular).height >= 44.0
 }
 
+/// Scales a colour's existing alpha without boosting already-translucent palette tokens.
+pub(crate) fn scale_alpha(c: rune::Color, factor: f32) -> rune::Color {
+    c.alpha((c.a * factor).clamp(0.0, 1.0))
+}
+
+/// Subtle glass rim hairline suitable for floating frosted pills and overlays.
+pub(crate) fn glass_rim(k: &Kit) -> rune::Color {
+    if k.dark { k.c.white.alpha(0.11) } else { k.c.black.alpha(0.08) }
+}
+
+/// High-contrast foreground ink (`white` or `black`) for an accent fill colour.
+pub(crate) fn ink_on_accent(k: &Kit, fill: rune::Color) -> rune::Color {
+    if fill.to_oklab()[0] > 0.72 { k.c.black } else { k.c.white }
+}
+
 #[derive(Default)]
 struct Velocity {
     last: Option<(f32, f64)>,

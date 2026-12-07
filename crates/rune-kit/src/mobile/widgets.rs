@@ -1,4 +1,4 @@
-use rune::{Align, Cursor, El, Icon, Pixels, SurfaceFit, Tx, col, el, icon, oklch, row, text};
+use rune::{col, el, icon, oklch, row, text, Align, Color, Cursor, El, Icon, Pixels, SurfaceFit, TextStyle, Tx};
 
 use super::touch_metrics;
 use crate::{Acts, Button, ButtonVariant, Kit};
@@ -9,13 +9,14 @@ pub struct ListTile {
     subtitle: Option<String>,
     leading: Option<El>,
     trailing: Option<El>,
+    divider: bool,
     acts: Acts,
 }
 
 impl ListTile {
     /// Creates a non-interactive tile with a title.
     pub fn new(title: impl Into<String>) -> Self {
-        Self { title: title.into(), subtitle: None, leading: None, trailing: None, acts: Acts::new() }
+        Self { title: title.into(), subtitle: None, leading: None, trailing: None, divider: false, acts: Acts::new() }
     }
 
     /// Shows a line of secondary text below the title.
@@ -33,6 +34,12 @@ impl ListTile {
     /// Places an accessory after the title. An interactive accessory has its own focus and press.
     pub fn trailing(mut self, content: El) -> Self {
         self.trailing = Some(content);
+        self
+    }
+
+    /// Shows a subtle inset hairline separator below the tile.
+    pub fn divider(mut self, show: bool) -> Self {
+        self.divider = show;
         self
     }
 
@@ -54,16 +61,19 @@ impl ListTile {
             (true, true) => 56.0,
             (true, false) => 48.0,
             (false, true) => 48.0,
-            (false, false) => 36.0,
+            (false, false) => 40.0,
         };
+        let title_font = TextStyle { size: 15.0, weight: 500.0, line_height: 20.0, ..k.ty.body_medium };
+        let subtitle_font = TextStyle { size: 13.0, weight: 400.0, line_height: 18.0, ..k.ty.ui };
         let mut copy = col()
             .grow(1.0)
             .gap(2.0)
-            .child(text(self.title.clone()).w_full().font(k.ty.body_medium).color(k.c.text_base).truncate());
+            .child(text(self.title.clone()).w_full().font(title_font).color(k.c.text_base).truncate());
         if let Some(subtitle) = &self.subtitle {
-            copy = copy.child(text(subtitle.clone()).w_full().font(k.ty.small).color(k.c.text_muted).truncate());
+            copy = copy.child(text(subtitle.clone()).w_full().font(subtitle_font).color(k.c.text_muted).truncate());
         }
-        let mut primary = row().min_h(height).px(12.0).py(4.0).center_y().gap(12.0).children(self.leading).child(copy);
+        let mut primary =
+            row().min_h(height).px(16.0).py(6.0).radius(12.0).center_y().gap(12.0).children(self.leading).child(copy);
         if !self.acts.is_empty() {
             primary = self.acts.apply(
                 k.focus_ring(k.interactive(primary), 2.0, -2.0)
@@ -75,10 +85,18 @@ impl ListTile {
                 true,
             );
         }
-        if let Some(trailing) = self.trailing {
-            row().w_full().center_y().pr(12.0).child(primary.grow(1.0).key("tile-primary")).child(trailing)
+        let content = if let Some(trailing) = self.trailing {
+            row().w_full().center_y().pr(16.0).gap(8.0).child(primary.grow(1.0).key("tile-primary")).child(trailing)
         } else {
             primary.w_full()
+        };
+        if self.divider {
+            col()
+                .w_full()
+                .child(content)
+                .child(row().w_full().px(16.0).child(el().w_full().h(0.5).fill(k.c.border_muted).a11y_hidden()))
+        } else {
+            content
         }
     }
 }
@@ -255,15 +273,9 @@ impl Chip {
 
     /// Builds the pill with touch targets when the kit has touch metrics.
     pub fn build(self, k: &Kit) -> El {
-        let height = if touch_metrics(k) { 44.0 } else { 28.0 };
-        let radius = k.radius.xl;
-        let fill = if self.selected {
-            k.c.layer_03
-        } else if self.variant == ChipVariant::Input {
-            k.c.layer_01
-        } else {
-            k.c.bg_base
-        };
+        let height = if touch_metrics(k) { 44.0 } else { 30.0 };
+        let radius = 999.0;
+        let fill = if self.selected { k.c.bg_accent.alpha(if k.dark { 0.20 } else { 0.16 }) } else { k.c.layer_02 };
         let ink = if self.selected { k.c.text_accent } else { k.c.text_base };
         let glyph =
             self.icon.or_else(|| (self.selected && self.variant == ChipVariant::Filter).then_some(k.glyph.check));
@@ -272,7 +284,7 @@ impl Chip {
             .min_w(height)
             .center()
             .gap(6.0)
-            .px(10.0)
+            .px(14.0)
             .radius(radius)
             .children(glyph.map(|i| icon(i, 16.0).color(ink).a11y_hidden()))
             .child(text(self.label.clone()).font(k.ty.ui_medium).color(ink));
@@ -288,7 +300,7 @@ impl Chip {
             primary = self.press.apply(primary, true);
         }
         let Some((label, dismiss)) = self.dismiss else {
-            return primary.fill(fill).border(1.0, k.c.border_base);
+            return primary.fill(fill);
         };
         let button = row()
             .key("chip-dismiss")
@@ -302,7 +314,6 @@ impl Chip {
         row()
             .radius(radius)
             .fill(fill)
-            .border(1.0, k.c.border_base)
             .center_y()
             .child(primary.key("chip-primary"))
             .child(dismiss.apply(k.focus_ring(k.interactive(button), 2.0, -2.0), true))
@@ -351,13 +362,107 @@ impl FloatingActionButton {
             .gap(8.0)
             .role("button")
             .label(self.label.clone())
-            .radius(h / 2.0)
+            .radius(999.0)
             .fill(k.c.bg_accent)
-            .child(icon(self.icon, 24.0).color(k.c.submit_icon).a11y_hidden());
+            .child(icon(self.icon, 22.0).color(k.c.submit_icon).a11y_hidden());
         if self.extended {
-            button = button.px(18.0).child(text(self.label).font(k.ty.ui_medium).color(k.c.submit_fg).a11y_hidden());
+            button = button.px(20.0).child(text(self.label).font(k.ty.ui_medium).color(k.c.submit_fg).a11y_hidden());
         }
         let button = k.elevate(button, &k.elevation.floating);
+        if self.acts.is_empty() {
+            button.disabled(true)
+        } else {
+            let button = k.interactive_with(button, k.c.submit_hover, k.c.contrast_pressed);
+            self.acts.apply(k.focus_ring(button.cursor(Cursor::Pointer), 2.0, 2.0), true)
+        }
+    }
+}
+
+/// A full-pill primary action button that displays fractional completion across its surface.
+///
+/// Useful for media playback resume/pause buttons (for example `"Resume · 32 min left"`) or
+/// download/upload actions where the button itself communicates progress.
+pub struct ProgressButton {
+    label: String,
+    icon: Option<&'static Icon>,
+    progress: f32,
+    tint: Option<Color>,
+    acts: Acts,
+}
+
+impl ProgressButton {
+    /// Creates a progress pill button with a visible label and accessible name.
+    pub fn new(label: impl Into<String>) -> Self {
+        Self { label: label.into(), icon: None, progress: 0.0, tint: None, acts: Acts::new() }
+    }
+
+    /// Places a leading icon next to the centered label.
+    pub fn icon(mut self, glyph: &'static Icon) -> Self {
+        self.icon = Some(glyph);
+        self
+    }
+
+    /// Sets the completion fraction in `0.0..=1.0`. Values outside the range are clamped;
+    /// non-finite values resolve to `0.0`.
+    pub fn progress(mut self, fraction: f32) -> Self {
+        self.progress = if fraction.is_finite() { fraction.clamp(0.0, 1.0) } else { 0.0 };
+        self
+    }
+
+    /// Overrides the accent tint (defaults to [`crate::Palette::bg_accent`]).
+    pub fn tint(mut self, color: Color) -> Self {
+        self.tint = Some(color);
+        self
+    }
+
+    /// Runs when the button is activated by touch, pointer, or keyboard.
+    pub fn on_press<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        self.acts.press(f);
+        self
+    }
+
+    /// Like [`Self::on_press`], with access to the transaction.
+    pub fn on_press_tx<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
+        self.acts.press_tx(f);
+        self
+    }
+
+    /// Builds a full-pill progress button (`min_h` 52 pt on touch, 48 pt on desktop).
+    pub fn build(self, k: &Kit) -> El {
+        let h = if touch_metrics(k) { 52.0 } else { 48.0 };
+        let accent = self.tint.unwrap_or(k.c.bg_accent);
+        let track_fill = super::scale_alpha(accent, if k.dark { 0.80 } else { 0.84 });
+        let fill_shade = k.c.black.alpha(if k.dark { 0.24 } else { 0.22 });
+        let ink = super::ink_on_accent(k, accent);
+        let font = TextStyle { size: 15.0, weight: 600.0, line_height: 20.0, ..k.ty.body_medium };
+        let progress_bar = (self.progress > 0.0).then(|| {
+            el().key("progress-button-fill")
+                .pin(Some(0.0), Some(0.0), None, Some(0.0))
+                .w_frac(self.progress)
+                .fill(fill_shade)
+                .a11y_hidden()
+        });
+        let content = row()
+            .w_full()
+            .min_h(h)
+            .px(20.0)
+            .center()
+            .gap(8.0)
+            .children(self.icon.map(|glyph| icon(glyph, 18.0).color(ink).a11y_hidden()))
+            .child(text(self.label.clone()).font(font).color(ink).truncate().a11y_hidden());
+        let button = row()
+            .w_full()
+            .min_h(h)
+            .min_w(h)
+            .radius(999.0)
+            .continuous_corners()
+            .clip_rounded(999.0)
+            .fill(track_fill)
+            .role("button")
+            .label(self.label)
+            .children(progress_bar)
+            .child(content);
+        let button = k.elevate(button, &k.elevation.raised);
         if self.acts.is_empty() {
             button.disabled(true)
         } else {
@@ -401,20 +506,29 @@ impl EmptyState {
 
     /// Builds a placeholder centered in the space given to it.
     pub fn build(self, k: &Kit) -> El {
+        let title_font = TextStyle { size: 17.0, weight: 600.0, line_height: 22.0, ..k.ty.body_medium };
         col().w_full().min_h(0.0).center().padding(24.0).child(
             col()
                 .w_full()
-                .max_w(360.0)
+                .max_w(280.0)
                 .center()
-                .gap(10.0)
-                .children(self.icon.map(|glyph| icon(glyph, 36.0).color(k.c.icon_muted).a11y_hidden()))
+                .gap(12.0)
+                .children(self.icon.map(|glyph| {
+                    row()
+                        .size(56.0, 56.0)
+                        .center()
+                        .radius(999.0)
+                        .fill(k.c.layer_02)
+                        .a11y_hidden()
+                        .child(icon(glyph, 24.0).color(k.c.icon_muted).a11y_hidden())
+                }))
                 .child(
                     text(self.title)
                         .w_full()
                         .wrap()
                         .align(Align::Center)
                         .role("heading")
-                        .font(k.ty.body_medium)
+                        .font(title_font)
                         .color(k.c.text_base),
                 )
                 .children(

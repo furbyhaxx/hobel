@@ -3,8 +3,8 @@ use std::rc::Rc;
 
 use rune::machine::Effects;
 use rune::{
-    Cursor, Cx, Drag, Edge, El, Live, Phase, ScrollPos, ScrollSource, ScrollSpec, Spring, SpringPair, Transition, Tx,
-    col, el, row, text,
+    Color, Cursor, Cx, Drag, Edge, El, Live, Phase, ScrollPos, ScrollSource, ScrollSpec, Spring, SpringPair,
+    Transition, Tx, col, el, row, text,
 };
 
 use super::Velocity;
@@ -329,6 +329,13 @@ type CloseHandler<S> = dyn Fn(&mut S, &mut Tx);
 ///     text("Library")
 /// }
 /// ```
+#[derive(Clone, Copy)]
+enum SheetSurface {
+    Theme,
+    Solid(Color),
+    Gradient(Color, Color),
+}
+
 pub struct BottomSheet<'a, S> {
     key: String,
     state: &'a BottomSheetState,
@@ -337,6 +344,8 @@ pub struct BottomSheet<'a, S> {
     footer: Option<El>,
     detents: Vec<f32>,
     handle: bool,
+    chromeless: bool,
+    surface: SheetSurface,
     modal: bool,
     width: Option<f32>,
     access: Option<Rc<Access<S>>>,
@@ -355,6 +364,8 @@ impl<'a, S: 'static> BottomSheet<'a, S> {
             footer: None,
             detents: vec![0.5, 1.0],
             handle: true,
+            chromeless: false,
+            surface: SheetSurface::Theme,
             modal: true,
             width: None,
             access: None,
@@ -366,6 +377,25 @@ impl<'a, S: 'static> BottomSheet<'a, S> {
     /// Sets the visible title and accessible name of the sheet.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
+        self
+    }
+
+    /// Hides the text title and close button row, leaving only the centered grabber pill over
+    /// full-bleed sheet content. [`Self::title`] still supplies the dialog's accessible label.
+    pub fn chromeless(mut self) -> Self {
+        self.chromeless = true;
+        self
+    }
+
+    /// Overrides the sheet panel's surface fill with a custom solid color.
+    pub fn surface_fill(mut self, color: Color) -> Self {
+        self.surface = SheetSurface::Solid(color);
+        self
+    }
+
+    /// Overrides the sheet panel's surface fill with a vertical top-to-bottom gradient.
+    pub fn surface_gradient(mut self, top: Color, bottom: Color) -> Self {
+        self.surface = SheetSurface::Gradient(top, bottom);
         self
     }
 
@@ -476,15 +506,22 @@ impl<'a, S: 'static> BottomSheet<'a, S> {
         let panel_rect = Live::new([0.0; 4]);
         let mut header = col().key("sheet-header").w_full();
         if self.handle {
+            let pill_color = if self.chromeless {
+                k.c.white.alpha(if k.dark { 0.34 } else { 0.45 })
+            } else if k.dark {
+                k.c.white.alpha(0.24)
+            } else {
+                k.c.black.alpha(0.20)
+            };
             let hold = row()
                 .key("sheet-handle")
                 .w_full()
-                .h(44.0)
+                .h(24.0)
                 .center()
-                .child(el().size(36.0, 4.0).radius(k.radius.sm).fill(k.c.border_strong).a11y_hidden());
+                .child(el().size(36.0, 4.0).radius(999.0).fill(pill_color).a11y_hidden());
             header = header.child(if can_drag { hold.cursor(Cursor::Grab) } else { hold });
         }
-        if !self.title.is_empty() || dismissible {
+        if !self.chromeless && (!self.title.is_empty() || dismissible) {
             let mut title = row()
                 .w_full()
                 .center_y()
@@ -554,31 +591,35 @@ impl<'a, S: 'static> BottomSheet<'a, S> {
             .child(header)
             .child(body)
             .children(self.footer.map(|f| f.w_full().token_motion(resize)));
-        let mut panel = k
-            .elevate(
-                col()
-                    .key(self.key.clone())
-                    .w_full()
-                    .h_full()
-                    .min_h(0.0)
-                    .label(self.title.clone())
-                    .role(if self.modal { "dialog" } else { "region" })
-                    .fill(k.c.layer_01)
-                    .corners([k.radius.xl, k.radius.xl, 0.0, 0.0])
-                    .clip_corners([k.radius.xl, k.radius.xl, 0.0, 0.0])
-                    .live_offset(self.state.offset.smooth(spring))
-                    .drawn_rect_into(&panel_rect)
-                    .transition(if reduced {
-                        Transition::none()
-                    } else {
-                        Transition::move_edge(Edge::Bottom)
-                            .fade_last(0.1)
-                            .springs(SpringPair { enter: spring, exit: spring })
-                    })
-                    .child(content),
-                &k.elevation.overlay,
-            )
-            .hit();
+        let mut surface = col()
+            .key(self.key.clone())
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .label(self.title.clone())
+            .role(if self.modal { "dialog" } else { "region" })
+            .corners([28.0, 28.0, 0.0, 0.0])
+            .continuous_corners()
+            .clip_corners([28.0, 28.0, 0.0, 0.0])
+            .live_offset(self.state.offset.smooth(spring))
+            .drawn_rect_into(&panel_rect)
+            .transition(if reduced {
+                Transition::none()
+            } else {
+                Transition::move_edge(Edge::Bottom)
+                    .fade_last(0.1)
+                    .springs(SpringPair { enter: spring, exit: spring })
+            })
+            .child(content);
+        surface = match self.surface {
+            SheetSurface::Theme => surface.fill(k.c.layer_01),
+            SheetSurface::Solid(c) => surface.fill(c),
+            SheetSurface::Gradient(top, bottom) => surface.gradient(top, bottom),
+        };
+        if k.dark {
+            surface = surface.border_sides([1.0, 0.0, 0.0, 0.0], k.c.white.alpha(0.08));
+        }
+        let mut panel = k.elevate(surface, &k.elevation.overlay).hit();
         if let Some(w) = self.width {
             panel = panel.max_w(w);
         }
@@ -648,12 +689,13 @@ impl<'a, S: 'static> BottomSheet<'a, S> {
             panel = panel.on_escape(move |s, tx| send.send(s, SheetEvent::Close, tx));
         }
         let scrim = self.modal.then(|| {
+            let scrim_fill = k.c.black.alpha(if k.dark { 0.55 } else { 0.36 });
             el().absolute(0.0, 0.0)
                 .w_full()
                 .h_full()
                 .a11y_hidden()
                 .key("sheet-scrim")
-                .fill(k.c.scrim)
+                .fill(scrim_fill)
                 .live_opacity(self.state.fraction.smooth(spring))
                 .transition(Transition::opacity().springs(SpringPair { enter: spring, exit: spring }))
         });

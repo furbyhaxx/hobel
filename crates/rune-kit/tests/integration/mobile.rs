@@ -1,11 +1,12 @@
 use rune::accesskit::{Action, ActionData, Role, Toggled};
 use rune::motion_gate::{self, Run};
 use rune::test::TestApp;
-use rune::{Cx, El, Env, Key, KeyEvent, Runtime, ScrollSpec, TouchPhase, col, el, row, text};
+use rune::{col, el, oklch, row, text, Cx, El, Env, Key, KeyEvent, Runtime, ScrollSpec, TouchPhase};
 use rune_kit::{
-    Avatar, BottomSheet, BottomSheetState, Button, Chip, ChipVariant, EmptyState, FloatingActionButton, Kit, ListTile,
-    NavDestination, NavigationBar, Navigator, PullToRefresh, PullToRefreshPhase, PullToRefreshState, Scaffold,
-    SheetDetent, SwipeAction, SwipeActionRow, SwipeActionState, SwipeSide, TabNav, TopAppBar, glyphs,
+    glyphs, Avatar, BottomSheet, BottomSheetState, Button, Chip, ChipVariant, EmptyState, FloatingActionButton, Kit,
+    ListTile, NavDestination, NavigationBar, NavigationBarStyle, Navigator, ProgressButton, PullToRefresh,
+    PullToRefreshPhase, PullToRefreshState, Scaffold, SheetDetent, SwipeAction, SwipeActionRow, SwipeActionState,
+    SwipeSide, TabNav, TopAppBar, TopAppBarStyle,
 };
 
 fn bottom(rect: [f32; 4]) -> f32 {
@@ -57,12 +58,17 @@ fn scaffold_adapts_to_width_safe_area_and_keyboard() {
     let mut app = TestApp::phone(Shell::default(), shell);
     assert_eq!(app.find_role("navigation").len(), 1);
     assert_eq!(app.find_role("tab").len(), 2);
-    assert_eq!(app.key("library").rect[2], 195.0);
-    assert_eq!(app.key("notes").rect[0], 195.0);
+    // Default floating navigation bar sits inset from the screen edges with equal tab widths.
+    let nav_rect = app.key("navigation-bar").rect;
+    assert_eq!(nav_rect[0], 16.0);
+    assert_eq!(nav_rect[2], 358.0);
+    assert_eq!(bottom(nav_rect), 844.0 - 34.0);
+    assert!((app.key("library").rect[2] - app.key("notes").rect[2]).abs() <= 0.5);
+    assert!(app.key("notes").rect[0] > app.key("library").rect[0]);
     assert_eq!(app.key("top-app-bar").role, "banner");
     assert!(app.key("app-bar-back").rect[1] >= 47.0);
-    assert_eq!(bottom(app.key("navigation-bar").rect), 844.0);
-    assert_eq!(bottom(app.key("mini-player").rect), app.key("navigation-bar").rect[1]);
+    // Floating bottom bar hovers cleanly above the floating navigation capsule with an 8 pt gap.
+    assert_eq!(bottom(app.key("mini-player").rect) + 8.0, nav_rect[1]);
     assert!(bottom(app.key("scaffold-fab").rect) < app.key("mini-player").rect[1]);
     app.assert_a11y_guidelines();
     app.tap_key("notes");
@@ -82,10 +88,110 @@ fn scaffold_adapts_to_width_safe_area_and_keyboard() {
     let desktop = TestApp::new((1280.0, 800.0), Shell::default(), shell);
     for app in [tablet, desktop] {
         assert!(app.find_key("navigation-bar").is_none());
-        assert_eq!(app.key("navigation-sidebar").rect[2], 220.0);
-        assert_eq!(app.key("scaffold-body").rect[0], 220.0);
+        assert_eq!(app.key("navigation-sidebar").rect[2], 224.0);
+        assert_eq!(app.key("scaffold-body").rect[0], 224.0);
         assert!(app.key("notes").rect[1] > app.key("library").rect[1]);
     }
+}
+
+#[test]
+fn scaffold_supports_docked_nav_and_top_bar_styles() {
+    fn docked_shell(s: &Shell, cx: &mut Cx<Shell>) -> El {
+        let k = Kit::for_cx(true, cx);
+        Scaffold::new(el().key("hero").w_full().h_full())
+            .top_app_bar(
+                TopAppBar::new("Detail")
+                    .style(TopAppBarStyle::Overlay)
+                    .on_back("Back", |s: &mut Shell| {
+                        s.nav.pop();
+                    })
+                    .trailing(Button::new("More").on_press(|s: &mut Shell| s.created += 1).build(&k).key("more")),
+            )
+            .navigation(
+                NavigationBar::new("Sections", s.nav.active_tab())
+                    .style(NavigationBarStyle::Docked)
+                    .header(text("Workspace").key("sidebar-header").px(16.0).py(12.0))
+                    .destination(NavDestination::new("library", "Library", &glyphs::COPY))
+                    .destination(NavDestination::new("notes", "Notes", &glyphs::EYEDROPPER))
+                    .on_select(|s: &mut Shell, id| {
+                        s.nav.select(id.to_owned());
+                    }),
+            )
+            .bottom_bar(el().key("mini-player").h(48.0))
+            .build(&k, cx)
+    }
+    let mut app = TestApp::phone(Shell::default(), docked_shell);
+    assert_eq!(app.key("navigation-bar").rect[0], 0.0);
+    assert_eq!(app.key("navigation-bar").rect[2], 390.0);
+    assert_eq!(bottom(app.key("navigation-bar").rect), 844.0);
+    assert_eq!(bottom(app.key("mini-player").rect), app.key("navigation-bar").rect[1]);
+    // Overlay top bar floats directly over the full-bleed body.
+    assert_eq!(app.key("scaffold-body").rect[1], 0.0);
+    assert!(app.key("app-bar-back").rect[1] >= 47.0);
+    app.assert_a11y_guidelines();
+    app.tap_key("more");
+    assert_eq!(app.state().created, 1);
+
+    let desktop = TestApp::new((1280.0, 800.0), Shell::default(), docked_shell);
+    assert!(desktop.find_key("sidebar-header").is_some());
+    assert_eq!(desktop.key("navigation-sidebar").rect[2], 224.0);
+}
+
+#[test]
+fn chromeless_sheet_and_progress_button_are_accessible() {
+    #[derive(Default)]
+    struct ModernApp {
+        sheet: BottomSheetState,
+        resumed: usize,
+        closed: usize,
+    }
+    fn view(s: &ModernApp, cx: &mut Cx<ModernApp>) -> El {
+        let k = Kit::for_cx(true, cx);
+        BottomSheet::new("now-playing", &s.sheet)
+            .title("Now playing")
+            .chromeless()
+            .surface_gradient(oklch(0.24, 0.05, 225.0), oklch(0.14, 0.02, 235.0))
+            .bind(|s: &mut ModernApp| &mut s.sheet)
+            .on_close(|s| s.closed += 1)
+            .child(text("Ambient player").key("ambient").h(120.0))
+            .mount(&k, cx);
+        Scaffold::new(
+            col().w_full().padding(16.0).gap(12.0).child(
+                ProgressButton::new("Resume · 32 min left")
+                    .icon(&glyphs::CARET_RIGHT)
+                    .progress(0.35)
+                    .on_press(|s: &mut ModernApp| {
+                        s.resumed += 1;
+                        s.sheet.open(SheetDetent::Half);
+                    })
+                    .build(&k)
+                    .key("resume-btn"),
+            ),
+        )
+        .top_app_bar(TopAppBar::new("Podcasts").large())
+        .build(&k, cx)
+    }
+    let mut app = TestApp::phone(ModernApp::default(), view);
+    let btn = app.key("resume-btn");
+    assert_eq!(btn.role, "button");
+    assert_eq!(btn.label.as_deref(), Some("Resume · 32 min left"));
+    assert!(btn.rect[3] >= 52.0);
+    let fill = app.key("progress-button-fill");
+    assert!((fill.rect[2] - btn.rect[2] * 0.35).abs() <= 1.5);
+    app.assert_a11y_guidelines();
+
+    app.tap_key("resume-btn");
+    app.settle();
+    assert_eq!(app.state().resumed, 1);
+    assert_eq!(app.key("now-playing").role, "dialog");
+    assert_eq!(app.key("now-playing").label.as_deref(), Some("Now playing"));
+    assert!(app.find_key("sheet-close").is_none());
+    assert_eq!(app.key("sheet-handle").rect[3], 24.0);
+    app.assert_a11y_guidelines();
+    app.press_back();
+    app.settle();
+    assert_eq!(app.state().closed, 1);
+    assert!(app.find_key("now-playing").is_none());
 }
 
 #[derive(Default)]

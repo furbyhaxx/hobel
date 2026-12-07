@@ -1,13 +1,38 @@
 use std::rc::Rc;
 
-use rune::{Align, Cursor, Cx, El, GridTrack, Icon, Orientation, ScrollSpec, Transition, Tx, col, icon, row, text};
+use rune::{
+    col, icon, row, text, Align, Cursor, Cx, El, GridTrack, Icon, Orientation, ScrollSpec, TextStyle, Transition, Tx,
+};
 
 use super::widgets::FloatingActionButton;
 use crate::{Acts, ControlSize, Kit};
 
+/// Visual presentation of a [`TopAppBar`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TopAppBarStyle {
+    /// Translucent frosted bar with a subtle bottom hairline and a semibold title.
+    #[default]
+    Standard,
+    /// Transparent bar that floats over full-bleed hero artwork with frosted circular button pills.
+    Overlay,
+    /// Editorial large-title header with trailing circular action buttons on a single row.
+    Large,
+}
+
+/// Visual presentation of a compact [`NavigationBar`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NavigationBarStyle {
+    /// Floating frosted-glass capsule hovering over the bottom of the body.
+    #[default]
+    Floating,
+    /// Full-width frosted edge-to-edge bar with a subtle top hairline.
+    Docked,
+}
+
 /// A title bar with a back button and optional actions on either side.
 pub struct TopAppBar {
     title: String,
+    style: TopAppBarStyle,
     back: Option<(String, Acts)>,
     leading: Vec<El>,
     trailing: Vec<El>,
@@ -16,7 +41,31 @@ pub struct TopAppBar {
 impl TopAppBar {
     /// Creates a bar with a title. Supply translated titles and action labels from the app.
     pub fn new(title: impl Into<String>) -> Self {
-        Self { title: title.into(), back: None, leading: Vec::new(), trailing: Vec::new() }
+        Self {
+            title: title.into(),
+            style: TopAppBarStyle::Standard,
+            back: None,
+            leading: Vec::new(),
+            trailing: Vec::new(),
+        }
+    }
+
+    /// Sets the bar's visual style.
+    pub fn style(mut self, style: TopAppBarStyle) -> Self {
+        self.style = style;
+        self
+    }
+
+    /// Floats transparently over hero artwork with frosted circular pills behind buttons.
+    pub fn overlay(mut self) -> Self {
+        self.style = TopAppBarStyle::Overlay;
+        self
+    }
+
+    /// Renders an editorial large title alongside trailing action buttons in one row.
+    pub fn large(mut self) -> Self {
+        self.style = TopAppBarStyle::Large;
+        self
     }
 
     /// Adds a labelled back button. Its chevron follows layout direction.
@@ -41,39 +90,131 @@ impl TopAppBar {
 
     /// Builds a standalone bar. [`Scaffold`] additionally keeps it clear of the top safe area.
     pub fn build(self, k: &Kit) -> El {
+        self.render(k, false)
+    }
+
+    fn render(self, k: &Kit, reduced_transparency: bool) -> El {
+        let touch = super::touch_metrics(k);
+        let style = self.style;
+        let overlay = style == TopAppBarStyle::Overlay;
+        let large = style == TopAppBarStyle::Large;
+        let pill_fill = if k.c.layer_02.a > 0.9 {
+            super::scale_alpha(k.c.layer_02, if k.dark { 0.72 } else { 0.82 })
+        } else {
+            k.c.layer_02
+        };
+        let glass_fill = super::scale_alpha(
+            k.c.layer_01,
+            if reduced_transparency {
+                1.0
+            } else if k.dark {
+                0.74
+            } else {
+                0.86
+            },
+        );
+        let rim = super::glass_rim(k);
+        let overlay_pill = |child: El| {
+            let mut pill = row()
+                .min_w(if touch { 44.0 } else { 40.0 })
+                .min_h(if touch { 44.0 } else { 40.0 })
+                .center()
+                .radius(999.0)
+                .fill(glass_fill)
+                .border(0.5, rim)
+                .child(child);
+            if !reduced_transparency {
+                pill = pill.backdrop_blur(14.0);
+            }
+            k.elevate(pill, &k.elevation.raised)
+        };
         let back = self.back.map(|(label, act)| {
             let m = k.icon_button_metrics(ControlSize::Regular);
-            let size = if super::touch_metrics(k) { m.size.max(44.0) } else { m.size };
-            let button = row()
+            let size = if touch { m.size.max(44.0) } else { m.size.max(36.0) };
+            let mut button = row()
                 .key("app-bar-back")
                 .size(size, size)
                 .center()
-                .radius(m.radius)
+                .radius(999.0)
+                .fill(if overlay { glass_fill } else { pill_fill })
                 .role("button")
                 .label(label)
                 .cursor(Cursor::Pointer)
                 .child(icon(&crate::glyphs::CHEVRON_LEFT, m.icon).mirror_in_rtl().color(k.c.icon_base).a11y_hidden());
+            if overlay {
+                button = button.border(0.5, rim);
+                if !reduced_transparency {
+                    button = button.backdrop_blur(14.0);
+                }
+                button = k.elevate(button, &k.elevation.raised);
+            }
             act.apply(k.focus_ring(k.interactive(button), 2.0, -2.0), true)
         });
+        let wrap_actions = |items: Vec<El>| -> Vec<El> {
+            if overlay {
+                items.into_iter().map(overlay_pill).collect()
+            } else {
+                items
+            }
+        };
+        let leading = wrap_actions(self.leading);
+        let trailing = wrap_actions(self.trailing);
+        let title_font = if large {
+            TextStyle { size: 28.0, weight: 700.0, line_height: 34.0, tracking: -0.4, ..k.ty.body_medium }
+        } else {
+            TextStyle { size: 17.0, weight: 600.0, line_height: 22.0, ..k.ty.body_medium }
+        };
+        let title_el = if overlay && self.title.trim().is_empty() {
+            row().grow(1.0)
+        } else {
+            text(self.title)
+                .key("app-bar-title")
+                .role("heading")
+                .font(title_font)
+                .color(k.c.text_base)
+                .truncate()
+                .grow(1.0)
+        };
+        let line_h = match style {
+            TopAppBarStyle::Large => {
+                if touch {
+                    60.0
+                } else {
+                    56.0
+                }
+            }
+            TopAppBarStyle::Standard | TopAppBarStyle::Overlay => {
+                if touch {
+                    56.0
+                } else {
+                    48.0
+                }
+            }
+        };
         let line = row()
             .w_full()
-            .min_h(if super::touch_metrics(k) { 56.0 } else { 48.0 })
-            .px(12.0)
-            .gap(8.0)
+            .min_h(line_h)
+            .px(16.0)
+            .gap(10.0)
             .items_center()
             .children(back)
-            .children(self.leading)
-            .child(
-                text(self.title)
-                    .key("app-bar-title")
-                    .role("heading")
-                    .font(k.ty.body_medium)
-                    .color(k.c.text_base)
-                    .truncate()
-                    .grow(1.0),
-            )
-            .children(self.trailing);
-        col().key("top-app-bar").role("banner").w_full().fill(k.c.layer_01).child(line)
+            .children(leading)
+            .child(title_el)
+            .children(trailing);
+        let bar = col().key("top-app-bar").role("banner").w_full().child(line);
+        match style {
+            TopAppBarStyle::Overlay => bar,
+            TopAppBarStyle::Large => bar.fill(k.c.bg_base),
+            TopAppBarStyle::Standard => {
+                let mut bar = bar
+                    .fill(super::scale_alpha(k.c.bg_base, if reduced_transparency { 1.0 } else { 0.88 }))
+                    .border_sides([0.0, 0.0, 0.5, 0.0], k.c.border_muted);
+                if !reduced_transparency {
+                    bar = bar.backdrop_blur(16.0);
+                }
+                bar
+            }
+        }
     }
 }
 
@@ -108,6 +249,8 @@ type Select<S> = Rc<dyn Fn(&mut S, &str, &mut Tx)>;
 pub struct NavigationBar<S> {
     label: String,
     selected: String,
+    style: NavigationBarStyle,
+    header: Option<El>,
     destinations: Vec<NavDestination>,
     select: Option<Select<S>>,
 }
@@ -115,7 +258,32 @@ pub struct NavigationBar<S> {
 impl<S: 'static> NavigationBar<S> {
     /// Creates a navigation landmark with an accessible `label` and the selected destination ID.
     pub fn new(label: impl Into<String>, selected: impl Into<String>) -> Self {
-        Self { label: label.into(), selected: selected.into(), destinations: Vec::new(), select: None }
+        Self {
+            label: label.into(),
+            selected: selected.into(),
+            style: NavigationBarStyle::Floating,
+            header: None,
+            destinations: Vec::new(),
+            select: None,
+        }
+    }
+
+    /// Sets the compact bar's visual style ([`NavigationBarStyle::Floating`] by default).
+    pub fn style(mut self, style: NavigationBarStyle) -> Self {
+        self.style = style;
+        self
+    }
+
+    /// Uses a full-width frosted docked bottom bar on compact screens instead of a floating capsule.
+    pub fn docked(mut self) -> Self {
+        self.style = NavigationBarStyle::Docked;
+        self
+    }
+
+    /// Adds an optional header above the destination list when rendered as an expanded sidebar.
+    pub fn header(mut self, header: El) -> Self {
+        self.header = Some(header);
+        self
     }
 
     /// Appends a destination. IDs must be unique within the bar.
@@ -137,28 +305,35 @@ impl<S: 'static> NavigationBar<S> {
 
     /// Builds a standalone horizontal navigation bar without safe-area padding.
     pub fn build(self, k: &Kit) -> El {
-        self.render(k, false, None)
+        self.render(k, false, None, false, false)
     }
 
-    fn render(self, k: &Kit, sidebar: bool, width: Option<f32>) -> El {
+    fn render(self, k: &Kit, sidebar: bool, width: Option<f32>, reduced_transparency: bool, touch: bool) -> El {
         let orientation = if sidebar { Orientation::Vertical } else { Orientation::Horizontal };
+        let floating = !sidebar && self.style == NavigationBarStyle::Floating;
         let compact_min = 48.0 * self.destinations.len() as f32;
         let tabs = if sidebar {
-            col().gap(4.0).padding(8.0)
+            col().gap(4.0).padding(10.0)
         } else {
             let tracks = vec![GridTrack::new(48.0, 1.0); self.destinations.len()];
-            match width {
+            let row_el = match width {
                 Some(w) => row().w(w.max(compact_min)).grid_columns(&tracks),
                 None => row().w_full().grid_columns(&tracks),
+            };
+            if floating {
+                row_el.padding(4.0).gap(4.0)
+            } else {
+                row_el.px(8.0).py(4.0).gap(4.0)
             }
         };
         let mut tabs = tabs.key("destination-tabs").role("tablist").label(self.label.clone()).orientation(orientation);
         if self.select.is_some() && self.destinations.iter().any(|item| item.id == self.selected) {
             tabs = tabs.focus_group();
         }
+        let sidebar_row_h = if touch { 44.0 } else { 38.0 };
         for item in self.destinations {
             let active = item.id == self.selected;
-            let color = if active { k.c.text_accent } else { k.c.text_base };
+            let color = if active { k.c.text_accent } else { k.c.text_muted };
             let ink = if active { k.c.icon_accent } else { k.c.icon_muted };
             let badge = item.badge.as_ref().map(|value| {
                 text(value.clone())
@@ -166,7 +341,7 @@ impl<S: 'static> NavigationBar<S> {
                     .color(k.c.info.fg)
                     .fill(k.c.info.bg)
                     .px(5.0)
-                    .radius(k.radius.xl)
+                    .radius(999.0)
                     .a11y_hidden()
             });
             let glyph = icon(item.icon, 20.0).color(ink).a11y_hidden();
@@ -178,7 +353,7 @@ impl<S: 'static> NavigationBar<S> {
             let tile = if sidebar {
                 row()
                     .w_full()
-                    .min_h(48.0)
+                    .min_h(sidebar_row_h)
                     .center_y()
                     .gap(10.0)
                     .px(12.0)
@@ -189,13 +364,14 @@ impl<S: 'static> NavigationBar<S> {
                 let symbol = row().center().gap(4.0).child(glyph).children(badge);
                 col()
                     .min_w(48.0)
-                    .min_h(60.0)
+                    .min_h(if floating { 52.0 } else { 56.0 })
                     .center()
                     .gap(3.0)
-                    .px(4.0)
+                    .px(6.0)
                     .child(symbol)
                     .child(label.w_full().align(Align::Center))
             };
+            let tile_radius = if sidebar { 10.0 } else { 999.0 };
             let tile = tile
                 .key(item.id.clone())
                 .role("tab")
@@ -203,8 +379,17 @@ impl<S: 'static> NavigationBar<S> {
                 .description(item.badge.unwrap_or_default())
                 .checked(active)
                 .focus_selected(active)
-                .radius(k.radius.lg);
-            let tile = if active { tile.fill(k.c.layer_03) } else { tile };
+                .radius(tile_radius);
+            let active_pill = if sidebar {
+                k.c.layer_03
+            } else if k.c.layer_03.a > 0.9 {
+                k.c.layer_03.alpha(0.85)
+            } else if k.dark {
+                k.c.layer_03
+            } else {
+                k.c.layer_03.alpha(k.c.layer_03.a.min(0.14))
+            };
+            let tile = if active { tile.fill(active_pill) } else { tile };
             let tile = match &self.select {
                 Some(select) => {
                     let select = select.clone();
@@ -214,15 +399,59 @@ impl<S: 'static> NavigationBar<S> {
             };
             tabs = tabs.child(tile);
         }
-        let bar = col().role("navigation").label(self.label).fill(k.c.layer_01);
+        let bar = col().role("navigation").label(self.label);
         if sidebar {
             bar.key("navigation-sidebar")
-                .w(220.0)
+                .w(224.0)
                 .h_full()
                 .min_h(0.0)
+                .fill(k.c.layer_01)
+                .border_sides([0.0, 1.0, 0.0, 0.0], k.c.border_muted)
+                .children(self.header)
                 .child(col().w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(tabs))
+        } else if floating {
+            let fill_alpha = if reduced_transparency {
+                1.0
+            } else if k.dark {
+                0.84
+            } else {
+                0.88
+            };
+            let mut bar = bar
+                .key("navigation-bar")
+                .w_full()
+                .radius(999.0)
+                .continuous_corners()
+                .clip_rounded(999.0)
+                .fill(super::scale_alpha(k.c.layer_01, fill_alpha))
+                .border(0.5, super::glass_rim(k))
+                .transition(Transition::none());
+            if !reduced_transparency {
+                bar = bar.backdrop_blur(20.0);
+            }
+            let bar = k.elevate(bar, &k.elevation.floating);
+            if width.is_some_and(|w| w < compact_min) {
+                bar.child(col().w_full().scroll_x().child(tabs))
+            } else {
+                bar.child(tabs)
+            }
         } else {
-            let bar = bar.key("navigation-bar").w_full().transition(Transition::none());
+            let fill_alpha = if reduced_transparency {
+                1.0
+            } else if k.dark {
+                0.86
+            } else {
+                0.90
+            };
+            let mut bar = bar
+                .key("navigation-bar")
+                .w_full()
+                .fill(super::scale_alpha(k.c.layer_01, fill_alpha))
+                .border_sides([0.5, 0.0, 0.0, 0.0], k.c.border_muted)
+                .transition(Transition::none());
+            if !reduced_transparency {
+                bar = bar.backdrop_blur(20.0);
+            }
             if width.is_some_and(|w| w < compact_min) {
                 bar.child(col().w_full().scroll_x().child(tabs))
             } else {
@@ -290,15 +519,67 @@ impl<S: 'static> Scaffold<S> {
         let [top, right, bottom, left] = cx.safe_area();
         let keyboard = cx.keyboard_inset();
         let touch = cx.touch_controls();
+        let reduced_transparency = cx.system_reduced_transparency();
         let adapted = ((compact || touch) && !super::touch_metrics(k)).then(|| k.clone().with_touch_metrics());
         let k = adapted.as_ref().unwrap_or(k);
+        let overlay_top = self.top.as_ref().is_some_and(|bar| bar.style == TopAppBarStyle::Overlay);
         let has_header = self.top.is_some();
         let mut navigation = self.navigation.filter(|bar| !bar.destinations.is_empty());
         let has_sidebar = !compact && navigation.is_some();
+        let floating_nav = compact
+            && keyboard == 0.0
+            && navigation.as_ref().is_some_and(|bar| bar.style == NavigationBarStyle::Floating);
+
+        if floating_nav {
+            let nav_bar = navigation.take().map(|bar| {
+                let avail = (width - left - right - 32.0).max(0.0);
+                bar.render(k, false, Some(avail), reduced_transparency, touch)
+            });
+            let nav_margin_bottom = bottom.max(12.0);
+            let mut chrome =
+                col().key("scaffold-bottom-chrome").pin(Some(0.0), None, Some(0.0), Some(nav_margin_bottom)).gap(8.0);
+            if let Some(fab) = self.floating {
+                chrome =
+                    chrome.child(row().w_full().justify_end().px(16.0).mb(4.0).child(fab.build(k).key("scaffold-fab")));
+            }
+            if let Some(bar) = self.bottom {
+                chrome = chrome.child(col().w_full().px(12.0).child(bar.w_full()));
+            }
+            if let Some(tabs) = nav_bar {
+                chrome = chrome.child(col().w_full().px(16.0).child(tabs));
+            }
+            let body = col()
+                .key("scaffold-body")
+                .role("main")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(self.body.w_full().grow(1.0).min_h(0.0));
+            let mut main = col().key("scaffold-main").h_full().grow(1.0).min_w(0.0).pt(if has_header || overlay_top {
+                0.0
+            } else {
+                top
+            });
+            if overlay_top {
+                main = main
+                    .child(body)
+                    .children(self.top.map(|bar| {
+                        bar.render(k, reduced_transparency).pt(top).pin(Some(0.0), Some(0.0), Some(0.0), None)
+                    }))
+                    .child(chrome);
+            } else {
+                main = main
+                    .children(self.top.map(|bar| bar.render(k, reduced_transparency).pt(top)))
+                    .child(body)
+                    .child(chrome);
+            }
+            return row().key("scaffold").w_full().h_full().fill(k.c.bg_base).child(main).pl(left).pr(right);
+        }
+
         let tabs = (compact && keyboard == 0.0)
             .then(|| navigation.take())
             .flatten()
-            .map(|bar| bar.render(k, false, Some(width - left - right)).pb(bottom));
+            .map(|bar| bar.render(k, false, Some(width - left - right), reduced_transparency, touch).pb(bottom));
         let inset = if tabs.is_some() { 0.0 } else { bottom.max(keyboard) };
         let mut body = col()
             .key("scaffold-body")
@@ -310,23 +591,32 @@ impl<S: 'static> Scaffold<S> {
         if let Some(fab) = self.floating {
             body = body.child(fab.build(k).key("scaffold-fab").pin(None, None, Some(16.0), Some(16.0)));
         }
-        let main = col()
+        let mut main = col()
             .key("scaffold-main")
             .h_full()
             .grow(1.0)
             .min_w(0.0)
-            .pt(if has_header { 0.0 } else { top })
-            .pb(inset)
-            .children(self.top.map(|bar| bar.build(k).pt(top)))
-            .child(body)
-            .children(self.bottom.map(|bar| bar.w_full()))
-            .children(tabs);
+            .pt(if has_header || overlay_top { 0.0 } else { top })
+            .pb(inset);
+        if overlay_top {
+            main = main.child(body).children(
+                self.top
+                    .map(|bar| bar.render(k, reduced_transparency).pt(top).pin(Some(0.0), Some(0.0), Some(0.0), None)),
+            );
+        } else {
+            main = main.children(self.top.map(|bar| bar.render(k, reduced_transparency).pt(top))).child(body);
+        }
+        let main = main.children(self.bottom.map(|bar| bar.w_full())).children(tabs);
         row()
             .key("scaffold")
             .w_full()
             .h_full()
             .fill(k.c.bg_base)
-            .children(navigation.filter(|_| has_sidebar).map(|bar| bar.render(k, true, None).pt(top).pb(bottom)))
+            .children(
+                navigation
+                    .filter(|_| has_sidebar)
+                    .map(|bar| bar.render(k, true, None, reduced_transparency, touch).pt(top).pb(bottom)),
+            )
             .child(main)
             .pl(left)
             .pr(right)
