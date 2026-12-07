@@ -38,7 +38,8 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         if vm.is_null() { return JNI_ERR; }
         let vm = vm.cast::<JavaVM>();
         bridge::set_java_vm(vm);
-        let _ = APP_ENTRY.set(entry);
+        // A library reload hands over the same entry point; the first one stays.
+        APP_ENTRY.set(entry).ok();
         logcat::install();
 
         let mut env_ptr: *mut c_void = ptr::null_mut();

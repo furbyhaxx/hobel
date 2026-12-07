@@ -42,19 +42,13 @@ pub(super) fn install() {
         }
         let read_fd = fds[0];
         let write_fd = fds[1];
-        // SAFETY: redirecting stdout (1) and stderr (2) to the pipe write end is atomic via `dup2`.
-        unsafe {
-            libc::dup2(write_fd, libc::STDOUT_FILENO);
-            libc::dup2(write_fd, libc::STDERR_FILENO);
-            libc::close(write_fd);
-        }
-        let _ = std::thread::Builder::new()
+        // SAFETY: `read_fd` is an open file descriptor from `pipe` that nothing else owns.
+        let file = unsafe { std::fs::File::from_raw_fd(read_fd) };
+        // Start the reader before redirecting, so stdout never points at a pipe nobody drains.
+        let spawned = std::thread::Builder::new()
             .name("rune-logcat".into())
             .spawn(move || {
-                // SAFETY: `read_fd` is an owned open file descriptor from `pipe`.
-                let file = unsafe { std::fs::File::from_raw_fd(read_fd) };
-                let reader = BufReader::new(file);
-                for line in reader.lines() {
+                for line in BufReader::new(file).lines() {
                     match line {
                         Ok(line) if !line.is_empty() => {
                             write_log(ndk_sys::android_LogPriority::ANDROID_LOG_INFO, &line);
@@ -64,5 +58,14 @@ pub(super) fn install() {
                     }
                 }
             });
+        // SAFETY: `write_fd` is an open pipe end owned here; `dup2` onto stdout (1) and stderr
+        // (2) is atomic, and the original is closed once, after its duplicates exist.
+        unsafe {
+            if spawned.is_ok() {
+                libc::dup2(write_fd, libc::STDOUT_FILENO);
+                libc::dup2(write_fd, libc::STDERR_FILENO);
+            }
+            libc::close(write_fd);
+        }
     });
 }

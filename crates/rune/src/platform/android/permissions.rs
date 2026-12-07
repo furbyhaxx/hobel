@@ -21,8 +21,10 @@ struct Bridge {
     request: jmethodID,
 }
 
-// SAFETY: JNI global refs and method IDs may be shared by all attached threads.
+// SAFETY: JNI global refs and method IDs may be used from any attached thread.
 unsafe impl Send for Bridge {}
+// SAFETY: `Bridge` is never mutated after `register`, and JNI global refs and method IDs may be
+// read from any attached thread at once.
 unsafe impl Sync for Bridge {}
 
 static BRIDGE: std::sync::OnceLock<Bridge> = std::sync::OnceLock::new();

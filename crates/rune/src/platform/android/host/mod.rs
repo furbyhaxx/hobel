@@ -81,7 +81,7 @@ unsafe impl Sync for ViewBridge {}
 pub(super) struct Host {
     state: State,
     selection: super::selection::State,
-    started_at: std::time::Instant,
+    started_at: crate::time::Instant,
     pub(super) stack: PageStack,
     surface: Option<AndroidSurface>,
     surface_translucent: bool,
@@ -113,7 +113,7 @@ impl Host {
         Self {
             state,
             selection: super::selection::State::default(),
-            started_at: std::time::Instant::now(),
+            started_at: crate::time::now(),
             stack,
             surface: None,
             surface_translucent: false,

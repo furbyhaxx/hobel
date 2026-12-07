@@ -56,7 +56,8 @@ pub fn set_android_paths(
     no_backup_files: Option<PathBuf>,
     downloads: Option<PathBuf>,
 ) {
-    let _ = ANDROID_PATHS.set(AndroidPaths { files, cache, no_backup_files, downloads });
+    // An app's folders don't move within a process, so a later call has nothing new to set.
+    ANDROID_PATHS.set(AndroidPaths { files, cache, no_backup_files, downloads }).ok();
 }
 
 /// An app's folders. Resolve them once at startup with [`AppDirs::new`] (or
