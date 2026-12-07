@@ -5,15 +5,15 @@ document:
   title: "App foundation for Android, Desktop, and Web (OpenAudible & OpenNotes)"
   description: "Adaptive mobile/desktop rune-kit, overlay ergonomics, audio/OS services, and test/preview DX to prove Rune with OpenAudible and OpenNotes."
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-07T14:41:08+01:00"
-  updated_at: "2026-12-07T14:41:08+01:00"
+  updated_at: "2026-12-07T15:56:00+01:00"
   created_by: "orchestrator"
   updated_by: "orchestrator"
   changelog:
-    - revision: 1
-      reason: "initial Phase 1 foundation plan scoped to Android, Desktop, and Web ahead of OpenAudible and OpenNotes"
-      changes: ["created"]
+    - revision: 2
+      reason: "S1-S5, S7, and S8 merged into dev; predictive-back backlog closed; launching final foundation slice S6"
+      changes: ["updated progress and closed predictive-back backlog item"]
 ---
 
 ## Goal
@@ -33,9 +33,9 @@ Documentation and the Rune Book stay deferred until both proving apps shake out 
 
 ## Progress
 
-- **Done:** none yet (plan created).
-- **Now:** Wave 1 — S1 (overlay host + touch density), S2 (icons crate), S3 (pure-Rust audio playback + pitch-preserving speed), S4 (Android Keystore + public permissions + Share sheet).
-- **Next:** Wave 2 — S5 (`Navigator` + `B-0002` predictive back), S6 (adaptive `Scaffold` + `BottomSheet` + mobile widgets), S7 (Android `AudioFocus` + `MediaSession` + `ForegroundService`), S8 (`rune::test` + `rune dev` mobile preview + `rune web`/`rune audit`).
+- **Done:** S1 (`Cx::push_overlay`, `.mount()`, touch density), S2 (`crates/rune-icons`), S3 (pure-Rust audio playback + WSOLA speed), S4 (Android Keystore credentials, public permissions, share sheet, Kotlin-src seam), S5 (`Navigator`/`NavStack`/`TabNav` + live predictive-back animation), S7 (`MediaControls` / Android `RuneMediaService` / Linux MPRIS2 / Web MediaSession), S8 (`rune::test`, `--mobile` preview, `rune web`, `rune audit`).
+- **Now:** S6 (adaptive `Scaffold` + draggable `BottomSheet` + mobile widgets).
+- **Next:** Final Wave 2 verification gate, closeout of `PLAN-0002`, then Phase 2 (OpenAudible external repo).
 
 ---
 
@@ -144,25 +144,13 @@ Documentation and the Rune Book stay deferred until both proving apps shake out 
 
 ## Wave 2 — Navigation, Mobile Shell, Background Media, and DX (depends on Wave 1)
 
-### S5 — `Navigator`, route stacks, and Android predictive-back animation (`crates/rune-kit`, `crates/rune`, resolves `B-0002`)
+### S5 — `Navigator`, route stacks, and Android predictive-back animation (`crates/rune-kit`, `crates/rune`) — **Done**
 
 **Depends on:** S1.
 
-**Current behavior:**
-- Neither `rune` nor `rune-kit` has a route stack or declarative navigator; apps manually match enums or call `open_window`.
-- `crates/rune/src/platform/android/back.rs` tracks `State::Tracking { progress }`, but the top page does not visually follow the finger (`.project/backlog/B-0002-android-predictive-back-page-animation.md`).
-
-**Change:**
-- Add `Navigator` / `NavStack<R>` in `crates/rune-kit`:
-  - Explicit state machine (`rune::machine`) managing route stack, tab-preserving nested stacks, push/pop spring transitions, and interactive back-swipe progress.
-  - Binds automatically to `El::on_escape` / Android Back and optionally syncs with `App::same_tab_router` on Web.
-  - Supports shared-element handoffs via `El::matched`.
-- Close `B-0002`: deliver Android predictive-back `progress` and swipe edge into `Runtime` / `PageStack` as a `Live<f32>` (zero view rebuilds per drag frame) so both stacked Android windows and `Navigator` routes follow the finger and spring back on cancel.
-
-**Verification:**
-- Headless unit tests for push/pop/replace/tab-switch state transitions, Back/Escape interception, and web URL sync.
-- `scripts/motion-audit` scenario covering push, pop, and cancelled predictive-back swipe (zero pops/jumps/scroll-commits).
-- Live Android emulator check of predictive Back gesture; delete `B-0002` + its pointer in `crates/rune/src/platform/android/BACKLOG.md` with trailers when merged.
+**Completed:**
+- Added `Navigator`, `NavStack<R>`, `TabNav<T, R>`, and `RoutePath` in `crates/rune-kit/src/nav/`.
+- Delivered Android predictive-back `progress` and `BackEdge` into `HostState` / `Cx` as `Live` channels (`PredictiveBack`) with zero view commits during drag, verified with `rune::motion_gate` and `PageStack` tests.
 
 ---
 
