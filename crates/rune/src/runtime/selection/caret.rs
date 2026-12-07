@@ -395,7 +395,7 @@ impl RuntimeCore {
                 let mut end = start + (self.tree.nodes[v].target[a + 2] - self.tree.nodes[v].target[a]);
                 let visible_y = self.host.visual_viewport_y.or_else(|| {
                     let kb = self.host.keyboard_inset();
-                    (kb > 0.0).then(|| (0.0, (self.viewport.1 - kb).max(0.0)))
+                    (kb > 0.0).then(|| (0.0, (self.window_viewport().1 - kb).max(0.0)))
                 });
                 if !horizontal && let Some((vis_top, vis_bottom)) = visible_y {
                     let zoom = self.host.zoom().max(1e-3);

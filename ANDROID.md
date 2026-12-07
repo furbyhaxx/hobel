@@ -22,7 +22,7 @@ Rune runs natively on Android without `winit`'s event loop at runtime: a small K
   - Path-based dialogs (`open_file`, `open_files`, `save_file`, `open_folder`) are refused with a `FileDialogError`. Embedding hosts with their own `Activity` set `RuneView.onDocumentPick` and hand the result back via `onDocumentPickActivityResult` or `deliverDocumentPick`.
 - **Insets**:
   - Hardware system bars and display cutouts map to `Cx::safe_area()` (`[top, right, bottom, left]` in dp).
-  - Soft keyboard overlap maps separately to `Cx::keyboard_inset()` (dp from bottom) so `El::on_edge_drag` bands stay bound to hardware chrome while views can pad by `cx.safe_area()[2].max(cx.keyboard_inset())` and focused text fields auto-scroll above the keyboard.
+  - Soft keyboard overlap is separate from the hardware safe area, so it does not widen `El::on_edge_drag` bands.
 
 ## Build and run an APK
 
@@ -88,6 +88,10 @@ pub fn start() {
 
 rune::android_main!(start);
 ```
+
+Rune keeps app content above the soft keyboard by default, including a bottom composer outside a scroll view.
+For manual placement, read `cx.keyboard_inset()` in your view to opt out.
+Use `bottom.max(cx.keyboard_inset())` as above to avoid adding the keyboard and safe-area insets together.
 
 **Return from the Android entry function.** `App::try_run`, `App::run`, and the `run_windows` family register the app or window factory and return immediately on Android. `Ok(())` means registration succeeded, not that your app closed or the first frame rendered. Android's Activity drives Rune from its event loop. Do not wait after the call, start a competing event loop, or call `std::process::exit`.
 

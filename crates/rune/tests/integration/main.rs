@@ -47,6 +47,7 @@ mod inert;
 mod installed_families;
 mod instant_keeps_flight;
 mod keep_stuck;
+mod keyboard_avoidance;
 mod key_paths;
 mod latest;
 mod launch;

@@ -184,10 +184,18 @@ impl Measurement<'_> {
 
     fn wrap_root_chrome(&self, root: El, mut cx: cx::CxCore) -> (El, cx::CxCore) {
         let overlays = cx.take_overlays();
+        let within = root.hover_within_curves();
+        let root = if self.keyboard_inset > 0.0
+            && !cx.keyboard_inset_read.get()
+            && !self.content_sizing.fits_height()
+        {
+            avoid_keyboard(root, self.keyboard_inset / self.zoom)
+        } else {
+            root
+        };
         let root = if overlays.is_empty() {
             root
         } else {
-            let within = root.hover_within_curves();
             let wrapped = crate::el()
                 .key("rune-overlay-root")
                 .w_full()
@@ -387,6 +395,7 @@ impl Measurement<'_> {
             primary_pointer_read: std::cell::Cell::new(false),
             safe_area: this.safe_area,
             keyboard_inset: this.keyboard_inset,
+            keyboard_inset_read: std::cell::Cell::new(false),
             predictive_back: this.predictive_back.clone(),
             layout: this.layout_seen.clone(),
             layout_reads: Default::default(),
@@ -590,6 +599,47 @@ impl Measurement<'_> {
             let (taffy, nodes, above_fit_styles) = self.solve(text, taffy, root_id, nodes, &reused);
             break ViewMeasured { layout: taffy, nodes, pending, reused, taken: taken_paths, above_fit_styles };
         }
+    }
+}
+
+fn avoid_keyboard(mut root: El, inset: f32) -> El {
+    if root.cold.window_inset_padding.is_some() {
+        return root;
+    }
+    let fills_window = |el: &El| {
+        el.style.size().width == Dimension::percent(1.0)
+            && el.style.size().height == Dimension::percent(1.0)
+    };
+    let body = {
+        let mut bodies = root.all_children().enumerate()
+            .filter(|(_, child)| child.style.position() == Position::Relative);
+        bodies.next().filter(|(_, child)| fills_window(child) && bodies.next().is_none())
+            .map(|(i, child)| (i, child.cold.window_inset_padding.is_some()))
+    };
+    if root.all_children().any(|el| el.style.position() == Position::Absolute && fills_window(el)) {
+        // Full-window layers can also be siblings of the app body rather than pushed to Cx.
+        if let Some((i, false)) = body {
+            root.expand_memo();
+            let body = std::mem::replace(&mut root.children[i], crate::col());
+            root.children[i] = keyboard_wrapper(body, inset);
+        }
+        return root;
+    }
+    if matches!(body, Some((_, true))) { root }
+    else { keyboard_wrapper(root, inset) }
+}
+
+fn keyboard_wrapper(root: El, inset: f32) -> El {
+    let within = root.hover_within_curves();
+    let wrapped = crate::col()
+        .key("rune-keyboard-avoid")
+        .w_full()
+        .h_full()
+        .pb(inset)
+        .child(root.w_full().grow(1.0).min_h(0.0));
+    match within {
+        Some((enter, exit)) => wrapped.hover_motion_within(enter, exit),
+        None => wrapped,
     }
 }
 

@@ -128,6 +128,7 @@ pub(crate) struct CxCore {
     pub(super) primary_pointer_read: std::cell::Cell<bool>,
     pub(super) safe_area: [f32; 4],
     pub(super) keyboard_inset: f32,
+    pub(super) keyboard_inset_read: std::cell::Cell<bool>,
     pub(super) predictive_back: predictive_back::PredictiveBack,
     pub(super) layout: layout_read::LayoutRects,
     pub(super) layout_reads: std::cell::RefCell<layout_read::LayoutReads>,
@@ -174,6 +175,7 @@ impl Clone for CxCore {
             primary_pointer_read: self.primary_pointer_read.clone(),
             safe_area: self.safe_area,
             keyboard_inset: self.keyboard_inset,
+            keyboard_inset_read: self.keyboard_inset_read.clone(),
             predictive_back: self.predictive_back.clone(),
             layout: self.layout.clone(),
             layout_reads: self.layout_reads.clone(),
@@ -209,6 +211,8 @@ impl CxCore {
             .set(self.wm_state_read.get() || other.wm_state_read.get());
         self.primary_pointer_read
             .set(self.primary_pointer_read.get() || other.primary_pointer_read.get());
+        self.keyboard_inset_read
+            .set(self.keyboard_inset_read.get() || other.keyboard_inset_read.get());
         let mut reads = self.layout_reads.borrow_mut();
         for read in other.layout_reads.into_inner() {
             layout_read::note_read_at(&mut reads, &read.key, read.same, read.at);
@@ -330,6 +334,7 @@ impl CxCore {
         self.safe_area
     }
     pub(crate) fn keyboard_inset(&self) -> f32 {
+        self.keyboard_inset_read.set(true);
         self.keyboard_inset
     }
     pub(crate) fn hover_none(&self) -> bool {
@@ -626,10 +631,11 @@ impl<S> Cx<S> {
     /// Bottom overlap of an on-screen software keyboard in logical points (`0.0` when closed
     /// or on desktop/headless), set by [`Runtime::set_keyboard_inset`](crate::Runtime::set_keyboard_inset).
     ///
-    /// Kept separate from [`Self::safe_area`] (hardware system bars and display cutouts) so
-    /// [`El::on_edge_drag`](crate::El::on_edge_drag) bands do not grow with the keyboard. Views
-    /// that lift a bottom composer or pad a scroll container above the keyboard combine both with
-    /// `cx.safe_area()[2].max(cx.keyboard_inset())`. A change re-runs the view and its memos.
+    /// Rune fits fixed-height app content above the keyboard by default. Reading this inset
+    /// in the view opts out of automatic avoidance; use `cx.safe_area()[2].max(cx.keyboard_inset())`
+    /// to pad a bottom composer by whichever inset is larger. The insets stay separate so
+    /// [`El::on_edge_drag`](crate::El::on_edge_drag) bands do not grow with the keyboard.
+    /// A change re-runs the view and its memos.
     #[inline(always)]
     pub fn keyboard_inset(&self) -> f32 {
         self.core.keyboard_inset()
