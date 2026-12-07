@@ -63,7 +63,9 @@ mod linux {
 
     use super::*;
     use crate::platform::wayland::pipe::ReadOutcome;
-    use crate::platform::wayland::pipe::unix::{CancelToken, make_pipe, read_fd_bounded};
+    use crate::platform::wayland::pipe::unix::{
+        CancelToken, DoneFlag, SignalOnDrop, join_bounded, make_pipe, read_fd_bounded,
+    };
     use crate::platform::wayland::primary_selection::wire as primary_wire;
     use crate::platform::wayland::serial::wire as serial_wire;
     use crate::platform::wayland::wire_test_support::{
@@ -203,7 +205,9 @@ mod linux {
         let pointer_id_srv = Arc::clone(&pointer_id);
         let (set_sel_tx, set_sel_rx) = mpsc::channel::<(u32, u32)>();
 
+        let (done, done_srv) = DoneFlag::new();
         let server_thread = std::thread::spawn(move || {
+            let _done = SignalOnDrop(done_srv);
             let mut registries = Vec::<u32>::new();
             let mut seats = Vec::<u32>::new();
             let mut manager_id = 0u32;
@@ -367,9 +371,14 @@ mod linux {
 
         drop(hosts);
         drop(_shutdown);
+        // The queue holds a clone of the connection; the socket closes only when both are gone.
+        drop(host_queue);
         drop(host);
         drop(server_tx);
-        server_thread.join().ok();
+        assert!(
+            join_bounded(server_thread, &done, Duration::from_secs(5)),
+            "the mock compositor must see the client connection close"
+        );
         Ok(())
     }
 }
