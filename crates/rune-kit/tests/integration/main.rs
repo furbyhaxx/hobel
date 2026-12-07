@@ -33,6 +33,7 @@ mod menu_look;
 mod menu_open;
 mod menu_submenu_keys;
 mod menu_submenu_nav;
+mod mobile;
 mod modal_wheel_outside;
 mod nav;
 mod number_field;

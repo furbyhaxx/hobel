@@ -1,5 +1,5 @@
 //! Native Android gallery: a first page with what the platform reports and a button for each
-//! demo page (the `kit-gallery` components, keyboard dialog, native message dialog,
+//! demo page (the `kit-gallery` components, mobile shell, keyboard dialog, native message dialog,
 //! notifications and media), exercising touch, insets, links and lifecycle through
 //! `RuneView` / `RuneActivity`.
 //!
@@ -12,6 +12,7 @@ mod hub;
 mod keyboard_dialog;
 #[cfg(target_os = "android")]
 mod media;
+mod mobile_shell;
 #[cfg(target_os = "android")]
 mod notify_scene;
 

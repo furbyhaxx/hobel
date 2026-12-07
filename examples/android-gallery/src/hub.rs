@@ -47,6 +47,7 @@ fn init() -> Hub {
 
 const DEMOS: &[(&str, fn())] = &[
     ("Component gallery", open_components),
+    ("Mobile shell", crate::mobile_shell::open),
     ("Keyboard dialog", crate::keyboard_dialog::open),
     ("Native message dialog", crate::dialog_scene::open),
     #[cfg(target_os = "android")]

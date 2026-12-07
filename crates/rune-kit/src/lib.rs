@@ -12,6 +12,9 @@
 //! Overlays (popover, menu, select, tooltip, hover card, toast) return their trigger in place
 //! and their content as a separate `El` that the view mounts at the root with [`root`], so it
 //! draws above later siblings and escapes clipping ancestors.
+//!
+//! For a responsive app shell, use [`Scaffold`] with a [`NavigationBar`] and build its controls with
+//! [`Kit::for_cx`]. Mount a [`BottomSheet`] with [`BottomSheet::mount`] to use the window overlay.
 
 #![forbid(unsafe_code)]
 
@@ -34,6 +37,7 @@ pub mod markdown;
 pub mod math;
 #[cfg(feature = "mermaid")]
 pub mod mermaid;
+mod mobile;
 pub mod nav;
 #[cfg(feature = "markdown")]
 pub mod notes;
@@ -176,6 +180,32 @@ pub use markdown::QuoteFrame;
 pub use markdown::TableShrink;
 #[cfg(feature = "markdown")]
 pub use markdown::TaskActiveMark;
+pub use mobile::refresh::PullToRefresh;
+pub use mobile::refresh::PullToRefreshEffect;
+pub use mobile::refresh::PullToRefreshEvent;
+pub use mobile::refresh::PullToRefreshPhase;
+pub use mobile::refresh::PullToRefreshState;
+pub use mobile::scaffold::NavDestination;
+pub use mobile::scaffold::NavigationBar;
+pub use mobile::scaffold::Scaffold;
+pub use mobile::scaffold::TopAppBar;
+pub use mobile::sheet::BottomSheet;
+pub use mobile::sheet::BottomSheetState;
+pub use mobile::sheet::SheetDetent;
+pub use mobile::sheet::SheetEffect;
+pub use mobile::sheet::SheetEvent;
+pub use mobile::swipe::SwipeAction;
+pub use mobile::swipe::SwipeActionRow;
+pub use mobile::swipe::SwipeActionState;
+pub use mobile::swipe::SwipeEffect;
+pub use mobile::swipe::SwipeEvent;
+pub use mobile::swipe::SwipeSide;
+pub use mobile::widgets::Avatar;
+pub use mobile::widgets::Chip;
+pub use mobile::widgets::ChipVariant;
+pub use mobile::widgets::EmptyState;
+pub use mobile::widgets::FloatingActionButton;
+pub use mobile::widgets::ListTile;
 pub use nav::NavEffect;
 pub use nav::NavEntry;
 pub use nav::NavEvent;

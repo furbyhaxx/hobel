@@ -1,0 +1,428 @@
+use rune::{Align, Cursor, El, Icon, Pixels, SurfaceFit, Tx, col, el, icon, oklch, row, text};
+
+use super::touch_metrics;
+use crate::{Acts, Button, ButtonVariant, Kit};
+
+/// A list row with leading artwork, text, and a trailing accessory.
+pub struct ListTile {
+    title: String,
+    subtitle: Option<String>,
+    leading: Option<El>,
+    trailing: Option<El>,
+    acts: Acts,
+}
+
+impl ListTile {
+    /// Creates a non-interactive tile with a title.
+    pub fn new(title: impl Into<String>) -> Self {
+        Self { title: title.into(), subtitle: None, leading: None, trailing: None, acts: Acts::new() }
+    }
+
+    /// Shows a line of secondary text below the title.
+    pub fn subtitle(mut self, text: impl Into<String>) -> Self {
+        self.subtitle = crate::nonblank(text);
+        self
+    }
+
+    /// Places non-interactive artwork or an avatar before the title.
+    pub fn leading(mut self, content: El) -> Self {
+        self.leading = Some(content);
+        self
+    }
+
+    /// Places an accessory after the title. An interactive accessory has its own focus and press.
+    pub fn trailing(mut self, content: El) -> Self {
+        self.trailing = Some(content);
+        self
+    }
+
+    /// Makes the tile's artwork and text a single labelled button.
+    pub fn on_press<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        self.acts.press(f);
+        self
+    }
+
+    /// Like [`Self::on_press`], with access to the transaction.
+    pub fn on_press_tx<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
+        self.acts.press_tx(f);
+        self
+    }
+
+    /// Builds the tile. Touch metrics make it at least 48 pt tall (56 pt with a subtitle).
+    pub fn build(self, k: &Kit) -> El {
+        let height = match (touch_metrics(k), self.subtitle.is_some()) {
+            (true, true) => 56.0,
+            (true, false) => 48.0,
+            (false, true) => 48.0,
+            (false, false) => 36.0,
+        };
+        let mut copy = col()
+            .grow(1.0)
+            .gap(2.0)
+            .child(text(self.title.clone()).w_full().font(k.ty.body_medium).color(k.c.text_base).truncate());
+        if let Some(subtitle) = &self.subtitle {
+            copy = copy.child(text(subtitle.clone()).w_full().font(k.ty.small).color(k.c.text_muted).truncate());
+        }
+        let mut primary = row().min_h(height).px(12.0).py(4.0).center_y().gap(12.0).children(self.leading).child(copy);
+        if !self.acts.is_empty() {
+            primary = self.acts.apply(
+                k.focus_ring(k.interactive(primary), 2.0, -2.0)
+                    .role("button")
+                    .label(self.title)
+                    .description(self.subtitle.unwrap_or_default())
+                    .min_w(44.0)
+                    .cursor(Cursor::Pointer),
+                true,
+            );
+        }
+        if let Some(trailing) = self.trailing {
+            row().w_full().center_y().pr(12.0).child(primary.grow(1.0).key("tile-primary")).child(trailing)
+        } else {
+            primary.w_full()
+        }
+    }
+}
+
+/// A labelled image, glyph, or initials at a consistent avatar size.
+pub struct Avatar {
+    label: String,
+    initials: String,
+    image: Option<Pixels>,
+    icon: Option<&'static Icon>,
+    size: f32,
+    squircle: bool,
+}
+
+impl Avatar {
+    /// Creates a medium avatar. The label supplies the initials unless overridden.
+    pub fn new(label: impl Into<String>) -> Self {
+        let label = label.into();
+        let mut words = label.split_whitespace();
+        let first = words.next().and_then(|word| word.chars().next());
+        let last = words.last().and_then(|word| word.chars().next());
+        let initials = first.into_iter().chain(last).flat_map(char::to_uppercase).collect();
+        Self { label, initials, image: None, icon: None, size: 40.0, squircle: false }
+    }
+
+    /// Replaces the generated initials.
+    pub fn initials(mut self, value: impl Into<String>) -> Self {
+        self.initials = value.into();
+        self
+    }
+
+    /// Crops a photo to the avatar's shape, over the fallback while the pixels are loading.
+    pub fn image(mut self, pixels: &Pixels) -> Self {
+        self.image = Some(pixels.clone());
+        self
+    }
+
+    /// Uses a glyph instead of initials when there is no photo.
+    pub fn icon(mut self, glyph: &'static Icon) -> Self {
+        self.icon = Some(glyph);
+        self
+    }
+
+    /// Uses a 28 pt avatar.
+    pub fn sm(self) -> Self {
+        self.size(28.0)
+    }
+
+    /// Uses the default 40 pt avatar.
+    pub fn md(self) -> Self {
+        self.size(40.0)
+    }
+
+    /// Uses a 56 pt avatar.
+    pub fn lg(self) -> Self {
+        self.size(56.0)
+    }
+
+    /// Uses a custom square size in points. Keeps the previous size on invalid input.
+    pub fn size(mut self, size: f32) -> Self {
+        if size.is_finite() && size > 0.0 {
+            self.size = size;
+        }
+        self
+    }
+
+    /// Uses continuous corners rather than a circle.
+    pub fn squircle(mut self) -> Self {
+        self.squircle = true;
+        self
+    }
+
+    /// Builds an image role named by the label; a blank label makes the avatar decorative.
+    pub fn build(self, k: &Kit) -> El {
+        let size = self.size;
+        let radius = if self.squircle { k.radius.xl.min(size / 2.0) } else { size / 2.0 };
+        let hash = self.label.bytes().fold(2166136261u32, |a, byte| (a ^ u32::from(byte)).wrapping_mul(16777619));
+        let tinted = oklch(if k.dark { 0.38 } else { 0.83 }, 0.11, (hash % 360) as f32);
+        let fill = k.c.layer_02.mix(tinted, 0.35);
+        let mark = match self.icon {
+            Some(glyph) => icon(glyph, size * 0.45).color(k.c.icon_base),
+            None => text(self.initials)
+                .font(rune::TextStyle { size: (size * 0.34).min(24.0), ..k.ty.ui_medium })
+                .color(k.c.text_base)
+                .truncate()
+                .max_w((size - 4.0).max(0.0)),
+        };
+        let mut avatar = col().size(size, size).center().radius(radius).fill(fill).child(mark.a11y_hidden());
+        if self.squircle {
+            avatar = avatar.continuous_corners();
+        }
+        if let Some(image) = self.image {
+            let photo = el()
+                .absolute(0.0, 0.0)
+                .size(size, size)
+                .radius(radius)
+                .pixels_fit(&image, SurfaceFit::Fill)
+                .a11y_hidden();
+            avatar = avatar.child(if self.squircle { photo.continuous_corners() } else { photo });
+        }
+        match crate::nonblank(self.label) {
+            Some(label) => avatar.role("img").label(label),
+            None => avatar.a11y_hidden(),
+        }
+    }
+}
+
+/// The role and styling of a [`Chip`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ChipVariant {
+    /// A toggle that may be selected.
+    Filter,
+    /// A shortcut that performs an action.
+    #[default]
+    Assist,
+    /// A token, optionally removable with a separate dismiss action.
+    Input,
+}
+
+/// A pill with optional icon, selection, and a separately focusable dismiss button.
+pub struct Chip {
+    label: String,
+    variant: ChipVariant,
+    icon: Option<&'static Icon>,
+    selected: bool,
+    press: Acts,
+    dismiss: Option<(String, Acts)>,
+}
+
+impl Chip {
+    /// Creates an assist chip with a visible label.
+    pub fn new(label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            variant: ChipVariant::Assist,
+            icon: None,
+            selected: false,
+            press: Acts::new(),
+            dismiss: None,
+        }
+    }
+
+    /// Sets the chip's variant.
+    pub fn variant(mut self, variant: ChipVariant) -> Self {
+        self.variant = variant;
+        self
+    }
+
+    /// Places an icon before the label.
+    pub fn icon(mut self, image: &'static Icon) -> Self {
+        self.icon = Some(image);
+        self
+    }
+
+    /// Draws the selected style. A filter button exposes it as the pressed state.
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    /// Runs when the chip's primary area is activated.
+    pub fn on_press<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        self.press.press(f);
+        self
+    }
+
+    /// Adds a separate dismiss button with an app-supplied accessible name.
+    pub fn on_dismiss<S: 'static>(mut self, label: impl Into<String>, f: impl Fn(&mut S) + 'static) -> Self {
+        let mut acts = Acts::new();
+        acts.press(f);
+        self.dismiss = Some((label.into(), acts));
+        self
+    }
+
+    /// Builds the pill with touch targets when the kit has touch metrics.
+    pub fn build(self, k: &Kit) -> El {
+        let height = if touch_metrics(k) { 44.0 } else { 28.0 };
+        let radius = k.radius.xl;
+        let fill = if self.selected {
+            k.c.layer_03
+        } else if self.variant == ChipVariant::Input {
+            k.c.layer_01
+        } else {
+            k.c.bg_base
+        };
+        let ink = if self.selected { k.c.text_accent } else { k.c.text_base };
+        let glyph =
+            self.icon.or_else(|| (self.selected && self.variant == ChipVariant::Filter).then_some(k.glyph.check));
+        let mut primary = row()
+            .min_h(height)
+            .min_w(height)
+            .center()
+            .gap(6.0)
+            .px(10.0)
+            .radius(radius)
+            .children(glyph.map(|i| icon(i, 16.0).color(ink).a11y_hidden()))
+            .child(text(self.label.clone()).font(k.ty.ui_medium).color(ink));
+        if !self.press.is_empty() {
+            primary = k
+                .focus_ring(k.interactive(primary), 2.0, -2.0)
+                .role("button")
+                .label(self.label)
+                .cursor(Cursor::Pointer);
+            if self.variant == ChipVariant::Filter {
+                primary = primary.checked(self.selected);
+            }
+            primary = self.press.apply(primary, true);
+        }
+        let Some((label, dismiss)) = self.dismiss else {
+            return primary.fill(fill).border(1.0, k.c.border_base);
+        };
+        let button = row()
+            .key("chip-dismiss")
+            .size(height, height)
+            .center()
+            .radius(radius)
+            .role("button")
+            .label(label)
+            .cursor(Cursor::Pointer)
+            .child(icon(k.glyph.close, 16.0).color(ink).a11y_hidden());
+        row()
+            .radius(radius)
+            .fill(fill)
+            .border(1.0, k.c.border_base)
+            .center_y()
+            .child(primary.key("chip-primary"))
+            .child(dismiss.apply(k.focus_ring(k.interactive(button), 2.0, -2.0), true))
+    }
+}
+
+/// An elevated primary action. Use it alone or put it in a [`crate::Scaffold`].
+pub struct FloatingActionButton {
+    icon: &'static Icon,
+    label: String,
+    extended: bool,
+    acts: Acts,
+}
+
+impl FloatingActionButton {
+    /// Creates an icon button with an accessible name.
+    pub fn new(icon: &'static Icon, label: impl Into<String>) -> Self {
+        Self { icon, label: label.into(), extended: false, acts: Acts::new() }
+    }
+
+    /// Shows the label next to the icon.
+    pub fn extended(mut self) -> Self {
+        self.extended = true;
+        self
+    }
+
+    /// Runs when the action is activated by touch, a pointer, or the keyboard.
+    pub fn on_press<S: 'static>(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        self.acts.press(f);
+        self
+    }
+
+    /// Like [`Self::on_press`], with access to the transaction.
+    pub fn on_press_tx<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
+        self.acts.press_tx(f);
+        self
+    }
+
+    /// Builds a button at least 56 points wide and tall.
+    pub fn build(self, k: &Kit) -> El {
+        let h = 56.0;
+        let mut button = row()
+            .min_w(h)
+            .min_h(h)
+            .center()
+            .gap(8.0)
+            .role("button")
+            .label(self.label.clone())
+            .radius(h / 2.0)
+            .fill(k.c.bg_accent)
+            .child(icon(self.icon, 24.0).color(k.c.submit_icon).a11y_hidden());
+        if self.extended {
+            button = button.px(18.0).child(text(self.label).font(k.ty.ui_medium).color(k.c.submit_fg).a11y_hidden());
+        }
+        let button = k.elevate(button, &k.elevation.floating);
+        if self.acts.is_empty() {
+            button.disabled(true)
+        } else {
+            let button = k.interactive_with(button, k.c.submit_hover, k.c.contrast_pressed);
+            self.acts.apply(k.focus_ring(button.cursor(Cursor::Pointer), 2.0, 2.0), true)
+        }
+    }
+}
+
+/// A centered placeholder for content that is empty, unavailable, or offline.
+pub struct EmptyState {
+    title: String,
+    description: Option<String>,
+    icon: Option<&'static Icon>,
+    action: Option<Button>,
+}
+
+impl EmptyState {
+    /// Creates a placeholder with a title.
+    pub fn new(title: impl Into<String>) -> Self {
+        Self { title: title.into(), description: None, icon: None, action: None }
+    }
+
+    /// Explains why content is missing and what to do next.
+    pub fn description(mut self, value: impl Into<String>) -> Self {
+        self.description = crate::nonblank(value);
+        self
+    }
+
+    /// Adds a decorative illustration glyph.
+    pub fn icon(mut self, glyph: &'static Icon) -> Self {
+        self.icon = Some(glyph);
+        self
+    }
+
+    /// Adds the primary action, such as Retry or Add Account.
+    pub fn action<S: 'static>(mut self, label: impl Into<String>, f: impl Fn(&mut S) + 'static) -> Self {
+        self.action = Some(Button::new(label).variant(ButtonVariant::Submit).on_press(f));
+        self
+    }
+
+    /// Builds a placeholder centered in the space given to it.
+    pub fn build(self, k: &Kit) -> El {
+        col().w_full().min_h(0.0).center().padding(24.0).child(
+            col()
+                .w_full()
+                .max_w(360.0)
+                .center()
+                .gap(10.0)
+                .children(self.icon.map(|glyph| icon(glyph, 36.0).color(k.c.icon_muted).a11y_hidden()))
+                .child(
+                    text(self.title)
+                        .w_full()
+                        .wrap()
+                        .align(Align::Center)
+                        .role("heading")
+                        .font(k.ty.body_medium)
+                        .color(k.c.text_base),
+                )
+                .children(
+                    self.description.map(|copy| {
+                        text(copy).w_full().wrap().align(Align::Center).font(k.ty.ui).color(k.c.text_muted)
+                    }),
+                )
+                .children(self.action.map(|button| button.build(k).min_w(44.0).mt(4.0))),
+        )
+    }
+}
