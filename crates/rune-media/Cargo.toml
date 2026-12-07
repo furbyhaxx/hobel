@@ -79,6 +79,12 @@ ndk-sys = { version = "0.6", features = ["audio", "media"] }
 ash = "0.38"
 libc = { workspace = true }
 
+# Pure-Rust audio decoding and HTTP(S) streaming (`video::rust_audio`) on Linux and Android.
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+opuscule = "0.2.2"
+symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "aac", "isomp4", "ogg", "vorbis", "mkv", "flac", "wav", "pcm"] }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
 # wgpu's Vulkan backend everywhere but Windows (D3D12 above) and Apple (Metal above).
 [target.'cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32"), not(target_os = "windows")))'.dependencies]
 wgpu = { workspace = true, features = ["vulkan"] }

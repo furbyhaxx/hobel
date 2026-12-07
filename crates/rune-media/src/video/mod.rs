@@ -26,8 +26,12 @@
 //! On Windows, Media Foundation decodes on a thread per clip, on the GPU where it can, into
 //! shared NV12 textures Rune samples in place; WASAPI plays the sound (`windows`).
 //!
-//! On Android, the NDK decodes local or network media on workers and uploads YUV frames.
-//! AAudio plays the sound. Custom HTTP headers are not supported.
+//! On Linux, pure-Rust audio decoding (`symphonia` + `opuscule` + WSOLA time-stretching) plays
+//! through PulseAudio or ALSA (`AudioOutput`); video reports [`PlayerState::Failed`].
+//!
+//! On Android, the NDK decodes video on workers and uploads YUV frames, while pure-Rust audio
+//! decoding (`rust_audio`) plays [`Player::audio`] clips through AAudio with custom HTTP headers
+//! and pitch-preserving playback speed.
 //!
 //! On the web, with `web-video`, the browser handles decoding and audio output, and a detached
 //! `<video>` feeds decoded pictures to the GPU. Same-origin or CORS-enabled URLs are supported;
@@ -42,6 +46,10 @@ use android as backend;
 mod control;
 #[cfg(all(target_os = "macos", feature = "ogg-audio"))]
 mod foreign;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as backend;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -53,14 +61,16 @@ mod pcm;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod phases;
 mod player;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod rust_audio;
 mod source;
 mod thumbnails;
 #[cfg(any(target_os = "macos", test))]
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod turn;
-#[cfg(not(any(target_os = "android", target_os = "macos", target_os = "windows", all(target_arch = "wasm32", feature = "web-video"))))]
+#[cfg(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows", all(target_arch = "wasm32", feature = "web-video"))))]
 mod unsupported;
-#[cfg(not(any(target_os = "android", target_os = "macos", target_os = "windows", all(target_arch = "wasm32", feature = "web-video"))))]
+#[cfg(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows", all(target_arch = "wasm32", feature = "web-video"))))]
 use unsupported as backend;
 mod waker;
 #[cfg(any(all(target_arch = "wasm32", feature = "web-video"), test))]

@@ -7,6 +7,7 @@ mod yuv;
 
 pub(super) use decode::open_thumbnails;
 
+use super::rust_audio;
 use super::{Kind, MediaSource, Meta, Pending, Seek, Shared, playback_enabled};
 use crate::lock::lock;
 use crate::media_ndk::Extractor;
@@ -32,7 +33,7 @@ pub(crate) struct Native {
 pub(super) fn enable() {}
 
 pub(super) fn created(shared: &Arc<Shared>) {
-    if !shared.headers.is_empty() {
+    if shared.kind == Kind::Video && !shared.headers.is_empty() {
         lock(&shared.ctl).fail("Android NDK media does not support custom request headers".into());
     } else if playback_enabled() && shared.kind == Kind::Audio {
         drive(shared);
@@ -40,13 +41,14 @@ pub(super) fn created(shared: &Arc<Shared>) {
 }
 
 pub(super) fn probe(native: &mut Native, source: &MediaSource, headers: &[(String, String)], kind: Kind) -> Result<Meta, String> {
+    if kind == Kind::Audio {
+        return rust_audio::probe_meta(source, headers);
+    }
     let extractor = Extractor::open(source, headers)?;
     let tracks = Tracks::read(&extractor);
     let meta = tracks.meta(kind)?;
-    if kind == Kind::Video {
-        let track = tracks.video.ok_or("no playable Android video track")?;
-        native.still = Some(Still::new(Reader::open(extractor, track)?, meta.duration));
-    }
+    let track = tracks.video.ok_or("no playable Android video track")?;
+    native.still = Some(Still::new(Reader::open(extractor, track)?, meta.duration));
     Ok(meta)
 }
 
@@ -73,6 +75,17 @@ pub(super) fn drive(shared: &Arc<Shared>) {
         return;
     }
     if lock(&shared.ctl).failed() { return; }
+    if shared.kind == Kind::Audio {
+        match rust_audio::spawn_worker(shared) {
+            Ok(wake) => native.wake = Some(wake),
+            Err(e) => {
+                lock(&shared.ctl).fail(e);
+                drop(native);
+                shared.settle(true);
+            }
+        }
+        return;
+    }
     let (wake, changes) = mpsc::sync_channel(1);
     let weak = Arc::downgrade(shared);
     match thread::Builder::new().name("rune-android-media".into()).spawn(move || run(&weak, &changes)) {

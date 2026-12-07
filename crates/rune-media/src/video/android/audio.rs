@@ -2,6 +2,7 @@ use super::decode::{Track, Tracks, micros, seconds};
 use crate::audio::{AudioOutput, AudioOutputSpec, AudioOutputState, SampleFormat};
 use crate::media_ndk::{Codec, EOS, Extractor, Feed, Format, Output};
 use crate::video::MediaSource;
+use crate::video::rust_audio::TimeStretcher;
 use std::time::Duration;
 
 const AHEAD: Duration = Duration::from_millis(65);
@@ -34,12 +35,14 @@ pub(super) struct Sound {
     feed: Option<Feed>,
     pcm: Pcm,
     output: Option<AudioOutput>,
-    samples: Vec<u8>,
+    stretcher: TimeStretcher,
+    pcm_f32: Vec<f32>,
+    stretched: Vec<f32>,
     sent: usize,
-    resample_pos: f64,
     rate: f32,
     from: f64,
     exhausted_at: Option<f64>,
+    flushed: bool,
     tail: f64,
 }
 
@@ -55,7 +58,23 @@ impl Sound {
         if at > 0.0 { extractor.seek(micros(at))?; }
         let pcm = Pcm::read(&track.format)?;
         let codec = Codec::buffer_decoder(&track.format)?;
-        Ok(Self { codec, extractor, feed: None, pcm, output: None, samples: Vec::new(), sent: 0, resample_pos: 0.0, rate, from: at, exhausted_at: None, tail: at })
+        let stretcher = TimeStretcher::new(pcm.hz, pcm.channels, rate);
+        Ok(Self {
+            codec,
+            extractor,
+            feed: None,
+            pcm,
+            output: None,
+            stretcher,
+            pcm_f32: Vec::new(),
+            stretched: Vec::new(),
+            sent: 0,
+            rate,
+            from: at,
+            exhausted_at: None,
+            flushed: false,
+            tail: at,
+        })
     }
 
     pub(super) fn seek(&mut self, at: f64, rate: f32) -> Result<(), String> {
@@ -64,12 +83,15 @@ impl Sound {
         if self.feed.take().is_some() {
             self.codec.flush()?;
         }
-        self.samples.clear();
+        self.pcm_f32.clear();
+        self.stretched.clear();
         self.sent = 0;
-        self.resample_pos = 0.0;
         self.rate = rate;
+        self.stretcher.set_rate(rate);
+        self.stretcher.reset();
         self.from = at;
         self.exhausted_at = None;
+        self.flushed = false;
         self.tail = at;
         Ok(())
     }
@@ -89,16 +111,26 @@ impl Sound {
         }
         // Do not let codec startup, or skipping packets before a seek, stall video presentation.
         for _ in 0..8 {
-            if self.sent < self.samples.len() {
+            if self.sent < self.stretched.len() {
                 let output = self.output.as_ref().ok_or("Android audio sink is missing")?;
                 let position = output.position();
                 let ahead = position.latency() + Duration::from_secs_f64(position.queued_frames() as f64 / f64::from(self.pcm.hz));
                 if ahead >= AHEAD { break; }
-                let accepted = output.push_bytes(&self.samples[self.sent..]).map_err(|e| e.to_string())?;
-                self.sent += accepted * self.pcm.frame_bytes();
-                if self.sent < self.samples.len() { break; }
+                let ch = usize::from(self.pcm.channels).max(1);
+                let accepted = output.push_f32(&self.stretched[self.sent..]).map_err(|e| e.to_string())?;
+                self.sent += accepted * ch;
+                if self.sent < self.stretched.len() { break; }
             }
             if self.exhausted_at.is_some() {
+                if !self.flushed {
+                    self.flushed = true;
+                    self.sent = 0;
+                    self.stretched.clear();
+                    self.stretcher.flush(&mut self.stretched);
+                    if !self.stretched.is_empty() {
+                        continue;
+                    }
+                }
                 if let Some(output) = self.output.as_ref().filter(|output| matches!(output.state(), AudioOutputState::Playing | AudioOutputState::Paused)) {
                     output.finish();
                 }
@@ -110,6 +142,7 @@ impl Sound {
                 Output::Waiting => break,
                 Output::Format(format) => {
                     self.pcm = Pcm::read(&format)?;
+                    self.stretcher = TimeStretcher::new(self.pcm.hz, self.pcm.channels, self.rate);
                     self.output = None;
                 }
                 Output::Buffer(buffer) => {
@@ -120,27 +153,17 @@ impl Sound {
                     let skip = (((self.from - pts) * f64::from(self.pcm.hz)).ceil().max(0.0) as usize).min(frames);
                     if skip < frames {
                         if self.output.is_none() {
-                            let spec = AudioOutputSpec::new(self.pcm.format, self.pcm.hz, self.pcm.channels)
+                            let spec = AudioOutputSpec::new(SampleFormat::F32, self.pcm.hz, self.pcm.channels)
                                 .buffer_duration(Duration::from_millis(100)).volume(volume).muted(muted);
                             let output = AudioOutput::open(spec).map_err(|e| e.to_string())?;
                             output.play();
                             self.output = Some(output);
                         }
                         self.sent = 0;
-                        self.samples.clear();
-                        let source = &source[skip * frame_bytes..frames * frame_bytes];
-                        if self.rate == 1.0 {
-                            self.samples.extend_from_slice(source);
-                        } else {
-                            let frames = frames - skip;
-                            let rate = f64::from(self.rate);
-                            while self.resample_pos < frames as f64 {
-                                let offset = self.resample_pos as usize * frame_bytes;
-                                self.samples.extend_from_slice(&source[offset..offset + frame_bytes]);
-                                self.resample_pos += rate;
-                            }
-                            self.resample_pos -= frames as f64;
-                        }
+                        self.stretched.clear();
+                        let slice = &source[skip * frame_bytes..frames * frame_bytes];
+                        decode_to_f32(slice, self.pcm.format, &mut self.pcm_f32);
+                        self.stretcher.process(&self.pcm_f32, &mut self.stretched);
                         self.tail = pts + frames as f64 / f64::from(self.pcm.hz);
                     }
                     if buffer.info.flags & EOS != 0 { self.exhausted_at = Some(self.tail); }
@@ -148,5 +171,24 @@ impl Sound {
             }
         }
         Ok(())
+    }
+}
+
+fn decode_to_f32(bytes: &[u8], format: SampleFormat, out: &mut Vec<f32>) {
+    out.clear();
+    match format {
+        SampleFormat::I16 => {
+            out.reserve(bytes.len() / 2);
+            for chunk in bytes.chunks_exact(2) {
+                let s = i16::from_le_bytes([chunk[0], chunk[1]]);
+                out.push(f32::from(s) / 32768.0);
+            }
+        }
+        SampleFormat::F32 => {
+            out.reserve(bytes.len() / 4);
+            for chunk in bytes.chunks_exact(4) {
+                out.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+            }
+        }
     }
 }
