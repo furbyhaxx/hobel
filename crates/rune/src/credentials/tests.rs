@@ -923,3 +923,43 @@ mod secret_service_seam_tests {
         assert!(ops.0.borrow().items.is_empty());
     }
 }
+
+mod android_framing_tests {
+    use super::super::android::{MAX_NAME_BYTES, MAX_SECRET_BYTES, decode_payload, encode_payload};
+    use super::CredentialError;
+
+    #[test]
+    fn android_payload_round_trips_accounts_and_binary_secrets() {
+        let secret: Vec<u8> = (0u8..=255u8).collect();
+        let encoded = encode_payload("com.example.api", "alice@example.com", &secret).unwrap();
+        let decoded = decode_payload(&encoded).unwrap();
+        assert_eq!(decoded.account(), "alice@example.com");
+        assert_eq!(decoded.secret(), secret.as_slice());
+
+        // Empty account and empty secret are valid.
+        let empty = encode_payload("svc", "", b"").unwrap();
+        let decoded = decode_payload(&empty).unwrap();
+        assert_eq!((decoded.account(), decoded.secret()), ("", &b""[..]));
+    }
+
+    #[test]
+    fn android_payload_rejects_oversized_inputs() {
+        let big_name = "a".repeat(MAX_NAME_BYTES + 1);
+        assert_eq!(encode_payload(&big_name, "u", b"s"), Err(CredentialError::Invalid));
+        assert_eq!(encode_payload("s", &big_name, b"s"), Err(CredentialError::Invalid));
+        let big_secret = vec![0xAA; MAX_SECRET_BYTES + 1];
+        assert_eq!(encode_payload("s", "u", &big_secret), Err(CredentialError::Invalid));
+    }
+
+    #[test]
+    fn android_payload_rejects_corrupt_or_truncated_blobs() {
+        assert!(matches!(decode_payload(&[]), Err(CredentialError::Failed(_))));
+        assert!(matches!(decode_payload(&[1, 0, 0, 0]), Err(CredentialError::Failed(_))));
+        // Wrong version byte.
+        assert!(matches!(decode_payload(&[2, 0, 0, 0, 0]), Err(CredentialError::Failed(_))));
+        // Declared account length exceeds remaining bytes.
+        assert!(matches!(decode_payload(&[1, 0, 0, 0, 10, b'a', b'b']), Err(CredentialError::Failed(_))));
+        // Invalid UTF-8 in account bytes.
+        assert!(matches!(decode_payload(&[1, 0, 0, 0, 2, 0xFF, 0xFE]), Err(CredentialError::Failed(_))));
+    }
+}

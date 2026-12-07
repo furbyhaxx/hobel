@@ -342,3 +342,10 @@ Custom embedding activities using `RuneView` call `RunePermissions.attach(this)`
 Use `Player::file(path)` for a local MP4, draw it with `.video(&player, SurfaceFit::Fit)`, and call `player.play()` to start. Videos start muted; call `player.set_muted(false)` if you want their audio. `Thumbnails::request(path).at(seconds).start()` extracts a still without playing the clip.
 
 Android uses the device's media codecs and uploads decoded frames through Rune's CPU-backed video surface. Remote HTTP(S) media needs `android.permission.INTERNET`; the Android NDK extractor does not support custom request headers.
+
+### Credentials, runtime permissions, and sharing
+
+- **Credentials (`rune::credentials::Credentials::system()`):** Backed by `dev.rune.RuneCredentials` using Android Keystore (`AES/GCM/NoPadding`, 256-bit key alias `dev.rune.credentials.v1`) and app-private `SharedPreferences` (`dev.rune.credentials`), with no AndroidX dependency. Call off the UI thread as on desktop.
+- **Runtime permissions (`rune::android::permissions`):** `query(permission)` inspects the current `PermissionStatus` without prompting; `request(permission, reply)` queues a runtime prompt on `RunePermissions`'s FIFO queue shared with `Recorder` and `rune-notify`. Declare every requested permission in `AndroidManifest.xml` (for example with `--permission`).
+- **System share sheet (`rune::share` / `Tx::share_text`, `Tx::share_then`):** Launches `Intent.ACTION_SEND` (`text/plain`) wrapped in `Intent.createChooser` via `RuneView.shareText`. Platforms without a share sheet return `ShareResult::Unsupported`.
+- **App-local Kotlin helpers (`android/src`, `--kotlin-src`):** Place `.kt` files under `<crate>/android/src/` (or pass `--kotlin-src <dir>` to `rune android build` / `scripts/android-app`) to compile custom Android services or Activity helpers alongside `dev.rune.*` in the same Gradle-free `kotlinc` + `d8` build.

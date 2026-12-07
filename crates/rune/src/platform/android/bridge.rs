@@ -26,6 +26,7 @@ static CLIPBOARD_REVISION: AtomicU64 = AtomicU64::new(0);
 struct LinkTarget {
     obj: jobject,
     open_url: jmethodID,
+    share_text: jmethodID,
 }
 
 // SAFETY: JNI global references and `jmethodID`s are process-wide and safe to share across threads
@@ -90,7 +91,7 @@ pub(super) fn set_java_vm(vm: *mut JavaVM) {
 
 /// Runs `f` with a `JNIEnv*` attached to the current thread, detaching automatically on exit
 /// when this call attached the thread.
-pub(super) fn with_jni_env<R>(f: impl FnOnce(*mut JNIEnv) -> R) -> Option<R> {
+pub(crate) fn with_jni_env<R>(f: impl FnOnce(*mut JNIEnv) -> R) -> Option<R> {
     let vm = JAVA_VM.load(Ordering::Acquire);
     if vm.is_null() {
         return None;
@@ -119,7 +120,7 @@ pub(super) fn with_jni_env<R>(f: impl FnOnce(*mut JNIEnv) -> R) -> Option<R> {
     Some(f(env_ptr.cast::<JNIEnv>()))
 }
 
-pub(super) unsafe fn jni_clear_exception(env: *mut JNIEnv) -> bool {
+pub(crate) unsafe fn jni_clear_exception(env: *mut JNIEnv) -> bool {
     // SAFETY: `env` is a valid `JNIEnv*`.
     unsafe {
         if let Some(check) = (**env).ExceptionCheck
@@ -134,7 +135,7 @@ pub(super) unsafe fn jni_clear_exception(env: *mut JNIEnv) -> bool {
     }
 }
 
-pub(super) unsafe fn jni_delete_global_ref(env: *mut JNIEnv, obj: jobject) {
+pub(crate) unsafe fn jni_delete_global_ref(env: *mut JNIEnv, obj: jobject) {
     if obj.is_null() || env.is_null() {
         return;
     }
@@ -325,7 +326,7 @@ pub(super) unsafe fn call_void_4_ints(
     }
 }
 
-pub(super) unsafe fn jni_delete_local_ref(env: *mut JNIEnv, obj: jobject) {
+pub(crate) unsafe fn jni_delete_local_ref(env: *mut JNIEnv, obj: jobject) {
     if obj.is_null() || env.is_null() {
         return;
     }
@@ -339,7 +340,7 @@ pub(super) unsafe fn jni_delete_local_ref(env: *mut JNIEnv, obj: jobject) {
 
 /// Encodes a Rust UTF-8 string into a Java `String` via UTF-16 (`NewString`), avoiding
 /// Modified UTF-8 aborts on supplementary-plane emoji and embedded NULs.
-pub(super) unsafe fn to_jstring(env: *mut JNIEnv, s: &str) -> Option<jstring> {
+pub(crate) unsafe fn to_jstring(env: *mut JNIEnv, s: &str) -> Option<jstring> {
     let utf16: Vec<u16> = s.encode_utf16().collect();
     let len = jsize::try_from(utf16.len()).ok()?;
     // SAFETY: `env` is valid; `NewString` reads `len` UTF-16 code units without dereferencing when 0.
@@ -354,7 +355,7 @@ pub(super) unsafe fn to_jstring(env: *mut JNIEnv, s: &str) -> Option<jstring> {
 }
 
 /// Decodes a Java `String` into a Rust `String` via UTF-16 (`GetStringChars`).
-pub(super) unsafe fn from_jstring(env: *mut JNIEnv, jstr: jstring) -> Option<String> {
+pub(crate) unsafe fn from_jstring(env: *mut JNIEnv, jstr: jstring) -> Option<String> {
     if jstr.is_null() {
         return None;
     }
@@ -401,7 +402,7 @@ pub(super) unsafe fn to_jint_array(env: *mut JNIEnv, values: &[jint]) -> Option<
     }
 }
 
-unsafe fn to_jbyte_array(env: *mut JNIEnv, bytes: &[u8]) -> Option<jbyteArray> {
+pub(crate) unsafe fn to_jbyte_array(env: *mut JNIEnv, bytes: &[u8]) -> Option<jbyteArray> {
     let len = jsize::try_from(bytes.len()).ok()?;
     // SAFETY: `env` is valid; `SetByteArrayRegion` copies `len` bytes when non-empty.
     unsafe {
@@ -424,7 +425,7 @@ unsafe fn to_jbyte_array(env: *mut JNIEnv, bytes: &[u8]) -> Option<jbyteArray> {
     }
 }
 
-unsafe fn from_jbyte_array(env: *mut JNIEnv, arr: jbyteArray) -> Option<Vec<u8>> {
+pub(crate) unsafe fn from_jbyte_array(env: *mut JNIEnv, arr: jbyteArray) -> Option<Vec<u8>> {
     if arr.is_null() {
         return None;
     }
@@ -482,9 +483,15 @@ pub(super) unsafe fn register_clipboard_natives(env: *mut JNIEnv) {
     }
 }
 
-/// Binds `RuneView.openUrl` for link launches. Replaces any previous view's global ref.
-pub(super) unsafe fn set_link_target(env: *mut JNIEnv, view: jobject, open_url: jmethodID) {
-    if open_url.is_null() {
+/// Binds `RuneView.openUrl` and `RuneView.shareText` for link and share launches. Replaces any
+/// previous view's global ref.
+pub(super) unsafe fn set_link_target(
+    env: *mut JNIEnv,
+    view: jobject,
+    open_url: jmethodID,
+    share_text: jmethodID,
+) {
+    if open_url.is_null() && share_text.is_null() {
         return;
     }
     // SAFETY: `env` and `view` are valid JNI handles on the UI thread.
@@ -501,7 +508,7 @@ pub(super) unsafe fn set_link_target(env: *mut JNIEnv, view: jobject, open_url: 
     let old = LINK_VIEW
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .replace(LinkTarget { obj: global, open_url });
+        .replace(LinkTarget { obj: global, open_url, share_text });
     if let Some(prev) = old {
         // SAFETY: `env` is valid and `prev.obj` was created by `NewGlobalRef`.
         unsafe { jni_delete_global_ref(env, prev.obj) };
@@ -604,6 +611,9 @@ pub(crate) fn open_url(url: &str) -> Result<(), String> {
                 let Some(target) = guard.as_ref() else {
                     return Err("no active Android view".into());
                 };
+                if target.open_url.is_null() {
+                    return Err("Android view does not expose openUrl".into());
+                }
                 let Some(new_local) = (**env).NewLocalRef else {
                     return Err("JNI NewLocalRef unavailable".into());
                 };
@@ -636,6 +646,84 @@ pub(crate) fn open_url(url: &str) -> Result<(), String> {
         }
     })
     .unwrap_or_else(|| Err("Android JNI unavailable".into()))
+}
+
+/// Returns `true` when an active `RuneView` exposes `shareText`.
+pub(crate) fn share_available() -> bool {
+    LINK_VIEW
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|target| !target.share_text.is_null())
+}
+
+/// Launches the Android share chooser (`Intent.ACTION_SEND`) via `RuneView.shareText`.
+///
+/// Returns `Err(None)` when no active view exposes `shareText` (unsupported), or `Err(Some(msg))`
+/// when launching the chooser failed.
+pub(crate) fn share_text(
+    text: &str,
+    title: Option<&str>,
+    subject: Option<&str>,
+) -> Result<(), Option<String>> {
+    with_jni_env(|env| {
+        // SAFETY: `env` is attached to the current thread. Promote the cached view global ref to a
+        // local ref under the lock so we never hold `LINK_VIEW` across `startActivity`.
+        unsafe {
+            let (view_local, method) = {
+                let guard = LINK_VIEW.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(target) = guard.as_ref().filter(|t| !t.share_text.is_null()) else {
+                    return Err(None);
+                };
+                let Some(local) = LocalRef::promote(env, target.obj) else {
+                    return Err(None);
+                };
+                (local, target.share_text)
+            };
+            let Some(jtext) = to_jstring(env, text) else {
+                return Err(Some("failed to encode share text for Android".into()));
+            };
+            let jtitle = match title {
+                Some(t) => match to_jstring(env, t) {
+                    Some(s) => s,
+                    None => {
+                        jni_delete_local_ref(env, jtext);
+                        return Err(Some("failed to encode share title for Android".into()));
+                    }
+                },
+                None => ptr::null_mut(),
+            };
+            let jsubject = match subject {
+                Some(s) => match to_jstring(env, s) {
+                    Some(js) => js,
+                    None => {
+                        jni_delete_local_ref(env, jtitle);
+                        jni_delete_local_ref(env, jtext);
+                        return Err(Some("failed to encode share subject for Android".into()));
+                    }
+                },
+                None => ptr::null_mut(),
+            };
+            let args = [jvalue { l: jtext }, jvalue { l: jtitle }, jvalue { l: jsubject }];
+            let ret = (**env)
+                .CallObjectMethodA
+                .map(|call| call(env, view_local.obj(), method, args.as_ptr()))
+                .unwrap_or(ptr::null_mut());
+            jni_delete_local_ref(env, jsubject);
+            jni_delete_local_ref(env, jtitle);
+            jni_delete_local_ref(env, jtext);
+            if jni_clear_exception(env) {
+                return Err(Some("Android share sheet threw an exception".into()));
+            }
+            if ret.is_null() {
+                return Ok(());
+            }
+            let msg = from_jstring(env, ret).unwrap_or_else(|| "couldn't open share sheet".into());
+            jni_delete_local_ref(env, ret);
+            Err(Some(msg))
+        }
+    })
+    .unwrap_or(Err(None))
 }
 
 pub(crate) fn clipboard_available() -> bool {

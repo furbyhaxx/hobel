@@ -397,15 +397,36 @@ class RuneIcon {
 """
 
 
-def compile_host(toolchain: Toolchain, app: AppCrate, stage: Path, api: int) -> list[Path]:
+def extra_kotlin_sources(app: AppCrate, args: argparse.Namespace) -> list[Path]:
+    roots: list[Path] = []
+    default_dir = app.manifest.parent / "android" / "src"
+    if default_dir.is_dir():
+        roots.append(default_dir.resolve())
+    for raw in getattr(args, "kotlin_src", None) or []:
+        path = Path(raw).expanduser().resolve()
+        if not path.is_dir():
+            raise AndroidError(f"--kotlin-src directory not found: {path}")
+        if path not in roots:
+            roots.append(path)
+    sources: list[Path] = []
+    for root in roots:
+        sources.extend(sorted(root.rglob("*.kt")))
+    return sources
+
+
+def compile_host(toolchain: Toolchain, app: AppCrate, stage: Path, api: int, extra_kotlin: Sequence[Path] = ()) -> list[Path]:
     kotlinc = Path(toolchain.kotlin_check().require())
     stdlib = toolchain.kotlin_stdlib
     assert stdlib is not None and toolchain.platform is not None and toolchain.tools is not None
     classes, dex = stage / "host.jar", stage / "dex"
     dex.mkdir()
-    print("Compiling the Rune Kotlin host…", flush=True)
+    sources = [*sorted(app.kotlin.rglob("*.kt")), *extra_kotlin]
+    if extra_kotlin:
+        print(f"Compiling the Rune Kotlin host (+{len(extra_kotlin)} app Kotlin file(s))…", flush=True)
+    else:
+        print("Compiling the Rune Kotlin host…", flush=True)
     command([kotlinc, "-cp", toolchain.platform, "-jvm-target", "11", "-d", classes,
-             *sorted(app.kotlin.rglob("*.kt"))], label="Kotlin host compilation")
+             *sources], label="Kotlin host compilation")
     command([toolchain.tools / "d8", "--lib", toolchain.platform, "--min-api", str(api),
              "--output", dex, classes, stdlib], label="Kotlin host dex compilation")
     return sorted(dex.glob("classes*.dex"))
@@ -560,7 +581,8 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
         if resources:
             res_args.append("--auto-add-overlay")
         libs = [rust_library(cargo, app, ABIS[name], toolchain.ndk, stage, name, profile, features) for name in names]
-        dex = compile_host(toolchain, app, stage, api)
+        extra_kotlin = extra_kotlin_sources(app, args)
+        dex = compile_host(toolchain, app, stage, api, extra_kotlin)
         print(f"Packaging {app_id} ({', '.join(names)})…", flush=True)
         apk, aab = package_app(toolchain, stage, manifest_path, res_args, dex, libs, key, bundle)
         if aab:
@@ -615,6 +637,7 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     parser.add_argument("--manifest-path", type=Path, help="Cargo.toml for the app or its workspace")
     parser.add_argument("-p", "--package", help="app package in a Cargo workspace")
     parser.add_argument("--android-manifest", type=Path, help="custom AndroidManifest.xml (default: next to Cargo.toml, or generated)")
+    parser.add_argument("--kotlin-src", type=Path, action="append", default=[], help="additional Kotlin source directory to compile alongside dev.rune.* (repeatable; <crate>/android/src is also included automatically)")
     parser.add_argument("--abi", choices=[*ABIS, "all"], help="all builds both 64-bit ABIs; default: connected device ABI, or arm64-v8a")
     parser.add_argument("--release", action="store_true", help="build and strip an optimized release binary")
     parser.add_argument("--app-id", help="application ID (e.g. com.example.my_app)")

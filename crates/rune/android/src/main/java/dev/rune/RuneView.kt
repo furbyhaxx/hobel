@@ -114,6 +114,7 @@ open class RuneView(
     init {
         System.loadLibrary(libName)
         RuneNotify.attach(context)
+        RuneCredentials.attach(context)
         clipboard = RuneClipboard.getOrCreate(context)
         selectionOverlay = RuneSelectionOverlay(
             hostView = this,
@@ -770,6 +771,34 @@ open class RuneView(
             null
         } catch (_: ActivityNotFoundException) {
             "no app opens this link"
+        } catch (e: RuntimeException) {
+            e.message ?: e.javaClass.simpleName
+        }
+    }
+
+    /**
+     * Called by Rust (via JNI) to present an Android share chooser (`Intent.ACTION_SEND`,
+     * `text/plain`). Returns `null` on success, or an error string when no activity handles the
+     * share intent or launching fails.
+     */
+    fun shareText(text: String, title: String?, subject: String?): String? {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            if (!subject.isNullOrEmpty()) {
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+            }
+        }
+        val chooser = Intent.createChooser(send, title?.ifEmpty { null })
+        val target = findActivity(context)
+        if (target == null) {
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            (target ?: context).startActivity(chooser)
+            null
+        } catch (_: ActivityNotFoundException) {
+            "no app can share text"
         } catch (e: RuntimeException) {
             e.message ?: e.javaClass.simpleName
         }

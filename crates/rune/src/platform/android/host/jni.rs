@@ -91,6 +91,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         // SAFETY: `env` is this thread's live JNI environment during `JNI_OnLoad`.
         unsafe { rune_notify::android::register_jni(env) };
         crate::platform::android::permissions::register(env);
+        crate::credentials::android::register(env);
         JNI_VERSION_1_6
     })
 }
@@ -138,12 +139,18 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
             return None;
         }
         let open_url = get_method(c"openUrl", c"(Ljava/lang/String;)Ljava/lang/String;");
+        let share_text = get_method(
+            c"shareText",
+            c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+        );
         let get_clipboard = get_method(c"getClipboard", c"()Ldev/rune/RuneClipboard;");
         let update_selection_ui = get_method(c"updateSelectionUi", selection_jni::UPDATE_SELECTION_UI_SIG);
         let set_surface_translucent = get_method(c"setSurfaceTranslucent", c"(Z)V");
         let post_message_dialog = get_method(c"postMessageDialog", super::message_dialog::POST_SIGNATURE);
         if let Some(del) = (**env).DeleteLocalRef { del(env, cls); }
-        if !open_url.is_null() { bridge::set_link_target(env, view, open_url); }
+        if !open_url.is_null() || !share_text.is_null() {
+            bridge::set_link_target(env, view, open_url, share_text);
+        }
         if !get_clipboard.is_null() { bridge::init_clipboard(env, view, get_clipboard); }
         let global = new_global(env, view);
         if global.is_null() {

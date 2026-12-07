@@ -50,6 +50,7 @@ pub mod print;
 pub mod render;
 pub mod rewind;
 pub mod runtime;
+pub mod share;
 pub mod spotlight;
 pub mod taskbar;
 pub mod text;
@@ -361,10 +362,11 @@ pub use overlay::wayland_layer::WaylandLayer;
 pub use pixels::Pixels;
 pub use platform::accent::SystemAccent;
 pub use platform::accent::system_accent;
-/// Incoming link integration for hosts embedding Rune on Android.
+/// Incoming link and runtime permission integration for hosts embedding Rune on Android.
 #[cfg(target_os = "android")]
 pub mod android {
     pub use crate::platform::android::handle_open_url;
+    pub use crate::platform::android::permissions;
 }
 
 #[cfg(target_os = "android")]
@@ -567,6 +569,8 @@ pub use shape::Gradient as ShapeGradient;
 pub use shape::LineCap;
 pub use shape::Path;
 pub use shape::Shape;
+pub use share::ShareRequest;
+pub use share::ShareResult;
 pub use shortcuts::DEFAULT_DOUBLE_PRESS_INTERVAL;
 pub use shortcuts::DoublePress;
 pub use shortcuts::GlobalShortcutEvent;

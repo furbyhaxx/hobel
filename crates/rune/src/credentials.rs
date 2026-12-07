@@ -2,10 +2,10 @@
 //! a refresh token.
 //!
 //! [`Credentials::system`] is the store the platform keeps for the person: the Keychain on macOS
-//! and iOS (generic passwords), Credential Manager on Windows (generic credentials) and the
-//! Secret Service over D-Bus on Linux (GNOME Keyring, KWallet; needs Rune's `dbus` feature).
-//! The web and Android have no store and return [`CredentialError::Unsupported`], so an app can
-//! fall back to asking each launch.
+//! and iOS (generic passwords), Credential Manager on Windows (generic credentials), Android
+//! Keystore (AES-256-GCM) with app-private `SharedPreferences` on Android, and the Secret Service
+//! over D-Bus on Linux (GNOME Keyring, KWallet; needs Rune's `dbus` feature). The web has no store
+//! and returns [`CredentialError::Unsupported`], so an app can fall back to asking each launch.
 //!
 //! A credential is keyed by a service name (a URL or a reverse-DNS name such as
 //! `com.example.notes.api`) and holds one account name and a secret as bytes. Writing a
@@ -54,6 +54,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use zeroize::Zeroizing;
 
+#[cfg(any(test, target_os = "android"))]
+pub(crate) mod android;
 #[cfg(any(test, target_vendor = "apple"))]
 mod apple;
 #[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
@@ -76,8 +78,7 @@ pub enum CredentialError {
     /// store's length limit), or the secret is larger than the store keeps (Credential Manager
     /// keeps 2,560 bytes).
     Invalid,
-    /// This platform has no credential store (the web, Android, Linux without the `dbus`
-    /// feature).
+    /// This platform has no credential store (the web, Linux without the `dbus` feature).
     Unsupported,
     /// The person declined a prompt, or the store stayed locked.
     Denied,
@@ -253,6 +254,8 @@ fn lock(map: &Memory) -> std::sync::MutexGuard<'_, BTreeMap<String, Credential>>
     map.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+#[cfg(target_os = "android")]
+use android as system;
 #[cfg(target_vendor = "apple")]
 use apple as system;
 #[cfg(all(target_os = "linux", feature = "dbus"))]
@@ -260,7 +263,7 @@ use secret_service as system;
 #[cfg(target_os = "windows")]
 use windows as system;
 
-#[cfg(not(any(target_vendor = "apple", target_os = "windows", all(target_os = "linux", feature = "dbus"))))]
+#[cfg(not(any(target_os = "android", target_vendor = "apple", target_os = "windows", all(target_os = "linux", feature = "dbus"))))]
 mod system {
     use super::{Credential, CredentialError};
 
