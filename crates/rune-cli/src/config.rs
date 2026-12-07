@@ -316,6 +316,12 @@ pub fn resolve_dev_config(args: &DevArgs, cwd: &Path) -> Result<ResolvedDevConfi
                 .map(PathBuf::from)
         });
 
+    let mut app_args = Vec::new();
+    if let Some(mobile) = args.mobile {
+        app_args.push(format!("--mobile={}", mobile.as_str()));
+    }
+    app_args.extend(args.app_args.iter().cloned());
+
     Ok(ResolvedDevConfig {
         meta,
         config_source,
@@ -328,7 +334,7 @@ pub fn resolve_dev_config(args: &DevArgs, cwd: &Path) -> Result<ResolvedDevConfi
         interactive,
         jobs,
         target_dir,
-        app_args: args.app_args.clone(),
+        app_args,
     })
 }
 

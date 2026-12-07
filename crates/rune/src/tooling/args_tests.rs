@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use super::args::{Args, HELP, RELAUNCH_DROPS, decode_argv};
-use super::flags::{FlagId, FlagValue, flag_names, flags, flags_for, lookup_flag};
+use super::args::{decode_argv, Args, HELP, RELAUNCH_DROPS};
+use super::flags::{flag_names, flags, flags_for, lookup_flag, FlagId, FlagValue};
 
 fn vec_s(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).to_owned()).collect()
@@ -10,7 +10,10 @@ fn vec_s(items: &[&str]) -> Vec<String> {
 
 #[test]
 fn release_without_tooling_leaves_process_args_untouched() {
-    let raw = vec_s(&["--snap", "out.png", "--size", "800x600", "--native", "--trace", "t.jsonl", "--doc", "a.txt"]);
+    let raw = vec_s(&[
+        "--snap", "out.png", "--size", "800x600", "--native", "--trace", "t.jsonl", "--doc",
+        "a.txt",
+    ]);
     let (args, extra) = Args::parse_process_argv(raw.clone(), false);
     assert!(!args.headless());
     assert!(args.snap.is_none());
@@ -44,7 +47,9 @@ fn with_tooling_parses_rune_flags_and_keeps_extras() {
 
 #[test]
 fn explicit_parse_from_still_parses_flags() {
-    let args = Args::parse_from(vec_s(&["--size", "640x480", "--theme", "light", "--doc", "b.txt"]));
+    let args = Args::parse_from(vec_s(&[
+        "--size", "640x480", "--theme", "light", "--doc", "b.txt",
+    ]));
     assert_eq!(args.size, Some((640.0, 480.0)));
     assert_eq!(args.theme.as_deref(), Some("light"));
 }
@@ -55,17 +60,29 @@ fn settle_flag_requires_snap_or_tree() {
     assert!(snap.settle && snap.headless());
     let tree = Args::parse_from(vec_s(&["--tree", "out.json", "--settle"]));
     assert!(tree.settle && tree.headless());
-    let both = Args::parse_from(vec_s(&["--snap", "out.png", "--tree", "out.json", "--settle"]));
+    let both = Args::parse_from(vec_s(&[
+        "--snap", "out.png", "--tree", "out.json", "--settle",
+    ]));
     assert!(both.settle);
 
     let default = Args::parse_from(vec_s(&["--snap", "out.png"]));
     assert!(!default.settle);
 
-    let alone = Args { settle: true, ..Args::defaults() };
+    let alone = Args {
+        settle: true,
+        ..Args::defaults()
+    };
     assert_eq!(alone.validate(), Err("--settle needs --snap or --tree"));
 
-    let with_trace = Args { settle: true, trace: Some(PathBuf::from("t.jsonl")), ..Args::defaults() };
-    assert_eq!(with_trace.validate(), Err("--settle needs --snap or --tree"));
+    let with_trace = Args {
+        settle: true,
+        trace: Some(PathBuf::from("t.jsonl")),
+        ..Args::defaults()
+    };
+    assert_eq!(
+        with_trace.validate(),
+        Err("--settle needs --snap or --tree")
+    );
 
     let raw = vec_s(&["--snap", "out.png", "--settle"]);
     let (off, extra) = Args::parse_process_argv(raw.clone(), false);
@@ -99,30 +116,68 @@ fn flags_metadata_invariants() {
     let mut names = HashSet::new();
     let mut shorts = HashSet::new();
     for spec in all {
-        assert!(spec.name.starts_with("--") && spec.name.len() > 2, "bad flag name: {:?}", spec.name);
-        assert!(names.insert(spec.name), "duplicate flag name: {}", spec.name);
+        assert!(
+            spec.name.starts_with("--") && spec.name.len() > 2,
+            "bad flag name: {:?}",
+            spec.name
+        );
+        assert!(
+            names.insert(spec.name),
+            "duplicate flag name: {}",
+            spec.name
+        );
         if let Some(short) = spec.short {
-            assert!(short.starts_with('-') && !short.starts_with("--") && short.len() == 2, "bad short flag: {short:?}");
+            assert!(
+                short.starts_with('-') && !short.starts_with("--") && short.len() == 2,
+                "bad short flag: {short:?}"
+            );
             assert!(shorts.insert(short), "duplicate short flag: {short}");
         }
-        assert!(!spec.description.is_empty() && spec.description.trim() == spec.description, "bad description on {}", spec.name);
-        assert!(!spec.description.contains('\n'), "multi-line description on {}", spec.name);
+        assert!(
+            !spec.description.is_empty() && spec.description.trim() == spec.description,
+            "bad description on {}",
+            spec.name
+        );
+        assert!(
+            !spec.description.contains('\n'),
+            "multi-line description on {}",
+            spec.name
+        );
         match spec.value {
             FlagValue::None => {}
             FlagValue::Required(hint) | FlagValue::Optional(hint) => {
-                assert!(!hint.is_empty() && hint.trim() == hint, "bad value hint on {}", spec.name);
+                assert!(
+                    !hint.is_empty() && hint.trim() == hint,
+                    "bad value hint on {}",
+                    spec.name
+                );
             }
         }
-        assert_eq!(spec.repeatable, spec.name == "--crop", "unexpected repeatable on {}", spec.name);
+        assert_eq!(
+            spec.repeatable,
+            spec.name == "--crop",
+            "unexpected repeatable on {}",
+            spec.name
+        );
         if spec.name != "--help" && spec.feature.is_none() {
-            assert!(HELP.contains(spec.name), "{} is missing from HELP", spec.name);
+            assert!(
+                HELP.contains(spec.name),
+                "{} is missing from HELP",
+                spec.name
+            );
         }
     }
     for short in &shorts {
-        assert!(!names.contains(short), "short flag {short} collides with a long flag");
+        assert!(
+            !names.contains(short),
+            "short flag {short} collides with a long flag"
+        );
     }
     for drop_flag in RELAUNCH_DROPS {
-        assert!(all.iter().any(|spec| spec.name == *drop_flag), "RELAUNCH_DROPS entry {drop_flag} missing from flags()");
+        assert!(
+            all.iter().any(|spec| spec.name == *drop_flag),
+            "RELAUNCH_DROPS entry {drop_flag} missing from flags()"
+        );
     }
 }
 
@@ -135,7 +190,8 @@ fn flags_and_parser_stay_synchronized() {
             std::fs::remove_file(&self.0).ok();
         }
     }
-    let script_path = std::env::temp_dir().join(format!("rune-args-flags-test-{}.json", std::process::id()));
+    let script_path =
+        std::env::temp_dir().join(format!("rune-args-flags-test-{}.json", std::process::id()));
     std::fs::write(&script_path, "[]").unwrap();
     let _guard = TempFile(script_path.clone());
     let script_str = script_path.to_string_lossy().into_owned();
@@ -154,6 +210,9 @@ fn flags_and_parser_stay_synchronized() {
             "--size" => (vec![], Some("800x600")),
             "--scale" => (vec![], Some("2")),
             "--theme" => (vec![], Some("dark")),
+            "--mobile" => (vec![], Some("tablet")),
+            "--safe-area" => (vec![], Some("47,0,34,0")),
+            "--keyboard" => (vec![], Some("300")),
             "--scroll-bars" => (vec![], Some("always")),
             "--font-smoothing" => (vec![], Some("off")),
             "--script" => (vec![], Some("script.json")),
@@ -201,43 +260,86 @@ fn flags_and_parser_stay_synchronized() {
         let (companions, sample) = sample_for(spec.name);
         match spec.value {
             FlagValue::None => {
-                assert!(sample.is_none(), "unexpected sample value for FlagValue::None flag {}", spec.name);
+                assert!(
+                    sample.is_none(),
+                    "unexpected sample value for FlagValue::None flag {}",
+                    spec.name
+                );
                 let mut argv = vec_s(&companions);
                 argv.push(spec.name.to_owned());
                 let (_, extra) = Args::parse_process_argv(argv, true);
-                assert!(extra.is_empty(), "{} left unexpected extra args: {extra:?}", spec.name);
+                assert!(
+                    extra.is_empty(),
+                    "{} left unexpected extra args: {extra:?}",
+                    spec.name
+                );
             }
             FlagValue::Required(_) => {
-                let value = sample.unwrap_or_else(|| panic!("add a sample value in args_tests.rs for {}", spec.name));
+                let value = sample.unwrap_or_else(|| {
+                    panic!("add a sample value in args_tests.rs for {}", spec.name)
+                });
                 let mut argv = vec_s(&companions);
                 argv.push(spec.name.to_owned());
                 argv.push(value.to_owned());
                 let (_, extra) = Args::parse_process_argv(argv, true);
-                assert!(extra.is_empty(), "{} {value} left unexpected extra args: {extra:?}", spec.name);
+                assert!(
+                    extra.is_empty(),
+                    "{} {value} left unexpected extra args: {extra:?}",
+                    spec.name
+                );
                 if spec.repeatable {
                     let mut repeated = vec_s(&companions);
-                    repeated.extend([spec.name.to_owned(), value.to_owned(), spec.name.to_owned(), value.to_owned()]);
+                    repeated.extend([
+                        spec.name.to_owned(),
+                        value.to_owned(),
+                        spec.name.to_owned(),
+                        value.to_owned(),
+                    ]);
                     let (args, extra) = Args::parse_process_argv(repeated, true);
-                    assert!(extra.is_empty(), "repeated {} left unexpected extra args: {extra:?}", spec.name);
-                    assert_eq!(args.crops.len(), 2, "repeated {} should accumulate", spec.name);
+                    assert!(
+                        extra.is_empty(),
+                        "repeated {} left unexpected extra args: {extra:?}",
+                        spec.name
+                    );
+                    assert_eq!(
+                        args.crops.len(),
+                        2,
+                        "repeated {} should accumulate",
+                        spec.name
+                    );
                 }
             }
             FlagValue::Optional(_) => {
-                let value = sample.unwrap_or_else(|| panic!("add a sample value in args_tests.rs for {}", spec.name));
+                let value = sample.unwrap_or_else(|| {
+                    panic!("add a sample value in args_tests.rs for {}", spec.name)
+                });
                 let mut bare = vec_s(&companions);
                 bare.push(spec.name.to_owned());
                 let (_, extra_bare) = Args::parse_process_argv(bare, true);
-                assert!(extra_bare.is_empty(), "bare {} left unexpected extra args: {extra_bare:?}", spec.name);
+                assert!(
+                    extra_bare.is_empty(),
+                    "bare {} left unexpected extra args: {extra_bare:?}",
+                    spec.name
+                );
 
                 let mut bare_then_app = vec_s(&companions);
                 bare_then_app.extend([spec.name.to_owned(), "--app-flag".to_owned()]);
                 let (_, extra_app) = Args::parse_process_argv(bare_then_app, true);
-                assert_eq!(extra_app, vec_s(&["--app-flag"]), "bare {} swallowed app flag", spec.name);
+                assert_eq!(
+                    extra_app,
+                    vec_s(&["--app-flag"]),
+                    "bare {} swallowed app flag",
+                    spec.name
+                );
 
                 let mut with_val = vec_s(&companions);
                 with_val.extend([spec.name.to_owned(), value.to_owned()]);
                 let (_, extra_val) = Args::parse_process_argv(with_val, true);
-                assert!(extra_val.is_empty(), "{} {value} left unexpected extra args: {extra_val:?}", spec.name);
+                assert!(
+                    extra_val.is_empty(),
+                    "{} {value} left unexpected extra args: {extra_val:?}",
+                    spec.name
+                );
             }
         }
     }
@@ -251,7 +353,8 @@ fn flags_and_parser_stay_synchronized() {
             assert_eq!(lookup_flag(short), Some(*id));
         }
         assert!(
-            all.iter().any(|spec| spec.name == *name && spec.short == *short),
+            all.iter()
+                .any(|spec| spec.name == *name && spec.short == *short),
             "parser flag {name} ({short:?}) missing from flags()"
         );
     }
@@ -264,7 +367,10 @@ fn flags_feature_gating() {
     #[cfg(feature = "hot")]
     {
         for name in hot_flags {
-            let spec = all.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("{name} missing under feature hot"));
+            let spec = all
+                .iter()
+                .find(|s| s.name == name)
+                .unwrap_or_else(|| panic!("{name} missing under feature hot"));
             assert_eq!(spec.feature, Some("hot"));
         }
         for spec in all {
@@ -276,7 +382,10 @@ fn flags_feature_gating() {
     #[cfg(not(feature = "hot"))]
     {
         for name in hot_flags {
-            assert!(!all.iter().any(|s| s.name == name), "{name} must not appear without feature hot");
+            assert!(
+                !all.iter().any(|s| s.name == name),
+                "{name} must not appear without feature hot"
+            );
         }
         for spec in all {
             assert_eq!(spec.feature, None, "unexpected feature on {}", spec.name);
@@ -329,4 +438,50 @@ fn font_smoothing_flag_parses_all_modes_and_rejects_unknown() {
     }
     assert!(parse_font_smoothing("unknown").is_err());
     assert!(parse_font_smoothing("").is_err());
+}
+
+#[test]
+fn mobile_preview_flags_apply_presets_and_explicit_overrides() {
+    use super::args::{parse_non_negative, parse_safe_area, MobilePreset};
+
+    let (phone, extra) = Args::parse_process_argv(vec_s(&["--mobile", "--app-arg"]), true);
+    assert_eq!(phone.mobile, Some(MobilePreset::Phone));
+    assert_eq!(phone.size, Some((390.0, 844.0)));
+    assert_eq!(phone.safe_area, Some([47.0, 0.0, 34.0, 0.0]));
+    assert!(phone.touch);
+    assert_eq!(extra, vec_s(&["--app-arg"]));
+
+    let (tablet, extra) =
+        Args::parse_process_argv(vec_s(&["--mobile=tablet", "--keyboard=300"]), true);
+    assert_eq!(tablet.mobile, Some(MobilePreset::Tablet));
+    assert_eq!(tablet.size, Some((820.0, 1180.0)));
+    assert_eq!(tablet.safe_area, Some([24.0, 0.0, 20.0, 0.0]));
+    assert_eq!(tablet.keyboard_inset, Some(300.0));
+    assert!(tablet.touch);
+    assert!(extra.is_empty());
+
+    // Explicit --size and --safe-area before or after --mobile take precedence.
+    let (custom, _) = Args::parse_process_argv(
+        vec_s(&[
+            "--size",
+            "412x915",
+            "--mobile",
+            "phone",
+            "--safe-area",
+            "32,0,24,0",
+        ]),
+        true,
+    );
+    assert_eq!(custom.size, Some((412.0, 915.0)));
+    assert_eq!(custom.safe_area, Some([32.0, 0.0, 24.0, 0.0]));
+    assert!(custom.touch);
+
+    assert_eq!(
+        parse_safe_area("10, 20, 30, 40"),
+        Ok([10.0, 20.0, 30.0, 40.0])
+    );
+    assert!(parse_safe_area("10,20,30").is_err());
+    assert!(parse_safe_area("-1,0,0,0").is_err());
+    assert_eq!(parse_non_negative("0", "--keyboard"), Ok(0.0));
+    assert!(parse_non_negative("-5", "--keyboard").is_err());
 }

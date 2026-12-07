@@ -53,6 +53,8 @@ pub mod runtime;
 pub mod share;
 pub mod spotlight;
 pub mod taskbar;
+#[path = "test_harness/mod.rs"]
+pub mod test;
 pub mod text;
 pub mod tooling;
 pub mod tray;

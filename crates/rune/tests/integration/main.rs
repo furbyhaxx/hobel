@@ -115,6 +115,7 @@ mod stick_resize;
 mod sticky;
 mod sticky_paint;
 mod sticky_showing;
+mod test_harness;
 mod text_case;
 mod text_geometry;
 mod theme_blend;

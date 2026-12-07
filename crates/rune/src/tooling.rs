@@ -284,7 +284,9 @@ mod strip;
 #[path = "tooling/trace.rs"]
 mod trace;
 
-pub use args::{Args, is_headless};
+pub use args::{Args, MobilePreset, is_headless};
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use args::MOBILE_PREVIEW_KEYBOARD_HEIGHT;
 pub use args::{RELAUNCH_DROPS, without_relaunch_drops};
 pub use flags::{FlagSpec, FlagValue, flags};
 pub(crate) use args::*;

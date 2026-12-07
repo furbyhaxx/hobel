@@ -134,6 +134,7 @@ hot = []
             interactive: None,
             jobs: Some(2),
             target_dir: None,
+            mobile: None,
             app_args: Vec::new(),
         },
         &app,
@@ -562,6 +563,7 @@ fn dev_interactive_auto_detects_tty_honors_overrides_and_formats_accurate_banner
         interactive: None,
         jobs: Some(2),
         target_dir: None,
+        mobile: None,
         app_args: Vec::new(),
     };
 

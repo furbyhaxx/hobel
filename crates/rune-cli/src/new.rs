@@ -7,14 +7,14 @@ use std::process::Command;
 
 use crate::args::NewArgs;
 use crate::git_rev;
-use crate::{CliError, DEFAULT_REPO_URL, DEFAULT_REV, default_patches};
+use crate::{default_patches, CliError, DEFAULT_REPO_URL, DEFAULT_REV};
 
 const RUST_KEYWORDS: &[&str] = &[
-    "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum",
-    "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move",
-    "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super", "trait", "true",
-    "type", "unsafe", "use", "where", "while", "abstract", "become", "box", "do", "final",
-    "macro", "override", "priv", "try", "typeof", "unsized", "virtual", "yield", "gen",
+    "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern",
+    "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub",
+    "ref", "return", "self", "Self", "static", "struct", "super", "trait", "true", "type",
+    "unsafe", "use", "where", "while", "abstract", "become", "box", "do", "final", "macro",
+    "override", "priv", "try", "typeof", "unsized", "virtual", "yield", "gen",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,9 +64,7 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
             .file_name()
             .and_then(|s| s.to_str())
             .ok_or_else(|| {
-                CliError::usage(
-                    "could not infer package name from path; pass --name <package>",
-                )
+                CliError::usage("could not infer package name from path; pass --name <package>")
             })?
             .to_string(),
     };
@@ -74,10 +72,7 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
 
     if target_dir.exists() && !opts.force {
         let mut entries = fs::read_dir(&target_dir).map_err(|err| {
-            CliError::new(format!(
-                "failed to inspect {}: {err}",
-                target_dir.display()
-            ))
+            CliError::new(format!("failed to inspect {}: {err}", target_dir.display()))
         })?;
         if entries.next().is_some() {
             return Err(CliError::new(format!(
@@ -129,28 +124,44 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
     };
 
     let src_dir = target_dir.join("src");
-    fs::create_dir_all(&src_dir).map_err(|err| {
-        CliError::new(format!(
-            "failed to create {}: {err}",
-            src_dir.display()
-        ))
-    })?;
+    fs::create_dir_all(&src_dir)
+        .map_err(|err| CliError::new(format!("failed to create {}: {err}", src_dir.display())))?;
 
     let mut cargo_toml = render_cargo_toml(&pkg_name, &source, &patches);
     let title = display_title(&pkg_name);
-    if opts.android {
+    let has_lib = opts.android || opts.web;
+    if has_lib {
         let lib = pkg_name.replace('-', "_");
+        if opts.web {
+            cargo_toml.push_str(
+                "\n[target.'cfg(target_arch = \"wasm32\")'.dependencies]\nwasm-bindgen = \"0.2\"\n",
+            );
+        }
         cargo_toml.push_str("\n[lib]\ncrate-type = [\"cdylib\", \"rlib\"]\n");
-        write_file(&src_dir.join("lib.rs"), &render_app_rs(&title, true))?;
-        write_file(&src_dir.join("main.rs"), &format!("fn main() {{\n    {lib}::start();\n}}\n"))?;
-        let manifest = crate::android::MANIFEST
-            .replace("__RUNE_APP_ID__", &format!("dev.rune.app_{}", lib.to_ascii_lowercase()))
-            .replace("__RUNE_VERSION__", "0.1.0")
-            .replace("__RUNE_LABEL__", &title)
-            .replace("__RUNE_LIB__", &lib);
-        write_file(&target_dir.join("AndroidManifest.xml"), &manifest)?;
+        write_file(
+            &src_dir.join("lib.rs"),
+            &render_app_rs(&title, opts.android, opts.web),
+        )?;
+        write_file(
+            &src_dir.join("main.rs"),
+            &format!("fn main() {{\n    {lib}::start();\n}}\n"),
+        )?;
+        if opts.android {
+            let manifest = crate::android::MANIFEST
+                .replace(
+                    "__RUNE_APP_ID__",
+                    &format!("dev.rune.app_{}", lib.to_ascii_lowercase()),
+                )
+                .replace("__RUNE_VERSION__", "0.1.0")
+                .replace("__RUNE_LABEL__", &title)
+                .replace("__RUNE_LIB__", &lib);
+            write_file(&target_dir.join("AndroidManifest.xml"), &manifest)?;
+        }
     } else {
-        write_file(&src_dir.join("main.rs"), &render_app_rs(&title, false))?;
+        write_file(
+            &src_dir.join("main.rs"),
+            &render_app_rs(&title, false, false),
+        )?;
     }
     write_file(&target_dir.join("Cargo.toml"), &cargo_toml)?;
     write_file(&target_dir.join("rune.toml"), &render_rune_toml(&pkg_name))?;
@@ -158,7 +169,7 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
     write_file(&target_dir.join(".gitignore"), "/target\n")?;
     write_file(
         &target_dir.join("README.md"),
-        &render_readme(&pkg_name, &source, opts.android),
+        &render_readme(&pkg_name, &source, opts.android, opts.web),
     )?;
 
     if !opts.no_git && !inside_git_repo(&target_dir) {
@@ -184,8 +195,12 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
     println!("  cd {}", opts.target.display());
     println!("  rune dev");
     if opts.android {
+        println!("  rune dev --mobile");
         println!("  rune doctor --android");
         println!("  rune android run");
+    }
+    if opts.web {
+        println!("  rune web dev");
     }
     Ok(())
 }
@@ -237,12 +252,21 @@ pub fn render_rune_toml(pkg_name: &str) -> String {
     )
 }
 
-fn render_app_rs(title: &str, android: bool) -> String {
-    let (entry, android_entry) = if android {
-        ("pub fn start", "\nrune::android_main!(start);\n")
+fn render_app_rs(title: &str, android: bool, web: bool) -> String {
+    let entry = if android || web {
+        "pub fn start"
     } else {
-        ("fn main", "")
+        "fn main"
     };
+    let mut target_entries = String::new();
+    if android {
+        target_entries.push_str("\nrune::android_main!(start);\n");
+    }
+    if web {
+        target_entries.push_str(
+            "\n#[cfg(target_arch = \"wasm32\")]\n#[wasm_bindgen::prelude::wasm_bindgen(start)]\npub fn web_start() {\n    start();\n}\n",
+        );
+    }
     format!(
         r#"#![forbid(unsafe_code)]
 
@@ -261,7 +285,7 @@ pub struct State {{
         ..AppSpec::new("{title}", (360.0, 220.0), State::default, view::view)
     }});
 }}
-{android_entry}
+{target_entries}
 #[cfg(test)]
 mod tests {{
     use super::*;
@@ -349,7 +373,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 "#;
 
-fn render_readme(pkg_name: &str, source: &RuneSource, android: bool) -> String {
+fn render_readme(pkg_name: &str, source: &RuneSource, android: bool, web: bool) -> String {
     let pin_note = match source {
         RuneSource::Git { rev: Some(rev), .. } => {
             let short = &rev[..rev.len().min(12)];
@@ -365,13 +389,21 @@ fn render_readme(pkg_name: &str, source: &RuneSource, android: bool) -> String {
         }
     };
 
-    let (platforms, android_docs) = if android {
-        ("desktop and Android", "\n## Android\n\nWith an emulator running or a device connected:\n\n```sh\nrune doctor --android\nrune android run\n```\n")
-    } else {
-        ("desktop", "")
+    let platforms = match (android, web) {
+        (true, true) => "desktop, Android, and Web",
+        (true, false) => "desktop and Android",
+        (false, true) => "desktop and Web",
+        (false, false) => "desktop",
     };
+    let mut extra_docs = String::new();
+    if android {
+        extra_docs.push_str("\n## Android\n\nPreview mobile layout on desktop with `rune dev --mobile` (press `F8` to toggle a simulated soft keyboard).\n\nWith an emulator running or a device connected:\n\n```sh\nrune doctor --android\nrune android run\n```\n");
+    }
+    if web {
+        extra_docs.push_str("\n## Web\n\n```sh\nrune web dev\nrune web build\n```\n");
+    }
     format!(
-        "# {pkg_name}\n\nA Rune {platforms} application.\n\n## Develop\n\n```sh\nrune dev\n```\n\nEdit `src/view.rs` to see live updates. Struct/state or signature changes automatically trigger a rebuild and relaunch.\n{android_docs}\n## Verify\n\n```sh\nrune check\ncargo test\ncargo run -- --snap preview.png --scene on\n```\n\n## Rune pin\n\n{pin_note}"
+        "# {pkg_name}\n\nA Rune {platforms} application.\n\n## Develop\n\n```sh\nrune dev\n```\n\nEdit `src/view.rs` to see live updates. Struct/state or signature changes automatically trigger a rebuild and relaunch.\n{extra_docs}\n## Verify\n\n```sh\nrune check\nrune audit\ncargo test\ncargo run -- --snap preview.png --scene on\n```\n\n## Rune pin\n\n{pin_note}"
     )
 }
 

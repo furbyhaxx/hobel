@@ -186,6 +186,26 @@ define_flags! {
         value: FlagValue::Required("dark|light"),
         description: "system appearance",
     },
+    Mobile => {
+        name: "--mobile",
+        value: FlagValue::Optional("phone|tablet"),
+        description: "simulate a mobile device viewport, touch input, and safe-area insets (default phone)",
+    },
+    Touch => {
+        name: "--touch",
+        value: FlagValue::None,
+        description: "enable coarse touch controls (PrimaryPointer::Touch) on startup",
+    },
+    SafeArea => {
+        name: "--safe-area",
+        value: FlagValue::Required("T,R,B,L"),
+        description: "safe-area insets in logical points (top,right,bottom,left)",
+    },
+    Keyboard => {
+        name: "--keyboard",
+        value: FlagValue::Required("H"),
+        description: "simulated software keyboard bottom inset in logical points",
+    },
     ScrollBars => {
         name: "--scroll-bars",
         value: FlagValue::Required("MODE"),
@@ -373,7 +393,11 @@ pub(crate) const fn flag_names() -> &'static [(FlagId, &'static str, Option<&'st
 }
 
 pub(crate) const fn flags_for(dev_tooling: bool) -> &'static [FlagSpec] {
-    if dev_tooling { FLAGS } else { &[] }
+    if dev_tooling {
+        FLAGS
+    } else {
+        &[]
+    }
 }
 
 /// Static metadata for every command-line flag Rune's tooling parser accepts in this build.

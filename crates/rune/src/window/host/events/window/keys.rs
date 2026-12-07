@@ -112,6 +112,25 @@ impl Host {
         // the window menu's Alt+Space, posted rather than run inside the key's message.
         let suppress = self.ime.step_dead_key(&event);
         let logical = (pressed && !suppress).then(|| map_key_event(&event, self.mods)).flatten();
+        if pressed
+            && !event.repeat
+            && !suppress
+            && self.args.mobile.is_some()
+            && matches!(logical, Some(crate::KeyEvent { key: crate::Key::Function(8), mods }) if mods == crate::Mods::default())
+        {
+            let rt = app.rt_mut();
+            let next = if rt.keyboard_inset() > 0.0 {
+                0.0
+            } else {
+                crate::tooling::MOBILE_PREVIEW_KEYBOARD_HEIGHT
+            };
+            rt.set_keyboard_inset(next);
+            self.reset_frame_hold();
+            if let Some(l) = &self.win {
+                l.request_redraw();
+            }
+            return;
+        }
         #[cfg(target_os = "windows")]
         let win_menu_accel = if pressed && !suppress && !event.repeat {
             let physical = match event.physical_key {

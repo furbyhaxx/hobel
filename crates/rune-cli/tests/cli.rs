@@ -3,21 +3,21 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rune_cli::args::{AndroidAction, AndroidArgs, Command, DevArgs, DevMode, NewArgs, parse};
-use rune_cli::config::{resolve_dev_config};
-use rune_cli::dev::hot::{ChangeDecision, build_dx_args, classify_change};
+use rune_cli::args::{parse, AndroidAction, AndroidArgs, Command, DevArgs, DevMode, NewArgs};
+use rune_cli::config::resolve_dev_config;
+use rune_cli::dev::hot::{build_dx_args, classify_change, ChangeDecision};
 use rune_cli::dev::mirror::{
     discover_layout, prune_workspace_manifest, resolve_bin_entry_keys, resolve_package_crate_key,
     sync_mirror, touch_bin_entries,
 };
 use rune_cli::dev::restart::build_cargo_run_args;
-use rune_cli::dev::{SelectedMode, select_mode};
-use rune_cli::dx::{DxStatus, is_required_dioxus_version};
+use rune_cli::dev::{select_mode, SelectedMode};
+use rune_cli::dx::{is_required_dioxus_version, DxStatus};
 use rune_cli::glob;
-use rune_cli::guard::{GuardOutcome, check_edit, contract};
-use rune_cli::new::{self, RuneSource, render_cargo_toml, validate_package_name};
+use rune_cli::guard::{check_edit, contract, GuardOutcome};
+use rune_cli::new::{self, render_cargo_toml, validate_package_name, RuneSource};
 use rune_cli::pins::{check_pins, required_patches_from_manifest};
-use rune_cli::watch::{FileCache, Snapshot, diff_snapshots, scan_sources};
+use rune_cli::watch::{diff_snapshots, scan_sources, FileCache, Snapshot};
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -27,7 +27,8 @@ impl TempDir {
     #[allow(clippy::expect_used)]
     fn new(tag: &str) -> Self {
         let id = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("rune-cli-test-{tag}-{}-{id}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("rune-cli-test-{tag}-{}-{id}", std::process::id()));
         fs::remove_dir_all(&dir).ok();
         fs::create_dir_all(&dir).expect("create temp dir");
         Self(dir)
@@ -72,6 +73,7 @@ fn args_parse_all_commands_and_cargo_subcommand_prefix() {
             no_git: true,
             no_lockfile: true,
             android: false,
+            web: false,
         })
     );
 
@@ -102,7 +104,10 @@ fn args_parse_all_commands_and_cargo_subcommand_prefix() {
         other => panic!("expected Dev, got {other:?}"),
     }
 
-    assert!(parse(&svec(&["rune", "new", "a", "--path", ".", "--rev", "deadbeef"])).is_err());
+    assert!(parse(&svec(&[
+        "rune", "new", "a", "--path", ".", "--rev", "deadbeef"
+    ]))
+    .is_err());
     assert!(parse(&svec(&["rune", "dev", "--port", "0"])).is_err());
     assert!(parse(&svec(&["rune", "dev", "--mode", "bogus"])).is_err());
     assert!(parse(&svec(&["rune", "unknown"])).is_err());
@@ -111,18 +116,45 @@ fn args_parse_all_commands_and_cargo_subcommand_prefix() {
 #[test]
 fn android_commands_route_abi_options_and_adb_arguments() {
     for (verb, action, rest) in [
-        ("build", AndroidAction::Build, &["my app", "--abi", "all", "--release"][..]),
-        ("run", AndroidAction::Run, &["--manifest-path=app/Cargo.toml", "-s", "emulator-5554"][..]),
+        (
+            "build",
+            AndroidAction::Build,
+            &["my app", "--abi", "all", "--release"][..],
+        ),
+        (
+            "run",
+            AndroidAction::Run,
+            &["--manifest-path=app/Cargo.toml", "-s", "emulator-5554"][..],
+        ),
         ("devices", AndroidAction::Devices, &[][..]),
-        ("logcat", AndroidAction::Logcat, &["-s", "emulator-5554", "--", "-d", "-s", "Rune"][..]),
+        (
+            "logcat",
+            AndroidAction::Logcat,
+            &["-s", "emulator-5554", "--", "-d", "-s", "Rune"][..],
+        ),
     ] {
         let mut argv = svec(&["cargo-rune", "rune", "android", verb]);
         argv.extend(svec(rest));
-        assert_eq!(parse(&argv).unwrap(), Command::Android(AndroidArgs { action, args: svec(rest) }));
+        assert_eq!(
+            parse(&argv).unwrap(),
+            Command::Android(AndroidArgs {
+                action,
+                args: svec(rest)
+            })
+        );
     }
-    assert!(matches!(parse(&svec(&["rune", "new", "demo", "--android"])), Ok(Command::New(args)) if args.android));
-    assert!(matches!(parse(&svec(&["rune", "doctor", "--android"])), Ok(Command::Doctor(args)) if args.android));
-    assert_eq!(parse(&svec(&["rune", "android", "deploy"])).unwrap_err().exit_code, 2);
+    assert!(
+        matches!(parse(&svec(&["rune", "new", "demo", "--android"])), Ok(Command::New(args)) if args.android)
+    );
+    assert!(
+        matches!(parse(&svec(&["rune", "doctor", "--android"])), Ok(Command::Doctor(args)) if args.android)
+    );
+    assert_eq!(
+        parse(&svec(&["rune", "android", "deploy"]))
+            .unwrap_err()
+            .exit_code,
+        2
+    );
 }
 
 #[test]
@@ -139,7 +171,8 @@ fn android_doctor_reports_missing_sdk_without_breaking_desktop_diagnostics() {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
     }
     let mut rune = std::process::Command::new(env!("CARGO_BIN_EXE_rune"));
-    rune.arg("doctor").current_dir(dir.path())
+    rune.arg("doctor")
+        .current_dir(dir.path())
         .env("ANDROID_HOME", dir.path().join("missing-sdk"))
         .env("JAVA_HOME", dir.path().join("jdk"))
         .env_remove("ANDROID_SDK_ROOT")
@@ -151,15 +184,27 @@ fn android_doctor_reports_missing_sdk_without_breaking_desktop_diagnostics() {
     assert!(String::from_utf8_lossy(&optional.stdout).contains("missing Android SDK"));
     assert_eq!(strict.status.code(), Some(1));
     let output = String::from_utf8_lossy(&strict.stdout);
-    assert!(output.contains("missing Android SDK: install the Android SDK and set ANDROID_HOME"), "{output}");
-    assert!(output.contains("missing Android build-tools") && output.contains("sdkmanager"), "{output}");
-    assert!(output.contains("found javac 11; install JDK 17 or later"), "{output}");
+    assert!(
+        output.contains("missing Android SDK: install the Android SDK and set ANDROID_HOME"),
+        "{output}"
+    );
+    assert!(
+        output.contains("missing Android build-tools") && output.contains("sdkmanager"),
+        "{output}"
+    );
+    assert!(
+        output.contains("found javac 11; install JDK 17 or later"),
+        "{output}"
+    );
 }
 
 #[test]
 fn glob_handles_double_star_classes_and_windows_separators() {
     assert!(glob::matches("src/ui/button.rs", "src/ui/**/*.rs"));
-    assert!(glob::matches("src/ui/nested/deep/button.rs", "src/ui/**/*.rs"));
+    assert!(glob::matches(
+        "src/ui/nested/deep/button.rs",
+        "src/ui/**/*.rs"
+    ));
     assert!(glob::matches(r"src\ui\nested\button.rs", "src/ui/**/*.rs"));
     assert!(!glob::matches("src/main.rs", "src/ui/**/*.rs"));
     assert!(glob::matches("src/view.rs", "./src/view.rs"));
@@ -208,13 +253,17 @@ fn guard_matches_rune_dev_guard_contract_rules() {
         );
     }
 
-    let inert_attrs = "#[doc = \"view\"] #[inline(never)] #[cold] #[allow(unused)] fn view() { let n = 1; }";
+    let inert_attrs =
+        "#[doc = \"view\"] #[inline(never)] #[cold] #[allow(unused)] fn view() { let n = 1; }";
     assert_eq!(
         check_edit(inert_attrs, &inert_attrs.replace("n = 1", "n = 2")),
         GuardOutcome::Compatible
     );
     assert_eq!(
-        check_edit(inert_attrs, &inert_attrs.replace("inline(never)", "inline(always)")),
+        check_edit(
+            inert_attrs,
+            &inert_attrs.replace("inline(never)", "inline(always)")
+        ),
         GuardOutcome::RestartNeeded
     );
 
@@ -314,6 +363,7 @@ fn rune_new_scaffolds_valid_pinned_project_and_passes_pin_checks() {
         no_git: true,
         no_lockfile: true,
         android: false,
+        web: false,
     })
     .unwrap();
 
@@ -330,7 +380,8 @@ fn rune_new_scaffolds_valid_pinned_project_and_passes_pin_checks() {
     assert!(manifest.contains("[profile.rune-hot]"));
 
     // Generated Cargo.toml must match Rune's root [patch.crates-io] exactly.
-    let root_manifest = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml")).unwrap();
+    let root_manifest =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml")).unwrap();
     let required = required_patches_from_manifest(&root_manifest).unwrap();
     assert!(!required.is_empty());
     let problems = check_pins(&manifest, &required, None, None).unwrap();
@@ -347,7 +398,9 @@ fn rune_new_scaffolds_valid_pinned_project_and_passes_pin_checks() {
         no_git: true,
         no_lockfile: true,
         android: false,
-    }).is_err());
+        web: false,
+    })
+    .is_err());
 
     assert!(validate_package_name("good-app_1").is_ok());
     assert!(validate_package_name("1bad").is_err());
@@ -389,6 +442,7 @@ port = 18001
         interactive: None,
         jobs: Some(2),
         target_dir: None,
+        mobile: None,
         app_args: Vec::new(),
     };
 
@@ -456,14 +510,18 @@ fn pins_detects_missing_patch_mismatched_rev_and_lock_drift() {
         },
         &required,
     );
-    assert!(check_pins(&manifest, &required, None, None).unwrap().is_empty());
+    assert!(check_pins(&manifest, &required, None, None)
+        .unwrap()
+        .is_empty());
 
     let missing = manifest.replace(
         "winit = { git = \"https://github.com/anomalyco/rune\", rev = \"aaaaaaaaaaaa\" }\n",
         "",
     );
     let probs = check_pins(&missing, &required, None, None).unwrap();
-    assert!(probs.iter().any(|p| p.contains("patch.crates-io.winit: missing")));
+    assert!(probs
+        .iter()
+        .any(|p| p.contains("patch.crates-io.winit: missing")));
 
     let mismatched = manifest.replace(
         "winit = { git = \"https://github.com/anomalyco/rune\", rev = \"aaaaaaaaaaaa\" }",
@@ -478,11 +536,14 @@ version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=cccccccccccc#cccccccccccc1111111111111111111111111111"
 "#;
     let probs = check_pins(&manifest, &required, Some(bad_lock), None).unwrap();
-    assert!(probs.iter().any(|p| p.contains("Cargo.lock: Rune is locked at")));
+    assert!(probs
+        .iter()
+        .any(|p| p.contains("Cargo.lock: Rune is locked at")));
 }
 
 #[test]
-fn hot_change_classifier_patches_fn_body_waits_on_syntax_and_restarts_on_schema_or_unpatched_file() {
+fn hot_change_classifier_patches_fn_body_waits_on_syntax_and_restarts_on_schema_or_unpatched_file()
+{
     let mut before: Snapshot = BTreeMap::new();
     before.insert(
         "external/app/src/view.rs".to_string(),
@@ -548,11 +609,9 @@ members = ["apps/*", "crates/*"]
 default-members = ["apps/*"]
 exclude = ["apps/ignored"]
 "#;
-    let pruned = prune_workspace_manifest(
-        ws,
-        &svec(&["apps/demo", "apps/ignored", "crates/shared"]),
-    )
-    .unwrap();
+    let pruned =
+        prune_workspace_manifest(ws, &svec(&["apps/demo", "apps/ignored", "crates/shared"]))
+            .unwrap();
     let members_line = pruned
         .lines()
         .find(|l| l.trim_start().starts_with("members"))
@@ -570,21 +629,34 @@ exclude = ["apps/ignored"]
     let tmp = TempDir::new("mirror");
     let src = tmp.path().join("proj");
     fs::create_dir_all(src.join("src")).unwrap();
-    fs::write(src.join("Cargo.toml"), "[package]\nname = \"proj\"\nversion = \"0.1.0\"\n").unwrap();
+    fs::write(
+        src.join("Cargo.toml"),
+        "[package]\nname = \"proj\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
     fs::write(src.join("src/main.rs"), "fn main() {}").unwrap();
     fs::write(src.join(".env"), "SECRET=1").unwrap();
     fs::write(src.join(".git"), "gitdir: ../.git/worktrees/proj\n").unwrap();
     fs::write(src.join(".gitignore"), "/target\n").unwrap();
     fs::create_dir_all(src.join("vendor/sub")).unwrap();
-    fs::write(src.join("vendor/sub/.git"), "gitdir: ../../.git/modules/sub\n").unwrap();
+    fs::write(
+        src.join("vendor/sub/.git"),
+        "gitdir: ../../.git/modules/sub\n",
+    )
+    .unwrap();
     fs::write(src.join("vendor/sub/lib.rs"), "pub fn sub() {}").unwrap();
 
     let layout = discover_layout(&src.join("Cargo.toml")).unwrap();
     let mut cache = FileCache::default();
     let snap1 = scan_sources(&mut cache, &layout.source_entries()).unwrap();
-    assert!(!snap1.keys().any(|k| k.ends_with(".env")), ".env must never be mirrored");
     assert!(
-        !snap1.keys().any(|k| k == "external/.git" || k.ends_with("/.git")),
+        !snap1.keys().any(|k| k.ends_with(".env")),
+        ".env must never be mirrored"
+    );
+    assert!(
+        !snap1
+            .keys()
+            .any(|k| k == "external/.git" || k.ends_with("/.git")),
         ".git pointer files must never be mirrored: {:?}",
         snap1.keys().collect::<Vec<_>>()
     );
@@ -600,7 +672,10 @@ exclude = ["apps/ignored"]
     // Remove a file and verify diff + mirror cleanup
     fs::write(src.join("src/extra.rs"), "pub fn x() {}").unwrap();
     let snap2 = scan_sources(&mut cache, &layout.source_entries()).unwrap();
-    assert_eq!(diff_snapshots(&snap1, &snap2).added, svec(&["external/src/extra.rs"]));
+    assert_eq!(
+        diff_snapshots(&snap1, &snap2).added,
+        svec(&["external/src/extra.rs"])
+    );
     sync_mirror(&mirror, &layout.crate_key, &snap2).unwrap();
     assert!(mirror.join("external/src/extra.rs").is_file());
 
@@ -694,7 +769,10 @@ name = "inferred"
 "#
         .to_vec(),
     );
-    snap.insert("external/app/src/main.rs".to_string(), b"fn main() {}".to_vec());
+    snap.insert(
+        "external/app/src/main.rs".to_string(),
+        b"fn main() {}".to_vec(),
+    );
     snap.insert(
         "external/app/src/custom_entry.rs".to_string(),
         b"fn main() {}".to_vec(),
@@ -711,7 +789,10 @@ name = "inferred"
         "external/app/src/bin/extra/main.rs".to_string(),
         b"fn main() {}".to_vec(),
     );
-    snap.insert("external/app/src/lib.rs".to_string(), b"pub fn f() {}".to_vec());
+    snap.insert(
+        "external/app/src/lib.rs".to_string(),
+        b"pub fn f() {}".to_vec(),
+    );
 
     // default-run selects src/bin/tool.rs when --bin is omitted
     assert_eq!(
@@ -751,8 +832,14 @@ path = "bin/only.rs"
 "#
         .to_vec(),
     );
-    no_auto.insert("external/app/src/main.rs".to_string(), b"fn main() {}".to_vec());
-    no_auto.insert("external/app/bin/only.rs".to_string(), b"fn main() {}".to_vec());
+    no_auto.insert(
+        "external/app/src/main.rs".to_string(),
+        b"fn main() {}".to_vec(),
+    );
+    no_auto.insert(
+        "external/app/bin/only.rs".to_string(),
+        b"fn main() {}".to_vec(),
+    );
     assert_eq!(
         resolve_bin_entry_keys("external/app", &no_auto, None),
         svec(&["external/app/bin/only.rs"])
@@ -767,7 +854,10 @@ name = "alpha"
 "#
         .to_vec(),
     );
-    ws_snap.insert("external/apps/a/src/main.rs".to_string(), b"fn main() {}".to_vec());
+    ws_snap.insert(
+        "external/apps/a/src/main.rs".to_string(),
+        b"fn main() {}".to_vec(),
+    );
     ws_snap.insert(
         "external/apps/b/Cargo.toml".to_string(),
         br#"[package]
@@ -775,7 +865,10 @@ name = "beta"
 "#
         .to_vec(),
     );
-    ws_snap.insert("external/apps/b/src/main.rs".to_string(), b"fn main() {}".to_vec());
+    ws_snap.insert(
+        "external/apps/b/src/main.rs".to_string(),
+        b"fn main() {}".to_vec(),
+    );
     assert_eq!(
         resolve_package_crate_key("external/apps/a", &ws_snap, Some("beta")),
         "external/apps/b"
@@ -875,7 +968,10 @@ incremental = true
         main_mtime_after > main_mtime_before,
         "expected main.rs mtime to advance ({main_mtime_after:?} <= {main_mtime_before:?})"
     );
-    assert_eq!(lib_mtime_after, lib_mtime_before, "lib.rs must stay untouched");
+    assert_eq!(
+        lib_mtime_after, lib_mtime_before,
+        "lib.rs must stay untouched"
+    );
 
     // Cargo now recompiles and relinks the bin target while keeping the lib target cached.
     let build3_touched = run_cargo();

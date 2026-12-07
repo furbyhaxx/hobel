@@ -194,6 +194,7 @@ impl HostedWindow {
         if let Some(bars) = own.scroll_bars.or(args.scroll_bars) {
             typed.rt_mut().set_system_scroll_bars(bars);
         }
+        own.apply_mobile_overrides(typed.rt_mut());
         let limits = (options.min_size.or(min_size).unwrap_or((0.0, 0.0)), options.max_size);
         if fit_height {
             let height = crate::window::frame::clamp_size((size.0, typed.content_height()), limits.0, limits.1).1;

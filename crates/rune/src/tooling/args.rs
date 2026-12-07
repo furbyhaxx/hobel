@@ -14,6 +14,14 @@ pub struct Args {
     pub size: Option<(f32, f32)>,
     pub scale: Option<f32>,
     pub theme: Option<String>,
+    /// `--mobile [phone|tablet]`: simulated mobile preview preset (`phone` or `tablet`).
+    pub mobile: Option<MobilePreset>,
+    /// `--touch`: force coarse touch controls (`PrimaryPointer::Touch`) on startup.
+    pub touch: bool,
+    /// `--safe-area T,R,B,L`: safe-area insets `[top, right, bottom, left]` in logical points.
+    pub safe_area: Option<[f32; 4]>,
+    /// `--keyboard H`: simulated software keyboard bottom inset in logical points.
+    pub keyboard_inset: Option<f32>,
     pub scroll_bars: Option<crate::ScrollBars>,
     pub font_smoothing: Option<crate::FontSmoothing>,
     pub script: Option<PathBuf>,
@@ -92,6 +100,46 @@ pub struct Args {
     pub(crate) cpu_boot_threads: usize,
 }
 
+/// Device preset for `--mobile [phone|tablet]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MobilePreset {
+    /// Phone portrait (`390×844` pt, safe area `[47, 0, 34, 0]`, touch enabled).
+    Phone,
+    /// Tablet portrait (`820×1180` pt, safe area `[24, 0, 20, 0]`, touch enabled).
+    Tablet,
+}
+
+impl MobilePreset {
+    /// Parses `"phone"` or `"tablet"`.
+    pub fn parse(v: &str) -> Option<Self> {
+        match v.trim() {
+            "phone" => Some(Self::Phone),
+            "tablet" => Some(Self::Tablet),
+            _ => None,
+        }
+    }
+
+    /// Logical viewport size `(width, height)` in points.
+    pub const fn size(self) -> (f32, f32) {
+        match self {
+            Self::Phone => crate::test::PHONE_SIZE,
+            Self::Tablet => crate::test::TABLET_SIZE,
+        }
+    }
+
+    /// Default safe-area insets `[top, right, bottom, left]` in logical points.
+    pub const fn safe_area(self) -> [f32; 4] {
+        match self {
+            Self::Phone => crate::test::PHONE_SAFE_AREA,
+            Self::Tablet => crate::test::TABLET_SAFE_AREA,
+        }
+    }
+}
+
+/// Simulated soft keyboard height toggled by `F8` during `--mobile` desktop preview.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const MOBILE_PREVIEW_KEYBOARD_HEIGHT: f32 = 300.0;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Length {
     Seconds(f64),
@@ -115,7 +163,10 @@ pub(crate) fn mark_time(v: &str) -> Option<String> {
 /// and in release builds compiled with Rune's `tooling` (or `hot`) feature.
 #[inline]
 pub(crate) const fn dev_tooling_enabled() -> bool {
-    cfg!(all(not(target_arch = "wasm32"), any(feature = "tooling", feature = "hot", debug_assertions)))
+    cfg!(all(
+        not(target_arch = "wasm32"),
+        any(feature = "tooling", feature = "hot", debug_assertions)
+    ))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -130,7 +181,9 @@ fn process_argv() -> Vec<String> {
 
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn decode_argv(args: impl IntoIterator<Item = std::ffi::OsString>) -> Vec<String> {
-    args.into_iter().map(|a| a.to_string_lossy().into_owned()).collect()
+    args.into_iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect()
 }
 
 impl Args {
@@ -149,7 +202,13 @@ impl Args {
 
     /// Default tooling arguments, with no flags active.
     pub(crate) fn defaults() -> Args {
-        Args { fps: 60.0, every: 1, cols: 10, cpu_boot_threads: 6, ..Default::default() }
+        Args {
+            fps: 60.0,
+            every: 1,
+            cols: 10,
+            cpu_boot_threads: 6,
+            ..Default::default()
+        }
     }
 
     pub fn parse() -> Args {
@@ -178,9 +237,13 @@ impl Args {
     /// set it.
     fn parse_process() -> Args {
         #[cfg(target_arch = "wasm32")]
-        { Args::defaults() }
+        {
+            Args::defaults()
+        }
         #[cfg(not(target_arch = "wasm32"))]
-        { Args::parse_process_argv(process_argv(), dev_tooling_enabled()).0 }
+        {
+            Args::parse_process_argv(process_argv(), dev_tooling_enabled()).0
+        }
     }
 
     /// Splits a process command line into Rune's flags and app arguments. When `dev_tooling` is
@@ -203,11 +266,17 @@ impl Args {
         let mut i = 0;
         let val = |i: &mut usize| -> String {
             *i += 1;
-            argv.get(*i).cloned().unwrap_or_else(|| die(&format!("{} needs a value", argv[*i - 1])))
+            argv.get(*i)
+                .cloned()
+                .unwrap_or_else(|| die(&format!("{} needs a value", argv[*i - 1])))
         };
-        use super::flags::{FlagId, lookup_flag};
+        use super::flags::{lookup_flag, FlagId};
         while i < argv.len() {
-            match lookup_flag(argv[i].as_str()) {
+            let (flag_token, inline_val) = match argv[i].split_once('=') {
+                Some((k, v)) if k.starts_with("--") && lookup_flag(k).is_some() => (k, Some(v)),
+                _ => (argv[i].as_str(), None),
+            };
+            match lookup_flag(flag_token) {
                 #[cfg(feature = "hot")]
                 Some(FlagId::Hot) => crate::hot::enable(),
                 #[cfg(feature = "hot")]
@@ -216,7 +285,9 @@ impl Args {
                 Some(FlagId::HotControl) => a.hot_control = Some(val(&mut i).into()),
                 Some(FlagId::Snap) => a.snap = Some(val(&mut i).into()),
                 Some(FlagId::Scene) => a.scene = Some(val(&mut i)),
-                Some(FlagId::Playground) => a.playground = Some(crate::playground::arg(&argv, &mut i)),
+                Some(FlagId::Playground) => {
+                    a.playground = Some(crate::playground::arg(&argv, &mut i))
+                }
                 Some(FlagId::Variant) => a.variant = Some(val(&mut i)),
                 Some(FlagId::WholeWindow) => a.whole_window = true,
                 Some(FlagId::Settle) => a.settle = true,
@@ -225,43 +296,103 @@ impl Args {
                     a.at_mark = mark_time(&v);
                     a.at = a.at_mark.is_none().then(|| num(&v));
                 }
-                Some(FlagId::Size) => a.size = Some(parse_size(&val(&mut i)).unwrap_or_else(|e| die(&e))),
-                Some(FlagId::Scale) => a.scale = Some(parse_scale(&val(&mut i)).unwrap_or_else(|e| die(&e))),
+                Some(FlagId::Size) => {
+                    a.size = Some(parse_size(&val(&mut i)).unwrap_or_else(|e| die(&e)))
+                }
+                Some(FlagId::Scale) => {
+                    a.scale = Some(parse_scale(&val(&mut i)).unwrap_or_else(|e| die(&e)))
+                }
                 Some(FlagId::Theme) => a.theme = Some(val(&mut i)),
-                Some(FlagId::ScrollBars) => a.scroll_bars = Some(parse_scroll_bars(&val(&mut i)).unwrap_or_else(|e| die(&e))),
-                Some(FlagId::FontSmoothing) => a.font_smoothing = Some(parse_font_smoothing(&val(&mut i)).unwrap_or_else(|e| die(&e))),
+                Some(FlagId::Mobile) => {
+                    let preset = if let Some(v) = inline_val {
+                        MobilePreset::parse(v)
+                            .unwrap_or_else(|| die(&format!("--mobile is phone or tablet: {v}")))
+                    } else if let Some(next) = argv.get(i + 1).and_then(|v| MobilePreset::parse(v))
+                    {
+                        i += 1;
+                        next
+                    } else {
+                        MobilePreset::Phone
+                    };
+                    a.mobile = Some(preset);
+                    a.touch = true;
+                    if a.size.is_none() {
+                        a.size = Some(preset.size());
+                    }
+                    if a.safe_area.is_none() {
+                        a.safe_area = Some(preset.safe_area());
+                    }
+                }
+                Some(FlagId::Touch) => a.touch = true,
+                Some(FlagId::SafeArea) => {
+                    let raw = inline_val.map(str::to_owned).unwrap_or_else(|| val(&mut i));
+                    a.safe_area = Some(parse_safe_area(&raw).unwrap_or_else(|e| die(&e)));
+                }
+                Some(FlagId::Keyboard) => {
+                    let raw = inline_val.map(str::to_owned).unwrap_or_else(|| val(&mut i));
+                    a.keyboard_inset =
+                        Some(parse_non_negative(&raw, "--keyboard").unwrap_or_else(|e| die(&e)));
+                }
+                Some(FlagId::ScrollBars) => {
+                    a.scroll_bars =
+                        Some(parse_scroll_bars(&val(&mut i)).unwrap_or_else(|e| die(&e)))
+                }
+                Some(FlagId::FontSmoothing) => {
+                    a.font_smoothing =
+                        Some(parse_font_smoothing(&val(&mut i)).unwrap_or_else(|e| die(&e)))
+                }
                 Some(FlagId::Script) => a.script = Some(val(&mut i).into()),
                 Some(FlagId::Frames) => a.frames = Some(num(&val(&mut i)) as usize),
                 Some(FlagId::Start) => {
                     let v = val(&mut i);
                     a.start_mark = mark_time(&v);
-                    if a.start_mark.is_none() { a.start = num(&v); }
+                    if a.start_mark.is_none() {
+                        a.start = num(&v);
+                    }
                 }
                 Some(FlagId::Fps) => a.fps = num(&val(&mut i)),
                 Some(FlagId::Out) => a.out = Some(val(&mut i).into()),
                 Some(FlagId::Video) => a.video = Some(val(&mut i).into()),
                 Some(FlagId::Duration) => {
                     let v = val(&mut i);
-                    a.duration = Some(if v == "auto" { Length::Auto } else { Length::Seconds(num(&v)) });
+                    a.duration = Some(if v == "auto" {
+                        Length::Auto
+                    } else {
+                        Length::Seconds(num(&v))
+                    });
                 }
                 Some(FlagId::Keys) => {
-                    let corner = argv.get(i + 1).and_then(|v| crate::input::keycaps::Corner::parse(v));
-                    if corner.is_some() { i += 1; }
+                    let corner = argv
+                        .get(i + 1)
+                        .and_then(|v| crate::input::keycaps::Corner::parse(v));
+                    if corner.is_some() {
+                        i += 1;
+                    }
                     a.keys = Some(corner.unwrap_or_default());
                 }
                 Some(FlagId::KeysTheme) => {
                     let v = val(&mut i);
-                    a.keys_theme = crate::input::keycaps::parse_theme(&v).unwrap_or_else(|| die("--keys-theme is auto, light or dark"));
+                    a.keys_theme = crate::input::keycaps::parse_theme(&v)
+                        .unwrap_or_else(|| die("--keys-theme is auto, light or dark"));
                 }
                 Some(FlagId::Pointer) => a.pointer = true,
                 Some(FlagId::Desktop) => a.desktop = Some(val(&mut i).into()),
                 Some(FlagId::Tree) => a.tree = Some(val(&mut i).into()),
-                Some(FlagId::TreeAt) => a.tree_at = parse_tree_at(&val(&mut i)).unwrap_or_else(|e| die(&e)),
+                Some(FlagId::TreeAt) => {
+                    a.tree_at = parse_tree_at(&val(&mut i)).unwrap_or_else(|e| die(&e))
+                }
                 Some(FlagId::Html) => a.html = Some(val(&mut i).into()),
                 Some(FlagId::HtmlTemplate) => a.html_template = Some(val(&mut i).into()),
                 Some(FlagId::HtmlWidths) => {
                     let v = val(&mut i);
-                    a.html_widths = v.split(',').map(|w| positive(w).unwrap_or_else(|| die(&format!("--html-widths is a list of widths above 0: {v}")))).collect();
+                    a.html_widths = v
+                        .split(',')
+                        .map(|w| {
+                            positive(w).unwrap_or_else(|| {
+                                die(&format!("--html-widths is a list of widths above 0: {v}"))
+                            })
+                        })
+                        .collect();
                 }
                 Some(FlagId::Trace) => a.trace = Some(val(&mut i).into()),
                 Some(FlagId::Native) => a.native = true,
@@ -271,9 +402,15 @@ impl Args {
                 Some(FlagId::Strip) => a.strip = Some(val(&mut i).into()),
                 Some(FlagId::Crop) => {
                     let v = val(&mut i);
-                    match v.split(',').map(|s| s.trim().parse::<f32>()).collect::<Result<Vec<_>, _>>() {
+                    match v
+                        .split(',')
+                        .map(|s| s.trim().parse::<f32>())
+                        .collect::<Result<Vec<_>, _>>()
+                    {
                         Ok(r) if r.len() == 4 => a.crops.push([r[0], r[1], r[2], r[3]]),
-                        _ if v.contains(',') => die("--crop is x,y,w,h in points, or an element's key or path"),
+                        _ if v.contains(',') => {
+                            die("--crop is x,y,w,h in points, or an element's key or path")
+                        }
                         _ => a.crop_key = Some(v),
                     }
                 }
@@ -285,14 +422,19 @@ impl Args {
                 Some(FlagId::ListWindows) => a.list_windows = true,
                 Some(FlagId::Chrome) => a.chrome_overlay = true,
                 Some(FlagId::CpuBoot) => a.cpu_boot = Some(val(&mut i).into()),
-                Some(FlagId::CpuBootThreads) => a.cpu_boot_threads = (num(&val(&mut i)) as usize).max(1),
+                Some(FlagId::CpuBootThreads) => {
+                    a.cpu_boot_threads = (num(&val(&mut i)) as usize).max(1)
+                }
                 Some(FlagId::Help) => {
                     eprintln!("{HELP}");
                     std::process::exit(0);
                 }
                 None => {
                     #[cfg(not(feature = "hot"))]
-                    if matches!(argv[i].as_str(), "--hot" | "--snap-on-patch" | "--hot-control") {
+                    if matches!(
+                        argv[i].as_str(),
+                        "--hot" | "--snap-on-patch" | "--hot-control"
+                    ) {
                         die("live editing requires the rune/hot feature; use scripts/rune-dev");
                     }
                     extra.push(argv[i].clone());
@@ -302,35 +444,70 @@ impl Args {
         }
         a.validate().unwrap_or_else(|e| die(e));
         // Parsed here, before any window opens: an unreadable or malformed file ends the run now.
-        if a.window_script.is_some() { super::read_window_script(&a); }
+        if a.window_script.is_some() {
+            super::read_window_script(&a);
+        }
         (a, extra)
     }
 
     pub(crate) fn validate(&self) -> Result<(), &'static str> {
-        if self.variant.is_some() && self.playground.is_none() { return Err("--variant needs --playground"); }
-        if self.crop_key.is_some() && self.snap.is_none() { return Err("--crop KEY needs --snap"); }
-        if self.whole_window && (self.playground.is_none() || self.snap.is_none()) { return Err("--whole-window needs --playground and --snap"); }
-        if self.settle && self.snap.is_none() && self.tree.is_none() { return Err("--settle needs --snap or --tree"); }
-        if !self.tree_at.is_empty() && self.tree.is_none() { return Err("--tree-at needs --tree"); }
-        if self.cpu_boot.is_some() && self.snap.is_none() { return Err("--cpu-boot needs --snap"); }
-        if self.window_script.is_some() && self.headless() { return Err("--window-script replays in a real window: it does not combine with a headless run (--script, --snap, --tree, ...)"); }
+        if self.variant.is_some() && self.playground.is_none() {
+            return Err("--variant needs --playground");
+        }
+        if self.crop_key.is_some() && self.snap.is_none() {
+            return Err("--crop KEY needs --snap");
+        }
+        if self.whole_window && (self.playground.is_none() || self.snap.is_none()) {
+            return Err("--whole-window needs --playground and --snap");
+        }
+        if self.settle && self.snap.is_none() && self.tree.is_none() {
+            return Err("--settle needs --snap or --tree");
+        }
+        if !self.tree_at.is_empty() && self.tree.is_none() {
+            return Err("--tree-at needs --tree");
+        }
+        if self.cpu_boot.is_some() && self.snap.is_none() {
+            return Err("--cpu-boot needs --snap");
+        }
+        if self.window_script.is_some() && self.headless() {
+            return Err("--window-script replays in a real window: it does not combine with a headless run (--script, --snap, --tree, ...)");
+        }
         Ok(())
     }
 
     pub fn headless(&self) -> bool {
         #[cfg(feature = "hot")]
-        if self.snap_on_patch.is_some() { return true; }
+        if self.snap_on_patch.is_some() {
+            return true;
+        }
         self.snap.is_some()
             || self.tree.is_some()
             || self.html.is_some()
             || (!self.native
-                && (self.script.is_some() || self.trace.is_some() || self.frames.is_some() || self.duration.is_some() || self.out.is_some()))
+                && (self.script.is_some()
+                    || self.trace.is_some()
+                    || self.frames.is_some()
+                    || self.duration.is_some()
+                    || self.out.is_some()))
             || self.video.is_some()
             || self.strip.is_some()
             || self.list_scenes
             || self.first_pixels
             || self.list_windows
             || self.desktop.is_some()
+    }
+
+    /// Applies mobile preview and touch/safe-area/keyboard overrides from CLI flags to a runtime.
+    pub(crate) fn apply_mobile_overrides(&self, rt: &mut crate::runtime::RuntimeCore) {
+        if self.touch {
+            rt.set_touch_controls(true);
+        }
+        if let Some(insets) = self.safe_area {
+            rt.set_safe_area(insets);
+        }
+        if let Some(points) = self.keyboard_inset {
+            rt.set_keyboard_inset(points);
+        }
     }
 }
 
@@ -348,8 +525,17 @@ pub fn without_relaunch_drops(args: Vec<std::ffi::OsString>) -> Vec<std::ffi::Os
     let mut out = Vec::with_capacity(args.len());
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
-        if RELAUNCH_DROPS.iter().any(|f| a == *f) { it.next(); continue; }
-        if a.to_str().is_some_and(|a| RELAUNCH_DROPS.iter().any(|f| a.strip_prefix(f).is_some_and(|rest| rest.starts_with('=')))) { continue; }
+        if RELAUNCH_DROPS.iter().any(|f| a == *f) {
+            it.next();
+            continue;
+        }
+        if a.to_str().is_some_and(|a| {
+            RELAUNCH_DROPS
+                .iter()
+                .any(|f| a.strip_prefix(f).is_some_and(|rest| rest.starts_with('=')))
+        }) {
+            continue;
+        }
         out.push(a);
     }
     out
@@ -382,6 +568,10 @@ pub(super) const HELP: &str = "usage: <app> [window]
   --settle              settle layout callbacks (and App::settle_ready) before --snap/--tree capture
   --size WxH            viewport in points      --scale N   device scale (default 2)
   --theme dark|light    system appearance
+  --mobile [phone|tablet]  mobile preview (phone 390x844 or tablet 820x1180, touch, safe area; F8 toggles keyboard)
+  --touch               enable coarse touch controls (PrimaryPointer::Touch) on startup
+  --safe-area T,R,B,L   safe-area insets in points (top,right,bottom,left)
+  --keyboard H          simulated software keyboard bottom inset in points
   --scroll-bars MODE    scroll bars: when-scrolling (headless default), always, automatic
   --font-smoothing MODE font smoothing: on, off, windfoil, windfoil-chromium, windfoil-rgb,
                         slug, hinted-gpu, hinted, direct-write, clear-type
@@ -449,11 +639,16 @@ pub(crate) fn die(msg: &str) -> ! {
 }
 
 pub(crate) fn num(s: &str) -> f64 {
-    s.trim().parse().unwrap_or_else(|_| die(&format!("not a number: {s}")))
+    s.trim()
+        .parse()
+        .unwrap_or_else(|_| die(&format!("not a number: {s}")))
 }
 
 fn positive(s: &str) -> Option<f32> {
-    s.trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
+    s.trim()
+        .parse::<f32>()
+        .ok()
+        .filter(|v| v.is_finite() && *v > 0.0)
 }
 
 /// `--tree-at T1,T2,...`, non-negative seconds or `mark:NAME[+-S]`.
@@ -462,7 +657,9 @@ pub(crate) fn parse_tree_at(v: &str) -> Result<Vec<TreeTime>, String> {
     for raw in v.split(',') {
         let part = raw.trim();
         if part.is_empty() {
-            return Err(format!("--tree-at needs comma-separated times or mark:NAME[+-S]: {v}"));
+            return Err(format!(
+                "--tree-at needs comma-separated times or mark:NAME[+-S]: {v}"
+            ));
         }
         if let Some(mark) = mark_time(part) {
             if mark.is_empty() {
@@ -474,7 +671,9 @@ pub(crate) fn parse_tree_at(v: &str) -> Result<Vec<TreeTime>, String> {
                 .parse::<f64>()
                 .ok()
                 .filter(|t| t.is_finite() && *t >= 0.0)
-                .ok_or_else(|| format!("--tree-at times must be non-negative seconds or mark:NAME[+-S]: {v}"))?;
+                .ok_or_else(|| {
+                    format!("--tree-at times must be non-negative seconds or mark:NAME[+-S]: {v}")
+                })?;
             out.push(TreeTime::Seconds(t));
         }
     }
@@ -483,7 +682,8 @@ pub(crate) fn parse_tree_at(v: &str) -> Result<Vec<TreeTime>, String> {
 
 /// `--size WxH`, in points.
 pub(crate) fn parse_size(v: &str) -> Result<(f32, f32), String> {
-    v.split_once('x').and_then(|(w, h)| Some((positive(w)?, positive(h)?)))
+    v.split_once('x')
+        .and_then(|(w, h)| Some((positive(w)?, positive(h)?)))
         .ok_or_else(|| format!("--size is WxH, both above 0: {v}"))
 }
 
@@ -491,12 +691,41 @@ pub(crate) fn parse_scale(v: &str) -> Result<f32, String> {
     positive(v).ok_or_else(|| format!("--scale is a number above 0: {v}"))
 }
 
+pub(crate) fn parse_non_negative(v: &str, flag: &str) -> Result<f32, String> {
+    v.trim()
+        .parse::<f32>()
+        .ok()
+        .filter(|n| n.is_finite() && *n >= 0.0)
+        .ok_or_else(|| format!("{flag} is a non-negative number in points: {v}"))
+}
+
+pub(crate) fn parse_safe_area(v: &str) -> Result<[f32; 4], String> {
+    let parts: Vec<f32> = v
+        .split(',')
+        .map(|s| {
+            s.trim()
+                .parse::<f32>()
+                .ok()
+                .filter(|n| n.is_finite() && *n >= 0.0)
+        })
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| format!("--safe-area is T,R,B,L of non-negative points: {v}"))?;
+    if parts.len() != 4 {
+        return Err(format!(
+            "--safe-area needs 4 comma-separated numbers (T,R,B,L): {v}"
+        ));
+    }
+    Ok([parts[0], parts[1], parts[2], parts[3]])
+}
+
 pub(crate) fn parse_scroll_bars(v: &str) -> Result<crate::ScrollBars, String> {
     match v.trim() {
         "always" => Ok(crate::ScrollBars::Always),
         "when-scrolling" => Ok(crate::ScrollBars::WhenScrolling),
         "automatic" | "auto" => Ok(crate::ScrollBars::Automatic),
-        _ => Err(format!("--scroll-bars is when-scrolling, always or automatic: {v}")),
+        _ => Err(format!(
+            "--scroll-bars is when-scrolling, always or automatic: {v}"
+        )),
     }
 }
 

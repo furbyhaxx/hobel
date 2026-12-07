@@ -43,6 +43,33 @@ pub struct NewArgs {
     pub no_git: bool,
     pub no_lockfile: bool,
     pub android: bool,
+    pub web: bool,
+}
+
+/// Mobile preview preset forwarded to the app by `rune dev --mobile [phone|tablet]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MobilePreview {
+    Phone,
+    Tablet,
+}
+
+impl MobilePreview {
+    pub fn parse(value: &str) -> Result<Self, CliError> {
+        match value {
+            "phone" => Ok(Self::Phone),
+            "tablet" => Ok(Self::Tablet),
+            other => Err(CliError::usage(format!(
+                "invalid --mobile '{other}'; expected one of: phone, tablet"
+            ))),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Phone => "phone",
+            Self::Tablet => "tablet",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +84,7 @@ pub struct DevArgs {
     pub interactive: Option<bool>,
     pub jobs: Option<usize>,
     pub target_dir: Option<PathBuf>,
+    pub mobile: Option<MobilePreview>,
     pub app_args: Vec<String>,
 }
 
@@ -110,6 +138,37 @@ pub struct AndroidArgs {
     pub args: Vec<String>,
 }
 
+/// Web command action (`rune web build` or `rune web dev`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebAction {
+    Build,
+    Dev,
+}
+
+/// Arguments for `rune web build|dev`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebArgs {
+    pub action: WebAction,
+    pub manifest_path: Option<PathBuf>,
+    pub package: Option<String>,
+    pub example: Option<String>,
+    pub features: Vec<String>,
+    pub no_default_features: bool,
+    pub out: Option<PathBuf>,
+    pub opt: bool,
+    pub dev: bool,
+    pub watch: bool,
+    pub no_html: bool,
+    pub names: bool,
+}
+
+/// Arguments for `rune audit`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuditArgs {
+    pub path: Option<PathBuf>,
+    pub strict: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     New(NewArgs),
@@ -117,6 +176,8 @@ pub enum Command {
     Check(CheckArgs),
     Doctor(DoctorArgs),
     Android(AndroidArgs),
+    Web(WebArgs),
+    Audit(AuditArgs),
     Help(Option<String>),
     Version,
 }
@@ -148,6 +209,8 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
         "check" => parse_check(&slice[1..]),
         "doctor" => parse_doctor(&slice[1..]),
         "android" => parse_android(&slice[1..]),
+        "web" => parse_web(&slice[1..]),
+        "audit" => parse_audit(&slice[1..]),
         other => Err(CliError::usage(format!(
             "unknown command '{other}'. Run `rune --help` to see available commands."
         ))),
@@ -190,6 +253,7 @@ fn parse_new(args: &[String]) -> Result<Command, CliError> {
     let mut no_git = false;
     let mut no_lockfile = false;
     let mut android = false;
+    let mut web = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -207,6 +271,11 @@ fn parse_new(args: &[String]) -> Result<Command, CliError> {
             "--no-git" => no_git = true,
             "--no-lockfile" => no_lockfile = true,
             "--android" => android = true,
+            "--web" => web = true,
+            "--mobile" => {
+                android = true;
+                web = true;
+            }
             other if other.starts_with('-') => {
                 return Err(CliError::usage(format!("unknown flag for `rune new`: {other}")));
             }
@@ -244,6 +313,7 @@ fn parse_new(args: &[String]) -> Result<Command, CliError> {
         no_git,
         no_lockfile,
         android,
+        web,
     }))
 }
 
@@ -269,6 +339,7 @@ fn parse_dev(args: &[String]) -> Result<Command, CliError> {
         interactive: None,
         jobs: None,
         target_dir: None,
+        mobile: None,
         app_args: Vec::new(),
     };
 
@@ -349,6 +420,18 @@ fn parse_dev(args: &[String]) -> Result<Command, CliError> {
             "--target-dir" => {
                 let v = value_or_next(args, &mut i, "--target-dir", inline)?;
                 opts.target_dir = Some(PathBuf::from(v));
+            }
+            "--mobile" => {
+                if let Some(v) = inline {
+                    opts.mobile = Some(MobilePreview::parse(v)?);
+                } else if let Some(next) = args.get(i + 1).map(String::as_str)
+                    && matches!(next, "phone" | "tablet")
+                {
+                    i += 1;
+                    opts.mobile = Some(MobilePreview::parse(next)?);
+                } else {
+                    opts.mobile = Some(MobilePreview::Phone);
+                }
             }
             other => {
                 return Err(CliError::usage(format!(
@@ -459,6 +542,110 @@ fn parse_android(args: &[String]) -> Result<Command, CliError> {
     Ok(Command::Android(AndroidArgs { action, args: args[1..].to_vec() }))
 }
 
+fn parse_web(args: &[String]) -> Result<Command, CliError> {
+    let action = match args.first().map(String::as_str) {
+        None | Some("-h" | "--help") => return Ok(Command::Help(Some("web".to_string()))),
+        Some("build") => WebAction::Build,
+        Some("dev") => WebAction::Dev,
+        Some(other) => {
+            return Err(CliError::usage(format!(
+                "unknown web command '{other}'; expected 'build' or 'dev' (run `rune web --help`)"
+            )));
+        }
+    };
+
+    let mut opts = WebArgs {
+        action,
+        manifest_path: None,
+        package: None,
+        example: None,
+        features: Vec::new(),
+        no_default_features: false,
+        out: None,
+        opt: false,
+        dev: action == WebAction::Dev,
+        watch: action == WebAction::Dev,
+        no_html: false,
+        names: false,
+    };
+
+    let rest = &args[1..];
+    let mut i = 0;
+    while i < rest.len() {
+        let raw = rest[i].as_str();
+        let (flag, inline) = split_flag(raw);
+        match flag {
+            "-h" | "--help" => return Ok(Command::Help(Some("web".to_string()))),
+            "--manifest-path" => {
+                let v = value_or_next(rest, &mut i, "--manifest-path", inline)?;
+                opts.manifest_path = Some(PathBuf::from(v));
+            }
+            "-p" | "--package" => {
+                let v = value_or_next(rest, &mut i, "--package", inline)?;
+                opts.package = Some(v.to_string());
+            }
+            "--example" => {
+                let v = value_or_next(rest, &mut i, "--example", inline)?;
+                opts.example = Some(v.to_string());
+            }
+            "-F" | "--features" => {
+                let v = value_or_next(rest, &mut i, "--features", inline)?;
+                for feat in v.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                    opts.features.push(feat.to_string());
+                }
+            }
+            "--no-default-features" => opts.no_default_features = true,
+            "--out" => {
+                let v = value_or_next(rest, &mut i, "--out", inline)?;
+                opts.out = Some(PathBuf::from(v));
+            }
+            "--opt" => opts.opt = true,
+            "--dev" => opts.dev = true,
+            "--watch" => opts.watch = true,
+            "--no-html" => opts.no_html = true,
+            "--names" => opts.names = true,
+            other => {
+                return Err(CliError::usage(format!(
+                    "unknown argument for `rune web`: {other}"
+                )));
+            }
+        }
+        i += 1;
+    }
+
+    Ok(Command::Web(opts))
+}
+
+fn parse_audit(args: &[String]) -> Result<Command, CliError> {
+    let mut path: Option<PathBuf> = None;
+    let mut strict = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        let raw = args[i].as_str();
+        match raw {
+            "-h" | "--help" => return Ok(Command::Help(Some("audit".to_string()))),
+            "--strict" => strict = true,
+            other if other.starts_with('-') => {
+                return Err(CliError::usage(format!(
+                    "unknown flag for `rune audit`: {other}"
+                )));
+            }
+            positional => {
+                if path.is_some() {
+                    return Err(CliError::usage(format!(
+                        "unexpected extra argument for `rune audit`: {positional}"
+                    )));
+                }
+                path = Some(PathBuf::from(positional));
+            }
+        }
+        i += 1;
+    }
+
+    Ok(Command::Audit(AuditArgs { path, strict }))
+}
+
 pub fn help_text(topic: Option<&str>) -> &'static str {
     match topic {
         Some("new") => "Create a new Rune application project.
@@ -471,7 +658,9 @@ Options:
   --rev <rev>         Pin a specific Rune git revision (defaults to upstream `dev`)
   --git <url>         Use a custom Rune git URL or mirror
   --path <rune-dir>   Depend on a local Rune checkout instead of git
-  --android          Include a Rust cdylib and Android manifest, alongside the desktop app
+  --android           Include a Rust cdylib and Android manifest, alongside the desktop app
+  --web               Include a wasm32 cdylib + wasm_bindgen(start) entrypoint for `rune web`
+  --mobile            Enable both --android and --web for Desktop + Android + Web starter
   --force             Write into a non-empty target directory
   --no-git            Do not run `git init` in the new project
   --no-lockfile       Do not run `cargo generate-lockfile` after creating the project
@@ -494,6 +683,7 @@ Options:
   --no-interactive              Disable dx interactive TUI (alias for --interactive=false)
   -j, --jobs <n>                Cargo build jobs (default: RUNE_DEV_JOBS / CARGO_BUILD_JOBS / 2)
   --target-dir <dir>            Override Cargo target directory (default: <workspace>/target)
+  --mobile[=<phone|tablet>]     Preview in mobile mode (phone 390x844 or tablet 820x1180, touch, safe area, F8 keyboard)
   -h, --help                    Show this help message
 
 Environment:
@@ -544,6 +734,35 @@ Examples:
 
 Run `rune android build --help` for packaging options or `rune doctor --android` for setup checks.
 ",
+        Some("web") => "Build or watch-rebuild a Rune application for WebAssembly (`wasm32-unknown-unknown`).
+
+Usage:
+  rune web build [options]
+  rune web dev [options]
+
+Options:
+  --manifest-path <Cargo.toml>  Path to Cargo.toml (auto-detected by default)
+  -p, --package <name>          Cargo package name
+  --example <name>              Build an example target instead of the library/binary
+  -F, --features <a,b>          Extra Cargo features (repeatable or comma-separated)
+  --no-default-features         Pass --no-default-features to cargo
+  --out <dir>                   Output directory for static files (default: target/web)
+  --dev                         Fast unoptimized app + opt-level 1 deps (default for `rune web dev`)
+  --watch                       Rebuild on file changes and emit reload.js (default for `rune web dev`)
+  --opt                         Run `wasm-opt -Oz` on release builds
+  --no-html                     Do not generate or update index.html
+  --names                       Keep function names in release wasm for profiling
+  -h, --help                    Show this help message
+",
+        Some("audit") => "Run static performance heuristics over a Rune app's Rust sources.
+
+Usage:
+  rune audit [--strict] [path]
+
+Options:
+  --strict    Exit with code 1 when any finding is reported
+  -h, --help  Show this help message
+",
         _ => "Rune CLI — project scaffolding, pin checks, and cross-platform guarded hot reload.
 
 Usage:
@@ -555,6 +774,8 @@ Commands:
   check        Verify Rune git/[patch.crates-io] pins and run `cargo check`
   doctor       Check Rust toolchain, `dx` 0.7.10 status, platform libraries, and project config
   android      Build and run Android apps, list ADB devices, or read device logs
+  web          Build or watch-rebuild a Rune app for WebAssembly
+  audit        Run static performance checks over a Rune app
   help [cmd]   Show help for a command
 
 Flags:

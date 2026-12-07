@@ -5,6 +5,7 @@
 
 mod android;
 pub mod args;
+pub mod audit;
 pub mod config;
 pub mod dev;
 pub mod doctor;
@@ -15,6 +16,7 @@ pub mod guard;
 pub mod new;
 pub mod pins;
 pub mod watch;
+pub mod web;
 
 use std::fmt;
 
@@ -108,5 +110,7 @@ pub fn run(argv: &[String]) -> Result<(), CliError> {
         args::Command::Check(opts) => pins::run_check(&opts),
         args::Command::Doctor(opts) => doctor::run(&opts),
         args::Command::Android(opts) => android::run(opts),
+        args::Command::Web(opts) => web::run(&opts),
+        args::Command::Audit(opts) => audit::run(&opts),
     }
 }
