@@ -94,6 +94,15 @@ fn un_authorization_status_maps_to_permission() {
     assert_eq!(permission_from_un_authorization_status(99), Permission::Unavailable);
 }
 
+#[test]
+fn browser_permission_distinguishes_denial_from_no_decision() {
+    assert_eq!(permission_from_web_status(Some("granted")), Permission::Allowed);
+    assert_eq!(permission_from_web_status(Some("denied")), Permission::Denied);
+    assert_eq!(permission_from_web_status(Some("default")), Permission::NotDetermined);
+    assert_eq!(permission_from_web_status(Some("unknown")), Permission::Unavailable);
+    assert_eq!(permission_from_web_status(None), Permission::Unavailable);
+}
+
 #[cfg(not(target_os = "linux"))]
 #[test]
 fn unavailable_process_reports_unavailable_permission() {

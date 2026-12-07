@@ -42,7 +42,7 @@ pub(crate) fn buttons(n: &Notification) -> impl Iterator<Item = (&str, &str)> {
 }
 
 pub(crate) fn decode_click(id: String, action: Option<String>, info: Vec<String>) -> Option<Click> {
-    if info.len() % 2 != 0 {
+    if !info.len().is_multiple_of(2) {
         return None;
     }
     let mut values = info.into_iter();

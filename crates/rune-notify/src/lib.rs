@@ -24,6 +24,9 @@
 //!   and target API 33+ to call `request_permission` on Android 13 and later. Tapping a
 //!   notification or button opens the launcher activity and reaches `on_click`, including
 //!   when it starts the app.
+//! - **Web (`wasm32`):** requires a secure browser context and notification permission.
+//!   Call `request_permission` from a user gesture before posting. An active service worker
+//!   displays notifications on mobile; desktop browsers can also post from the page.
 //! - **Elsewhere:** `available` is false and every call does nothing.
 //!
 //! Notifications are silent by default; call `Notification::sound(true)` to opt into the
@@ -43,6 +46,8 @@ mod linux;
 mod linux_format;
 #[cfg(target_os = "macos")]
 mod mac;
+#[cfg(target_arch = "wasm32")]
+mod web;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -55,7 +60,7 @@ pub struct Notification {
     info: Vec<(String, String)>,
     #[cfg_attr(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
     actions: Vec<Action>,
-    #[cfg_attr(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+    #[cfg_attr(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
     sound: bool,
 }
 
@@ -254,7 +259,7 @@ fn handler() -> &'static Mutex<Option<Handler>> {
 /// Runs `f`, which a platform callback calls, catching a panic so it never unwinds through the
 /// foreign frame that delivered the click; `on_panic` stands in for its answer. `what` names the
 /// callback in the one line written to stderr.
-#[cfg_attr(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+#[cfg_attr(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
 fn caught<T>(what: &str, on_panic: T, f: impl FnOnce() -> T) -> T {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
         Ok(value) => value,
@@ -265,7 +270,7 @@ fn caught<T>(what: &str, on_panic: T, f: impl FnOnce() -> T) -> T {
     }
 }
 
-#[cfg_attr(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+#[cfg_attr(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
 fn deliver(click: Click) {
     // Cloned out and the guard dropped before the handler runs: a handler that calls `on_click`
     // (or anything else that takes this lock) would otherwise wait on the lock this thread holds.
@@ -317,9 +322,20 @@ pub(crate) fn permission_from_un_authorization_status(status: isize) -> Permissi
     }
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
+fn permission_from_web_status(status: Option<&str>) -> Permission {
+    match status {
+        Some("granted") => Permission::Allowed,
+        Some("denied") => Permission::Denied,
+        Some("default") => Permission::NotDetermined,
+        _ => Permission::Unavailable,
+    }
+}
+
 /// Whether this process can post: on macOS it runs from a `.app` bundle with a bundle
 /// identifier; on Windows `register` gave it an identity; on Linux a notification server answers
-/// on the session bus; on Android the app is running in a Rune Android host.
+/// on the session bus; on Android the app is running in a Rune Android host; on web the
+/// Notifications API is exposed in a secure browser context.
 pub fn available() -> bool {
     #[cfg(target_os = "android")]
     {
@@ -337,7 +353,11 @@ pub fn available() -> bool {
     {
         windows::registered()
     }
-    #[cfg(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")))]
+    #[cfg(target_arch = "wasm32")]
+    {
+        web::available()
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")))]
     {
         false
     }
@@ -361,6 +381,7 @@ pub fn available() -> bool {
 ///   background thread so the calling thread does not block.
 /// - **Android:** reads `POST_NOTIFICATIONS` on API 33+ and the app's notification setting.
 ///   Reports `Denied` whenever either is off, including before the first prompt.
+/// - **Web:** reads the current browser permission synchronously, without a prompt.
 /// - **Elsewhere:** reports `Unavailable`.
 pub fn permission(cb: impl FnOnce(Permission) + Send + 'static) {
     #[cfg(target_os = "android")]
@@ -383,7 +404,11 @@ pub fn permission(cb: impl FnOnce(Permission) + Send + 'static) {
     {
         cb(windows::permission());
     }
-    #[cfg(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")))]
+    #[cfg(target_arch = "wasm32")]
+    {
+        web::permission(cb);
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")))]
     {
         cb(Permission::Unavailable);
     }
@@ -403,6 +428,8 @@ pub fn permission(cb: impl FnOnce(Permission) + Send + 'static) {
 ///   [`permission`] without posting anything.
 /// - **Android:** asks from the host Activity on API 33+ (the app must target API 33+ and
 ///   declare `POST_NOTIFICATIONS`). On earlier versions, reports the current setting.
+/// - **Web:** call directly from a user gesture, such as a button click. The browser reports
+///   its decision asynchronously.
 /// - **Elsewhere:** reports `Unavailable`.
 pub fn request_permission(cb: impl FnOnce(Permission) + Send + 'static) {
     #[cfg(target_os = "android")]
@@ -417,21 +444,27 @@ pub fn request_permission(cb: impl FnOnce(Permission) + Send + 'static) {
             cb(Permission::Unavailable);
         }
     }
-    #[cfg(not(any(target_os = "android", target_os = "macos")))]
+    #[cfg(target_arch = "wasm32")]
+    {
+        web::request_permission(cb);
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "macos")))]
     {
         permission(cb);
     }
 }
 
 /// Posts `n` now (on macOS, asking for permission first if the person hasn't been asked).
-/// Returns false when the app can't post at all, or Android or Windows refused the notification.
-#[cfg_attr(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(unused_variables))]
+/// Returns false when the app can't post at all, or a platform refuses it synchronously.
+/// On web, permission must already be granted; `true` with a service worker means the
+/// request was dispatched, not that the browser has displayed it.
+#[cfg_attr(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(unused_variables))]
 pub fn post(n: &Notification) -> bool {
     #[cfg(target_os = "android")]
     {
         android::post(n)
     }
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     if !available() {
         return false;
     }
@@ -448,7 +481,11 @@ pub fn post(n: &Notification) -> bool {
     {
         windows::post(n)
     }
-    #[cfg(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")))]
+    #[cfg(target_arch = "wasm32")]
+    {
+        web::post(n)
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")))]
     {
         false
     }
@@ -461,7 +498,7 @@ pub fn remove(ids: &[&str]) {
     }
     #[cfg(target_os = "android")]
     android::remove(ids);
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     if !available() {
         return;
     }
@@ -471,6 +508,8 @@ pub fn remove(ids: &[&str]) {
     mac::remove(ids);
     #[cfg(target_os = "windows")]
     windows::remove(ids);
+    #[cfg(target_arch = "wasm32")]
+    web::remove(ids);
 }
 
 /// The click a notification link stands for, when `url` is one of this app's
@@ -494,13 +533,18 @@ pub fn click_from_url(url: &str) -> Option<Click> {
 /// arrives while the process that posted the toast runs, unless the identity has an activation
 /// scheme: then every click comes as a link (`click_from_url`). On Linux a click arrives while
 /// the process that posted runs. On Android the launcher activity forwards body and action taps
-/// both when the app is already running and when it starts. Treat their data as untrusted input.
+/// both when the app is already running and when it starts. On web, page notifications deliver
+/// the click directly; for service worker notifications the app's worker must post
+/// `{ type: "rune-notify-click", id, action?, info }` to the client, where `info` is an array
+/// of `[key, value]` pairs. Treat click data as untrusted input.
 pub fn on_click(f: impl Fn(Click) + Send + Sync + 'static) {
     *handler().lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(f));
     #[cfg(target_os = "macos")]
     if available() {
         mac::install_delegate();
     }
+    #[cfg(target_arch = "wasm32")]
+    web::listen_for_clicks();
 }
 
 /// Windows: serves the app's toast activator, COM class `clsid` (`{xxxxxxxx-…}`), in this
@@ -549,7 +593,11 @@ pub fn app_focused() -> bool {
     {
         windows::app_focused()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(target_arch = "wasm32")]
+    {
+        web::app_focused()
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "macos", target_os = "windows")))]
     {
         false
     }
@@ -562,6 +610,8 @@ pub fn bring_to_front() {
     mac::bring_to_front();
     #[cfg(target_os = "windows")]
     windows::bring_to_front();
+    #[cfg(target_arch = "wasm32")]
+    web::bring_to_front();
 }
 
 #[cfg(test)]

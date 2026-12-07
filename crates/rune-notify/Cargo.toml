@@ -3,7 +3,7 @@ name = "rune-notify"
 version = "0.0.1"
 edition.workspace = true
 license.workspace = true
-description = "Native system notifications for Android, Linux, macOS, and Windows."
+description = "System notifications for Android, Linux, macOS, Windows, and web browsers."
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
@@ -25,6 +25,25 @@ async-channel = "2"
 async-io = "2"
 futures-lite = { version = "2", default-features = false, features = ["std"] }
 zbus = { version = "5.19", default-features = false, features = ["async-io"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = { workspace = true }
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+web-sys = { workspace = true, features = [
+    "Document",
+    "Event",
+    "EventTarget",
+    "MessageEvent",
+    "Navigator",
+    "Notification",
+    "NotificationOptions",
+    "ServiceWorker",
+    "ServiceWorkerContainer",
+    "ServiceWorkerRegistration",
+    "VisibilityState",
+    "Window",
+] }
 
 [lints]
 workspace = true
