@@ -74,21 +74,23 @@ impl<S: 'static> TypedPage<S> {
         let visible = presentation != Presentation::Hidden;
         let focused = presentation == Presentation::Focused;
         self.shared.set_visible(visible);
-        if let Some(rt) = &mut self.rt {
-            rt.with_driver(&mut |core, app| {
-                if !focused && core.window_has_focus() {
-                    core.window_focus(app, false);
+        self.in_turn(|page| {
+            if let Some(rt) = &mut page.rt {
+                rt.with_driver(&mut |core, app| {
+                    if !focused && core.window_has_focus() {
+                        core.window_focus(app, false);
+                    }
+                    core.set_live_visible(app, visible);
+                    if focused {
+                        core.window_focus(app, true);
+                    }
+                });
+                #[cfg(target_os = "android")]
+                if !visible {
+                    rt.core_mut().finish_composition();
                 }
-                core.set_live_visible(app, visible);
-                if focused {
-                    core.window_focus(app, true);
-                }
-            });
-            #[cfg(target_os = "android")]
-            if !visible {
-                rt.core_mut().finish_composition();
             }
-        }
+        });
         #[cfg(target_os = "android")]
         if !visible { self.ime_window.clear(); }
     }
@@ -107,20 +109,22 @@ impl<S: 'static> TypedPage<S> {
         memory_warning: bool,
         #[cfg(target_os = "android")] device: Option<&wgpu::Device>,
     ) {
-        let Some(rt) = &mut self.rt else { return };
-        #[cfg(target_os = "android")]
-        crate::platform::embed::trim_caches(rt.core_mut(), self.renderer.as_mut().zip(device), all);
-        #[cfg(not(target_os = "android"))]
-        {
-            let core = rt.core_mut();
-            if all { core.drop_images(); }
-            core.rest();
-        }
-        if let Some(rest) = self.lifecycle.rest {
-            rt.update_if(rest);
-        }
-        if memory_warning && let Some(warn) = self.lifecycle.memory_warning {
-            rt.update_if(warn);
-        }
+        self.in_turn(|page| {
+            let Some(rt) = &mut page.rt else { return };
+            #[cfg(target_os = "android")]
+            crate::platform::embed::trim_caches(rt.core_mut(), page.renderer.as_mut().zip(device), all);
+            #[cfg(not(target_os = "android"))]
+            {
+                let core = rt.core_mut();
+                if all { core.drop_images(); }
+                core.rest();
+            }
+            if let Some(rest) = page.lifecycle.rest {
+                rt.update_if(rest);
+            }
+            if memory_warning && let Some(warn) = page.lifecycle.memory_warning {
+                rt.update_if(warn);
+            }
+        });
     }
 }

@@ -1,0 +1,1 @@
+- Android: `App::turn_scope` now wraps frames, input, shared handle updates, close hooks, presentation changes, and memory-trim callbacks on Android pages, matching desktop.

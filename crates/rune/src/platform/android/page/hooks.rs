@@ -7,6 +7,14 @@ use crate::open_url::incoming::{Inbox, Listening, OnOpenUrl};
 
 use super::TypedPage;
 
+/// Whether a page's turn is inside its app's `App::turn_scope` now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Turn {
+    #[default]
+    Between,
+    Within,
+}
+
 pub(super) struct PageLinks<S> {
     hook: Option<OnOpenUrl<S>>,
     listener: Option<Listening>,
@@ -44,6 +52,60 @@ impl<S: 'static> TypedPage<S> {
             if let Some(on_ready) = self.on_ready.as_mut() {
                 on_ready(&self.handle);
             }
+        }
+    }
+
+    /// Runs `f` inside `App::turn_scope` when the page has a live runtime and scope, nesting
+    /// re-entrant calls inside the outer turn without double-entering.
+    pub(super) fn in_turn<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        if self.turn != Turn::Between || self.rt.is_none() || self.turn_scope.is_none() {
+            return f(self);
+        }
+        self.enter_turn();
+        self.turn = Turn::Within;
+        let out = f(self);
+        self.leave_turn();
+        self.turn = Turn::Between;
+        out
+    }
+
+    fn enter_turn(&mut self) {
+        let Some(scope) = self.turn_scope else { return };
+        let Some(rt) = &mut self.rt else { return };
+        if rt.core().panic_recovery_enabled() {
+            let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                rt.with_state_mut(|state| (scope.enter)(state));
+            }));
+            if let Err(payload) = res {
+                let mut payload = Some(payload);
+                rt.with_driver(&mut |core, driver| {
+                    if let Some(payload) = payload.take() {
+                        core.handle_caught_panic(driver, crate::PanicPhase::Update, payload);
+                    }
+                });
+            }
+        } else {
+            rt.with_state_mut(|state| (scope.enter)(state));
+        }
+    }
+
+    fn leave_turn(&mut self) {
+        let Some(scope) = self.turn_scope else { return };
+        let Some(rt) = &mut self.rt else { return };
+        if rt.core().panic_recovery_enabled() {
+            let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                rt.with_state_mut(|state| (scope.leave)(state));
+            }));
+            if let Err(payload) = res {
+                let mut payload = Some(payload);
+                rt.with_driver(&mut |core, driver| {
+                    if let Some(payload) = payload.take() {
+                        core.handle_caught_panic(driver, crate::PanicPhase::Update, payload);
+                    }
+                });
+            }
+        } else {
+            rt.with_state_mut(|state| (scope.leave)(state));
         }
     }
 }

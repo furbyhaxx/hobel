@@ -47,7 +47,9 @@ use super::surface::AndroidSurface;
 mod hooks;
 mod page_input;
 mod lifecycle;
-use hooks::PageLinks;
+#[cfg(test)]
+mod turn_scope_tests;
+use hooks::{PageLinks, Turn};
 pub(crate) use lifecycle::StackEnv;
 use super::{machine::Presentation, preferences::Preferences};
 
@@ -94,6 +96,7 @@ impl PageEntry {
         let on_close_request = app.on_close_request;
         let on_close = app.on_close;
         let on_open_url = app.on_open_url;
+        let turn_scope = app.turn_scope;
         let lifecycle = lifecycle::Hooks::from_app(&app);
         let shared_defaults = SharedWindowDefaults::from_app(&app);
         let shared_state = app.shared_state.take();
@@ -133,6 +136,8 @@ impl PageEntry {
             on_close,
             links: PageLinks::new(on_open_url),
             lifecycle,
+            turn_scope,
+            turn: Turn::Between,
             pending: Some(pending),
             rt: None,
             #[cfg(target_os = "android")]
@@ -191,6 +196,8 @@ impl PageEntry {
             on_close,
             links: PageLinks::new(None),
             lifecycle: lifecycle::Hooks::default(),
+            turn_scope: None,
+            turn: Turn::Between,
             pending: Some(PendingPage::SharedSecondary {
                 spec: Box::new(crate::SharedWindowSpec {
                     on_created: None,
@@ -352,6 +359,8 @@ struct TypedPage<S: 'static> {
     on_close: Option<fn(&mut S, &mut Tx)>,
     links: PageLinks<S>,
     lifecycle: lifecycle::Hooks<S>,
+    turn_scope: Option<crate::app::TurnScope<S>>,
+    turn: Turn,
     pending: Option<PendingPage<S>>,
     rt: Option<HostRuntime<S>>,
     #[cfg(target_os = "android")]
@@ -559,16 +568,21 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             return self.shared.core.take_window();
         }
         self.ensure_runtime(env, wake);
-        let Some(rt) = &mut self.rt else {
+        if self.rt.is_none() {
             return self.shared.core.take_window();
-        };
-        #[cfg(target_os = "android")]
-        let _ = self.clipboard.receive_core(rt.core_mut());
-        let batch = self.shared.drain_window(rt, |_| {});
-        rt.sync_shared_revision();
-        #[cfg(target_os = "android")]
-        self.clipboard.flush_core(rt.core_mut());
-        batch
+        }
+        self.in_turn(|page| {
+            let Some(rt) = &mut page.rt else {
+                return page.shared.core.take_window();
+            };
+            #[cfg(target_os = "android")]
+            let _ = page.clipboard.receive_core(rt.core_mut());
+            let batch = page.shared.drain_window(rt, |_| {});
+            rt.sync_shared_revision();
+            #[cfg(target_os = "android")]
+            page.clipboard.flush_core(rt.core_mut());
+            batch
+        })
     }
 
     fn has_pending_shared_windows(&self) -> bool {
@@ -626,16 +640,21 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     fn run_on_close_request(&mut self, env: StackEnv, wake: &Waker) -> Option<CloseResponse> {
         let f = self.on_close_request?;
         self.ensure_runtime(env, wake);
-        let rt = self.rt.as_mut()?;
-        let mut response = CloseResponse::Close;
-        rt.update(|s, tx| {
-            response = f(s, tx);
-        });
-        #[cfg(target_os = "android")]
-        self.clipboard.flush_core(rt.core_mut());
-        #[cfg(not(target_os = "android"))]
-        crate::clipboard::flush_memory(rt.core_mut());
-        Some(response)
+        if self.rt.is_none() {
+            return None;
+        }
+        self.in_turn(|page| {
+            let rt = page.rt.as_mut()?;
+            let mut response = CloseResponse::Close;
+            rt.update(|s, tx| {
+                response = f(s, tx);
+            });
+            #[cfg(target_os = "android")]
+            page.clipboard.flush_core(rt.core_mut());
+            #[cfg(not(target_os = "android"))]
+            crate::clipboard::flush_memory(rt.core_mut());
+            Some(response)
+        })
     }
 
     fn run_on_close(&mut self, env: StackEnv, wake: &Waker) {
@@ -643,13 +662,15 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             return;
         };
         self.ensure_runtime(env, wake);
-        if let Some(rt) = &mut self.rt {
-            rt.update(f);
-            #[cfg(target_os = "android")]
-            self.clipboard.flush_core(rt.core_mut());
-            #[cfg(not(target_os = "android"))]
-            crate::clipboard::flush_memory(rt.core_mut());
-        }
+        self.in_turn(|page| {
+            if let Some(rt) = &mut page.rt {
+                rt.update(f);
+                #[cfg(target_os = "android")]
+                page.clipboard.flush_core(rt.core_mut());
+                #[cfg(not(target_os = "android"))]
+                crate::clipboard::flush_memory(rt.core_mut());
+            }
+        });
     }
 
     fn touch(
@@ -663,11 +684,13 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         wake: &Waker,
     ) {
         self.ensure_runtime(env, wake);
-        if let Some(rt) = &mut self.rt {
-            rt.with_driver(&mut |core, app| {
-                core.touch(app, id, phase, x, y, time_secs);
-            });
-        }
+        self.in_turn(|page| {
+            if let Some(rt) = &mut page.rt {
+                rt.with_driver(&mut |core, app| {
+                    core.touch(app, id, phase, x, y, time_secs);
+                });
+            }
+        });
     }
 
     #[cfg(target_os = "android")]
@@ -691,9 +714,11 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     }
 
     fn cancel_file_dialogs(&mut self) {
-        if let Some(rt) = &mut self.rt {
-            rt.with_driver(&mut |core, app| { core.cancel_file_dialogs(app); });
-        }
+        self.in_turn(|page| {
+            if let Some(rt) = &mut page.rt {
+                rt.with_driver(&mut |core, app| { core.cancel_file_dialogs(app); });
+            }
+        });
     }
 
     #[cfg(target_os = "android")]
@@ -704,15 +729,19 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     #[cfg(target_os = "android")]
     fn text_input(&mut self, action: TextInputAction, env: StackEnv, wake: &Waker) -> bool {
         self.ensure_runtime(env, wake);
-        let Some(rt) = &mut self.rt else { return false };
-        input::apply_text_input(rt.core_mut(), action)
+        self.in_turn(|page| {
+            let Some(rt) = &mut page.rt else { return false };
+            input::apply_text_input(rt.core_mut(), action)
+        })
     }
 
     #[cfg(target_os = "android")]
     fn ime_edit(&mut self, edit: ImeEdit, env: StackEnv, wake: &Waker) -> bool {
         self.ensure_runtime(env, wake);
-        let Some(rt) = &mut self.rt else { return false };
-        ime_window::apply_ime_edit(rt.core_mut(), &mut self.ime_window, edit)
+        self.in_turn(|page| {
+            let Some(rt) = &mut page.rt else { return false };
+            ime_window::apply_ime_edit(rt.core_mut(), &mut page.ime_window, edit)
+        })
     }
 
     #[cfg(target_os = "android")]
@@ -723,15 +752,17 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     #[cfg(target_os = "android")]
     fn key_up(&mut self, ev: KeyEvent, env: StackEnv, wake: &Waker) -> bool {
         self.ensure_runtime(env, wake);
-        let Some(rt) = &mut self.rt else { return false };
-        let mut ev = Some(ev);
-        let mut took = false;
-        rt.with_driver(&mut |core, app| {
-            if let Some(ev) = ev.take() {
-                took = core.key_up(app, ev);
-            }
-        });
-        took
+        self.in_turn(|page| {
+            let Some(rt) = &mut page.rt else { return false };
+            let mut ev = Some(ev);
+            let mut took = false;
+            rt.with_driver(&mut |core, app| {
+                if let Some(ev) = ev.take() {
+                    took = core.key_up(app, ev);
+                }
+            });
+            took
+        })
     }
 
     #[cfg(target_os = "android")]
@@ -769,9 +800,11 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
 
     #[cfg(target_os = "android")]
     fn with_core(&mut self, f: &mut dyn FnMut(&mut RuntimeCore, &mut dyn AppDriver)) {
-        if let Some(rt) = &mut self.rt {
-            rt.with_driver(f);
-        }
+        self.in_turn(|page| {
+            if let Some(rt) = &mut page.rt {
+                rt.with_driver(f);
+            }
+        });
     }
 
     #[cfg(all(target_os = "android", feature = "accessibility"))]
@@ -818,82 +851,93 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         wake: &Waker,
     ) -> Result<EmbedFrame, String> {
         self.ensure_runtime(env, wake);
-        let Some(rt) = &mut self.rt else {
+        if self.rt.is_none() {
             return Ok(EmbedFrame::default());
-        };
-        let effective_transparent = surface.sync_transparent(self.transparent, rt.core().srgb_blend());
-        rt.core_mut().transparent = effective_transparent;
-        rt.core_mut().sync_os_languages_if_changed();
-        let clock = self.clock.get_or_insert_with(|| FrameClock::new(crate::time::now()));
-        let generation = surface.generation();
-        if self.renderer.is_none() {
-            let renderer = surface.new_renderer(rt.core_mut())?;
-            self.renderer = Some(renderer);
-            self.renderer_generation = generation;
-        } else if self.renderer_generation != generation {
-            if let Some(renderer) = &mut self.renderer {
-                surface.sync_renderer(renderer, rt.core_mut());
+        }
+        self.in_turn(|page| {
+            let Some(rt) = &mut page.rt else {
+                return Ok(EmbedFrame::default());
+            };
+            let effective_transparent = surface.sync_transparent(page.transparent, rt.core().srgb_blend());
+            rt.core_mut().transparent = effective_transparent;
+            rt.core_mut().sync_os_languages_if_changed();
+            let clock = page.clock.get_or_insert_with(|| FrameClock::new(crate::time::now()));
+            let generation = surface.generation();
+            if page.renderer.is_none() {
+                let renderer = surface.new_renderer(rt.core_mut())?;
+                page.renderer = Some(renderer);
+                page.renderer_generation = generation;
+            } else if page.renderer_generation != generation {
+                if let Some(renderer) = &mut page.renderer {
+                    surface.sync_renderer(renderer, rt.core_mut());
+                }
+                page.renderer_generation = generation;
             }
-            self.renderer_generation = generation;
-        }
-        let _ = self.clipboard.receive_core(rt.core_mut());
-        let renderer = self.renderer.as_mut().expect("renderer initialized above");
-        let outcome = rt.with_runtime_mut(|rt| surface.draw_page(renderer, clock, &mut self.compositor, rt));
-        self.clipboard.flush_core(rt.core_mut());
-        if outcome.drew {
-            self.notify_ready_after_draw();
-        }
-        Ok(outcome)
+            let _ = page.clipboard.receive_core(rt.core_mut());
+            let renderer = page.renderer.as_mut().expect("renderer initialized above");
+            let outcome = rt.with_runtime_mut(|rt| surface.draw_page(renderer, clock, &mut page.compositor, rt));
+            page.clipboard.flush_core(rt.core_mut());
+            if outcome.drew {
+                page.notify_ready_after_draw();
+            }
+            Ok(outcome)
+        })
     }
 
     #[cfg(test)]
     fn step_headless_frame(&mut self, dt: f64, env: StackEnv, wake: &Waker) -> bool {
         self.ensure_runtime(env, wake);
-        let Some(rt) = &mut self.rt else {
-            return false;
-        };
-        let mut animating = false;
-        rt.with_driver(&mut |core, app| { animating = core.frame(app, dt); });
-        self.notify_ready_after_draw();
-        animating
+        self.in_turn(|page| {
+            let Some(rt) = &mut page.rt else {
+                return false;
+            };
+            let mut animating = false;
+            rt.with_driver(&mut |core, app| { animating = core.frame(app, dt); });
+            page.notify_ready_after_draw();
+            animating
+        })
     }
 
     #[cfg(test)]
     fn tap_key(&mut self, element_key: &str, env: StackEnv, wake: &Waker) -> bool {
         self.ensure_runtime(env, wake);
-        let Some(rt) = &mut self.rt else {
-            return false;
-        };
-        let mut tapped = false;
-        rt.with_driver(&mut |core, app| {
-            if core.commit.commits == 0 {
-                core.frame(app, 0.0);
-            }
-            if let Some((x, y)) = core.find(element_key) {
-                core.pointer_down(app, x, y);
-                core.pointer_up(app, x, y);
-                core.frame(app, 1.0 / 60.0);
-                tapped = true;
-            }
-        });
-        tapped
+        self.in_turn(|page| {
+            let Some(rt) = &mut page.rt else {
+                return false;
+            };
+            let mut tapped = false;
+            rt.with_driver(&mut |core, app| {
+                if core.commit.commits == 0 {
+                    core.frame(app, 0.0);
+                }
+                if let Some((x, y)) = core.find(element_key) {
+                    core.pointer_down(app, x, y);
+                    core.pointer_up(app, x, y);
+                    core.frame(app, 1.0 / 60.0);
+                    tapped = true;
+                }
+            });
+            tapped
+        })
     }
 
     #[cfg(test)]
     fn send_key(&mut self, ev: KeyEvent, env: StackEnv, wake: &Waker) {
         self.ensure_runtime(env, wake);
-        if let Some(rt) = &mut self.rt {
-            let mut ev = Some(ev);
-            rt.with_driver(&mut |core, app| {
-                if core.commit.commits == 0 {
+        self.in_turn(|page| {
+            if let Some(rt) = &mut page.rt {
+                let mut ev = Some(ev);
+                rt.with_driver(&mut |core, app| {
+                    if core.commit.commits == 0 {
+                        core.frame(app, 0.0);
+                    }
+                    if let Some(ev) = ev.take() {
+                        core.key(ev);
+                    }
                     core.frame(app, 0.0);
-                }
-                if let Some(ev) = ev.take() {
-                    core.key(ev);
-                }
-                core.frame(app, 0.0);
-            });
-        }
+                });
+            }
+        });
     }
 
     #[cfg(test)]
