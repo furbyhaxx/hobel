@@ -1,0 +1,2 @@
+- B-0003 feature P2 — Implement iOS native backends for rune-media and rune-notify → .project/backlog/B-0003-ios-media-and-notify.md
+- B-0004 feature P3 — Optional companion crates for specialized device APIs (Contacts, Calendar, Telephony, Health, NFC, BLE, Sensors) → .project/backlog/B-0004-specialized-device-apis.md
