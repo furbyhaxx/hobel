@@ -16,8 +16,8 @@ Rune runs natively on Android without `winit`'s event loop at runtime: a small K
   - `RuneActivity`: full-screen edge-to-edge `Activity` requesting `Window.FEATURE_NO_TITLE` and `SOFT_INPUT_ADJUST_NOTHING`, reading the shared library name from manifest meta-data `dev.rune.lib_name`, and launching Storage Access Framework document pickers for `RuneView`. Its transparent status and navigation bars draw dark icons in light mode and light icons in dark mode, whatever the manifest theme.
   - `RuneView`: `SurfaceView` + `Choreographer.FrameCallback` forwarding surface lifecycle, display density, system bars/display cutout, soft keyboard inset, dark mode, Back presses, `Intent.ACTION_VIEW` link launches, and Storage Access Framework document picks (`onDocumentPick`, `onDocumentPickActivityResult`, `deliverDocumentPick`, `openDocumentFd`).
   - `RuneClipboard` / `RuneClipboardProvider`: wraps Android's `ClipboardManager` for plain text, HTML, sensitive secrets (`ClipDescription.EXTRA_IS_SENSITIVE`), change revisions (`OnPrimaryClipChangedListener`), image paste via `ContentResolver`, and image copy via an unexported `ContentProvider`.
-- **Document picker (`Tx::pick_file`, `Tx::pick_files`, `Tx::pick_save_file`)**:
-  - Handle-based dialogs launch `ACTION_OPEN_DOCUMENT` (single or multi-select with filter extensions mapped to MIME types) or `ACTION_CREATE_DOCUMENT` (with the suggested file name).
+- **Document and photo pickers (`Tx::pick_file`, `Tx::pick_files`, `Tx::pick_photos`, `Tx::pick_save_file`)**:
+  - Handle-based dialogs launch `ACTION_PICK_IMAGES` for a single image MIME filter on Android 13+, `ACTION_OPEN_DOCUMENT` for other open requests, and `ACTION_CREATE_DOCUMENT` for saves.
   - Picked `content://` URIs are wrapped in `FileHandle::from_provider` backed by `ContentResolver.openFileDescriptor(..).detachFd()`, streaming directly through `std::fs::File` without copying into app cache.
   - Path-based dialogs (`open_file`, `open_files`, `save_file`, `open_folder`) are refused with a `FileDialogError`. Embedding hosts with their own `Activity` set `RuneView.onDocumentPick` and hand the result back via `onDocumentPickActivityResult` or `deliverDocumentPick`.
 - **Insets**:
@@ -346,6 +346,44 @@ Custom embedding activities using `RuneView` call `RunePermissions.attach(this)`
 Use `Player::file(path)` for a local MP4, draw it with `.video(&player, SurfaceFit::Fit)`, and call `player.play()` to start. Videos start muted; call `player.set_muted(false)` if you want their audio. `Thumbnails::request(path).at(seconds).start()` extracts a still without playing the clip.
 
 Android uses the device's media codecs and uploads decoded frames through Rune's CPU-backed video surface. Remote HTTP(S) media needs `android.permission.INTERNET`; the Android NDK extractor does not support custom request headers.
+
+### Take a photo, pick photos, or request location
+
+Call these methods from a user action:
+
+```rust,no_run
+# use rune::{CaptureOptions, CaptureResult, FileHandlesResult, LocationRequest, Tx};
+# struct Notes;
+# fn capture(tx: &mut Tx) {
+tx.capture_photo(CaptureOptions::new(), |result| {
+    if let CaptureResult::Captured(photo) = result {
+        println!("Captured {}", photo.name());
+    }
+});
+# }
+# fn pick(tx: &mut Tx) {
+tx.pick_photos(true, |_notes: &mut Notes, result: FileHandlesResult, _tx| {
+    if let Ok(Some(photos)) = result {
+        println!("Picked {} photos", photos.len());
+    }
+});
+# }
+# fn locate(tx: &mut Tx) {
+tx.request_location(LocationRequest::new(), |result| println!("{result:?}"));
+# }
+```
+
+| API | Android | Web and desktop |
+| --- | --- | --- |
+| `capture_photo` | Opens the system camera. No `CAMERA` declaration is needed; if you already declare it, Rune requests it before opening the camera. The returned JPEG is temporary: read or copy it while a `FileHandle` clone is alive. | Web opens an image input with a camera hint. The browser may offer a file picker instead. Desktop, iOS, and headless return `Unsupported`. |
+| `pick_photos` | Opens Android 13+'s Photo Picker if available, or the image-filtered document picker otherwise. Needs no storage permissions. | Opens an image-filtered file chooser. Desktop requires Rune's `native-file-dialog` feature. The result is `Ok(None)` on cancellation. |
+| `request_location` | Uses Android's foreground location service, not Play Services. Defaults to approximate access; Android can also grant approximate access when the app requests `Fine`. | Web uses geolocation in a secure context (HTTPS or localhost). Desktop, iOS, and headless return `Unsupported`. |
+
+Build with `scripts/android-app my-app --location` to declare both foreground location permissions. For a coarse-only app, use `--permission ACCESS_COARSE_LOCATION` instead. In a Gradle app, add `<uses-permission>` entries for those permissions outside `<application>`. The timeout applies while waiting for a fix, not while the person considers the permission prompt.
+
+The packager and AAR both include the unexported capture provider. If you link the Kotlin sources and manifest yourself, register `dev.rune.RuneCaptureProvider` inside `<application>` at `${applicationId}.rune.capture` with `android:exported="false"` and `android:grantUriPermissions="true"`.
+
+If you embed `RuneView` without subclassing `RuneActivity`, attach `RunePermissions`, `RuneCapture`, and `RuneLocation` before constructing the view. Forward permission results to `RunePermissions.deliver` and camera activity results to `RuneCapture.deliver`. Detach all three from `onDestroy`, before destroying the view.
 
 ### Credentials, runtime permissions, and sharing
 

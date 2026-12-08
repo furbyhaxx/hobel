@@ -618,6 +618,18 @@ impl Tx {
         })))));
     }
 
+    /// Picks one photo, or several when `multiple` is true. The result uses the same handles,
+    /// cancellation, and headless scripting as [`Tx::pick_files`]. Android 13+ opens the system
+    /// Photo Picker where available; other hosts open an image-filtered file chooser.
+    pub fn pick_photos<S: 'static>(&mut self, multiple: bool, on_answer: impl FnOnce(&mut S, FileHandlesResult, &mut Tx) + 'static) {
+        let options = FileDialogOptions::new().filter("Photos", &["image/*", "png", "jpg", "jpeg", "webp", "heic", "gif"]);
+        if multiple {
+            self.pick_files(options, on_answer);
+        } else {
+            self.pick_file(options, move |state, result, tx| on_answer(state, result.map(|file| file.map(|file| vec![file])), tx));
+        }
+    }
+
     /// [`Tx::pick_file`] for a Save dialog: delivers a writable [`FileHandle`] whose writer
     /// replaces the file's contents.
     pub fn pick_save_file<S: 'static>(&mut self, options: FileDialogOptions, on_answer: impl FnOnce(&mut S, FileHandleResult, &mut Tx) + 'static) {

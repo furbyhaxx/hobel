@@ -367,6 +367,52 @@ fn stale_request_id_does_not_close_or_answer_newer_dialog() {
 }
 
 #[test]
+fn photo_picker_routes_both_selection_modes_to_gallery_on_api_33_and_documents_before() {
+    use super::picker::{build_request, PickIntent};
+    use crate::FileDialogKind;
+
+    for multiple in [false, true] {
+        let mut rt = make_rt();
+        rt.update(move |_, tx| {
+            tx.pick_photos(multiple, |s: &mut AppState, res, _| {
+                s.many.push(res.map_err(|e| e.0))
+            })
+        });
+        let PickStep::Start(req) = take_pick(rt.core_mut()) else {
+            panic!("expected a picker request");
+        };
+        assert_eq!(req.action, PickAction::Open { multiple });
+        assert_eq!(req.mime_type, "image/*");
+        assert_eq!(req.intent(32), PickIntent::OpenDocument);
+        assert_eq!(req.intent(33), PickIntent::PickImages);
+        assert!(req.extra_mime_types.is_empty());
+        deliver_pick::<MemoryDoc>(
+            rt.core_mut(),
+            req.id,
+            PickAnswer::Cancelled,
+            |_| unreachable!(),
+        );
+        rt.frame(1.0 / 60.0);
+        assert!(matches!(&rt.state.many[..], [Ok(None)]));
+    }
+
+    let mixed = FileDialogOptions::new().filter("Attachments", &["image/*", "pdf"]);
+    assert_eq!(
+        build_request(1, FileDialogKind::Open, false, &mixed).intent(33),
+        PickIntent::OpenDocument
+    );
+    let png = FileDialogOptions::new().filter("PNG", &["png"]);
+    let req = build_request(1, FileDialogKind::Open, false, &png);
+    assert_eq!(req.intent(33), PickIntent::PickImages);
+    assert_eq!(req.mime_type, "image/png");
+    let image = FileDialogOptions::new().filter("Photos", &["image/*"]);
+    assert_eq!(
+        build_request(1, FileDialogKind::Save, false, &image).intent(33),
+        PickIntent::CreateDocument
+    );
+}
+
+#[test]
 fn mime_mapping_covers_single_multi_wildcards_unknown_and_save_fallbacks() {
     assert_eq!(open_mime_types(&[]), ("*/*".into(), Vec::new()));
 

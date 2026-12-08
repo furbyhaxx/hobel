@@ -29,6 +29,7 @@ ANDROID_NS = "http://schemas.android.com/apk/res/android"
 A = f"{{{ANDROID_NS}}}"
 ACTIVITY = "dev.rune.RuneActivity"
 CLIPBOARD = "dev.rune.RuneClipboardProvider"
+CAPTURE_PROVIDER = "dev.rune.RuneCaptureProvider"
 MEDIA_SERVICE = "dev.rune.RuneMediaService"
 MEDIA_PLAYBACK_PERMISSIONS = (
     "android.permission.FOREGROUND_SERVICE",
@@ -582,7 +583,23 @@ def manifest_for(
                 intent, "category", {A + "name": f"android.intent.category.{category}"}
             )
         ET.SubElement(intent, "data", {A + "scheme": args.scheme})
-    for permission in args.permission:
+    if (app.kotlin / "dev/rune/RuneCaptureProvider.kt").is_file() and application.find(
+        f"provider[@{A}name='{CAPTURE_PROVIDER}']"
+    ) is None:
+        ET.SubElement(
+            application,
+            "provider",
+            {
+                A + "name": CAPTURE_PROVIDER,
+                A + "authorities": "${applicationId}.rune.capture",
+                A + "exported": "false",
+                A + "grantUriPermissions": "true",
+            },
+        )
+    permissions = list(args.permission)
+    if args.location:
+        permissions.extend(("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"))
+    for permission in permissions:
         name = permission if "." in permission else f"android.permission.{permission}"
         if root.find(f"uses-permission[@{A}name='{name}']") is None:
             root.insert(0, ET.Element("uses-permission", {A + "name": name}))
@@ -604,12 +621,11 @@ def manifest_for(
         for key, value in element.attrib.items():
             if "${applicationId}" in value:
                 element.set(key, value.replace("${applicationId}", app_id))
-            elif (
-                key == A + "authorities"
-                and element.get(A + "name") == CLIPBOARD
-                and value == f"{old_id}.rune.clipboard"
+            elif key == A + "authorities" and (element.get(A + "name"), value) in (
+                (CLIPBOARD, f"{old_id}.rune.clipboard"),
+                (CAPTURE_PROVIDER, f"{old_id}.rune.capture"),
             ):
-                element.set(key, f"{app_id}.rune.clipboard")
+                element.set(key, f"{app_id}.{value.removeprefix(f'{old_id}.')}")
     return root, app_id, api
 
 
@@ -1147,6 +1163,11 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         action="append",
         default=[],
         help="declare an Android permission (repeatable)",
+    )
+    parser.add_argument(
+        "--location",
+        action="store_true",
+        help="declare coarse and fine foreground location permissions",
     )
     parser.add_argument(
         "--media-playback",

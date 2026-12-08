@@ -7,6 +7,10 @@
 
 #![allow(unsafe_code)]
 
+#[path = "bridge/device_requests.rs"]
+pub(super) mod device_requests;
+pub(crate) use device_requests::{capture_photo, request_location};
+
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};

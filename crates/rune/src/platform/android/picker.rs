@@ -19,6 +19,15 @@ pub(crate) enum PickAction {
     Create { file_name: String },
 }
 
+/// Intent codes sent to `RuneView.startDocumentPick`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(i32)]
+pub(crate) enum PickIntent {
+    OpenDocument = 0,
+    CreateDocument = 1,
+    PickImages = 2,
+}
+
 /// A handle-based file dialog converted into parameters for `dev.rune.RuneView.startDocumentPick`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PickRequest {
@@ -28,6 +37,19 @@ pub(crate) struct PickRequest {
     pub(crate) mime_type: String,
     /// Additional MIME types passed to `Intent.EXTRA_MIME_TYPES` for multi-filter open requests.
     pub(crate) extra_mime_types: Vec<String>,
+}
+
+impl PickRequest {
+    pub(crate) fn intent(&self, api_level: i32) -> PickIntent {
+        match self.action {
+            PickAction::Create { .. } => PickIntent::CreateDocument,
+            PickAction::Open { .. } if api_level >= 33 && self.mime_type.starts_with("image/") => {
+                PickIntent::PickImages
+            }
+            // The photo picker only accepts one MIME type. Preserve unions of specific types in SAF.
+            PickAction::Open { .. } => PickIntent::OpenDocument,
+        }
+    }
 }
 
 /// Outcome of polling `RuntimeCore` for a pending file dialog on Android.
@@ -152,8 +174,7 @@ pub(crate) fn build_request(
 
 /// Computes `(primary_type, extra_mime_types)` for `ACTION_OPEN_DOCUMENT`.
 ///
-/// If no filters are provided, or any filter includes a wildcard or an unrecognized extension,
-/// falls back to `("*/*", [])` so DocumentsUI never greys out valid files.
+/// An unrestricted wildcard or an unrecognized extension leaves all files selectable.
 pub(crate) fn open_mime_types(filters: &[(String, Vec<String>)]) -> (String, Vec<String>) {
     let mut mimes: Vec<String> = Vec::new();
     let mut any_extension = false;
@@ -179,6 +200,8 @@ pub(crate) fn open_mime_types(filters: &[(String, Vec<String>)]) -> (String, Vec
         ("*/*".into(), Vec::new())
     } else if mimes.len() == 1 {
         (mimes.remove(0), Vec::new())
+    } else if mimes.iter().any(|mime| mime == "image/*") && mimes.iter().all(|mime| mime.starts_with("image/")) {
+        ("image/*".into(), Vec::new())
     } else {
         ("*/*".into(), mimes)
     }

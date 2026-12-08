@@ -64,7 +64,7 @@ pub(super) struct ViewBridge {
     update_ime_selection: jmethodID,
     schedule_a11y_wake_after: jmethodID,
     cancel_a11y_wake: jmethodID,
-    api_level: i32,
+    pub(super) api_level: i32,
     pub(super) start_document_pick: jmethodID,
     pub(super) open_document_fd: jmethodID,
     pub(super) update_selection_ui: jmethodID,

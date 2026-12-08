@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import sys
 import tempfile
 import unittest
@@ -66,10 +67,14 @@ class ExtraKotlinSourcesTests(unittest.TestCase):
         self.assertEqual(args.kotlin_src, [Path("a"), Path("b")])
 
 
-class MediaPlaybackManifestTests(unittest.TestCase):
+class CapabilityManifestTests(unittest.TestCase):
     def make_app(self, root: Path) -> android_app.AppCrate:
         manifest = root / "Cargo.toml"
         manifest.write_text("[package]\nname = 'demo'\n", encoding="utf-8")
+        kotlin = root / "rune-kotlin"
+        provider = kotlin / "dev/rune/RuneCaptureProvider.kt"
+        provider.parent.mkdir(parents=True)
+        provider.touch()
         return android_app.AppCrate(
             manifest=manifest,
             target_dir=root / "target",
@@ -81,7 +86,7 @@ class MediaPlaybackManifestTests(unittest.TestCase):
                 "targets": [],
             },
             lib="demo",
-            kotlin=root / "rune-kotlin",
+            kotlin=kotlin,
         )
 
     def test_media_playback_flag_adds_permissions_and_service(self) -> None:
@@ -119,6 +124,88 @@ class MediaPlaybackManifestTests(unittest.TestCase):
         app_el = root.find("application")
         assert app_el is not None
         self.assertIsNone(app_el.find(f"service[@{a}name='dev.rune.RuneMediaService']"))
+
+    def test_generated_manifest_delegates_camera_without_declaring_camera_permission(
+        self,
+    ) -> None:
+        template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
+            encoding="utf-8"
+        )
+        args = android_app.build_parser("android-app").parse_args(
+            ["--app-id", "com.example.notes"]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root, _, _ = android_app.manifest_for(
+                self.make_app(Path(tmp)), args, template
+            )
+        a = android_app.A
+        self.assertEqual(root.findall("uses-permission"), [])
+        provider = root.find(
+            f"application/provider[@{a}name='dev.rune.RuneCaptureProvider']"
+        )
+        self.assertIsNotNone(provider)
+        assert provider is not None
+        self.assertEqual(
+            provider.get(a + "authorities"), "com.example.notes.rune.capture"
+        )
+        self.assertEqual(provider.get(a + "exported"), "false")
+        self.assertEqual(provider.get(a + "grantUriPermissions"), "true")
+
+    def test_older_rune_dependency_does_not_get_a_missing_provider(self) -> None:
+        template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
+            encoding="utf-8"
+        )
+        args = android_app.build_parser("android-app").parse_args([])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            app = replace(self.make_app(path), kotlin=path / "older-rune")
+            root, _, _ = android_app.manifest_for(app, args, template)
+        self.assertIsNone(
+            root.find(
+                f"application/provider[@{android_app.A}name='{android_app.CAPTURE_PROVIDER}']"
+            )
+        )
+
+    def test_location_flag_merges_permissions_and_preserves_custom_capture_provider(
+        self,
+    ) -> None:
+        template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
+            encoding="utf-8"
+        )
+        a = android_app.A
+        args = android_app.build_parser("android-app").parse_args(
+            [
+                "--location",
+                "--permission",
+                "ACCESS_COARSE_LOCATION",
+                "--app-id",
+                "com.example.notes",
+            ]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self.make_app(Path(tmp))
+            app.manifest.with_name("AndroidManifest.xml").write_text(
+                '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.old">'
+                '<application><provider android:name="dev.rune.RuneCaptureProvider" '
+                'android:authorities="com.example.old.rune.capture" android:exported="false" '
+                'android:grantUriPermissions="true" /></application></manifest>',
+                encoding="utf-8",
+            )
+            root, _, _ = android_app.manifest_for(app, args, template)
+        self.assertCountEqual(
+            [el.get(a + "name") for el in root.findall("uses-permission")],
+            [
+                "android.permission.ACCESS_COARSE_LOCATION",
+                "android.permission.ACCESS_FINE_LOCATION",
+            ],
+        )
+        providers = root.findall(
+            f"application/provider[@{a}name='dev.rune.RuneCaptureProvider']"
+        )
+        self.assertEqual(len(providers), 1)
+        self.assertEqual(
+            providers[0].get(a + "authorities"), "com.example.notes.rune.capture"
+        )
 
 
 if __name__ == "__main__":

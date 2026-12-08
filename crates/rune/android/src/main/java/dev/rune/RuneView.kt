@@ -15,6 +15,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.LocaleList
 import android.os.Looper
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.Choreographer
@@ -101,8 +102,7 @@ open class RuneView(
     }
 
     /**
-     * Optional launcher for Android Storage Access Framework document pickers
-     * (`ACTION_OPEN_DOCUMENT` / `ACTION_CREATE_DOCUMENT`).
+     * Optional launcher for Android document and photo pickers.
      *
      * [RuneActivity] wires this automatically. An embedding host with its own [Activity] sets
      * this callback, starts `intent` for a result, and forwards the outcome back via
@@ -834,26 +834,29 @@ open class RuneView(
 
     /**
      * Called by Rust (UI thread) when the app invokes `Tx::pick_file`, `Tx::pick_files`, or
-     * `Tx::pick_save_file`.
+     * `Tx::pick_photos` or `Tx::pick_save_file`.
      */
     fun startDocumentPick(
         requestId: Long,
-        isSave: Boolean,
+        action: Int,
         multiple: Boolean,
         fileName: String,
         mimeType: String,
         extraMimeTypes: Array<String>,
     ) {
-        val intent = if (isSave) {
-            Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+        val intent = when (action) {
+            PICK_CREATE_DOCUMENT -> Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = mimeType.ifEmpty { "application/octet-stream" }
                 if (fileName.isNotEmpty()) {
                     putExtra(Intent.EXTRA_TITLE, fileName)
                 }
             }
-        } else {
-            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            PICK_IMAGES -> Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                type = mimeType
+                if (multiple) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
+            }
+            else -> Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = mimeType.ifEmpty { "*/*" }
                 if (extraMimeTypes.isNotEmpty()) {
@@ -1180,5 +1183,7 @@ open class RuneView(
         private const val FLAG_CANCELED: Int = 0x20
         private const val FLAG_SCREEN_READER_FOCUSABLE = 1 shl 0
         private const val FLAG_HEADING = 1 shl 1
+        private const val PICK_CREATE_DOCUMENT = 1
+        private const val PICK_IMAGES = 2
     }
 }

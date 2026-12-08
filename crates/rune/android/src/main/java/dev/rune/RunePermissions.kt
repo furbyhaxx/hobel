@@ -16,7 +16,11 @@ object RunePermissions {
     private const val LAST_REQUEST = 0x56ff
     private const val PREFERENCES = "dev.rune.permissions"
 
-    private class Request(val permission: String, val sinks: MutableList<(Int) -> Unit>)
+    internal fun isGranted(status: Int): Boolean = status == GRANTED
+
+    private class Request(val permissions: List<String>, val sinks: MutableList<(Int) -> Unit>) {
+        val permission: String get() = permissions.first()
+    }
     private class Active(val code: Int, val request: Request)
 
     @Volatile private var activity = WeakReference<Activity>(null)
@@ -35,8 +39,9 @@ object RunePermissions {
     fun detach(host: Activity) {
         if (activity.get() !== host) return
         activity.clear()
-        active?.request?.let { answer(it, RESTRICTED) }
+        val current = active
         active = null
+        current?.request?.let { answer(it, RESTRICTED) }
         while (queue.isNotEmpty()) answer(queue.removeFirst(), RESTRICTED)
     }
 
@@ -50,12 +55,15 @@ object RunePermissions {
     private fun status(host: Activity, permission: String): Int {
         if (host.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return GRANTED
         val manager = host.packageManager
-        val declared = manager.getPackageInfo(host.packageName, PackageManager.GET_PERMISSIONS)
-            .requestedPermissions?.contains(permission) == true
-        if (!declared || manager.isPermissionRevokedByPolicy(permission, host.packageName)) return RESTRICTED
+        if (!declares(host, permission) || manager.isPermissionRevokedByPolicy(permission, host.packageName)) return RESTRICTED
         val asked = host.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE).getBoolean(permission, false)
         return if (!asked || host.shouldShowRequestPermissionRationale(permission)) UNDETERMINED else DENIED
     }
+
+    @Suppress("DEPRECATION")
+    internal fun declares(host: Activity, permission: String): Boolean =
+        host.packageManager.getPackageInfo(host.packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions?.contains(permission) == true
 
     @JvmStatic
     private fun request(permission: String, token: Long): Boolean =
@@ -66,12 +74,22 @@ object RunePermissions {
      * [onResult] on the main thread with the resulting status. Android shows one permission
      * dialog at a time, so every Rune feature goes through this queue.
      */
-    fun request(permission: String, onResult: (Int) -> Unit): Boolean = main.post {
-        val matching = active?.request?.takeIf { it.permission == permission }
-            ?: queue.find { it.permission == permission }
-        if (matching != null) matching.sinks.add(onResult)
-        else queue.addLast(Request(permission, mutableListOf(onResult)))
-        launchNext()
+    fun request(permission: String, onResult: (Int) -> Unit): Boolean =
+        request(listOf(permission), onResult)
+
+    internal fun request(permissions: List<String>, onResult: (Int) -> Unit): Boolean {
+        val host = activity.get()
+        return main.post {
+            if (host == null || activity.get() !== host) {
+                onResult(RESTRICTED)
+                return@post
+            }
+            val matching = active?.request?.takeIf { it.permissions == permissions }
+                ?: queue.find { it.permissions == permissions }
+            if (matching != null) matching.sinks.add(onResult)
+            else queue.addLast(Request(permissions, mutableListOf(onResult)))
+            launchNext()
+        }
     }
 
     private fun launchNext() {
@@ -79,7 +97,7 @@ object RunePermissions {
             val request = queue.removeFirst()
             val host = activity.get()
             val status = if (host == null || host.isFinishing || host.isDestroyed) RESTRICTED
-                else status(host, request.permission)
+                else runCatching { status(host, request.permission) }.getOrDefault(RESTRICTED)
             if (status != UNDETERMINED || host == null) {
                 answer(request, status)
                 continue
@@ -87,7 +105,12 @@ object RunePermissions {
             val code = nextCode
             nextCode = if (code == LAST_REQUEST) FIRST_REQUEST else code + 1
             active = Active(code, request)
-            host.requestPermissions(arrayOf(request.permission), code)
+            try {
+                host.requestPermissions(request.permissions.toTypedArray(), code)
+            } catch (_: RuntimeException) {
+                active = null
+                answer(request, RESTRICTED)
+            }
         }
     }
 
@@ -99,9 +122,10 @@ object RunePermissions {
         active = null
         val index = permissions.indexOf(current.request.permission)
         val grant = grants.getOrNull(index)
-        if (grant != null) {
-            host.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE).edit()
-                .putBoolean(current.request.permission, true).apply()
+        if (grants.isNotEmpty()) {
+            val asked = host.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE).edit()
+            for (permission in permissions.take(grants.size)) asked.putBoolean(permission, true)
+            asked.apply()
         }
         answer(current.request, when (grant) {
             PackageManager.PERMISSION_GRANTED -> GRANTED

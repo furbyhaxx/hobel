@@ -93,6 +93,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         // SAFETY: `env` is this thread's live JNI environment during `JNI_OnLoad`.
         unsafe { rune_media::session::android::register_jni(env.cast()) };
         crate::platform::android::permissions::register(env);
+        bridge::device_requests::register(env);
         crate::credentials::android::register(env);
         JNI_VERSION_1_6
     })
@@ -121,7 +122,7 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
         let cancel_a11y_wake = get_method(c"cancelA11yWake", c"()V");
         let start_document_pick = get_method(
             c"startDocumentPick",
-            c"(JZZLjava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V",
+            c"(JIZLjava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V",
         );
         let open_document_fd =
             get_method(c"openDocumentFd", c"(Ljava/lang/String;Ljava/lang/String;)I");

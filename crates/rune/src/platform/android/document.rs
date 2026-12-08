@@ -11,7 +11,7 @@ use std::os::fd::FromRawFd;
 use std::ptr;
 use std::sync::{Arc, Mutex};
 
-use jni_sys::{JNI_FALSE, JNI_TRUE, JNIEnv, jlong, jobject, jobjectArray, jsize, jstring, jvalue};
+use jni_sys::{JNI_FALSE, JNI_TRUE, JNIEnv, jint, jlong, jobject, jobjectArray, jsize, jstring, jvalue};
 
 use crate::file_dialog::FileHandleProvider;
 
@@ -112,7 +112,7 @@ pub(super) fn start_pick(
     bridge: &Arc<Mutex<Option<ViewBridge>>>,
     req: &PickRequest,
 ) -> Result<(), String> {
-    let (local_view, method) = {
+    let (local_view, method, api_level) = {
         let guard = bridge.lock().unwrap_or_else(|e| e.into_inner());
         let Some(view) = guard.as_ref() else {
             return Err("Android view is no longer active".into());
@@ -120,13 +120,14 @@ pub(super) fn start_pick(
         // SAFETY: `env` is the UI thread's `JNIEnv*` and `view.obj` is alive under `guard`.
         let local = unsafe { new_local_ref(env, view.obj) }
             .ok_or_else(|| "failed to acquire JNI local ref for RuneView".to_owned())?;
-        (local, view.start_document_pick)
+        (local, view.start_document_pick, view.api_level)
     };
 
-    let (is_save, multiple, file_name) = match &req.action {
-        PickAction::Open { multiple } => (false, *multiple, ""),
-        PickAction::Create { file_name } => (true, false, file_name.as_str()),
+    let (multiple, file_name) = match &req.action {
+        PickAction::Open { multiple } => (*multiple, ""),
+        PickAction::Create { file_name } => (false, file_name.as_str()),
     };
+    let intent = req.intent(api_level);
 
     // SAFETY: `env` is valid and all local refs are cleaned up before returning.
     unsafe {
@@ -147,7 +148,7 @@ pub(super) fn start_pick(
         };
         let args = [
             jvalue { j: req.id as jlong },
-            jvalue { z: if is_save { JNI_TRUE } else { JNI_FALSE } },
+            jvalue { i: intent as jint },
             jvalue { z: if multiple { JNI_TRUE } else { JNI_FALSE } },
             jvalue { l: name_jstr },
             jvalue { l: mime_jstr },

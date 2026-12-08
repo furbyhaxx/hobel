@@ -3744,6 +3744,38 @@ function settlePickedFiles(offered) {
     }
 }
 
+export async function capturePhoto(facing) {
+    if (typeof globalThis.document?.createElement !== "function") return undefined;
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.setAttribute("capture", facing);
+    const file = await new Promise((resolve, reject) => {
+        const onChange = () => finish(input.files?.[0] ?? null);
+        const onCancel = () => finish(null);
+        const cleanup = () => {
+            input.removeEventListener("change", onChange);
+            input.removeEventListener("cancel", onCancel);
+        };
+        const finish = (result) => { cleanup(); resolve(result); };
+        input.addEventListener("change", onChange);
+        input.addEventListener("cancel", onCancel);
+        try {
+            if (navigator.userActivation?.isActive === false) {
+                throw new DOMException("camera capture requires a user gesture", "NotAllowedError");
+            }
+            input.click();
+        } catch (error) {
+            cleanup();
+            reject(error);
+        }
+    });
+    if (!file) return null;
+    const [offered] = offerPickedFiles([{ kind: "read", file, name: file.name }]);
+    claimPickedFile(offered.id);
+    return offered;
+}
+
 export function openFilePicker(h, id, kind, multiple, filtersJson, fileName, title = "") {
     h.cancelFilePicker?.();
     let filters = [];

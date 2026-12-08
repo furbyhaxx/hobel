@@ -4,5 +4,8 @@
         <provider android:name="dev.rune.RuneClipboardProvider"
             android:authorities="${applicationId}.rune.clipboard"
             android:exported="false" android:grantUriPermissions="true" />
+        <provider android:name="dev.rune.RuneCaptureProvider"
+            android:authorities="${applicationId}.rune.capture"
+            android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

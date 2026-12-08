@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.View
 import android.view.Window
 import android.view.WindowInsetsController
@@ -80,6 +81,8 @@ open class RuneActivity : Activity() {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         configureEdgeToEdge()
         RunePermissions.attach(this)
+        RuneCapture.attach(this)
+        RuneLocation.attach(this)
         runeView = RuneView(this, nativeLibraryName())
         runeView.onDocumentPick = { requestId, intent ->
             launchDocumentPicker(requestId, intent)
@@ -203,12 +206,11 @@ open class RuneActivity : Activity() {
         runeView.onHostConfigurationChanged(newConfig)
     }
 
-    /** Starts a Storage Access Framework picker intent on behalf of [runeView]. */
-    @Suppress("DEPRECATION")
+    /** Starts a document or photo picker on behalf of [runeView]. */
     protected open fun launchDocumentPicker(requestId: Long, intent: Intent) {
         pendingPickRequestId = requestId
         try {
-            startActivityForResult(intent, REQUEST_CODE_DOCUMENT_PICK)
+            startPickerWithFallback(intent)
         } catch (e: ActivityNotFoundException) {
             pendingPickRequestId = null
             runeView.deliverDocumentPickError(
@@ -225,8 +227,24 @@ open class RuneActivity : Activity() {
     }
 
     @Suppress("DEPRECATION")
+    private fun startPickerWithFallback(intent: Intent) {
+        try {
+            startActivityForResult(intent, REQUEST_CODE_DOCUMENT_PICK)
+        } catch (e: ActivityNotFoundException) {
+            if (intent.action != MediaStore.ACTION_PICK_IMAGES) throw e
+            val fallback = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = intent.type
+                if (intent.hasExtra(MediaStore.EXTRA_PICK_IMAGES_MAX)) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            startActivityForResult(fallback, REQUEST_CODE_DOCUMENT_PICK)
+        }
+    }
+
+    @Suppress("DEPRECATION")
     @Deprecated("Deprecated in Android 11; used to keep dev.rune free of AndroidX dependencies.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (RuneCapture.deliver(this, requestCode, resultCode)) return
         if (requestCode == REQUEST_CODE_DOCUMENT_PICK) {
             val requestId = pendingPickRequestId
             pendingPickRequestId = null
@@ -271,6 +289,8 @@ open class RuneActivity : Activity() {
         clearBackCallback?.invoke()
         clearBackCallback = null
         RuneNotify.detach(this)
+        RuneCapture.detach(this)
+        RuneLocation.detach(this)
         RunePermissions.detach(this)
         runeView.onDestroy()
         super.onDestroy()
