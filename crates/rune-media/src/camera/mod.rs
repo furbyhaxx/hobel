@@ -117,6 +117,7 @@ pub enum CameraState {
 /// A cloneable handle to a live camera preview. All clones share capture and the latest frame.
 /// Call [`Self::stop`] when done; dropping the last handle also releases capture.
 /// On Android the host must declare `android.permission.CAMERA` and request it before starting.
+/// Android frames use sensor orientation relative to the device's natural orientation.
 /// On the web, start from a secure context with permission to use `getUserMedia`.
 ///
 /// ```no_run
