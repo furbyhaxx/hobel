@@ -471,21 +471,23 @@ impl<'a, S: 'static> BottomSheet<'a, S> {
         }
         let (_, h) = cx.window_size();
         let [top, _, bottom, _] = cx.safe_area();
-        let height = (h - top - bottom.max(cx.keyboard_inset())).max(0.0);
+        let keyboard = cx.keyboard_inset();
+        let height = (h - top - keyboard).max(0.0);
+        let bottom_pad = if keyboard > 0.0 { 0.0 } else { bottom };
         let reduced = cx.is_reduced_motion();
-        if let Some(overlay) = self.render(k, Some(height), reduced) {
+        if let Some(overlay) = self.render(k, Some(height), bottom_pad, reduced) {
             cx.push_overlay(overlay);
         }
     }
 
     /// Adds the sheet to an explicit overlay list for [`crate::root`].
     pub fn build(self, k: &Kit, layer: &mut Vec<El>) {
-        if let Some(overlay) = self.render(k, None, false) {
+        if let Some(overlay) = self.render(k, None, 0.0, false) {
             layer.push(overlay);
         }
     }
 
-    fn render(self, k: &Kit, height: Option<f32>, reduced: bool) -> Option<El> {
+    fn render(self, k: &Kit, height: Option<f32>, bottom_safe_pad: f32, reduced: bool) -> Option<El> {
         let detent = self.state.detent().fraction();
         if detent == 0.0 {
             return None;
@@ -587,6 +589,7 @@ impl<'a, S: 'static> BottomSheet<'a, S> {
             (body, None)
         };
         content = content
+            .pb(bottom_safe_pad)
             .token_motion(resize)
             .child(header)
             .child(body)
@@ -708,7 +711,12 @@ impl<'a, S: 'static> BottomSheet<'a, S> {
                 .children(scrim)
                 .children(release)
                 .child(
-                    col().key("sheet-insets").w_full().h_full().window_inset_padding([0.0; 4]).child(
+                    col()
+                        .key("sheet-insets")
+                        .w_full()
+                        .h_full()
+                        .window_inset_padding([0.0, 0.0, -bottom_safe_pad, 0.0])
+                        .child(
                         col()
                             .key("sheet-viewport")
                             .w_full()
