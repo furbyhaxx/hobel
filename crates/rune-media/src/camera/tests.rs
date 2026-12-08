@@ -37,11 +37,17 @@ fn stop_and_restart_fence_frames_and_open_results() {
         .is_empty()
     );
     assert_eq!(state.public(), CameraState::Stopped);
-    let _ = step(&mut state, Event::Start(b));
+    assert_eq!(
+        step(&mut state, Event::Start(b)),
+        Effects::one(Effect::Open(b))
+    );
     assert!(step(&mut state, Event::Opened(a, Ok(()))).is_empty());
     assert!(step(&mut state, Event::Frame(a)).is_empty());
     assert_eq!(state.public(), CameraState::Starting);
-    let _ = step(&mut state, Event::Opened(b, Err(Failure::PermissionDenied)));
+    assert_eq!(
+        step(&mut state, Event::Opened(b, Err(Failure::PermissionDenied))),
+        Effects::one(Effect::Close(Some(b)))
+    );
     assert_eq!(state.public(), CameraState::PermissionDenied);
     assert!(step(&mut state, Event::Frame(b)).is_empty());
 }
@@ -54,7 +60,7 @@ fn synthetic_stream_publishes_latest_frame_and_clears_on_stop() {
     let seen = wakes.clone();
     let surface = copy.surface().clone();
     camera.set_waker(Arc::new(move || {
-        let _ = surface.latest();
+        drop(surface.latest());
         seen.fetch_add(1, Ordering::Relaxed);
     }));
     assert!(camera.surface().is_mirrored());

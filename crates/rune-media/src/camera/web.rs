@@ -20,7 +20,7 @@ impl Drop for Capture {
         for track in tracks(&self.stream) {
             track.stop();
         }
-        let _ = self.video.pause();
+        self.video.pause().ok();
         self.video.set_src_object(None);
     }
 }
@@ -145,7 +145,7 @@ async fn capture(
         }
         JsFuture::from(Promise::new(&mut |resolve, reject| {
             if let Err(error) = window.request_animation_frame(&resolve) {
-                let _ = reject.call1(&JsValue::UNDEFINED, &error);
+                reject.call1(&JsValue::UNDEFINED, &error).ok();
             }
         }))
         .await

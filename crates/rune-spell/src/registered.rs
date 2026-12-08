@@ -58,7 +58,7 @@ pub(super) fn insert(tag: &str, aff: &str, dic: &str) -> bool {
         return false;
     }
     for word in &registry.learned {
-        let _ = dict.add(&hunspell::escape_dic_word(word));
+        dict.add(&hunspell::escape_dic_word(word)).ok();
     }
     let entry = Entry {
         tag,
@@ -130,10 +130,11 @@ pub(super) fn learn(word: &str) {
     }
     registry.learned.push(word.to_owned());
     for entry in &registry.entries {
-        let _ = entry
+        entry
             .dict
             .write()
             .unwrap_or_else(|e| e.into_inner())
-            .add(&hunspell::escape_dic_word(word));
+            .add(&hunspell::escape_dic_word(word))
+            .ok();
     }
 }

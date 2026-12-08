@@ -36,7 +36,7 @@ impl Worker {
             .is_some_and(|(current, _)| *current == attempt)
             && let Some((_, signal)) = active.take()
         {
-            let _ = signal.try_send(());
+            signal.try_send(()).ok();
         }
     }
 }
@@ -44,7 +44,7 @@ impl Worker {
 impl Drop for Worker {
     fn drop(&mut self) {
         if let Some((_, signal)) = lock(&self.active).take() {
-            let _ = signal.try_send(());
+            signal.try_send(()).ok();
         }
     }
 }
@@ -57,7 +57,7 @@ pub(super) fn start(shared: &Arc<Shared>, attempt: Attempt, config: CameraConfig
             return;
         }
         if let Some((_, previous)) = current.replace((attempt, signal.clone())) {
-            let _ = previous.try_send(());
+            previous.try_send(()).ok();
         }
     }
     let weak = Arc::downgrade(shared);
@@ -208,11 +208,12 @@ fn signal(context: *mut c_void, error: i32) {
     let callback = lock(&CALLBACKS).get(&context.addr()).cloned();
     if let Some(callback) = callback {
         if error != 0 {
-            let _ = callback
+            callback
                 .error
-                .compare_exchange(0, error, Ordering::Release, Ordering::Relaxed);
+                .compare_exchange(0, error, Ordering::Release, Ordering::Relaxed)
+                .ok();
         }
-        let _ = callback.wake.try_send(());
+        callback.wake.try_send(()).ok();
     }
 }
 
