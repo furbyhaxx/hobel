@@ -1,9 +1,9 @@
 # rune-notify
 
-System notifications for Rune apps: `UNUserNotificationCenter` on macOS, toast notifications on
-Windows, Android `NotificationManager`, and `org.freedesktop.Notifications` or the XDG Notification
-portal on Linux. Elsewhere `available()` is false and every call does nothing. Notifications are
-silent by default; call `Notification::sound(true)` to opt into the system sound.
+Post local notifications and receive remote push messages in Rune apps. Local notifications use
+the system backend on Android, Linux, macOS and Windows, or the Notifications API in a secure
+browser context. Notifications are silent by default; call `Notification::sound(true)` to opt into
+the system sound.
 
 On Linux the first `available()`, `post` or `remove` connects to the session bus and waits up to
 about 2.5 s for a notification backend, so make it after the first frame (`on_ready`). Inside a
@@ -38,4 +38,28 @@ to show the runtime prompt. The system can show up to three buttons; tapping one
 the app and reports its id in `Click::action()`. Inline text replies are not shown.
 See [Rune's Android guide](../../ANDROID.md#notifications) for the manifest and sample code.
 
-`rune_mac::notify` re-exports this crate.
+## Receive remote push messages
+
+Install `on_push_message` at launch and use `on_push_token` to observe registration status. Send
+the endpoint (or token) and any Web Push keys from `PushStatus::Registered` to your app's server.
+Messages go to your handler, not to the notification center. Call `post` if you want to show one.
+
+**Web:** In a secure context, register your service worker, then call
+`register_web_push(vapid_public_key_b64url, reply)` from a user gesture. The worker handles the
+browser's `push` event and forwards the message to the page with `client.postMessage`:
+
+```js
+client.postMessage({ type: "rune-push", title: "Update ready", payload: new Uint8Array([1, 2]) });
+```
+
+`id`, `title`, and `body` are optional strings. `payload` is an optional `Uint8Array` or
+`ArrayBuffer`, and `info` is an optional array of `[key, value]` string pairs. Your worker is
+responsible for showing a notification when the browser requires one.
+
+**Android and desktop:** Wire your own UnifiedPush connector or other transport; Rune does not
+depend on Google Play Services. From the connector, call `deliver_push_registration` with a
+`PushSubscription::new(PushTransport::UnifiedPush, endpoint)`, `deliver_push_message` with the
+incoming `PushMessage`, or `deliver_push_failure` on registration failure.
+
+`unregister_push` clears local push state and unsubscribes in the browser. On native platforms,
+the connector must also unregister with its distributor. `rune_mac::notify` re-exports this crate.

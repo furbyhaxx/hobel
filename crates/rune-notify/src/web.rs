@@ -47,15 +47,23 @@ impl PageNotifications {
     }
 }
 
-fn property(object: &JsValue, key: &str) -> Option<JsValue> {
+pub(super) fn property(object: &JsValue, key: &str) -> Option<JsValue> {
     Reflect::get(object, &key.into()).ok()
 }
 
-fn string_property(object: &JsValue, key: &str) -> Option<String> {
+pub(super) fn string_property(object: &JsValue, key: &str) -> Option<String> {
     property(object, key)?.as_string()
 }
 
-fn secure_window() -> Option<Window> {
+pub(super) fn info_pairs(value: JsValue) -> Option<impl Iterator<Item = (String, String)>> {
+    let pairs = value.dyn_into::<Array>().ok()?;
+    Some(pairs.into_iter().filter_map(|pair| {
+        let pair = pair.dyn_into::<Array>().ok()?;
+        Some((pair.get(0).as_string()?, pair.get(1).as_string()?))
+    }))
+}
+
+pub(super) fn secure_window() -> Option<Window> {
     web_sys::window().filter(Window::is_secure_context)
 }
 
@@ -70,7 +78,7 @@ pub(super) fn available() -> bool {
     notification_window().is_some()
 }
 
-fn current_permission() -> Permission {
+pub(super) fn current_permission() -> Permission {
     let status =
         property(&js_sys::global(), NOTIFICATION).and_then(|api| string_property(&api, PERMISSION));
     permission_from_web_status(status.as_deref())
@@ -101,40 +109,38 @@ pub(super) fn request_permission(cb: impl FnOnce(Permission) + Send + 'static) {
     }
 }
 
-fn service_worker(window: &Window) -> Option<ServiceWorkerContainer> {
+pub(super) fn service_worker(window: &Window) -> Option<ServiceWorkerContainer> {
     property(&window.navigator(), SERVICE_WORKER)?
         .dyn_into()
         .ok()
 }
 
-async fn registration(worker: &ServiceWorkerContainer) -> Option<ServiceWorkerRegistration> {
+pub(super) async fn worker_registration(
+    worker: &ServiceWorkerContainer,
+) -> Result<Option<ServiceWorkerRegistration>, JsValue> {
     // `ready` can stay pending forever on a page without an active worker.
-    JsFuture::from(worker.get_registration())
-        .await
-        .ok()?
-        .dyn_into()
-        .ok()
+    let registration = JsFuture::from(worker.get_registration()).await?;
+    if registration.is_undefined() {
+        Ok(None)
+    } else {
+        registration.dyn_into().map(Some)
+    }
 }
 
 fn read_click(data: &JsValue) -> Option<Click> {
     let id = string_property(data, ID)?;
-    let pairs = property(data, INFO)?.dyn_into::<Array>().ok()?;
-    let info = pairs
-        .iter()
-        .filter_map(|pair| {
-            let pair = pair.dyn_into::<Array>().ok()?;
-            let key = pair.get(0).as_string()?;
-            let value = pair.get(1).as_string()?;
-            (key != ACTION).then_some((key, value))
-        })
+    let info = info_pairs(property(data, INFO)?)?
+        .filter(|(key, _)| key != ACTION)
         .collect();
     Some(Click { id, info })
 }
 
 fn on_worker_message(event: MessageEvent) {
     let data = event.data();
-    if string_property(&data, TYPE).as_deref() != Some(CLICK_TYPE) {
-        return;
+    match string_property(&data, TYPE).as_deref() {
+        Some("rune-push") => return crate::push::receive_web_message(&data),
+        Some(CLICK_TYPE) => (),
+        _ => return,
     }
     let Some(mut click) = read_click(&data) else {
         return;
@@ -145,7 +151,7 @@ fn on_worker_message(event: MessageEvent) {
     deliver(click);
 }
 
-fn attach_worker_listener(worker: &ServiceWorkerContainer) {
+pub(super) fn attach_worker_listener(worker: &ServiceWorkerContainer) {
     WORKER_LISTENER.with(|listener| {
         if listener.get().is_some() {
             return;
@@ -165,7 +171,7 @@ fn attach_worker_listener(worker: &ServiceWorkerContainer) {
     });
 }
 
-pub(super) fn listen_for_clicks() {
+pub(super) fn listen_for_worker_messages() {
     if let Some(worker) = secure_window().as_ref().and_then(service_worker) {
         attach_worker_listener(&worker);
     }
@@ -188,7 +194,7 @@ fn options(n: &Notification) -> Option<NotificationOptions> {
     Some(options)
 }
 
-fn set_property(object: &Object, key: &str, value: &JsValue) -> bool {
+pub(super) fn set_property(object: &Object, key: &str, value: &JsValue) -> bool {
     Reflect::set(object, &key.into(), value).unwrap_or(false)
 }
 
@@ -209,9 +215,8 @@ pub(super) fn post(n: &Notification) -> bool {
     let id = n.id.clone();
     let title = n.title.clone();
     spawn_local(async move {
-        if let Some(registration) = registration(&worker)
-            .await
-            .filter(|reg| reg.active().is_some())
+        if let Ok(Some(registration)) = worker_registration(&worker).await
+            && registration.active().is_some()
         {
             if let Ok(promise) = registration.show_notification_with_options(&title, &options) {
                 drop(JsFuture::from(promise).await);
@@ -289,7 +294,7 @@ pub(super) fn remove(ids: &[&str]) {
     };
     let ids: Vec<_> = ids.iter().map(|id| (*id).to_owned()).collect();
     spawn_local(async move {
-        if let Some(registration) = registration(&worker).await {
+        if let Ok(Some(registration)) = worker_registration(&worker).await {
             remove_from_worker(&registration, &ids).await;
         }
     });

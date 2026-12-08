@@ -31,6 +31,10 @@
 //!
 //! Notifications are silent by default; call `Notification::sound(true)` to opt into the
 //! system's default notification sound.
+//!
+//! Remote push is separate from local notifications. Use [`register_web_push`] in the browser,
+//! or pass an app-owned distributor's token and messages to [`deliver_push_registration`] and
+//! [`deliver_push_message`]. Incoming messages do not post a local notification automatically.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -46,10 +50,25 @@ mod linux;
 mod linux_format;
 #[cfg(target_os = "macos")]
 mod mac;
+mod push;
 #[cfg(target_arch = "wasm32")]
 mod web;
 #[cfg(target_os = "windows")]
 mod windows;
+
+pub use push::PushError;
+pub use push::PushMessage;
+pub use push::PushStatus;
+pub use push::PushSubscription;
+pub use push::PushTransport;
+pub use push::deliver_push_failure;
+pub use push::deliver_push_message;
+pub use push::deliver_push_registration;
+pub use push::on_push_message;
+pub use push::on_push_token;
+pub use push::push_status;
+pub use push::register_web_push;
+pub use push::unregister_push;
 
 /// One notification to post, built with `Notification::new(id, title)`.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -544,7 +563,7 @@ pub fn on_click(f: impl Fn(Click) + Send + Sync + 'static) {
         mac::install_delegate();
     }
     #[cfg(target_arch = "wasm32")]
-    web::listen_for_clicks();
+    web::listen_for_worker_messages();
 }
 
 /// Windows: serves the app's toast activator, COM class `clsid` (`{xxxxxxxx-…}`), in this
