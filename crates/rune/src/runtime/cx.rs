@@ -127,6 +127,7 @@ pub(crate) struct CxCore {
     pub(super) primary_pointer: PrimaryPointer,
     pub(super) primary_pointer_read: std::cell::Cell<bool>,
     pub(super) safe_area: [f32; 4],
+    pub(super) round_screen: bool,
     pub(super) keyboard_inset: f32,
     pub(super) keyboard_inset_read: std::cell::Cell<bool>,
     pub(super) predictive_back: predictive_back::PredictiveBack,
@@ -174,6 +175,7 @@ impl Clone for CxCore {
             primary_pointer: self.primary_pointer,
             primary_pointer_read: self.primary_pointer_read.clone(),
             safe_area: self.safe_area,
+            round_screen: self.round_screen,
             keyboard_inset: self.keyboard_inset,
             keyboard_inset_read: self.keyboard_inset_read.clone(),
             predictive_back: self.predictive_back.clone(),
@@ -332,6 +334,9 @@ impl CxCore {
     }
     pub(crate) fn safe_area(&self) -> [f32; 4] {
         self.safe_area
+    }
+    pub(crate) fn is_round_screen(&self) -> bool {
+        self.round_screen
     }
     pub(crate) fn keyboard_inset(&self) -> f32 {
         self.keyboard_inset_read.set(true);
@@ -627,6 +632,13 @@ impl<S> Cx<S> {
     #[inline(always)]
     pub fn safe_area(&self) -> [f32; 4] {
         self.core.safe_area()
+    }
+    /// Whether the display is circular (such as a Wear OS round watch), forwarded from Android's
+    /// `Configuration.isScreenRound` or set via [`Runtime::set_round_screen`](crate::Runtime::set_round_screen).
+    /// Returns `false` on rectangular screens, desktop, web, and headless runs unless overridden.
+    #[inline(always)]
+    pub fn is_round_screen(&self) -> bool {
+        self.core.is_round_screen()
     }
     /// Bottom overlap of an on-screen software keyboard in logical points (`0.0` when closed
     /// or on desktop/headless), set by [`Runtime::set_keyboard_inset`](crate::Runtime::set_keyboard_inset).

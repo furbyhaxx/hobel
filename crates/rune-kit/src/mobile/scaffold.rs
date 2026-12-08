@@ -516,7 +516,8 @@ impl<S: 'static> Scaffold<S> {
     pub fn build(self, k: &Kit, cx: &Cx<S>) -> El {
         let width = cx.window_size().0;
         let compact = width < self.breakpoint;
-        let [top, right, bottom, left] = cx.safe_area();
+        let round = cx.is_round_screen();
+        let [top, right, bottom, left] = super::wear::round_screen_insets(cx.window_size(), cx.safe_area(), round);
         let keyboard = cx.keyboard_inset();
         let touch = cx.touch_controls();
         let reduced_transparency = cx.system_reduced_transparency();

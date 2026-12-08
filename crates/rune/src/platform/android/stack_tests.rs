@@ -1124,6 +1124,7 @@ fn android_preference_changes_reach_the_view_and_persist_when_a_page_is_covered(
         reduced_motion: true,
         increased_contrast: true,
         accent,
+        round_screen: true,
     });
     assert_eq!(observed.lock().unwrap().unwrap().0, 1.0);
     assert_eq!(stack.handle_back(), BackOutcome::Consumed);

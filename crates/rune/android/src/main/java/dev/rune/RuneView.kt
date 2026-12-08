@@ -543,16 +543,30 @@ open class RuneView(
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean = when (event.actionMasked) {
         MotionEvent.ACTION_SCROLL -> {
-            if (!event.isFromSource(InputDevice.SOURCE_CLASS_POINTER)) {
-                super.onGenericMotionEvent(event)
-            } else {
-                nativeWheel(
-                    event.x, event.y,
-                    event.getAxisValue(MotionEvent.AXIS_HSCROLL), event.getAxisValue(MotionEvent.AXIS_VSCROLL),
-                    pointerConfiguration.scaledHorizontalScrollFactor, pointerConfiguration.scaledVerticalScrollFactor,
-                    event.metaState,
-                )
-                true
+            when {
+                event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER) -> {
+                    // Wear OS crown/bezel delivers AXIS_SCROLL with no pointer position; aim at view center.
+                    val delta = event.getAxisValue(MotionEvent.AXIS_SCROLL)
+                    val cx = width * 0.5f
+                    val cy = height * 0.5f
+                    nativeWheel(
+                        cx, cy,
+                        0f, delta,
+                        0f, pointerConfiguration.scaledVerticalScrollFactor,
+                        event.metaState,
+                    )
+                    true
+                }
+                event.isFromSource(InputDevice.SOURCE_CLASS_POINTER) -> {
+                    nativeWheel(
+                        event.x, event.y,
+                        event.getAxisValue(MotionEvent.AXIS_HSCROLL), event.getAxisValue(MotionEvent.AXIS_VSCROLL),
+                        pointerConfiguration.scaledHorizontalScrollFactor, pointerConfiguration.scaledVerticalScrollFactor,
+                        event.metaState,
+                    )
+                    true
+                }
+                else -> super.onGenericMotionEvent(event)
             }
         }
         MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT ->
@@ -1214,6 +1228,7 @@ open class RuneView(
         increasedContrast: Boolean,
         lightArgb: Long,
         darkArgb: Long,
+        roundScreen: Boolean,
         initial: Boolean,
     )
     private external fun nativeVisibilityChanged(visible: Boolean)

@@ -258,6 +258,20 @@ impl window_requests::HostState {
     }
 
     #[inline]
+    pub(crate) fn is_round_screen(&self) -> bool {
+        self.round_screen
+    }
+
+    pub(super) fn set_round_screen(&mut self, round: bool) -> bool {
+        if self.round_screen == round {
+            return false;
+        }
+        self.round_screen = round;
+        self.languages_gen = self.languages_gen.wrapping_add(1);
+        true
+    }
+
+    #[inline]
     pub(crate) fn keyboard_inset(&self) -> f32 {
         self.keyboard_inset
     }
@@ -689,6 +703,20 @@ impl RuntimeCore {
     pub fn set_safe_area(&mut self, insets: [f32; 4]) {
         if self.host.set_safe_area(insets) {
             self.commit.step_insets();
+        }
+    }
+
+    /// Whether the display is circular (such as a Wear OS round watch).
+    #[inline]
+    pub(crate) fn is_round_screen(&self) -> bool {
+        self.host.is_round_screen()
+    }
+
+    /// Sets whether the display is circular, as reported by [`Cx::is_round_screen`].
+    /// A change re-runs the view and its memos.
+    pub fn set_round_screen(&mut self, round: bool) {
+        if self.host.set_round_screen(round) {
+            self.commit.dirty = true;
         }
     }
 

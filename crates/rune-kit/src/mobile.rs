@@ -2,6 +2,7 @@ pub(crate) mod refresh;
 pub(crate) mod scaffold;
 pub(crate) mod sheet;
 pub(crate) mod swipe;
+pub(crate) mod wear;
 pub(crate) mod widgets;
 
 use crate::{ControlSize, Kit};

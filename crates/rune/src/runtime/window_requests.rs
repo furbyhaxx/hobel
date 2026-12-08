@@ -195,6 +195,9 @@ pub(crate) struct HostState {
     /// Host-supplied safe-area insets `[top, right, bottom, left]` in logical points
     /// (`Runtime::set_safe_area`); `None` falls back to browser insets on wasm32 or `[0.0; 4]`.
     pub(in crate::runtime) safe_area: Option<[f32; 4]>,
+    /// Whether the display is circular (such as Wear OS round watches), set via
+    /// [`Runtime::set_round_screen`].
+    pub(in crate::runtime) round_screen: bool,
     /// Bottom overlap of an on-screen software keyboard in logical points
     /// (`Runtime::set_keyboard_inset`), kept separate from `safe_area` so edge-drag bands stay
     /// bound to hardware bars and cutouts.
@@ -310,6 +313,7 @@ impl HostState {
             #[cfg(target_os = "windows")]
             tablet_setting_gen: 0,
             safe_area: None,
+            round_screen: false,
             keyboard_inset: 0.0,
             visual_viewport_y: None,
             predictive_back: predictive_back::PredictiveBackState::new(),

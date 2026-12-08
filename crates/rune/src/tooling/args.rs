@@ -100,21 +100,24 @@ pub struct Args {
     pub(crate) cpu_boot_threads: usize,
 }
 
-/// Device preset for `--mobile [phone|tablet]`.
+/// Device preset for `--mobile [phone|tablet|watch]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MobilePreset {
     /// Phone portrait (`390×844` pt, safe area `[47, 0, 34, 0]`, touch enabled).
     Phone,
     /// Tablet portrait (`820×1180` pt, safe area `[24, 0, 20, 0]`, touch enabled).
     Tablet,
+    /// Round Wear OS watch (`227×227` pt, round screen enabled, touch enabled).
+    Watch,
 }
 
 impl MobilePreset {
-    /// Parses `"phone"` or `"tablet"`.
+    /// Parses `"phone"`, `"tablet"`, or `"watch"`.
     pub fn parse(v: &str) -> Option<Self> {
         match v.trim() {
             "phone" => Some(Self::Phone),
             "tablet" => Some(Self::Tablet),
+            "watch" => Some(Self::Watch),
             _ => None,
         }
     }
@@ -124,6 +127,7 @@ impl MobilePreset {
         match self {
             Self::Phone => crate::test::PHONE_SIZE,
             Self::Tablet => crate::test::TABLET_SIZE,
+            Self::Watch => crate::test::WATCH_SIZE,
         }
     }
 
@@ -132,7 +136,13 @@ impl MobilePreset {
         match self {
             Self::Phone => crate::test::PHONE_SAFE_AREA,
             Self::Tablet => crate::test::TABLET_SAFE_AREA,
+            Self::Watch => [0.0; 4],
         }
+    }
+
+    /// Whether this preset simulates a circular watch display.
+    pub const fn is_round(self) -> bool {
+        matches!(self, Self::Watch)
     }
 }
 
@@ -305,8 +315,9 @@ impl Args {
                 Some(FlagId::Theme) => a.theme = Some(val(&mut i)),
                 Some(FlagId::Mobile) => {
                     let preset = if let Some(v) = inline_val {
-                        MobilePreset::parse(v)
-                            .unwrap_or_else(|| die(&format!("--mobile is phone or tablet: {v}")))
+                        MobilePreset::parse(v).unwrap_or_else(|| {
+                            die(&format!("--mobile is phone, tablet, or watch: {v}"))
+                        })
                     } else if let Some(next) = argv.get(i + 1).and_then(|v| MobilePreset::parse(v))
                     {
                         i += 1;
@@ -507,6 +518,9 @@ impl Args {
         }
         if let Some(points) = self.keyboard_inset {
             rt.set_keyboard_inset(points);
+        }
+        if self.mobile.is_some_and(MobilePreset::is_round) {
+            rt.set_round_screen(true);
         }
     }
 }

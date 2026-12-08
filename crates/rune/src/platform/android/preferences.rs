@@ -9,6 +9,7 @@ pub(crate) struct Preferences {
     pub(crate) reduced_motion: bool,
     pub(crate) increased_contrast: bool,
     pub(crate) accent: SystemAccent,
+    pub(crate) round_screen: bool,
 }
 
 impl Preferences {
@@ -17,6 +18,7 @@ impl Preferences {
         reduced_motion: false,
         increased_contrast: false,
         accent: SystemAccent::DEFAULT,
+        round_screen: false,
     };
 
     pub(super) fn apply(self, core: &mut crate::runtime::RuntimeCore) {
@@ -26,6 +28,7 @@ impl Preferences {
             self.increased_contrast || crate::platform::preferences::increased_contrast_preset(),
         );
         core.set_system_accent(self.accent);
+        core.set_round_screen(self.round_screen);
     }
 }
 

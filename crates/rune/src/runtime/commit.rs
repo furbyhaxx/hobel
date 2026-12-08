@@ -543,6 +543,7 @@ pub(super) struct Measurement<'a> {
     pub(super) titlebar_inset: f32,
     pub(super) chrome: crate::ChromeInsets,
     pub(super) safe_area: [f32; 4],
+    pub(super) round_screen: bool,
     pub(super) keyboard_inset: f32,
     pub(super) predictive_back: predictive_back::PredictiveBack,
     pub(super) maximized: bool,

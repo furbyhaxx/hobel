@@ -821,6 +821,17 @@ impl<S: 'static> Runtime<S> {
     pub fn set_safe_area(&mut self, insets: [f32; 4]) {
         self.core_mut().set_safe_area(insets);
     }
+    /// Sets whether the display is circular (e.g. a Wear OS round watch), reported by
+    /// [`Cx::is_round_screen`](crate::Cx::is_round_screen).
+    #[inline(always)]
+    pub fn set_round_screen(&mut self, round: bool) {
+        self.core_mut().set_round_screen(round);
+    }
+    /// Returns whether the display is circular ([`Self::set_round_screen`]).
+    #[inline(always)]
+    pub fn is_round_screen(&self) -> bool {
+        self.core().is_round_screen()
+    }
     /// Sets the bottom overlap of an on-screen software keyboard in logical points reported by
     /// [`Cx::keyboard_inset`](crate::Cx::keyboard_inset) (for example, Android
     /// `WindowInsets.Type.ime()` under `adjustNothing` or iOS `keyboardLayoutGuide`).

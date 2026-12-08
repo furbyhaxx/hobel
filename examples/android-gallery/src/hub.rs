@@ -73,6 +73,25 @@ const DEMOS: &[(&str, fn())] = &[
 
 pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
     let k = Kit::neutral(cx.system_dark());
+    if cx.is_round_screen() {
+        let (w, h) = cx.window_size();
+        return rune_kit::WearScaffold::new()
+            .title("Rune Wear")
+            .child(
+                text(format!("Round · {}×{} dp", w as i32, h as i32))
+                    .w_full()
+                    .align(rune::Align::Center)
+                    .font(k.ty.small)
+                    .color(k.c.text_muted),
+            )
+            .children(DEMOS.iter().map(|&(label, open)| {
+                Button::new(label)
+                    .on_press(move |_: &mut Hub| open())
+                    .build(&k)
+                    .w_full()
+            }))
+            .build(&k, cx);
+    }
     let [top, right, bottom, left] = cx.safe_area();
     let fact = |name: &'static str, value: String| {
         row()
@@ -112,6 +131,7 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
             "Safe area",
             format!("{top:.0} {right:.0} {bottom:.0} {left:.0}"),
         ))
+        .child(fact("Round screen", yes_no(cx.is_round_screen())))
         .child(fact("Keyboard", format!("{:.0}", cx.keyboard_inset())))
         .child(fact(
             "Last link",

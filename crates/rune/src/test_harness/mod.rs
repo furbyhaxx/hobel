@@ -23,6 +23,8 @@ pub const PHONE_SAFE_AREA: [f32; 4] = [47.0, 0.0, 34.0, 0.0];
 pub const TABLET_SIZE: (f32, f32) = (820.0, 1180.0);
 /// Default safe-area insets `[top, right, bottom, left]` for [`TestApp::tablet`].
 pub const TABLET_SAFE_AREA: [f32; 4] = [24.0, 0.0, 20.0, 0.0];
+/// Default logical viewport size for [`TestApp::watch`] (Wear OS round 454×454@320 = 227×227 dp).
+pub const WATCH_SIZE: (f32, f32) = (227.0, 227.0);
 
 const STEP_DT: f64 = 1.0 / 60.0;
 const MAX_SETTLE_FRAMES: usize = 300;
@@ -68,6 +70,22 @@ impl<S: 'static> TestApp<S> {
         rt.set_safe_area(TABLET_SAFE_AREA);
         rt.frame(0.0);
         Self { rt, clock: 0.0, next_touch_id: 1 }
+    }
+
+    /// Creates a round Wear OS watch test harness (`227×227` pt, touch controls enabled, `is_round_screen = true`).
+    pub fn watch(state: S, view: fn(&S, &mut Cx<S>) -> El) -> Self {
+        let mut rt = Runtime::new(state, view, WATCH_SIZE, Env::new(true, 2.0));
+        rt.set_touch_controls(true);
+        rt.set_round_screen(true);
+        rt.frame(0.0);
+        Self { rt, clock: 0.0, next_touch_id: 1 }
+    }
+
+    /// Sets whether the simulated display is circular (`Cx::is_round_screen`) and re-renders.
+    pub fn round_screen(mut self, round: bool) -> Self {
+        self.rt.set_round_screen(round);
+        self.rt.frame(0.0);
+        self
     }
 
     /// Sets system dark mode and re-renders a zero-dt frame.

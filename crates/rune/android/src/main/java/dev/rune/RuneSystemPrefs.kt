@@ -36,7 +36,7 @@ internal class RuneSystemPrefs(
     fun sync(
         configuration: Configuration,
         initial: Boolean,
-        forward: (Boolean, Float, Boolean, Boolean, Long, Long, Boolean) -> Unit,
+        forward: (Boolean, Float, Boolean, Boolean, Long, Long, Boolean, Boolean) -> Unit,
     ) {
         val reducedMotion = try {
             Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -50,12 +50,13 @@ internal class RuneSystemPrefs(
         }
         val dark = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
+        val roundScreen = configuration.isScreenRound
         val lightAccent = if (Build.VERSION.SDK_INT >= 31) color(android.R.color.system_accent1_600) else null
         val darkAccent = if (Build.VERSION.SDK_INT >= 31) color(android.R.color.system_accent1_200) else null
         val fallback = if (lightAccent == null || darkAccent == null) themeAccent() else null
         forward(
             dark, configuration.fontScale, reducedMotion, increasedContrast,
-            argb(lightAccent ?: fallback), argb(darkAccent ?: fallback), initial,
+            argb(lightAccent ?: fallback), argb(darkAccent ?: fallback), roundScreen, initial,
         )
     }
 
