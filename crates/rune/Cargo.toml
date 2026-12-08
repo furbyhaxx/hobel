@@ -1,6 +1,6 @@
 [package]
 name = "rune"
-version = "0.0.1"
+version = "0.0.2"
 edition.workspace = true
 license.workspace = true
 description = "GPU-rendered Rust UI framework (wgpu, winit) with keyed element trees, Taffy layout, analytic springs, and headless tooling."

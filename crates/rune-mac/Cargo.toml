@@ -1,6 +1,6 @@
 [package]
 name = "rune-mac"
-version = "0.0.1"
+version = "0.0.2"
 edition.workspace = true
 license.workspace = true
 description = "Small macOS helpers for Rune apps: a remembered window frame, full screen, quiet relaunches with scripts/mac-app, and system notifications (rune-notify)."

@@ -1,6 +1,6 @@
 [package]
 name = "rune-text"
-version = "0.0.1"
+version = "0.0.2"
 edition.workspace = true
 license.workspace = true
 description = "GPU-free text shaping, layout, font discovery, glyph rasterization, outline filling, and icon rendering for Rune."

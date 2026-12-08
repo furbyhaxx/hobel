@@ -1,6 +1,6 @@
 [package]
 name = "rune-psychoscript"
-version = "0.0.1"
+version = "0.0.2"
 edition.workspace = true
 license.workspace = true
 description = "Sandboxed pure-Rust PsychoScript (JS) scripting for Rune UIs, with direct element builders, native Promises, async task scheduling, and hot reload."

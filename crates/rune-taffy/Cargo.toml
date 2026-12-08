@@ -1,6 +1,6 @@
 [package]
 name = "rune-taffy"
-version = "0.0.1"
+version = "0.0.2"
 edition.workspace = true
 license.workspace = true
 description = "Compact retained layout store driving Taffy's Flexbox, Grid, and Block solvers for Rune."
