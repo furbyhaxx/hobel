@@ -385,6 +385,35 @@ The packager and AAR both include the unexported capture provider. If you link t
 
 If you embed `RuneView` without subclassing `RuneActivity`, attach `RunePermissions`, `RuneCapture`, and `RuneLocation` before constructing the view. Forward permission results to `RunePermissions.deliver` and camera activity results to `RuneCapture.deliver`. Detach all three from `onDestroy`, before destroying the view.
 
+### Watch connectivity and authenticate the device user
+
+Build with `scripts/android-app my-app --connectivity --biometrics`, or add the permissions you need to your Gradle app's manifest outside `<application>`:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.USE_BIOMETRIC" />
+```
+
+Read `rune::connectivity::current()` for the default connection and hold a `rune::connectivity::subscribe` handle for as long as you want change notifications. Without `ACCESS_NETWORK_STATE`, the transport stays `Unknown` and `online()` is `true`, so the app can still try requests. An online result does not guarantee that any specific server is reachable.
+
+```rust,no_run
+# use rune::{BiometricPromptSpec, Tx};
+# fn unlock(tx: &mut Tx) {
+tx.authenticate_biometrics(
+    BiometricPromptSpec::new().title("Unlock notes").allow_device_credential(true),
+    |result| println!("{result:?}"),
+);
+# }
+```
+
+Authentication uses the system prompt on Android 9 and later. Android 10 and later can also accept the device's PIN, pattern, or password when you opt in. Check `rune::biometrics::availability()` for biometrics alone, or call `spec.availability()` to check the methods that the prompt allows. Rune never receives biometric data.
+
+### Open app settings or control the display
+
+- Call `tx.open_app_settings()` after a denied permission to give the person a way to change it. It returns `false` if Android couldn't open the settings page.
+- Set `App::keep_awake(true)` to keep the screen on while that page is visible, or toggle it with `tx.set_keep_awake(on)`.
+- Call `tx.set_screen_orientation(rune::ScreenOrientation::Landscape)` to request landscape; reset with `Auto`. Use `tx.set_system_bars(rune::SystemBarsMode::Immersive)` to hide the bars until the user swipes; reset with `Normal`.
+
 ### Credentials, runtime permissions, and sharing
 
 - **Credentials (`rune::credentials::Credentials::system()`):** Backed by `dev.rune.RuneCredentials` using Android Keystore (`AES/GCM/NoPadding`, 256-bit key alias `dev.rune.credentials.v1`) and app-private `SharedPreferences` (`dev.rune.credentials`), with no AndroidX dependency. Call off the UI thread as on desktop.

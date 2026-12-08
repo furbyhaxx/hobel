@@ -166,6 +166,25 @@ class CapabilityManifestTests(unittest.TestCase):
             )
         )
 
+    def test_connectivity_and_biometrics_flags_add_only_their_permissions(self) -> None:
+        template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
+            encoding="utf-8"
+        )
+        args = android_app.build_parser("android-app").parse_args(
+            ["--connectivity", "--biometrics", "--permission", "ACCESS_NETWORK_STATE"]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root, _, _ = android_app.manifest_for(
+                self.make_app(Path(tmp)), args, template
+            )
+        self.assertCountEqual(
+            [el.get(android_app.A + "name") for el in root.findall("uses-permission")],
+            [
+                "android.permission.ACCESS_NETWORK_STATE",
+                "android.permission.USE_BIOMETRIC",
+            ],
+        )
+
     def test_location_flag_merges_permissions_and_preserves_custom_capture_provider(
         self,
     ) -> None:

@@ -10,6 +10,7 @@ Kotlin host (`dev.rune.*`) driving `rune::embed::LayerHost` over `ANativeWindow`
 - `src/main/java/dev/rune/RuneClipboard.kt`, `RuneClipboardProvider.kt`: clipboard text/HTML/sensitive/image copy & paste.
 - `src/main/java/dev/rune/RuneCapture.kt`, `RuneCaptureProvider.kt`: delegated system camera and temporary, write-granted JPEG URI. Keep the provider authority in the AAR manifest and `scripts/android_app.py` aligned.
 - `src/main/java/dev/rune/RuneLocation.kt`: foreground location fixes via `LocationManager`. Request precise and approximate permissions together on Android 12+ through `RunePermissions`.
+- `src/main/java/dev/rune/RuneConnectivity.kt`, `RuneBiometrics.kt`, `RuneSystemUi.kt`: default-network monitoring, framework authentication, and activity settings/display controls. JNI signatures live in `crates/rune/src/platform/android/system_api.rs`; result mappings live in the `connectivity` and `biometrics` Rust modules.
 - `build.gradle.kts`, `settings.gradle.kts`, `src/main/AndroidManifest.xml`: optional AAR build of the same Kotlin sources; see `ANDROID.md` for consumption. Keep native callbacks and their classes in `consumer-rules.pro` so JNI survives shrinking.
 - `src/main/java/dev/rune/RuneNotify.kt`: channels, runtime permission and click intents; JNI signatures in `crates/rune-notify/src/android.rs`.
 - `src/main/java/dev/rune/RunePermissions.kt`: multiplexed runtime permission requests for `RuneActivity`, bound by `crates/rune/src/platform/android/permissions.rs` (`rune::android::permissions`).

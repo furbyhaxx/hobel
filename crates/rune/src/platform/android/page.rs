@@ -20,7 +20,6 @@ use crate::runtime::RuntimeCore;
 use crate::runtime::AppDriver;
 use crate::tooling::{AppSpec, runtime_for_configured};
 use crate::window::WindowHandle;
-use crate::windows::WindowSpec;
 #[cfg(target_os = "android")]
 use crate::Haptic;
 use crate::{ColorScheme, KeyEvent, TouchPhase};
@@ -47,6 +46,7 @@ use super::surface::AndroidSurface;
 mod hooks;
 mod page_input;
 mod lifecycle;
+mod spec;
 #[cfg(test)]
 mod turn_scope_tests;
 use hooks::{PageLinks, Turn};
@@ -72,157 +72,6 @@ fn effective_dark(scheme: ColorScheme, system_dark: bool) -> bool {
 /// Type-erased page entry created from a `WindowSpec<S>` / `AnyWindowSpec`.
 pub(crate) struct PageEntry(pub(super) Box<dyn AndroidPage>);
 
-impl PageEntry {
-    pub(crate) fn from_spec<S: 'static>(
-        spec: WindowSpec<S>,
-        handle: Option<WindowHandle>,
-        secondary: bool,
-    ) -> Self {
-        let WindowSpec {
-            mut app,
-            options,
-            key,
-            on_created,
-        } = spec;
-        let handle = handle.unwrap_or_else(|| WindowHandle::new(&key));
-        let start_visible = app.open && options.visible;
-        let transparent = options.transparent;
-        let keep_running = app.keep_running || secondary;
-        let color_scheme = app.color_scheme;
-        let compositor = app.compositor.take();
-        let on_window = app.on_window.take();
-        let on_window_released = app.on_window_released.take();
-        let on_ready = app.on_ready.take();
-        let on_close_request = app.on_close_request;
-        let on_close = app.on_close;
-        let on_open_url = app.on_open_url;
-        let turn_scope = app.turn_scope;
-        let lifecycle = lifecycle::Hooks::from_app(&app);
-        let shared_defaults = SharedWindowDefaults::from_app(&app);
-        let shared_state = app.shared_state.take();
-        let (app_spec, state, shared, runtime_config) = app.into_parts(None);
-        let pending = match shared_state {
-            Some(ss) => {
-                ss.install(state);
-                ss.set_defaults(shared_defaults.clone());
-                PendingPage::PrimaryShared {
-                    spec: app_spec,
-                    shared_state: ss,
-                    runtime_config,
-                }
-            }
-            None => PendingPage::Owned {
-                spec: app_spec,
-                state,
-                runtime_config,
-            },
-        };
-        Self(Box::new(TypedPage {
-            key,
-            keep_running,
-            start_visible,
-            transparent,
-            color_scheme,
-            handle,
-            shared,
-            shared_waker: Arc::new(|| {}),
-            shared_defaults: Some(shared_defaults),
-            compositor,
-            on_created,
-            on_window,
-            on_window_released,
-            on_ready,
-            on_close_request,
-            on_close,
-            links: PageLinks::new(on_open_url),
-            lifecycle,
-            turn_scope,
-            turn: Turn::Between,
-            pending: Some(pending),
-            rt: None,
-            #[cfg(target_os = "android")]
-            clipboard: crate::clipboard::Client::default(),
-
-            #[cfg(target_os = "android")]
-            ime_window: ImeWindow::default(),
-            #[cfg(target_os = "android")]
-            clock: None,
-            #[cfg(target_os = "android")]
-            renderer: None,
-            #[cfg(target_os = "android")]
-            renderer_generation: 0,
-            ready_notified: false,
-            announced: false,
-        }))
-    }
-}
-
-impl PageEntry {
-    pub(crate) fn from_shared_spec<S: 'static>(
-        spec: crate::SharedWindowSpec<S>,
-        shared_state: Rc<SharedState<S>>,
-        handle: WindowHandle,
-    ) -> Self {
-        let key = spec.key.clone();
-        let keep_running = spec.keep_running;
-        let start_visible = spec.options.visible;
-        let transparent = spec.options.transparent;
-        let color_scheme = spec.color_scheme;
-        let on_close_request = spec.on_close_request;
-        let on_close = spec.on_close;
-        let on_created = spec
-            .on_created
-            .map(|f| Box::new(f) as Box<dyn FnOnce(WindowHandle)>);
-        let on_ready = spec
-            .on_ready
-            .map(|mut f| Box::new(move |h: &WindowHandle| f(h)) as crate::app::OnWindow);
-        let defaults = shared_state.defaults();
-        Self(Box::new(TypedPage {
-            key,
-            keep_running,
-            start_visible,
-            transparent,
-            color_scheme,
-            handle,
-            shared: Arc::default(),
-            shared_waker: Arc::new(|| {}),
-            shared_defaults: Some(defaults),
-            compositor: None,
-            on_created,
-            on_window: None,
-            on_window_released: None,
-            on_ready,
-            on_close_request,
-            on_close,
-            links: PageLinks::new(None),
-            lifecycle: lifecycle::Hooks::default(),
-            turn_scope: None,
-            turn: Turn::Between,
-            pending: Some(PendingPage::SharedSecondary {
-                spec: Box::new(crate::SharedWindowSpec {
-                    on_created: None,
-                    on_ready: None,
-                    ..spec
-                }),
-                shared_state,
-            }),
-            rt: None,
-            #[cfg(target_os = "android")]
-            clipboard: crate::clipboard::Client::default(),
-            #[cfg(target_os = "android")]
-            ime_window: ImeWindow::default(),
-            #[cfg(target_os = "android")]
-            clock: None,
-            #[cfg(target_os = "android")]
-            renderer: None,
-            #[cfg(target_os = "android")]
-            renderer_generation: 0,
-            ready_notified: false,
-            announced: false,
-        }))
-    }
-}
-
 enum PendingPage<S: 'static> {
     Owned {
         spec: AppSpec<S>,
@@ -246,6 +95,7 @@ pub(super) trait AndroidPage {
     fn start_visible(&self) -> bool;
     fn transparent(&self) -> bool;
     fn handle(&self) -> &WindowHandle;
+    fn set_keep_awake(&mut self, on: bool) -> bool;
     fn connect_shared(&mut self, wake: Waker, links: &'static crate::open_url::incoming::Inbox);
     fn ensure_runtime(&mut self, env: StackEnv, wake: &Waker);
     fn sync_env(&mut self, env: StackEnv);
@@ -405,6 +255,15 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         &self.handle
     }
 
+    fn set_keep_awake(&mut self, on: bool) -> bool {
+        self.handle.set_keep_awake_state(on);
+        self.rt.as_mut().is_some_and(|rt| {
+            let core = rt.core_mut();
+            core.host.window_keep_awake = None;
+            core.set_keep_awake(on)
+        })
+    }
+
     fn connect_shared(&mut self, wake: Waker, links: &'static crate::open_url::incoming::Inbox) {
         #[cfg(target_os = "android")]
         self.clipboard.connect(wake.clone());
@@ -462,6 +321,7 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         };
         let core = rt.core_mut();
         core.transparent = self.transparent;
+        core.host.keep_awake = self.handle.keeps_awake();
         core.set_touch_controls(true);
         core.set_os_drag(false);
         core.set_pointer_lock_supported(false);
@@ -579,6 +439,9 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             let _ = page.clipboard.receive_core(rt.core_mut());
             let batch = page.shared.drain_window(rt, |_| {});
             rt.sync_shared_revision();
+            if let Some(on) = rt.core_mut().host.window_keep_awake.take() {
+                page.handle.set_keep_awake_state(on);
+            }
             #[cfg(target_os = "android")]
             page.clipboard.flush_core(rt.core_mut());
             batch

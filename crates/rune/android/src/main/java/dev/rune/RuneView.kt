@@ -51,6 +51,11 @@ open class RuneView(
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var messageDialogs: RuneDialogs? = RuneDialogs()
+    private var biometrics: RuneBiometrics? = RuneBiometrics()
+    private val connectivity = RuneConnectivity(context, mainHandler)
+    private var screenOrientation: Int? = null
+    private var systemBars: Int? = null
+    private val applyDisplay = Runnable { applyDisplayRequests() }
     private var frameScheduled = false
     private var surfaceTranslucent = false
     private var imeEnabled = false
@@ -113,6 +118,7 @@ open class RuneView(
 
     init {
         System.loadLibrary(libName)
+        connectivity.start()
         RuneNotify.attach(context)
         RuneCredentials.attach(context)
         RuneMediaService.attach(context)
@@ -148,6 +154,8 @@ open class RuneView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        connectivity.start()
+        postDisplayRequests()
         systemPrefs.start()
         syncSystemPreferences()
         requestApplyInsets()
@@ -155,6 +163,9 @@ open class RuneView(
 
     override fun onDetachedFromWindow() {
         systemPrefs.stop()
+        connectivity.stop()
+        mainHandler.removeCallbacks(applyDisplay)
+        biometrics?.cancel()
         selectionOverlay.dismissAll()
         messageDialogs?.dismissAll()
         super.onDetachedFromWindow()
@@ -814,6 +825,54 @@ open class RuneView(
         return null
     }
 
+    fun openAppSettings(): Boolean = RuneSystemUi.openSettings(context, findActivity(context))
+
+    fun applyKeepAwake(on: Boolean) {
+        val activity = findActivity(context)
+        if (activity != null) RuneSystemUi.keepAwake(activity, on) else keepScreenOn = on
+    }
+
+    fun postScreenOrientation(orientation: Int) {
+        if (screenOrientation == orientation) return
+        screenOrientation = orientation
+        postDisplayRequests()
+    }
+
+    fun postSystemBars(mode: Int) {
+        systemBars = mode
+        postDisplayRequests()
+    }
+
+    private fun postDisplayRequests() {
+        mainHandler.removeCallbacks(applyDisplay)
+        mainHandler.post(applyDisplay)
+    }
+
+    private fun applyDisplayRequests() {
+        if (!isAttachedToWindow) return
+        val activity = findActivity(context) ?: return
+        screenOrientation?.let { RuneSystemUi.orientation(activity, it) }
+        systemBars?.let { RuneSystemUi.bars(activity, it) }
+    }
+
+    fun biometricAvailability(allowCredential: Boolean): Int =
+        if (findActivity(context) != null) RuneBiometrics.availability(context, allowCredential) else RuneBiometrics.UNSUPPORTED
+
+    fun postBiometricPrompt(
+        id: Long, title: String, subtitle: String, description: String, cancelLabel: String,
+        allowCredential: Boolean,
+    ): Boolean = mainHandler.post {
+        val activity = if (isAttachedToWindow) findActivity(context) else null
+        val prompt = biometrics
+        if (activity == null || prompt == null || activity.isFinishing || activity.isDestroyed) {
+            nativeBiometricResult(id, RuneBiometrics.UNSUPPORTED, null)
+        } else {
+            prompt.start(activity, title, subtitle, description, cancelLabel, allowCredential) { status, message ->
+                nativeBiometricResult(id, status, message)
+            }
+        }
+    }
+
     /** Posts presentation so an AlertDialog cannot re-enter Rust during the current input frame. */
     fun postMessageDialog(
         id: Long, title: String, body: String, caution: Boolean, labels: Array<String>,
@@ -980,11 +1039,13 @@ open class RuneView(
         if (holder.surface.isValid) nativeSurfaceChanged(frame.width(), frame.height(), density())
         rootWindowInsets?.let(::dispatchInsets)
         requestApplyInsets()
+        postDisplayRequests()
     }
 
     fun onResume() {
         syncLongPressTimeout()
         syncSystemPreferences()
+        postDisplayRequests()
         nativeResume()
     }
 
@@ -1045,6 +1106,11 @@ open class RuneView(
     }
 
     fun onDestroy() {
+        mainHandler.removeCallbacks(applyDisplay)
+        connectivity.stop()
+        val prompt = biometrics
+        biometrics = null
+        prompt?.cancel()
         selectionOverlay.dismissAll()
         val dialogs = messageDialogs
         messageDialogs = null
@@ -1052,6 +1118,8 @@ open class RuneView(
         cancelFrame()
         nativeDestroy()
     }
+
+    private external fun nativeBiometricResult(id: Long, code: Int, message: String?)
 
     private external fun nativeInit(
         filesDir: String,

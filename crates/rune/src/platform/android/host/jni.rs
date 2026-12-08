@@ -27,6 +27,7 @@ use crate::{Key, KeyEvent};
 use super::app_context;
 use super::emit::dispatch;
 use super::selection::step_selection;
+use super::system_api;
 use super::{APP_ENTRY, HOST, Host, PENDING_SPECS, ViewBridge};
 
 /// Entry point invoked by `rune::android_main!` inside `JNI_OnLoad`.
@@ -81,6 +82,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         methods.extend(selection_jni::native_methods());
         methods.extend(super::preferences_jni::native_methods());
         methods.push(super::message_dialog::native_method());
+        methods.push(system_api::native_method());
 
         // SAFETY: `env` is a valid JNIEnv for the thread running `JNI_OnLoad`.
         if !unsafe { bridge::register_natives(env, c"dev/rune/RuneView", &methods) } {
@@ -94,6 +96,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         unsafe { rune_media::session::android::register_jni(env.cast()) };
         crate::platform::android::permissions::register(env);
         bridge::device_requests::register(env);
+        system_api::register_connectivity(env);
         crate::credentials::android::register(env);
         JNI_VERSION_1_6
     })
@@ -150,6 +153,7 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
         let update_selection_ui = get_method(c"updateSelectionUi", selection_jni::UPDATE_SELECTION_UI_SIG);
         let set_surface_translucent = get_method(c"setSurfaceTranslucent", c"(Z)V");
         let post_message_dialog = get_method(c"postMessageDialog", super::message_dialog::POST_SIGNATURE);
+        let system_api = system_api::Methods::new(get_method);
         if let Some(del) = (**env).DeleteLocalRef { del(env, cls); }
         if !open_url.is_null() || !share_text.is_null() {
             bridge::set_link_target(env, view, open_url, share_text);
@@ -178,6 +182,7 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
             update_selection_ui,
             set_surface_translucent,
             post_message_dialog,
+            system_api,
         })
     }
 }

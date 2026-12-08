@@ -27,6 +27,7 @@ use super::bridge::{self, jni_delete_global_ref};
 use super::machine::{State, Surface};
 use super::stack::PageStack;
 use super::surface::AndroidSurface;
+use super::system_api;
 
 use self::emit::post_wake_from_any_thread;
 
@@ -70,6 +71,7 @@ pub(super) struct ViewBridge {
     pub(super) update_selection_ui: jmethodID,
     pub(super) set_surface_translucent: jmethodID,
     post_message_dialog: jmethodID,
+    pub(super) system_api: system_api::Methods,
 }
 
 // SAFETY: JNI global references and `jmethodID`s are process-wide and safe to pass across threads
@@ -85,6 +87,7 @@ pub(super) struct Host {
     pub(super) stack: PageStack,
     surface: Option<AndroidSurface>,
     surface_translucent: bool,
+    keep_awake: bool,
     native_window: *mut ndk_sys::ANativeWindow,
     bridge: Arc<Mutex<Option<ViewBridge>>>,
     waker: Waker,
@@ -96,6 +99,7 @@ impl Host {
     fn new(bridge: ViewBridge) -> Self {
         let bridge = Arc::new(Mutex::new(Some(bridge)));
         message_dialog::register_view(Arc::downgrade(&bridge));
+        system_api::register_view(Arc::downgrade(&bridge));
         let wake_bridge = Arc::clone(&bridge);
         let waker: Waker = Arc::new(move || post_wake_from_any_thread(&wake_bridge));
         let links = crate::open_url::incoming::android_inbox();
@@ -117,6 +121,7 @@ impl Host {
             stack,
             surface: None,
             surface_translucent: false,
+            keep_awake: false,
             native_window: ptr::null_mut(),
             bridge,
             waker,

@@ -26,15 +26,18 @@ use super::page::{AndroidPage, PageShellAction, StackEnv};
 pub(crate) use super::page::PageEntry;
 use super::{machine::Presentation, preferences::Preferences};
 #[cfg(target_os = "android")]
-use super::host::ViewBridge;
-#[cfg(target_os = "android")]
 use super::ime_window::{ImeEdit, ImeWindow, WindowSync};
 #[cfg(target_os = "android")]
 use super::input::TextInputAction;
 #[cfg(target_os = "android")]
-use super::picker::{PickAnswer, PickStep};
+use super::picker::PickStep;
 #[cfg(target_os = "android")]
 use super::surface::AndroidSurface;
+
+#[cfg(target_os = "android")]
+mod file_picker;
+#[cfg(target_os = "android")]
+mod selection;
 
 /// Maximum nested pump iterations per host turn (guards against re-entrant open/close loops).
 const MAX_PUMP_ROUNDS: usize = 16;
@@ -294,6 +297,11 @@ impl PageStack {
         self.top_page().is_some_and(AndroidPage::transparent)
     }
 
+    pub(super) fn keeps_awake(&self) -> bool {
+        self.env.presentation != Presentation::Hidden
+            && self.top_page().is_some_and(|page| page.handle().keeps_awake())
+    }
+
     #[cfg(any(target_os = "android", test))]
     fn top_page(&self) -> Option<&dyn AndroidPage> {
         let slot = *self.visible_stack.last()?;
@@ -521,6 +529,11 @@ impl PageStack {
                 WakeEvent::ColorScheme(slot, scheme) => {
                     changed |= self.set_slot_color_scheme(slot, scheme);
                 }
+                WakeEvent::KeepAwake(slot, on) => {
+                    if let Some(Some(page)) = self.slots.get_mut(slot) {
+                        changed |= page.set_keep_awake(on);
+                    }
+                }
                 _ => {}
             }
         }
@@ -683,23 +696,6 @@ impl PageStack {
     /// Draws the top visible page onto the shared `AndroidSurface`, then pumps any windows or
     /// close requests queued during the frame.
     #[cfg(target_os = "android")]
-    pub(super) fn deliver_file_pick(&mut self, id: u64, answer: PickAnswer, bridge: &Arc<Mutex<Option<ViewBridge>>>) {
-        let target = self
-            .pending_pick_owner
-            .filter(|&(req_id, _)| req_id == id)
-            .map(|(_, slot)| slot)
-            .or_else(|| self.visible_stack.last().copied());
-        if self.pending_pick_owner.is_some_and(|(req_id, _)| req_id == id) {
-            self.pending_pick_owner = None;
-        }
-        if let Some(slot) = target
-            && let Some(Some(page)) = self.slots.get_mut(slot)
-        {
-            page.deliver_file_pick(id, answer, bridge);
-        }
-    }
-
-    #[cfg(target_os = "android")]
     pub(crate) fn draw_top(&mut self, surface: &mut AndroidSurface) -> Option<(EmbedFrame, Vec<Haptic>, PickStep, (EditorSnapshot, WindowSync))> {
         let _ = self.pump();
         let top_slot = *self.visible_stack.last()?;
@@ -726,60 +722,6 @@ impl PageStack {
             .top_page_mut()
             .map_or((EditorSnapshot::default(), WindowSync::NONE), |p| p.sample_editor());
         Some((frame, haptics, pick_step, editor))
-    }
-
-    #[cfg(target_os = "android")]
-    pub(crate) fn selection_snapshot(&self) -> Option<crate::runtime::selection::touch_ui::TouchSelectionSnapshot> {
-        self.top_page()?.selection_snapshot()
-    }
-
-    /// Runs `f` on the top page's runtime; `None` when there is no top page or runtime.
-    #[cfg(target_os = "android")]
-    fn top_core<R>(
-        &mut self,
-        f: impl FnOnce(&mut crate::runtime::RuntimeCore, &mut dyn crate::runtime::AppDriver) -> R,
-    ) -> Option<R> {
-        let page = self.top_page_mut()?;
-        let mut f = Some(f);
-        let mut out = None;
-        page.with_core(&mut |core, app| out = f.take().map(|f| f(core, app)));
-        out
-    }
-
-    #[cfg(target_os = "android")]
-    pub(crate) fn take_text_menu(&mut self, can_select_all: bool) -> Option<super::selection::ToolbarActions> {
-        let show = self.top_core(|core, _| core.take_text_menu())??;
-        Some(super::selection::ToolbarActions::from_popup_menu(&show.menu, can_select_all))
-    }
-
-    #[cfg(target_os = "android")]
-    pub(crate) fn resolve_text_menu(&mut self, picked: Option<&str>) {
-        self.top_core(|core, app| core.resolve_popup(app, picked).ok());
-    }
-
-    #[cfg(target_os = "android")]
-    pub(crate) fn open_selection_text_menu(&mut self) -> bool {
-        self.top_core(|core, app| core.open_selection_text_menu(app)).unwrap_or(false)
-    }
-
-    #[cfg(target_os = "android")]
-    pub(crate) fn collapse_selection(&mut self) -> bool {
-        self.top_core(|core, app| core.collapse_touch_selection(app)).unwrap_or(false)
-    }
-
-    #[cfg(target_os = "android")]
-    pub(crate) fn handle_grab(&mut self, handle: crate::runtime::selection::touch_ui::Handle, x: f32, y: f32) -> bool {
-        self.top_core(|core, _| core.touch_handle_grab(handle, x, y)).unwrap_or(false)
-    }
-
-    #[cfg(target_os = "android")]
-    pub(crate) fn handle_drag(&mut self, x: f32, y: f32) -> bool {
-        self.top_core(|core, app| core.touch_handle_drag(app, x, y)).unwrap_or(false)
-    }
-
-    #[cfg(target_os = "android")]
-    pub(crate) fn handle_release(&mut self) {
-        self.top_core(|core, _| core.touch_handle_release());
     }
 
     /// Runs `on_close` on all visible pages (top-to-bottom) and drops every page.

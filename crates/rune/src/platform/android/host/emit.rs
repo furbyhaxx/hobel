@@ -28,6 +28,7 @@ use crate::platform::android::a11y;
 
 use super::jni::deliver_file_pick_from_jni;
 use super::selection::step_selection;
+use super::system_api;
 use super::{HOST, Host, ViewBridge};
 
 #[cfg(feature = "accessibility")]
@@ -175,6 +176,7 @@ pub(super) fn dispatch(
     let mut pending_ime: Option<(LocalRef, jmethodID, Option<EditorConfig>, bool)> = None;
     let mut pending_selection: Option<(LocalRef, jmethodID, SelectionState)> = None;
     let mut pending_translucent: Option<(LocalRef, jmethodID, bool)> = None;
+    let mut pending_keep_awake = None;
     let mut pending_picks: Vec<(Arc<Mutex<Option<ViewBridge>>>, PickRequest)> = Vec::new();
     let mut shutdown_bridge = ShutdownBridgeGuard { env, bridge: None };
     let mut pending_ui: Option<(Arc<Mutex<Option<ViewBridge>>>, f32, Presentation)> = None;
@@ -420,12 +422,27 @@ pub(super) fn dispatch(
         }
         if !shutdown {
             pending_translucent = host.take_surface_translucent_sync(env);
+            let keep_awake = host.stack.keeps_awake();
+            if keep_awake != host.keep_awake {
+                host.keep_awake = keep_awake;
+                pending_keep_awake = Some(keep_awake);
+            }
         }
         if shutdown {
+            let keep_awake = host.keep_awake;
             shutdown_bridge.bridge = host.take_bridge_for_shutdown(env);
+            if keep_awake { pending_keep_awake = Some(false); }
             *borrow = None;
         }
     });
+
+    if let Some(keep_awake) = pending_keep_awake {
+        if let Some(view) = shutdown_bridge.bridge.as_ref() {
+            system_api::apply_keep_awake_to(env, view, keep_awake);
+        } else {
+            system_api::apply_keep_awake(keep_awake);
+        }
+    }
 
     if let Some((obj, method, translucent)) = pending_translucent {
         // SAFETY: `env` is the UI thread's `JNIEnv*`, `obj` is an owned local ref, and `HOST` is

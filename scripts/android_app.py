@@ -599,6 +599,10 @@ def manifest_for(
     permissions = list(args.permission)
     if args.location:
         permissions.extend(("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"))
+    if args.connectivity:
+        permissions.append("ACCESS_NETWORK_STATE")
+    if args.biometrics:
+        permissions.append("USE_BIOMETRIC")
     for permission in permissions:
         name = permission if "." in permission else f"android.permission.{permission}"
         if root.find(f"uses-permission[@{A}name='{name}']") is None:
@@ -1168,6 +1172,16 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         "--location",
         action="store_true",
         help="declare coarse and fine foreground location permissions",
+    )
+    parser.add_argument(
+        "--connectivity",
+        action="store_true",
+        help="declare the network-state permission for connectivity monitoring",
+    )
+    parser.add_argument(
+        "--biometrics",
+        action="store_true",
+        help="declare the biometric authentication permission",
     )
     parser.add_argument(
         "--media-playback",
