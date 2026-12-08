@@ -1,6 +1,6 @@
 use super::{
-    AcquireOutcome, SurfaceAlpha, acquire_guarded, apply_alpha_config, apply_resize_config,
-    select_surface_alpha,
+    acquire_guarded, apply_alpha_config, apply_resize_config, select_surface_alpha, AcquireOutcome,
+    SurfaceAlpha,
 };
 use crate::frame::host_step::Acquire;
 use crate::platform::embed_frame::{EmbedSurfaceEvent, EmbedSurfaceHealth};
@@ -61,7 +61,10 @@ fn acquire_guarded_stops_before_reconfigure_if_gpu_is_lost_during_acquire() {
     );
     assert!(matches!(got, Acquire::Missed(Missed::Unconfigured)));
     assert_eq!(get_calls, 1);
-    assert_eq!(reconfig_calls, 0, "mid-acquire device loss must skip reconfiguration");
+    assert_eq!(
+        reconfig_calls, 0,
+        "mid-acquire device loss must skip reconfiguration"
+    );
 }
 
 #[test]
@@ -154,9 +157,21 @@ fn apply_resize_config_keeps_previous_dimensions_when_configure_fails() {
     });
 
     assert!(res.is_err());
-    assert_eq!(seen_candidate, Some((1440, 2560)), "configure must be called with candidate dimensions");
-    assert_eq!((config.width, config.height), (1080, 1920), "rejected dimensions must not be stored in config");
-    assert_eq!(health, EmbedSurfaceHealth::GaveUp, "failed resize must not falsely reset GaveUp health");
+    assert_eq!(
+        seen_candidate,
+        Some((1440, 2560)),
+        "configure must be called with candidate dimensions"
+    );
+    assert_eq!(
+        (config.width, config.height),
+        (1080, 1920),
+        "rejected dimensions must not be stored in config"
+    );
+    assert_eq!(
+        health,
+        EmbedSurfaceHealth::GaveUp,
+        "failed resize must not falsely reset GaveUp health"
+    );
 }
 
 #[test]
@@ -201,11 +216,17 @@ fn select_surface_alpha_follows_transparent_option_and_backend() {
             Backend::Vulkan,
             false,
         ),
-        SurfaceAlpha { mode: CompositeAlphaMode::Auto, transparent: false },
+        SurfaceAlpha {
+            mode: CompositeAlphaMode::Auto,
+            transparent: false
+        },
     );
     assert_eq!(
         select_surface_alpha(CompositeAlphaMode::Auto, None, Backend::Gl, false),
-        SurfaceAlpha { mode: CompositeAlphaMode::Auto, transparent: false },
+        SurfaceAlpha {
+            mode: CompositeAlphaMode::Auto,
+            transparent: false
+        },
     );
 
     // Transparent Vulkan takes the offered translucent mode (PreMultiplied, PostMultiplied, or
@@ -216,20 +237,34 @@ fn select_surface_alpha_follows_transparent_option_and_backend() {
         CompositeAlphaMode::Inherit,
     ] {
         assert_eq!(
-            select_surface_alpha(CompositeAlphaMode::Auto, Some(offered), Backend::Vulkan, true),
-            SurfaceAlpha { mode: offered, transparent: true },
+            select_surface_alpha(
+                CompositeAlphaMode::Auto,
+                Some(offered),
+                Backend::Vulkan,
+                true
+            ),
+            SurfaceAlpha {
+                mode: offered,
+                transparent: true
+            },
         );
     }
     assert_eq!(
         select_surface_alpha(CompositeAlphaMode::Auto, None, Backend::Vulkan, true),
-        SurfaceAlpha { mode: CompositeAlphaMode::Auto, transparent: false },
+        SurfaceAlpha {
+            mode: CompositeAlphaMode::Auto,
+            transparent: false
+        },
     );
 
     // Transparent GLES keeps Auto (wgpu-hal advertises only [Opaque]) while keeping runtime
     // transparency enabled so EGL RGBA8888 / SurfaceFlinger composites alpha.
     assert_eq!(
         select_surface_alpha(CompositeAlphaMode::Auto, None, Backend::Gl, true),
-        SurfaceAlpha { mode: CompositeAlphaMode::Auto, transparent: true },
+        SurfaceAlpha {
+            mode: CompositeAlphaMode::Auto,
+            transparent: true
+        },
     );
 }
 
@@ -244,7 +279,10 @@ fn apply_alpha_config_commits_accepted_mode_and_preserves_prior_on_refusal() {
     let mut calls = 0usize;
     let same = apply_alpha_config(
         &mut config,
-        SurfaceAlpha { mode: CompositeAlphaMode::Auto, transparent: false },
+        SurfaceAlpha {
+            mode: CompositeAlphaMode::Auto,
+            transparent: false,
+        },
         |_| {
             calls += 1;
             Ok(())
@@ -256,7 +294,10 @@ fn apply_alpha_config_commits_accepted_mode_and_preserves_prior_on_refusal() {
     // Refused reconfiguration keeps the prior alpha mode.
     let refused = apply_alpha_config(
         &mut config,
-        SurfaceAlpha { mode: CompositeAlphaMode::PreMultiplied, transparent: true },
+        SurfaceAlpha {
+            mode: CompositeAlphaMode::PreMultiplied,
+            transparent: true,
+        },
         |candidate| {
             calls += 1;
             assert_eq!(candidate.alpha_mode, CompositeAlphaMode::PreMultiplied);
@@ -270,7 +311,10 @@ fn apply_alpha_config_commits_accepted_mode_and_preserves_prior_on_refusal() {
     // Accepted reconfiguration commits the new alpha mode.
     let accepted = apply_alpha_config(
         &mut config,
-        SurfaceAlpha { mode: CompositeAlphaMode::PreMultiplied, transparent: true },
+        SurfaceAlpha {
+            mode: CompositeAlphaMode::PreMultiplied,
+            transparent: true,
+        },
         |candidate| {
             calls += 1;
             assert_eq!(candidate.alpha_mode, CompositeAlphaMode::PreMultiplied);
