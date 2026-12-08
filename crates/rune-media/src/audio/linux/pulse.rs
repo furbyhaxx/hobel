@@ -25,7 +25,7 @@ const MINREQ_MS: u64 = 10;
 /// C ABI layout of `pa_sample_spec` (`pulse/sample.h`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct PaSampleSpec {
+pub(in crate::audio) struct PaSampleSpec {
     pub(super) format: c_int,
     pub(super) rate: u32,
     pub(super) channels: u8,

@@ -38,7 +38,7 @@ pollster = { workspace = true }
 js-sys = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
 wasm-bindgen-futures = { workspace = true, optional = true }
-web-sys = { workspace = true, optional = true, features = ["Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlMediaElement", "HtmlVideoElement", "MediaError", "Window"] }
+web-sys = { workspace = true, optional = true, features = ["Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlMediaElement", "HtmlVideoElement", "MediaError", "MediaStream", "MediaStreamTrack", "MediaStreamTrackState", "Window"] }
 wgpu = { workspace = true, features = ["webgpu"] }
 
 [target.'cfg(target_vendor = "apple")'.dependencies]

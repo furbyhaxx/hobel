@@ -12,7 +12,11 @@ impl TempDir {
     fn new(label: &str) -> Self {
         static SEQ: AtomicU64 = AtomicU64::new(0);
         let n = SEQ.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("rune-spell-test-{}-{}-{n}", std::process::id(), label));
+        let dir = std::env::temp_dir().join(format!(
+            "rune-spell-test-{}-{}-{n}",
+            std::process::id(),
+            label
+        ));
         std::fs::create_dir_all(&dir).expect("create temp test dir");
         Self(dir)
     }
@@ -41,16 +45,45 @@ const DE_DIC: &[u8] = b"3\nhallo\nwelt\nkatze\n";
 const AR_AFF: &[u8] = "SET UTF-8\nTRY ابلتثجحخدذرزسشصضطظعغفقكلمنهوي\n".as_bytes();
 const AR_DIC: &[u8] = "2\nمرحبا\nعالم\n".as_bytes();
 
+#[cfg(all(target_os = "linux", feature = "hunspell"))]
+#[test]
+fn registered_dictionary_checks_words_and_supplies_suggestions() {
+    let tag = "qaa-x-rune";
+    assert!(!super::add_dictionary(
+        "not a tag",
+        "SET UTF-8\n",
+        "1\nhello\n"
+    ));
+    assert!(super::add_dictionary(
+        " QAA_x_rune ",
+        str::from_utf8(EN_AFF).unwrap(),
+        str::from_utf8(EN_DIC).unwrap()
+    ));
+    assert!(super::available_languages().iter().any(|t| t == tag));
+    super::set_languages(&[tag.into()]);
+    let spelling = super::suggest("hellp");
+    let wrong = super::platform::misspelled("hello, cats; hellp!");
+    super::set_languages(&[]);
+    assert!(spelling.iter().any(|s| s == "hello"), "{spelling:?}");
+    assert_eq!(wrong, [(13, 18)]);
+}
+
 #[test]
 fn normalize_tag_handles_bcp47_and_rejects_invalid() {
     assert_eq!(linux::normalize_tag("en_US").as_deref(), Some("en-US"));
     assert_eq!(linux::normalize_tag("en_us").as_deref(), Some("en-US"));
     assert_eq!(linux::normalize_tag("DE_at").as_deref(), Some("de-AT"));
     assert_eq!(linux::normalize_tag("zh_hans").as_deref(), Some("zh-Hans"));
-    assert_eq!(linux::normalize_tag("zh_hans_cn").as_deref(), Some("zh-Hans-CN"));
+    assert_eq!(
+        linux::normalize_tag("zh_hans_cn").as_deref(),
+        Some("zh-Hans-CN")
+    );
     assert_eq!(linux::normalize_tag("es_419").as_deref(), Some("es-419"));
     assert_eq!(linux::normalize_tag("fr").as_deref(), Some("fr"));
-    assert_eq!(linux::normalize_tag("de_DE_frami").as_deref(), Some("de-DE-frami"));
+    assert_eq!(
+        linux::normalize_tag("de_DE_frami").as_deref(),
+        Some("de-DE-frami")
+    );
 
     assert_eq!(linux::normalize_tag(""), None);
     assert_eq!(linux::normalize_tag("   "), None);
@@ -92,8 +125,10 @@ fn preferred_from_follows_posix_precedence_and_skips_c_posix() {
 
 #[test]
 fn search_dirs_from_follows_dicpath_xdg_and_system_order() {
-    let dicpath = std::env::join_paths([Path::new("/custom/one"), Path::new("/custom/two")]).unwrap();
-    let xdg_dirs = std::env::join_paths([Path::new("/opt/share"), Path::new("relative/ignored")]).unwrap();
+    let dicpath =
+        std::env::join_paths([Path::new("/custom/one"), Path::new("/custom/two")]).unwrap();
+    let xdg_dirs =
+        std::env::join_paths([Path::new("/opt/share"), Path::new("relative/ignored")]).unwrap();
     let dirs = linux::search_dirs_from(|k| match k {
         "DICPATH" => Some(dicpath.clone()),
         "XDG_DATA_HOME" => Some(OsString::from("/xdg/data")),
@@ -105,7 +140,9 @@ fn search_dirs_from_follows_dicpath_xdg_and_system_order() {
     assert_eq!(dirs[1], PathBuf::from("/custom/two"));
     assert_eq!(dirs[2], PathBuf::from("/xdg/data/hunspell"));
     assert_eq!(dirs[3], PathBuf::from("/opt/share/hunspell"));
-    assert!(!dirs.iter().any(|p| p == Path::new("relative/ignored/hunspell")));
+    assert!(!dirs
+        .iter()
+        .any(|p| p == Path::new("relative/ignored/hunspell")));
     assert!(dirs.contains(&PathBuf::from("/usr/share/hunspell")));
     assert!(dirs.contains(&PathBuf::from("/usr/share/myspell/dicts")));
     assert!(dirs.contains(&PathBuf::from("/usr/share/myspell")));
@@ -117,7 +154,13 @@ fn search_dirs_from_follows_dicpath_xdg_and_system_order() {
         "HOME" => Some(OsString::from("/home/user")),
         _ => None,
     });
-    assert_eq!(fallback[0], PathBuf::from("/home/user").join(".local").join("share").join("hunspell"));
+    assert_eq!(
+        fallback[0],
+        PathBuf::from("/home/user")
+            .join(".local")
+            .join("share")
+            .join("hunspell")
+    );
 }
 
 #[test]
@@ -194,7 +237,11 @@ fn discover_in_pairs_dicts_overrides_by_priority_and_ignores_orphans() {
     let catalog = linux::discover_in(&[missing, hi.path().to_path_buf(), lo.path().to_path_buf()]);
     let tags: Vec<&str> = catalog.iter().map(|e| e.tag.as_str()).collect();
     assert_eq!(tags, vec!["en-US", "de-DE"]);
-    assert_eq!(catalog[0].dic, hi.path().join("en_US.dic"), "earlier dir wins on duplicate tag");
+    assert_eq!(
+        catalog[0].dic,
+        hi.path().join("en_US.dic"),
+        "earlier dir wins on duplicate tag"
+    );
 }
 
 #[test]
@@ -222,23 +269,41 @@ fn linux_backend_lifecycle_check_suggest_learn_multilingual_and_reload() {
 
     // Suggestions include close corrections from loaded dictionaries.
     let suggestions = backend.suggest(1, &defaults, "helo", || 1);
-    assert!(suggestions.iter().any(|s| s == "hello"), "expected 'hello' in suggestions: {suggestions:?}");
+    assert!(
+        suggestions.iter().any(|s| s == "hello"),
+        "expected 'hello' in suggestions: {suggestions:?}"
+    );
 
     // Learn adds the word in memory immediately for active dictionaries.
     backend.learn("helo");
-    assert!(backend.misspelled(1, &defaults, "hello helo", || 1).is_empty());
+    assert!(backend
+        .misspelled(1, &defaults, "hello helo", || 1)
+        .is_empty());
 
     // Switching languages (generation bump) drops deselected dicts and re-applies learned words.
     let only_de = resolve_languages(&available, &["de-DE".into()], &backend.preferred());
     assert_eq!(only_de, vec!["de-DE"]);
     let bad_de = backend.misspelled(2, &only_de, "hello hallo helo", || 2);
-    let bad_de_words: Vec<&str> = bad_de.into_iter().map(|(a, b)| &"hello hallo helo"[a..b]).collect();
-    assert_eq!(bad_de_words, vec!["hello"], "en-US unloaded; learned 'helo' retained");
+    let bad_de_words: Vec<&str> = bad_de
+        .into_iter()
+        .map(|(a, b)| &"hello hallo helo"[a..b])
+        .collect();
+    assert_eq!(
+        bad_de_words,
+        vec!["hello"],
+        "en-US unloaded; learned 'helo' retained"
+    );
     assert_eq!(backend.loaded_tags(), vec!["de-DE"]);
 
     // Adding en-US back reuses de-DE and reloads en-US with learned words applied.
-    let both = resolve_languages(&available, &["de-DE".into(), "en-US".into()], &backend.preferred());
-    assert!(backend.misspelled(3, &both, "hello hallo helo", || 3).is_empty());
+    let both = resolve_languages(
+        &available,
+        &["de-DE".into(), "en-US".into()],
+        &backend.preferred(),
+    );
+    assert!(backend
+        .misspelled(3, &both, "hello hallo helo", || 3)
+        .is_empty());
     assert_eq!(backend.loaded_tags(), vec!["de-DE", "en-US"]);
 }
 
@@ -257,7 +322,10 @@ fn linux_backend_handles_missing_and_corrupt_dictionaries_gracefully() {
     corrupt_dir.write("de_DE.aff", DE_AFF);
     corrupt_dir.write("de_DE.dic", DE_DIC);
 
-    let mixed = LinuxBackend::with_dirs(vec![corrupt_dir.path().to_path_buf()], vec!["en-US".into(), "de-DE".into()]);
+    let mixed = LinuxBackend::with_dirs(
+        vec![corrupt_dir.path().to_path_buf()],
+        vec!["en-US".into(), "de-DE".into()],
+    );
     let active = vec!["en-US".to_owned(), "de-DE".to_owned()];
     // Corrupt en-US is skipped without panicking; valid de-DE still checks words.
     let bad = mixed.misspelled(1, &active, "hallo helo", || 1);
@@ -310,20 +378,24 @@ fn discover_in_follows_symlinks_like_distro_hunspell_dirs() {
 
     let backend = LinuxBackend::with_dirs(vec![dir.path().to_path_buf()], vec!["en-CA".into()]);
     let active = vec!["en-CA".to_owned()];
-    assert!(backend.misspelled(1, &active, "hello world", || 1).is_empty());
+    assert!(backend
+        .misspelled(1, &active, "hello world", || 1)
+        .is_empty());
     assert_eq!(backend.misspelled(1, &active, "helo", || 1), vec![(0, 4)]);
 }
 
 #[test]
 fn manifest_gates_spellbook_behind_hunspell_feature() {
-    let spell_manifest = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
-        .expect("read crates/rune-spell/Cargo.toml");
+    let spell_manifest =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+            .expect("read crates/rune-spell/Cargo.toml");
     assert!(
         spell_manifest.contains("default = [\"hunspell\"]"),
         "rune-spell must enable hunspell by default"
     );
     assert!(
-        spell_manifest.contains("\"dep:spellbook\"") && spell_manifest.contains("\"dep:unicode-segmentation\""),
+        spell_manifest.contains("\"dep:spellbook\"")
+            && spell_manifest.contains("\"dep:unicode-segmentation\""),
         "rune-spell hunspell feature must gate optional spellbook and unicode-segmentation"
     );
     assert!(
@@ -331,8 +403,9 @@ fn manifest_gates_spellbook_behind_hunspell_feature() {
         "rune-spell spellbook target dependency must be optional"
     );
 
-    let rune_manifest = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../rune/Cargo.toml"))
-        .expect("read crates/rune/Cargo.toml");
+    let rune_manifest =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../rune/Cargo.toml"))
+            .expect("read crates/rune/Cargo.toml");
     assert!(
         rune_manifest.contains("hunspell = [\"rune-spell/hunspell\"]"),
         "rune must forward hunspell feature to rune-spell/hunspell"

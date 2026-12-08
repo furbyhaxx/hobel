@@ -12,6 +12,7 @@ pub(crate) mod input;
 #[cfg(target_os = "linux")]
 mod linux;
 mod machine;
+pub mod route;
 
 pub use input::AudioInputCallback;
 pub use input::AudioInputConfig;
@@ -21,6 +22,12 @@ pub use input::AudioInputFeeder;
 pub use input::AudioInputState;
 pub use input::AudioInputStream;
 pub use input::list_audio_input_devices;
+pub use route::AudioRouteDevice;
+pub use route::AudioRouteError;
+pub use route::AudioRouteKind;
+pub use route::current_audio_route;
+pub use route::list_audio_output_devices;
+pub use route::select_audio_route;
 mod silent;
 #[cfg(not(any(target_os = "android", target_os = "linux")))]
 mod unsupported;

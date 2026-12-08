@@ -3,12 +3,11 @@ name = "rune-spell"
 version = "0.0.1"
 edition.workspace = true
 license.workspace = true
-description = "Platform spell checking for Rune: Windows ISpellChecker, macOS NSSpellChecker, Linux and web Hunspell via spellbook."
+description = "Platform spell checking for Rune: Windows ISpellChecker, macOS NSSpellChecker, and Android, Linux and web Hunspell via spellbook."
 
 [features]
 default = ["hunspell"]
-# Pure-Rust Hunspell spellchecking via `spellbook` (MPL-2.0) and `unicode-segmentation` on Linux
-# and `wasm32`. Off, Linux and `wasm32` fall back to a no-op backend without compiling `spellbook`.
+# Pure-Rust Hunspell spellchecking on Android, Linux and `wasm32`. Off, these targets use a no-op backend.
 hunspell = [
     "dep:spellbook",
     "dep:unicode-segmentation",
@@ -30,7 +29,7 @@ objc2-foundation = { workspace = true, features = ["std", "NSArray", "NSEnumerat
 windows = { workspace = true, features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Com"] }
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
 
-[target.'cfg(any(target_os = "linux", target_arch = "wasm32"))'.dependencies]
+[target.'cfg(any(target_os = "android", target_os = "linux", target_arch = "wasm32"))'.dependencies]
 spellbook = { version = "0.4", optional = true }
 unicode-segmentation = { workspace = true, optional = true }
 

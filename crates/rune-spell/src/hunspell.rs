@@ -1,11 +1,45 @@
 //! Shared Hunspell dictionary parsing, word filtering, checking and suggestions via `spellbook`,
-//! used by both the Linux (`linux.rs`) and web (`web.rs`) spellcheck backends.
+//! used by the Android, Linux and web spellcheck backends.
 
 use std::borrow::Cow;
 
 use unicode_segmentation::UnicodeSegmentation;
 
+/// Normalizes a Hunspell filename stem or POSIX locale into a language tag.
+pub(crate) fn normalize_tag(raw: &str) -> Option<String> {
+    let raw = raw.trim();
+    if raw.is_empty() || raw.len() > 255 {
+        return None;
+    }
+    let mut out = String::with_capacity(raw.len());
+    for (idx, part) in raw.split(['-', '_']).enumerate() {
+        let alpha = part.bytes().all(|b| b.is_ascii_alphabetic());
+        if part.is_empty() || part.len() > 8 || !part.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return None;
+        }
+        if idx == 0 {
+            if part.len() < 2 || !alpha {
+                return None;
+            }
+            out.push_str(&part.to_ascii_lowercase());
+        } else {
+            out.push('-');
+            match (idx, part.len(), alpha) {
+                (1, 4, true) => {
+                    let (first, rest) = part.split_at(1);
+                    out.push_str(&first.to_ascii_uppercase());
+                    out.push_str(&rest.to_ascii_lowercase());
+                }
+                (1 | 2, 2, true) => out.push_str(&part.to_ascii_uppercase()),
+                _ => out.push_str(part),
+            }
+        }
+    }
+    Some(out)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(test, target_os = "linux"))]
 enum Encoding {
     Utf8,
     Iso8859_1,
@@ -20,9 +54,14 @@ pub(crate) fn misspelled(dicts: &[&spellbook::Dictionary], text: &str) -> Vec<(u
         return Vec::new();
     }
     let mut out = Vec::new();
-    for (chunk_at, chunk) in text.split_whitespace().map(|c| (c.as_ptr() as usize - text.as_ptr() as usize, c)) {
+    for (chunk_at, chunk) in text
+        .split_whitespace()
+        .map(|c| (c.as_ptr() as usize - text.as_ptr() as usize, c))
+    {
         // Paths, URLs, addresses and code are not prose.
-        if chunk.contains(['/', '@', '`', '_', '\\', '=', '<', '>', '{', '}']) || chunk.contains("::") {
+        if chunk.contains(['/', '@', '`', '_', '\\', '=', '<', '>', '{', '}'])
+            || chunk.contains("::")
+        {
             continue;
         }
         for (at, word) in chunk.split_word_bound_indices() {
@@ -42,7 +81,9 @@ pub(crate) fn misspelled(dicts: &[&spellbook::Dictionary], text: &str) -> Vec<(u
 pub(crate) fn checked(word: &str) -> bool {
     let letters = word.chars().filter(|c| c.is_alphabetic()).count();
     letters >= 2
-        && word.chars().all(|c| c.is_alphabetic() || c == '\'' || c == '\u{2019}')
+        && word
+            .chars()
+            .all(|c| c.is_alphabetic() || c == '\'' || c == '\u{2019}')
         && !word.chars().skip(1).any(char::is_uppercase)
 }
 
@@ -63,7 +104,6 @@ pub(crate) fn suggest(dicts: &[&spellbook::Dictionary], word: &str) -> Vec<Strin
 
 /// Escapes a plain word for `spellbook::Dictionary::add`, which parses `.dic` lines where `/`
 /// starts flags and `\\` escapes.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn escape_dic_word(word: &str) -> Cow<'_, str> {
     if !word.contains(['/', '\\']) {
         return Cow::Borrowed(word);
@@ -80,32 +120,42 @@ pub(crate) fn escape_dic_word(word: &str) -> Cow<'_, str> {
 
 /// Decodes a Hunspell `.aff` / `.dic` byte pair honoring the `.aff` `SET` directive
 /// (UTF-8 with optional BOM, ISO-8859-1, and ISO-8859-15).
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(any(test, target_os = "linux"))]
 pub(crate) fn decode_pair(aff: &[u8], dic: &[u8]) -> Option<(String, String)> {
     let enc = detect_encoding(aff);
     Some((decode_bytes(aff, enc)?, decode_bytes(dic, enc)?))
 }
 
 /// Decodes and parses a Hunspell `.aff` / `.dic` byte pair into a `spellbook::Dictionary`.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(any(test, target_os = "linux"))]
 pub(crate) fn parse(aff: &[u8], dic: &[u8]) -> Option<spellbook::Dictionary> {
     let (aff_str, dic_str) = decode_pair(aff, dic)?;
     spellbook::Dictionary::new(&aff_str, &dic_str).ok()
 }
 
+#[cfg(any(test, target_os = "linux"))]
 fn detect_encoding(aff: &[u8]) -> Encoding {
     let aff = aff.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(aff);
     for line in aff.split(|&b| b == b'\n') {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
-        let start = line.iter().position(|b| !b.is_ascii_whitespace()).unwrap_or(line.len());
+        let start = line
+            .iter()
+            .position(|b| !b.is_ascii_whitespace())
+            .unwrap_or(line.len());
         let trimmed = &line[start..];
         if trimmed.is_empty() || trimmed[0] == b'#' {
             continue;
         }
-        let mut parts = trimmed.split(|b| b.is_ascii_whitespace()).filter(|s| !s.is_empty());
-        let Some(keyword) = parts.next() else { continue };
+        let mut parts = trimmed
+            .split(|b| b.is_ascii_whitespace())
+            .filter(|s| !s.is_empty());
+        let Some(keyword) = parts.next() else {
+            continue;
+        };
         if keyword.eq_ignore_ascii_case(b"SET") {
-            let Some(enc) = parts.next() else { return Encoding::Utf8 };
+            let Some(enc) = parts.next() else {
+                return Encoding::Utf8;
+            };
             let enc = std::str::from_utf8(enc).unwrap_or("");
             if enc.eq_ignore_ascii_case("UTF-8") || enc.eq_ignore_ascii_case("UTF8") {
                 return Encoding::Utf8;
@@ -130,6 +180,7 @@ fn detect_encoding(aff: &[u8]) -> Encoding {
     Encoding::Utf8
 }
 
+#[cfg(any(test, target_os = "linux"))]
 fn decode_bytes(bytes: &[u8], enc: Encoding) -> Option<String> {
     match enc {
         Encoding::Utf8 | Encoding::Other => {

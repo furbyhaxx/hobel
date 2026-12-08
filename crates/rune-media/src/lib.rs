@@ -1,9 +1,9 @@
-//! Media playback, zero-copy native video surfaces and audio recording for Rune. Apps normally
-//! reach these types through `rune`, which re-exports them.
+//! Media playback, live camera capture, audio routing, and recording for Rune.
 
 #[cfg(target_os = "android")]
 mod aaudio;
 pub mod audio;
+pub mod camera;
 mod lock;
 #[cfg(target_os = "android")]
 mod media_ndk;
@@ -31,8 +31,18 @@ pub use audio::AudioOutputSpec;
 pub use audio::AudioOutputState;
 pub use audio::AudioPosition;
 pub use audio::AudioPushError;
+pub use audio::AudioRouteDevice;
+pub use audio::AudioRouteError;
+pub use audio::AudioRouteKind;
 pub use audio::SampleFormat;
+pub use audio::current_audio_route;
 pub use audio::list_audio_input_devices;
+pub use audio::list_audio_output_devices;
+pub use audio::select_audio_route;
+pub use camera::CameraConfig;
+pub use camera::CameraFacing;
+pub use camera::CameraState;
+pub use camera::CameraStream;
 pub use native_surface::NativeSurface;
 pub use native_surface::SurfaceFit;
 pub use recorder::FakeMicrophone;

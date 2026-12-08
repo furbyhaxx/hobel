@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use super::{hunspell, tags_match};
+pub(crate) use hunspell::normalize_tag;
 
 /// Dictionary discovery, parsing and checking run on the `rune-spell` worker thread so the UI
 /// thread never touches the filesystem during frames.
@@ -65,7 +66,11 @@ struct LoadedState {
 
 impl Default for LoadedState {
     fn default() -> Self {
-        Self { generation: u64::MAX, dicts: Vec::new(), learned: Vec::new() }
+        Self {
+            generation: u64::MAX,
+            dicts: Vec::new(),
+            learned: Vec::new(),
+        }
     }
 }
 
@@ -106,7 +111,10 @@ impl LinuxBackend {
     }
 
     pub(crate) fn available(&self) -> Vec<String> {
-        self.catalog().iter().map(|entry| entry.tag.clone()).collect()
+        self.catalog()
+            .iter()
+            .map(|entry| entry.tag.clone())
+            .collect()
     }
 
     pub(crate) fn preferred(&self) -> Vec<String> {
@@ -115,19 +123,33 @@ impl LinuxBackend {
 
     #[cfg(test)]
     pub(crate) fn loaded_tags(&self) -> Vec<String> {
-        self.state.lock().unwrap_or_else(|e| e.into_inner()).dicts.iter().map(|d| d.tag.clone()).collect()
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .dicts
+            .iter()
+            .map(|d| d.tag.clone())
+            .collect()
     }
 
     /// Returns the loaded dictionaries for `generation` and `active`, reading and parsing any
     /// newly active `.aff`/`.dic` pairs outside the state lock and dropping deselected ones.
-    fn ensure_loaded(&self, generation: u64, active: &[String], current_generation: impl Fn() -> u64) -> Vec<Arc<RwLock<spellbook::Dictionary>>> {
+    fn ensure_loaded(
+        &self,
+        generation: u64,
+        active: &[String],
+        current_generation: impl Fn() -> u64,
+    ) -> Vec<Arc<RwLock<spellbook::Dictionary>>> {
         let (existing, learned) = {
             let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
             if state.generation == generation {
                 return state.dicts.iter().map(|d| Arc::clone(&d.dict)).collect();
             }
-            let existing: Vec<(String, usize, Arc<RwLock<spellbook::Dictionary>>)> =
-                state.dicts.iter().map(|d| (d.tag.clone(), d.bytes, Arc::clone(&d.dict))).collect();
+            let existing: Vec<(String, usize, Arc<RwLock<spellbook::Dictionary>>)> = state
+                .dicts
+                .iter()
+                .map(|d| (d.tag.clone(), d.bytes, Arc::clone(&d.dict)))
+                .collect();
             (existing, state.learned.clone())
         };
 
@@ -140,12 +162,18 @@ impl LinuxBackend {
             if next.iter().any(|d| tags_match(&d.tag, wanted)) {
                 continue;
             }
-            if let Some((tag, bytes, dict)) = existing.iter().find(|(t, _, _)| tags_match(t, wanted)) {
+            if let Some((tag, bytes, dict)) =
+                existing.iter().find(|(t, _, _)| tags_match(t, wanted))
+            {
                 if !next.is_empty() && total_bytes.saturating_add(*bytes) > MAX_LOADED_BYTES {
                     continue;
                 }
                 total_bytes = total_bytes.saturating_add(*bytes);
-                next.push(LoadedDict { tag: tag.clone(), bytes: *bytes, dict: Arc::clone(dict) });
+                next.push(LoadedDict {
+                    tag: tag.clone(),
+                    bytes: *bytes,
+                    dict: Arc::clone(dict),
+                });
                 continue;
             }
             let Some(entry) = catalog.iter().find(|e| tags_match(&e.tag, wanted)) else {
@@ -168,16 +196,28 @@ impl LinuxBackend {
             let shared = Arc::new(RwLock::new(dict));
             newly_created.push(Arc::clone(&shared));
             total_bytes = total_bytes.saturating_add(file_bytes);
-            next.push(LoadedDict { tag: entry.tag.clone(), bytes: file_bytes, dict: shared });
+            next.push(LoadedDict {
+                tag: entry.tag.clone(),
+                bytes: file_bytes,
+                dict: shared,
+            });
         }
 
         let (result, extra_learned) = {
             let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            let extra = if state.learned.len() > learned.len() { state.learned[learned.len()..].to_vec() } else { Vec::new() };
+            let extra = if state.learned.len() > learned.len() {
+                state.learned[learned.len()..].to_vec()
+            } else {
+                Vec::new()
+            };
             if state.generation == generation {
-                (state.dicts.iter().map(|d| Arc::clone(&d.dict)).collect(), Vec::new())
+                (
+                    state.dicts.iter().map(|d| Arc::clone(&d.dict)).collect(),
+                    Vec::new(),
+                )
             } else if current_generation() == generation {
-                let handles: Vec<Arc<RwLock<spellbook::Dictionary>>> = next.iter().map(|d| Arc::clone(&d.dict)).collect();
+                let handles: Vec<Arc<RwLock<spellbook::Dictionary>>> =
+                    next.iter().map(|d| Arc::clone(&d.dict)).collect();
                 state.generation = generation;
                 state.dicts = next;
                 (handles, extra)
@@ -199,22 +239,42 @@ impl LinuxBackend {
         result
     }
 
-    pub(crate) fn misspelled(&self, generation: u64, active: &[String], text: &str, current_generation: impl Fn() -> u64) -> Vec<(usize, usize)> {
+    #[cfg(test)]
+    pub(crate) fn misspelled(
+        &self,
+        generation: u64,
+        active: &[String],
+        text: &str,
+        current_generation: impl Fn() -> u64,
+    ) -> Vec<(usize, usize)> {
         let dicts = self.ensure_loaded(generation, active, current_generation);
         if dicts.is_empty() {
             return Vec::new();
         }
-        let guards: Vec<_> = dicts.iter().map(|d| d.read().unwrap_or_else(|e| e.into_inner())).collect();
+        let guards: Vec<_> = dicts
+            .iter()
+            .map(|d| d.read().unwrap_or_else(|e| e.into_inner()))
+            .collect();
         let refs: Vec<&spellbook::Dictionary> = guards.iter().map(|g| &**g).collect();
         hunspell::misspelled(&refs, text)
     }
 
-    pub(crate) fn suggest(&self, generation: u64, active: &[String], word: &str, current_generation: impl Fn() -> u64) -> Vec<String> {
+    #[cfg(test)]
+    pub(crate) fn suggest(
+        &self,
+        generation: u64,
+        active: &[String],
+        word: &str,
+        current_generation: impl Fn() -> u64,
+    ) -> Vec<String> {
         let dicts = self.ensure_loaded(generation, active, current_generation);
         if dicts.is_empty() {
             return Vec::new();
         }
-        let guards: Vec<_> = dicts.iter().map(|d| d.read().unwrap_or_else(|e| e.into_inner())).collect();
+        let guards: Vec<_> = dicts
+            .iter()
+            .map(|d| d.read().unwrap_or_else(|e| e.into_inner()))
+            .collect();
         let refs: Vec<&spellbook::Dictionary> = guards.iter().map(|g| &**g).collect();
         hunspell::suggest(&refs, word)
     }
@@ -239,98 +299,57 @@ impl LinuxBackend {
     }
 }
 
-#[cfg_attr(not(all(target_os = "linux", feature = "hunspell")), allow(dead_code))]
+#[cfg(all(target_os = "linux", feature = "hunspell"))]
 fn backend() -> &'static LinuxBackend {
     static BACKEND: OnceLock<LinuxBackend> = OnceLock::new();
     BACKEND.get_or_init(LinuxBackend::system)
 }
 
-#[cfg_attr(not(all(target_os = "linux", feature = "hunspell")), allow(dead_code))]
+#[cfg(all(target_os = "linux", feature = "hunspell"))]
 pub(super) fn misspelled(text: &str) -> Vec<(usize, usize)> {
     let generation = super::generation();
-    let active = super::languages();
-    backend().misspelled(generation, &active, text, super::generation)
+    let (mut registered, active) = super::registered::partition(&super::languages());
+    registered.extend(backend().ensure_loaded(generation, &active, super::generation));
+    super::registered::with_refs(&registered, |d| hunspell::misspelled(d, text))
 }
 
-#[cfg_attr(not(all(target_os = "linux", feature = "hunspell")), allow(dead_code))]
+#[cfg(all(target_os = "linux", feature = "hunspell"))]
 pub(super) fn suggest(word: &str) -> Vec<String> {
     let generation = super::generation();
-    let active = super::languages();
-    backend().suggest(generation, &active, word, super::generation)
+    let (mut registered, active) = super::registered::partition(&super::languages());
+    registered.extend(backend().ensure_loaded(generation, &active, super::generation));
+    super::registered::with_refs(&registered, |d| hunspell::suggest(d, word))
 }
 
-#[cfg_attr(not(all(target_os = "linux", feature = "hunspell")), allow(dead_code))]
+#[cfg(all(target_os = "linux", feature = "hunspell"))]
 pub(super) fn learn(word: &str) {
+    super::registered::learn(word);
     backend().learn(word);
 }
 
-#[cfg_attr(not(all(target_os = "linux", feature = "hunspell")), allow(dead_code))]
+#[cfg(all(target_os = "linux", feature = "hunspell"))]
 pub(super) fn available() -> Vec<String> {
-    backend().available()
+    super::registered::merge(backend().available())
 }
 
-#[cfg_attr(not(all(target_os = "linux", feature = "hunspell")), allow(dead_code))]
+#[cfg(all(target_os = "linux", feature = "hunspell"))]
 pub(super) fn preferred() -> Vec<String> {
     backend().preferred()
 }
 
-#[cfg_attr(not(all(target_os = "linux", feature = "hunspell")), allow(dead_code))]
+#[cfg(all(target_os = "linux", feature = "hunspell"))]
 pub(super) fn english_name(tag: &str) -> String {
     tag.to_owned()
 }
 
-#[cfg_attr(not(all(target_os = "linux", feature = "hunspell")), allow(dead_code))]
+#[cfg(all(target_os = "linux", feature = "hunspell"))]
 pub(super) fn name_in(_: &str, _: &str) -> Option<String> {
     None
 }
 
-#[cfg_attr(not(all(target_os = "linux", feature = "hunspell")), allow(dead_code))]
+#[cfg(all(target_os = "linux", feature = "hunspell"))]
 pub(super) fn sort_in<T>(_: &mut [(String, T)], _: &str) -> bool {
     false
-}
-
-/// Normalizes a Hunspell filename stem or POSIX locale tag into a canonical BCP 47 tag
-/// (`en_US` -> `en-US`, `zh_hans` -> `zh-Hans`, `de_at` -> `de-AT`).
-/// Returns `None` for empty, non-ASCII, or malformed tags.
-pub(crate) fn normalize_tag(raw: &str) -> Option<String> {
-    let raw = raw.trim();
-    if raw.is_empty() {
-        return None;
-    }
-    let mut out = String::with_capacity(raw.len());
-    for (idx, part) in raw.split(['-', '_']).enumerate() {
-        if part.is_empty() || !part.bytes().all(|b| b.is_ascii_alphanumeric()) {
-            return None;
-        }
-        if idx == 0 {
-            if !(2..=8).contains(&part.len()) || !part.bytes().all(|b| b.is_ascii_alphabetic()) {
-                return None;
-            }
-            for b in part.bytes() {
-                out.push(b.to_ascii_lowercase() as char);
-            }
-        } else {
-            out.push('-');
-            if idx == 1 && part.len() == 4 && part.bytes().all(|b| b.is_ascii_alphabetic()) {
-                // BCP 47 script subtag (e.g. Hans, Hant, Latn).
-                let mut bytes = part.bytes();
-                if let Some(first) = bytes.next() {
-                    out.push(first.to_ascii_uppercase() as char);
-                }
-                for b in bytes {
-                    out.push(b.to_ascii_lowercase() as char);
-                }
-            } else if (idx == 1 || idx == 2) && part.len() == 2 && part.bytes().all(|b| b.is_ascii_alphabetic()) {
-                // BCP 47 ISO 3166-1 alpha-2 region subtag (e.g. US, GB, DE).
-                for b in part.bytes() {
-                    out.push(b.to_ascii_uppercase() as char);
-                }
-            } else {
-                out.push_str(part);
-            }
-        }
-    }
-    Some(out)
 }
 
 /// Resolves the Linux Hunspell search directories in priority order from environment lookup `var`.
@@ -350,7 +369,10 @@ pub(crate) fn search_dirs_from(var: impl Fn(&str) -> Option<OsString>) -> Vec<Pa
         }
     }
 
-    let xdg_data_home = var("XDG_DATA_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).filter(|p| is_xdg_absolute(p));
+    let xdg_data_home = var("XDG_DATA_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .filter(|p| is_xdg_absolute(p));
     if let Some(data_home) = xdg_data_home {
         push_unique(data_home.join("hunspell"));
     } else if let Some(home) = var("HOME").filter(|v| !v.is_empty()).map(PathBuf::from) {

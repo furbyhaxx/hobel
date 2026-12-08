@@ -1,10 +1,10 @@
 //! The platform's spell checker for text fields that ask for it (`El::spellcheck`): Windows'
 //! spell checking API (`ISpellChecker`), AppKit's `NSSpellChecker` on macOS, installed system
-//! Hunspell dictionaries on Linux (`linux.rs`, default-on `hunspell` feature), and Hunspell
-//! dictionaries a page fetches in a browser (`web.rs`, `hunspell` feature), none elsewhere.
+//! Hunspell dictionaries on Linux, registered dictionaries on Android, and Hunspell
+//! dictionaries a page fetches in a browser (default-on `hunspell` feature), none elsewhere.
 //! A field's misspelled words get a red marker under them and their suggestions in its menu.
 //!
-//! Where the platform checks one language at a time (Windows, Linux, web), an app picks the
+//! Where the platform checks one language at a time (Windows, Android, Linux, web), an app picks the
 //! dictionaries: [`available_languages`], [`set_languages`] and the fields' Spellcheck Languages
 //! menu (`El::on_spellcheck_languages`). A word is misspelled when every chosen dictionary says
 //! so, as Chromium's multilingual checking does. macOS picks each text's language itself.
@@ -16,7 +16,9 @@ use std::rc::Rc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[cfg(any(test, all(any(target_os = "linux", target_arch = "wasm32"), feature = "hunspell")))]
+#[cfg(all(target_os = "android", feature = "hunspell"))]
+mod android;
+#[cfg(any(test, all(any(target_os = "android", target_os = "linux", target_arch = "wasm32"), feature = "hunspell")))]
 mod hunspell;
 #[cfg(any(test, all(target_os = "linux", feature = "hunspell")))]
 mod linux;
@@ -31,7 +33,7 @@ mod platform;
 #[cfg(not(any(
     target_os = "windows",
     target_os = "macos",
-    all(any(target_os = "linux", target_arch = "wasm32"), feature = "hunspell"),
+    all(any(target_os = "android", target_os = "linux", target_arch = "wasm32"), feature = "hunspell"),
 )))]
 mod platform {
     pub(super) const OFF_THREAD: bool = false;
@@ -44,8 +46,12 @@ mod platform {
     pub(super) fn name_in(_: &str, _: &str) -> Option<String> { None }
     pub(super) fn sort_in<T>(_: &mut [(String, T)], _: &str) -> bool { false }
 }
+#[cfg(all(any(target_os = "android", target_os = "linux", target_arch = "wasm32"), feature = "hunspell"))]
+mod registered;
 #[cfg(any(test, all(target_arch = "wasm32", feature = "hunspell")))]
 mod web;
+#[cfg(all(target_os = "android", feature = "hunspell"))]
+use android as platform;
 #[cfg(all(target_os = "linux", feature = "hunspell"))]
 use linux as platform;
 #[cfg(all(target_arch = "wasm32", feature = "hunspell"))]
@@ -85,6 +91,7 @@ pub fn available_languages() -> Vec<String> {
 /// The dictionaries checking text now: those [`set_languages`] chose that the platform has, else
 /// one per system language (matched exactly or by base language, `de-AT` to `de` or `de-DE`),
 /// with US English added when none of them is English, as Desktop's `defaultSpellcheckLanguages`.
+/// Android has no automatic locale lookup; use [`set_languages`] for non-US-English dictionaries.
 pub fn languages() -> Vec<String> {
     let available = platform::available();
     let chosen = CHOSEN.lock().map(|c| c.clone()).unwrap_or_default();
@@ -104,6 +111,26 @@ pub fn set_web_dictionaries(tags: &[&str]) {
     {
         let _ = tags;
     }
+}
+
+/// Registers a Hunspell dictionary from decoded `.aff` and `.dic` text. A matching tag replaces
+/// the existing registration and takes precedence over disk or browser dictionaries.
+///
+/// Returns `false` if the tag or dictionary is invalid or the registry has reached its size limit.
+/// Parsing is synchronous: call from a worker on native targets, then redraw to show new marks.
+/// Use [`set_languages`] to choose the dictionary explicitly when it does not match the locale.
+///
+/// ```
+/// assert!(rune_spell::add_dictionary("en-US", "SET UTF-8\n", "1\nhello\n"));
+/// ```
+#[cfg(all(any(target_os = "android", target_os = "linux", target_arch = "wasm32"), feature = "hunspell"))]
+pub fn add_dictionary(lang: &str, aff: &str, dic: &str) -> bool {
+    if !registered::insert(lang, aff, dic) {
+        return false;
+    }
+    GENERATION.fetch_add(1, Ordering::Relaxed);
+    worker::ARRIVED.fetch_add(1, Ordering::Release);
+    true
 }
 
 /// Check with these dictionaries. None, or none the platform has, follows the system languages.
@@ -280,7 +307,7 @@ pub fn misspelled(text: &str, wake: Option<&std::sync::Arc<rune_core::live::Wake
         let ready = true;
         let (found, whole) = if cfg!(any(
             target_os = "windows",
-            all(any(target_os = "linux", target_arch = "wasm32"), feature = "hunspell"),
+            all(any(target_os = "android", target_os = "linux", target_arch = "wasm32"), feature = "hunspell"),
         )) {
             by_words(text, wake)
         } else {

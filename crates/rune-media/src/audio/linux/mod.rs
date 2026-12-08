@@ -7,6 +7,7 @@
 
 mod alsa;
 mod pulse;
+pub(in crate::audio) use pulse::PaSampleSpec;
 #[cfg(test)]
 mod tests;
 

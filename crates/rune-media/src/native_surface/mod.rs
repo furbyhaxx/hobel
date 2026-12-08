@@ -278,6 +278,11 @@ impl NativeSurface {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).error.clone()
     }
     pub fn clear(&self) {
+        if let Some(wake) = self.clear_deferred() {
+            wake();
+        }
+    }
+    pub(crate) fn clear_deferred(&self) -> Option<rune_core::Waker> {
         let (old, wake) = {
             let mut s = self.0.lock().unwrap_or_else(|e| e.into_inner());
             let old = s.latest.take();
@@ -287,9 +292,7 @@ impl NativeSurface {
             (old, s.waker.clone())
         };
         drop(old);
-        if let Some(wake) = wake {
-            wake();
-        }
+        wake
     }
     /// Flip the image horizontally at draw time, about its centre, for a front-camera preview.
     /// Pixels are untouched, so stills taken from the same buffers stay unmirrored. Clones
@@ -322,6 +325,12 @@ impl NativeSurface {
         self.push_bytes_oriented(frame, frame_id, Orient::UP)
     }
     pub(crate) fn push_bytes_oriented(&self, frame: ByteFrame, frame_id: u64, orient: Orient) -> Result<(), String> {
+        if let Some(wake) = self.push_bytes_deferred(frame, frame_id, orient)? {
+            wake();
+        }
+        Ok(())
+    }
+    pub(crate) fn push_bytes_deferred(&self, frame: ByteFrame, frame_id: u64, orient: Orient) -> Result<Option<rune_core::Waker>, String> {
         let [w, h] = [frame.width, frame.height];
         if w == 0 || h == 0 || w > 16384 || h > 16384 {
             return Err("video size must be 1..16384".into());
@@ -339,15 +348,14 @@ impl NativeSurface {
         if frame.planes[0].len() != sizes[0] || frame.planes[1].len() != sizes[1] {
             return Err("video plane length does not match dimensions".into());
         }
-        self.replace(Frame {
+        Ok(self.publish(Frame {
             id: frame_id,
             size: [w, h],
             format: frame.format,
             color: frame.color,
             orient,
             source: Source::Bytes(frame),
-        });
-        Ok(())
+        }))
     }
     #[cfg(target_os = "macos")]
     pub fn push(&self, buffer: macos::PixelBuffer, frame_id: u64) -> Result<(), String> {
@@ -419,6 +427,7 @@ impl NativeSurface {
             source: Source::WebVideo(WebVideoFrame(video)),
         }))
     }
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     fn replace(&self, frame: Frame) {
         if let Some(wake) = self.publish(frame) {
             wake();

@@ -153,7 +153,7 @@ mod wasm {
     /// Whether every dictionary checking text now is in; one not asked for yet is fetched, and the
     /// window asking (`wake`) is woken once it arrives.
     pub(in crate) fn prepare(wake: Option<&Arc<rune_core::live::Wake>>) -> bool {
-        let tags = crate::languages();
+        let (_, tags) = crate::registered::partition(&crate::languages());
         let (ready, to_load) = STATE.with_borrow_mut(|s| s.store.prepare(&tags, wake));
         for tag in to_load {
             load(tag);
@@ -194,15 +194,13 @@ mod wasm {
 
     /// Calls `f` with the active loaded dictionaries, if any.
     fn with_ready<R>(f: impl FnOnce(&[&spellbook::Dictionary]) -> R) -> Option<R> {
-        let active = crate::languages();
+        let (registered, active) = crate::registered::partition(&crate::languages());
         STATE.with_borrow(|s| {
-            let ready: Vec<&spellbook::Dictionary> = s
-                .store
-                .active_ready(&active)
-                .into_iter()
-                .map(|d| &**d)
-                .collect();
-            (!ready.is_empty()).then(|| f(&ready))
+            crate::registered::with_refs(&registered, |registered| {
+                let mut ready = registered.to_vec();
+                ready.extend(s.store.active_ready(&active).into_iter().map(|d| &**d));
+                (!ready.is_empty()).then(|| f(&ready))
+            })
         })
     }
 
@@ -215,16 +213,17 @@ mod wasm {
     }
 
     pub(in crate) fn learn(word: &str) {
-        let active = crate::languages();
+        crate::registered::learn(word);
+        let (_, active) = crate::registered::partition(&crate::languages());
         STATE.with_borrow_mut(|s| {
             s.store.for_each_active_ready_mut(&active, |d| {
-                d.add(word).ok();
+                d.add(&crate::hunspell::escape_dic_word(word)).ok();
             });
         });
     }
 
     pub(in crate) fn available() -> Vec<String> {
-        STATE.with_borrow(|s| s.tags.clone())
+        crate::registered::merge(STATE.with_borrow(|s| s.tags.clone()))
     }
 
     /// The browser's preferred languages (`navigator.languages`).
