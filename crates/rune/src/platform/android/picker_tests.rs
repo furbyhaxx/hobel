@@ -10,7 +10,7 @@ use crate::platform::embed_frame::step_and_flush;
 use crate::{Cx, El, Env, Runtime, el};
 
 use super::picker::{
-    PickAction, PickAnswer, PickStep, PickedDocument, create_mime_type, deliver_pick,
+    PickAction, PickAnswer, PickIntent, PickStep, PickedDocument, create_mime_type, deliver_pick,
     fallback_display_name, open_mime_types, take_pick,
 };
 
@@ -306,6 +306,21 @@ fn path_dialogs_and_open_folder_are_refused_with_errors() {
     rt.frame(1.0 / 60.0);
     let err = rt.state.paths.pop().unwrap().unwrap_err();
     assert!(err.contains("folder"), "expected folder error, got: {err}");
+}
+
+#[test]
+fn pick_folder_launches_the_document_tree_and_cancels_with_none() {
+    let mut rt = make_rt();
+    rt.update(|_, tx| {
+        tx.pick_folder(FileDialogOptions::default(), |s: &mut AppState, folder, _| {
+            s.paths.push(Ok(folder.and_then(|f| f.path().map(std::path::Path::to_path_buf))));
+        });
+    });
+    let PickStep::Start(req) = take_pick(rt.core_mut()) else { panic!("folder picker did not start") };
+    assert_eq!(req.intent(26), PickIntent::OpenDocumentTree);
+    deliver_pick(rt.core_mut(), req.id, PickAnswer::Cancelled, |uri| MemoryDoc { store: Arc::default(), uri });
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.paths, [Ok(None)]);
 }
 
 #[test]

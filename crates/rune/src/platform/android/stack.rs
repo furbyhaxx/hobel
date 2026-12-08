@@ -122,6 +122,8 @@ impl PageStack {
             self.add_spec(spec, index == 0);
         }
         self.links.settle_urls();
+        #[cfg(target_os = "android")]
+        crate::share::incoming::INBOX.settle();
     }
 
     fn sync_env(&mut self, update: impl FnOnce(&mut StackEnv)) {

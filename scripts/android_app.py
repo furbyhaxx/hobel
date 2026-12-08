@@ -28,6 +28,7 @@ SDK_INSTALL = 'sdkmanager "platforms;android-35" "build-tools;36.0.0" "ndk;28.2.
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 A = f"{{{ANDROID_NS}}}"
 ACTIVITY = "dev.rune.RuneActivity"
+JOB_SERVICE = "dev.rune.RuneJobService"
 CLIPBOARD = "dev.rune.RuneClipboardProvider"
 CAPTURE_PROVIDER = "dev.rune.RuneCaptureProvider"
 MEDIA_SERVICE = "dev.rune.RuneMediaService"
@@ -583,6 +584,41 @@ def manifest_for(
                 intent, "category", {A + "name": f"android.intent.category.{category}"}
             )
         ET.SubElement(intent, "data", {A + "scheme": args.scheme})
+    if activity is not None:
+        queries = root.find("queries")
+        service_action = "android.support.customtabs.action.CustomTabsService"
+        query = f"intent/action[@{A}name='{service_action}']"
+        if queries is None:
+            queries = ET.Element("queries")
+            root.insert(list(root).index(application), queries)
+        if queries.find(query) is None:
+            ET.SubElement(
+                ET.SubElement(queries, "intent"), "action", {A + "name": service_action}
+            )
+    if args.share_target:
+        if activity is None:
+            raise AndroidError(
+                f"--share-target requires a {ACTIVITY} entry in {supplied}"
+            )
+        activity.set(A + "exported", "true")
+        activity.set(A + "launchMode", "singleTask")
+        types = dict.fromkeys(
+            mime
+            for value in args.share_target
+            for mime in (
+                ("text/plain", "image/*") if value == "text/plain" else (value,)
+            )
+        )
+        for action in ("SEND", "SEND_MULTIPLE"):
+            intent = ET.SubElement(activity, "intent-filter")
+            ET.SubElement(
+                intent, "action", {A + "name": f"android.intent.action.{action}"}
+            )
+            ET.SubElement(
+                intent, "category", {A + "name": "android.intent.category.DEFAULT"}
+            )
+            for mime in types:
+                ET.SubElement(intent, "data", {A + "mimeType": mime})
     if (app.kotlin / "dev/rune/RuneCaptureProvider.kt").is_file() and application.find(
         f"provider[@{A}name='{CAPTURE_PROVIDER}']"
     ) is None:
@@ -603,6 +639,17 @@ def manifest_for(
         permissions.append("ACCESS_NETWORK_STATE")
     if args.biometrics:
         permissions.append("USE_BIOMETRIC")
+    if args.background_jobs:
+        permissions.extend(("RECEIVE_BOOT_COMPLETED", "ACCESS_NETWORK_STATE"))
+        job = application.find(f"service[@{A}name='{JOB_SERVICE}']")
+        if job is None:
+            job = ET.SubElement(application, "service", {A + "name": JOB_SERVICE})
+        job.set(A + "exported", "true")
+        job.set(A + "permission", "android.permission.BIND_JOB_SERVICE")
+        library = job.find(f"meta-data[@{A}name='dev.rune.lib_name']")
+        if library is None:
+            library = ET.SubElement(job, "meta-data", {A + "name": "dev.rune.lib_name"})
+        library.set(A + "value", app.lib)
     for permission in permissions:
         name = permission if "." in permission else f"android.permission.{permission}"
         if root.find(f"uses-permission[@{A}name='{name}']") is None:
@@ -1108,6 +1155,15 @@ def add_serial(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def share_mime(value: str) -> str:
+    token = r"[a-zA-Z0-9!#$%&'+.^_`|~-]+"
+    if not re.fullmatch(rf"(?:{token}/(?:{token}|\*)|\*/\*)", value):
+        raise argparse.ArgumentTypeError(
+            "expected a MIME type such as text/plain or image/*"
+        )
+    return value.lower()
+
+
 def build_parser(prog: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=prog,
@@ -1160,6 +1216,21 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         "--scheme",
         type=scheme_name,
         help="custom deep-link URI scheme for RuneActivity",
+    )
+    parser.add_argument(
+        "--share-target",
+        nargs="?",
+        const="text/plain",
+        type=share_mime,
+        action="append",
+        default=[],
+        metavar="MIME",
+        help="make RuneActivity a share target (repeatable; no value or text/plain enables text/plain and image/*)",
+    )
+    parser.add_argument(
+        "--background-jobs",
+        action="store_true",
+        help="declare the Android job service and its reboot and network permissions",
     )
     parser.add_argument(
         "--permission",

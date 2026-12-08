@@ -570,9 +570,16 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     fn deliver_file_pick(&mut self, id: u64, answer: PickAnswer, bridge: &Arc<Mutex<Option<ViewBridge>>>) {
         if let Some(rt) = &mut self.rt {
             let bridge = Arc::clone(bridge);
-            picker::deliver_pick(rt.core_mut(), id, answer, move |uri| {
-                Document::new(Arc::clone(&bridge), uri)
-            });
+            match answer {
+                PickAnswer::Tree(doc) => {
+                    let rt = rt.core_mut();
+                    if rt.file_dialog_handles() && rt.file_dialog().is_some_and(|(kind, _)| kind == crate::FileDialogKind::Folder) {
+                        let folder = super::document::tree::handle(bridge, doc);
+                        rt.answer_file_dialog(id, Ok(crate::file_dialog::DialogAnswer::Folder(folder)));
+                    }
+                }
+                answer => picker::deliver_pick(rt.core_mut(), id, answer, move |uri| Document::new(Arc::clone(&bridge), uri)),
+            }
         }
     }
 

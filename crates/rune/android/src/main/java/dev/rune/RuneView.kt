@@ -116,6 +116,9 @@ open class RuneView(
      */
     var onDocumentPick: ((requestId: Long, intent: Intent) -> Unit)? = null
 
+    private val authSession = RuneAuthSession(::nativeAuthSessionResult)
+    private var destroyed = false
+
     init {
         System.loadLibrary(libName)
         connectivity.start()
@@ -142,6 +145,8 @@ open class RuneView(
         }
         syncSystemPreferences(initial = true)
         val app = context.applicationContext
+        nativeAttachMediaContext(app)
+        RuneJobService.attach(app)
         nativeInit(
             app.filesDir.absolutePath,
             app.cacheDir.absolutePath,
@@ -816,6 +821,31 @@ open class RuneView(
         }
     }
 
+    fun postShareFiles(id: Long, text: String, title: String?, subject: String?, names: Array<String>, mimes: Array<String>, bytes: Array<ByteArray>): Boolean {
+        val app = context.applicationContext
+        return try {
+            Thread({
+                val prepared = runCatching { RuneShare.prepare(app, text, subject, names, mimes, bytes) }
+                mainHandler.post {
+                    val error = prepared.mapCatching {
+                        if (destroyed) throw IOException("share activity closed")
+                        RuneShare.launch(context, findActivity(context), it, title)
+                    }.exceptionOrNull()
+                    nativeShareResult(id, error?.let { it.message ?: it.javaClass.simpleName })
+                }
+            }, "rune-share-files").start()
+            true
+        } catch (_: RuntimeException) { false }
+    }
+
+    internal fun deliverIncomingShare(text: String?, subject: String?, mime: String?, uris: Array<String>) {
+        nativeReceiveShare(text, subject, mime, uris)
+    }
+
+    fun postAuthSession(id: Long, url: String): Boolean = mainHandler.post {
+        authSession.open(if (isAttachedToWindow) findActivity(context) else null, id, url)
+    }
+
     private fun findActivity(ctx: Context): Activity? {
         var cur: Context? = ctx
         while (cur is ContextWrapper) {
@@ -904,6 +934,7 @@ open class RuneView(
         extraMimeTypes: Array<String>,
     ) {
         val intent = when (action) {
+            PICK_OPEN_TREE -> RuneFolders.intent()
             PICK_CREATE_DOCUMENT -> Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = mimeType.ifEmpty { "application/octet-stream" }
@@ -947,6 +978,22 @@ open class RuneView(
         val pfd = context.applicationContext.contentResolver.openFileDescriptor(uri, mode)
             ?: throw IOException("ContentResolver returned null descriptor for $uriString")
         return pfd.detachFd()
+    }
+
+    fun listDocumentTree(uri: String): Array<String> =
+        RuneFolders.list(context.applicationContext.contentResolver, Uri.parse(uri))
+
+    internal fun onFolderPickActivityResult(requestId: Long, resultCode: Int, data: Intent?) {
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            nativeFilePickCancelled(requestId)
+            return
+        }
+        try {
+            val uri = RuneFolders.picked(context.contentResolver, data)
+            nativeFolderPicked(requestId, uri.toString(), "")
+        } catch (e: Exception) {
+            nativeFilePickError(requestId, e.message ?: e.javaClass.simpleName)
+        }
     }
 
     /** Forwards a raw [Activity.onActivityResult] from a document picker back to Rust. */
@@ -1043,6 +1090,7 @@ open class RuneView(
     }
 
     fun onResume() {
+        authSession.resume()
         syncLongPressTimeout()
         syncSystemPreferences()
         postDisplayRequests()
@@ -1050,6 +1098,7 @@ open class RuneView(
     }
 
     fun onPause() {
+        authSession.pause()
         selectionOverlay.dismissAll()
         cancelFrame()
         nativePause()
@@ -1066,7 +1115,7 @@ open class RuneView(
 
     /** Forwards a deep link from the host activity to the first listening Rune page. */
     fun handleOpenUrl(url: String) {
-        nativeOpenUrl(url)
+        if (nativeOpenUrl(url)) authSession.consumed()
     }
 
     /** Returns true if Rune consumed Back (routed as Escape); false lets the Activity go back. */
@@ -1106,6 +1155,8 @@ open class RuneView(
     }
 
     fun onDestroy() {
+        destroyed = true
+        authSession.destroy()
         mainHandler.removeCallbacks(applyDisplay)
         connectivity.stop()
         val prompt = biometrics
@@ -1120,6 +1171,11 @@ open class RuneView(
     }
 
     private external fun nativeBiometricResult(id: Long, code: Int, message: String?)
+    private external fun nativeAttachMediaContext(context: Context)
+    private external fun nativeAuthSessionResult(id: Long, code: Int, message: String?)
+    private external fun nativeFolderPicked(id: Long, uri: String, name: String)
+    private external fun nativeReceiveShare(text: String?, subject: String?, mime: String?, uris: Array<String>)
+    private external fun nativeShareResult(id: Long, error: String?)
 
     private external fun nativeInit(
         filesDir: String,
@@ -1129,7 +1185,7 @@ open class RuneView(
         languageTags: String,
     )
     private external fun nativeLocalesChanged(languageTags: String)
-    private external fun nativeOpenUrl(url: String)
+    private external fun nativeOpenUrl(url: String): Boolean
     private external fun nativeSurfaceCreated(
         surface: Surface,
         width: Int,
@@ -1253,5 +1309,6 @@ open class RuneView(
         private const val FLAG_HEADING = 1 shl 1
         private const val PICK_CREATE_DOCUMENT = 1
         private const val PICK_IMAGES = 2
+        private const val PICK_OPEN_TREE = 3
     }
 }

@@ -25,9 +25,11 @@ use crate::runtime::Waker;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod filter;
+mod folder;
 mod handle;
 #[cfg(test)]
 mod handle_tests;
+pub use folder::{FolderEntry, FolderHandle};
 pub use handle::{FileHandle, FileHandleProvider};
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn claim_web_picked_file(id: u32) -> bool {
@@ -365,6 +367,8 @@ pub(crate) enum DialogAnswer {
     Single(Option<PathBuf>),
     Many(Option<Vec<PathBuf>>),
     Handles(Option<Vec<FileHandle>>),
+    #[cfg(target_os = "android")]
+    Folder(FolderHandle),
 }
 
 impl DialogAnswer {
@@ -373,6 +377,8 @@ impl DialogAnswer {
             Self::Single(path) => path,
             Self::Many(paths) => paths.and_then(|mut list| if list.is_empty() { None } else { Some(list.remove(0)) }),
             Self::Handles(handles) => handles.and_then(|list| list.into_iter().find_map(|h| h.path().map(std::path::Path::to_path_buf))),
+            #[cfg(target_os = "android")]
+            Self::Folder(_) => None,
         }
     }
 
@@ -381,6 +387,8 @@ impl DialogAnswer {
             Self::Single(path) => path.map(|p| vec![p]),
             Self::Many(paths) => paths,
             Self::Handles(handles) => handles.map(|list| list.into_iter().filter_map(|h| h.path().map(std::path::Path::to_path_buf)).collect()),
+            #[cfg(target_os = "android")]
+            Self::Folder(_) => None,
         }
     }
 
@@ -389,6 +397,8 @@ impl DialogAnswer {
             Self::Single(path) => path.map(FileHandle::from_path),
             Self::Many(paths) => paths.and_then(|mut list| if list.is_empty() { None } else { Some(FileHandle::from_path(list.remove(0))) }),
             Self::Handles(handles) => handles.and_then(|mut list| if list.is_empty() { None } else { Some(list.remove(0)) }),
+            #[cfg(target_os = "android")]
+            Self::Folder(_) => None,
         }
     }
 
@@ -397,6 +407,8 @@ impl DialogAnswer {
             Self::Single(path) => path.map(|p| vec![FileHandle::from_path(p)]),
             Self::Many(paths) => paths.map(|list| list.into_iter().map(FileHandle::from_path).collect()),
             Self::Handles(handles) => handles,
+            #[cfg(target_os = "android")]
+            Self::Folder(_) => None,
         }
     }
 
@@ -405,6 +417,8 @@ impl DialogAnswer {
             Self::Single(path) => path.is_some(),
             Self::Many(paths) => paths.is_some(),
             Self::Handles(handles) => handles.is_some(),
+            #[cfg(target_os = "android")]
+            Self::Folder(_) => true,
         }
     }
 }
@@ -426,6 +440,7 @@ pub(crate) struct Request {
 pub(crate) struct Call(Rc<RefCell<Option<Request>>>);
 
 impl Call {
+    fn new(request: Request) -> Self { Self(Rc::new(RefCell::new(Some(request)))) }
     pub(crate) fn take(&self) -> Option<Request> { self.0.borrow_mut().take() }
 }
 
@@ -562,13 +577,13 @@ impl Tx {
             // None once the playground has dropped the stage that asked.
             if let Some(s) = s.cast::<S>() { on_answer(s, result.map(DialogAnswer::into_many), tx); }
         });
-        self.cold_mut().file_dialogs.push(Call(Rc::new(RefCell::new(Some(Request {
+        self.cold_mut().file_dialogs.push(Call::new(Request {
             kind: FileDialogKind::Open,
             multiple: true,
             handles: false,
             options,
             on_answer,
-        })))));
+        }));
     }
 
     /// [`Tx::open_file`] for a Save dialog: the path to write, which may not exist yet.
@@ -580,13 +595,13 @@ impl Tx {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn save_file_any(&mut self, options: FileDialogOptions, on_answer: impl FnOnce(FileDialogResult, &mut Tx) + 'static) {
         let on_answer: AnswerFn = Box::new(move |_, result, tx| on_answer(result.map(DialogAnswer::into_single), tx));
-        self.cold_mut().file_dialogs.push(Call(Rc::new(RefCell::new(Some(Request {
+        self.cold_mut().file_dialogs.push(Call::new(Request {
             kind: FileDialogKind::Save,
             multiple: false,
             handles: false,
             options,
             on_answer,
-        })))));
+        }));
     }
 
     /// [`Tx::open_file`] for a folder: an Open dialog that picks an existing folder, as an app
@@ -609,13 +624,13 @@ impl Tx {
         let on_answer: AnswerFn = Box::new(move |s, result, tx| {
             if let Some(s) = s.cast::<S>() { on_answer(s, result.map(DialogAnswer::into_handles), tx); }
         });
-        self.cold_mut().file_dialogs.push(Call(Rc::new(RefCell::new(Some(Request {
+        self.cold_mut().file_dialogs.push(Call::new(Request {
             kind: FileDialogKind::Open,
             multiple: true,
             handles: true,
             options,
             on_answer,
-        })))));
+        }));
     }
 
     /// Picks one photo, or several when `multiple` is true. The result uses the same handles,
@@ -640,13 +655,13 @@ impl Tx {
         let on_answer: AnswerFn = Box::new(move |s, result, tx| {
             if let Some(s) = s.cast::<S>() { on_answer(s, result.map(DialogAnswer::into_handle), tx); }
         });
-        self.cold_mut().file_dialogs.push(Call(Rc::new(RefCell::new(Some(Request {
+        self.cold_mut().file_dialogs.push(Call::new(Request {
             kind,
             multiple: false,
             handles: true,
             options,
             on_answer,
-        })))));
+        }));
     }
 
     fn file_dialog<S: 'static>(&mut self, kind: FileDialogKind, options: FileDialogOptions, on_answer: impl FnOnce(&mut S, FileDialogResult, &mut Tx) + 'static) {
@@ -654,13 +669,13 @@ impl Tx {
             // None once the playground has dropped the stage that asked.
             if let Some(s) = s.cast::<S>() { on_answer(s, result.map(DialogAnswer::into_single), tx); }
         });
-        self.cold_mut().file_dialogs.push(Call(Rc::new(RefCell::new(Some(Request {
+        self.cold_mut().file_dialogs.push(Call::new(Request {
             kind,
             multiple: false,
             handles: false,
             options,
             on_answer,
-        })))));
+        }));
     }
 }
 

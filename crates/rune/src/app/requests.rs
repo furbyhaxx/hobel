@@ -389,6 +389,8 @@ pub(crate) struct Shared<S: 'static> {
     pub(crate) core: Arc<SharedCore>,
     pub(crate) menus: crate::native_menu::Hub<S>,
     pub(crate) shortcuts: crate::shortcuts::Hub<S>,
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) on_receive_share: Mutex<Option<crate::share::incoming::OnReceiveShare<S>>>,
     updates: Mutex<Vec<Update<S>>>,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     shared_windows: Mutex<SharedWindowQueue<S>>,
@@ -402,6 +404,8 @@ impl<S: 'static> Default for Shared<S> {
             core: Arc::default(),
             menus: crate::native_menu::Hub::default(),
             shortcuts: crate::shortcuts::Hub::default(),
+            #[cfg(any(target_os = "android", test))]
+            on_receive_share: Mutex::default(),
             updates: Mutex::default(),
             shared_windows: Mutex::default(),
             web_islands: Mutex::default(),

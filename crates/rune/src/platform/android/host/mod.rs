@@ -53,6 +53,21 @@ pub(super) use self::selection::{
 
 static APP_ENTRY: OnceLock<fn()> = OnceLock::new();
 
+pub(super) fn start_for_background() {
+    if !crate::background::has_android_handler()
+        && let Some(entry) = APP_ENTRY.get()
+    {
+        struct ClearSpecs;
+        impl Drop for ClearSpecs {
+            fn drop(&mut self) { PENDING_SPECS.with(|slot| slot.borrow_mut().take()); }
+        }
+        if HOST.with(|slot| slot.borrow().is_none()) {
+            let _clear = ClearSpecs;
+            entry();
+        }
+    }
+}
+
 /// JNI global reference to the live `dev.rune.RuneView` instance and its cached Java callbacks.
 pub(super) struct ViewBridge {
     pub(super) obj: jobject,
@@ -68,6 +83,7 @@ pub(super) struct ViewBridge {
     pub(super) api_level: i32,
     pub(super) start_document_pick: jmethodID,
     pub(super) open_document_fd: jmethodID,
+    pub(super) list_document_tree: jmethodID,
     pub(super) update_selection_ui: jmethodID,
     pub(super) set_surface_translucent: jmethodID,
     post_message_dialog: jmethodID,
@@ -104,6 +120,7 @@ impl Host {
         let waker: Waker = Arc::new(move || post_wake_from_any_thread(&wake_bridge));
         let links = crate::open_url::incoming::android_inbox();
         links.begin_android_launch();
+        crate::share::incoming::INBOX.begin_launch();
         let mut stack = PageStack::new(waker.clone(), links);
         let (dark, preferences) = super::preferences::current();
         let mut state = State::default();
@@ -207,6 +224,10 @@ impl Drop for Host {
 thread_local! {
     static HOST: RefCell<Option<Host>> = const { RefCell::new(None) };
     static PENDING_SPECS: RefCell<Option<Vec<AnyWindowSpec>>> = const { RefCell::new(None) };
+}
+
+pub(super) fn view_bridge() -> Option<Arc<Mutex<Option<ViewBridge>>>> {
+    HOST.with(|slot| slot.try_borrow().ok()?.as_ref().map(|host| Arc::clone(&host.bridge)))
 }
 
 #[cfg(feature = "accessibility")]

@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use super::{share_text, ShareRequest, ShareResult};
+use super::{share_text, ShareFile, ShareRequest, ShareResult};
 
 #[test]
 fn share_request_builders_trim_empty_optional_fields() {
@@ -63,4 +63,28 @@ fn tx_share_methods_delegate_cleanly() {
     let slot = Rc::clone(&got);
     tx.share_then(ShareRequest::text("hello"), move |res| slot.set(Some(res)));
     assert_eq!(got.take(), Some(ShareResult::Unsupported));
+}
+
+#[test]
+fn attachments_enable_file_only_shares_and_preserve_order() {
+    let file = ShareFile::from_bytes("photo.png", "IMAGE/PNG", vec![0, 1]);
+    let empty = ShareFile::from_bytes("empty.txt", "text/plain", Vec::new());
+    let request = ShareRequest::text("").file(file).files([empty]);
+    assert_eq!(request.validate(), Ok(()));
+    assert_eq!(request.attachments()[0].name(), "photo.png");
+    assert_eq!(request.attachments()[0].mime(), "image/png");
+    assert_eq!(request.attachments()[0].bytes(), &[0, 1]);
+    assert_eq!(request.attachments()[1].name(), "empty.txt");
+    request.share_then(|answer| assert_eq!(answer, ShareResult::Unsupported));
+    for (name, mime) in [
+        ("../file", "text/plain"),
+        ("file", "image/*"),
+        ("file", "text/plain;x=y"),
+        ("x\\y", "text/plain"),
+    ] {
+        assert!(ShareRequest::text("")
+            .file(ShareFile::from_bytes(name, mime, Vec::new()))
+            .validate()
+            .is_err());
+    }
 }

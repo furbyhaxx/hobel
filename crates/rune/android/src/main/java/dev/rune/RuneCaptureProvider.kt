@@ -11,21 +11,24 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
 
-/** Grants the system camera temporary access to just the JPEG it was asked to write. */
+/** Grants access to individual camera captures or read-only share attachments. */
 class RuneCaptureProvider : ContentProvider() {
     override fun onCreate() = true
 
-    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
-        ParcelFileDescriptor.open(photo(uri), ParcelFileDescriptor.parseMode(mode) and ParcelFileDescriptor.MODE_CREATE.inv())
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        val item = item(uri)
+        if (item.shared && mode != "r") throw FileNotFoundException()
+        return ParcelFileDescriptor.open(item.file, ParcelFileDescriptor.parseMode(mode) and ParcelFileDescriptor.MODE_CREATE.inv())
+    }
 
-    override fun getType(uri: Uri): String = "image/jpeg"
+    override fun getType(uri: Uri): String = item(uri).mime
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, order: String?): Cursor {
-        val file = photo(uri)
+        val item = item(uri)
         val columns = (projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE))
             .filter { it == OpenableColumns.DISPLAY_NAME || it == OpenableColumns.SIZE }
         return MatrixCursor(columns.toTypedArray(), 1).apply {
-            addRow(columns.map { if (it == OpenableColumns.DISPLAY_NAME) file.name else file.length() })
+            addRow(columns.map { if (it == OpenableColumns.DISPLAY_NAME) item.name else item.file.length() })
         }
     }
 
@@ -33,18 +36,28 @@ class RuneCaptureProvider : ContentProvider() {
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
 
-    private fun photo(uri: Uri): File {
+    private data class Item(val file: File, val name: String, val mime: String, val shared: Boolean)
+
+    private fun item(uri: Uri): Item {
         val host = context ?: throw FileNotFoundException()
-        val name = uri.pathSegments.singleOrNull()
-        if (uri.authority != authority(host) || name == null || !NAME.matches(name)) throw FileNotFoundException()
-        return File(directory(host), name)
+        if (uri.authority != authority(host)) throw FileNotFoundException()
+        val parts = uri.pathSegments
+        if (parts.size == 4 && parts[0] == "share" && ID.matches(parts[1])) {
+            return Item(File(RuneShare.directory(host), parts[1]), parts[3], parts[2], true)
+        }
+        val name = parts.singleOrNull()?.takeIf(NAME::matches) ?: throw FileNotFoundException()
+        return Item(File(directory(host), name), name, "image/jpeg", false)
     }
 
     companion object {
-        private val NAME = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg")
+        private const val UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+        private val ID = Regex(UUID)
+        private val NAME = Regex("$UUID\\.jpg")
         private fun authority(host: Context) = "${host.packageName}.rune.capture"
         internal fun directory(host: Context): File = File(host.cacheDir, "rune-capture")
         internal fun uri(host: Context, name: String): Uri =
             Uri.Builder().scheme("content").authority(authority(host)).appendPath(name).build()
+        internal fun shareUri(host: Context, id: String, name: String, mime: String): Uri =
+            uri(host, "share").buildUpon().appendPath(id).appendPath(mime).appendPath(name).build()
     }
 }

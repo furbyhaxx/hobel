@@ -31,6 +31,8 @@ pub(in crate::platform::android) struct Methods {
     keep_awake: jmethodID,
     orientation: jmethodID,
     bars: jmethodID,
+    pub(super) auth: jmethodID,
+    pub(super) share_files: jmethodID,
 }
 
 impl Methods {
@@ -42,6 +44,8 @@ impl Methods {
             keep_awake: get(c"applyKeepAwake", c"(Z)V"),
             orientation: get(c"postScreenOrientation", c"(I)V"),
             bars: get(c"postSystemBars", c"(I)V"),
+            auth: get(c"postAuthSession", c"(JLjava/lang/String;)Z"),
+            share_files: get(c"postShareFiles", c"(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;[[B)Z"),
         }
     }
 }
@@ -78,7 +82,7 @@ fn finish(id: jlong, answer: BiometricResult) {
     }
 }
 
-fn with_view<R>(select: impl FnOnce(&Methods) -> jmethodID, f: impl FnOnce(*mut JNIEnv, jobject, jmethodID) -> Option<R>) -> Option<R> {
+pub(super) fn with_view<R>(select: impl FnOnce(&Methods) -> jmethodID, f: impl FnOnce(*mut JNIEnv, jobject, jmethodID) -> Option<R>) -> Option<R> {
     let view = VIEW.with(|slot| slot.borrow().upgrade())?;
     bridge::with_jni_env(|env| {
         let (obj, method) = {

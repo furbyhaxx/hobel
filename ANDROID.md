@@ -418,5 +418,49 @@ Authentication uses the system prompt on Android 9 and later. Android 10 and lat
 
 - **Credentials (`rune::credentials::Credentials::system()`):** Backed by `dev.rune.RuneCredentials` using Android Keystore (`AES/GCM/NoPadding`, 256-bit key alias `dev.rune.credentials.v1`) and app-private `SharedPreferences` (`dev.rune.credentials`), with no AndroidX dependency. Call off the UI thread as on desktop.
 - **Runtime permissions (`rune::android::permissions`):** `query(permission)` inspects the current `PermissionStatus` without prompting; `request(permission, reply)` queues a runtime prompt on `RunePermissions`'s FIFO queue shared with `Recorder` and `rune-notify`. Declare every requested permission in `AndroidManifest.xml` (for example with `--permission`).
-- **System share sheet (`rune::share` / `Tx::share_text`, `Tx::share_then`):** Launches `Intent.ACTION_SEND` (`text/plain`) wrapped in `Intent.createChooser` via `RuneView.shareText`. Platforms without a share sheet return `ShareResult::Unsupported`.
 - **App-local Kotlin helpers (`android/src`, `--kotlin-src`):** Place `.kt` files under `<crate>/android/src/` (or pass `--kotlin-src <dir>` to `rune android build` / `scripts/android-app`) to compile custom Android services or Activity helpers alongside `dev.rune.*` in the same Gradle-free `kotlinc` + `d8` build.
+
+### Send or receive a share
+
+```rust
+# fn share(tx: &mut rune::Tx, png: Vec<u8>) {
+use rune::{ShareFile, ShareRequest};
+tx.share(ShareRequest::text("Sketch").file(ShareFile::from_bytes("sketch.png", "image/png", png)));
+# }
+```
+
+Use `Tx::share_then` if you need the result. Android opens its chooser with read-only attachment URIs, backed by up to 512 cached files and 128 MiB. A later share clears files more than a day old. The web uses the browser's file-share support when available. Desktop and headless runs return `ShareResult::Unsupported`.
+
+Run `scripts/android-app my-app --share-target` to appear in the Android chooser for `text/plain` and `image/*`. Repeat `--share-target application/pdf` to add another type. Handle the launch share and later shares with `App::on_receive_share(|state, content, tx| ...)`. Read `content.files()` on a worker or with `FileHandle::read`; copy the contents if you need to keep them after the URI grant expires.
+
+In a custom activity, forward send intents to the default `RuneActivity` or use its share intent filters with the default host. AAR builds already declare `RuneCaptureProvider`, which also serves outgoing attachments.
+
+### Open a sign-in browser
+
+Build with `--scheme com.example.notes`, then open the provider's authorization URL from a press handler:
+
+```rust
+# fn sign_in(tx: &mut rune::Tx, authorization_url: String) {
+use rune::{AuthSessionRequest, AuthSessionResult};
+tx.open_auth_session(AuthSessionRequest::new(authorization_url, "com.example.notes"), |result| {
+    if let AuthSessionResult::CallbackUrl(url) = result {
+        // Verify the expected redirect and OAuth state before using the code.
+        let _ = url;
+    }
+});
+# }
+```
+
+Android opens a Custom Tab where available, or the default browser. A matching redirect goes to the session instead of `on_open_url`; returning without a redirect cancels. An app manages its own OAuth state, PKCE, and code exchange. Desktop (including macOS) and headless hosts return `Unsupported`.
+
+On web, use `https` as the callback scheme for an HTTPS app. Your same-origin redirect page can call `window.opener.postMessage({ type: "rune-auth", url: location.href }, location.origin)`. It can instead write the callback URL to `localStorage` at `rune-auth:<state>`, with the same OAuth `state` in both URLs. Keep the popup open until the reply is sent; Rune closes it on success. A blocked popup returns `Unsupported`. Avoid a `Cross-Origin-Opener-Policy` that separates the opener and popup: the browser can report the separated popup as closed.
+
+### Pick a folder
+
+Call `tx.pick_folder(options, |state, folder, tx| ...)`. `None` means it was cancelled or could not show. Call `FolderHandle::list_entries()` on a worker, then `FolderEntry::open_read()` for a file or `list_entries()` again on a child folder. Android retains the read grant where the provider allows it. Desktop uses a local folder; web has no folder picker.
+
+### Run periodic background work
+
+Build with `--background-jobs` and register `rune::background::on_run(handle_job)` in the function passed to `rune::android_main!`, before starting the UI. The system can start that entry function without a window to install the callback; do not rely on an activity there. A later activity startup invokes the entry again. The callback receives the job ID on a worker thread; do the work before returning.
+
+Use `background::schedule(BackgroundTask { ... })` to add or replace a job. Set `interval_mins` to at least 15; Android can defer runs. Use `background::cancel(id)` to stop future runs. For a custom Gradle manifest, declare `dev.rune.RuneJobService` with `android:exported="true"` and `android:permission="android.permission.BIND_JOB_SERVICE"`, set its `dev.rune.lib_name` metadata to your shared library name, and declare `ACCESS_NETWORK_STATE` for network constraints or `RECEIVE_BOOT_COMPLETED` for persisted jobs.

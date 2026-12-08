@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use crate::app::{AppHandle, Shared};
 use crate::open_url::incoming::{Inbox, Listening, OnOpenUrl};
+#[cfg(target_os = "android")]
+use crate::share::incoming as share;
 
 use super::TypedPage;
 
@@ -18,11 +20,18 @@ pub(super) enum Turn {
 pub(super) struct PageLinks<S> {
     hook: Option<OnOpenUrl<S>>,
     listener: Option<Listening>,
+    #[cfg(target_os = "android")]
+    share_listener: Option<share::Listening>,
 }
 
 impl<S: 'static> PageLinks<S> {
     pub(super) fn new(hook: Option<OnOpenUrl<S>>) -> Self {
-        Self { hook, listener: None }
+        Self {
+            hook,
+            listener: None,
+            #[cfg(target_os = "android")]
+            share_listener: None,
+        }
     }
 
     pub(super) fn listen(&mut self, inbox: &'static Inbox, shared: &Arc<Shared<S>>) {
@@ -31,12 +40,21 @@ impl<S: 'static> PageLinks<S> {
         {
             self.listener = inbox.listen_page(hook, AppHandle { shared: Arc::clone(shared) });
         }
+        #[cfg(target_os = "android")]
+        if self.share_listener.is_none() {
+            let hook = *crate::sync::lock_unpoisoned(&shared.on_receive_share);
+            if let Some(hook) = hook {
+                self.share_listener = Some(share::INBOX.listen(hook, AppHandle { shared: Arc::clone(shared) }));
+            }
+        }
     }
 }
 
 impl<S: 'static> TypedPage<S> {
     pub(super) fn notify_released(&mut self) {
         self.links.listener = None;
+        #[cfg(target_os = "android")]
+        { self.links.share_listener = None; }
         if self.announced {
             self.announced = false;
             if let Some(on_released) = self.on_window_released.as_mut() {

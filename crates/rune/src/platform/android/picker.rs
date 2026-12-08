@@ -17,6 +17,8 @@ pub(crate) enum PickAction {
     Open { multiple: bool },
     /// `Intent.ACTION_CREATE_DOCUMENT` with an optional suggested file name (`Intent.EXTRA_TITLE`).
     Create { file_name: String },
+    /// `Intent.ACTION_OPEN_DOCUMENT_TREE`.
+    Tree,
 }
 
 /// Intent codes sent to `RuneView.startDocumentPick`.
@@ -26,6 +28,7 @@ pub(crate) enum PickIntent {
     OpenDocument = 0,
     CreateDocument = 1,
     PickImages = 2,
+    OpenDocumentTree = 3,
 }
 
 /// A handle-based file dialog converted into parameters for `dev.rune.RuneView.startDocumentPick`.
@@ -43,6 +46,7 @@ impl PickRequest {
     pub(crate) fn intent(&self, api_level: i32) -> PickIntent {
         match self.action {
             PickAction::Create { .. } => PickIntent::CreateDocument,
+            PickAction::Tree => PickIntent::OpenDocumentTree,
             PickAction::Open { .. } if api_level >= 33 && self.mime_type.starts_with("image/") => {
                 PickIntent::PickImages
             }
@@ -76,24 +80,26 @@ pub(crate) struct PickedDocument {
 pub(crate) enum PickAnswer {
     /// User chose one or more documents (or created one to save).
     Picked(Vec<PickedDocument>),
+    #[cfg(target_os = "android")]
+    Tree(PickedDocument),
     /// User cancelled the picker.
     Cancelled,
     /// The picker could not be launched or failed.
     Error(String),
 }
 
-const ERR_FOLDER_UNSUPPORTED: &str = "folder dialogs are not supported on Android";
+const ERR_FOLDER_UNSUPPORTED: &str = "path-based folder dialogs are not supported on Android; use pick_folder";
 const ERR_PATH_UNSUPPORTED: &str =
     "path-based file dialogs are not supported on Android; use pick_file, pick_files, or pick_save_file";
 
-/// Claims the next pending file dialog from `rt`, refusing path-based and folder dialogs and
-/// translating handle-based open/save dialogs into a [`PickRequest`].
+/// Claims the next pending file dialog from `rt`, refusing path-based dialogs and translating
+/// handle-based dialogs into a [`PickRequest`].
 pub(crate) fn take_pick(rt: &mut RuntimeCore) -> PickStep {
     let Some((kind, _)) = rt.file_dialog() else {
         return PickStep::None;
     };
     let handles = rt.file_dialog_handles();
-    if kind == FileDialogKind::Folder {
+    if kind == FileDialogKind::Folder && !handles {
         if let Some((id, ..)) = rt.take_file_dialog() {
             rt.answer_file_dialog(id, Err(FileDialogError(ERR_FOLDER_UNSUPPORTED.into())));
             return PickStep::Refused;
@@ -122,6 +128,8 @@ pub(crate) fn deliver_pick<P: FileHandleProvider + 'static>(
     make_provider: impl Fn(String) -> P,
 ) {
     let outcome = match answer {
+        #[cfg(target_os = "android")]
+        PickAnswer::Tree(_) => Err(FileDialogError("expected a document rather than a document tree".into())),
         PickAnswer::Cancelled => Ok(DialogAnswer::Handles(None)),
         PickAnswer::Error(msg) => Err(FileDialogError(msg)),
         PickAnswer::Picked(docs) if docs.is_empty() => Ok(DialogAnswer::Handles(None)),
@@ -160,7 +168,10 @@ pub(crate) fn build_request(
                 extra_mime_types: Vec::new(),
             }
         }
-        FileDialogKind::Open | FileDialogKind::Folder => {
+        FileDialogKind::Folder => PickRequest {
+            id, action: PickAction::Tree, mime_type: String::new(), extra_mime_types: Vec::new(),
+        },
+        FileDialogKind::Open => {
             let (mime_type, extra_mime_types) = open_mime_types(&options.filters);
             PickRequest {
                 id,

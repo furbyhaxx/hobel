@@ -5,6 +5,10 @@ pub(super) fn is_supported() -> bool {
 }
 
 pub(super) fn share(request: ShareRequest, reply: impl FnOnce(ShareResult) + 'static) {
+    if !request.attachments().is_empty() {
+        crate::platform::android::bridge::sharing::share_files(request, reply);
+        return;
+    }
     let result = match crate::platform::android::bridge::share_text(
         request.text_content(),
         request.title_text(),

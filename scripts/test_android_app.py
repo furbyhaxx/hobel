@@ -111,6 +111,87 @@ class CapabilityManifestTests(unittest.TestCase):
         self.assertEqual(svc.get(a + "exported"), "false")
         self.assertEqual(svc.get(a + "foregroundServiceType"), "mediaPlayback")
 
+    def test_share_target_filters_cover_both_actions_and_keep_deep_links_separate(
+        self,
+    ) -> None:
+        template = (
+            Path(__file__).with_name("android-manifest.xml").read_text(encoding="utf-8")
+        )
+        parser = android_app.build_parser("android-app")
+        a = android_app.A
+        for options in (["--share-target"], ["--share-target", "text/plain"]):
+            with self.subTest(options=options), tempfile.TemporaryDirectory() as tmp:
+                args = parser.parse_args(
+                    [
+                        "--scheme",
+                        "example",
+                        "--share-target",
+                        "application/pdf",
+                        *options,
+                    ]
+                )
+                root, _, _ = android_app.manifest_for(
+                    self.make_app(Path(tmp)), args, template
+                )
+                activity = root.find(
+                    f"application/activity[@{a}name='{android_app.ACTIVITY}']"
+                )
+                assert activity is not None
+                self.assertEqual(activity.get(a + "launchMode"), "singleTask")
+                self.assertEqual(activity.get(a + "exported"), "true")
+                filters = {
+                    f.find("action").get(a + "name"): f
+                    for f in activity.findall("intent-filter")
+                }
+                for action in ("SEND", "SEND_MULTIPLE"):
+                    filter_ = filters[f"android.intent.action.{action}"]
+                    self.assertCountEqual(
+                        [el.get(a + "mimeType") for el in filter_.findall("data")],
+                        ["text/plain", "image/*", "application/pdf"],
+                    )
+                    self.assertEqual(
+                        filter_.find("category").get(a + "name"),
+                        "android.intent.category.DEFAULT",
+                    )
+                self.assertEqual(
+                    filters["android.intent.action.VIEW"]
+                    .find("data")
+                    .get(a + "scheme"),
+                    "example",
+                )
+        with self.assertRaises(argparse.ArgumentTypeError):
+            android_app.share_mime("image/*/png")
+
+    def test_job_manifest_is_opt_in_and_binds_only_with_the_system_permission(
+        self,
+    ) -> None:
+        template = (
+            Path(__file__).with_name("android-manifest.xml").read_text(encoding="utf-8")
+        )
+        parser = android_app.build_parser("android-app")
+        a = android_app.A
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self.make_app(Path(tmp))
+            empty, _, _ = android_app.manifest_for(app, parser.parse_args([]), template)
+            root, _, _ = android_app.manifest_for(
+                app, parser.parse_args(["--background-jobs"]), template
+            )
+        path = f"application/service[@{a}name='{android_app.JOB_SERVICE}']"
+        self.assertIsNone(empty.find(path))
+        service = root.find(path)
+        assert service is not None
+        self.assertEqual(
+            service.get(a + "permission"), "android.permission.BIND_JOB_SERVICE"
+        )
+        self.assertEqual(service.find("meta-data").get(a + "value"), "demo")
+        self.assertCountEqual(
+            [el.get(a + "name") for el in root.findall("uses-permission")],
+            [
+                "android.permission.RECEIVE_BOOT_COMPLETED",
+                "android.permission.ACCESS_NETWORK_STATE",
+            ],
+        )
+
     def test_without_media_playback_flag_omits_service(self) -> None:
         template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
             encoding="utf-8"

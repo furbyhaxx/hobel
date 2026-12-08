@@ -36,6 +36,7 @@ open class RuneActivity : Activity() {
 
     private var clearBackCallback: (() -> Unit)? = null
     private var pendingPickRequestId: Long? = null
+    private var pendingPickTree = false
 
     /** Override to supply the Rust cdylib name without manifest meta-data. */
     protected open fun nativeLibraryName(): String {
@@ -88,6 +89,7 @@ open class RuneActivity : Activity() {
             launchDocumentPicker(requestId, intent)
         }
         forwardOpenUrl(intent)
+        if (savedInstanceState == null) RuneShare.receive(runeView, intent)
         setContentView(runeView)
         applyBarAppearance(resources.configuration)
         actionBar?.hide()
@@ -158,6 +160,7 @@ open class RuneActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         forwardOpenUrl(intent)
+        RuneShare.receive(runeView, intent)
         RuneNotify.deliver(intent)
     }
 
@@ -209,6 +212,7 @@ open class RuneActivity : Activity() {
     /** Starts a document or photo picker on behalf of [runeView]. */
     protected open fun launchDocumentPicker(requestId: Long, intent: Intent) {
         pendingPickRequestId = requestId
+        pendingPickTree = intent.action == Intent.ACTION_OPEN_DOCUMENT_TREE
         try {
             startPickerWithFallback(intent)
         } catch (e: ActivityNotFoundException) {
@@ -249,7 +253,8 @@ open class RuneActivity : Activity() {
             val requestId = pendingPickRequestId
             pendingPickRequestId = null
             if (requestId != null) {
-                runeView.onDocumentPickActivityResult(requestId, resultCode, data)
+                if (pendingPickTree) runeView.onFolderPickActivityResult(requestId, resultCode, data)
+                else runeView.onDocumentPickActivityResult(requestId, resultCode, data)
                 return
             }
         }

@@ -327,6 +327,20 @@ impl<S: 'static> App<S> {
         self
     }
 
+    /// Receives text and files sent to this app through Android's share sheet. Build with
+    /// `android-app --share-target` or add the share intent filters to your manifest.
+    /// The first listening page handles each share in a UI-thread transaction, including the
+    /// share that launched the app. This hook is not called on other platforms.
+    pub fn on_receive_share(self, f: fn(&mut S, crate::share::SharedContent, &mut Tx)) -> Self {
+        #[cfg(any(target_os = "android", test))]
+        {
+            *crate::sync::lock_unpoisoned(&self.shared.on_receive_share) = Some(f);
+        }
+        #[cfg(not(any(target_os = "android", test)))]
+        let _ = f;
+        self
+    }
+
     /// macOS: runs on the main thread with each batch of files the system opens with this app
     /// (Finder double-click or "Open With", files dropped on the Dock icon, or `open -a MyApp
     /// file.ext`), including the `kAEOpenDocuments` (`'odoc'`) Apple Event that launched it,

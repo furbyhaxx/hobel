@@ -20,6 +20,8 @@ use super::host::{self, ViewBridge};
 use super::jni_strings::to_jstring_array;
 use super::picker::{PickAction, PickAnswer, PickRequest, PickedDocument};
 
+pub(super) mod tree;
+
 /// [`FileHandleProvider`] backed by an Android `content://` document URI.
 pub(super) struct Document {
     bridge: Arc<Mutex<Option<ViewBridge>>>,
@@ -126,6 +128,7 @@ pub(super) fn start_pick(
     let (multiple, file_name) = match &req.action {
         PickAction::Open { multiple } => (*multiple, ""),
         PickAction::Create { file_name } => (false, file_name.as_str()),
+        PickAction::Tree => (false, ""),
     };
     let intent = req.intent(api_level);
 
@@ -316,7 +319,7 @@ unsafe fn jstring_to_string(env: *mut JNIEnv, s: jstring) -> String {
     }
 }
 
-unsafe fn read_jstring_array(env: *mut JNIEnv, arr: jobjectArray) -> Vec<String> {
+pub(super) unsafe fn read_jstring_array(env: *mut JNIEnv, arr: jobjectArray) -> Vec<String> {
     if arr.is_null() {
         return Vec::new();
     }
@@ -347,7 +350,7 @@ unsafe fn read_jstring_array(env: *mut JNIEnv, arr: jobjectArray) -> Vec<String>
     }
 }
 
-unsafe fn take_jni_exception(env: *mut JNIEnv) -> Option<(io::ErrorKind, String)> {
+pub(super) unsafe fn take_jni_exception(env: *mut JNIEnv) -> Option<(io::ErrorKind, String)> {
     // SAFETY: `env` is a valid JNIEnv*.
     unsafe {
         let exc = ((**env).ExceptionOccurred?)(env);

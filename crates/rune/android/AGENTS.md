@@ -9,6 +9,10 @@ Kotlin host (`dev.rune.*`) driving `rune::embed::LayerHost` over `ANativeWindow`
 - `src/main/java/dev/rune/RuneSelectionOverlay.kt`: native selection handles, magnifier, floating `ActionMode` toolbar.
 - `src/main/java/dev/rune/RuneClipboard.kt`, `RuneClipboardProvider.kt`: clipboard text/HTML/sensitive/image copy & paste.
 - `src/main/java/dev/rune/RuneCapture.kt`, `RuneCaptureProvider.kt`: delegated system camera and temporary, write-granted JPEG URI. Keep the provider authority in the AAR manifest and `scripts/android_app.py` aligned.
+- `src/main/java/dev/rune/RuneShare.kt` stages read-only share attachments in the cache and parses send intents. `RuneCaptureProvider` serves attachments under its separate `share` path; never allow writes there.
+- `src/main/java/dev/rune/RuneAuthSession.kt` launches a Custom Tab or browser and watches activity pause/resume. Keep the Custom Tabs package-visibility query in the AAR manifest and `scripts/android_app.py` aligned.
+- `src/main/java/dev/rune/RuneFolders.kt` queries Android document trees. Keep provider I/O off the UI thread except taking the picker grant.
+- `src/main/java/dev/rune/RuneJobService.kt` runs periodic jobs without a window. `--background-jobs` declares the service and sets the Rust library metadata for cold starts.
 - `src/main/java/dev/rune/RuneLocation.kt`: foreground location fixes via `LocationManager`. Request precise and approximate permissions together on Android 12+ through `RunePermissions`.
 - `src/main/java/dev/rune/RuneConnectivity.kt`, `RuneBiometrics.kt`, `RuneSystemUi.kt`: default-network monitoring, framework authentication, and activity settings/display controls. JNI signatures live in `crates/rune/src/platform/android/system_api.rs`; result mappings live in the `connectivity` and `biometrics` Rust modules.
 - `build.gradle.kts`, `settings.gradle.kts`, `src/main/AndroidManifest.xml`: optional AAR build of the same Kotlin sources; see `ANDROID.md` for consumption. Keep native callbacks and their classes in `consumer-rules.pro` so JNI survives shrinking.

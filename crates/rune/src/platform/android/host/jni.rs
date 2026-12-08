@@ -75,7 +75,8 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
             jni_method(c"nativeFilePickCancelled", c"(J)V", document::native_file_pick_cancelled as *const () as *mut c_void),
             jni_method(c"nativeFilePickError", c"(JLjava/lang/String;)V", document::native_file_pick_error as *const () as *mut c_void),
             jni_method(c"nativeLocalesChanged", c"(Ljava/lang/String;)V", app_context::native_locales_changed as *const () as *mut c_void),
-            jni_method(c"nativeOpenUrl", c"(Ljava/lang/String;)V", super::super::links::native_open_url as *const () as *mut c_void),
+            jni_method(c"nativeOpenUrl", c"(Ljava/lang/String;)Z", super::super::links::native_open_url as *const () as *mut c_void),
+            jni_method(c"nativeAttachMediaContext", c"(Landroid/content/Context;)V", native_attach_media_context as *const () as *mut c_void),
         ];
         methods.extend(input::jni::native_methods());
         methods.extend(a11y::native_methods());
@@ -83,6 +84,9 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         methods.extend(super::preferences_jni::native_methods());
         methods.push(super::message_dialog::native_method());
         methods.push(system_api::native_method());
+        methods.push(bridge::auth::native_method());
+        methods.extend(bridge::sharing::native_methods());
+        methods.push(document::tree::native_method());
 
         // SAFETY: `env` is a valid JNIEnv for the thread running `JNI_OnLoad`.
         if !unsafe { bridge::register_natives(env, c"dev/rune/RuneView", &methods) } {
@@ -96,10 +100,18 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         unsafe { rune_media::session::android::register_jni(env.cast()) };
         crate::platform::android::permissions::register(env);
         bridge::device_requests::register(env);
+        bridge::jobs::register(env);
         system_api::register_connectivity(env);
         crate::credentials::android::register(env);
         JNI_VERSION_1_6
     })
+}
+
+unsafe extern "system" fn native_attach_media_context(env: *mut JNIEnv, _: jobject, context: jobject) {
+    jni_guard((), || {
+        // SAFETY: ART supplies this thread's environment and a live Android application Context.
+        unsafe { rune_media::audio::route::android::register_jni(env.cast(), context.cast()) };
+    });
 }
 
 unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridge> {
@@ -129,6 +141,7 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
         );
         let open_document_fd =
             get_method(c"openDocumentFd", c"(Ljava/lang/String;Ljava/lang/String;)I");
+        let list_document_tree = get_method(c"listDocumentTree", c"(Ljava/lang/String;)[Ljava/lang/String;");
         if schedule_frame.is_null()
             || cancel_frame.is_null()
             || schedule_wake_after.is_null()
@@ -179,6 +192,7 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
             api_level,
             start_document_pick,
             open_document_fd,
+            list_document_tree,
             update_selection_ui,
             set_surface_translucent,
             post_message_dialog,

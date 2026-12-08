@@ -23,7 +23,16 @@ pub(super) fn share(request: ShareRequest, reply: impl FnOnce(ShareResult) + 'st
         return;
     };
     let data = js_sys::Object::new();
-    let _ = js_sys::Reflect::set(&data, &JsValue::from_str("text"), &JsValue::from_str(request.text_content()));
+    if !request.attachments().is_empty() {
+        match shareable_files(&nav, &request) {
+            Ok(Some(files)) => { let _ = js_sys::Reflect::set(&data, &"files".into(), &files); }
+            Ok(None) => { reply(ShareResult::Unsupported); return; }
+            Err(err) => { reply(classify_js_error(err)); return; }
+        }
+    }
+    if !request.text_content().is_empty() {
+        let _ = js_sys::Reflect::set(&data, &"text".into(), &request.text_content().into());
+    }
     if let Some(title) = request.title_text().or_else(|| request.subject_text()) {
         let _ = js_sys::Reflect::set(&data, &JsValue::from_str("title"), &JsValue::from_str(title));
     }
@@ -47,6 +56,22 @@ pub(super) fn share(request: ShareRequest, reply: impl FnOnce(ShareResult) + 'st
         };
         reply(outcome);
     });
+}
+
+fn shareable_files(nav: &JsValue, request: &ShareRequest) -> Result<Option<js_sys::Array>, JsValue> {
+    let Ok(can_share) = js_sys::Reflect::get(nav, &"canShare".into())?.dyn_into::<js_sys::Function>() else { return Ok(None) };
+    let Ok(file_constructor) = js_sys::Reflect::get(&js_sys::global(), &"File".into())?.dyn_into::<js_sys::Function>() else { return Ok(None) };
+    let files = js_sys::Array::new();
+    for file in request.attachments() {
+        let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(file.bytes()));
+        let options = js_sys::Object::new();
+        js_sys::Reflect::set(&options, &"type".into(), &file.mime().into())?;
+        let args = js_sys::Array::of3(&parts, &file.name().into(), &options);
+        files.push(&js_sys::Reflect::construct(&file_constructor, &args)?);
+    }
+    let data = js_sys::Object::new();
+    js_sys::Reflect::set(&data, &"files".into(), &files)?;
+    Ok((can_share.call1(nav, &data).ok().and_then(|v| v.as_bool()) == Some(true)).then_some(files))
 }
 
 fn classify_js_error(err: JsValue) -> ShareResult {

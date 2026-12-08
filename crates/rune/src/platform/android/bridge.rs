@@ -7,8 +7,13 @@
 
 #![allow(unsafe_code)]
 
+pub(crate) mod auth;
 #[path = "bridge/device_requests.rs"]
 pub(super) mod device_requests;
+pub(crate) mod jobs;
+mod local_frame;
+pub(crate) mod sharing;
+use local_frame::LocalFrame;
 pub(crate) use device_requests::{capture_photo, request_location};
 
 use std::ffi::c_void;
