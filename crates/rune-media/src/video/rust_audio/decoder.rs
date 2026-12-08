@@ -8,7 +8,8 @@ use std::io::ErrorKind;
 use std::path::Path;
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{
-    Decoder as SymphoniaDecoder, DecoderOptions, CODEC_TYPE_NULL, CODEC_TYPE_OPUS,
+    CodecParameters, Decoder as SymphoniaDecoder, DecoderOptions, CODEC_TYPE_AAC, CODEC_TYPE_NULL,
+    CODEC_TYPE_OPUS,
 };
 use symphonia::core::errors::Error;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo};
@@ -156,7 +157,8 @@ impl AudioDecoder {
             .ok_or_else(|| "no playable audio track".to_owned())?;
 
         let track_id = track.id;
-        let params = track.codec_params.clone();
+        let mut params = track.codec_params.clone();
+        sanitize_aac_extra_data(&mut params);
 
         let (decoder, sample_rate, channels) = if params.codec == CODEC_TYPE_OPUS {
             let opus = OpusDecoder::new(params.extra_data.as_deref().unwrap_or_default())?;
@@ -365,6 +367,43 @@ impl AudioDecoder {
                 samples: &self.pcm,
             }));
         }
+    }
+}
+
+/// Works around Symphonia 0.5's `M4AInfo::read` failing with `unexpected end of bitstream` on
+/// valid 2-byte AAC-LC `AudioSpecificConfig`s (for example `0x12 0x12`, common in Audible/FFmpeg
+/// `.m4b` audiobooks) whose 16th bit is `dependsOnCoreCoder = 0` and `extensionFlag = 1` or
+/// `0x12 0x10` + trailing flag where Symphonia tries to read `extensionFlag3` past the 16-bit
+/// buffer. When the 2-byte ASC is standard AAC-LC (`otype == 2`, `frameLengthFlag == 0`,
+/// `dependsOnCoreCoder == 0`, `extensionFlag == 1`), clearing that trailing bit or padding a
+/// zero byte (`extensionFlag3 = 0`) lets Symphonia parse the exact same AAC-LC stream cleanly.
+pub(crate) fn sanitize_aac_extra_data(params: &mut CodecParameters) {
+    if params.codec != CODEC_TYPE_AAC {
+        return;
+    }
+    let Some(extra) = params.extra_data.as_mut() else {
+        return;
+    };
+    if extra.len() != 2 {
+        return;
+    }
+    // 2-byte AudioSpecificConfig bit layout (MSB-first):
+    //   bits 0..5:   audioObjectType (2 = AAC-LC)
+    //   bits 5..9:   samplingFrequencyIndex (0..14)
+    //   bits 9..13:  channelConfiguration (1..7)
+    //   bit  13:     frameLengthFlag (0 = 1024)
+    //   bit  14:     dependsOnCoreCoder (0)
+    //   bit  15:     extensionFlag (1 -> Symphonia tries to read bit 16 and hits EOF!)
+    let otype = extra[0] >> 3;
+    let freq_idx = ((extra[0] & 0x07) << 1) | (extra[1] >> 7);
+    let ch_cfg = (extra[1] >> 3) & 0x0f;
+    let ga_bits = extra[1] & 0x07;
+    // Also handle `0x12 0x12` where `ga_bits == 0b010` (`dependsOnCoreCoder = 1`) or `0b001`
+    // (`extensionFlag = 1`): some Audible/FFmpeg M4B encoders write a non-zero low nibble in
+    // 2-byte AAC-LC extradata without appending extra config bytes, causing Symphonia 0.5's
+    // `M4AInfo::read` to run past bit 16 and return `unexpected end of bitstream`.
+    if otype == 2 && freq_idx < 15 && ch_cfg > 0 && ga_bits != 0 {
+        extra[1] &= !0x07;
     }
 }
 

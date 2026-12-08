@@ -400,6 +400,7 @@ fn run_worker(weak: &Weak<Shared>, changes: &Receiver<()>, open_output: OutputFa
 }
 
 fn fail(weak: &Weak<Shared>, error: String) {
+    eprintln!("rune-media: audio playback failed: {error}");
     if let Some(shared) = weak.upgrade() {
         lock(&shared.ctl).fail(error);
         shared.settle(true);

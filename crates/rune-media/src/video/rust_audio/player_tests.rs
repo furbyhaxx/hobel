@@ -226,3 +226,21 @@ fn headless_player_audio_opens_local_and_authenticated_http_sources() {
         "unexpected error: {err}"
     );
 }
+
+#[test]
+fn sanitize_aac_extra_data_fixes_two_byte_m4b_asc_trailing_flags() {
+    use symphonia::core::codecs::{CodecParameters, DecoderOptions, CODEC_TYPE_AAC};
+    let mut params = CodecParameters::new();
+    params
+        .for_codec(CODEC_TYPE_AAC)
+        .with_extra_data(Box::new([0x12, 0x12]));
+    // Raw 0x12 0x12 fails in Symphonia 0.5 (`dependsOnCoreCoder=1` with no delay bits).
+    assert!(symphonia::default::get_codecs()
+        .make(&params, &DecoderOptions::default())
+        .is_err());
+    super::decoder::sanitize_aac_extra_data(&mut params);
+    assert_eq!(params.extra_data.as_deref(), Some(&[0x12, 0x10][..]));
+    assert!(symphonia::default::get_codecs()
+        .make(&params, &DecoderOptions::default())
+        .is_ok());
+}
