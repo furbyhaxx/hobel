@@ -103,8 +103,12 @@ object RuneLocation {
             return
         }
         val providers = buildList {
-            if (Build.VERSION.SDK_INT >= 31) add(LocationManager.FUSED_PROVIDER)
-            if (precise) add(LocationManager.GPS_PROVIDER)
+            if (precise) {
+                add(LocationManager.GPS_PROVIDER)
+                if (Build.VERSION.SDK_INT >= 31) add(LocationManager.FUSED_PROVIDER)
+            } else {
+                if (Build.VERSION.SDK_INT >= 31) add(LocationManager.FUSED_PROVIDER)
+            }
             add(LocationManager.NETWORK_PROVIDER)
         }
         val available = manager.allProviders

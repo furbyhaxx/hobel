@@ -261,6 +261,7 @@ class CapabilityManifestTests(unittest.TestCase):
         self.assertCountEqual(
             [el.get(android_app.A + "name") for el in root.findall("uses-permission")],
             [
+                "android.permission.INTERNET",
                 "android.permission.ACCESS_NETWORK_STATE",
                 "android.permission.USE_BIOMETRIC",
             ],

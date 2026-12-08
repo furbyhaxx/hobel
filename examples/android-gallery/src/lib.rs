@@ -15,10 +15,12 @@ mod media;
 mod mobile_shell;
 #[cfg(target_os = "android")]
 mod notify_scene;
+mod platform_apis;
 
 pub fn start() {
     #[cfg(target_os = "android")]
     {
+        let _ = rune::background::on_run(platform_apis::on_background_job);
         let dirs = rune::dirs::AppDirs::new("dev.rune.gallery");
         let languages = rune_i18n::system_languages();
         eprintln!("Android gallery startup: dirs={dirs:?}, languages={languages:?}");
@@ -48,7 +50,13 @@ mod tests {
         // Touch drag across the gallery index scrolls smoothly without panicking.
         rt.touch(1, TouchPhase::Started, 195.0, 500.0, 0.0);
         for i in 1..=5 {
-            rt.touch(1, TouchPhase::Moved, 195.0, 500.0 - 30.0 * i as f32, i as f64 * 0.01);
+            rt.touch(
+                1,
+                TouchPhase::Moved,
+                195.0,
+                500.0 - 30.0 * i as f32,
+                i as f64 * 0.01,
+            );
         }
         rt.touch(1, TouchPhase::Ended, 195.0, 350.0, 0.055);
         for _ in 0..4 {
@@ -68,11 +76,21 @@ mod tests {
         rt.set_safe_area([48.0, 0.0, 34.0, 0.0]);
         rt.frame(0.0);
         let elements = rt.elements();
-        let scroll = elements.iter().find(|e| e.key.as_deref() == Some("hub-scroll")).expect("hub-scroll present").rect;
+        let scroll = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some("hub-scroll"))
+            .expect("hub-scroll present")
+            .rect;
         assert_eq!(scroll, [0.0, 48.0, 390.0, 844.0 - 48.0 - 34.0]);
-        for demo in ["Component gallery", "Keyboard dialog", "Native message dialog"] {
+        for demo in [
+            "Component gallery",
+            "Keyboard dialog",
+            "Native message dialog",
+        ] {
             assert!(
-                elements.iter().any(|e| e.role == "button" && e.label.as_deref() == Some(demo)),
+                elements
+                    .iter()
+                    .any(|e| e.role == "button" && e.label.as_deref() == Some(demo)),
                 "the first page offers the {demo} page",
             );
         }

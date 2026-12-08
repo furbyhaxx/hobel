@@ -1,8 +1,8 @@
 //! The gallery's first page: what the platform reports (app directories, languages, text and
 //! motion settings, insets, links, lifecycle) and a button for every demo page.
 
-use rune::{App, AppSpec, Cx, El, LiveRegion, ScrollSpec, Tx, WindowSpec, col, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, root};
+use rune::{col, row, text, App, AppSpec, Cx, El, LiveRegion, ScrollSpec, Tx, WindowSpec};
+use rune_kit::{root, Button, ButtonVariant, Kit};
 
 /// Lifecycle events kept on screen, newest first.
 const EVENTS: usize = 6;
@@ -28,8 +28,18 @@ pub(crate) fn app() -> App<Hub> {
             s.last_url = Some(url.to_owned());
             s.log("link");
         })
+        .on_receive_share(|s, content, _| {
+            crate::platform_apis::on_receive_share(&content);
+            s.log("share");
+        })
         .on_visibility(|s, visible, _| s.log(if visible { "visible" } else { "hidden" }))
-        .on_focus(|s, focused, _| s.log(if focused { "focus gained" } else { "focus lost" }))
+        .on_focus(|s, focused, _| {
+            s.log(if focused {
+                "focus gained"
+            } else {
+                "focus lost"
+            })
+        })
         .on_rest(|_, _| {
             eprintln!("Android gallery rested");
             false
@@ -41,11 +51,16 @@ pub(crate) fn app() -> App<Hub> {
 }
 
 fn init() -> Hub {
-    let data_dir = rune::dirs::AppDirs::new("dev.rune.gallery").map(|d| d.data().display().to_string());
-    Hub { data_dir, ..Hub::default() }
+    let data_dir =
+        rune::dirs::AppDirs::new("dev.rune.gallery").map(|d| d.data().display().to_string());
+    Hub {
+        data_dir,
+        ..Hub::default()
+    }
 }
 
 const DEMOS: &[(&str, fn())] = &[
+    ("Platform APIs", crate::platform_apis::open),
     ("Component gallery", open_components),
     ("Mobile shell", crate::mobile_shell::open),
     ("Keyboard dialog", crate::keyboard_dialog::open),
@@ -60,39 +75,108 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
     let k = Kit::neutral(cx.system_dark());
     let [top, right, bottom, left] = cx.safe_area();
     let fact = |name: &'static str, value: String| {
-        row().w_full().gap(12.0)
+        row()
+            .w_full()
+            .gap(12.0)
             .child(text(name).font(k.ty.ui).color(k.c.text_muted).w(120.0))
-            .child(text(value).font(k.ty.ui).color(k.c.text_base).wrap().grow(1.0).min_w(0.0))
+            .child(
+                text(value)
+                    .font(k.ty.ui)
+                    .color(k.c.text_base)
+                    .wrap()
+                    .grow(1.0)
+                    .min_w(0.0),
+            )
     };
     let or_none = |v: String| if v.is_empty() { "none".to_owned() } else { v };
-    let facts = col().key("facts").w_full().gap(8.0).padding(16.0).radius(12.0).fill(k.c.layer_01)
-        .child(fact("Data dir", s.data_dir.clone().unwrap_or_else(|| "unavailable".into())))
+    let facts = col()
+        .key("facts")
+        .w_full()
+        .gap(8.0)
+        .padding(16.0)
+        .radius(12.0)
+        .fill(k.c.layer_01)
+        .child(fact(
+            "Data dir",
+            s.data_dir.clone().unwrap_or_else(|| "unavailable".into()),
+        ))
         .child(fact("Languages", or_none(cx.system_languages().join(", "))))
         .child(fact("Text scale", format!("{:.2}", cx.system_text_scale())))
         .child(fact("Reduced motion", yes_no(cx.system_reduced_motion())))
-        .child(fact("More contrast", yes_no(cx.system_increased_contrast())))
+        .child(fact(
+            "More contrast",
+            yes_no(cx.system_increased_contrast()),
+        ))
         .child(fact("Accent", format!("{:?}", cx.accent())))
-        .child(fact("Safe area", format!("{top:.0} {right:.0} {bottom:.0} {left:.0}")))
+        .child(fact(
+            "Safe area",
+            format!("{top:.0} {right:.0} {bottom:.0} {left:.0}"),
+        ))
         .child(fact("Keyboard", format!("{:.0}", cx.keyboard_inset())))
-        .child(fact("Last link", s.last_url.clone().unwrap_or_else(|| "none".into())))
+        .child(fact(
+            "Last link",
+            s.last_url.clone().unwrap_or_else(|| "none".into()),
+        ))
         .child(fact("Events", or_none(s.events.join(", "))));
     let announce = |label: &'static str, message: &'static str, how: LiveRegion| {
-        Button::new(label).variant(ButtonVariant::Outline)
-            .on_press_tx(move |_: &mut Hub, tx: &mut Tx| tx.announce(message, how)).build(&k).grow(1.0)
+        Button::new(label)
+            .variant(ButtonVariant::Outline)
+            .on_press_tx(move |_: &mut Hub, tx: &mut Tx| tx.announce(message, how))
+            .build(&k)
+            .grow(1.0)
     };
-    let body = col().w_full().gap(12.0).padding(16.0)
-        .child(text("Rune on Android").font(k.ty.body_medium).color(k.c.text_base))
+    let body = col()
+        .w_full()
+        .gap(12.0)
+        .padding(16.0)
+        .child(
+            text("Rune on Android")
+                .font(k.ty.body_medium)
+                .color(k.c.text_base),
+        )
         .child(facts)
         .children(DEMOS.iter().map(|&(label, open)| {
-            Button::new(label).on_press(move |_: &mut Hub| open()).build(&k).w_full()
+            Button::new(label)
+                .on_press(move |_: &mut Hub| open())
+                .build(&k)
+                .w_full()
         }))
-        .child(row().w_full().gap(8.0)
-            .child(announce("Announce politely", "Rune saved your changes", LiveRegion::Polite))
-            .child(announce("Announce now", "Rune connection lost", LiveRegion::Assertive)));
+        .child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .child(announce(
+                    "Announce politely",
+                    "Rune saved your changes",
+                    LiveRegion::Polite,
+                ))
+                .child(announce(
+                    "Announce now",
+                    "Rune connection lost",
+                    LiveRegion::Assertive,
+                )),
+        );
     root(
-        col().key("hub").w_full().h_full().fill(k.c.page).pt(top).pr(right).pb(bottom).pl(left)
-            .child(col().key("hub-scroll").w_full().grow(1.0).min_h(0.0)
-                .scroll(ScrollSpec { stick_bottom: false }).child(body)),
+        col()
+            .key("hub")
+            .w_full()
+            .h_full()
+            .fill(k.c.page)
+            .pt(top)
+            .pr(right)
+            .pb(bottom)
+            .pl(left)
+            .child(
+                col()
+                    .key("hub-scroll")
+                    .w_full()
+                    .grow(1.0)
+                    .min_h(0.0)
+                    .scroll(ScrollSpec {
+                        stick_bottom: false,
+                    })
+                    .child(body),
+            ),
         Vec::new(),
     )
 }

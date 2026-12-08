@@ -636,7 +636,7 @@ def manifest_for(
     if args.location:
         permissions.extend(("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"))
     if args.connectivity:
-        permissions.append("ACCESS_NETWORK_STATE")
+        permissions.extend(("INTERNET", "ACCESS_NETWORK_STATE"))
     if args.biometrics:
         permissions.append("USE_BIOMETRIC")
     if args.background_jobs:
