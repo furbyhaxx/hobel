@@ -205,15 +205,7 @@ impl TopAppBar {
         match style {
             TopAppBarStyle::Overlay => bar,
             TopAppBarStyle::Large => bar.fill(k.c.bg_base),
-            TopAppBarStyle::Standard => {
-                let mut bar = bar
-                    .fill(super::scale_alpha(k.c.bg_base, if reduced_transparency { 1.0 } else { 0.88 }))
-                    .border_sides([0.0, 0.0, 0.5, 0.0], k.c.border_muted);
-                if !reduced_transparency {
-                    bar = bar.backdrop_blur(16.0);
-                }
-                bar
-            }
+            TopAppBarStyle::Standard => bar.fill(k.c.bg_base).border_sides([0.0, 0.0, 0.5, 0.0], k.c.border_muted),
         }
     }
 }
@@ -436,22 +428,14 @@ impl<S: 'static> NavigationBar<S> {
                 bar.child(tabs)
             }
         } else {
-            let fill_alpha = if reduced_transparency {
-                1.0
-            } else if k.dark {
-                0.86
-            } else {
-                0.90
-            };
-            let mut bar = bar
+            // Docked bottom bars sit below the body rather than floating over scrolling content,
+            // so keep them opaque and avoid a per-frame full-width backdrop blur pass on mobile GPUs.
+            let bar = bar
                 .key("navigation-bar")
                 .w_full()
-                .fill(super::scale_alpha(k.c.layer_01, fill_alpha))
+                .fill(k.c.layer_01)
                 .border_sides([0.5, 0.0, 0.0, 0.0], k.c.border_muted)
                 .transition(Transition::none());
-            if !reduced_transparency {
-                bar = bar.backdrop_blur(20.0);
-            }
             if width.is_some_and(|w| w < compact_min) {
                 bar.child(col().w_full().scroll_x().child(tabs))
             } else {

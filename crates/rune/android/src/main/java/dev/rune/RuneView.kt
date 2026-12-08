@@ -691,6 +691,15 @@ open class RuneView(
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val maxRate = display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f
+            if (maxRate > 60f) {
+                holder.surface.setFrameRate(
+                    maxRate,
+                    Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                )
+            }
+        }
         val frame = holder.surfaceFrame
         val w = if (frame.width() > 0) frame.width() else width
         val h = if (frame.height() > 0) frame.height() else height
