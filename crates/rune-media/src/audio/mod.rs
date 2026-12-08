@@ -28,7 +28,7 @@ pub use route::AudioRouteKind;
 pub use route::current_audio_route;
 pub use route::list_audio_output_devices;
 pub use route::select_audio_route;
-mod silent;
+pub(crate) mod silent;
 #[cfg(not(any(target_os = "android", target_os = "linux")))]
 mod unsupported;
 mod worker;

@@ -24,6 +24,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 
 /**
  * AndroidX-free background media session, audio-focus manager, and `Notification.MediaStyle`
@@ -37,6 +38,7 @@ class RuneMediaService : Service() {
     private var mediaSession: MediaSession? = null
     private var noisyReceiverRegistered = false
     private var inForeground = false
+    private var wakeLock: PowerManager.WakeLock? = null
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -81,6 +83,7 @@ class RuneMediaService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        releaseWakeLock()
         unregisterNoisyReceiver()
         abandonFocusInternal()
         mediaSession?.let {
@@ -135,11 +138,13 @@ class RuneMediaService : Service() {
 
         when (snapStatus) {
             STATUS_PLAYING -> {
+                acquireWakeLock()
                 registerNoisyReceiver()
                 val notification = buildNotification(session, snapMeta, true)
                 startForegroundCompat(notification)
             }
             STATUS_PAUSED -> {
+                releaseWakeLock()
                 unregisterNoisyReceiver()
                 val notification = buildNotification(session, snapMeta, false)
                 if (inForeground) {
@@ -150,6 +155,7 @@ class RuneMediaService : Service() {
                 manager?.notify(NOTIFICATION_ID, notification)
             }
             else -> {
+                releaseWakeLock()
                 unregisterNoisyReceiver()
                 if (inForeground) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -275,6 +281,31 @@ class RuneMediaService : Service() {
         channel.setShowBadge(false)
         channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         manager.createNotificationChannel(channel)
+    }
+
+    private fun acquireWakeLock() {
+        try {
+            val lock = wakeLock ?: getSystemService(PowerManager::class.java)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:media_playback")
+                ?.apply { setReferenceCounted(false) }
+                ?.also { wakeLock = it }
+            if (lock != null && !lock.isHeld) {
+                // Bounded timeout (6 hours) as safety net; renewed on every playback update.
+                lock.acquire(6L * 60L * 60L * 1000L)
+            }
+        } catch (_: SecurityException) {
+            // App manifest opted out of WAKE_LOCK.
+        } catch (_: RuntimeException) {
+            // Ignore wake lock failures on restricted hosts.
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        } catch (_: RuntimeException) {
+            // Already released.
+        }
     }
 
     private fun registerNoisyReceiver() {

@@ -15,6 +15,14 @@ pub(in crate::platform::android) fn handle(bridge: Arc<Mutex<Option<ViewBridge>>
     FolderHandle::from_provider(name, uri.clone(), move || list(&bridge, &uri))
 }
 
+pub(crate) fn reopen(uri: String) -> Option<FolderHandle> {
+    if !uri.starts_with("content://") {
+        return None;
+    }
+    let bridge = host::view_bridge_global()?;
+    Some(handle(bridge, PickedDocument { uri, name: String::new() }))
+}
+
 fn list(view: &Arc<Mutex<Option<ViewBridge>>>, uri: &str) -> io::Result<Vec<FolderEntry>> {
     let raw = bridge::with_jni_env(|env| {
         let (object, method) = {

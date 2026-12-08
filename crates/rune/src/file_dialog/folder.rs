@@ -33,6 +33,26 @@ impl FolderHandle {
         }
     }
 
+    /// Reopens a persisted Android Storage Access Framework document tree URI (`content://…`)
+    /// previously returned by [`FolderHandle::uri`].
+    ///
+    /// Returns `None` on non-Android platforms, for non-`content://` URIs, or when no Android host
+    /// is attached yet. Listing entries through the returned handle still requires that the app
+    /// holds a valid persistable URI permission for the tree (which `Tx::pick_folder` takes
+    /// automatically when granted by the picker).
+    pub fn from_uri(uri: impl Into<String>) -> Option<Self> {
+        let uri = uri.into();
+        #[cfg(target_os = "android")]
+        {
+            crate::platform::android::document::tree::reopen(uri)
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            let _ = uri;
+            None
+        }
+    }
+
     #[cfg(target_os = "android")]
     pub(crate) fn from_provider(
         name: String,

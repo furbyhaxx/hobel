@@ -23,9 +23,11 @@ use std::time::Duration;
 /// Polling cadence while playing audio so buffer refills stay well ahead of underruns.
 const AUDIO_TICK: Duration = Duration::from_millis(8);
 /// Target lead buffered in `AudioOutput` (ring + device latency).
-const TARGET_AHEAD: Duration = Duration::from_millis(120);
+/// Must exceed Bluetooth A2DP pipeline latency (~150-300 ms) plus the AAudio FIFO (~200 ms),
+/// otherwise `ahead >= TARGET_AHEAD` stalls pushing and lets the device FIFO starve on A2DP.
+const TARGET_AHEAD: Duration = Duration::from_millis(600);
 /// Ring-buffer duration opened on `AudioOutput`.
-const OUTPUT_BUFFER: Duration = Duration::from_millis(300);
+const OUTPUT_BUFFER: Duration = Duration::from_millis(1_000);
 
 /// Factory for opening an [`AudioOutput`] (real OS sink in production, `open_silent` in tests).
 pub(crate) type OutputFactory = fn(AudioOutputSpec) -> Result<AudioOutput, String>;
@@ -187,9 +189,12 @@ impl AudioEngine {
                 };
                 let pos = output.position();
                 let sr = f64::from(output.sample_rate().max(1));
-                let ahead =
-                    pos.latency() + Duration::from_secs_f64(pos.queued_frames() as f64 / sr);
-                if ahead >= TARGET_AHEAD {
+                // Pace strictly by frames still queued in our ring buffer, NOT `pos.latency() +
+                // queued`. High-latency sinks (Bluetooth A2DP reports 150-350 ms of hardware
+                // latency) would otherwise satisfy `ahead >= TARGET_AHEAD` while the app ring is
+                // completely empty, starving the device FIFO whenever A2DP drains a burst.
+                let queued = Duration::from_secs_f64(pos.queued_frames() as f64 / sr);
+                if queued >= TARGET_AHEAD {
                     break;
                 }
                 let ch = usize::from(output.channels()).max(1);

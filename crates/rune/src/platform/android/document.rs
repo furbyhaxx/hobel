@@ -20,7 +20,7 @@ use super::host::{self, ViewBridge};
 use super::jni_strings::to_jstring_array;
 use super::picker::{PickAction, PickAnswer, PickRequest, PickedDocument};
 
-pub(super) mod tree;
+pub(crate) mod tree;
 
 /// [`FileHandleProvider`] backed by an Android `content://` document URI.
 pub(super) struct Document {

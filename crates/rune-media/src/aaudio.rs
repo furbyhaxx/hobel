@@ -4,11 +4,48 @@
 
 use crate::SampleFormat;
 use ndk_sys::*;
-use std::ffi::CStr;
+use std::ffi::{CStr, c_void};
 use std::fmt;
 use std::ptr::{self, NonNull};
+use std::sync::OnceLock;
 
-const IO_TIMEOUT_NS: i64 = 20_000_000;
+const IO_TIMEOUT_NS: i64 = 100_000_000;
+
+type SetBuilderI32Fn = unsafe extern "C" fn(*mut AAudioStreamBuilder, i32);
+
+struct Api28BuilderFns {
+    set_usage: Option<SetBuilderI32Fn>,
+    set_content_type: Option<SetBuilderI32Fn>,
+}
+
+fn api28_builder_fns() -> &'static Api28BuilderFns {
+    static FNS: OnceLock<Api28BuilderFns> = OnceLock::new();
+    FNS.get_or_init(|| {
+        // SAFETY: `libaaudio.so` is already linked into the process; loading symbols by exact
+        // NDK API 28+ C signature returns null on API 26–27 devices without failing dlopen.
+        unsafe {
+            let handle = libc::dlopen(c"libaaudio.so".as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
+            if handle.is_null() {
+                return Api28BuilderFns {
+                    set_usage: None,
+                    set_content_type: None,
+                };
+            }
+            let load = |sym: &CStr| -> Option<SetBuilderI32Fn> {
+                let ptr: *mut c_void = libc::dlsym(handle, sym.as_ptr());
+                if ptr.is_null() {
+                    None
+                } else {
+                    Some(std::mem::transmute::<*mut c_void, SetBuilderI32Fn>(ptr))
+                }
+            };
+            Api28BuilderFns {
+                set_usage: load(c"AAudioStreamBuilder_setUsage"),
+                set_content_type: load(c"AAudioStreamBuilder_setContentType"),
+            }
+        }
+    })
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Error(i32);
@@ -93,6 +130,26 @@ impl Stream {
             if let Some(id) = device {
                 AAudioStreamBuilder_setDeviceId(builder, id);
             }
+            if direction == AAUDIO_DIRECTION_OUTPUT {
+                // Media playback on Android (especially Bluetooth A2DP) must use the shared
+                // media path with `USAGE_MEDIA` and a generous buffer capacity rather than an
+                // unspecified/low-latency stream, so A2DP bursty drains never underrun.
+                AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED as i32);
+                AAudioStreamBuilder_setPerformanceMode(
+                    builder,
+                    AAUDIO_PERFORMANCE_MODE_NONE as i32,
+                );
+                let api28 = api28_builder_fns();
+                if let Some(set_usage) = api28.set_usage {
+                    set_usage(builder, AAUDIO_USAGE_MEDIA as i32);
+                }
+                if let Some(set_content_type) = api28.set_content_type {
+                    set_content_type(builder, AAUDIO_CONTENT_TYPE_SPEECH as i32);
+                }
+                let target_capacity =
+                    ((u64::from(config.rate) * 320) / 1000).clamp(4_096, 131_072) as i32;
+                AAudioStreamBuilder_setBufferCapacityInFrames(builder, target_capacity);
+            }
             // Blocking reads/writes use the shared mixer, not the low-latency callback path.
             let result = AAudioStreamBuilder_openStream(builder, &mut raw);
             AAudioStreamBuilder_delete(builder);
@@ -115,6 +172,20 @@ impl Stream {
             }
             if device.is_some_and(|id| id != AAudioStream_getDeviceId(raw)) {
                 return Err(Error(AAUDIO_ERROR_UNAVAILABLE));
+            }
+            if direction == AAUDIO_DIRECTION_OUTPUT {
+                // Raise the active AAudio FIFO size from the default (~2 bursts, too small for
+                // Bluetooth A2DP jitter) to ~200 ms (or the stream's full capacity, whichever is
+                // smaller). AAudio clamps the request to `[framesPerBurst, bufferCapacity]`.
+                let capacity = AAudioStream_getBufferCapacityInFrames(raw);
+                let burst = AAudioStream_getFramesPerBurst(raw).max(1);
+                if capacity > burst {
+                    let target = ((u64::from(config.rate) * 200) / 1000)
+                        .clamp(burst as u64 * 4, capacity as u64)
+                        as i32;
+                    let aligned = ((target + burst - 1) / burst) * burst;
+                    let _ = AAudioStream_setBufferSizeInFrames(raw, aligned.min(capacity));
+                }
             }
         }
         Ok(stream)

@@ -1,7 +1,9 @@
 package dev.rune
 
+import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import java.lang.ref.WeakReference
@@ -53,6 +55,15 @@ object RunePermissions {
 
     @Suppress("DEPRECATION")
     private fun status(host: Activity, permission: String): Int {
+        if (permission == Manifest.permission.POST_NOTIFICATIONS && Build.VERSION.SDK_INT < 33) {
+            return GRANTED
+        }
+        if (permission == Manifest.permission.READ_MEDIA_AUDIO && Build.VERSION.SDK_INT < 33) {
+            return RESTRICTED
+        }
+        if (permission == Manifest.permission.READ_EXTERNAL_STORAGE && Build.VERSION.SDK_INT >= 33) {
+            return RESTRICTED
+        }
         if (host.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return GRANTED
         val manager = host.packageManager
         if (!declares(host, permission) || manager.isPermissionRevokedByPolicy(permission, host.packageName)) return RESTRICTED

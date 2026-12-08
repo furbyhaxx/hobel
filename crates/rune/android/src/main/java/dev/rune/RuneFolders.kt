@@ -9,19 +9,23 @@ import java.io.IOException
 
 internal object RuneFolders {
     fun intent() = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        Intent.FLAG_GRANT_READ_URI_PERMISSION
+            or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
     )
 
     fun picked(resolver: ContentResolver, data: Intent): Uri {
         val uri = data.data?.takeIf { it.scheme == "content" && DocumentsContract.isTreeUri(it) }
             ?: throw IOException("Android returned no document tree")
-        if (data.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0 &&
-            data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0) {
-            try {
-                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: SecurityException) {
-                // The temporary grant still works for this activity.
-            }
+        // Always attempt to persist read permission: some OEM document pickers (e.g. ColorOS)
+        // omit FLAG_GRANT_PERSISTABLE_URI_PERMISSION from the result Intent flags even when
+        // the returned tree URI supports a persistable grant.
+        try {
+            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: SecurityException) {
+            // The temporary grant still works for this activity.
+        } catch (_: RuntimeException) {
+            // Ignore non-persistable providers.
         }
         return uri
     }

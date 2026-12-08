@@ -52,6 +52,8 @@ pub(super) use self::selection::{
 };
 
 static APP_ENTRY: OnceLock<fn()> = OnceLock::new();
+static CURRENT_BRIDGE: Mutex<std::sync::Weak<Mutex<Option<ViewBridge>>>> =
+    Mutex::new(std::sync::Weak::new());
 
 pub(super) fn start_for_background() {
     if !crate::background::has_android_handler()
@@ -114,6 +116,7 @@ pub(super) struct Host {
 impl Host {
     fn new(bridge: ViewBridge) -> Self {
         let bridge = Arc::new(Mutex::new(Some(bridge)));
+        *CURRENT_BRIDGE.lock().unwrap_or_else(|e| e.into_inner()) = Arc::downgrade(&bridge);
         message_dialog::register_view(Arc::downgrade(&bridge));
         system_api::register_view(Arc::downgrade(&bridge));
         let wake_bridge = Arc::clone(&bridge);
@@ -228,6 +231,14 @@ thread_local! {
 
 pub(super) fn view_bridge() -> Option<Arc<Mutex<Option<ViewBridge>>>> {
     HOST.with(|slot| slot.try_borrow().ok()?.as_ref().map(|host| Arc::clone(&host.bridge)))
+}
+
+/// Returns the active Android view bridge from any thread (UI thread or background worker).
+pub(super) fn view_bridge_global() -> Option<Arc<Mutex<Option<ViewBridge>>>> {
+    CURRENT_BRIDGE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .upgrade()
 }
 
 #[cfg(feature = "accessibility")]

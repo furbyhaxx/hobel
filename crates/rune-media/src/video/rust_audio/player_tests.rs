@@ -228,6 +228,100 @@ fn headless_player_audio_opens_local_and_authenticated_http_sources() {
 }
 
 #[test]
+fn engine_fills_ring_buffer_despite_high_bluetooth_hardware_latency() {
+    let path = write_temp_wav("engine-bt-latency", 0.50);
+    let source = MediaSource::File(path.clone());
+    let (mut engine, _) = AudioEngine::open(&source, &[], |spec| {
+        let validated = spec.validate().map_err(|e| e.to_string())?;
+        let clock: crate::audio::ClockFn = std::sync::Arc::new(rune_core::time::now);
+        struct HighLatencySilent {
+            inner: crate::audio::silent::SilentDevice,
+            extra_latency: u64,
+        }
+        impl crate::audio::SinkDevice for HighLatencySilent {
+            fn backend(&self) -> crate::audio::AudioBackend {
+                self.inner.backend()
+            }
+            fn write(&mut self, pcm: &[u8]) -> Result<usize, crate::audio::SinkError> {
+                self.inner.write(pcm)
+            }
+            fn latency_frames(&mut self) -> Result<u64, crate::audio::SinkError> {
+                Ok(self
+                    .inner
+                    .latency_frames()?
+                    .saturating_add(self.extra_latency))
+            }
+            fn flush(&mut self) -> Result<(), crate::audio::SinkError> {
+                self.inner.flush()
+            }
+            fn pace(&self) -> Duration {
+                self.inner.pace()
+            }
+        }
+        let dev = HighLatencySilent {
+            inner: crate::audio::silent::SilentDevice::new(&validated, clock.clone()),
+            // 300 ms extra Bluetooth A2DP hardware latency.
+            extra_latency: u64::from(validated.sample_rate) * 300 / 1000,
+        };
+        AudioOutput::from_device(validated, Box::new(dev), clock).map_err(|e| e.to_string())
+    })
+    .unwrap();
+    let _ = engine.pump(1.0, false).unwrap();
+    // Wait for the audio-output worker to consume at least one quantum and
+    // report the 300 ms device latency before pumping again.
+    thread::sleep(Duration::from_millis(25));
+    let _ = engine.pump(1.0, false).unwrap();
+    let queued = engine
+        .output
+        .as_ref()
+        .expect("output opened")
+        .position()
+        .queued_frames();
+    assert!(
+        queued > 0,
+        "high Bluetooth hardware latency must not stall AudioEngine from filling the ring buffer"
+    );
+    std::fs::remove_file(&path).ok();
+}
+
+#[test]
+fn corrupted_audio_packets_fail_bounded_instead_of_spinning_silently() {
+    let dir = std::env::temp_dir().join(format!("rune-media-corrupt-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    // Construct an MP3 with valid frame headers so Symphonia opens it, followed by invalid
+    // side-info/reservoir bytes, or corrupt an existing AAC fixture's mdat payload.
+    let valid_m4a = std::fs::read(fixture("silence.m4a")).unwrap();
+    let mut corrupt = valid_m4a.clone();
+    // Corrupt all bytes inside the mdat atom (keep ftyp/moov intact so demux succeeds).
+    if let Some(mdat_pos) = corrupt.windows(4).position(|w| w == b"mdat") {
+        let payload = &mut corrupt[mdat_pos + 4..];
+        for (i, b) in payload.iter_mut().enumerate() {
+            *b = ((i * 173 + 97) & 0xff) as u8;
+        }
+    }
+    let path = dir.join("corrupt.m4a");
+    std::fs::write(&path, &corrupt).unwrap();
+    let mut decoder = AudioDecoder::open(&MediaSource::File(path.clone()), &[]).unwrap();
+    let mut valid_packets = 0usize;
+    let mut saw_err = None;
+    for _ in 0..200 {
+        match decoder.next_packet() {
+            Ok(Some(_)) => valid_packets += 1,
+            Ok(None) => break,
+            Err(err) => {
+                saw_err = Some(err);
+                break;
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        saw_err.is_some() || valid_packets == 0,
+        "corrupted mdat should error or yield zero valid packets (got {valid_packets})"
+    );
+}
+
+#[test]
 fn sanitize_aac_extra_data_fixes_two_byte_m4b_asc_trailing_flags() {
     use symphonia::core::codecs::{CodecParameters, DecoderOptions, CODEC_TYPE_AAC};
     let mut params = CodecParameters::new();

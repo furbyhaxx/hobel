@@ -114,8 +114,8 @@ impl Sound {
             if self.sent < self.stretched.len() {
                 let output = self.output.as_ref().ok_or("Android audio sink is missing")?;
                 let position = output.position();
-                let ahead = position.latency() + Duration::from_secs_f64(position.queued_frames() as f64 / f64::from(self.pcm.hz));
-                if ahead >= AHEAD { break; }
+                let queued = Duration::from_secs_f64(position.queued_frames() as f64 / f64::from(self.pcm.hz));
+                if queued >= AHEAD { break; }
                 let ch = usize::from(self.pcm.channels).max(1);
                 let accepted = output.push_f32(&self.stretched[self.sent..]).map_err(|e| e.to_string())?;
                 self.sent += accepted * ch;

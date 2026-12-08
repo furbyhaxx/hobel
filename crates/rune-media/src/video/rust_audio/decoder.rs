@@ -18,6 +18,10 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 use symphonia::core::units::{Time, TimeBase};
 
+/// Maximum consecutive packet decode errors before reporting a corrupted/unplayable stream
+/// instead of spinning silently through the entire file.
+const MAX_CONSECUTIVE_DECODE_ERRORS: u32 = 64;
+
 /// Decoded PCM stream parameters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct AudioFormat {
@@ -47,6 +51,8 @@ pub(crate) struct AudioDecoder {
     skip_until: Option<f64>,
     /// True once the demuxer reaches EOF.
     eof: bool,
+    /// Consecutive packet decode errors since the last valid packet.
+    consecutive_decode_errors: u32,
 }
 
 enum InnerDecoder {
@@ -204,6 +210,7 @@ impl AudioDecoder {
             pcm_pts: 0.0,
             skip_until: None,
             eof: false,
+            consecutive_decode_errors: 0,
         })
     }
 
@@ -273,6 +280,7 @@ impl AudioDecoder {
         self.pcm_pts = target;
         self.skip_until = (target > 0.0).then_some(target);
         self.eof = false;
+        self.consecutive_decode_errors = 0;
         Ok(target)
     }
 
@@ -310,6 +318,7 @@ impl AudioDecoder {
                     sample_buf,
                 } => match decoder.decode(&packet) {
                     Ok(audio) => {
+                        self.consecutive_decode_errors = 0;
                         let spec = *audio.spec();
                         self.format.sample_rate = spec.rate;
                         self.format.channels = spec.channels.count() as u16;
@@ -323,7 +332,16 @@ impl AudioDecoder {
                         buf.copy_interleaved_ref(audio);
                         self.pcm.extend_from_slice(buf.samples());
                     }
-                    Err(Error::DecodeError(_)) => continue,
+                    Err(Error::DecodeError(msg)) => {
+                        self.consecutive_decode_errors =
+                            self.consecutive_decode_errors.saturating_add(1);
+                        if self.consecutive_decode_errors >= MAX_CONSECUTIVE_DECODE_ERRORS {
+                            return Err(format!(
+                                "audio stream appears corrupted or encrypted ({msg})"
+                            ));
+                        }
+                        continue;
+                    }
                     Err(Error::IoError(e)) if e.kind() == ErrorKind::UnexpectedEof => {
                         self.eof = true;
                         return Ok(None);

@@ -19,6 +19,10 @@ fn folder_handle_lists_immediate_children_and_opens_files() {
     let folder = FolderHandle::from_path(&dir.0);
     assert_eq!(folder.path(), Some(dir.0.as_path()));
     assert_eq!(folder.uri(), None);
+    assert!(FolderHandle::from_uri(
+        "content://com.android.externalstorage.documents/tree/primary%3AAudiobooks"
+    )
+    .is_none());
     let mut entries = folder.list_entries().unwrap();
     entries.sort_by(|a, b| a.name().cmp(b.name()));
     let [note, child] = entries.as_slice() else {

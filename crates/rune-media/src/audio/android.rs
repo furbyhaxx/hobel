@@ -72,8 +72,19 @@ impl SinkDevice for Sink {
         match self.write_once(pcm) {
             Err(e) if e.disconnected() => {
                 self.state = State::Closed;
-                self.write_once(pcm)
-                    .map_err(|e| SinkError::Lost(e.to_string()))
+                match self.write_once(pcm) {
+                    Ok(n) => Ok(n),
+                    Err(_) if self.device.is_some() => {
+                        // A previously selected route (for example a Bluetooth headset) disconnected;
+                        // clear the stale preference and fall back to the system default route.
+                        super::route::android::clear_preferred();
+                        self.device = None;
+                        self.state = State::Closed;
+                        self.write_once(pcm)
+                            .map_err(|e| SinkError::Lost(e.to_string()))
+                    }
+                    Err(e) => Err(SinkError::Lost(e.to_string())),
+                }
             }
             result => result.map_err(|e| SinkError::Lost(e.to_string())),
         }

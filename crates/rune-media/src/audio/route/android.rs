@@ -336,6 +336,10 @@ pub(in crate::audio) fn preferred() -> Option<i32> {
     (id > 0).then_some(id)
 }
 
+pub(in crate::audio) fn clear_preferred() {
+    PREFERRED.store(0, Ordering::Relaxed);
+}
+
 pub(in crate::audio) struct Active(i32);
 
 impl Active {
