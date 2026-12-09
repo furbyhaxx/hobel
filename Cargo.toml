@@ -65,6 +65,7 @@ members = [
     "examples/glass-panel",
     "examples/frosted-bar",
     "examples/odometer",
+    "examples/perf-lighthouse",
     "examples/motion-bento",
     "examples/motion-bento/chaos",
     "examples/site-scenes",
