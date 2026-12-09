@@ -106,8 +106,7 @@ impl State {
                 score: 10 + (i * 7) % 90,
             })
             .collect();
-        let workload = std::env::var("RUNE_LIGHTHOUSE_WORKLOAD")
-            .ok()
+        let workload = rune::env::var("RUNE_LIGHTHOUSE_WORKLOAD")
             .and_then(|v| match v.as_str() {
                 "dense-feed" => Some(Workload::DenseFeed),
                 "virtual-feed" => Some(Workload::VirtualFeed),

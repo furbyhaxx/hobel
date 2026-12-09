@@ -68,8 +68,13 @@ pub fn compile_wgsl_to_spv_bytes(name: &str, wgsl_src: &str) -> Vec<u8> {
 /// Emits precompiled SPIR-V binaries into `out_dir` for Vulkan targets (`linux`, `android`) so
 /// runtime startup skips WGSL parsing and Naga IR lowering.
 pub fn emit_vulkan_spirv(out_dir: &Path, classic: &str, windfoil: &str) {
-    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    if !matches!(target_os.as_str(), "linux" | "android") {
+    let is_vulkan_target = matches!(
+        std::env::var_os("CARGO_CFG_TARGET_OS")
+            .as_deref()
+            .and_then(std::ffi::OsStr::to_str),
+        Some("linux" | "android")
+    );
+    if !is_vulkan_target {
         return;
     }
     let classic_spv = compile_wgsl_to_spv_bytes("classic", classic);

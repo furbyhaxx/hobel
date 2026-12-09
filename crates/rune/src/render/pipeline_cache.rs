@@ -63,7 +63,7 @@ mod imp {
         let mut hex = String::with_capacity(16);
         for b in &key[..8] {
             use std::fmt::Write as _;
-            let _ = write!(&mut hex, "{b:02x}");
+            write!(&mut hex, "{b:02x}").ok();
         }
         Some(dirs.cache().join(format!("pipeline-cache-{hex}.bin")))
     }
@@ -153,7 +153,7 @@ mod imp {
         let Some((cache, path, key)) = target else {
             return;
         };
-        let _ = std::thread::Builder::new()
+        std::thread::Builder::new()
             .name("rune-pipeline-cache-save".into())
             .spawn(move || {
                 let Some(data) = cache.get_data() else {
@@ -163,14 +163,15 @@ mod imp {
                     return;
                 }
                 if let Some(parent) = path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
+                    std::fs::create_dir_all(parent).ok();
                 }
                 let out = encode_blob(&key, &data);
                 let tmp = path.with_extension("tmp");
                 if std::fs::write(&tmp, &out).is_ok() {
-                    let _ = std::fs::rename(&tmp, &path);
+                    std::fs::rename(&tmp, &path).ok();
                 }
-            });
+            })
+            .ok();
     }
 }
 
