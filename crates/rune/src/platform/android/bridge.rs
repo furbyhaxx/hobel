@@ -36,6 +36,7 @@ struct LinkTarget {
     obj: jobject,
     open_url: jmethodID,
     share_text: jmethodID,
+    install_apk: jmethodID,
 }
 
 // SAFETY: JNI global references and `jmethodID`s are process-wide and safe to share across threads
@@ -499,8 +500,9 @@ pub(super) unsafe fn set_link_target(
     view: jobject,
     open_url: jmethodID,
     share_text: jmethodID,
+    install_apk: jmethodID,
 ) {
-    if open_url.is_null() && share_text.is_null() {
+    if open_url.is_null() && share_text.is_null() && install_apk.is_null() {
         return;
     }
     // SAFETY: `env` and `view` are valid JNI handles on the UI thread.
@@ -517,7 +519,7 @@ pub(super) unsafe fn set_link_target(
     let old = LINK_VIEW
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .replace(LinkTarget { obj: global, open_url, share_text });
+        .replace(LinkTarget { obj: global, open_url, share_text, install_apk });
     if let Some(prev) = old {
         // SAFETY: `env` is valid and `prev.obj` was created by `NewGlobalRef`.
         unsafe { jni_delete_global_ref(env, prev.obj) };
@@ -650,6 +652,57 @@ pub(crate) fn open_url(url: &str) -> Result<(), String> {
                 return Ok(());
             }
             let msg = from_jstring(env, ret).unwrap_or_else(|| "couldn't open link".into());
+            jni_delete_local_ref(env, ret);
+            Err(msg)
+        }
+    })
+    .unwrap_or_else(|| Err("Android JNI unavailable".into()))
+}
+
+/// Launches the system package installer for a local APK file via `RuneView.installApk`.
+pub fn install_apk(path: &std::path::Path) -> Result<(), String> {
+    let Some(path_str) = path.to_str() else {
+        return Err("APK path is not valid UTF-8".into());
+    };
+    with_jni_env(|env| {
+        // SAFETY: `env` is attached to the current thread. Promote the cached view global ref to a
+        // local ref under the lock so we never hold `LINK_VIEW` across `startActivity`.
+        unsafe {
+            let (view_local, method) = {
+                let guard = LINK_VIEW.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(target) = guard.as_ref() else {
+                    return Err("no active Android view".into());
+                };
+                if target.install_apk.is_null() {
+                    return Err("Android view does not expose installApk".into());
+                }
+                let Some(new_local) = (**env).NewLocalRef else {
+                    return Err("JNI NewLocalRef unavailable".into());
+                };
+                let local = new_local(env, target.obj);
+                if jni_clear_exception(env) || local.is_null() {
+                    return Err("no active Android view".into());
+                }
+                (local, target.install_apk)
+            };
+            let Some(path_jstr) = to_jstring(env, path_str) else {
+                jni_delete_local_ref(env, view_local);
+                return Err("failed to encode APK path for Android".into());
+            };
+            let arg = jvalue { l: path_jstr };
+            let ret = (**env)
+                .CallObjectMethodA
+                .map(|call| call(env, view_local, method, &arg))
+                .unwrap_or(ptr::null_mut());
+            jni_delete_local_ref(env, path_jstr);
+            jni_delete_local_ref(env, view_local);
+            if jni_clear_exception(env) {
+                return Err("Android APK install launch threw an exception".into());
+            }
+            if ret.is_null() {
+                return Ok(());
+            }
+            let msg = from_jstring(env, ret).unwrap_or_else(|| "couldn't launch APK installer".into());
             jni_delete_local_ref(env, ret);
             Err(msg)
         }

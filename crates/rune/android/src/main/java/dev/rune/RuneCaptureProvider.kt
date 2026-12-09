@@ -45,19 +45,27 @@ class RuneCaptureProvider : ContentProvider() {
         if (parts.size == 4 && parts[0] == "share" && ID.matches(parts[1])) {
             return Item(File(RuneShare.directory(host), parts[1]), parts[3], parts[2], true)
         }
+        if (parts.size == 2 && parts[0] == "apk" && APK_NAME.matches(parts[1])) {
+            return Item(File(apkDirectory(host), parts[1]), parts[1], MIME_APK, true)
+        }
         val name = parts.singleOrNull()?.takeIf(NAME::matches) ?: throw FileNotFoundException()
         return Item(File(directory(host), name), name, "image/jpeg", false)
     }
 
     companion object {
         private const val UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+        private const val MIME_APK = "application/vnd.android.package-archive"
         private val ID = Regex(UUID)
         private val NAME = Regex("$UUID\\.jpg")
+        private val APK_NAME = Regex("[A-Za-z0-9._-]+\\.apk")
         private fun authority(host: Context) = "${host.packageName}.rune.capture"
         internal fun directory(host: Context): File = File(host.cacheDir, "rune-capture")
+        internal fun apkDirectory(host: Context): File = File(host.cacheDir, "rune-updates")
         internal fun uri(host: Context, name: String): Uri =
             Uri.Builder().scheme("content").authority(authority(host)).appendPath(name).build()
         internal fun shareUri(host: Context, id: String, name: String, mime: String): Uri =
             uri(host, "share").buildUpon().appendPath(id).appendPath(mime).appendPath(name).build()
+        internal fun apkUri(host: Context, name: String): Uri =
+            uri(host, "apk").buildUpon().appendPath(name).build()
     }
 }
