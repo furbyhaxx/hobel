@@ -16,7 +16,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 use taffy::DetailedGridInfo;
 use taffy::compute::compute_root_layout;
 use taffy::geometry::Size;
-use taffy::style::AvailableSpace;
+use taffy::style::{AvailableSpace, CoreStyle, ExpandedDimension, Overflow};
 use taffy::tree::{ClearState, DetailedLayoutInfo, Layout, LayoutInput, LayoutOutput, NodeId};
 
 use crate::cache::CompactCache;
@@ -203,6 +203,22 @@ impl ExactSizeIterator for SlotChildIter<'_> {
     }
 }
 
+/// Whether `style` is a strict relayout boundary: both width and height are definite lengths,
+/// overflow is clipped or scrolled on both axes so children cannot alter the container's own
+/// outer size or overflow-contributed baseline, and `aspect_ratio` is unset.
+#[inline]
+fn is_relayout_boundary(style: &CompactStyle) -> bool {
+    let sz = style.size();
+    let definite = matches!(sz.width.expand(), ExpandedDimension::Length(w) if w.is_finite() && w >= 0.0)
+        && matches!(sz.height.expand(), ExpandedDimension::Length(h) if h.is_finite() && h >= 0.0);
+    if !definite || style.aspect_ratio().is_some() {
+        return false;
+    }
+    let ov = style.overflow();
+    matches!(ov.x, Overflow::Hidden | Overflow::Clip | Overflow::Scroll)
+        && matches!(ov.y, Overflow::Hidden | Overflow::Clip | Overflow::Scroll)
+}
+
 /// Retained layout store integrated directly with Rune's commit pass.
 #[derive(Debug, Clone, Default)]
 pub struct LayoutStore {
@@ -214,6 +230,7 @@ pub struct LayoutStore {
     pub(crate) curr_children: Vec<u32>,
     child_scratch: Vec<u32>,
     mutated_slots: Vec<u32>,
+    dirty_boundaries: Vec<u32>,
     prev_live: usize,
     visited_existing: usize,
     last_solve: Option<(SlotId, Size<AvailableSpace>)>,
@@ -237,6 +254,7 @@ impl LayoutStore {
             curr_children: Vec::with_capacity(capacity),
             child_scratch: Vec::with_capacity(64),
             mutated_slots: Vec::new(),
+            dirty_boundaries: Vec::new(),
             prev_live: 0,
             visited_existing: 0,
             last_solve: None,
@@ -255,6 +273,7 @@ impl LayoutStore {
         core::mem::swap(&mut self.prev_children, &mut self.curr_children);
         self.curr_children.clear();
         self.child_scratch.clear();
+        self.dirty_boundaries.clear();
         self.node_idx.fill(UNMOUNTED);
         self.prev_live = self.by_key.len();
         self.visited_existing = 0;
@@ -392,6 +411,19 @@ impl LayoutStore {
                 self.mutated_slots.push(s);
             }
             self.child_scratch.truncate(child_mark);
+            // A nested boundary inside a parent whose own cache gets cleared later will be solved
+            // as part of its ancestor; only stop upward propagation when this boundary itself is
+            // already laid out and its own style/measure stayed identical.
+            if dirty
+                && !style_changed
+                && !measure_changed
+                && is_relayout_boundary(&slot.style)
+                && slot.box_layout.w > 0.0
+                && slot.box_layout.h > 0.0
+            {
+                self.dirty_boundaries.push(s);
+                return (SlotId(s), false);
+            }
             (SlotId(s), dirty)
         } else {
             self.child_scratch.truncate(child_mark);
@@ -510,6 +542,7 @@ impl LayoutStore {
         curr_children.shrink_to(cap);
         *prev_children = Vec::with_capacity(cap);
         child_scratch.shrink_to(64);
+        self.dirty_boundaries.clear();
         self.dirty_since_solve = true;
         self.last_solve = None;
     }
@@ -563,6 +596,7 @@ impl LayoutStore {
         }
         slot.style = style;
         slot.cache.clear();
+        self.dirty_boundaries.clear();
         self.dirty_since_solve = true;
         for anc in ancestors {
             if matches!(self.slots[anc.0 as usize].cache.clear(), ClearState::AlreadyEmpty) {
@@ -575,6 +609,7 @@ impl LayoutStore {
     #[inline]
     pub fn mark_dirty_and_ancestors(&mut self, id: SlotId, ancestors: impl IntoIterator<Item = SlotId>) {
         self.slots[id.0 as usize].cache.clear();
+        self.dirty_boundaries.clear();
         self.dirty_since_solve = true;
         for anc in ancestors {
             if matches!(self.slots[anc.0 as usize].cache.clear(), ClearState::AlreadyEmpty) {
@@ -585,6 +620,7 @@ impl LayoutStore {
 
     /// Clears every live slot's layout cache (e.g. when switching font families).
     pub fn mark_all_dirty(&mut self) {
+        self.dirty_boundaries.clear();
         self.dirty_since_solve = true;
         for &s in self.by_key.values() {
             self.slots[s as usize].cache.clear();
@@ -598,6 +634,43 @@ impl LayoutStore {
         if !self.dirty_since_solve && self.last_solve == Some((root, available_space)) {
             return;
         }
+        // Fast path: when root and available_space are unchanged and the only dirty nodes live
+        // inside fixed-size clipped/scrolling relayout boundaries, re-solve each dirty boundary
+        // subtree in place while preserving its outer `(x, y)` position, skipping the rest of the
+        // document tree completely.
+        let root_clean = self.last_solve == Some((root, available_space))
+            && !self.dirty_boundaries.is_empty()
+            && !self.slots[root.0 as usize].cache.is_empty();
+        if root_clean {
+            let boundaries = core::mem::take(&mut self.dirty_boundaries);
+            let mut view = LayoutStoreView {
+                store: self,
+                measure_leaf,
+                in_whole_rows_col: false,
+                container_ctx: None,
+            };
+            for s in boundaries {
+                let idx = s as usize;
+                if idx >= view.store.slots.len() || view.store.node_idx[idx] == UNMOUNTED {
+                    continue;
+                }
+                if !view.store.slots[idx].cache.is_empty() {
+                    continue;
+                }
+                let saved = view.store.slots[idx].box_layout;
+                let sub_avail = Size {
+                    width: AvailableSpace::Definite(saved.w),
+                    height: AvailableSpace::Definite(saved.h),
+                };
+                compute_root_layout(&mut view, SlotId(s).to_taffy(), sub_avail);
+                let after = &mut view.store.slots[idx].box_layout;
+                after.x = saved.x;
+                after.y = saved.y;
+            }
+            self.dirty_since_solve = false;
+            return;
+        }
+        self.dirty_boundaries.clear();
         let mut view = LayoutStoreView {
             store: self,
             measure_leaf,

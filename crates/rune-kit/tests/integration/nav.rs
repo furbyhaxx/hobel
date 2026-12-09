@@ -224,6 +224,84 @@ fn tab_nav_preserves_independent_stacks_across_tab_switches() {
 }
 
 #[test]
+fn navigator_memoizes_underlying_route_across_top_route_commits() {
+    struct State {
+        nav: NavStack<Route>,
+        counter: usize,
+        home_renders: Arc<AtomicUsize>,
+    }
+    let home_renders = Arc::new(AtomicUsize::new(0));
+    let state = State { nav: NavStack::new(Route::Home), counter: 0, home_renders: Arc::clone(&home_renders) };
+    let view = |s: &State, cx: &mut Cx<State>| {
+        let counter = s.counter;
+        let hr = Arc::clone(&s.home_renders);
+        Navigator::new("memo-nav", &s.nav, move |route, _cx| match route {
+            Route::Home => {
+                hr.fetch_add(1, Ordering::Relaxed);
+                el().key("screen-home").child(text("Home"))
+            }
+            Route::Detail(id) => el().key(format!("screen-detail-{id}")).child(text(format!("Count {counter}"))),
+            Route::Settings => el().key("screen-settings").child(text("Settings")),
+        })
+        .build(cx)
+    };
+    let mut rt = Runtime::new(state, view, (390.0, 844.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    rt.update(|s, _| {
+        s.nav.push(Route::Detail(1));
+    });
+    settle(&mut rt, 1.0 / 60.0, 120);
+    let renders_after_push = home_renders.load(Ordering::Relaxed);
+
+    // Committing state changes on the top route must reuse the memoized previous route without
+    // re-running its closure.
+    for _ in 0..5 {
+        rt.update(|s, _| s.counter += 1);
+        rt.frame(1.0 / 60.0);
+    }
+    assert_eq!(
+        home_renders.load(Ordering::Relaxed),
+        renders_after_push,
+        "hidden previous route must stay memoized across top-route commits"
+    );
+}
+
+#[test]
+fn list_view_builder_virtualizes_large_lists_out_of_the_box() {
+    use rune_kit::ListView;
+    use std::borrow::Cow;
+
+    struct State {
+        items: Vec<String>,
+        built: Arc<AtomicUsize>,
+    }
+    let built = Arc::new(AtomicUsize::new(0));
+    let state = State { items: (0..2_000).map(|i| format!("Row #{i}")).collect(), built: Arc::clone(&built) };
+    let view = |s: &State, _cx: &mut Cx<State>| {
+        ListView::builder(
+            "big-feed",
+            s.items.len(),
+            48.0,
+            |s: &State, i| Cow::Borrowed(s.items[i].as_str()),
+            |s: &State, i| {
+                s.built.fetch_add(1, Ordering::Relaxed);
+                el().h(48.0).child(text(&s.items[i]))
+            },
+        )
+        .gap(4.0)
+        .padding(8.0)
+        .build()
+    };
+    let mut rt = Runtime::new(state, view, (390.0, 640.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    let count = built.load(Ordering::Relaxed);
+    assert!(
+        count > 0 && count < 120,
+        "ListView::builder must mount only the viewport window + overscan (built {count} of 2000)"
+    );
+}
+
+#[test]
 fn navigator_push_pop_and_predictive_back_cancel_pass_motion_gate() {
     use rune::motion_gate::{self, Run};
 

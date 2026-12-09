@@ -5,14 +5,14 @@ document:
   title: "Out-of-the-box performance for large apps and Android"
   description: "Make naive Rune apps fast by default across Android, desktop, and heavy trees without manual memo/live/workarounds"
   status: "draft"
-  revision: 2
+  revision: 3
   created_at: "2026-12-09T09:33:00+01:00"
-  updated_at: "2026-12-09T10:15:00+01:00"
+  updated_at: "2026-12-09T11:30:00+01:00"
   created_by: "orchestrator"
   updated_by: "orchestrator"
   changelog:
-    - revision: 2
-      reason: "recorded landed perf-lighthouse app, Slices 1-2, rounded-clip scroll shift, Android touch batching + step-before-acquire + on_frame_encoded, and LayoutStore visual-only skip"
+    - revision: 3
+      reason: "completed Slice 3 (.hit() shift + Android selective partial damage), Slice 4 (Choreographer frameTimeNanos, off-UI-thread Android PresentWorker, skipped Android post-encoder poll), Slice 5 (Navigator memoized prev_entry, ListView::builder, fixed-size relayout boundaries), and Slice 6 (compact Android plain-rect/simple-glyph shaders)"
       changes: ["updated progress"]
 ---
 
@@ -26,11 +26,12 @@ Make an unoptimized, idiomatic Rune app—including large, dense screens and And
   - Cross-platform `examples/perf-lighthouse` benchmark app (desktop, Android, web) with 5 workloads and live FPS/p50/p95/p99/jank HUD.
   - **Slice 1:** Android/iOS default `FontSmoothing::Off` (Classic R8 atlas, no frame-1 Windfoil compile freeze), persistent on-disk Vulkan `PipelineCache` (`crates/rune/src/render/pipeline_cache.rs`), pinned pipelines enabled for isolated layers sharing `self.format`, `PaintKeep` real copy enabled in non-test debug runs, and optimized dev dependencies in `scripts/android_app.py`.
   - **Slice 2:** 8-bit `Rgba8Unorm` isolated layers on Android, demand-driven `COPY_SRC` on Android swapchains (preserves UBWC/AFBC), `NavigationBar`/`TopAppBar` default translucent fill without live backdrop blur (`.frosted(true)` opt-in), and `Navigator` `Slide` transition without full-screen opacity layer.
-  - **Slice 3 (partial):** Rounded-clipped cards (`clip_radius`/`clip_corners`) eligible for scroll-translated `PaintKeep` shift reuse at fractional Android scales (`2.625`/`2.75`/`3.0`/`3.5`).
-  - **Slice 4 (partial):** Batched Android `MotionEvent` history (`nativeTouchBatch`), Android `step_before_acquire` (overlaps CPU layout/paint with GPU frame N−1), and `App::on_frame_encoded` wired on Android pages.
-  - **Slice 5 (partial):** `rune-taffy::LayoutStore::compute_layout` short-circuits cleanly on visual-only commits when no layout slot was dirtied.
-- **Now:** Remaining Slice 3 (Android selective partial damage + `.hit()` shift support) and Slice 4 (Choreographer `frameTimeNanos` handoff, dedicated Rust Vulkan raster/present thread, Android `should_poll_after_encoder` audit).
-- **Next:** Remaining Slice 5 (auto-memoized heavy `rune-kit` chrome/routes, `ListView::builder`, fixed-size relayout boundaries, lazy `prev_entry` in `Navigator`, scoped view regions) and Slice 6 (shader slimming, precompiled SPIR-V, single-submit Vulkan path).
+  - **Slice 3:** Rounded-clipped cards (`clip_radius`/`clip_corners`) and `.hit()` items eligible for scroll-translated `PaintKeep` shift reuse at fractional Android scales (`2.625`/`2.75`/`3.0`/`3.5`), plus selective partial damage (`< 15%` screen area threshold + `VK_KHR_incremental_present`) on `AndroidSurface`.
+  - **Slice 4:** Batched Android `MotionEvent` history (`nativeTouchBatch`), Android `step_before_acquire`, `App::on_frame_encoded` wired on Android pages, Choreographer `frameTimeNanos` handoff into `FrameClock` (`choreographer_frame_target`), off-UI-thread Vulkan `finish`/`submit`/`present` via `PresentWorker` on Android (`THREAD_PRIORITY_DISPLAY`), and skipped unnecessary per-frame Vulkan `device.poll(Poll)` on Android (`should_poll_after_encoder`).
+  - **Slice 5 (core):** `rune-taffy::LayoutStore` visual-only layout skip and strict fixed-size clipped/scrolling relayout boundaries, auto-memoized underlying `prev_entry` route in `Navigator`, and virtualized-by-default `rune_kit::ListView::builder`.
+  - **Slice 6 (Android fast-path shaders):** Dedicated compact vertex+fragment shaders for Android `ANDROID_PLAIN_RECT` (3 flat vec4 outputs) and `ANDROID_SIMPLE_GLYPH` (3.25 flat vec4 outputs + unit-gamma `pow` bypass), verified with Naga validation.
+- **Now:** Measure `examples/perf-lighthouse` before/after on desktop & Android, then decide whether remaining long-horizon Slice 5/6 items (offscreen naive-list text culling, precompiled SPIR-V, single-submit Vulkan HAL) are needed based on live profiler numbers.
+- **Next:** Re-measure `perf-lighthouse`, run workspace verification gate, and merge `feat/out-of-the-box-perf`.
 
 ## Non-goals
 

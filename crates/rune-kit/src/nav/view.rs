@@ -127,17 +127,22 @@ where
 
         // When stacked, keep the directly underlying route mounted (inert) beneath the top route
         // so interactive Android predictive-Back gestures reveal the previous screen smoothly
-        // with zero view commits during the drag.
+        // with zero view commits during the drag. Memoize the resting previous route by
+        // `(self.key, prev.id, back.active)` so ordinary commits on the top route skip rebuilding
+        // the hidden underlying route's tree completely.
         if let Some(prev) = prev_entry {
             let prev_key = format!("{}/route-{}", self.key, prev.id);
-            let prev_content = (self.render)(&prev.route, cx);
-            let prev_layer = el()
-                .key(prev_key)
-                .absolute(0.0, 0.0)
-                .w_full()
-                .h_full()
-                .inert()
-                .child(prev_content.w_full().h_full());
+            let prev_render = &mut self.render;
+            let prev_layer = rune::memo(prev_key.clone(), (prev.id, back.active), || {
+                let prev_content = (prev_render)(&prev.route, cx);
+                el()
+                    .key(prev_key)
+                    .absolute(0.0, 0.0)
+                    .w_full()
+                    .h_full()
+                    .inert()
+                    .child(prev_content.w_full().h_full())
+            });
             children.push(prev_layer);
 
             let scrim = el()
