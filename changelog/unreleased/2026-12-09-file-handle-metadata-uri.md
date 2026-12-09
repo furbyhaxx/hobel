@@ -1,0 +1,1 @@
+- Added `FileHandle::uri()`, `FileHandle::modified_ms()`, `FileHandle::from_uri()`, and Android SAF tree `COLUMN_SIZE`/`COLUMN_LAST_MODIFIED` metadata so apps can persist and incrementally diff Storage Access Framework files across launches.

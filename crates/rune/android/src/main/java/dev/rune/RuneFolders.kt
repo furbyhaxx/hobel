@@ -34,7 +34,13 @@ internal object RuneFolders {
         val id = if (uri.pathSegments.size == 2) DocumentsContract.getTreeDocumentId(uri)
                  else DocumentsContract.getDocumentId(uri)
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(uri, id)
-        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
+        val columns = arrayOf(
+            Document.COLUMN_DOCUMENT_ID,
+            Document.COLUMN_DISPLAY_NAME,
+            Document.COLUMN_MIME_TYPE,
+            Document.COLUMN_SIZE,
+            Document.COLUMN_LAST_MODIFIED,
+        )
         val rows = ArrayList<String>()
         val cursor = resolver.query(children, columns, null, null, null)
             ?: throw IOException("Android returned no tree listing")
@@ -42,11 +48,17 @@ internal object RuneFolders {
             val idIndex = it.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
             val nameIndex = it.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
             val mimeIndex = it.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+            val sizeIndex = it.getColumnIndex(Document.COLUMN_SIZE)
+            val modIndex = it.getColumnIndex(Document.COLUMN_LAST_MODIFIED)
             while (it.moveToNext()) {
                 val childId = it.getString(idIndex) ?: continue
                 rows.add(DocumentsContract.buildDocumentUriUsingTree(uri, childId).toString())
                 rows.add(it.getString(nameIndex).orEmpty())
                 rows.add(it.getString(mimeIndex).orEmpty())
+                val sizeStr = if (sizeIndex >= 0 && !it.isNull(sizeIndex)) it.getLong(sizeIndex).toString() else ""
+                val modStr = if (modIndex >= 0 && !it.isNull(modIndex)) it.getLong(modIndex).toString() else ""
+                rows.add(sizeStr)
+                rows.add(modStr)
             }
         }
         return rows.toTypedArray()

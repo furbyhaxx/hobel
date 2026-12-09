@@ -26,11 +26,22 @@ pub(crate) mod tree;
 pub(super) struct Document {
     bridge: Arc<Mutex<Option<ViewBridge>>>,
     uri: String,
+    size: Option<u64>,
+    modified_ms: Option<u64>,
 }
 
 impl Document {
     pub(super) fn new(bridge: Arc<Mutex<Option<ViewBridge>>>, uri: String) -> Self {
-        Self { bridge, uri }
+        Self { bridge, uri, size: None, modified_ms: None }
+    }
+
+    pub(super) fn with_metadata(
+        bridge: Arc<Mutex<Option<ViewBridge>>>,
+        uri: String,
+        size: Option<u64>,
+        modified_ms: Option<u64>,
+    ) -> Self {
+        Self { bridge, uri, size, modified_ms }
     }
 
     fn open_fd(&self, mode: &str) -> io::Result<std::fs::File> {
@@ -103,6 +114,31 @@ impl FileHandleProvider for Document {
     fn writer(&self) -> io::Result<Box<dyn Write + Send>> {
         Ok(Box::new(self.open_fd("wt")?))
     }
+
+    fn size(&self) -> Option<u64> {
+        self.size
+    }
+
+    fn modified_ms(&self) -> Option<u64> {
+        self.modified_ms
+    }
+
+    fn uri(&self) -> Option<&str> {
+        Some(&self.uri)
+    }
+}
+
+pub(crate) fn reopen_file(name: String, uri: String) -> Option<crate::FileHandle> {
+    if !uri.starts_with("content://") {
+        return None;
+    }
+    let bridge = host::view_bridge_global()?;
+    let display = if name.is_empty() {
+        super::picker::fallback_display_name(&uri)
+    } else {
+        name
+    };
+    Some(crate::FileHandle::from_provider(display, Document::new(bridge, uri)))
 }
 
 /// Launches a pending document pick on `dev.rune.RuneView` from the UI thread.

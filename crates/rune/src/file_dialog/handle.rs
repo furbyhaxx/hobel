@@ -28,6 +28,16 @@ pub trait FileHandleProvider: Send + Sync {
     fn size(&self) -> Option<u64> {
         None
     }
+
+    /// The file's last-modified time in Unix milliseconds when known without reading.
+    fn modified_ms(&self) -> Option<u64> {
+        None
+    }
+
+    /// A persistent provider URI (for example an Android SAF `content://` URI), if any.
+    fn uri(&self) -> Option<&str> {
+        None
+    }
 }
 
 /// A platform-neutral handle to a file chosen through [`Tx::pick_file`](crate::Tx::pick_file),
@@ -113,6 +123,25 @@ impl FileHandle {
         }))
     }
 
+    /// Reopens a persisted Android Storage Access Framework document URI (`content://…`)
+    /// previously obtained from [`FileHandle::uri`].
+    ///
+    /// Returns `None` on non-Android platforms, for non-`content://` URIs, or when no Android host
+    /// is attached yet.
+    pub fn from_uri(name: impl Into<String>, uri: impl Into<String>) -> Option<Self> {
+        let name = name.into();
+        let uri = uri.into();
+        #[cfg(target_os = "android")]
+        {
+            crate::platform::android::document::reopen_file(name, uri)
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            let _ = (name, uri);
+            None
+        }
+    }
+
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn from_web(id: u32, name: String, mime: Option<String>, size: Option<u64>) -> Self {
         let mime = mime.filter(|m| !m.is_empty());
@@ -184,6 +213,39 @@ impl FileHandle {
                     None
                 }
             }
+            #[cfg(target_arch = "wasm32")]
+            Backend::Web(_) => None,
+        }
+    }
+
+    /// The file's last-modified time in Unix milliseconds when known, or `None` when unavailable.
+    pub fn modified_ms(&self) -> Option<u64> {
+        match &self.0.backend {
+            Backend::Provider(provider) => provider.modified_ms(),
+            Backend::Path(path) => {
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let modified = std::fs::metadata(path).ok()?.modified().ok()?;
+                    let dur = modified.duration_since(std::time::UNIX_EPOCH).ok()?;
+                    u64::try_from(dur.as_millis()).ok()
+                }
+                #[cfg(target_arch = "wasm32")]
+                {
+                    let _ = path;
+                    None
+                }
+            }
+            Backend::Memory(_) => None,
+            #[cfg(target_arch = "wasm32")]
+            Backend::Web(_) => None,
+        }
+    }
+
+    /// The persistent provider URI (such as an Android SAF `content://` document URI), if any.
+    pub fn uri(&self) -> Option<&str> {
+        match &self.0.backend {
+            Backend::Provider(provider) => provider.uri(),
+            Backend::Path(_) | Backend::Memory(_) => None,
             #[cfg(target_arch = "wasm32")]
             Backend::Web(_) => None,
         }

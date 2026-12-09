@@ -46,14 +46,22 @@ fn list(view: &Arc<Mutex<Option<ViewBridge>>>, uri: &str) -> io::Result<Vec<Fold
             Ok(rows)
         }
     }).ok_or(io::ErrorKind::NotConnected)??;
-    if raw.len() % 3 != 0 { return Err(io::Error::other("Android returned an incomplete tree listing")); }
-    Ok(raw.chunks_exact(3).map(|row| {
+    if raw.len() % 5 != 0 { return Err(io::Error::other("Android returned an incomplete tree listing")); }
+    Ok(raw.chunks_exact(5).map(|row| {
         let uri = row[0].clone();
         let name = if row[1].is_empty() { fallback_display_name(&uri) } else { row[1].clone() };
         if row[2] == "vnd.android.document/directory" {
             FolderEntry::Folder(handle(Arc::clone(view), PickedDocument { name, uri }))
         } else {
-            FolderEntry::File(FileHandle::from_provider(name, Document::new(Arc::clone(view), uri)).with_mime(row[2].clone()))
+            let size = row[3].parse::<u64>().ok();
+            let modified_ms = row[4].parse::<u64>().ok();
+            FolderEntry::File(
+                FileHandle::from_provider(
+                    name,
+                    Document::with_metadata(Arc::clone(view), uri, size, modified_ms),
+                )
+                .with_mime(row[2].clone()),
+            )
         }
     }).collect())
 }
