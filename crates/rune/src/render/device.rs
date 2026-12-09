@@ -312,8 +312,13 @@ impl Gpu {
             | wgpu::Features::PIPELINE_CACHE
             | wanted
             | crate::gpu::backend::free_features(adapter);
-        // Precompiled uber shaders: a metallib on macOS, DXBC on Windows.
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        // Precompiled uber shaders: metallib on macOS, DXBC on Windows, SPIR-V on Linux/Android Vulkan.
+        #[cfg(any(
+            target_os = "macos",
+            target_os = "windows",
+            target_os = "linux",
+            target_os = "android"
+        ))]
         let optional_features = optional_features | wgpu::Features::PASSTHROUGH_SHADERS;
         let required_features = adapter.features() & optional_features;
         let adapter_limits = adapter.limits();

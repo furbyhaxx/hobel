@@ -137,7 +137,7 @@ pub(super) fn note_painted(rt: &mut RuntimeCore, i: usize, info: ShiftNode) {
         && n.vis.grid.is_none()
         && !n.cold.get().is_some_and(|c| c.help_open)
         && !matches!(n.text_layout.as_ref(), Some(TextLayout::Paragraphs(p)) if p.waiting());
-    let shift_off = common_ok && !has_own_rounded;
+    let shift_off = common_ok;
 
     if info.visible
         && let (Some(spec), Some(laid)) = (&n.text, &n.text_layout)
@@ -553,13 +553,25 @@ pub(super) fn copy_shifted(rt: &mut RuntimeCore, i: usize, o: usize, end: usize,
                     cold.group_rect = if p_cold == 0 { inh::DEFAULT_GROUP_RECT } else { rt.paint.inh_cold[p_cold as usize - 1].group_rect };
                 }
             }
-            if has_rounded
-                && let Some((ref mut mask, _)) = cold.rounded
-            {
-                mask[0] += plan.shift_x;
-                mask[1] += plan.shift_y;
-                mask[2] += plan.shift_x;
-                mask[3] += plan.shift_y;
+            if has_rounded {
+                if plan.mode == ShiftMode::Visible {
+                    if let Some((ref mut mask, _)) = cold.rounded {
+                        mask[0] += plan.shift_x;
+                        mask[1] += plan.shift_y;
+                        mask[2] += plan.shift_x;
+                        mask[3] += plan.shift_y;
+                    }
+                } else {
+                    // For an offscreen subtree, `strip_round_mask` strips every inner rounded
+                    // clip because `intersect(outer_paint_clip, nr)` is empty; preserve whatever
+                    // inherited `rounded` entered the subtree (usually `None`).
+                    cold.rounded = if d == 0 {
+                        if old_cold == 0 { None } else { k.inh_cold[old_cold as usize - 1].rounded }
+                    } else {
+                        let pc = rt.paint.inh_scratch[n.parent.unwrap()].cold;
+                        if pc == 0 { None } else { rt.paint.inh_cold[pc as usize - 1].rounded }
+                    };
+                }
             }
             let parent_cold = if d == 0 { 0 } else { rt.paint.inh_scratch[n.parent.unwrap()].cold };
             h.cold = if cold == InhCold::DEFAULT {
@@ -606,7 +618,7 @@ pub(super) fn copy_shifted(rt: &mut RuntimeCore, i: usize, o: usize, end: usize,
                 let n = &rt.tree.nodes[idx];
                 let mut pc = if d == 0 { plan.outer_paint_clip } else { rt.paint.inh_scratch[n.parent.unwrap()].paint_clip };
                 let lc = if d == 0 { plan.outer_clip } else { rt.paint.inh_scratch[n.parent.unwrap()].clip };
-                if n.vis.clip.is_some() {
+                if n.vis.clip.is_some() || n.vis.clip_radius.is_some() || n.vis.clip_corners.is_some() {
                     let nr = [new_drawn[0] * s, new_drawn[1] * s, (new_drawn[0] + new_drawn[2]) * s, (new_drawn[1] + new_drawn[3]) * s];
                     pc = intersect(nr, pc);
                 }

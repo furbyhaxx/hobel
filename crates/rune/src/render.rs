@@ -38,6 +38,8 @@ mod prewarm {
     pub(super) fn discard() {}
 }
 mod shader_check;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod spirv;
 mod surface_setup;
 mod uber_wgsl;
 mod upload;

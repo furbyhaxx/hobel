@@ -283,9 +283,10 @@ zbus = { version = "5.19", default-features = false, features = ["async-io"], op
 [target.'cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32"), not(target_os = "windows")))'.dependencies]
 wgpu = { workspace = true, features = ["vulkan"] }
 
-# build.rs hashes the uber shader's WGSL; share the same feature set as the normal dependency.
+# build.rs hashes the uber shader's WGSL and precompiles Vulkan SPIR-V for native Vulkan targets.
 [build-dependencies]
 blake3 = { workspace = true }
+naga = { version = "~30.0.1", default-features = false, features = ["wgsl-in", "spv-out"] }
 
 [dev-dependencies]
 # The HLSL wgpu generates, for the precompiled uber shader (`render/dxbc_tests.rs`).

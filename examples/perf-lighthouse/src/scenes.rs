@@ -106,8 +106,19 @@ impl State {
                 score: 10 + (i * 7) % 90,
             })
             .collect();
+        let workload = std::env::var("RUNE_LIGHTHOUSE_WORKLOAD")
+            .ok()
+            .and_then(|v| match v.as_str() {
+                "dense-feed" => Some(Workload::DenseFeed),
+                "virtual-feed" => Some(Workload::VirtualFeed),
+                "heavy-commit" => Some(Workload::HeavyCommit),
+                "route-transitions" => Some(Workload::RouteTransitions),
+                "effects-stress" => Some(Workload::EffectsStress),
+                _ => None,
+            })
+            .unwrap_or(Workload::DenseFeed);
         Self {
-            workload: Workload::DenseFeed,
+            workload,
             auto_drive: true,
             phase_secs: 0.0,
             tick: 0,

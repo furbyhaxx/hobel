@@ -476,9 +476,9 @@ impl RuntimeCore {
         let r = k.prev[o];
         let end = k.end[i] as usize;
         if !r.keep || r.end as usize - o != end - i { return None; }
-        #[cfg(test)]
+        #[cfg(all(debug_assertions, test))]
         let force_copy = k.force_copy;
-        #[cfg(not(test))]
+        #[cfg(all(debug_assertions, not(test)))]
         let force_copy = false;
         #[cfg(debug_assertions)]
         let verify_copy = !force_copy && (k.strict_check || verify_env_enabled());

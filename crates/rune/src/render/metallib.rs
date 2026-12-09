@@ -209,7 +209,7 @@ pub(super) fn uber_shader_and_pipeline(
 ) -> Result<(super::dxbc::Shaders, wgpu::RenderPipeline), super::shader_check::ShaderError> {
     #[cfg(test)]
     let refuse_classic = super::shader_check::refuse_classic();
-    #[cfg(all(not(test), target_os = "macos"))]
+    #[cfg(all(not(test), any(target_os = "macos", target_os = "linux", target_os = "android")))]
     let refuse_classic = false;
     #[cfg(target_os = "macos")]
     if !refuse_classic
@@ -218,6 +218,12 @@ pub(super) fn uber_shader_and_pipeline(
     {
         METALLIB_LOADS.with(|n| n.set(n.get() + 1));
         return Ok((super::dxbc::Shaders::one(shader), pipeline));
+    }
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    if !refuse_classic
+        && let Some((shaders, pipeline)) = super::spirv::load_classic(device, |s| make_pipeline(s))
+    {
+        return Ok((shaders, pipeline));
     }
     #[cfg(test)]
     let wgsl = if refuse_classic { super::shader_check::INVALID_WGSL } else { uber_wgsl() };

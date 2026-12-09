@@ -497,6 +497,16 @@ impl Renderer {
                 source: Source::Precompiled,
             });
         }
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        if let Some((shader, pipeline)) = super::spirv::load_windfoil(device, make_pipeline) {
+            return Ok(Built {
+                bind_layout,
+                layout,
+                shader,
+                pipeline,
+                source: Source::Precompiled,
+            });
+        }
         let (shader, pipeline) = compile(device, windfoil_wgsl(), make_pipeline)?;
         Ok(Built {
             bind_layout,
