@@ -1,5 +1,8 @@
-use rune::{ChromeInsets, Cx, Direction, El, Env, Key, KeyEvent, Runtime, TitlebarAction, col, el};
-use rune_fluent::{Button, ButtonAppearance, FluentTheme, TitleBar};
+use rune::{
+    ChromeInsets, Cx, Direction, El, Env, Key, KeyEvent, Runtime, TextEdit, TitlebarAction, col,
+    el, row,
+};
+use rune_fluent::{Button, ButtonAppearance, FluentTheme, SearchBox, TitleBar};
 
 fn activate(view: fn(&u32, &mut Cx<u32>) -> El) -> u32 {
     let mut runtime = Runtime::new(0, view, (320.0, 100.0), Env::default());
@@ -92,6 +95,49 @@ fn free_header_space_drags_but_the_trailing_slot_keeps_its_press() {
     };
     assert_eq!(click(&mut runtime, x + w / 2.0, y + h / 2.0), None);
     assert_eq!(click(&mut runtime, 100.0, 22.0), Some(TitlebarAction::Drag));
+}
+
+#[test]
+fn centered_titlebar_search_keeps_its_input_and_clears_on_escape() {
+    fn view(query: &TextEdit, cx: &mut Cx<TextEdit>) -> El {
+        let theme = FluentTheme::from_context(cx);
+        TitleBar::new("header", "Notebook")
+            .center(row().w(140.0).child(SearchBox::field(
+                "search",
+                "Search notes",
+                "Clear search",
+                query,
+                &theme,
+                |query| query,
+            )))
+            .build(cx, &theme)
+    }
+    let mut runtime = Runtime::new(TextEdit::new("river"), view, (440.0, 100.0), Env::default());
+    let mut insets = ChromeInsets::default();
+    insets.trailing = 138.0;
+    insets.height = 48.0;
+    runtime.set_chrome_insets(insets);
+    runtime.frame(0.0);
+    let [x, y, w, h] = runtime
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some("search"))
+        .unwrap()
+        .rect;
+    assert!(x + w < 440.0 - insets.trailing);
+    let (x, y) = (x + w / 2.0, y + h / 2.0);
+    runtime.pointer_move(x, y);
+    runtime.pointer_down(x, y);
+    runtime.pointer_move(x + 10.0, y);
+    runtime.pointer_up(x + 10.0, y);
+    assert_eq!(runtime.take_titlebar_action(), None);
+    runtime.frame(0.02);
+    runtime.key(KeyEvent {
+        key: Key::Escape,
+        mods: Default::default(),
+    });
+    runtime.frame(0.04);
+    assert!(runtime.state.text.is_empty());
 }
 
 #[test]

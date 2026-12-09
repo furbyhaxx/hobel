@@ -1,6 +1,6 @@
 //! App content in Rune's custom window titlebar.
 
-use rune::{Cx, Direction, El, Titlebar, col, el, row, text};
+use rune::{Color, Cx, Direction, El, Titlebar, col, el, row, text};
 
 use crate::FluentTheme;
 
@@ -9,8 +9,10 @@ pub struct TitleBar {
     key: String,
     title: String,
     leading: Option<El>,
+    center: Option<El>,
     trailing: Option<El>,
     direction: Direction,
+    fill: Option<Color>,
 }
 
 impl TitleBar {
@@ -27,8 +29,10 @@ impl TitleBar {
             key: key.into(),
             title: title.into(),
             leading: None,
+            center: None,
             trailing: None,
             direction: Direction::Ltr,
+            fill: None,
         }
     }
 
@@ -38,9 +42,22 @@ impl TitleBar {
         self
     }
 
+    /// Places sized content, such as a search box, between two flexible gutters.
+    /// Make the content shrinkable if it should fit smaller windows.
+    pub fn center(mut self, content: El) -> Self {
+        self.center = Some(content);
+        self
+    }
+
     /// Content after the title, such as a search field or command group.
     pub fn trailing(mut self, content: El) -> Self {
         self.trailing = Some(content);
+        self
+    }
+
+    /// Overrides the canvas color, for example to reveal an active window backdrop.
+    pub fn fill(mut self, fill: Color) -> Self {
+        self.fill = Some(fill);
         self
     }
 
@@ -66,6 +83,7 @@ impl TitleBar {
             Self::HEIGHT
         };
         let slot = |key, child| row().key(key).center_y().no_window_drag().child(child);
+        let has_center = self.center.is_some();
         let mut band = row()
             .key("band")
             .dir(self.direction)
@@ -87,6 +105,11 @@ impl TitleBar {
                     .selection_enabled(false)
                     .truncate(),
             )
+            .children(
+                self.center
+                    .map(|child| slot("center", child).min_w(0.0).shrink()),
+            )
+            .children(has_center.then(|| el().key("end-gutter").grow(1.0).min_w(0.0)))
             .children(self.trailing.map(|child| slot("trailing", child)));
         if insets.height > 0.0 {
             band = band.window_drag();
@@ -94,7 +117,7 @@ impl TitleBar {
         col()
             .key(self.key)
             .w_full()
-            .fill(theme.canvas())
+            .fill(self.fill.unwrap_or_else(|| theme.canvas()))
             .children((insets.top > 0.0).then(|| el().key("reveal").h(insets.top)))
             .child(band)
     }

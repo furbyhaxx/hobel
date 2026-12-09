@@ -7,6 +7,7 @@ description = "Fluent 2-inspired components and window chrome for Rune"
 
 [dependencies]
 rune = { workspace = true }
+rune-icons = { workspace = true }
 rune-kit = { workspace = true }
 
 [dev-dependencies]

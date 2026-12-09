@@ -4368,6 +4368,7 @@ name = "rune-fluent"
 version = "0.0.3"
 dependencies = [
  "rune",
+ "rune-icons",
  "rune-kit",
 ]
 

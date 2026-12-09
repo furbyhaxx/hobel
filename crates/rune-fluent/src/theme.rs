@@ -28,8 +28,10 @@ pub struct FluentTheme {
 
 impl FluentTheme {
     pub const BODY: TextStyle = TextStyle::new(14.0, 400.0).lh(20.0);
+    pub const CAPTION: TextStyle = TextStyle::new(12.0, 400.0).lh(16.0);
+    pub const SUBTITLE: TextStyle = TextStyle::new(20.0, 600.0).lh(28.0);
+    pub const TITLE: TextStyle = TextStyle::new(28.0, 600.0).lh(36.0);
     pub(crate) const BUTTON: TextStyle = TextStyle::new(14.0, 600.0).lh(20.0);
-    pub(crate) const CAPTION: TextStyle = TextStyle::new(12.0, 400.0).lh(16.0);
 
     /// Resolves the current light, dark, or system contrast palette. Pass the resolved
     /// theme as part of the version of any memo that captures it.
@@ -60,6 +62,11 @@ impl FluentTheme {
         self.secondary_text
     }
 
+    /// Accent foreground for selected indicators on the canvas.
+    pub fn accent(self) -> Color {
+        self.accent
+    }
+
     /// The user-selected colors from a forced-colors or contrast theme.
     pub fn system_contrast(colors: SystemContrast) -> Self {
         Self {
@@ -87,13 +94,23 @@ impl FluentTheme {
 
     /// A light or dark palette. Increased contrast strengthens neutral boundaries.
     pub fn standard(dark: bool, increased_contrast: bool) -> Self {
-        let color = |value| rune::color::hex(value).expect("valid Fluent theme color");
+        let color = |value: u32| {
+            let channel =
+                |shift: u32| rune::color::srgb_decode(((value >> shift) & 0xff) as f32 / 255.0);
+            Color {
+                r: channel(16),
+                g: channel(8),
+                b: channel(0),
+                a: 1.0,
+            }
+        };
         let pick = |light, dark_value| color(if dark { dark_value } else { light });
-        let text = pick("#242424", "#ffffff");
-        let surface = pick("#ffffff", "#292929");
+        let text = pick(0x242424, 0xffffff);
+        let surface = pick(0xffffff, 0x292929);
+        let on_accent = pick(0xffffff, 0x102535);
         Self {
             forced_colors: false,
-            canvas: pick("#f5f5f5", "#202020"),
+            canvas: pick(0xf5f5f5, 0x202020),
             surface,
             text,
             button_fill: surface,
@@ -102,23 +119,23 @@ impl FluentTheme {
             secondary_text: if increased_contrast {
                 text
             } else {
-                pick("#616161", "#d6d6d6")
+                pick(0x616161, 0xd6d6d6)
             },
             stroke: if increased_contrast {
                 text
             } else {
-                pick("#8a8a8a", "#777777")
+                pick(0x8a8a8a, 0x777777)
             },
-            hover: pick("#ebebeb", "#383838"),
-            pressed: pick("#d6d6d6", "#474747"),
-            accent: color("#0f6cbd"),
-            accent_hover: color("#115ea3"),
-            accent_pressed: color("#0c3b66"),
-            on_accent: Color::WHITE,
-            on_active_accent: Color::WHITE,
-            focus: pick("#242424", "#ffffff"),
-            disabled_fill: pick("#e0e0e0", "#333333"),
-            disabled_text: pick("#707070", "#9e9e9e"),
+            hover: pick(0xebebeb, 0x383838),
+            pressed: pick(0xd6d6d6, 0x474747),
+            accent: pick(0x0f6cbd, 0x61c5fa),
+            accent_hover: pick(0x115ea3, 0x7acffb),
+            accent_pressed: pick(0x0c3b66, 0x4aa5d9),
+            on_accent,
+            on_active_accent: on_accent,
+            focus: text,
+            disabled_fill: pick(0xe0e0e0, 0x333333),
+            disabled_text: pick(0x707070, 0x9e9e9e),
         }
     }
 }
