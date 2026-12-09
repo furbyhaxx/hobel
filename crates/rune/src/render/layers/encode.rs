@@ -118,7 +118,15 @@ impl Renderer {
             if let (Disposition::Render { .. } | Disposition::Cached { .. }, Some(t)) = (disposition, &self.layers.targets[index]) {
                 let pipeline = if self.layer_blend(target) == Blend::PlusLighter {
                     &self.layers.additive.as_ref().expect("prepared dissolve").1
-                } else { &self.layers.pipelines.iter().find(|(f, _)| *f == format).expect("Renderer::add_format first").1 };
+                } else {
+                    #[cfg(target_os = "android")]
+                    let android_pinned = if format == self.format { self.pinned.as_deref() } else if format == FORMAT { self.pinned_layer.as_deref() } else { None }
+                        .and_then(|p| p.get(variant::ANDROID_LAYER_SLOT))
+                        .and_then(Option::as_ref);
+                    #[cfg(not(target_os = "android"))]
+                    let android_pinned: Option<&wgpu::RenderPipeline> = None;
+                    android_pinned.unwrap_or_else(|| &self.layers.pipelines.iter().find(|(f, _)| *f == format).expect("Renderer::add_format first").1)
+                };
                 pass.set_pipeline(pipeline);
                 if let Some(properties) = &self.springs { pass.set_bind_group(1, &properties.group, &[]); }
                 pass.set_bind_group(0, &t.composite, &[]);

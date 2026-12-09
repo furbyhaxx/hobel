@@ -65,6 +65,8 @@ mod touch_tests;
 #[cfg(target_os = "android")]
 pub(crate) use bridge::{clipboard_revision, open_url};
 #[cfg(target_os = "android")]
+pub use bridge::install_apk;
+#[cfg(target_os = "android")]
 pub use host::jni_on_load;
 #[cfg(target_os = "android")]
 pub(crate) use host::{notify_opened, post_message_dialog, run, run_windows};

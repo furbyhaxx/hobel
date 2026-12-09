@@ -261,8 +261,28 @@ impl Renderer {
         let frame_pipeline = self.draw_pipeline(format, target);
         pass.set_pipeline(frame_pipeline);
         // The pinned pipelines draw runs of one kind (`variant::PINNED` / `PINNED_ANDROID`), in
-        // paint order, whenever the pass targets `self.format` with the frame's own uber pipeline
-        // (including isolated SDR layers that share `self.format`, excluding additive/subpixel passes).
+        // paint order, avoiding additive layers and subpixel text passes. On Android, isolated
+        // layers sharing `self.format` reuse `self.pinned` directly, while differing `layers::FORMAT`
+        // targets use `self.pinned_layer`.
+        #[cfg(target_os = "android")]
+        let pinned = if self.layer_blend(target) == Blend::PlusLighter
+            || matches!(
+                (&self.lcd, self.lcd_frame && format == self.format, target),
+                (variant::Lcd::Built(_), true, None)
+            ) {
+            None
+        } else if format == self.format {
+            self.pinned
+                .as_deref()
+                .filter(|p| p.iter().any(Option::is_some))
+        } else if target.is_some() && format == layers::FORMAT {
+            self.pinned_layer
+                .as_deref()
+                .filter(|p| p.iter().any(Option::is_some))
+        } else {
+            None
+        };
+        #[cfg(not(target_os = "android"))]
         let pinned = self.pinned.as_deref().filter(|p| {
             p.iter().any(Option::is_some)
                 && std::ptr::eq(frame_pipeline, &self.pipeline)
@@ -335,7 +355,7 @@ impl Renderer {
                 let pipeline = pinned
                     .get(slot)
                     .and_then(Option::as_ref)
-                    .unwrap_or(&self.pipeline);
+                    .unwrap_or(frame_pipeline);
                 if !std::ptr::eq(pipeline, bound) {
                     pass.set_pipeline(pipeline);
                     bound = pipeline;

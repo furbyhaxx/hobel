@@ -152,6 +152,11 @@ impl BottomSheetState {
         self.fraction.get()
     }
 
+    /// Opens or moves to `detent` using the provided `detents` set.
+    pub fn open_with(&mut self, detent: SheetDetent, detents: &[f32]) {
+        self.step_with(SheetEvent::Open(detent), detents);
+    }
+
     /// Opens or moves to `detent`.
     pub fn open(&mut self, detent: SheetDetent) {
         self.step(SheetEvent::Open(detent));
@@ -221,8 +226,12 @@ impl ScrollPull {
         let previous = self.sample.get();
         let next = match (previous, pos.source, -pos.offset[1]) {
             (_, ScrollSource::Direct, distance) if distance > 0.0 => {
-                // The scroll view rubber-bands its contents. Transfer most of that pull to the panel.
-                let f = (detent - distance * 1.8 / height).max(0.0);
+                // Invert the scroll view's rubber-band curve (`over * 0.55 / (1 + over * 0.55 / 300)`)
+                // so pulling down tracks the finger 1:1 instead of saturating partway down the sheet.
+                let c = 0.55_f32;
+                let denom = (c * (1.0 - distance / 300.0)).max(0.05);
+                let travel = (distance / denom).min(height);
+                let f = (detent - travel / height).max(0.0);
                 fraction.snap(f);
                 offset.snap([0.0, (1.0 - f) * height]);
                 Pull::Tracking(f)
@@ -287,7 +296,12 @@ fn step(state: &mut State, event: SheetEvent, detents: &[f32]) -> Effects<SheetE
                 current
             }
             .clamp(0.0, 1.0);
-            let f = if velocity_y >= 1200.0 && projected < 0.20 {
+            let single_detent = nonzero_detents(detents).count() <= 1;
+            let f = if (velocity_y >= 1200.0 && projected < 0.20)
+                || (single_detent
+                    && ((velocity_y >= 700.0 && current < detent.fraction() - 0.12)
+                        || current <= detent.fraction() * 0.72))
+            {
                 0.0
             } else {
                 stops()
@@ -603,17 +617,19 @@ impl<'a, S: 'static> BottomSheet<'a, S> {
             .role(if self.modal { "dialog" } else { "region" })
             .corners([28.0, 28.0, 0.0, 0.0])
             .continuous_corners()
-            .clip_corners([28.0, 28.0, 0.0, 0.0])
             .live_offset(self.state.offset.smooth(spring))
             .drawn_rect_into(&panel_rect)
             .transition(if reduced {
                 Transition::none()
             } else {
-                Transition::move_edge(Edge::Bottom)
-                    .fade_last(0.1)
-                    .springs(SpringPair { enter: spring, exit: spring })
+                let t = Transition::move_edge(Edge::Bottom)
+                    .springs(SpringPair { enter: spring, exit: spring });
+                if cfg!(target_os = "android") { t } else { t.fade_last(0.1) }
             })
             .child(content);
+        if !cfg!(target_os = "android") {
+            surface = surface.clip_corners([28.0, 28.0, 0.0, 0.0]);
+        }
         surface = match self.surface {
             SheetSurface::Theme => surface.fill(k.c.layer_01),
             SheetSurface::Solid(c) => surface.fill(c),

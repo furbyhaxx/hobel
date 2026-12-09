@@ -33,6 +33,7 @@ import android.view.accessibility.AccessibilityNodeProvider
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import java.io.File
 import java.io.IOException
 
 /**
@@ -836,6 +837,63 @@ open class RuneView(
             null
         } catch (_: ActivityNotFoundException) {
             "no app opens this link"
+        } catch (e: RuntimeException) {
+            e.message ?: e.javaClass.simpleName
+        }
+    }
+
+    /**
+     * Called by Rust (via JNI) to launch the system package installer for a local APK file.
+     *
+     * Copies the APK into `cacheDir/rune-updates/` if needed so [RuneCaptureProvider] can serve
+     * it with a temporary read-only `content://` grant. On Android 8+ (API 26+), opens the
+     * per-app "Install unknown apps" settings screen when [PackageManager.canRequestPackageInstalls]
+     * is false, returning `"permission_required"` so the caller can retry once granted.
+     * Returns `null` on success, or an error string on failure.
+     */
+    fun installApk(path: String): String? {
+        val source = File(path)
+        if (!source.isFile) return "APK file not found"
+        val app = context.applicationContext
+        val target = findActivity(context)
+        if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
+            val settings = Intent(
+                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${app.packageName}"),
+            )
+            if (target == null) settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return try {
+                (target ?: context).startActivity(settings)
+                "permission_required"
+            } catch (e: RuntimeException) {
+                e.message ?: e.javaClass.simpleName
+            }
+        }
+        val updatesDir = RuneCaptureProvider.apkDirectory(app)
+        if (!updatesDir.mkdirs() && !updatesDir.isDirectory) return "could not create update directory"
+        val rawName = source.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safeName = if (rawName.endsWith(".apk", ignoreCase = true)) rawName else "$rawName.apk"
+        val staged = File(updatesDir, safeName)
+        try {
+            if (source.canonicalFile != staged.canonicalFile) {
+                source.inputStream().use { input ->
+                    staged.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        } catch (e: IOException) {
+            return e.message ?: "could not stage APK"
+        }
+        val uri = RuneCaptureProvider.apkUri(app, safeName)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (target == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            (target ?: context).startActivity(intent)
+            null
+        } catch (_: ActivityNotFoundException) {
+            "no package installer available"
         } catch (e: RuntimeException) {
             e.message ?: e.javaClass.simpleName
         }

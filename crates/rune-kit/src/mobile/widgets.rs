@@ -436,11 +436,16 @@ impl ProgressButton {
         let ink = super::ink_on_accent(k, accent);
         let font = TextStyle { size: 15.0, weight: 600.0, line_height: 20.0, ..k.ty.body_medium };
         let progress_bar = (self.progress > 0.0).then(|| {
-            el().key("progress-button-fill")
+            let mut bar = el()
+                .key("progress-button-fill")
                 .pin(Some(0.0), Some(0.0), None, Some(0.0))
                 .w_frac(self.progress)
                 .fill(fill_shade)
-                .a11y_hidden()
+                .a11y_hidden();
+            if cfg!(target_os = "android") {
+                bar = bar.corners([999.0, 0.0, 0.0, 999.0]);
+            }
+            bar
         });
         let content = row()
             .w_full()
@@ -450,18 +455,20 @@ impl ProgressButton {
             .gap(8.0)
             .children(self.icon.map(|glyph| icon(glyph, 18.0).color(ink).a11y_hidden()))
             .child(text(self.label.clone()).font(font).color(ink).truncate().a11y_hidden());
-        let button = row()
+        let mut button = row()
             .w_full()
             .min_h(h)
             .min_w(h)
             .radius(999.0)
             .continuous_corners()
-            .clip_rounded(999.0)
             .fill(track_fill)
             .role("button")
             .label(self.label)
             .children(progress_bar)
             .child(content);
+        if !cfg!(target_os = "android") {
+            button = button.clip_rounded(999.0);
+        }
         let button = k.elevate(button, &k.elevation.raised);
         if self.acts.is_empty() {
             button.disabled(true)

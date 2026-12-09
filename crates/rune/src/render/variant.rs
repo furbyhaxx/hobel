@@ -69,15 +69,20 @@ pub(crate) const PINNED: [u32; 3] = [
 /// so mobile tile GPUs (Adreno 6xx) avoid register-spill stalls on the monolithic uber+Windfoil
 /// fragment shader.
 #[cfg(target_os = "android")]
-pub(crate) const PINNED_ANDROID: [u32; 7] = [
+pub(crate) const PINNED_ANDROID: [u32; 8] = [
     Kind::Rect.as_u32(),
     Kind::Shadow.as_u32(),
     Kind::Glyph.as_u32(),
     Kind::Inset.as_u32(),
     Kind::Gradient.as_u32(),
     Kind::Image.as_u32(),
+    Kind::Layer.as_u32(),
     Kind::Radial.as_u32(),
 ];
+
+/// Slot index of the pinned `Kind::Layer` composite pipeline in `PINNED_ANDROID`.
+#[cfg(target_os = "android")]
+pub(crate) const ANDROID_LAYER_SLOT: usize = 6;
 
 /// Extra Android fast-path pipeline slots appended after `PINNED_ANDROID`:
 /// - `ANDROID_PLAIN_RECT_SLOT`: flat unrounded rect (`params.x == 0`, `params.z == 0`, `radii == 0`, `fade == 0`).
@@ -724,9 +729,55 @@ impl Renderer {
         self.pinned = Some(Vec::new());
     }
 
+    /// Starts making Android's pinned pipelines for offscreen `layers::FORMAT` targets when their
+    /// format differs from `self.format` (when they match, `draw_instances` reuses `self.pinned`
+    /// directly without compiling a duplicate pipeline set).
+    #[cfg(target_os = "android")]
+    pub(super) fn start_pinned_layer(&mut self, device: &wgpu::Device) {
+        if self.vertex_entry != "vs"
+            || self.format == super::layers::FORMAT
+            || self.pinned_layer.is_some()
+            || self.pinned_layer_building.is_some()
+        {
+            return;
+        }
+        let (sent, done) = std::sync::mpsc::channel();
+        let windfoil = matches!(self.uber, Uber::Windfoil { .. });
+        let (device, layout, wake) = (device.clone(), self.layout.clone(), self.frame_wake.clone());
+        let spawned = std::thread::Builder::new()
+            .name("rune-pinned-layer".into())
+            .spawn(move || {
+                let built = make_pinned_android(&device, &layout, super::layers::FORMAT, windfoil);
+                super::pipeline_cache::persist_async(&device);
+                sent.send(built).ok();
+                if let Some(wake) = wake {
+                    wake.notify();
+                }
+            });
+        if spawned.is_ok() {
+            self.pinned_layer_building = Some(done);
+        } else {
+            self.pinned_layer = Some(Vec::new());
+        }
+    }
+
     /// Takes the pinned pipelines once their thread has made them for this format (one made for a format the
     /// renderer has since left is dropped, and that format's next use starts again).
     pub(super) fn take_pinned(&mut self) {
+        #[cfg(target_os = "android")]
+        if let Some(done) = &self.pinned_layer_building {
+            match done.try_recv() {
+                Ok(pinned) => {
+                    self.pinned_layer = Some(pinned);
+                    self.pinned_layer_building = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.pinned_layer = Some(Vec::new());
+                    self.pinned_layer_building = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            }
+        }
         let Some((format, done)) = &self.pinned_building else {
             return;
         };
@@ -791,6 +842,11 @@ impl Renderer {
         self.lcd = Lcd::Unbuilt;
         // The pinned pipelines again from the new shader, on their thread: the general shader draws until they're in.
         self.pinned_extra.clear();
+        #[cfg(target_os = "android")]
+        {
+            self.pinned_layer = None;
+            self.pinned_layer_building = None;
+        }
         self.start_pinned(device);
     }
 }

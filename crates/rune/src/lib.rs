@@ -400,6 +400,7 @@ pub use platform::accent::system_accent;
 #[cfg(target_os = "android")]
 pub mod android {
     pub use crate::platform::android::handle_open_url;
+    pub use crate::platform::android::install_apk;
     pub use crate::platform::android::permissions;
 }
 

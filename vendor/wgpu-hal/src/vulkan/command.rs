@@ -137,8 +137,11 @@ impl super::CommandEncoder {
         // memory (such as NVIDIA) return it. None of the pool's buffers are pending here,
         // which `reset_all` already requires. If creating the new pool fails, fall back to
         // freeing unused buffers, resetting, and trimming the existing pool (gfx-rs/wgpu#10880).
+        // On Android, Adreno's `vkDestroyCommandPool` / `vkAllocateCommandBuffers` frees and
+        // re-allocates kernel GPU command pages (`kgsl`) on every shrink, stalling the UI thread
+        // by 50–100 ms per frame whenever pass counts fluctuate; keep the pool warm there.
         self.free.append(&mut self.discarded);
-        if !self.free.is_empty() {
+        if !self.free.is_empty() && !cfg!(target_os = "android") {
             let vk_info = vk::CommandPoolCreateInfo::default()
                 .queue_family_index(self.device.family_index)
                 .flags(vk::CommandPoolCreateFlags::TRANSIENT);
@@ -159,16 +162,18 @@ impl super::CommandEncoder {
                 .raw
                 .reset_command_pool(self.raw, vk::CommandPoolResetFlags::default())
         };
-        match self.device.extension_fns.maintenance1 {
-            Some(super::ExtensionFn::Extension(ref ext)) => unsafe {
-                ext.trim_command_pool(self.raw, vk::CommandPoolTrimFlagsKHR::empty());
-            },
-            Some(super::ExtensionFn::Promoted) => unsafe {
-                self.device
-                    .raw
-                    .trim_command_pool(self.raw, vk::CommandPoolTrimFlags::empty());
-            },
-            None => {}
+        if !cfg!(target_os = "android") {
+            match self.device.extension_fns.maintenance1 {
+                Some(super::ExtensionFn::Extension(ref ext)) => unsafe {
+                    ext.trim_command_pool(self.raw, vk::CommandPoolTrimFlagsKHR::empty());
+                },
+                Some(super::ExtensionFn::Promoted) => unsafe {
+                    self.device
+                        .raw
+                        .trim_command_pool(self.raw, vk::CommandPoolTrimFlags::empty());
+                },
+                None => {}
+            }
         }
     }
 }

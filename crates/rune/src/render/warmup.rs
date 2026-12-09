@@ -35,6 +35,11 @@ pub(super) struct WarmRenderer {
         std::sync::mpsc::Receiver<Vec<Option<wgpu::RenderPipeline>>>,
     )>,
     #[cfg(target_os = "android")]
+    pub(super) pinned_layer: Option<Vec<Option<wgpu::RenderPipeline>>>,
+    #[cfg(target_os = "android")]
+    pub(super) pinned_layer_building:
+        Option<std::sync::mpsc::Receiver<Vec<Option<wgpu::RenderPipeline>>>>,
+    #[cfg(target_os = "android")]
     pub(super) pinned_slots: Vec<u8>,
     pub(super) kinds: Vec<Option<Kind>>,
     pub(super) lcd_frame: bool,
@@ -96,6 +101,10 @@ impl Renderer {
             pinned_extra,
             pinned_building,
             #[cfg(target_os = "android")]
+            pinned_layer,
+            #[cfg(target_os = "android")]
+            pinned_layer_building,
+            #[cfg(target_os = "android")]
             pinned_slots,
             kinds,
             lcd_frame,
@@ -148,6 +157,10 @@ impl Renderer {
             pinned,
             pinned_extra,
             pinned_building,
+            #[cfg(target_os = "android")]
+            pinned_layer,
+            #[cfg(target_os = "android")]
+            pinned_layer_building,
             #[cfg(target_os = "android")]
             pinned_slots,
             kinds,
@@ -232,6 +245,10 @@ impl Renderer {
             pinned_extra,
             pinned_building,
             #[cfg(target_os = "android")]
+            pinned_layer,
+            #[cfg(target_os = "android")]
+            pinned_layer_building,
+            #[cfg(target_os = "android")]
             pinned_slots,
             kinds,
             lcd_frame,
@@ -282,6 +299,10 @@ impl Renderer {
             pinned,
             pinned_extra,
             pinned_building,
+            #[cfg(target_os = "android")]
+            pinned_layer,
+            #[cfg(target_os = "android")]
+            pinned_layer_building,
             #[cfg(target_os = "android")]
             pinned_slots,
             kinds,

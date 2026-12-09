@@ -163,14 +163,15 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
             c"shareText",
             c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
         );
+        let install_apk = get_method(c"installApk", c"(Ljava/lang/String;)Ljava/lang/String;");
         let get_clipboard = get_method(c"getClipboard", c"()Ldev/rune/RuneClipboard;");
         let update_selection_ui = get_method(c"updateSelectionUi", selection_jni::UPDATE_SELECTION_UI_SIG);
         let set_surface_translucent = get_method(c"setSurfaceTranslucent", c"(Z)V");
         let post_message_dialog = get_method(c"postMessageDialog", super::message_dialog::POST_SIGNATURE);
         let system_api = system_api::Methods::new(get_method);
         if let Some(del) = (**env).DeleteLocalRef { del(env, cls); }
-        if !open_url.is_null() || !share_text.is_null() {
-            bridge::set_link_target(env, view, open_url, share_text);
+        if !open_url.is_null() || !share_text.is_null() || !install_apk.is_null() {
+            bridge::set_link_target(env, view, open_url, share_text, install_apk);
         }
         if !get_clipboard.is_null() { bridge::init_clipboard(env, view, get_clipboard); }
         let global = new_global(env, view);
