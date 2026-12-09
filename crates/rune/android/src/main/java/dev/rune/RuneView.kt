@@ -70,6 +70,9 @@ open class RuneView(
         context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
     private val tmpRect = Rect()
     private val tmpLocation = IntArray(2)
+    private var touchIds = IntArray(16)
+    private var touchCoords = FloatArray(32)
+    private var touchTimes = LongArray(16)
     private val systemPrefs = RuneSystemPrefs(context, mainHandler) { syncSystemPreferences() }
     private var pointerConfiguration = ViewConfiguration.get(context)
     internal var onBackSync: (() -> Unit)? = null
@@ -618,30 +621,52 @@ open class RuneView(
             }
             MotionEvent.ACTION_MOVE -> {
                 val history = event.historySize
+                val total = (history + 1) * count
+                if (total <= 1) {
+                    if (count <= 0) return false
+                    nativeTouch(
+                        MotionEvent.ACTION_MOVE,
+                        flags,
+                        event.getPointerId(0),
+                        event.getX(0),
+                        event.getY(0),
+                        event.eventTime,
+                    )
+                    return true
+                }
+                if (touchIds.size < total) {
+                    val next = total.coerceAtLeast(touchIds.size * 2)
+                    touchIds = IntArray(next)
+                    touchCoords = FloatArray(next * 2)
+                    touchTimes = LongArray(next)
+                }
+                var out = 0
                 for (h in 0 until history) {
                     val t = event.getHistoricalEventTime(h)
                     for (p in 0 until count) {
-                        nativeTouch(
-                            MotionEvent.ACTION_MOVE,
-                            flags,
-                            event.getPointerId(p),
-                            event.getHistoricalX(p, h),
-                            event.getHistoricalY(p, h),
-                            t,
-                        )
+                        touchIds[out] = event.getPointerId(p)
+                        touchCoords[out * 2] = event.getHistoricalX(p, h)
+                        touchCoords[out * 2 + 1] = event.getHistoricalY(p, h)
+                        touchTimes[out] = t
+                        out++
                     }
                 }
                 val t = event.eventTime
                 for (p in 0 until count) {
-                    nativeTouch(
-                        MotionEvent.ACTION_MOVE,
-                        flags,
-                        event.getPointerId(p),
-                        event.getX(p),
-                        event.getY(p),
-                        t,
-                    )
+                    touchIds[out] = event.getPointerId(p)
+                    touchCoords[out * 2] = event.getX(p)
+                    touchCoords[out * 2 + 1] = event.getY(p)
+                    touchTimes[out] = t
+                    out++
                 }
+                nativeTouchBatch(
+                    MotionEvent.ACTION_MOVE,
+                    flags,
+                    out,
+                    touchIds,
+                    touchCoords,
+                    touchTimes,
+                )
                 return true
             }
             MotionEvent.ACTION_POINTER_UP -> {
@@ -1260,6 +1285,14 @@ open class RuneView(
         xPx: Float,
         yPx: Float,
         timeMs: Long,
+    )
+    private external fun nativeTouchBatch(
+        action: Int,
+        flags: Int,
+        count: Int,
+        pointerIds: IntArray,
+        coordsPx: FloatArray,
+        timesMs: LongArray,
     )
     private external fun nativeLongPressTimeout(timeoutMs: Int)
     private external fun nativeWake()

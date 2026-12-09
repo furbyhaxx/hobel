@@ -5,15 +5,15 @@ document:
   title: "Out-of-the-box performance for large apps and Android"
   description: "Make naive Rune apps fast by default across Android, desktop, and heavy trees without manual memo/live/workarounds"
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-09T09:33:00+01:00"
-  updated_at: "2026-12-09T09:33:00+01:00"
+  updated_at: "2026-12-09T10:15:00+01:00"
   created_by: "orchestrator"
   updated_by: "orchestrator"
   changelog:
-    - revision: 1
-      reason: "initial executable plan covering Android defaults, mobile GPU/TBDR cost, frame pacing, paint reuse, and automatic scaling for large apps"
-      changes: ["created"]
+    - revision: 2
+      reason: "recorded landed perf-lighthouse app, Slices 1-2, rounded-clip scroll shift, Android touch batching + step-before-acquire + on_frame_encoded, and LayoutStore visual-only skip"
+      changes: ["updated progress"]
 ---
 
 ## Goal
@@ -22,9 +22,15 @@ Make an unoptimized, idiomatic Rune app—including large, dense screens and And
 
 ## Progress
 
-- **Done:** Root-cause audit across Android host, Vulkan/`wgpu` renderer, `rune-text`, `rune-kit`, and commit/paint reuse.
-- **Now:** Slice 1 (stop Android's frame-1 Windfoil stall, enable persistent Vulkan `PipelineCache`, fix dev `PaintKeep` copy disabling) and Slice 2 (TBDR-safe mobile renderer & `rune-kit` defaults).
-- **Next:** Slice 3 (Android scroll shift + partial damage), Slice 4 (Android vsync pacing, batched touch, off-UI-thread Vulkan raster/present), Slice 5 (automatic scaling for large/heavy trees), Slice 6 (shader & Vulkan submission overhead).
+- **Done:**
+  - Cross-platform `examples/perf-lighthouse` benchmark app (desktop, Android, web) with 5 workloads and live FPS/p50/p95/p99/jank HUD.
+  - **Slice 1:** Android/iOS default `FontSmoothing::Off` (Classic R8 atlas, no frame-1 Windfoil compile freeze), persistent on-disk Vulkan `PipelineCache` (`crates/rune/src/render/pipeline_cache.rs`), pinned pipelines enabled for isolated layers sharing `self.format`, `PaintKeep` real copy enabled in non-test debug runs, and optimized dev dependencies in `scripts/android_app.py`.
+  - **Slice 2:** 8-bit `Rgba8Unorm` isolated layers on Android, demand-driven `COPY_SRC` on Android swapchains (preserves UBWC/AFBC), `NavigationBar`/`TopAppBar` default translucent fill without live backdrop blur (`.frosted(true)` opt-in), and `Navigator` `Slide` transition without full-screen opacity layer.
+  - **Slice 3 (partial):** Rounded-clipped cards (`clip_radius`/`clip_corners`) eligible for scroll-translated `PaintKeep` shift reuse at fractional Android scales (`2.625`/`2.75`/`3.0`/`3.5`).
+  - **Slice 4 (partial):** Batched Android `MotionEvent` history (`nativeTouchBatch`), Android `step_before_acquire` (overlaps CPU layout/paint with GPU frame N−1), and `App::on_frame_encoded` wired on Android pages.
+  - **Slice 5 (partial):** `rune-taffy::LayoutStore::compute_layout` short-circuits cleanly on visual-only commits when no layout slot was dirtied.
+- **Now:** Remaining Slice 3 (Android selective partial damage + `.hit()` shift support) and Slice 4 (Choreographer `frameTimeNanos` handoff, dedicated Rust Vulkan raster/present thread, Android `should_poll_after_encoder` audit).
+- **Next:** Remaining Slice 5 (auto-memoized heavy `rune-kit` chrome/routes, `ListView::builder`, fixed-size relayout boundaries, lazy `prev_entry` in `Navigator`, scoped view regions) and Slice 6 (shader slimming, precompiled SPIR-V, single-submit Vulkan path).
 
 ## Non-goals
 

@@ -19,7 +19,9 @@ pub(crate) const EMBED_MAX_LOST_RETRIES: u8 = 5;
 pub(crate) enum EmbedSurfaceHealth {
     #[default]
     Ready,
-    Retrying { failures: u8 },
+    Retrying {
+        failures: u8,
+    },
     GaveUp,
 }
 
@@ -88,10 +90,29 @@ pub(crate) trait EmbedSurface {
     fn render(&mut self, prepared: &mut Self::Prepared, dt: f64, update_ms: f64) -> bool;
     fn submit_and_present(&mut self, prepared: Self::Prepared) -> Instant;
     fn clock_and_rt_mut(&mut self) -> (&mut FrameClock, &mut RuntimeCore);
-    fn with_driver<R>(&mut self, f: impl FnOnce(&mut FrameClock, &mut RuntimeCore, &mut dyn AppDriver) -> R) -> R;
+    fn with_driver<R>(
+        &mut self,
+        f: impl FnOnce(&mut FrameClock, &mut RuntimeCore, &mut dyn AppDriver) -> R,
+    ) -> R;
+    /// Whether this host steps the runtime before acquiring a swapchain drawable so CPU layout
+    /// and paint overlap with the GPU finishing the previous frame instead of stalling in
+    /// `vkAcquireNextImageKHR` first.
+    fn step_before_acquire(&self) -> bool {
+        false
+    }
+    fn on_frame_encoded(
+        &mut self,
+        _at: Instant,
+        _started: Instant,
+        _update_ms: f64,
+        _presents_at: Option<Instant>,
+    ) {
+    }
     /// Whether the embedding host drains `rt.shell_request` and `rt.host.user_close_request`
     /// itself after the frame (Android page stack) instead of discarding them in `flush_requests`.
-    fn preserve_shell_requests(&self) -> bool { false }
+    fn preserve_shell_requests(&self) -> bool {
+        false
+    }
 }
 
 struct EmbedFrameHost<'a, E: EmbedSurface> {
@@ -112,7 +133,11 @@ impl<E: EmbedSurface> FrameHost for EmbedFrameHost<'_, E> {
         }
         let (_, rt) = self.surface.clock_and_rt_mut();
         let _ = rt.follow_font_families();
-        Gate::Draw
+        if self.surface.step_before_acquire() {
+            Gate::PreStepped(self.step_runtime())
+        } else {
+            Gate::Draw
+        }
     }
 
     #[inline]
@@ -138,7 +163,15 @@ impl<E: EmbedSurface> FrameHost for EmbedFrameHost<'_, E> {
         let compositing = self.surface.compositor_animating();
         let preserve_shell = self.surface.preserve_shell_requests();
         let (animating, dt, update_ms) = self.surface.with_driver(|clock, rt, app| {
-            step_and_flush_at(clock, rt, app, frame_time, started, compositing, preserve_shell)
+            step_and_flush_at(
+                clock,
+                rt,
+                app,
+                frame_time,
+                started,
+                compositing,
+                preserve_shell,
+            )
         });
         StepInfo {
             runtime_animating: animating,
@@ -172,7 +205,10 @@ impl<E: EmbedSurface> FrameHost for EmbedFrameHost<'_, E> {
     #[inline]
     fn on_missed(&mut self, missed: Missed, stepped: bool) {
         let t0 = self.t0.unwrap_or_else(crate::time::now);
-        let retry_now = self.surface.surface_health_mut().step(EmbedSurfaceEvent::Missed(missed));
+        let retry_now = self
+            .surface
+            .surface_health_mut()
+            .step(EmbedSurfaceEvent::Missed(missed));
         let comp_animating = self.surface.compositor_animating();
         let preserve_shell = self.surface.preserve_shell_requests();
         self.summary = if stepped {
@@ -186,7 +222,11 @@ impl<E: EmbedSurface> FrameHost for EmbedFrameHost<'_, E> {
     }
 
     #[inline]
-    fn prepare_render(&mut self, drawable: Self::Drawable, _info: &mut StepInfo) -> RenderPrep<Self::Prepared> {
+    fn prepare_render(
+        &mut self,
+        drawable: Self::Drawable,
+        _info: &mut StepInfo,
+    ) -> RenderPrep<Self::Prepared> {
         RenderPrep::Ready(self.surface.prepare(drawable))
     }
 
@@ -209,7 +249,11 @@ impl<E: EmbedSurface> FrameHost for EmbedFrameHost<'_, E> {
     #[inline]
     fn settle(&mut self, submitted: Instant, info: &StepInfo) {
         let t0 = self.t0.unwrap_or(submitted);
-        self.surface.surface_health_mut().step(EmbedSurfaceEvent::Presented);
+        self.surface
+            .on_frame_encoded(submitted, t0, info.update_ms, info.presents_at);
+        self.surface
+            .surface_health_mut()
+            .step(EmbedSurfaceEvent::Presented);
         let (_, rt) = self.surface.clock_and_rt_mut();
         self.summary = frame_summary_presented(rt, submitted, t0, info.animating);
     }
@@ -245,7 +289,11 @@ pub(crate) fn run_embed_frame<E: EmbedSurface>(surface: &mut E) -> FrameSummary 
 /// pop-up menus (Android, iOS), queued pop-ups are delivered to the app's fallback hook instead of
 /// being cancelled. Leaves `rt.host.haptics` intact so the embedding host drains them via
 /// `LayerHost::take_haptics()`.
-pub(crate) fn flush_requests_with(rt: &mut RuntimeCore, app: &mut dyn AppDriver, preserve_shell: bool) {
+pub(crate) fn flush_requests_with(
+    rt: &mut RuntimeCore,
+    app: &mut dyn AppDriver,
+    preserve_shell: bool,
+) {
     crate::clipboard::flush_memory(rt);
     if rt.front_is_text_menu() {
         // Left for the embedding host (e.g. Android's floating ActionMode) via `take_text_menu`.
@@ -330,7 +378,13 @@ pub(crate) fn missed_after_step(
 ) -> FrameSummary {
     FrameSummary {
         drew: false,
-        animating: retry_now || comp_animating || rt.animating || rt.stale() || rt.has_pending_input() || rt.live_pending() || rt.text.async_fallbacks_ready(),
+        animating: retry_now
+            || comp_animating
+            || rt.animating
+            || rt.stale()
+            || rt.has_pending_input()
+            || rt.live_pending()
+            || rt.text.async_fallbacks_ready(),
         wake_after_secs: wake_after_secs(rt),
         cpu_us: t0.elapsed().as_micros() as u64,
     }
@@ -345,7 +399,11 @@ fn frame_summary_presented(
     animating: bool,
 ) -> FrameSummary {
     let cpu_us = submitted.saturating_duration_since(t0).as_micros() as u64;
-    let keep_ticking = animating || rt.stale() || rt.has_pending_input() || rt.live_pending() || rt.text.async_fallbacks_ready();
+    let keep_ticking = animating
+        || rt.stale()
+        || rt.has_pending_input()
+        || rt.live_pending()
+        || rt.text.async_fallbacks_ready();
     FrameSummary {
         drew: true,
         animating: keep_ticking,

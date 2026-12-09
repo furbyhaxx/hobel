@@ -216,6 +216,8 @@ pub struct LayoutStore {
     mutated_slots: Vec<u32>,
     prev_live: usize,
     visited_existing: usize,
+    last_solve: Option<(SlotId, Size<AvailableSpace>)>,
+    dirty_since_solve: bool,
 }
 
 impl LayoutStore {
@@ -237,6 +239,8 @@ impl LayoutStore {
             mutated_slots: Vec::new(),
             prev_live: 0,
             visited_existing: 0,
+            last_solve: None,
+            dirty_since_solve: true,
         }
     }
 
@@ -382,6 +386,7 @@ impl LayoutStore {
             let dirty = style_changed || kids_changed || measure_changed || children_dirty;
             if dirty {
                 slot.cache.clear();
+                self.dirty_since_solve = true;
             }
             if now_mutated && !was_mutated {
                 self.mutated_slots.push(s);
@@ -414,6 +419,7 @@ impl LayoutStore {
             };
             self.mutated_slots.push(s);
             self.by_key.insert(key, s);
+            self.dirty_since_solve = true;
             (SlotId(s), true)
         }
     }
@@ -430,6 +436,7 @@ impl LayoutStore {
             node_idx,
             by_key,
             free,
+            dirty_since_solve,
             ..
         } = self;
         by_key.retain(|_, &mut s| {
@@ -437,6 +444,7 @@ impl LayoutStore {
             if node_idx[idx] == UNMOUNTED {
                 slots[idx] = RetainedSlot::empty();
                 free.push(s);
+                *dirty_since_solve = true;
                 false
             } else {
                 true
@@ -502,6 +510,8 @@ impl LayoutStore {
         curr_children.shrink_to(cap);
         *prev_children = Vec::with_capacity(cap);
         child_scratch.shrink_to(64);
+        self.dirty_since_solve = true;
+        self.last_solve = None;
     }
 
     /// Finishes a flatten pass, recycling unvisited slots and compacting when sparse.
@@ -553,6 +563,7 @@ impl LayoutStore {
         }
         slot.style = style;
         slot.cache.clear();
+        self.dirty_since_solve = true;
         for anc in ancestors {
             if matches!(self.slots[anc.0 as usize].cache.clear(), ClearState::AlreadyEmpty) {
                 break;
@@ -564,6 +575,7 @@ impl LayoutStore {
     #[inline]
     pub fn mark_dirty_and_ancestors(&mut self, id: SlotId, ancestors: impl IntoIterator<Item = SlotId>) {
         self.slots[id.0 as usize].cache.clear();
+        self.dirty_since_solve = true;
         for anc in ancestors {
             if matches!(self.slots[anc.0 as usize].cache.clear(), ClearState::AlreadyEmpty) {
                 break;
@@ -573,6 +585,7 @@ impl LayoutStore {
 
     /// Clears every live slot's layout cache (e.g. when switching font families).
     pub fn mark_all_dirty(&mut self) {
+        self.dirty_since_solve = true;
         for &s in self.by_key.values() {
             self.slots[s as usize].cache.clear();
         }
@@ -582,6 +595,9 @@ impl LayoutStore {
     where
         F: FnMut(LayoutInput, Option<usize>, &CompactStyle) -> LayoutOutput,
     {
+        if !self.dirty_since_solve && self.last_solve == Some((root, available_space)) {
+            return;
+        }
         let mut view = LayoutStoreView {
             store: self,
             measure_leaf,
@@ -589,6 +605,8 @@ impl LayoutStore {
             container_ctx: None,
         };
         compute_root_layout(&mut view, root.to_taffy(), available_space);
+        self.last_solve = Some((root, available_space));
+        self.dirty_since_solve = false;
     }
 
     pub fn storage_stats(&self) -> StorageStats {

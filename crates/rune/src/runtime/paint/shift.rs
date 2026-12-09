@@ -15,6 +15,7 @@ pub(super) const INNER_CLIP: u8 = 1 << 3;
 pub(super) const INNER_HOVER: u8 = 1 << 4;
 pub(super) const CLIP_HIT: u8 = 1 << 5;
 pub(super) const HAS_HIT: u8 = 1 << 6;
+pub(super) const INNER_ROUNDED: u8 = 1 << 7;
 
 const EMPTY_BOUNDS: [f32; 4] = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
 
@@ -121,10 +122,9 @@ pub(super) fn note_painted(rt: &mut RuntimeCore, i: usize, info: ShiftNode) {
     );
     bounds = union_bounds(bounds, info.rect_pt.map(|v| v * s));
 
+    let has_own_rounded = n.vis.clip_radius.is_some() || n.vis.clip_corners.is_some();
     let common_ok = !info.isolate
         && n.vis.cutouts.is_empty()
-        && n.vis.clip_radius.is_none()
-        && n.vis.clip_corners.is_none()
         && info.unmasked
         && !n.collapsing
         && n.vis.clip.is_none_or(|f| f == [0.0; 4])
@@ -138,7 +138,7 @@ pub(super) fn note_painted(rt: &mut RuntimeCore, i: usize, info: ShiftNode) {
         && !n.cold.get().is_some_and(|c| c.help_open)
         && !matches!(n.text_layout.as_ref(), Some(TextLayout::Paragraphs(p)) if p.waiting())
         && !n.vis_flags.hit();
-    let shift_off = common_ok;
+    let shift_off = common_ok && !has_own_rounded;
 
     if info.visible
         && let (Some(spec), Some(laid)) = (&n.text, &n.text_layout)
@@ -167,6 +167,7 @@ pub(super) fn note_painted(rt: &mut RuntimeCore, i: usize, info: ShiftNode) {
     }
 
     let inner_clip = n.vis.clip.is_some()
+        || has_own_rounded
         || n.elided.is_some()
         || n.text.as_ref().is_some_and(|t| t.truncate || t.truncate_fade || t.cold.live.is_some());
     let mut flags = 0u8;
@@ -175,6 +176,7 @@ pub(super) fn note_painted(rt: &mut RuntimeCore, i: usize, info: ShiftNode) {
     if shift_off { flags |= SHIFT_OFF; }
     if inner_clip { flags |= INNER_CLIP; }
     if info.hover_owner { flags |= INNER_HOVER; }
+    if has_own_rounded { flags |= INNER_ROUNDED; }
 
     let sr = &mut rt.paint.keep.shift[i];
     sr.bounds = bounds;
@@ -203,8 +205,10 @@ pub(super) fn fold_into_parent(nodes: &[Node], shift: &mut [ShiftRec], rec: Pain
     let parent = &mut shift[p];
     parent.bounds = union_bounds(parent.bounds, child.bounds);
     parent.cull = union_bounds(parent.cull, child.cull);
-    parent.flags |= child.flags & (ANY_SEEN | INNER_CLIP | INNER_HOVER | CLIP_HIT | HAS_HIT);
-    if nodes[p].vis.clip.is_some() && (child.flags & HAS_HIT) != 0 {
+    parent.flags |= child.flags & (ANY_SEEN | INNER_CLIP | INNER_HOVER | CLIP_HIT | HAS_HIT | INNER_ROUNDED);
+    if (nodes[p].vis.clip.is_some() || nodes[p].vis.clip_radius.is_some() || nodes[p].vis.clip_corners.is_some())
+        && (child.flags & HAS_HIT) != 0
+    {
         parent.flags |= CLIP_HIT;
     }
     parent.flags &= child.flags | !(SHIFT_VIS | SHIFT_OFF);
@@ -515,6 +519,7 @@ pub(super) fn copy_shifted(rt: &mut RuntimeCore, i: usize, o: usize, end: usize,
 
     let has_clip = (plan.flags & INNER_CLIP) != 0;
     let has_hover = (plan.flags & INNER_HOVER) != 0;
+    let has_rounded = (plan.flags & INNER_ROUNDED) != 0;
     let has_sticky = rt.tree.has_sticky;
     let (mut last_old_cold, mut last_new_cold) = (0u32, 0u32);
     for d in 0..len {
@@ -533,16 +538,26 @@ pub(super) fn copy_shifted(rt: &mut RuntimeCore, i: usize, o: usize, end: usize,
         let new_drawn = shift_drawn(k.drawn[old_idx], &h, &plan, s, pow2, unsnapped);
         rt.paint.drawn[idx] = new_drawn;
         let old_cold = h.cold;
-        if has_hover || plan.group_rect_moved {
+        if has_hover || plan.group_rect_moved || has_rounded {
             let mut cold = if old_cold == 0 { InhCold::DEFAULT } else { k.inh_cold[old_cold as usize - 1] };
             let n = &rt.tree.nodes[idx];
-            if n.vis.tracks_hover_paint() || n.vis_flags.hover_group() {
-                cold.group_rect = shift_hit(cold.group_rect, &plan);
-            } else if d == 0 {
-                cold.group_rect = plan.outer_group_rect;
-            } else {
-                let p_cold = rt.paint.inh_scratch[n.parent.unwrap()].cold;
-                cold.group_rect = if p_cold == 0 { inh::DEFAULT_GROUP_RECT } else { rt.paint.inh_cold[p_cold as usize - 1].group_rect };
+            if has_hover || plan.group_rect_moved {
+                if n.vis.tracks_hover_paint() || n.vis_flags.hover_group() {
+                    cold.group_rect = shift_hit(cold.group_rect, &plan);
+                } else if d == 0 {
+                    cold.group_rect = plan.outer_group_rect;
+                } else {
+                    let p_cold = rt.paint.inh_scratch[n.parent.unwrap()].cold;
+                    cold.group_rect = if p_cold == 0 { inh::DEFAULT_GROUP_RECT } else { rt.paint.inh_cold[p_cold as usize - 1].group_rect };
+                }
+            }
+            if has_rounded
+                && let Some((ref mut mask, _)) = cold.rounded
+            {
+                mask[0] += plan.shift_x;
+                mask[1] += plan.shift_y;
+                mask[2] += plan.shift_x;
+                mask[3] += plan.shift_y;
             }
             let parent_cold = if d == 0 { 0 } else { rt.paint.inh_scratch[n.parent.unwrap()].cold };
             h.cold = if cold == InhCold::DEFAULT {
@@ -622,7 +637,7 @@ pub(super) fn copy_shifted(rt: &mut RuntimeCore, i: usize, o: usize, end: usize,
         let new_inh = if d == 0 {
             ps.inh_base = plan.inh_base;
             plan.inh_full
-        } else if !has_clip && !has_hover && !plan.group_rect_moved {
+        } else if !has_clip && !has_hover && !has_rounded && !plan.group_rect_moved {
             inh_key_from_base(ps.inh_base, ps.origin, plan.outer_group_rect)
         } else {
             let parent_idx = rt.tree.nodes[idx].parent.unwrap();

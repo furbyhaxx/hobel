@@ -29,6 +29,9 @@ impl PageEntry {
         let on_window = app.on_window.take();
         let on_window_released = app.on_window_released.take();
         let on_ready = app.on_ready.take();
+        #[cfg(target_os = "android")]
+        let frame_reports =
+            crate::frame::encoded::FrameReports::new(app.on_frame_encoded.take(), Some(&key));
         let on_close_request = app.on_close_request;
         let on_close = app.on_close;
         let on_open_url = app.on_open_url;
@@ -86,6 +89,8 @@ impl PageEntry {
             renderer: None,
             #[cfg(target_os = "android")]
             renderer_generation: 0,
+            #[cfg(target_os = "android")]
+            frame_reports,
             ready_notified: false,
             announced: false,
         }))
@@ -150,6 +155,8 @@ impl PageEntry {
             renderer: None,
             #[cfg(target_os = "android")]
             renderer_generation: 0,
+            #[cfg(target_os = "android")]
+            frame_reports: crate::frame::encoded::FrameReports::new(None, None),
             ready_notified: false,
             announced: false,
         }))

@@ -224,6 +224,8 @@ struct TypedPage<S: 'static> {
     renderer: Option<Renderer>,
     #[cfg(target_os = "android")]
     renderer_generation: u64,
+    #[cfg(target_os = "android")]
+    frame_reports: crate::frame::encoded::FrameReports,
     ready_notified: bool,
     announced: bool,
 }
@@ -745,7 +747,8 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             }
             let _ = page.clipboard.receive_core(rt.core_mut());
             let renderer = page.renderer.as_mut().expect("renderer initialized above");
-            let outcome = rt.with_runtime_mut(|rt| surface.draw_page(renderer, clock, &mut page.compositor, rt));
+            let reports = &mut page.frame_reports;
+            let outcome = rt.with_runtime_mut(|rt| surface.draw_page(renderer, clock, &mut page.compositor, reports, rt));
             page.clipboard.flush_core(rt.core_mut());
             if outcome.drew {
                 page.notify_ready_after_draw();
