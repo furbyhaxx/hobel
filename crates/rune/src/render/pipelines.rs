@@ -143,6 +143,8 @@ impl Renderer {
             pinned: None,
             pinned_extra: Vec::new(),
             pinned_building: None,
+            #[cfg(target_os = "android")]
+            pinned_slots: Vec::new(),
             kinds: Vec::new(),
             lcd_frame: false,
             frame_wake: None,

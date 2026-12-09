@@ -608,12 +608,56 @@ impl Renderer {
         }
     }
 
+    #[cfg(target_os = "android")]
+    fn android_pinned_slot(instance: &Instance) -> u8 {
+        let Some(k) = instance.kind() else {
+            return u8::MAX;
+        };
+        let no_fade = instance.fade == [0; 4];
+        match k {
+            Kind::Rect
+                if no_fade
+                    && instance.params[0] == 0.0
+                    && instance.params[2] == 0.0
+                    && instance.radii == [0.0; 4] =>
+            {
+                variant::ANDROID_PLAIN_RECT_SLOT as u8
+            }
+            Kind::Glyph => {
+                if instance.radii[3] > 0.0 || instance.radii[0] > 0.5 {
+                    return u8::MAX;
+                }
+                if no_fade
+                    && instance.params[0] == 0.0
+                    && instance.uv[2] == 0.0
+                    && instance.params[3] >= 0.0
+                {
+                    return variant::ANDROID_SIMPLE_GLYPH_SLOT as u8;
+                }
+                variant::PINNED_ANDROID
+                    .iter()
+                    .position(|&p| p == k.as_u32())
+                    .map_or(u8::MAX, |p| p as u8)
+            }
+            _ => variant::PINNED_ANDROID
+                .iter()
+                .position(|&p| p == k.as_u32())
+                .map_or(u8::MAX, |p| p as u8),
+        }
+    }
+
     /// Splits the instances into runs that bind the same atlas pages, and notes their effects
     /// and whether they hold a layer.
     fn batch(&mut self, instances: &[Instance]) {
         self.image_batches.clear();
         self.kinds.clear();
         self.kinds.extend(instances.iter().map(Instance::kind));
+        #[cfg(target_os = "android")]
+        {
+            self.pinned_slots.clear();
+            self.pinned_slots
+                .extend(instances.iter().map(Self::android_pinned_slot));
+        }
         let (mut start, mut bind) = (0, BatchBind::Image(0));
         let mut has_layers = false;
         self.effects.clear();
@@ -700,9 +744,14 @@ impl Renderer {
             k += 1;
             if end > instances.len() || same(&instances[start..end], &held[start..end]) { continue; }
             rebatch |= held[start..end].iter().zip(&instances[start..end]).any(|(h, i)| {
-                h.params[1] != i.params[1]
+                let base = h.params[1] != i.params[1]
                     || (i.kind() == Some(Kind::Image) && h.params[0] != i.params[0])
-                    || (i.kind() == Some(Kind::Glyph) && h.params[2] != i.params[2])
+                    || (i.kind() == Some(Kind::Glyph) && h.params[2] != i.params[2]);
+                #[cfg(target_os = "android")]
+                let slot_changed = Self::android_pinned_slot(h) != Self::android_pinned_slot(i);
+                #[cfg(not(target_os = "android"))]
+                let slot_changed = false;
+                base || slot_changed
             });
             held[start..end].copy_from_slice(&instances[start..end]);
             let offset = (start * std::mem::size_of::<Instance>()) as u64;
@@ -737,7 +786,13 @@ impl Renderer {
     /// changed.
     fn write_span(buffer: &wgpu::Buffer, held: &mut [Instance], staging: &Staging, instances: &[Instance], span: std::ops::Range<usize>) -> bool {
         let params = |i: &Instance| bytemuck::cast::<[f32; 4], u128>(i.params);
-        let rebatch = held[span.clone()].iter().zip(&instances[span.clone()]).any(|(h, i)| params(h) != params(i));
+        let rebatch = held[span.clone()].iter().zip(&instances[span.clone()]).any(|(h, i)| {
+            #[cfg(target_os = "android")]
+            let slot_changed = Self::android_pinned_slot(h) != Self::android_pinned_slot(i);
+            #[cfg(not(target_os = "android"))]
+            let slot_changed = false;
+            params(h) != params(i) || slot_changed
+        });
         held[span.clone()].copy_from_slice(&instances[span.clone()]);
         let offset = (span.start * std::mem::size_of::<Instance>()) as u64;
         staging.write_buffer(buffer, offset, bytemuck::cast_slice(&instances[span]));

@@ -361,10 +361,14 @@ pub struct Renderer {
     /// Those of the formats `extra` keeps a frame pipeline for, so a switch back makes none.
     pinned_extra: Vec<(wgpu::TextureFormat, Vec<Option<wgpu::RenderPipeline>>)>,
     /// The pinned pipelines being made on their thread (`variant::start_pinned`), for this format.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", target_os = "android")), allow(dead_code))]
     pinned_building: Option<(wgpu::TextureFormat, std::sync::mpsc::Receiver<Vec<Option<wgpu::RenderPipeline>>>)>,
     /// Each instance's kind (`params[1]`), as batched: where a run of one kind starts and ends.
     kinds: Vec<Option<Kind>>,
+    /// Per-instance pinned pipeline slot on Android (extends `kinds` with specialized fast paths
+    /// such as plain unrounded rects and unrotated/unscaled R8 atlas glyphs).
+    #[cfg(target_os = "android")]
+    pinned_slots: Vec<u8>,
     lcd_frame: bool,
     /// The window's wake, for work a frame starts on another thread (set_frame_wake).
     frame_wake: Option<std::sync::Arc<crate::live::Wake>>,
@@ -557,15 +561,38 @@ pub(crate) fn report_pinned() {
 const MAX_RUNS: usize = 64;
 const MIN_RUN: usize = 8;
 
-/// Whether `span` splits into few enough runs of one kind to draw them with the pinned pipelines: one run,
-/// or at most `MAX_RUNS` of `MIN_RUN` instances or more on average.
+/// Whether `span` splits into few enough runs of one kind to draw them with the pinned pipelines:
+/// one run, or at most `MAX_RUNS` of `MIN_RUN` instances or more on average. On Android, mobile
+/// tile GPUs pay such a large register-pressure penalty on the monolithic uber+Windfoil shader
+/// (which includes Windfoil outline loops) that splitting into per-kind runs always wins.
 fn few_runs(kinds: &[Option<Kind>], span: std::ops::Range<u32>) -> bool {
+    if cfg!(target_os = "android") {
+        return true;
+    }
     let len = span.len();
     let runs = kind_runs(kinds, span).take(MAX_RUNS + 1).count();
     runs <= 1 || (runs <= MAX_RUNS && runs * MIN_RUN <= len)
 }
 
-/// `span` split into runs of instances of one kind (`kinds` by instance).
+/// `span` split into runs of instances sharing one Android pinned slot (`slots` by instance).
+#[cfg(target_os = "android")]
+fn slot_runs(slots: &[u8], span: std::ops::Range<u32>) -> impl Iterator<Item = std::ops::Range<u32>> + '_ {
+    let mut at = span.start as usize;
+    let end = span.end as usize;
+    let slice = &slots[..end.min(slots.len())];
+    std::iter::from_fn(move || {
+        if at >= end { return None; }
+        let start = at;
+        let Some(&first) = slice.get(at) else {
+            at = end;
+            return Some(start as u32..end as u32);
+        };
+        let mut cur = at + 1;
+        while let Some(&k) = slice.get(cur) && k == first { cur += 1; }
+        at = cur;
+        Some(start as u32..cur as u32)
+    })
+}
 fn kind_runs(kinds: &[Option<Kind>], span: std::ops::Range<u32>) -> impl Iterator<Item = std::ops::Range<u32>> + '_ {
     let mut at = span.start as usize;
     let end = span.end as usize;

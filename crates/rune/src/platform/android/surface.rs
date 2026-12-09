@@ -408,7 +408,10 @@ impl AndroidSurface {
             .map_or(wgpu::TextureFormat::Rgba8Unorm, |a| {
                 crate::window::blend_target(a.config.format, rt.srgb_blend())
             });
-        let mut renderer = Renderer::try_new(&self.gpu.device, target_format)?;
+        // Start with the Classic uber shader on Android (just like macOS) until text explicitly
+        // requests GPU outlines: mobile tile GPUs (Adreno 6xx) suffer severe register spilling on
+        // the Windfoil outline-integration shader even for atlas-cached glyphs.
+        let mut renderer = Renderer::try_new_classic(&self.gpu.device, target_format)?;
         renderer.attach_gpu(&self.gpu);
         crate::window::rebuild_renderer_core(&self.gpu.device, &mut renderer, target_format, rt);
         Ok(renderer)
@@ -493,7 +496,7 @@ impl AndroidSurface {
         });
         let size = (attached.config.width, attached.config.height);
         host_step::prepare_gpu_resources(renderer, &self.gpu, rt, size, true);
-        let encoder = self.gpu.device.create_command_encoder(&Default::default());
+        let encoder = host_step::create_frame_encoder(&self.gpu);
         PreparedPageFrame {
             frame,
             target,

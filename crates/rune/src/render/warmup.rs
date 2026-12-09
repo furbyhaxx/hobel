@@ -2,8 +2,8 @@
 //! device.
 
 use super::{
-    BatchBind, Instance, Kind, Renderer, backdrop_blur, breaker, dxbc, effect_warm, fill, layers, pass::Backdrop,
-    shader_check, upload, variant,
+    backdrop_blur, breaker, dxbc, effect_warm, fill, layers, pass::Backdrop, shader_check, upload,
+    variant, BatchBind, Instance, Kind, Renderer,
 };
 
 use super::damaged;
@@ -30,7 +30,12 @@ pub(super) struct WarmRenderer {
     pub(super) lcd: variant::Lcd,
     pub(super) pinned: Option<Vec<Option<wgpu::RenderPipeline>>>,
     pub(super) pinned_extra: Vec<(wgpu::TextureFormat, Vec<Option<wgpu::RenderPipeline>>)>,
-    pub(super) pinned_building: Option<(wgpu::TextureFormat, std::sync::mpsc::Receiver<Vec<Option<wgpu::RenderPipeline>>>)>,
+    pub(super) pinned_building: Option<(
+        wgpu::TextureFormat,
+        std::sync::mpsc::Receiver<Vec<Option<wgpu::RenderPipeline>>>,
+    )>,
+    #[cfg(target_os = "android")]
+    pub(super) pinned_slots: Vec<u8>,
     pub(super) kinds: Vec<Option<Kind>>,
     pub(super) lcd_frame: bool,
     pub(super) frame_wake: Option<std::sync::Arc<crate::live::Wake>>,
@@ -90,6 +95,8 @@ impl Renderer {
             pinned,
             pinned_extra,
             pinned_building,
+            #[cfg(target_os = "android")]
+            pinned_slots,
             kinds,
             lcd_frame,
             frame_wake,
@@ -141,6 +148,8 @@ impl Renderer {
             pinned,
             pinned_extra,
             pinned_building,
+            #[cfg(target_os = "android")]
+            pinned_slots,
             kinds,
             lcd_frame,
             frame_wake,
@@ -180,7 +189,9 @@ impl Renderer {
         self.clear_images();
         self.layers.clear_all();
         self.backdrops.clear();
-        if let Some(blur) = &mut self.backdrop_blur { blur.give_back(); }
+        if let Some(blur) = &mut self.backdrop_blur {
+            blur.give_back();
+        }
         self.uploads.forget_instances();
         self.uploads.trim();
         self.image_batches.clear();
@@ -220,6 +231,8 @@ impl Renderer {
             pinned,
             pinned_extra,
             pinned_building,
+            #[cfg(target_os = "android")]
+            pinned_slots,
             kinds,
             lcd_frame,
             frame_wake,
@@ -269,6 +282,8 @@ impl Renderer {
             pinned,
             pinned_extra,
             pinned_building,
+            #[cfg(target_os = "android")]
+            pinned_slots,
             kinds,
             lcd_frame,
             frame_wake,
@@ -315,9 +330,13 @@ pub(crate) fn surface_gpu(gpu: &std::sync::Arc<super::Gpu>) {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) fn take_parked_gpu_for_test() -> Option<(super::Gpu, super::Renderer)> {
     #[cfg(not(target_os = "macos"))]
-    { super::prewarm::take() }
+    {
+        super::prewarm::take()
+    }
     #[cfg(target_os = "macos")]
-    { None }
+    {
+        None
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -346,7 +365,10 @@ pub fn warm_gpu(features: wgpu::Features) {
 /// `warm_gpu`, then `prepare` on that thread with the device, new or the one a surface draws
 /// with: an app makes its own pipelines there, off the UI thread, for its compositor to find.
 /// On Windows, its first call in a process also makes the DX12-or-Vulkan choice on that thread.
-pub fn warm_gpu_with(features: wgpu::Features, prepare: impl FnOnce(&wgpu::Device) + Send + 'static) {
+pub fn warm_gpu_with(
+    features: wgpu::Features,
+    prepare: impl FnOnce(&wgpu::Device) + Send + 'static,
+) {
     #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
     super::prewarm::warm(features, Some(Box::new(prepare)));
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
@@ -392,7 +414,11 @@ pub(crate) fn warm_gpu_with_owner(
 /// wait for the window's surface, `frame` draws with them, then `done` runs; with no device,
 /// only `done` (`window::linux::handover`).
 #[cfg(target_os = "linux")]
-pub(crate) fn warm_gpu_then(features: wgpu::Features, frame: impl FnOnce(&super::Gpu, &mut Renderer) + Send + 'static, done: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+pub(crate) fn warm_gpu_then(
+    features: wgpu::Features,
+    frame: impl FnOnce(&super::Gpu, &mut Renderer) + Send + 'static,
+    done: impl FnOnce() + Send + 'static,
+) -> std::io::Result<()> {
     super::prewarm::warm_then(features, frame, done)
 }
 
@@ -431,7 +457,14 @@ pub fn warm_gpu_cache() -> Result<(), String> {
 /// shutdown timeout.
 pub fn shutdown_gpu() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
-    { matches!(super::device::shutdown_prewarm(), super::warm_machine::ShutdownOutcome::Drained) }
+    {
+        matches!(
+            super::device::shutdown_prewarm(),
+            super::warm_machine::ShutdownOutcome::Drained
+        )
+    }
     #[cfg(target_arch = "wasm32")]
-    { true }
+    {
+        true
+    }
 }

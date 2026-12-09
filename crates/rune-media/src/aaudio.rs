@@ -180,8 +180,9 @@ impl Stream {
                 let capacity = AAudioStream_getBufferCapacityInFrames(raw);
                 let burst = AAudioStream_getFramesPerBurst(raw).max(1);
                 if capacity > burst {
+                    let min_frames = (burst as u64).saturating_mul(4).min(capacity as u64);
                     let target = ((u64::from(config.rate) * 200) / 1000)
-                        .clamp(burst as u64 * 4, capacity as u64)
+                        .clamp(min_frames, capacity as u64)
                         as i32;
                     let aligned = ((target + burst - 1) / burst) * burst;
                     let _ = AAudioStream_setBufferSizeInFrames(raw, aligned.min(capacity));

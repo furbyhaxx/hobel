@@ -193,6 +193,14 @@ impl Renderer {
                 pass.draw(0..4, span);
                 continue;
             };
+            #[cfg(target_os = "android")]
+            for run in slot_runs(&self.pinned_slots, span) {
+                let slot = self.pinned_slots[run.start as usize] as usize;
+                let pipeline = pinned.get(slot).and_then(Option::as_ref).unwrap_or(&self.pipeline);
+                if !std::ptr::eq(pipeline, bound) { pass.set_pipeline(pipeline); bound = pipeline; }
+                pass.draw(0..4, run);
+            }
+            #[cfg(not(target_os = "android"))]
             for run in kind_runs(&self.kinds, span) {
                 let kind = self.kinds[run.start as usize];
                 let pipeline = kind
@@ -289,7 +297,8 @@ impl Renderer {
         });
         pass::apply_subrect_viewport(&mut pass, view, self.target_frame(None).1);
         if !blurs {
-            self.draw_range(&mut pass, self.format, 0..self.count);
+            let mut active = ActivePass::borrowed(&mut pass);
+            self.draw_layer_range(&mut active, self.format, 0..self.count, None, &mut |_, _| {});
             return;
         }
         // Backdrop blurs split the frame pass, which needs it owned along with the encoder.
