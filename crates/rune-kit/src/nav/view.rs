@@ -217,9 +217,9 @@ fn apply_route_transition(
                     SLIDE_OFFSET_PT
                 }
             };
-            let t = Transition::offset(dx, 0.0)
-                .combined(Transition::opacity())
-                .springs(springs);
+            // Slide horizontally without full-screen group opacity so route pushes/pops stay in a
+            // single render pass instead of allocating and compositing a full-screen offscreen layer.
+            let t = Transition::offset(dx, 0.0).springs(springs);
             el.transition(t)
         }
     }

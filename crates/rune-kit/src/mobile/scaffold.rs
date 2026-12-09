@@ -33,6 +33,7 @@ pub enum NavigationBarStyle {
 pub struct TopAppBar {
     title: String,
     style: TopAppBarStyle,
+    frosted: bool,
     back: Option<(String, Acts)>,
     leading: Vec<El>,
     trailing: Vec<El>,
@@ -44,10 +45,18 @@ impl TopAppBar {
         Self {
             title: title.into(),
             style: TopAppBarStyle::Standard,
+            frosted: false,
             back: None,
             leading: Vec::new(),
             trailing: Vec::new(),
         }
+    }
+
+    /// Enables live backdrop blur (`El::backdrop_blur`) behind [`TopAppBarStyle::Overlay`] pills.
+    /// Off by default so mobile tile GPUs avoid mid-frame render-pass splits.
+    pub fn frosted(mut self, enabled: bool) -> Self {
+        self.frosted = enabled;
+        self
     }
 
     /// Sets the bar's visual style.
@@ -103,14 +112,21 @@ impl TopAppBar {
         } else {
             k.c.layer_02
         };
+        let frosted = self.frosted && !reduced_transparency;
         let glass_fill = super::scale_alpha(
             k.c.layer_01,
             if reduced_transparency {
                 1.0
+            } else if frosted {
+                if k.dark {
+                    0.74
+                } else {
+                    0.86
+                }
             } else if k.dark {
-                0.74
+                0.90
             } else {
-                0.86
+                0.94
             },
         );
         let rim = super::glass_rim(k);
@@ -123,7 +139,7 @@ impl TopAppBar {
                 .fill(glass_fill)
                 .border(0.5, rim)
                 .child(child);
-            if !reduced_transparency {
+            if frosted {
                 pill = pill.backdrop_blur(14.0);
             }
             k.elevate(pill, &k.elevation.raised)
@@ -143,7 +159,7 @@ impl TopAppBar {
                 .child(icon(&crate::glyphs::CHEVRON_LEFT, m.icon).mirror_in_rtl().color(k.c.icon_base).a11y_hidden());
             if overlay {
                 button = button.border(0.5, rim);
-                if !reduced_transparency {
+                if frosted {
                     button = button.backdrop_blur(14.0);
                 }
                 button = k.elevate(button, &k.elevation.raised);
@@ -242,6 +258,7 @@ pub struct NavigationBar<S> {
     label: String,
     selected: String,
     style: NavigationBarStyle,
+    frosted: bool,
     header: Option<El>,
     destinations: Vec<NavDestination>,
     select: Option<Select<S>>,
@@ -254,6 +271,7 @@ impl<S: 'static> NavigationBar<S> {
             label: label.into(),
             selected: selected.into(),
             style: NavigationBarStyle::Floating,
+            frosted: false,
             header: None,
             destinations: Vec::new(),
             select: None,
@@ -263,6 +281,14 @@ impl<S: 'static> NavigationBar<S> {
     /// Sets the compact bar's visual style ([`NavigationBarStyle::Floating`] by default).
     pub fn style(mut self, style: NavigationBarStyle) -> Self {
         self.style = style;
+        self
+    }
+
+    /// Enables live backdrop blur (`El::backdrop_blur`) behind the floating navigation capsule.
+    /// Off by default so mobile tile GPUs render the screen in a single render pass without
+    /// mid-frame framebuffer copies.
+    pub fn frosted(mut self, enabled: bool) -> Self {
+        self.frosted = enabled;
         self
     }
 
@@ -402,24 +428,30 @@ impl<S: 'static> NavigationBar<S> {
                 .children(self.header)
                 .child(col().w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(tabs))
         } else if floating {
+            let frosted = self.frosted && !reduced_transparency;
             let fill_alpha = if reduced_transparency {
                 1.0
+            } else if frosted {
+                if k.dark {
+                    0.84
+                } else {
+                    0.88
+                }
             } else if k.dark {
-                0.84
+                0.94
             } else {
-                0.88
+                0.96
             };
             let mut bar = bar
                 .key("navigation-bar")
                 .w_full()
                 .radius(999.0)
-                .continuous_corners()
                 .clip_rounded(999.0)
                 .fill(super::scale_alpha(k.c.layer_01, fill_alpha))
                 .border(0.5, super::glass_rim(k))
                 .transition(Transition::none());
-            if !reduced_transparency {
-                bar = bar.backdrop_blur(20.0);
+            if frosted {
+                bar = bar.continuous_corners().backdrop_blur(20.0);
             }
             let bar = k.elevate(bar, &k.elevation.floating);
             if width.is_some_and(|w| w < compact_min) {

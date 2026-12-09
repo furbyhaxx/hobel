@@ -160,6 +160,10 @@ pub(super) fn apply_alpha_config(
 struct AttachedSurface {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
+    /// Usages advertised by `surface.get_capabilities(adapter)` so `COPY_SRC` can be added lazily
+    /// on the first frame that actually emits a backdrop blur or effect backdrop read, preserving
+    /// lossless hardware framebuffer compression (UBWC / AFBC) on ordinary frames.
+    supported_usages: wgpu::TextureUsages,
 }
 
 #[cfg(target_os = "android")]
@@ -244,6 +248,10 @@ impl AndroidSurface {
                 .ok_or_else(|| {
                 "Android ANativeWindow has no supported wgpu surface configuration".to_owned()
             })?;
+        let supported_usages = config.usage;
+        // Omit `COPY_SRC` on initial Android swapchain configuration so Adreno UBWC and Mali AFBC
+        // framebuffer compression remain active when no backdrop blur or readback is present.
+        config.usage &= !wgpu::TextureUsages::COPY_SRC;
         let alpha = select_surface_alpha(
             config.alpha_mode,
             translucent,
@@ -260,7 +268,11 @@ impl AndroidSurface {
             crate::window::alpha_pass(gpu, alpha.transparent, &config, target_format);
         let size = (px_w as f32 / scale, px_h as f32 / scale);
         Ok((
-            AttachedSurface { surface, config },
+            AttachedSurface {
+                surface,
+                config,
+                supported_usages,
+            },
             alpha_surface,
             alpha.transparent,
             size,
@@ -423,6 +435,7 @@ impl AndroidSurface {
         renderer: &mut Renderer,
         clock: &mut FrameClock,
         compositor: &mut Option<Box<dyn Compositor<S>>>,
+        frame_reports: &mut crate::frame::encoded::FrameReports,
         rt: &mut Runtime<S>,
     ) -> EmbedFrame {
         let mut draw = PageDraw {
@@ -430,6 +443,7 @@ impl AndroidSurface {
             renderer,
             clock,
             compositor,
+            frame_reports,
             rt,
         };
         embed_frame::run_embed_frame(&mut draw).into()
@@ -459,6 +473,34 @@ impl AndroidSurface {
             },
             || crate::window::configure(&attached.surface, gpu, &attached.config),
         )
+    }
+
+    /// Adds `COPY_SRC` to the Android swapchain on demand the first time a frame actually emits a
+    /// backdrop blur or effect backdrop read, so apps without backdrop blurs keep UBWC/AFBC
+    /// framebuffer compression enabled.
+    fn ensure_copy_src_if_needed(&mut self, rt: &RuntimeCore) -> bool {
+        let Some(attached) = &mut self.surface else {
+            return true;
+        };
+        if attached
+            .config
+            .usage
+            .contains(wgpu::TextureUsages::COPY_SRC)
+            || !attached
+                .supported_usages
+                .contains(wgpu::TextureUsages::COPY_SRC)
+        {
+            return true;
+        }
+        let needs_backdrop = rt.instances.iter().any(|i| {
+            matches!(i.kind(), Some(crate::render::Kind::BackdropBlur))
+                || (i.kind() == Some(crate::render::Kind::Effect) && i.params[0] != 0.0)
+        });
+        if !needs_backdrop {
+            return true;
+        }
+        attached.config.usage |= wgpu::TextureUsages::COPY_SRC;
+        crate::window::configure(&attached.surface, &self.gpu, &attached.config).is_ok()
     }
 
     fn reblend(&mut self, renderer: &mut Renderer, rt: &mut RuntimeCore) -> bool {
@@ -523,6 +565,7 @@ struct PageDraw<'a, S: 'static> {
     renderer: &'a mut Renderer,
     clock: &'a mut FrameClock,
     compositor: &'a mut Option<Box<dyn Compositor<S>>>,
+    frame_reports: &'a mut crate::frame::encoded::FrameReports,
     rt: &'a mut Runtime<S>,
 }
 
@@ -539,7 +582,18 @@ impl<S: 'static> EmbedSurface for PageDraw<'_, S> {
     }
     fn renderer_srgb_blend(&self) -> bool {
         let want = self.rt.core().srgb_blend();
-        if self.renderer.srgb_blend() == want && self.surface.surface_srgb_blend == want {
+        let needs_copy_src = self.surface.surface.as_ref().is_some_and(|a| {
+            !a.config.usage.contains(wgpu::TextureUsages::COPY_SRC)
+                && a.supported_usages.contains(wgpu::TextureUsages::COPY_SRC)
+                && self.rt.core().instances.iter().any(|i| {
+                    matches!(i.kind(), Some(crate::render::Kind::BackdropBlur))
+                        || (i.kind() == Some(crate::render::Kind::Effect) && i.params[0] != 0.0)
+                })
+        });
+        if !needs_copy_src
+            && self.renderer.srgb_blend() == want
+            && self.surface.surface_srgb_blend == want
+        {
             want
         } else {
             !want
@@ -549,6 +603,9 @@ impl<S: 'static> EmbedSurface for PageDraw<'_, S> {
         self.rt.core().srgb_blend()
     }
     fn reblend(&mut self) -> bool {
+        if !self.surface.ensure_copy_src_if_needed(self.rt.core()) {
+            return false;
+        }
         self.surface.reblend(self.renderer, self.rt.core_mut())
     }
     fn acquire(&mut self) -> Acquire<wgpu::SurfaceTexture> {
@@ -618,6 +675,21 @@ impl<S: 'static> EmbedSurface for PageDraw<'_, S> {
     ) -> R {
         let (rt, mut app) = self.rt.split_mut();
         f(self.clock, rt, &mut app)
+    }
+
+    fn step_before_acquire(&self) -> bool {
+        true
+    }
+
+    fn on_frame_encoded(
+        &mut self,
+        at: Instant,
+        started: Instant,
+        update_ms: f64,
+        presents_at: Option<Instant>,
+    ) {
+        self.frame_reports
+            .drawn(Some(at), presents_at, started, update_ms);
     }
 
     fn preserve_shell_requests(&self) -> bool {

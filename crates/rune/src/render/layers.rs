@@ -12,7 +12,12 @@ pub(crate) use plan::isolated_surfaces;
 use plan::{Describe, Disposition, Held, Kept, Layer, Move, Planned, Planner, Pools, hide_unclosed};
 
 // Linear premultiplied intermediates preserve HDR colours and avoid accumulating 8-bit
-// quantization through nested layers. The destination format is applied only at composition.
+// quantization through nested layers on desktop/HDR targets. On Android, mobile TBDR GPUs pay a
+// steep memory-bandwidth penalty for 64-bit floating-point targets (`Rgba16Float`, 8 B/px) and
+// lose pinned-pipeline sharing with the 8-bit swapchain, so Android uses 8-bit `Rgba8Unorm`.
+#[cfg(target_os = "android")]
+pub(super) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+#[cfg(not(target_os = "android"))]
 pub(super) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 /// Default offscreen texture budget for [`El::cache`](crate::El::cache) subtrees (64 MiB).
 pub const DEFAULT_CACHE_BUDGET: u64 = 64 * 1024 * 1024;
