@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Rune"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Rune Fluent controls."
   status: "published"
-  revision: 3
+  revision: 4
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-09T14:32:58+01:00"
+  updated_at: "2026-12-09T14:49:07+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 3
-      reason: "Turn the screenshot comparison into implementable work"
-      changes: ["Matched-size baseline evidence", "Ordered design, shell, settings, search, and native verification slices", "Visual and behavioral pass criteria"]
+    - revision: 4
+      reason: "Submit the target frames for visual review"
+      changes: ["Twelve rendered design states and alternatives", "Six same-scale comparisons and a fresh Windows window capture", "Shell geometry, surface roles and interaction annotations"]
 ---
 
 # Build a Windows Fluent showcase for Rune
@@ -27,8 +27,8 @@ Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six su
 ## Progress
 
 - **Done** — The feature branch has the Rune Fluent crate, a functional Field Notes demo, caption contrast paint, and direction-aware chrome insets. The original five crate tests and scripted workflows passed. Fresh, comparable desktop baselines and six reference observations are in the audit. The baselines fail the new visual gate.
-- **Now** — Slice 1. Establish the target with comparable screenshots and inspectable design frames before changing app code.
-- **Next** — Slice 2. Build the shell and its layout contract against those frames.
+- **Now** — Slice 1. Review the [target frames and annotated decisions](evidence/targets/review.md). Twelve frames are rendered. The six original user screenshots and the additional native Settings capture are in the private review board. Design approval is pending.
+- **Next** — Slice 2. After the user reviews the design, incorporate requested changes and build the shell against the accepted frames.
 - **Queued** — Slices 3–5. Apply that shell to the pages, finish anchored search and native integration, and run the release gate.
 
 ## Starting point
@@ -44,9 +44,9 @@ Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six su
 
 **Input:** the measured gaps in the audit, current gallery content, and the four baseline PNGs. **Output:** a short visual decision record and rendered design frames under this plan's `evidence/`. Use the existing Field Notes routes and synthetic seed data.
 
-- [ ] At 1502×950 and 1×, sketch two neutral directions. Compare a persistent pane with stacked page sections against a persistent pane with a dashboard composition on the overview only. Choose the dashboard for Overview and the stacked treatment for Notebook, note detail, and Preferences if both preserve a shared body edge and route continuity. Record the decisions on structure, density, and content in the evidence.
-- [ ] Render five target frames at that size in dark: Overview at rest, Notebook with a row hovered, Edit note reached from Notebook, Preferences with one section expanded, and search open while Preferences remains visible. Also render light Preferences and a 330-point compact view. Use the reference screenshots beside each applicable frame at the same scale. The frames must identify which features are static, interactive, or disabled.
-- [ ] Write a small role-based token sheet and written annotations for the frames. Cover foundation, raised row/panel, hover, pressed, selection, divider, primary/secondary/disabled foreground, focus, and overlay surfaces, plus title, section, row and supporting type. Start with neutral foundation and layered panels. Use the app accent for interactions and selected state. Use the sampled Windows colors to establish relative separation. Define actual Field Notes values for dark, light and forced colors. Record the 4, 8, 12, 16, 24, and 32-point spacing choices where used.
+- [x] At 1502×950 and 1×, sketch two neutral directions. Compare a persistent pane with stacked page sections against a persistent pane with a dashboard composition on the overview only. Choose the dashboard for Overview and the stacked treatment for Notebook, note detail, and Preferences if both preserve a shared body edge and route continuity. Record the decisions on structure, density, and content in the evidence.
+- [x] Render five target frames at that size in dark: Overview at rest, Notebook with a row hovered, Edit note reached from Notebook, Preferences with one section expanded, and search open while Preferences remains visible. Also render light Preferences and a 330-point compact view. Use the reference screenshots beside each applicable frame at the same scale. The frames must identify which features are static, interactive, or disabled.
+- [x] Write a small role-based token sheet and written annotations for the frames. Cover foundation, raised row/panel, hover, pressed, selection, divider, primary/secondary/disabled foreground, focus, and overlay surfaces, plus title, section, row and supporting type. Start with neutral foundation and layered panels. Use the app accent for interactions and selected state. Use the sampled Windows colors to establish relative separation. Define actual Field Notes values for dark, light and forced colors. Record the 4, 8, 12, 16, 24, and 32-point spacing choices where used.
 
 **Target geometry to validate in the frames:** title band 44–48 points, input 32–34 points. At 1502 points the field is 440–480 points wide and its midpoint is within 24 points of the window midpoint when both caption reservations and the title fit. Expanded rail is 256–280 points and body is capped at 1000–1080 points with shared edges for headings and sections. List/setting rows start with 56–68 points in ordinary mode and grow for wrapping text, with 6–8 points between separate cards. Overview has a compact identity/command line and two content columns around a 55:45 split. Its two columns contain useful note collections and settings entry points. Avoid decorative hero banners and an icon-only strip as the sole narrow navigation. At 330 points use a single scrolling content column and a labeled navigation trigger.
 
