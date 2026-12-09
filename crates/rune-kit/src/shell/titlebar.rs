@@ -19,8 +19,7 @@ pub struct WindowTitlebar {
     key: String,
     height: f32,
     top_pad: f32,
-    leading_inset: f32,
-    trailing_inset: f32,
+    insets: ChromeInsets,
     leading_pad: f32,
     trailing_pad: f32,
     gap: f32,
@@ -39,8 +38,7 @@ impl WindowTitlebar {
             key: "titlebar".into(),
             height: if insets.height > 0.0 { insets.height } else { HEIGHT },
             top_pad: 0.0,
-            leading_inset: insets.leading,
-            trailing_inset: insets.trailing,
+            insets,
             leading_pad: 14.0,
             trailing_pad: 12.0,
             gap: 6.0,
@@ -111,19 +109,15 @@ impl WindowTitlebar {
 
     pub fn build(self, k: &Kit) -> El {
         let slot = row().key(format!("{}-tabs", self.key)).grow(1.0).shrink().min_w(0.0).h_full().center_y().children(self.tabs);
-        // Right to left the row's left padding is its start side: the insets keep their sides.
-        let (left_inset, right_inset) = match self.direction {
-            Direction::Rtl => (self.trailing_inset, self.leading_inset),
-            Direction::Ltr | Direction::Auto => (self.leading_inset, self.trailing_inset),
-        };
+        let (start_inset, end_inset) = self.insets.inline_padding(self.direction);
         row()
             .key(self.key)
             .role("toolbar")
             .w_full()
             .h(self.height)
             .pt(self.top_pad)
-            .pl(left_inset + self.leading_pad)
-            .pr(right_inset + self.trailing_pad)
+            .pl(start_inset + self.leading_pad)
+            .pr(end_inset + self.trailing_pad)
             .gap(self.gap)
             .center_y()
             .fill(self.fill.unwrap_or(k.c.bg_deep))

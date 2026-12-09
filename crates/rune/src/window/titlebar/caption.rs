@@ -9,9 +9,13 @@
 use std::rc::Rc;
 
 use crate::el::{el, row};
-use crate::{Color, El, LineCap, ResizeEdge, Shape};
+use crate::{Color, El, LineCap, ResizeEdge, Shape, SystemContrast};
 
 use super::{Caption, CaptionButton, CaptionState, Titlebar, linux};
+
+#[cfg(test)]
+#[path = "caption_tests.rs"]
+mod tests;
 
 /// The close button's hover fill, Windows' own red.
 const CLOSE_RED: Color = Color { r: 0.807_5, g: 0.005_8, b: 0.016_9, a: 1.0 };
@@ -60,10 +64,10 @@ pub(super) fn round_width(n: usize, scale: f32) -> f32 {
 /// is the view's (device pixels per view point) and `zoom` its `Cx::zoom`: the buttons keep the
 /// window's size at every zoom, as Electron's `titleBarOverlay` does. A Linux frame's
 /// resize edges lie over the view and under the buttons.
-pub(crate) fn frame(root: El, caption: &Caption, symbol: Color, (scale, zoom): (f32, f32), fit_height: bool) -> El {
+pub(crate) fn frame(root: El, caption: &Caption, symbol: Color, contrast: Option<SystemContrast>, (scale, zoom): (f32, f32), fit_height: bool) -> El {
     let root = if fit_height { root.w_full() } else { root.w_full().h_full() };
     let shown = !caption.buttons().is_empty();
-    el().key(FRAME_KEY).child(root).children(caption.edges.any().then(|| edges(EDGES_KEY, zoom, caption.edges))).children(shown.then(|| buttons(caption, symbol, scale, zoom)))
+    el().key(FRAME_KEY).child(root).children(caption.edges.any().then(|| edges(EDGES_KEY, zoom, caption.edges))).children(shown.then(|| buttons(caption, symbol, contrast, scale, zoom)))
 }
 
 /// Wraps the view's root in [`FRAME_KEY`] with interior resize bands ([`SERVER_EDGES_KEY`]) over
@@ -121,7 +125,7 @@ fn edges(key: &'static str, zoom: f32, sides: linux::Sides) -> El {
 }
 /// The buttons pinned to the frame's top-right corner (top-left mirrored), over everything the
 /// view drew.
-fn buttons(caption: &Caption, symbol: Color, scale: f32, zoom: f32) -> El {
+fn buttons(caption: &Caption, symbol: Color, contrast: Option<SystemContrast>, scale: f32, zoom: f32) -> El {
     if caption.layout.is_some() { return round_buttons(caption, symbol, scale, zoom); }
     // Sized in window points at the window's scale, then drawn in the view's points.
     let window = scale / zoom;
@@ -129,30 +133,43 @@ fn buttons(caption: &Caption, symbol: Color, scale: f32, zoom: f32) -> El {
     let (w, h) = (w / zoom, h / zoom);
     // Mirrored, the row sits at the top-left with Close first (`Caption::rects`).
     let (left, right) = if caption.mirrored { (Some(0.0), None) } else { (None, Some(0.0)) };
-    let buttons: Vec<El> = caption.buttons().iter().map(|&button| caption_button(caption, button, symbol, (w, h), (scale, window))).collect();
+    let buttons: Vec<El> = caption.buttons().iter().map(|&button| caption_button(caption, button, (symbol, contrast), (w, h), (scale, window))).collect();
     let buttons = if caption.mirrored { buttons.into_iter().rev().collect() } else { buttons };
     row().key(BUTTONS_KEY).dir(crate::Direction::Ltr).pin(left, Some(0.0), right, None).children(buttons)
 }
 
-fn caption_button(caption: &Caption, button: CaptionButton, symbol: Color, (w, h): (f32, f32), scales: (f32, f32)) -> El {
+fn caption_button(caption: &Caption, button: CaptionButton, (symbol, contrast): (Color, Option<SystemContrast>), (w, h): (f32, f32), scales: (f32, f32)) -> El {
     let enabled = caption.enabled(button);
-    let (hovered, pressed) = match caption.state {
+    let (fill, ink) = windows_colors(button, caption.state, enabled, symbol, contrast);
+    let e = button_el(caption, button).size(w, h).fill(fill).child(symbol_el(button, caption.maximized, ink, (w, h), scales));
+    // The mouse presses them through the window procedure; assistive technology invokes these.
+    // A dimmed button has nothing to invoke.
+    if enabled { acting(e, button) } else { e }
+}
+
+fn windows_colors(button: CaptionButton, state: CaptionState, enabled: bool, symbol: Color, contrast: Option<SystemContrast>) -> (Color, Color) {
+    let (hovered, pressed) = match state {
         CaptionState::Pressed { button: b, over: true } if b == button => (true, true),
         CaptionState::Hovered(b) if b == button => (true, false),
         _ => (false, false),
     };
-    let (fill, ink) = match button {
+    if let Some(colors) = contrast {
+        return if !enabled {
+            (colors.button, colors.disabled)
+        } else if hovered {
+            (colors.highlight, colors.highlight_text)
+        } else {
+            (colors.button, colors.button_text)
+        };
+    }
+    match button {
         _ if !enabled => (Color::TRANSPARENT, symbol.alpha(symbol.a * DISABLED_ALPHA)),
         CaptionButton::Close if pressed => (CLOSE_RED.alpha(CLOSE_PRESSED_ALPHA), Color::WHITE),
         CaptionButton::Close if hovered => (CLOSE_RED, Color::WHITE),
         _ if pressed => (symbol.alpha(symbol.a * PRESSED_ALPHA), symbol),
         _ if hovered => (symbol.alpha(symbol.a * HOVER_ALPHA), symbol),
         _ => (Color::TRANSPARENT, symbol),
-    };
-    let e = button_el(caption, button).size(w, h).fill(fill).child(symbol_el(button, caption.maximized, ink, (w, h), scales));
-    // The mouse presses them through the window procedure; assistive technology invokes these.
-    // A dimmed button has nothing to invoke.
-    if enabled { acting(e, button) } else { e }
+    }
 }
 
 /// A Linux frame's buttons: round, in a row at the frame's top-right corner (top-left

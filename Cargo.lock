@@ -4364,6 +4364,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-fluent"
+version = "0.0.3"
+dependencies = [
+ "rune",
+ "rune-kit",
+]
+
+[[package]]
 name = "rune-fx"
 version = "0.0.3"
 dependencies = [

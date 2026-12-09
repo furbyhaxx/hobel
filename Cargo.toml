@@ -5,6 +5,7 @@ members = [
     "crates/rune-cli",
     "crates/rune-core",
     "crates/rune-edit",
+    "crates/rune-fluent",
     "crates/rune-gpu",
     "crates/rune-icons",
     "crates/rune-image",
@@ -81,6 +82,7 @@ default-members = [
     "crates/rune-cli",
     "crates/rune-core",
     "crates/rune-edit",
+    "crates/rune-fluent",
     "crates/rune-gpu",
     "crates/rune-icons",
     "crates/rune-image",
@@ -226,6 +228,7 @@ rune-gpu = { path = "crates/rune-gpu", default-features = false }
 rune-highlights = { path = "crates/rune-highlights" }
 rune-icons = { path = "crates/rune-icons" }
 rune-image = { path = "crates/rune-image", default-features = false }
+rune-fluent = { path = "crates/rune-fluent" }
 rune-kit = { path = "crates/rune-kit", default-features = false }
 rune-knobs = { path = "crates/rune-knobs" }
 rune-light = { path = "crates/rune-light" }

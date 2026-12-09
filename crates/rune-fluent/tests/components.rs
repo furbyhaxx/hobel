@@ -1,0 +1,133 @@
+use rune::{ChromeInsets, Cx, Direction, El, Env, Key, KeyEvent, Runtime, TitlebarAction, col, el};
+use rune_fluent::{Button, ButtonAppearance, FluentTheme, TitleBar};
+
+fn activate(view: fn(&u32, &mut Cx<u32>) -> El) -> u32 {
+    let mut runtime = Runtime::new(0, view, (320.0, 100.0), Env::default());
+    runtime.frame(0.0);
+    for key in [Key::Tab, Key::Enter] {
+        runtime.key(KeyEvent {
+            key,
+            mods: Default::default(),
+        });
+        runtime.frame(0.02);
+    }
+    runtime.state
+}
+
+#[test]
+fn a_disabled_action_is_skipped_by_keyboard_navigation() {
+    fn view(_: &u32, cx: &mut Cx<u32>) -> El {
+        let theme = FluentTheme::from_context(cx);
+        col()
+            .child(
+                Button::new("disabled", "Unavailable")
+                    .disabled(true)
+                    .build(&theme, |count: &mut u32, _| *count += 100),
+            )
+            .child(Button::new("enabled", "Add").build(&theme, |count: &mut u32, _| *count += 1))
+    }
+    assert_eq!(activate(view), 1);
+}
+
+fn header(rtl: &bool, cx: &mut Cx<bool>) -> El {
+    let theme = FluentTheme::from_context(cx);
+    let direction = if *rtl { Direction::Rtl } else { Direction::Ltr };
+    TitleBar::new(
+        "header",
+        "A long title to truncate when the remaining space is smaller",
+    )
+    .direction(direction)
+    .trailing(el().key("slot-content").size(32.0, 24.0))
+    .build(cx, &theme)
+}
+
+#[test]
+fn the_header_reserves_physical_sides_and_the_full_screen_reveal() {
+    for rtl in [false, true] {
+        let mut runtime = Runtime::new(rtl, header, (320.0, 120.0), Env::default());
+        let mut insets = ChromeInsets::default().with_top(18.0);
+        insets.leading = 50.0;
+        insets.trailing = 90.0;
+        insets.height = 44.0;
+        runtime.set_chrome_insets(insets);
+        runtime.frame(0.0);
+        let elements = runtime.elements();
+        let rect = |key| {
+            elements
+                .iter()
+                .find(|el| el.key.as_deref() == Some(key))
+                .unwrap()
+                .rect
+        };
+        let [band_left, band_top, _, band_height] = rect("band");
+        assert_eq!((band_left, band_top, band_height), (0.0, 18.0, 44.0));
+        let slot_left = rect("slot-content")[0];
+        assert_eq!(slot_left, if rtl { 62.0 } else { 186.0 });
+        let [title_left, _, title_width, _] = rect("title");
+        assert!(title_left >= 62.0);
+        assert!(title_left + title_width <= 218.0);
+    }
+}
+
+#[test]
+fn free_header_space_drags_but_the_trailing_slot_keeps_its_press() {
+    let mut runtime = Runtime::new(false, header, (320.0, 100.0), Env::default());
+    let mut insets = ChromeInsets::default();
+    insets.height = 44.0;
+    runtime.set_chrome_insets(insets);
+    runtime.frame(0.0);
+    let [x, y, w, h] = runtime
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some("slot-content"))
+        .unwrap()
+        .rect;
+    let click = |runtime: &mut Runtime<bool>, x, y| {
+        runtime.pointer_move(x, y);
+        runtime.pointer_down(x, y);
+        runtime.pointer_move(x - 10.0, y);
+        let action = runtime.take_titlebar_action();
+        runtime.pointer_up(x, y);
+        action
+    };
+    assert_eq!(click(&mut runtime, x + w / 2.0, y + h / 2.0), None);
+    assert_eq!(click(&mut runtime, 100.0, 22.0), Some(TitlebarAction::Drag));
+}
+
+#[test]
+fn text_meets_the_contrast_target_on_standard_primary_and_neutral_buttons() {
+    fn view(_: &(), cx: &mut Cx<()>) -> El {
+        let theme = FluentTheme::from_context(cx);
+        col()
+            .fill(theme.canvas())
+            .child(
+                Button::new("primary", "Save")
+                    .appearance(ButtonAppearance::Primary)
+                    .build(&theme, |_: &mut (), _| {}),
+            )
+            .child(Button::new("secondary", "Cancel").build(&theme, |_: &mut (), _| {}))
+    }
+    for dark in [false, true] {
+        let mut runtime = Runtime::new((), view, (320.0, 100.0), Env::new(dark, 1.0));
+        runtime.frame(0.0);
+        let elements = runtime.elements();
+        for (key, label) in [("primary", "Save"), ("secondary", "Cancel")] {
+            let fill = elements
+                .iter()
+                .find(|el| el.key.as_deref() == Some(key))
+                .unwrap()
+                .fill;
+            let ink = elements
+                .iter()
+                .find(|el| el.text.as_deref() == Some(label))
+                .unwrap()
+                .text_color
+                .unwrap();
+            let (ink, fill) = (ink.luminance(), fill.luminance());
+            assert!(
+                (ink.max(fill) + 0.05) / (ink.min(fill) + 0.05) >= 4.5,
+                "{key} (dark = {dark})"
+            );
+        }
+    }
+}

@@ -212,6 +212,15 @@ impl ChromeInsets {
         Self { leading, trailing, height, top: 0.0 }
     }
 
+    /// The physical left and right reservations as logical start and end padding for a
+    /// row whose direction is already resolved. `Auto` uses left-to-right ordering.
+    pub fn inline_padding(self, direction: crate::Direction) -> (f32, f32) {
+        match direction {
+            crate::Direction::Rtl => (self.trailing, self.leading),
+            crate::Direction::Ltr | crate::Direction::Auto => (self.leading, self.trailing),
+        }
+    }
+
     /// Returns a copy with [`Self::top`] set to `top` (negative and non-finite values clamp to
     /// `0.0`).
     pub fn with_top(mut self, top: f32) -> Self {

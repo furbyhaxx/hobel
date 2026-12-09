@@ -327,6 +327,7 @@ impl<S> Cx<S> {
     /// `symbolColor`), for a titlebar whose colours follow the app's theme rather than the
     /// system's light or dark setting: by default black in light mode, white in dark. Their
     /// hover and press washes are this colour at 10% and 20%; close turns red either way.
+    /// With a system contrast theme active, caption buttons use its own colors for every state.
     #[inline(always)]
     pub fn caption_color(&mut self, color: Color) {
         self.core.caption_color(color);
