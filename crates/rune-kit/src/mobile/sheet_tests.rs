@@ -38,3 +38,29 @@ fn cancelled_drag_restores_custom_detent() {
     sheet.step_with(SheetEvent::Step(1), &stops);
     assert_eq!(sheet.detent(), SheetDetent::Fraction(0.7));
 }
+
+#[test]
+fn single_detent_sheet_dismisses_on_downward_drag_or_fling() {
+    let mut sheet = BottomSheetState::new(SheetDetent::Closed);
+    let stops = [0.68];
+    sheet.open_with(SheetDetent::Fraction(0.68), &stops);
+    assert_eq!(sheet.detent(), SheetDetent::Fraction(0.68));
+    sheet.step_with(SheetEvent::DragStart, &stops);
+    sheet.step_with(SheetEvent::DragMove { dy: 140.0, viewport_h: 800.0 }, &stops);
+    assert_eq!(
+        sheet.step_with(SheetEvent::DragEnd { velocity_y: 800.0, viewport_h: 800.0 }, &stops),
+        Effects::one(SheetEffect::Dismiss)
+    );
+    assert_eq!(sheet.detent(), SheetDetent::Closed);
+
+    // A deliberate downward pull past 28% of the sheet's height dismisses even at zero release velocity
+    // (such as a scroll-pull release).
+    sheet.open_with(SheetDetent::Full, &[1.0]);
+    sheet.step_with(SheetEvent::DragStart, &[1.0]);
+    sheet.step_with(SheetEvent::DragMove { dy: 240.0, viewport_h: 800.0 }, &[1.0]);
+    assert_eq!(
+        sheet.step_with(SheetEvent::DragEnd { velocity_y: 0.0, viewport_h: 800.0 }, &[1.0]),
+        Effects::one(SheetEffect::Dismiss)
+    );
+    assert_eq!(sheet.detent(), SheetDetent::Closed);
+}

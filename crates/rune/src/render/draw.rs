@@ -151,6 +151,17 @@ impl Renderer {
         pass.set_pipeline(frame_pipeline);
         // The pinned pipelines draw the frame pass's runs of one kind (`variant::PINNED`), in paint order:
         // only where the frame's own pipeline would draw (not a layer target, an additive layer or subpixel text).
+        #[cfg(target_os = "android")]
+        let pinned = if self.layer_blend(target) == Blend::PlusLighter || matches!((&self.lcd, self.lcd_frame && format == self.format, target), (variant::Lcd::Built(_), true, None)) {
+            None
+        } else if target.is_none() && format == self.format {
+            self.pinned.as_deref().filter(|p| p.iter().any(Option::is_some))
+        } else if target.is_some() && format == layers::FORMAT {
+            self.pinned_layer.as_deref().filter(|p| p.iter().any(Option::is_some))
+        } else {
+            None
+        };
+        #[cfg(not(target_os = "android"))]
         let pinned = self.pinned.as_deref().filter(|p| p.iter().any(Option::is_some) && std::ptr::eq(frame_pipeline, &self.pipeline) && target.is_none() && format == self.format);
         // Frame-profile builds: `RUNE_PINNED=off` draws every span with the general shader, `all` splits every span
         // whatever its runs; the screen comparison runs both against the general build.
@@ -196,7 +207,7 @@ impl Renderer {
             #[cfg(target_os = "android")]
             for run in slot_runs(&self.pinned_slots, span) {
                 let slot = self.pinned_slots[run.start as usize] as usize;
-                let pipeline = pinned.get(slot).and_then(Option::as_ref).unwrap_or(&self.pipeline);
+                let pipeline = pinned.get(slot).and_then(Option::as_ref).unwrap_or(frame_pipeline);
                 if !std::ptr::eq(pipeline, bound) { pass.set_pipeline(pipeline); bound = pipeline; }
                 pass.draw(0..4, run);
             }

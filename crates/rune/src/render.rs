@@ -363,6 +363,13 @@ pub struct Renderer {
     /// The pinned pipelines being made on their thread (`variant::start_pinned`), for this format.
     #[cfg_attr(not(any(target_os = "windows", target_os = "android")), allow(dead_code))]
     pinned_building: Option<(wgpu::TextureFormat, std::sync::mpsc::Receiver<Vec<Option<wgpu::RenderPipeline>>>)>,
+    /// On Android, pinned pipelines compiled for `layers::FORMAT` (`Rgba16Float`) offscreen layers
+    /// so isolated subtrees (such as rounded-clipped sheets or buttons) do not fall back to the
+    /// monolithic uber shader.
+    #[cfg(target_os = "android")]
+    pinned_layer: Option<Vec<Option<wgpu::RenderPipeline>>>,
+    #[cfg(target_os = "android")]
+    pinned_layer_building: Option<std::sync::mpsc::Receiver<Vec<Option<wgpu::RenderPipeline>>>>,
     /// Each instance's kind (`params[1]`), as batched: where a run of one kind starts and ends.
     kinds: Vec<Option<Kind>>,
     /// Per-instance pinned pipeline slot on Android (extends `kinds` with specialized fast paths

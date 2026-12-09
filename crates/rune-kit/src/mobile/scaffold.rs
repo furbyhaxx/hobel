@@ -123,7 +123,7 @@ impl TopAppBar {
                 .fill(glass_fill)
                 .border(0.5, rim)
                 .child(child);
-            if !reduced_transparency {
+            if !reduced_transparency && !cfg!(target_os = "android") {
                 pill = pill.backdrop_blur(14.0);
             }
             k.elevate(pill, &k.elevation.raised)
@@ -143,7 +143,7 @@ impl TopAppBar {
                 .child(icon(&crate::glyphs::CHEVRON_LEFT, m.icon).mirror_in_rtl().color(k.c.icon_base).a11y_hidden());
             if overlay {
                 button = button.border(0.5, rim);
-                if !reduced_transparency {
+                if !reduced_transparency && !cfg!(target_os = "android") {
                     button = button.backdrop_blur(14.0);
                 }
                 button = k.elevate(button, &k.elevation.raised);

@@ -1737,8 +1737,8 @@ index 1c61cf3..6e348d5 100644
 +            });
 +            shared.deferred_links.lock().push(Arc::downgrade(&inner));
 +            return Ok(inner);
-+        }
-+
+         }
+ 
 +        match unsafe { Self::finalize_program(gl, program, pending, private_caps) } {
 +            Ok((first_instance_location, immediates_descs)) => Ok(Arc::new(super::PipelineInner {
 +                program,
@@ -1753,9 +1753,9 @@ index 1c61cf3..6e348d5 100644
 +                unsafe { gl.delete_program(program) };
 +                Err(err)
 +            }
-         }
++        }
 +    }
- 
++
 +    pub(super) unsafe fn finalize_program(
 +        gl: &glow::Context,
 +        program: glow::Program,
@@ -2156,11 +2156,13 @@ index d7287b9..9aac820 100644
          let mut lock = mutex.lock();
  
 -        if wait_value <= *lock {
--            return Ok(true);
 +        if lock.lost {
 +            return Err(crate::DeviceError::Lost);
++        }
++        if wait_value <= lock.completed {
+             return Ok(true);
          }
--
+ 
 -        {
 -            let pending_command_buffers = fence.pending_command_buffers.read();
 -            if !pending_command_buffers
@@ -2170,10 +2172,8 @@ index d7287b9..9aac820 100644
 -                log::error!("No active command buffers for fence value {wait_value}");
 -                return Err(crate::DeviceError::Lost);
 -            }
-+        if wait_value <= lock.completed {
-+            return Ok(true);
-         }
- 
+-        }
+-
 +        let pending = |state: &mut super::FenceState| state.completed < wait_value && !state.lost;
          if let Some(timeout) = timeout {
 -            let result = condvar.wait_while_for(&mut lock, |value| *value < wait_value, timeout);
@@ -2582,7 +2582,7 @@ index 196daf4..93a776d 100644
 +    }
 +}
 diff --git a/src/vulkan/command.rs b/src/vulkan/command.rs
-index 3ea853e..b3a6217 100644
+index 3ea853e..c552c2e 100644
 --- a/src/vulkan/command.rs
 +++ b/src/vulkan/command.rs
 @@ -4,7 +4,6 @@ use ash::vk;
@@ -2593,7 +2593,7 @@ index 3ea853e..b3a6217 100644
  const DST_IMAGE_LAYOUT: vk::ImageLayout = vk::ImageLayout::TRANSFER_DST_OPTIMAL;
  
  impl super::Texture {
-@@ -114,25 +113,87 @@ impl super::CommandEncoder {
+@@ -114,25 +113,92 @@ impl super::CommandEncoder {
              }
          })
      }
@@ -2621,8 +2621,11 @@ index 3ea853e..b3a6217 100644
 +        // memory (such as NVIDIA) return it. None of the pool's buffers are pending here,
 +        // which `reset_all` already requires. If creating the new pool fails, fall back to
 +        // freeing unused buffers, resetting, and trimming the existing pool (gfx-rs/wgpu#10880).
++        // On Android, Adreno's `vkDestroyCommandPool` / `vkAllocateCommandBuffers` frees and
++        // re-allocates kernel GPU command pages (`kgsl`) on every shrink, stalling the UI thread
++        // by 50–100 ms per frame whenever pass counts fluctuate; keep the pool warm there.
 +        self.free.append(&mut self.discarded);
-+        if !self.free.is_empty() {
++        if !self.free.is_empty() && !cfg!(target_os = "android") {
 +            let vk_info = vk::CommandPoolCreateInfo::default()
 +                .queue_family_index(self.device.family_index)
 +                .flags(vk::CommandPoolCreateFlags::TRANSIENT);
@@ -2643,16 +2646,18 @@ index 3ea853e..b3a6217 100644
 +                .raw
 +                .reset_command_pool(self.raw, vk::CommandPoolResetFlags::default())
 +        };
-+        match self.device.extension_fns.maintenance1 {
-+            Some(super::ExtensionFn::Extension(ref ext)) => unsafe {
-+                ext.trim_command_pool(self.raw, vk::CommandPoolTrimFlagsKHR::empty());
-+            },
-+            Some(super::ExtensionFn::Promoted) => unsafe {
-+                self.device
-+                    .raw
-+                    .trim_command_pool(self.raw, vk::CommandPoolTrimFlags::empty());
-+            },
-+            None => {}
++        if !cfg!(target_os = "android") {
++            match self.device.extension_fns.maintenance1 {
++                Some(super::ExtensionFn::Extension(ref ext)) => unsafe {
++                    ext.trim_command_pool(self.raw, vk::CommandPoolTrimFlagsKHR::empty());
++                },
++                Some(super::ExtensionFn::Promoted) => unsafe {
++                    self.device
++                        .raw
++                        .trim_command_pool(self.raw, vk::CommandPoolTrimFlags::empty());
++                },
++                None => {}
++            }
 +        }
 +    }
  }
@@ -2694,7 +2699,7 @@ index 3ea853e..b3a6217 100644
  
          // Set the name unconditionally, since there might be a
          // previous name assigned to this.
-@@ -177,19 +238,11 @@ impl crate::CommandEncoder for super::CommandEncoder {
+@@ -177,19 +243,11 @@ impl crate::CommandEncoder for super::CommandEncoder {
      where
          I: Iterator<Item = super::CommandBuffer>,
      {
@@ -2718,7 +2723,7 @@ index 3ea853e..b3a6217 100644
      }
  
      unsafe fn transition_buffers<'a, T>(&mut self, barriers: T)
-@@ -1493,3 +1546,203 @@ fn check_dst_image_layout() {
+@@ -1493,3 +1551,203 @@ fn check_dst_image_layout() {
          DST_IMAGE_LAYOUT
      );
  }

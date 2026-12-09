@@ -596,6 +596,8 @@ impl Renderer {
             self.add_format(device, FORMAT);
             self.add_layer_format(device, self.format);
             for index in 0..self.extra.len() { self.add_layer_format(device, self.extra[index].0); }
+            #[cfg(target_os = "android")]
+            self.start_pinned_layer(device);
         }
         if self.layers.plan.iter().any(|l| l.blend == Blend::PlusLighter) && let Some(s) = &mut self.surfaces {
             s.add_plus_lighter(device, FORMAT);
