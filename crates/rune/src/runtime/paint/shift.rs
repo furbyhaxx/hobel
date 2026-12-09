@@ -136,8 +136,7 @@ pub(super) fn note_painted(rt: &mut RuntimeCore, i: usize, info: ShiftNode) {
         && !info.gliding
         && n.vis.grid.is_none()
         && !n.cold.get().is_some_and(|c| c.help_open)
-        && !matches!(n.text_layout.as_ref(), Some(TextLayout::Paragraphs(p)) if p.waiting())
-        && !n.vis_flags.hit();
+        && !matches!(n.text_layout.as_ref(), Some(TextLayout::Paragraphs(p)) if p.waiting());
     let shift_off = common_ok && !has_own_rounded;
 
     if info.visible
@@ -195,6 +194,7 @@ pub(super) fn reach(q: &Instance) -> [f32; 4] {
 /// Folds closed child `r`'s shift metadata into its parent `p`.
 pub(super) fn fold_into_parent(nodes: &[Node], shift: &mut [ShiftRec], rec: PaintRec, r: usize, p: usize) {
     let own_hit = rec.hits[1] > rec.hits[0]
+        || rec.overlay[1] > rec.overlay[0]
         || rec.wheel[1] > rec.wheel[0]
         || rec.help[1] > rec.help[0]
         || rec.drop[1] > rec.drop[0];
@@ -228,7 +228,7 @@ pub(super) fn plan(
     let k = &rt.paint.keep;
     let r = k.prev[o];
     let sr = k.prev_shift[o];
-    if sr.inh_base != inh_base || r.overlay[0] != r.overlay[1] {
+    if sr.inh_base != inh_base {
         return None;
     }
     if pinh.scale != 1.0
@@ -304,6 +304,7 @@ pub(super) fn plan(
         if (sr.flags & SHIFT_OFF) == 0
             || r.inst[0] != r.inst[1]
             || r.hits[0] != r.hits[1]
+            || r.overlay[0] != r.overlay[1]
             || r.wheel[0] != r.wheel[1]
             || r.help[0] != r.help[1]
             || r.drop[0] != r.drop[1]
@@ -502,6 +503,7 @@ pub(super) fn copy_shifted(rt: &mut RuntimeCore, i: usize, o: usize, end: usize,
             rt.paint.has_compositor_markers = true;
         }
         rt.hit.hits.extend(k.hits[range(r.hits)].iter().map(|&(id, rect)| (id, shift_hit(rect, &plan))));
+        rt.hit.overlay_hits.extend(k.overlay[range(r.overlay)].iter().map(|&rect| shift_hit(rect, &plan)));
         rt.hit.wheel_hits.extend(k.wheel[range(r.wheel)].iter().map(|&(id, rect)| (id, shift_hit(rect, &plan))));
         let seq = |sq: usize| sq + at[1] - r.hits[0] as usize;
         rt.hit.help_hits.extend(k.help[range(r.help)].iter().map(|&(id, rect, sq, l)| (id, shift_hit(rect, &plan), seq(sq), l)));
@@ -691,6 +693,7 @@ pub(super) fn check_shifted(rt: &mut RuntimeCore, r: usize, o: usize, plan: Shif
     if plan.mode == ShiftMode::Offscreen {
         if now.inst[0] != now.inst[1] { differ.push("instances"); }
         if now.hits[0] != now.hits[1] { differ.push("hits"); }
+        if now.overlay[0] != now.overlay[1] { differ.push("overlay hits"); }
         if now.wheel[0] != now.wheel[1] { differ.push("wheel hits"); }
         if now.help[0] != now.help[1] { differ.push("help hits"); }
         if now.drop[0] != now.drop[1] { differ.push("drop hits"); }
@@ -710,6 +713,10 @@ pub(super) fn check_shifted(rt: &mut RuntimeCore, r: usize, o: usize, plan: Shif
         let (ah, bh) = (&rt.hit.hits[range(now.hits)], &k.hits[range(was.hits)]);
         if ah.len() != bh.len() || ah.iter().zip(bh).any(|(&(id1, r1), &(id2, r2))| id1 != id2 || !near_rect(r1, shift_hit(r2, &plan))) {
             differ.push("hits");
+        }
+        let (ao, bo) = (&rt.hit.overlay_hits[range(now.overlay)], &k.overlay[range(was.overlay)]);
+        if ao.len() != bo.len() || ao.iter().zip(bo).any(|(&r1, &r2)| !near_rect(r1, shift_hit(r2, &plan))) {
+            differ.push("overlay hits");
         }
         let (aw, bw) = (&rt.hit.wheel_hits[range(now.wheel)], &k.wheel[range(was.wheel)]);
         if aw.len() != bw.len() || aw.iter().zip(bw).any(|(&(id1, r1), &(id2, r2))| id1 != id2 || !near_rect(r1, shift_hit(r2, &plan))) {
@@ -768,7 +775,6 @@ pub(super) fn check_shifted(rt: &mut RuntimeCore, r: usize, o: usize, plan: Shif
         });
         if sticky_differ { differ.push("sticky frames"); }
     }
-    if rt.hit.overlay_hits[range(now.overlay)] != k.overlay[range(was.overlay)] { differ.push("overlay hits"); }
     if now.glyphs[1] - now.glyphs[0] != was.glyphs[1] - was.glyphs[0] { differ.push("glyph count"); }
     if k.pages[range(now.pages)] != k.prev_pages[range(was.pages)] { differ.push("atlas pages"); }
     if !differ.is_empty() {

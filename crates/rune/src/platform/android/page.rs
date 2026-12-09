@@ -177,6 +177,7 @@ pub(super) trait AndroidPage {
         surface: &mut AndroidSurface,
         env: StackEnv,
         wake: &Waker,
+        frame_time_nanos: i64,
     ) -> Result<EmbedFrame, String>;
     #[cfg(test)]
     fn step_headless_frame(&mut self, dt: f64, env: StackEnv, wake: &Waker) -> bool;
@@ -721,6 +722,7 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         surface: &mut AndroidSurface,
         env: StackEnv,
         wake: &Waker,
+        frame_time_nanos: i64,
     ) -> Result<EmbedFrame, String> {
         self.ensure_runtime(env, wake);
         if self.rt.is_none() {
@@ -748,7 +750,9 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             let _ = page.clipboard.receive_core(rt.core_mut());
             let renderer = page.renderer.as_mut().expect("renderer initialized above");
             let reports = &mut page.frame_reports;
-            let outcome = rt.with_runtime_mut(|rt| surface.draw_page(renderer, clock, &mut page.compositor, reports, rt));
+            let outcome = rt.with_runtime_mut(|rt| {
+                surface.draw_page(renderer, clock, &mut page.compositor, reports, rt, frame_time_nanos)
+            });
             page.clipboard.flush_core(rt.core_mut());
             if outcome.drew {
                 page.notify_ready_after_draw();

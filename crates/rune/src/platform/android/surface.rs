@@ -156,6 +156,60 @@ pub(super) fn apply_alpha_config(
     Ok(())
 }
 
+/// Maps an Android `Choreographer.doFrame(frameTimeNanos)` timestamp (`CLOCK_MONOTONIC` ns)
+/// onto a monotonic [`Instant`] anchored at `(now, now_nanos)` so `FrameClock` advances by the
+/// display's true vsync cadence instead of UI-thread handler wake jitter.
+///
+/// - `frame_time_nanos <= 0` or `now_nanos <= 0` falls back to `now`.
+/// - Stale timestamps older than `MAX_BACK_OFFSET_NS` (50 ms) or forward timestamps past
+///   `MAX_LEAD_NS` (50 ms) are clamped so clock discontinuities never jump animation time.
+/// - Result is always clamped monotonically to `>= last`.
+pub(crate) fn choreographer_frame_target(
+    frame_time_nanos: i64,
+    now: crate::time::Instant,
+    now_nanos: i64,
+    last: Option<crate::time::Instant>,
+) -> crate::time::Instant {
+    const MAX_BACK_OFFSET_NS: i64 = 50_000_000;
+    const MAX_LEAD_NS: i64 = 50_000_000;
+    let candidate = if frame_time_nanos > 0 && now_nanos > 0 {
+        let delta = frame_time_nanos
+            .saturating_sub(now_nanos)
+            .clamp(-MAX_BACK_OFFSET_NS, MAX_LEAD_NS);
+        if delta >= 0 {
+            now + std::time::Duration::from_nanos(delta as u64)
+        } else {
+            now.checked_sub(std::time::Duration::from_nanos((-delta) as u64))
+                .unwrap_or(now)
+        }
+    } else {
+        now
+    };
+    last.map_or(candidate, |prev| candidate.max(prev))
+}
+
+#[cfg(target_os = "android")]
+fn monotonic_nanos() -> i64 {
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: `ts` is a valid out-pointer to `libc::timespec`.
+    if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) } == 0 {
+        (ts.tv_sec as i64)
+            .saturating_mul(1_000_000_000)
+            .saturating_add(ts.tv_nsec as i64)
+    } else {
+        0
+    }
+}
+
+/// Selective partial-damage area threshold on Android TBDR GPUs: keep retained partial redraws
+/// only for small idle updates (blinking caret, single-field typing, small badge/token updates)
+/// where `< 15%` of pixels changed; larger changes redraw directly in a single TBDR pass.
+#[cfg(target_os = "android")]
+const ANDROID_PARTIAL_DAMAGE_MAX_SHARE: f32 = 0.15;
+
 #[cfg(target_os = "android")]
 struct AttachedSurface {
     surface: wgpu::Surface<'static>,
@@ -173,6 +227,8 @@ struct PreparedPageFrame {
     encoder: wgpu::CommandEncoder,
     size: (u32, u32),
     format: wgpu::TextureFormat,
+    part: Option<Vec<[i32; 4]>>,
+    present_rect: Option<Vec<[i32; 4]>>,
 }
 
 /// One shared Android `ANativeWindow` swapchain and `Gpu` device reused across every page in the
@@ -182,6 +238,9 @@ pub(crate) struct AndroidSurface {
     gpu: Arc<Gpu>,
     surface: Option<AttachedSurface>,
     alpha: Option<crate::render::surface_alpha::AlphaSurface>,
+    damage: crate::window::damage::Damage,
+    present_worker: Option<crate::frame::present_worker::PresentWorker>,
+    last_frame_target: Option<Instant>,
     surface_srgb_blend: bool,
     requested_transparent: bool,
     effective_transparent: bool,
@@ -212,6 +271,9 @@ impl AndroidSurface {
             gpu,
             surface: Some(attached),
             alpha,
+            damage: crate::window::damage::Damage::default(),
+            present_worker: crate::frame::present_worker::PresentWorker::spawn(),
+            last_frame_target: None,
             surface_srgb_blend: srgb_blend,
             requested_transparent: transparent,
             effective_transparent,
@@ -220,6 +282,12 @@ impl AndroidSurface {
             surface_health: EmbedSurfaceHealth::default(),
         };
         Ok((surface, size, scale))
+    }
+
+    fn wait_present(&mut self) {
+        if let Some(worker) = &mut self.present_worker {
+            worker.wait();
+        }
     }
 
     fn configure_surface(
@@ -293,6 +361,8 @@ impl AndroidSurface {
         srgb_blend: bool,
         transparent: bool,
     ) -> Result<((f32, f32), f32), String> {
+        self.wait_present();
+        self.damage.reset();
         self.surface = None;
         self.alpha = None;
         // SAFETY: caller upholds `attach_native_window`'s safety contract.
@@ -316,6 +386,8 @@ impl AndroidSurface {
         if self.requested_transparent == want_transparent {
             return self.effective_transparent;
         }
+        self.wait_present();
+        self.damage.reset();
         let Some(attached) = &mut self.surface else {
             self.requested_transparent = want_transparent;
             self.effective_transparent = want_transparent;
@@ -375,6 +447,8 @@ impl AndroidSurface {
     }
 
     pub(crate) fn detach_surface(&mut self) {
+        self.wait_present();
+        self.damage.reset();
         self.surface = None;
         self.alpha = None;
         self.suspended = true;
@@ -382,9 +456,13 @@ impl AndroidSurface {
 
     pub(crate) fn resize(&mut self, viewport: (f32, f32), scale: f32) -> Option<((f32, f32), f32)> {
         if viewport.0 <= 0.0 || viewport.1 <= 0.0 {
+            self.wait_present();
+            self.damage.reset();
             self.suspended = true;
             return None;
         }
+        self.wait_present();
+        self.damage.reset();
         let scale = scale.max(1.0);
         let max_dim = self.gpu.device.limits().max_texture_dimension_2d.max(1);
         let px_w = ((viewport.0 * scale).round() as u32).clamp(1, max_dim);
@@ -429,7 +507,8 @@ impl AndroidSurface {
         Ok(renderer)
     }
 
-    /// Draws one stacked Android page onto this shared swapchain.
+    /// Draws one stacked Android page onto this shared swapchain, stepping animations to the
+    /// Choreographer `frame_time_nanos` vsync timestamp when supplied.
     pub(crate) fn draw_page<S: 'static>(
         &mut self,
         renderer: &mut Renderer,
@@ -437,7 +516,21 @@ impl AndroidSurface {
         compositor: &mut Option<Box<dyn Compositor<S>>>,
         frame_reports: &mut crate::frame::encoded::FrameReports,
         rt: &mut Runtime<S>,
+        frame_time_nanos: i64,
     ) -> EmbedFrame {
+        let target = if frame_time_nanos > 0 {
+            let now = crate::time::now();
+            let t = choreographer_frame_target(
+                frame_time_nanos,
+                now,
+                monotonic_nanos(),
+                self.last_frame_target,
+            );
+            self.last_frame_target = Some(t);
+            Some(t)
+        } else {
+            None
+        };
         let mut draw = PageDraw {
             surface: self,
             renderer,
@@ -446,10 +539,11 @@ impl AndroidSurface {
             frame_reports,
             rt,
         };
-        embed_frame::run_embed_frame(&mut draw).into()
+        embed_frame::run_embed_frame_at(&mut draw, target).into()
     }
 
     fn acquire(&mut self) -> Acquire<wgpu::SurfaceTexture> {
+        self.wait_present();
         if self.gpu.is_lost() {
             return Acquire::Missed(Missed::Unconfigured);
         }
@@ -479,6 +573,7 @@ impl AndroidSurface {
     /// backdrop blur or effect backdrop read, so apps without backdrop blurs keep UBWC/AFBC
     /// framebuffer compression enabled.
     fn ensure_copy_src_if_needed(&mut self, rt: &RuntimeCore) -> bool {
+        self.wait_present();
         let Some(attached) = &mut self.surface else {
             return true;
         };
@@ -500,10 +595,13 @@ impl AndroidSurface {
             return true;
         }
         attached.config.usage |= wgpu::TextureUsages::COPY_SRC;
+        self.damage.reset();
         crate::window::configure(&attached.surface, &self.gpu, &attached.config).is_ok()
     }
 
     fn reblend(&mut self, renderer: &mut Renderer, rt: &mut RuntimeCore) -> bool {
+        self.wait_present();
+        self.damage.reset();
         let Some(attached) = &mut self.surface else {
             return false;
         };
@@ -522,9 +620,10 @@ impl AndroidSurface {
     }
 
     fn prepare_draw(
-        &self,
+        &mut self,
         renderer: &mut Renderer,
         rt: &mut RuntimeCore,
+        has_compositor: bool,
         frame: wgpu::SurfaceTexture,
     ) -> PreparedPageFrame {
         let attached = self
@@ -537,18 +636,77 @@ impl AndroidSurface {
             ..Default::default()
         });
         let size = (attached.config.width, attached.config.height);
+        let config_format = attached.config.format;
+        let copy_dst = attached.config.usage.contains(wgpu::TextureUsages::COPY_DST);
+        let swap = crate::window::surface_configure_generation(&attached.surface);
+        let images_changed = rt.images.pages.iter().any(|p| p.dirty.is_some());
         host_step::prepare_gpu_resources(renderer, &self.gpu, rt, size, true);
         let encoder = host_step::create_frame_encoder(&self.gpu);
+        // Selective partial damage on Android: redraw only dirty rects when `< 15%` of the screen
+        // changed (caret blink, single-field typing, badge/token updates) and the swapchain
+        // supports `COPY_DST`. Larger updates (scrolls, transitions) render directly in one TBDR
+        // pass without an intermediate copy.
+        let in_place = self.alpha.is_none() && !images_changed && !has_compositor && copy_dst;
+        let atlas = crate::window::damage::GlyphAtlas::of(&rt.text.atlas);
+        let part = match self.damage.plan_with_threshold(
+            &rt.instances,
+            size,
+            rt.clear_color(),
+            swap,
+            atlas,
+            in_place,
+            ANDROID_PARTIAL_DAMAGE_MAX_SHARE,
+        ) {
+            crate::window::damage::Plan::All(_) => None,
+            crate::window::damage::Plan::Part { draw, present } => {
+                renderer.arm_damage(
+                    &self.gpu.device,
+                    &self.gpu.queue,
+                    &draw,
+                    rt.clear_color(),
+                    size,
+                    config_format,
+                    copy_dst,
+                );
+                Some(present)
+            }
+        };
         PreparedPageFrame {
             frame,
             target,
             encoder,
             size,
             format: target_format,
+            part,
+            present_rect: None,
         }
     }
 
-    fn submit_and_present(&self, renderer: &mut Renderer, prepared: PreparedPageFrame) -> Instant {
+    fn submit_and_present(
+        &mut self,
+        renderer: &mut Renderer,
+        mut prepared: PreparedPageFrame,
+    ) -> Instant {
+        if let (Some(rects), Some(attached)) = (&prepared.present_rect, self.surface.as_ref()) {
+            crate::window::damage::vulkan_present::set_present_rects(&attached.surface, rects);
+        }
+        let plain = renderer.submits_plainly() && !self.gpu.is_lost();
+        if plain && let Some(worker) = &mut self.present_worker {
+            renderer.before_submit(&mut prepared.encoder);
+            renderer.note_plain_submit();
+            let queue = self.gpu.queue.clone();
+            let encoder = prepared.encoder;
+            let frame = prepared.frame;
+            worker.run(move || {
+                queue.submit([encoder.finish()]);
+                queue.present(frame);
+                crate::render::gpu_events::presented();
+            });
+            if !self.gpu.is_lost() {
+                renderer.warm_effects(&self.gpu.device);
+            }
+            return crate::time::now();
+        }
         renderer.submit(&self.gpu.queue, prepared.encoder);
         self.gpu.queue.present(prepared.frame);
         crate::render::gpu_events::presented();
@@ -556,6 +714,13 @@ impl AndroidSurface {
             renderer.warm_effects(&self.gpu.device);
         }
         crate::time::now()
+    }
+}
+
+#[cfg(target_os = "android")]
+impl Drop for AndroidSurface {
+    fn drop(&mut self) {
+        self.wait_present();
     }
 }
 
@@ -612,8 +777,9 @@ impl<S: 'static> EmbedSurface for PageDraw<'_, S> {
         self.surface.acquire()
     }
     fn prepare(&mut self, drawable: wgpu::SurfaceTexture) -> PreparedPageFrame {
+        let has_compositor = self.compositor.is_some();
         self.surface
-            .prepare_draw(self.renderer, self.rt.core_mut(), drawable)
+            .prepare_draw(self.renderer, self.rt.core_mut(), has_compositor, drawable)
     }
     fn compositor_animating(&self) -> bool {
         self.compositor.as_ref().is_some_and(|c| c.animating())
@@ -657,6 +823,10 @@ impl<S: 'static> EmbedSurface for PageDraw<'_, S> {
         };
         if let Some(alpha) = &self.surface.alpha {
             alpha.draw(&mut prepared.encoder, &prepared.target);
+        }
+        match (self.renderer.damage_drawn(), prepared.part.take()) {
+            (Ok(crate::render::KeptDraw::Partial), part) => prepared.present_rect = part,
+            _ => {}
         }
         comp_animating
     }

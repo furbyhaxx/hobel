@@ -152,6 +152,22 @@ impl Damage {
 
     /// The frame about to draw `instances` into a `size` target cleared to `clear`, on swap chain
     /// `swap`, with glyph atlas state `atlas`; `in_place` when nothing but its instances draws there.
+    /// `max_area_share` caps the total changed area fraction allowed to trigger partial redraw.
+    #[cfg(any(target_os = "android", test))]
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn plan_with_threshold(
+        &mut self,
+        instances: &[Instance],
+        size: (u32, u32),
+        clear: [f32; 4],
+        swap: u64,
+        atlas: GlyphAtlas,
+        in_place: bool,
+        max_area_share: f32,
+    ) -> Plan {
+        self.plan_internal(instances, size, clear, swap, atlas, in_place, whole_frames(), max_area_share)
+    }
+
     pub(crate) fn plan(
         &mut self,
         instances: &[Instance],
@@ -161,9 +177,10 @@ impl Damage {
         atlas: GlyphAtlas,
         in_place: bool,
     ) -> Plan {
-        self.plan_with(instances, size, clear, swap, atlas, in_place, whole_frames())
+        self.plan_internal(instances, size, clear, swap, atlas, in_place, whole_frames(), MOST)
     }
 
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn plan_with(
         &mut self,
@@ -174,6 +191,21 @@ impl Damage {
         atlas: GlyphAtlas,
         in_place: bool,
         whole_frames: bool,
+    ) -> Plan {
+        self.plan_internal(instances, size, clear, swap, atlas, in_place, whole_frames, MOST)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn plan_internal(
+        &mut self,
+        instances: &[Instance],
+        size: (u32, u32),
+        clear: [f32; 4],
+        swap: u64,
+        atlas: GlyphAtlas,
+        in_place: bool,
+        whole_frames: bool,
+        max_area_share: f32,
     ) -> Plan {
         if size.0 == 0 || size.1 == 0 {
             self.shape = None;
@@ -198,7 +230,7 @@ impl Damage {
             (_, _, _, false, _) => (Area::All, "glyph atlas reset"),
             (_, _, _, _, false) => (Area::All, "glyph atlas fill"),
             _ => {
-                let (now, why, seen) = classify_changed(&self.last, instances, size, atlas, prev_rasterized, &mut self.scratch);
+                let (now, why, seen) = classify_changed(&self.last, instances, size, atlas, prev_rasterized, &mut self.scratch, max_area_share);
                 self.seen = seen;
                 (now, why)
             }
@@ -242,6 +274,7 @@ fn classify_changed(
     atlas: GlyphAtlas,
     prev_rasterized: u64,
     scratch: &mut Scratch,
+    max_area_share: f32,
 ) -> (Area, &'static str, Option<[u32; 4]>) {
     let now = changed(last, instances, size, scratch);
     let seen = match &now { Area::Rects(r) => r.iter().copied().reduce(join), Area::All | Area::Many => None };
@@ -249,7 +282,7 @@ fn classify_changed(
         Area::Rects(r) if r.is_empty() && (atlas.dirty_rows || atlas.pending_fills || atlas.rasterized != prev_rasterized) => {
             (Area::All, "glyph atlas")
         }
-        Area::Rects(r) if r.iter().map(|r| u64::from(area(*r))).sum::<u64>() as f32 > MOST * (u64::from(size.0) * u64::from(size.1)) as f32 => {
+        Area::Rects(r) if r.iter().map(|r| u64::from(area(*r))).sum::<u64>() as f32 > max_area_share * (u64::from(size.0) * u64::from(size.1)) as f32 => {
             (Area::All, "most of it changed")
         }
         Area::All => (Area::All, "reordered"),
@@ -327,7 +360,7 @@ impl PresentDamage {
         let prev_rasterized = self.atlas_rasterized;
         let glyph_refill = input.atlas.pending_fills && input.atlas.rasterized == prev_rasterized;
         let now = if prev_shape.is_some_and(|s| s == shape) && !glyph_refill {
-            classify_changed(&self.last, instances, input.size, input.atlas, prev_rasterized, &mut self.scratch).0
+            classify_changed(&self.last, instances, input.size, input.atlas, prev_rasterized, &mut self.scratch, MOST).0
         } else {
             Area::All
         };
@@ -371,7 +404,7 @@ pub(crate) fn overlay_present_damage_with(
 /// Bridge into the vendored `wgpu-hal` Vulkan incremental-present hooks
 /// (`wgpu_hal::vulkan::Surface::{presents_rects, set_present_rects}`), using the `without_patch`
 /// trait fallback so downstream workspaces without `[patch.crates-io]` still compile and stay whole.
-#[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+#[cfg(all(unix, not(target_vendor = "apple")))]
 #[allow(unsafe_code)]
 pub(crate) mod vulkan_present {
     // Unused when the vendored wgpu-hal's inherent methods take the call.
@@ -388,6 +421,7 @@ pub(crate) mod vulkan_present {
         impl PresentRects for wgpu::hal::vulkan::Surface {}
     }
 
+    #[cfg(not(target_os = "android"))]
     pub(crate) fn presents_rects(surface: &wgpu::Surface<'_>) -> bool {
         // SAFETY: borrows the Vulkan HAL surface handle only to query swapchain support.
         unsafe { surface.as_hal::<wgpu::hal::api::Vulkan>() }.is_some_and(|hal| {

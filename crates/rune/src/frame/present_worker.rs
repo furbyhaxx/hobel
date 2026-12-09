@@ -65,23 +65,36 @@ impl PresentWorker {
     pub(crate) fn spawn() -> Option<PresentWorker> {
         let (jobs, inbox) = mpsc::channel::<Job>();
         let (finished, done) = mpsc::channel();
-        let thread = std::thread::Builder::new().name("rune present".into()).spawn(move || {
-            #[cfg(target_os = "macos")]
-            interactive();
-            while let Ok(job) = inbox.recv() {
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
-                if finished.send(result).is_err() { break; }
-            }
-        }).ok()?;
-        Some(PresentWorker { state: State::Idle(jobs), done, thread: Some(thread) })
+        let thread = std::thread::Builder::new()
+            .name("rune present".into())
+            .spawn(move || {
+                #[cfg(any(target_os = "macos", target_os = "android"))]
+                interactive();
+                while let Ok(job) = inbox.recv() {
+                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+                    if finished.send(result).is_err() {
+                        break;
+                    }
+                }
+            })
+            .ok()?;
+        Some(PresentWorker {
+            state: State::Idle(jobs),
+            done,
+            thread: Some(thread),
+        })
     }
 
     /// Runs `job` on the thread once the job before it has finished.
     pub(crate) fn run(&mut self, job: impl FnOnce() + Send + 'static) {
         self.wait();
-        let State::Idle(jobs) = &self.state else { return job() };
+        let State::Idle(jobs) = &self.state else {
+            return job();
+        };
         match jobs.send(Box::new(job)) {
-            Ok(()) => { step(&mut self.state, Event::Sent); }
+            Ok(()) => {
+                step(&mut self.state, Event::Sent);
+            }
             Err(mpsc::SendError(job)) => job(),
         }
     }
@@ -100,9 +113,13 @@ impl PresentWorker {
 
 impl Drop for PresentWorker {
     fn drop(&mut self) {
-        if matches!(self.state, State::Busy(_)) && !std::thread::panicking() { self.wait(); }
+        if matches!(self.state, State::Busy(_)) && !std::thread::panicking() {
+            self.wait();
+        }
         step(&mut self.state, Event::Close);
-        if let Some(thread) = self.thread.take() { thread.join().ok(); }
+        if let Some(thread) = self.thread.take() {
+            thread.join().ok();
+        }
     }
 }
 
@@ -116,6 +133,21 @@ fn interactive() {
     }
     // SAFETY: sets the calling thread's own QoS class.
     unsafe { pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0) };
+}
+
+/// Keeps the Android Vulkan submit/present thread at interactive display priority (`THREAD_PRIORITY_DISPLAY = -4`).
+#[cfg(target_os = "android")]
+#[allow(unsafe_code)]
+fn interactive() {
+    const PRIO_PROCESS: i32 = 0;
+    const THREAD_PRIORITY_DISPLAY: i32 = -4;
+    unsafe extern "C" {
+        fn setpriority(which: i32, who: u32, prio: i32) -> i32;
+    }
+    // SAFETY: lowers the calling thread's own nice value; failure is harmless.
+    unsafe {
+        let _ = setpriority(PRIO_PROCESS, 0, THREAD_PRIORITY_DISPLAY);
+    }
 }
 
 #[cfg(test)]

@@ -426,7 +426,8 @@ fn rounded_clipped_cards_shift_copy_at_android_scales() {
                         crate::text(format!("Card #{i:02} · rounded clip"))
                             .font(crate::TextStyle::new(13.0, 500.0))
                             .color(Color::WHITE),
-                    ),
+                    )
+                    .hit(),
             );
         }
         col()
@@ -447,12 +448,16 @@ fn rounded_clipped_cards_shift_copy_at_android_scales() {
             scale,
             0.0,
             scroll_y,
-            &format!("rounded-cards scale={scale}"),
+            &format!("rounded-cards-hit scale={scale}"),
         );
         assert!(
             rt.paint.keep.last_kept >= 10,
-            "scale={scale}: rounded-clipped cards inside viewport must shift-copy (got {})",
+            "scale={scale}: rounded-clipped .hit() cards inside viewport must shift-copy (got {})",
             rt.paint.keep.last_kept
+        );
+        assert!(
+            !rt.hit.overlay_hits().is_empty(),
+            "scale={scale}: .hit() cards must keep overlay_hits populated after shift-copy"
         );
     }
 }

@@ -57,7 +57,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
             jni_method(c"nativeSurfaceCreated", c"(Landroid/view/Surface;IIFZ)V", native_surface_created as *const () as *mut c_void),
             jni_method(c"nativeSurfaceChanged", c"(IIF)V", native_surface_changed as *const () as *mut c_void),
             jni_method(c"nativeSurfaceDestroyed", c"()V", native_surface_destroyed as *const () as *mut c_void),
-            jni_method(c"nativeFrame", c"()V", native_frame as *const () as *mut c_void),
+            jni_method(c"nativeFrame", c"(J)V", native_frame as *const () as *mut c_void),
             jni_method(c"nativeInsets", c"(IIIIIF)V", native_insets as *const () as *mut c_void),
             jni_method(c"nativeDarkMode", c"(Z)V", native_dark_mode as *const () as *mut c_void),
             jni_method(c"nativeResume", c"()V", native_resume as *const () as *mut c_void),
@@ -341,8 +341,13 @@ unsafe extern "system" fn native_surface_destroyed(env: *mut JNIEnv, this: jobje
     })
 }
 
-unsafe extern "system" fn native_frame(env: *mut JNIEnv, this: jobject) {
+unsafe extern "system" fn native_frame(env: *mut JNIEnv, this: jobject, frame_time_nanos: jlong) {
     jni_guard((), || {
+        HOST.with(|slot| {
+            if let Some(host) = slot.borrow_mut().as_mut() {
+                host.pending_frame_time_nanos = frame_time_nanos;
+            }
+        });
         let _ = dispatch(env, this, Event::Frame, ptr::null_mut());
     })
 }

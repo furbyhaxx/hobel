@@ -1,6 +1,6 @@
 use super::{
-    acquire_guarded, apply_alpha_config, apply_resize_config, select_surface_alpha, AcquireOutcome,
-    SurfaceAlpha,
+    acquire_guarded, apply_alpha_config, apply_resize_config, choreographer_frame_target,
+    select_surface_alpha, AcquireOutcome, SurfaceAlpha,
 };
 use crate::frame::host_step::Acquire;
 use crate::platform::embed_frame::{EmbedSurfaceEvent, EmbedSurfaceHealth};
@@ -324,4 +324,40 @@ fn apply_alpha_config_commits_accepted_mode_and_preserves_prior_on_refusal() {
     assert!(accepted.is_ok());
     assert_eq!(calls, 2);
     assert_eq!(config.alpha_mode, CompositeAlphaMode::PreMultiplied);
+}
+
+#[test]
+fn choreographer_frame_target_clamps_lead_lag_and_monotonicity() {
+    use std::time::Duration;
+
+    let base = crate::time::now() + Duration::from_secs(1);
+    let now_ns = 10_000_000_000i64;
+
+    // Invalid timestamp falls back to now.
+    assert_eq!(choreographer_frame_target(0, base, now_ns, None), base);
+    assert_eq!(choreographer_frame_target(-5, base, now_ns, None), base);
+
+    // Normal vsync slightly behind now (typical UI-thread callback latency of 2 ms) shifts back by 2 ms.
+    let vsync_behind = choreographer_frame_target(now_ns - 2_000_000, base, now_ns, None);
+    assert_eq!(base.duration_since(vsync_behind), Duration::from_millis(2));
+
+    // Normal vsync slightly ahead (3 ms lead) shifts forward by 3 ms.
+    let vsync_ahead = choreographer_frame_target(now_ns + 3_000_000, base, now_ns, None);
+    assert_eq!(vsync_ahead.duration_since(base), Duration::from_millis(3));
+
+    // Wildly stale or future timestamps clamp to ±50 ms.
+    let clamped_back = choreographer_frame_target(now_ns - 500_000_000, base, now_ns, None);
+    assert_eq!(base.duration_since(clamped_back), Duration::from_millis(50));
+    let clamped_ahead = choreographer_frame_target(now_ns + 500_000_000, base, now_ns, None);
+    assert_eq!(
+        clamped_ahead.duration_since(base),
+        Duration::from_millis(50)
+    );
+
+    // Monotonicity: never regresses below the previous frame target.
+    let prev = base + Duration::from_millis(10);
+    assert_eq!(
+        choreographer_frame_target(now_ns - 1_000_000, base, now_ns, Some(prev)),
+        prev
+    );
 }

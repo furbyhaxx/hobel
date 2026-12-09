@@ -158,6 +158,8 @@ pub(crate) use surface::{Missed, Presented, TIMER_FRAME, rebuild_renderer_core};
 pub(crate) use surface::cpu_takes_atlases_back;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use surface::configure_then;
+#[cfg(target_os = "android")]
+pub(crate) use surface::configure::generation as surface_configure_generation;
 pub(crate) use surface::damage;
 #[cfg(target_os = "macos")]
 pub(crate) use surface::native::Prime;

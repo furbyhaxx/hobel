@@ -340,8 +340,9 @@ pub(super) fn dispatch(
                 Effect::DrawFrame => {
                     #[cfg(feature = "accessibility")]
                     let _ = host.stack.a11y_receive(&mut host.a11y);
+                    let frame_time_nanos = std::mem::take(&mut host.pending_frame_time_nanos);
                     let frame_result = host.surface.as_mut().and_then(|surface| {
-                        host.stack.draw_top(surface)
+                        host.stack.draw_top(surface, frame_time_nanos)
                     });
                     if let Some((outcome, pending_haptics, pick_step, (editor, window_sync))) = frame_result {
                         if !pending_haptics.is_empty()

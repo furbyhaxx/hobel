@@ -744,7 +744,7 @@ open class RuneView(
 
     override fun doFrame(frameTimeNanos: Long) {
         frameScheduled = false
-        nativeFrame()
+        nativeFrame(frameTimeNanos)
         onBackSync?.invoke()
     }
 
@@ -1243,7 +1243,7 @@ open class RuneView(
     )
     private external fun nativeSurfaceChanged(width: Int, height: Int, density: Float)
     private external fun nativeSurfaceDestroyed()
-    private external fun nativeFrame()
+    private external fun nativeFrame(frameTimeNanos: Long)
     private external fun nativeInsets(
         top: Int,
         right: Int,

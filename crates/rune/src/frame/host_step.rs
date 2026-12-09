@@ -28,7 +28,12 @@ pub(crate) enum Outcome {
     /// Rendering could not prepare its target (e.g. a CPU-boot frame needs the GPU or lacked a
     /// buffer, or the web host rejected unsupported native surfaces) and deferred to the host's
     /// recovery path.
-    #[cfg(any(test, target_os = "windows", target_os = "linux", target_arch = "wasm32"))]
+    #[cfg(any(
+        test,
+        target_os = "windows",
+        target_os = "linux",
+        target_arch = "wasm32"
+    ))]
     Aborted,
     /// A frame was drawn, submitted/presented, recorded on the clock and interaction tracker, and
     /// settled.
@@ -83,7 +88,11 @@ pub(crate) enum Acquire<D> {
 pub(crate) enum ReacquireReason {
     /// Native system materials (e.g. macOS visual effect views) turned on during the step; the
     /// host rebuilds with native materials enabled before re-acquiring.
-    #[cfg(any(test, target_os = "macos", all(target_os = "windows", feature = "windows-system-material")))]
+    #[cfg(any(
+        test,
+        target_os = "macos",
+        all(target_os = "windows", feature = "windows-system-material")
+    ))]
     NativeMaterials,
     /// A handler changed `Tx::set_srgb_blend`; the surface and renderer reconfigure for the new
     /// target format before re-acquiring.
@@ -106,7 +115,15 @@ pub(crate) enum PostStepCheck {
     Missed(Missed),
     /// Drop the current drawable without presenting or backing off (Wayland layer-shell
     /// content resize waiting for the compositor's matching `configure`).
-    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(
+        test,
+        all(
+            unix,
+            not(target_os = "macos"),
+            not(target_os = "ios"),
+            not(target_os = "android")
+        )
+    ))]
     Hold,
 }
 
@@ -114,7 +131,12 @@ pub(crate) enum PostStepCheck {
 #[derive(Debug)]
 pub(crate) enum RenderPrep<P> {
     Ready(P),
-    #[cfg(any(test, target_os = "windows", target_os = "linux", target_arch = "wasm32"))]
+    #[cfg(any(
+        test,
+        target_os = "windows",
+        target_os = "linux",
+        target_arch = "wasm32"
+    ))]
     Abort,
 }
 
@@ -181,13 +203,26 @@ pub(crate) enum Event {
     PostStepReacquire(ReacquireReason),
     #[cfg(any(test, feature = "frame-profile"))]
     PostStepMissed(Missed),
-    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(
+        test,
+        all(
+            unix,
+            not(target_os = "macos"),
+            not(target_os = "ios"),
+            not(target_os = "android")
+        )
+    ))]
     PostStepHold,
     Reacquired,
     ReacquireMissed(Missed),
     Synced,
     Prepared,
-    #[cfg(any(test, target_os = "windows", target_os = "linux", target_arch = "wasm32"))]
+    #[cfg(any(
+        test,
+        target_os = "windows",
+        target_os = "linux",
+        target_arch = "wasm32"
+    ))]
     PrepareAborted,
     Rendered,
     Presented,
@@ -209,9 +244,20 @@ pub(crate) enum Effect {
     DropAndReacquire(ReacquireReason),
     #[cfg(any(test, feature = "frame-profile"))]
     DropAndMiss(Missed),
-    #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+    #[cfg(any(
+        test,
+        all(
+            unix,
+            not(target_os = "macos"),
+            not(target_os = "ios"),
+            not(target_os = "android")
+        )
+    ))]
     DropAndHold,
-    Missed { missed: Missed, stepped: bool },
+    Missed {
+        missed: Missed,
+        stepped: bool,
+    },
     Sync,
     Prepare,
     Render,
@@ -258,7 +304,10 @@ pub(crate) fn step(phase: &mut Phase, event: Event) -> Effects<Effect> {
         }
         (Phase::PreReblending { stepped }, Event::ReblendFailed) => {
             *phase = Phase::Done(Outcome::Missed);
-            Effects::one(Effect::Missed { missed: Missed::Unconfigured, stepped })
+            Effects::one(Effect::Missed {
+                missed: Missed::Unconfigured,
+                stepped,
+            })
         }
         (Phase::QuietStepping, Event::QuietUnchanged) => {
             *phase = Phase::Done(Outcome::Unchanged);
@@ -288,8 +337,12 @@ pub(crate) fn step(phase: &mut Phase, event: Event) -> Effects<Effect> {
             *phase = Phase::Syncing;
             Effects::one(Effect::Sync)
         }
-        (Phase::PostStepChecking { reacquired }, Event::PostStepReacquire(reason)) if reacquired < 2 => {
-            *phase = Phase::Reacquiring { reacquired: reacquired + 1 };
+        (Phase::PostStepChecking { reacquired }, Event::PostStepReacquire(reason))
+            if reacquired < 2 =>
+        {
+            *phase = Phase::Reacquiring {
+                reacquired: reacquired + 1,
+            };
             Effects::one(Effect::DropAndReacquire(reason))
         }
         (Phase::PostStepChecking { .. }, Event::PostStepReacquire(_)) => {
@@ -301,7 +354,15 @@ pub(crate) fn step(phase: &mut Phase, event: Event) -> Effects<Effect> {
             *phase = Phase::Done(Outcome::Missed);
             Effects::one(Effect::DropAndMiss(missed))
         }
-        #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+        #[cfg(any(
+            test,
+            all(
+                unix,
+                not(target_os = "macos"),
+                not(target_os = "ios"),
+                not(target_os = "android")
+            )
+        ))]
         (Phase::PostStepChecking { .. }, Event::PostStepHold) => {
             *phase = Phase::Done(Outcome::Skipped);
             Effects::one(Effect::DropAndHold)
@@ -312,7 +373,10 @@ pub(crate) fn step(phase: &mut Phase, event: Event) -> Effects<Effect> {
         }
         (Phase::Reacquiring { .. }, Event::ReacquireMissed(missed)) => {
             *phase = Phase::Done(Outcome::Missed);
-            Effects::one(Effect::Missed { missed, stepped: true })
+            Effects::one(Effect::Missed {
+                missed,
+                stepped: true,
+            })
         }
         (Phase::Syncing, Event::Synced) => {
             *phase = Phase::Preparing;
@@ -322,7 +386,12 @@ pub(crate) fn step(phase: &mut Phase, event: Event) -> Effects<Effect> {
             *phase = Phase::Rendering;
             Effects::one(Effect::Render)
         }
-        #[cfg(any(test, target_os = "windows", target_os = "linux", target_arch = "wasm32"))]
+        #[cfg(any(
+            test,
+            target_os = "windows",
+            target_os = "linux",
+            target_arch = "wasm32"
+        ))]
         (Phase::Preparing, Event::PrepareAborted) => {
             *phase = Phase::Done(Outcome::Aborted);
             Effects::none()
@@ -366,12 +435,16 @@ pub(crate) trait FrameHost {
 
     /// Whether the surface/renderer blend mode or format needs updating before acquisition.
     #[inline]
-    fn needs_reblend(&self) -> bool { false }
+    fn needs_reblend(&self) -> bool {
+        false
+    }
 
     /// Reconfigures the surface and rebuilds the renderer to match `rt.srgb_blend()`. Returns
     /// `false` when the surface refused the new configuration.
     #[inline]
-    fn reblend(&mut self) -> bool { true }
+    fn reblend(&mut self) -> bool {
+        true
+    }
 
     /// Steps a resting timer frame before acquiring a drawable (only called after
     /// [`Gate::QuietTimer`]).
@@ -382,7 +455,9 @@ pub(crate) trait FrameHost {
 
     /// Whether the quiet timer frame produced identical pixels and needs no presentation.
     #[inline]
-    fn is_unchanged(&mut self, _info: &StepInfo) -> bool { false }
+    fn is_unchanged(&mut self, _info: &StepInfo) -> bool {
+        false
+    }
 
     /// Syncs platform state and stops pacing when a quiet timer frame skips presentation.
     #[inline]
@@ -401,13 +476,17 @@ pub(crate) trait FrameHost {
     /// Checks after stepping whether the acquired drawable must be replaced (macOS native
     /// materials or `Tx::set_srgb_blend`) or treated as missed.
     #[inline]
-    fn post_step_check(&mut self, _info: &mut StepInfo) -> PostStepCheck { PostStepCheck::Keep }
+    fn post_step_check(&mut self, _info: &mut StepInfo) -> PostStepCheck {
+        PostStepCheck::Keep
+    }
 
     /// Rebuilds or reconfigures after [`run`] has dropped the old drawable, right before the
     /// replacement [`Self::acquire`]. Returning `false` ends the frame with
     /// `Missed::Unconfigured`.
     #[inline]
-    fn prepare_reacquire(&mut self, _reason: ReacquireReason, _info: &mut StepInfo) -> bool { true }
+    fn prepare_reacquire(&mut self, _reason: ReacquireReason, _info: &mut StepInfo) -> bool {
+        true
+    }
 
     /// Called immediately after [`run`] drops an acquired drawable early (before post-step
     /// reacquisition, diagnostic miss, or Wayland content-resize hold) so hosts can release
@@ -426,7 +505,11 @@ pub(crate) trait FrameHost {
     fn sync_after_step(&mut self, _info: &mut StepInfo) {}
 
     /// Uploads images, prepares native surfaces, and creates the view and command encoder.
-    fn prepare_render(&mut self, drawable: Self::Drawable, info: &mut StepInfo) -> RenderPrep<Self::Prepared>;
+    fn prepare_render(
+        &mut self,
+        drawable: Self::Drawable,
+        info: &mut StepInfo,
+    ) -> RenderPrep<Self::Prepared>;
 
     /// Encodes either the app's custom compositor or the default UI pass. Returns `true` when a
     /// compositor reported that it is still animating.
@@ -448,7 +531,11 @@ pub(crate) trait FrameHost {
 #[inline(always)]
 fn run_pre_reblend<H: FrameHost>(phase: &mut Phase, host: &mut H) -> bool {
     let ok = !host.needs_reblend() || host.reblend();
-    let event = if ok { Event::ReblendOk } else { Event::ReblendFailed };
+    let event = if ok {
+        Event::ReblendOk
+    } else {
+        Event::ReblendFailed
+    };
     match step(phase, event) {
         Effects::One(Effect::Acquire) => true,
         Effects::One(Effect::Missed { missed, stepped }) => {
@@ -467,7 +554,11 @@ fn run_acquire<H: FrameHost>(phase: &mut Phase, host: &mut H) -> Option<H::Drawa
             Some(drawable)
         }
         Acquire::Missed(missed) => {
-            let Effects::One(Effect::Missed { missed, stepped }) = step(phase, Event::AcquireMissed(missed)) else { unreachable!() };
+            let Effects::One(Effect::Missed { missed, stepped }) =
+                step(phase, Event::AcquireMissed(missed))
+            else {
+                unreachable!()
+            };
             host.on_missed(missed, stepped);
             None
         }
@@ -478,13 +569,17 @@ fn run_acquire<H: FrameHost>(phase: &mut Phase, host: &mut H) -> Option<H::Drawa
 #[inline]
 pub(crate) fn run<H: FrameHost>(host: &mut H) -> Outcome {
     let mut phase = Phase::Start;
-    let Effects::One(Effect::Gate) = step(&mut phase, Event::Begin) else { unreachable!() };
+    let Effects::One(Effect::Gate) = step(&mut phase, Event::Begin) else {
+        unreachable!()
+    };
     let gate = host.gate();
     let (mut drawable, mut info) = match step(&mut phase, Event::Gate(gate.kind())) {
         Effects::None => return phase.outcome(),
         Effects::One(Effect::FrameMove) => {
             host.before_acquire();
-            let Effects::One(Effect::PreReblend) = step(&mut phase, Event::FrameMoved) else { unreachable!() };
+            let Effects::One(Effect::PreReblend) = step(&mut phase, Event::FrameMoved) else {
+                unreachable!()
+            };
             if !run_pre_reblend(&mut phase, host) {
                 return phase.outcome();
             }
@@ -493,12 +588,18 @@ pub(crate) fn run<H: FrameHost>(host: &mut H) -> Outcome {
             };
             debug_assert_eq!(phase, Phase::Stepping);
             let info = host.step_runtime();
-            let Effects::One(Effect::PostStepCheck) = step(&mut phase, Event::Stepped) else { unreachable!() };
+            let Effects::One(Effect::PostStepCheck) = step(&mut phase, Event::Stepped) else {
+                unreachable!()
+            };
             (drawable, info)
         }
         Effects::One(Effect::QuietStep) => {
             let info = host.step_quiet();
-            let event = if host.is_unchanged(&info) { Event::QuietUnchanged } else { Event::QuietChanged };
+            let event = if host.is_unchanged(&info) {
+                Event::QuietUnchanged
+            } else {
+                Event::QuietChanged
+            };
             match step(&mut phase, event) {
                 Effects::One(Effect::Unchanged) => {
                     host.on_unchanged(&info);
@@ -515,7 +616,9 @@ pub(crate) fn run<H: FrameHost>(host: &mut H) -> Outcome {
             }
         }
         Effects::One(Effect::PreReblend) => {
-            let Gate::PreStepped(info) = gate else { unreachable!() };
+            let Gate::PreStepped(info) = gate else {
+                unreachable!()
+            };
             if !run_pre_reblend(&mut phase, host) {
                 return phase.outcome();
             }
@@ -533,7 +636,15 @@ pub(crate) fn run<H: FrameHost>(host: &mut H) -> Outcome {
             PostStepCheck::Reacquire(reason) => Event::PostStepReacquire(reason),
             #[cfg(any(test, feature = "frame-profile"))]
             PostStepCheck::Missed(missed) => Event::PostStepMissed(missed),
-            #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+            #[cfg(any(
+                test,
+                all(
+                    unix,
+                    not(target_os = "macos"),
+                    not(target_os = "ios"),
+                    not(target_os = "android")
+                )
+            ))]
             PostStepCheck::Hold => Event::PostStepHold,
         };
         match step(&mut phase, event) {
@@ -549,10 +660,18 @@ pub(crate) fn run<H: FrameHost>(host: &mut H) -> Outcome {
                 match reacquired {
                     Acquire::Ready(next) => {
                         drawable = next;
-                        let Effects::One(Effect::PostStepCheck) = step(&mut phase, Event::Reacquired) else { unreachable!() };
+                        let Effects::One(Effect::PostStepCheck) =
+                            step(&mut phase, Event::Reacquired)
+                        else {
+                            unreachable!()
+                        };
                     }
                     Acquire::Missed(missed) => {
-                        let Effects::One(Effect::Missed { missed, stepped }) = step(&mut phase, Event::ReacquireMissed(missed)) else { unreachable!() };
+                        let Effects::One(Effect::Missed { missed, stepped }) =
+                            step(&mut phase, Event::ReacquireMissed(missed))
+                        else {
+                            unreachable!()
+                        };
                         host.on_missed(missed, stepped);
                         return phase.outcome();
                     }
@@ -565,7 +684,15 @@ pub(crate) fn run<H: FrameHost>(host: &mut H) -> Outcome {
                 host.on_missed(missed, true);
                 return phase.outcome();
             }
-            #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+            #[cfg(any(
+                test,
+                all(
+                    unix,
+                    not(target_os = "macos"),
+                    not(target_os = "ios"),
+                    not(target_os = "android")
+                )
+            ))]
             Effects::One(Effect::DropAndHold) => {
                 drop(drawable);
                 host.on_drawable_dropped();
@@ -576,23 +703,38 @@ pub(crate) fn run<H: FrameHost>(host: &mut H) -> Outcome {
     }
 
     host.sync_after_step(&mut info);
-    let Effects::One(Effect::Prepare) = step(&mut phase, Event::Synced) else { unreachable!() };
+    let Effects::One(Effect::Prepare) = step(&mut phase, Event::Synced) else {
+        unreachable!()
+    };
     let mut prepared = match host.prepare_render(drawable, &mut info) {
         RenderPrep::Ready(prepared) => {
-            let Effects::One(Effect::Render) = step(&mut phase, Event::Prepared) else { unreachable!() };
+            let Effects::One(Effect::Render) = step(&mut phase, Event::Prepared) else {
+                unreachable!()
+            };
             prepared
         }
-        #[cfg(any(test, target_os = "windows", target_os = "linux", target_arch = "wasm32"))]
+        #[cfg(any(
+            test,
+            target_os = "windows",
+            target_os = "linux",
+            target_arch = "wasm32"
+        ))]
         RenderPrep::Abort => {
-            let Effects::None = step(&mut phase, Event::PrepareAborted) else { unreachable!() };
+            let Effects::None = step(&mut phase, Event::PrepareAborted) else {
+                unreachable!()
+            };
             return phase.outcome();
         }
     };
     let comp_animating = host.render(&mut prepared, &info);
     info.animating |= comp_animating;
-    let Effects::One(Effect::Present) = step(&mut phase, Event::Rendered) else { unreachable!() };
+    let Effects::One(Effect::Present) = step(&mut phase, Event::Rendered) else {
+        unreachable!()
+    };
     let submitted = host.submit_and_present(prepared, &info);
-    let Effects::One(Effect::RecordPresented) = step(&mut phase, Event::Presented) else { unreachable!() };
+    let Effects::One(Effect::RecordPresented) = step(&mut phase, Event::Presented) else {
+        unreachable!()
+    };
     {
         let (clock, rt) = host.present_targets();
         if let Some(clock) = clock {
@@ -600,9 +742,13 @@ pub(crate) fn run<H: FrameHost>(host: &mut H) -> Outcome {
         }
         rt.interaction_presented(submitted, info.presents_at);
     }
-    let Effects::One(Effect::Settle) = step(&mut phase, Event::Recorded) else { unreachable!() };
+    let Effects::One(Effect::Settle) = step(&mut phase, Event::Recorded) else {
+        unreachable!()
+    };
     host.settle(submitted, &info);
-    let Effects::None = step(&mut phase, Event::Settled) else { unreachable!() };
+    let Effects::None = step(&mut phase, Event::Settled) else {
+        unreachable!()
+    };
     phase.outcome()
 }
 
@@ -656,7 +802,7 @@ pub(crate) fn prepare_gpu_resources(
 #[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(crate) const fn should_poll_after_encoder(backend: wgpu::Backend, lost: bool) -> bool {
-    matches!(backend, wgpu::Backend::Vulkan) && !lost
+    matches!(backend, wgpu::Backend::Vulkan) && !lost && !cfg!(target_os = "android")
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -710,7 +856,13 @@ pub(crate) fn draw_ui(
 ) {
     renderer.set_fade_stops(rt.fade_stops());
     renderer.set_element_shaders(rt.element_shaders());
-    renderer.prepare_ui(&gpu.device, &gpu.queue, &mut rt.text.atlas, &rt.instances, size);
+    renderer.prepare_ui(
+        &gpu.device,
+        &gpu.queue,
+        &mut rt.text.atlas,
+        &rt.instances,
+        size,
+    );
     renderer.draw(encoder, target, clear);
 }
 

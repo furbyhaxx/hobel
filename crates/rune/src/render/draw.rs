@@ -390,7 +390,7 @@ impl Renderer {
 
     /// Whether `submit` is `queue.submit` after `before_submit` and nothing more: no native video
     /// surface waits on the frame's submission, so another thread may make it.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "android"))]
     pub(crate) fn submits_plainly(&self) -> bool {
         self.surfaces.as_ref().is_none_or(|s| s.draws_nothing())
             && self
@@ -399,15 +399,17 @@ impl Renderer {
                 .is_none_or(|i| !i.has_pending_submit())
     }
 
-    /// Advances native-surface importer frame generation when a plain macOS overlay submission
-    /// bypasses [`Self::submit`].
-    #[cfg(target_os = "macos")]
+    /// Advances native-surface importer frame generation when a plain overlay or Android
+    /// submission bypasses [`Self::submit`].
+    #[cfg(any(target_os = "macos", target_os = "android"))]
     pub(crate) fn note_plain_submit(&self) {
         if let Some(s) = &self.surfaces {
             s.note_frame_submitted();
         } else if let Some(importer) = &self.surface_importer {
             importer.note_frame_submitted();
         }
+        self.first_frame_submitted
+            .store(true, std::sync::atomic::Ordering::Release);
     }
 
     pub fn draw(
