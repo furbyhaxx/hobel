@@ -74,6 +74,12 @@ pub enum FontSmoothing {
 
 impl Default for FontSmoothing {
     fn default() -> Self {
+        // Mobile targets (Android, iOS) keep the Classic CPU R8 glyph atlas by default so frame 1
+        // never triggers a synchronous Windfoil shader switch or mobile tile-GPU register spills.
+        // Apps can still opt into `FontSmoothing::WindfoilChromium` or `Slug` explicitly.
+        if cfg!(any(target_os = "android", target_os = "ios")) {
+            return FontSmoothing::Off;
+        }
         match FontSmoothing::classic() {
             FontSmoothing::On => FontSmoothing::On,
             _ => FontSmoothing::WindfoilChromium,
@@ -127,14 +133,21 @@ impl FontSmoothing {
 /// iPhones and iPads never smooth, and an iPad reports itself as a Mac with a touch screen.
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) fn browser_default(platform: &str, touch_points: u32) -> FontSmoothing {
-    let mac = platform.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("mac"));
-    if mac && touch_points <= 1 { FontSmoothing::On } else { FontSmoothing::Off }
+    let mac = platform
+        .get(..3)
+        .is_some_and(|p| p.eq_ignore_ascii_case("mac"));
+    if mac && touch_points <= 1 {
+        FontSmoothing::On
+    } else {
+        FontSmoothing::Off
+    }
 }
 
 #[cfg(target_os = "macos")]
 static ALLOWED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
-static USER_SMOOTHING_QUERIED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static USER_SMOOTHING_QUERIED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// `AppleFontSmoothing` read once (`text::macos::smoothing_allowed_by_user`); true off macOS.
 fn smoothing_allowed_by_user() -> bool {
@@ -164,7 +177,9 @@ pub(crate) fn cached_smoothing_allowed_by_user() -> Option<bool> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        USER_SMOOTHING_QUERIED.load(std::sync::atomic::Ordering::Relaxed).then_some(true)
+        USER_SMOOTHING_QUERIED
+            .load(std::sync::atomic::Ordering::Relaxed)
+            .then_some(true)
     }
 }
 
@@ -182,7 +197,10 @@ impl FontSmoothing {
 
     /// [`Self::pipeline`] with macOS's `AppleFontSmoothing` user setting supplied explicitly
     /// (`true` ignores a host `AppleFontSmoothing = 0`, as deterministic headless snapshots do).
-    pub(crate) fn pipeline_with_user_smoothing(self, user_smoothing_allowed: bool) -> ApplePipeline {
+    pub(crate) fn pipeline_with_user_smoothing(
+        self,
+        user_smoothing_allowed: bool,
+    ) -> ApplePipeline {
         match self {
             FontSmoothing::On if !user_smoothing_allowed => ApplePipeline::UNSMOOTHED,
             FontSmoothing::On | FontSmoothing::Windfoil => ApplePipeline::SMOOTHED,
@@ -192,15 +210,30 @@ impl FontSmoothing {
 
     /// How a mode drawn from outlines (`text/windfoil.rs`) draws them; None for the others.
     pub(crate) fn look(self) -> Option<Look> {
-        let chromium = |coverage, hint, whole_pens| Look { macos_weight: false, coverage, hint, whole_pens };
+        let chromium = |coverage, hint, whole_pens| Look {
+            macos_weight: false,
+            coverage,
+            hint,
+            whole_pens,
+        };
         Some(match self {
-            FontSmoothing::Windfoil => Look { macos_weight: true, coverage: Coverage::Box, hint: OutlineHint::CoreGraphics, whole_pens: false },
-            FontSmoothing::WindfoilChromium => chromium(Coverage::Box, OutlineHint::DirectWrite, false),
+            FontSmoothing::Windfoil => Look {
+                macos_weight: true,
+                coverage: Coverage::Box,
+                hint: OutlineHint::CoreGraphics,
+                whole_pens: false,
+            },
+            FontSmoothing::WindfoilChromium => {
+                chromium(Coverage::Box, OutlineHint::DirectWrite, false)
+            }
             FontSmoothing::Slug => chromium(Coverage::Slug, OutlineHint::None, false),
             FontSmoothing::HintedGpu => chromium(Coverage::Box, OutlineHint::Auto, false),
             FontSmoothing::Hinted => chromium(Coverage::Box, OutlineHint::Auto, true),
             FontSmoothing::WindfoilRgb => chromium(Coverage::Rgb, OutlineHint::DirectWrite, false),
-            FontSmoothing::On | FontSmoothing::Off | FontSmoothing::DirectWrite | FontSmoothing::ClearType => return None,
+            FontSmoothing::On
+            | FontSmoothing::Off
+            | FontSmoothing::DirectWrite
+            | FontSmoothing::ClearType => return None,
         })
     }
 
@@ -213,7 +246,10 @@ impl FontSmoothing {
             FontSmoothing::HintedGpu => 3,
             FontSmoothing::Hinted => 4,
             FontSmoothing::WindfoilRgb => 5,
-            FontSmoothing::On | FontSmoothing::Off | FontSmoothing::DirectWrite | FontSmoothing::ClearType => return None,
+            FontSmoothing::On
+            | FontSmoothing::Off
+            | FontSmoothing::DirectWrite
+            | FontSmoothing::ClearType => return None,
         };
         Some(crate::atlas::glyph_emit::WINDFOIL_KEY | n)
     }
@@ -281,7 +317,11 @@ pub(crate) const PHASES: f32 = 60.0;
 /// pixels above, at every scale (measured on macOS 15.3: 1× and 2×, ppem 3–80, in ¼ steps
 /// around each boundary). A ¼-point floor matches it only at 2× from 17 to 33 ppem.
 pub(crate) fn quantisation_steps(ppem: f32) -> f32 {
-    if ppem > 0.0 { (1.0 + (100.0 / 3.0 / ppem).floor()).min(5.0) } else { 5.0 }
+    if ppem > 0.0 {
+        (1.0 + (100.0 / 3.0 / ppem).floor()).min(5.0)
+    } else {
+        5.0
+    }
 }
 
 /// The device pixel a glyph's quad starts at and its x phase in sixtieths of a pixel (its atlas
@@ -295,7 +335,11 @@ pub(crate) fn glyph_x(x: f32, ppem: f32) -> (f32, u8) {
     let x = ((x * 256.0).round() / 256.0 * steps).floor() / steps;
     let fx = x.floor();
     let phase = ((x - fx) * steps).round();
-    if phase >= steps { (fx + 1.0, 0) } else { (fx, (phase * (PHASES / steps)) as u8) }
+    if phase >= steps {
+        (fx + 1.0, 0)
+    } else {
+        (fx, (phase * (PHASES / steps)) as u8)
+    }
 }
 
 /// Coverage exponents for black and for white text with font smoothing off: the curve Skia's
@@ -319,14 +363,20 @@ pub(crate) fn apple_coverage() -> bool {
         APPLE.with(|apple| *apple)
     }
     #[cfg(not(target_arch = "wasm32"))]
-    { cfg!(any(target_os = "macos", target_os = "ios")) }
+    {
+        cfg!(any(target_os = "macos", target_os = "ios"))
+    }
 }
 
 /// Whether a browser's `navigator` platform is an Apple one: `MacIntel`, `iPhone`, `iPad`,
 /// `iPod` (an iPad in desktop mode says `MacIntel`), or `macOS` from `userAgentData`.
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn apple_platform(platform: &str) -> bool {
-    ["mac", "iphone", "ipad", "ipod"].iter().any(|p| platform.get(..p.len()).is_some_and(|q| q.eq_ignore_ascii_case(p)))
+    ["mac", "iphone", "ipad", "ipod"].iter().any(|p| {
+        platform
+            .get(..p.len())
+            .is_some_and(|q| q.eq_ignore_ascii_case(p))
+    })
 }
 
 /// Whether text takes Windows' Chromium gamma rather than Linux's: on Windows, and in a browser
@@ -338,7 +388,9 @@ pub(crate) fn windows_gamma() -> bool {
         WIN.with(|win| *win)
     }
     #[cfg(not(target_arch = "wasm32"))]
-    { cfg!(target_os = "windows") }
+    {
+        cfg!(target_os = "windows")
+    }
 }
 
 /// The exponent glyph coverage in `mode` is raised to when drawn in premultiplied `fill`, on
@@ -351,21 +403,39 @@ pub(crate) fn windows_gamma() -> bool {
 /// Chrome 156: the same ink as CoreText, where the gamma drew light-on-dark text up to 24%
 /// heavier). With smoothing on, CoreText's dilation does that job, and with DirectWrite on
 /// Windows Skia's gamma tables do; coverage is drawn as is.
-pub(crate) fn coverage_exponent(mode: FontSmoothing, fill: [f32; 4], apple: bool, windows: bool) -> f32 {
+pub(crate) fn coverage_exponent(
+    mode: FontSmoothing,
+    fill: [f32; 4],
+    apple: bool,
+    windows: bool,
+) -> f32 {
     // DirectWrite masks already carry Skia's gamma for their text's luminance.
-    let direct_write = matches!(mode, FontSmoothing::DirectWrite | FontSmoothing::ClearType) && windows;
+    let direct_write =
+        matches!(mode, FontSmoothing::DirectWrite | FontSmoothing::ClearType) && windows;
     // Outline modes with Chromium's weight take its gamma on every OS, as the lab drew them.
     let chromium = mode.look().is_some_and(|l| !l.macos_weight);
-    if (apple && !chromium) || direct_write || matches!(mode, FontSmoothing::On | FontSmoothing::Windfoil) || fill[3] <= 0.0 {
+    if (apple && !chromium)
+        || direct_write
+        || matches!(mode, FontSmoothing::On | FontSmoothing::Windfoil)
+        || fill[3] <= 0.0
+    {
         return 1.0;
     }
     // Chromium-weight outline modes on Apple platforms keep Windows' curve (as the lab drew them);
     // Linux (and other non-Windows, non-Apple targets) takes Linux Chromium's gamma across `Off`
     // and every Chromium-weight outline mode.
-    let [black, white] = if windows || apple { WINDOWS_GAMMA } else { LINUX_GAMMA };
+    let [black, white] = if windows || apple {
+        WINDOWS_GAMMA
+    } else {
+        LINUX_GAMMA
+    };
     let luma = ((0.2126 * fill[0] + 0.7152 * fill[1] + 0.0722 * fill[2]) / fill[3]).clamp(0.0, 1.0);
     let line = black + (white - black) * luma;
-    if windows { line + windows_correction(luma * 255.0) } else { line }
+    if windows {
+        line + windows_correction(luma * 255.0)
+    } else {
+        line
+    }
 }
 
 /// What Chromium's grayscale text on Windows adds to `WINDOWS_GAMMA`'s straight line, by the
@@ -379,8 +449,15 @@ pub(crate) fn coverage_exponent(mode: FontSmoothing, fill: [f32; 4], apple: bool
 /// The line already draws Chromium's ink to within 1.5% at black, `#161616`, `#808080` and
 /// `#aeaeae`, so the correction is 0 around those and they draw exactly as before.
 const WINDOWS_CORRECTION: [(f32, f32); 9] = [
-    (22.5, 0.0), (48.0, 0.143), (80.0, 0.148), (92.0, 0.177), (112.0, 0.107), (127.5, 0.0), (128.5, 0.0),
-    (144.0, 0.078), (173.5, 0.0),
+    (22.5, 0.0),
+    (48.0, 0.143),
+    (80.0, 0.148),
+    (92.0, 0.177),
+    (112.0, 0.107),
+    (127.5, 0.0),
+    (128.5, 0.0),
+    (144.0, 0.078),
+    (173.5, 0.0),
 ];
 
 /// [`WINDOWS_CORRECTION`] at `luma` (0-255), linear between its points and 0 outside them.

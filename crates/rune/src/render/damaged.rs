@@ -100,6 +100,7 @@ impl Blit {
             label: Some("damage blit"),
             source: wgpu::ShaderSource::Wgsl(BLIT_WGSL.into()),
         });
+        let cache = super::pipeline_cache::get(device);
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("damage blit"),
             layout: Some(&pipeline_layout),
@@ -123,7 +124,7 @@ impl Blit {
                 })],
             }),
             multiview_mask: None,
-            cache: None,
+            cache: cache.as_deref(),
         });
         Self { layout, pipeline, format }
     }
@@ -158,6 +159,7 @@ impl Clear {
             label: Some("damage clear transparent"),
             source: wgpu::ShaderSource::Wgsl(CLEAR_WGSL.into()),
         });
+        let cache = super::pipeline_cache::get(device);
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("damage clear transparent"),
             layout: Some(&pipeline_layout),
@@ -181,7 +183,7 @@ impl Clear {
                 })],
             }),
             multiview_mask: None,
-            cache: None,
+            cache: cache.as_deref(),
         });
         Self { pipeline, format }
     }

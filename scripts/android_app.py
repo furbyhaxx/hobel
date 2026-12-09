@@ -467,6 +467,18 @@ def rust_library(
     ]
     if profile == "release":
         argv.append("--release")
+    elif profile == "debug":
+        # Unoptimized opt-level=0 Rust layout/shaping/wgpu on a phone makes dev APKs sluggish;
+        # optimize dependencies at opt-level=2 while keeping fast incremental builds and line tables
+        # for the app crate (opt out with --unoptimized-dev).
+        argv.extend(
+            [
+                "--config",
+                'profile.dev.package."*".opt-level=2',
+                "--config",
+                "profile.dev.opt-level=1",
+            ]
+        )
     output = command(
         argv,
         cwd=app.manifest.parent,
@@ -1016,7 +1028,11 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
     for name in names:
         target_check(ABIS[name], installed).require()
     manifest, app_id, api = manifest_for(app, args, template)
-    profile = "release" if args.release else "debug"
+    profile = (
+        "release"
+        if args.release
+        else ("debug-unoptimized" if args.unoptimized_dev else "debug")
+    )
     out = args.out or app.target_dir / "android" / app.package["name"] / abi
     if args.out is None and args.release:
         out /= "release"
@@ -1202,6 +1218,11 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         "--release",
         action="store_true",
         help="build and strip an optimized release binary",
+    )
+    parser.add_argument(
+        "--unoptimized-dev",
+        action="store_true",
+        help="keep opt-level=0 for dev builds instead of optimizing dependencies for mobile speed",
     )
     parser.add_argument("--app-id", help="application ID (e.g. com.example.my_app)")
     parser.add_argument("--name", help="launcher display name")

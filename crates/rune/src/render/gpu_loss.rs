@@ -7,7 +7,10 @@
 //! `Device::destroy` through `set_device_lost_callback`, setting `is_lost`.
 
 use super::{Gpu, Renderer};
-use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc, Mutex,
+};
 
 /// The distinct messages `Gpu::made` has printed, bounded: an error inside the frame would
 /// otherwise print on every frame.
@@ -65,7 +68,12 @@ impl GpuCallbacks {
         #[cfg(not(target_arch = "wasm32"))]
         let clean_drop = Arc::new(AtomicBool::new(false));
         #[cfg(not(target_arch = "wasm32"))]
-        install_lost_callback(device, &lost, Arc::clone(&terminal), Arc::clone(&clean_drop));
+        install_lost_callback(
+            device,
+            &lost,
+            Arc::clone(&terminal),
+            Arc::clone(&clean_drop),
+        );
         #[cfg(target_arch = "wasm32")]
         install_lost_callback_web(device, &lost);
         let callbacks = Self {
@@ -102,7 +110,12 @@ impl GpuCallbacks {
             list.push(latch);
         }
         self.uncaptured_logged.store(true, Ordering::Release);
-        install_lost_callback(device, &self.lost, Arc::clone(&self.terminal), Arc::clone(&self.clean_drop));
+        install_lost_callback(
+            device,
+            &self.lost,
+            Arc::clone(&self.terminal),
+            Arc::clone(&self.clean_drop),
+        );
         install_uncaptured_terminal(
             device,
             Arc::clone(&self.printed),
@@ -116,7 +129,10 @@ impl GpuCallbacks {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn detach_terminal_latch(&self, latch: &Arc<super::loss_latch::GpuLossLatch>) {
         let mut list = self.terminal.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(pos) = list.iter().position(|existing| Arc::ptr_eq(existing, latch)) {
+        if let Some(pos) = list
+            .iter()
+            .position(|existing| Arc::ptr_eq(existing, latch))
+        {
             list.swap_remove(pos);
         }
     }
@@ -144,7 +160,11 @@ impl GpuCallbacks {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn notify_removed(&self) {
         self.lost.store(true, Ordering::Release);
-        let latches = self.terminal.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let latches = self
+            .terminal
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         for latch in latches {
             let _ = latch.record_failure(
                 super::loss_latch::GpuFailureKind::DeviceRemoved,
@@ -190,8 +210,17 @@ impl GpuCallbacks {
     pub(crate) fn restore(&self, device: &wgpu::Device) {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            install_lost_callback(device, &self.lost, Arc::clone(&self.terminal), Arc::clone(&self.clean_drop));
-            let has_terminal = !self.terminal.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+            install_lost_callback(
+                device,
+                &self.lost,
+                Arc::clone(&self.terminal),
+                Arc::clone(&self.clean_drop),
+            );
+            let has_terminal = !self
+                .terminal
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .is_empty();
             if has_terminal {
                 install_uncaptured_terminal(
                     device,
@@ -271,34 +300,80 @@ pub(super) fn validate_wgpu_limits(limits: &wgpu::Limits) -> Result<(), String> 
     let min_attrs = super::metallib::UBER_VERTEX_ATTRS.len() as u32;
     let min_stride = std::mem::size_of::<super::Instance>() as u32;
     let checks_u32: [(&str, u32, u32); 12] = [
-        ("max_texture_dimension_2d", limits.max_texture_dimension_2d, min_tex),
+        (
+            "max_texture_dimension_2d",
+            limits.max_texture_dimension_2d,
+            min_tex,
+        ),
         ("max_bind_groups", limits.max_bind_groups, 1),
-        ("max_bindings_per_bind_group", limits.max_bindings_per_bind_group, 5),
-        ("max_uniform_buffers_per_shader_stage", limits.max_uniform_buffers_per_shader_stage, 2),
-        ("max_sampled_textures_per_shader_stage", limits.max_sampled_textures_per_shader_stage, 3),
-        ("max_samplers_per_shader_stage", limits.max_samplers_per_shader_stage, 1),
-        ("max_dynamic_uniform_buffers_per_pipeline_layout", limits.max_dynamic_uniform_buffers_per_pipeline_layout, 1),
+        (
+            "max_bindings_per_bind_group",
+            limits.max_bindings_per_bind_group,
+            5,
+        ),
+        (
+            "max_uniform_buffers_per_shader_stage",
+            limits.max_uniform_buffers_per_shader_stage,
+            2,
+        ),
+        (
+            "max_sampled_textures_per_shader_stage",
+            limits.max_sampled_textures_per_shader_stage,
+            3,
+        ),
+        (
+            "max_samplers_per_shader_stage",
+            limits.max_samplers_per_shader_stage,
+            1,
+        ),
+        (
+            "max_dynamic_uniform_buffers_per_pipeline_layout",
+            limits.max_dynamic_uniform_buffers_per_pipeline_layout,
+            1,
+        ),
         ("max_vertex_buffers", limits.max_vertex_buffers, 1),
-        ("max_vertex_attributes", limits.max_vertex_attributes, min_attrs),
-        ("max_vertex_buffer_array_stride", limits.max_vertex_buffer_array_stride, min_stride),
-        ("max_inter_stage_shader_variables", limits.max_inter_stage_shader_variables, MIN_INTER_STAGE_VARIABLES),
+        (
+            "max_vertex_attributes",
+            limits.max_vertex_attributes,
+            min_attrs,
+        ),
+        (
+            "max_vertex_buffer_array_stride",
+            limits.max_vertex_buffer_array_stride,
+            min_stride,
+        ),
+        (
+            "max_inter_stage_shader_variables",
+            limits.max_inter_stage_shader_variables,
+            MIN_INTER_STAGE_VARIABLES,
+        ),
         ("max_color_attachments", limits.max_color_attachments, 1),
     ];
     for (name, actual, min) in checks_u32 {
         if actual < min {
-            return Err(format!("wgpu device limit {name} is {actual}, but Rune requires at least {min}"));
+            return Err(format!(
+                "wgpu device limit {name} is {actual}, but Rune requires at least {min}"
+            ));
         }
     }
     let checks_u64: [(&str, u64, u64); 2] = [
-        ("max_uniform_buffer_binding_size", limits.max_uniform_buffer_binding_size, MIN_UNIFORM_BINDING_BYTES),
+        (
+            "max_uniform_buffer_binding_size",
+            limits.max_uniform_buffer_binding_size,
+            MIN_UNIFORM_BINDING_BYTES,
+        ),
         ("max_buffer_size", limits.max_buffer_size, MIN_BUFFER_BYTES),
     ];
     for (name, actual, min) in checks_u64 {
         if actual < min {
-            return Err(format!("wgpu device limit {name} is {actual}, but Rune requires at least {min}"));
+            return Err(format!(
+                "wgpu device limit {name} is {actual}, but Rune requires at least {min}"
+            ));
         }
     }
-    if limits.min_uniform_buffer_offset_alignment == 0 || limits.min_uniform_buffer_offset_alignment > 256 {
+    if limits.min_uniform_buffer_offset_alignment == 0
+        || limits.min_uniform_buffer_offset_alignment > 256
+    {
         return Err(format!(
             "wgpu device limit min_uniform_buffer_offset_alignment is {}, but Rune requires 1..=256",
             limits.min_uniform_buffer_offset_alignment,
@@ -309,7 +384,10 @@ pub(super) fn validate_wgpu_limits(limits: &wgpu::Limits) -> Result<(), String> 
 
 /// Validates that an externally supplied `adapter` and `device` match and meet Rune's minimum
 /// renderer limits and feature requirements.
-pub(super) fn validate_wgpu_device(adapter: &wgpu::Adapter, device: &wgpu::Device) -> Result<(), String> {
+pub(super) fn validate_wgpu_device(
+    adapter: &wgpu::Adapter,
+    device: &wgpu::Device,
+) -> Result<(), String> {
     let adapter_info = adapter.get_info();
     let device_info = device.adapter_info();
     if adapter_info != device_info {
@@ -329,7 +407,12 @@ impl Gpu {
     /// watches it for loss, and on a surface device logs its uncaptured errors rather than
     /// letting wgpu's default handler panic the app. That handler replaces any handler set on
     /// the device before it was handed over.
-    pub fn from_device(instance: wgpu::Instance, adapter: wgpu::Adapter, device: wgpu::Device, queue: wgpu::Queue) -> Gpu {
+    pub fn from_device(
+        instance: wgpu::Instance,
+        adapter: wgpu::Adapter,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+    ) -> Gpu {
         Self::made(instance, adapter, device, queue, true)
     }
 
@@ -337,10 +420,17 @@ impl Gpu {
     /// `Overlay::attach`): only those log uncaptured errors. A headless device is usually a
     /// test's or an offscreen render's, where a validation error should still fail loudly, and
     /// under `cfg(test)` nothing logs so Rune's own tests see wgpu's panic.
-    pub(crate) fn made(instance: wgpu::Instance, adapter: wgpu::Adapter, device: wgpu::Device, queue: wgpu::Queue,
-        draws_surfaces: bool) -> Gpu {
+    pub(crate) fn made(
+        instance: wgpu::Instance,
+        adapter: wgpu::Adapter,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        draws_surfaces: bool,
+    ) -> Gpu {
         #[cfg(not(target_arch = "wasm32"))]
         let backend = adapter.get_info().backend;
+        #[cfg(not(target_arch = "wasm32"))]
+        super::pipeline_cache::init_for_device(&adapter, &device);
         let callbacks = GpuCallbacks::new(&device, draws_surfaces);
         let removal = rune_gpu::health::Removal::watch(&device);
         let lease = crate::compose::Lease::new(&device, &queue);
@@ -384,7 +474,9 @@ impl Gpu {
     /// Nothing can be drawn with it, and its surfaces can't be configured, so its owner makes a
     /// new GPU and surface instead (`Host::reattach`).
     /// On D3D12 the device is asked too: wgpu hears of a removal only at the next submission.
-    pub fn is_lost(&self) -> bool { self.callbacks.is_lost() || self.removal.removed() }
+    pub fn is_lost(&self) -> bool {
+        self.callbacks.is_lost() || self.removal.removed()
+    }
 
     /// Attaches a `GpuLossPolicy::Terminal` latch onto this GPU's shared `GpuCallbacks`.
     #[cfg(not(target_arch = "wasm32"))]
@@ -477,7 +569,11 @@ impl Renderer {
 
     pub(crate) fn gpu_handle(&self) -> Option<crate::compose::GpuHandle> {
         let host = self.gpu_host.as_ref()?;
-        Some(crate::compose::GpuHandle::new(host.lease.clone(), host.callbacks.lost_flag(), self.device_key()))
+        Some(crate::compose::GpuHandle::new(
+            host.lease.clone(),
+            host.callbacks.lost_flag(),
+            self.device_key(),
+        ))
     }
 
     pub(crate) fn restore_device_callbacks(&self, device: &wgpu::Device) {
@@ -511,7 +607,9 @@ fn print_once(printed: &Mutex<Printed>, message: String) {
             Some(format!("rune: {PRINTED} distinct GPU errors went uncaptured; further uncaptured GPU errors are not shown"))
         }
     };
-    if let Some(line) = line { eprintln!("{line}"); }
+    if let Some(line) = line {
+        eprintln!("{line}");
+    }
 }
 
 /// Prints each uncaptured error once, up to `PRINTED` distinct messages, then one line saying
@@ -560,9 +658,13 @@ pub(super) fn enable_uncaptured_logging_for_test() {
 #[cfg(not(target_arch = "wasm32"))]
 fn should_log_uncaptured() -> bool {
     #[cfg(not(test))]
-    { true }
+    {
+        true
+    }
     #[cfg(test)]
-    { INSTALL_UNCAPTURED_IN_TEST.load(Ordering::Acquire) }
+    {
+        INSTALL_UNCAPTURED_IN_TEST.load(Ordering::Acquire)
+    }
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

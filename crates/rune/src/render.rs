@@ -21,6 +21,7 @@ mod metallib;
 mod offscreen;
 mod outlines;
 mod pass;
+mod pipeline_cache;
 mod pipelines;
 mod renderer_kind;
 // The kept frame it checks exists on every desktop target (`damaged`).

@@ -154,6 +154,28 @@ fn should_panic_on_mismatch(strict_check: bool, is_test: bool, env: Option<&str>
     strict_check || env == Some("1") || (is_test && env != Some("0"))
 }
 
+/// Whether debug builds should repaint clean subtrees to verify `PaintKeep` byte-for-byte instead
+/// of copying them. Active in unit tests, when `Runtime::set_paint_keep_strict(true)` is set, or
+/// when `RUNE_PAINT_KEEP_STRICT=1` / `RUNE_PAINT_KEEP_VERIFY=1` is set; normal dev/debug app runs
+/// take the real copy path so interactive performance reflects release behavior.
+#[cfg(debug_assertions)]
+fn should_verify_copy(strict_check: bool, is_test: bool, strict_env: Option<&str>, verify_env: Option<&str>) -> bool {
+    strict_check
+        || (is_test && strict_env != Some("0"))
+        || strict_env == Some("1")
+        || verify_env == Some("1")
+}
+
+#[cfg(debug_assertions)]
+fn verify_env_enabled() -> bool {
+    static VERIFY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *VERIFY.get_or_init(|| {
+        let strict = rune_core::env::var("RUNE_PAINT_KEEP_STRICT");
+        let verify = rune_core::env::var("RUNE_PAINT_KEEP_VERIFY");
+        should_verify_copy(false, cfg!(test), strict.as_deref(), verify.as_deref())
+    })
+}
+
 impl PaintKeep {
     /// Debug builds: records a self-check mismatch, writes the diagnostic to stderr, and panics
     /// when strict mode is active. Cold path: healthy debug frames never call this, and release
@@ -458,8 +480,12 @@ impl RuntimeCore {
         let force_copy = k.force_copy;
         #[cfg(not(test))]
         let force_copy = false;
+        #[cfg(debug_assertions)]
+        let verify_copy = !force_copy && (k.strict_check || verify_env_enabled());
+        #[cfg(not(debug_assertions))]
+        let verify_copy = false;
         if r.inh == inh {
-            if cfg!(debug_assertions) && !force_copy {
+            if verify_copy {
                 // Checked as one: what it holds paints as it does, inside it.
                 let (a, b) = self.paint.keep.verify_span;
                 if !(a..b).contains(&i) {
@@ -472,11 +498,12 @@ impl RuntimeCore {
             }
             self.keep_copy(i, o, end, glyph_count);
             self.paint.keep.hi = self.paint.keep.hi.max(end);
+            self.paint.keep.kept += end - i;
             return Some(end - i);
         }
         let pcold = pcold_buf.unwrap_or_else(|| self.paint.inh_cold_of(pinh));
         let plan = shift::plan(self, i, o, pinh, pcold, inh, inh_base)?;
-        if cfg!(debug_assertions) && !force_copy {
+        if verify_copy {
             let (a, b) = self.paint.keep.verify_span;
             if !(a..b).contains(&i) {
                 self.paint.keep.verify[i] = o as u32;
@@ -488,6 +515,7 @@ impl RuntimeCore {
         }
         shift::copy_shifted(self, i, o, end, plan, glyph_count);
         self.paint.keep.hi = self.paint.keep.hi.max(end);
+        self.paint.keep.kept += end - i;
         Some(end - i)
     }
 

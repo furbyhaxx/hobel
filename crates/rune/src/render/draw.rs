@@ -4,8 +4,15 @@ impl Renderer {
     /// Draws uploaded instances `range` into a pass whose target has `format` (the renderer's
     /// own, or one added with `add_format`). Call `encode_layers` before opening the pass.
     /// Scopes are atomic: list/range boundaries must not bisect a layer.
-    pub fn draw_range(&self, pass: &mut wgpu::RenderPass<'_>, format: wgpu::TextureFormat, range: std::ops::Range<u32>) {
-        if range.is_empty() && range.end != self.count { return; }
+    pub fn draw_range(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        format: wgpu::TextureFormat,
+        range: std::ops::Range<u32>,
+    ) {
+        if range.is_empty() && range.end != self.count {
+            return;
+        }
         self.submit_uploads();
         self.validate_layer_range(&range);
         let mut active = ActivePass::borrowed(pass);
@@ -17,13 +24,23 @@ impl Renderer {
     /// `encode_layers_with`, which draws that layer's pass; scopes nest as in `draw_range`.
     /// Because `pass` is already open, `EffectSite::backdrop` is `None`; use `draw_with`,
     /// `draw_with_backdrop`, or `draw_target_range_with` when slots request a backdrop copy.
-    pub fn draw_range_with(&self, pass: &mut wgpu::RenderPass<'_>, format: wgpu::TextureFormat, range: std::ops::Range<u32>, hook: &mut EffectHook<'_>) {
-        if range.is_empty() && range.end != self.count { return; }
+    pub fn draw_range_with(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        format: wgpu::TextureFormat,
+        range: std::ops::Range<u32>,
+        hook: &mut EffectHook<'_>,
+    ) {
+        if range.is_empty() && range.end != self.count {
+            return;
+        }
         self.submit_uploads();
         self.validate_layer_range(&range);
         let mut active = ActivePass::borrowed(pass);
         self.draw_layer_range(&mut active, format, range, None, &mut |phase, site| {
-            if let EffectPhase::Draw(pass) = phase { hook(pass, site); }
+            if let EffectPhase::Draw(pass) = phase {
+                hook(pass, site);
+            }
         });
     }
 
@@ -32,9 +49,17 @@ impl Renderer {
     /// `El::effect_backdrop(true)`, ends the current pass, copies the target up to that slot into
     /// a pooled backdrop texture, re-opens the pass with `LoadOp::Load`, and hands the backdrop
     /// view in `EffectSite::backdrop`.
-    pub fn draw_with(&self, encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, clear: [f32; 4], hook: &mut EffectHook<'_>) {
+    pub fn draw_with(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        clear: [f32; 4],
+        hook: &mut EffectHook<'_>,
+    ) {
         self.draw_with_backdrop(encoder, view, clear, &mut |phase, site| {
-            if let EffectPhase::Draw(pass) = phase { hook(pass, site); }
+            if let EffectPhase::Draw(pass) = phase {
+                hook(pass, site);
+            }
         });
     }
 
@@ -51,10 +76,27 @@ impl Renderer {
     ) {
         // An opted-in compositor's partial frame (`Compositor::partial_frames`): only the armed
         // rectangles, as `draw` does.
-        if self.armed() && self.armed_for_compositor() && self.draw_armed_with(encoder, view, Some((hook, clear))) { return; }
+        if self.armed()
+            && self.armed_for_compositor()
+            && self.draw_armed_with(encoder, view, Some((hook, clear)))
+        {
+            return;
+        }
         self.encode_layers_with_backdrop(encoder, hook);
-        let clear = wgpu::Color { r: clear[0] as f64, g: clear[1] as f64, b: clear[2] as f64, a: clear[3] as f64 };
-        self.draw_target_range_with(encoder, view, self.format, wgpu::LoadOp::Clear(clear), 0..self.count, hook);
+        let clear = wgpu::Color {
+            r: clear[0] as f64,
+            g: clear[1] as f64,
+            b: clear[2] as f64,
+            a: clear[3] as f64,
+        };
+        self.draw_target_range_with(
+            encoder,
+            view,
+            self.format,
+            wgpu::LoadOp::Clear(clear),
+            0..self.count,
+            hook,
+        );
     }
 
     /// Draws `range` into `view` (opening the pass with `load`), splitting the pass on `encoder`
@@ -74,32 +116,49 @@ impl Renderer {
         range: std::ops::Range<u32>,
         hook: &mut EffectBackdropHook<'_>,
     ) {
-        if range.is_empty() && range.end != self.count { return; }
+        if range.is_empty() && range.end != self.count {
+            return;
+        }
         self.validate_layer_range(&range);
         self.flush_uploads(encoder);
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("frame"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        }).forget_lifetime();
+        let mut pass = encoder
+            .begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("frame"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            })
+            .forget_lifetime();
         pass::apply_subrect_viewport(&mut pass, view, self.target_frame(None).1);
         let mut active = ActivePass::owned(pass, encoder, view);
         self.draw_layer_range(&mut active, format, range, None, hook);
     }
 
     /// `draw_instances`, split after each effect slot in `range` so `hook` runs at its place.
-    pub(super) fn draw_with_effects(&self, pass: &mut ActivePass<'_, '_>, format: wgpu::TextureFormat, range: std::ops::Range<u32>, target: Option<usize>, hook: &mut EffectBackdropHook<'_>) {
+    pub(super) fn draw_with_effects(
+        &self,
+        pass: &mut ActivePass<'_, '_>,
+        format: wgpu::TextureFormat,
+        range: std::ops::Range<u32>,
+        target: Option<usize>,
+        hook: &mut EffectBackdropHook<'_>,
+    ) {
         let first = self.effects.partition_point(|(at, _)| *at < range.start);
         let mut cursor = range.start;
-        for (at, instance) in self.effects[first..].iter().take_while(|(at, _)| *at < range.end) {
+        for (at, instance) in self.effects[first..]
+            .iter()
+            .take_while(|(at, _)| *at < range.end)
+        {
             self.draw_instances(pass, format, cursor..*at + 1, target);
             cursor = *at + 1;
             if instance.kind() == Some(Kind::BackdropBlur) {
@@ -111,8 +170,19 @@ impl Renderer {
             // keeps its pixels.
             if let Some([bx, by, bw, bh]) = pass.bound() {
                 let b = instance.layer_bounds();
-                let (x0, y0, x1, y1) = (b[0] - origin[0], b[1] - origin[1], b[2] - origin[0], b[3] - origin[1]);
-                if x1 <= bx as f32 || x0 >= (bx + bw) as f32 || y1 <= by as f32 || y0 >= (by + bh) as f32 { continue; }
+                let (x0, y0, x1, y1) = (
+                    b[0] - origin[0],
+                    b[1] - origin[1],
+                    b[2] - origin[0],
+                    b[3] - origin[1],
+                );
+                if x1 <= bx as f32
+                    || x0 >= (bx + bw) as f32
+                    || y1 <= by as f32
+                    || y0 >= (by + bh) as f32
+                {
+                    continue;
+                }
             }
             // Scissor to the slot's clip rectangle, so a compositor that ignores `clip` still
             // stays inside its scroll view or clipped ancestor. Inside an inline scope, whose
@@ -120,62 +190,121 @@ impl Renderer {
             // rounded ancestor keeps only that mask in `clip`, its rectangular cut on the scope.
             let c = instance.clip;
             let edge = |v: f32, o: f32, max: u32| (v - o).clamp(0.0, max as f32) as u32;
-            let (mut x0, mut y0) = (edge(c[0].floor(), origin[0], size[0]), edge(c[1].floor(), origin[1], size[1]));
-            let (mut x1, mut y1) = (edge(c[2].ceil(), origin[0], size[0]), edge(c[3].ceil(), origin[1], size[1]));
+            let (mut x0, mut y0) = (
+                edge(c[0].floor(), origin[0], size[0]),
+                edge(c[1].floor(), origin[1], size[1]),
+            );
+            let (mut x1, mut y1) = (
+                edge(c[2].ceil(), origin[0], size[0]),
+                edge(c[3].ceil(), origin[1], size[1]),
+            );
             let outer = pass.scissor();
             // On a partial frame, also the rectangle it redraws: a slot outside it keeps its pixels.
             for [ox, oy, ow, oh] in [outer, pass.bound()].into_iter().flatten() {
                 (x0, y0, x1, y1) = (x0.max(ox), y0.max(oy), x1.min(ox + ow), y1.min(oy + oh));
             }
-            if x1 <= x0 || y1 <= y0 { continue; }
+            if x1 <= x0 || y1 <= y0 {
+                continue;
+            }
             let scissor = [x0, y0, x1 - x0, y1 - y0];
             let backdrop = if instance.params[0] != 0.0 {
-                pass.split_for_backdrop(self, *at, instance, format, origin, size, target.is_some(), scissor, hook)
+                pass.split_for_backdrop(
+                    self,
+                    *at,
+                    instance,
+                    format,
+                    origin,
+                    size,
+                    target.is_some(),
+                    scissor,
+                    hook,
+                )
             } else {
                 None
             };
             pass.set_scissor(Some(scissor), size);
-            hook(EffectPhase::Draw(pass), &EffectSite { index: *at, instance, mark: effect_mark(instance), data: instance.uv, scale: instance.params[3],
-                opacity: instance.fill[3], format, origin, size, scissor, in_layer: target.is_some(), srgb_blend: self.srgb_blend, backdrop, fade_stops: self.fade_stops });
+            hook(
+                EffectPhase::Draw(pass),
+                &EffectSite {
+                    index: *at,
+                    instance,
+                    mark: effect_mark(instance),
+                    data: instance.uv,
+                    scale: instance.params[3],
+                    opacity: instance.fill[3],
+                    format,
+                    origin,
+                    size,
+                    scissor,
+                    in_layer: target.is_some(),
+                    srgb_blend: self.srgb_blend,
+                    backdrop,
+                    fade_stops: self.fade_stops,
+                },
+            );
             pass.set_viewport(0.0, 0.0, size[0] as f32, size[1] as f32, 0.0, 1.0);
             pass.set_scissor(outer, size);
         }
         self.draw_instances(pass, format, cursor..range.end, target);
     }
 
-    fn draw_instances(&self, pass: &mut wgpu::RenderPass<'_>, format: wgpu::TextureFormat, range: std::ops::Range<u32>, target: Option<usize>) {
+    fn draw_instances(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        format: wgpu::TextureFormat,
+        range: std::ops::Range<u32>,
+        target: Option<usize>,
+    ) {
         if range.is_empty() {
             return;
         }
         let frame_pipeline = self.draw_pipeline(format, target);
         pass.set_pipeline(frame_pipeline);
-        // The pinned pipelines draw the frame pass's runs of one kind (`variant::PINNED`), in paint order:
-        // only where the frame's own pipeline would draw (not a layer target, an additive layer or subpixel text).
-        let pinned = self.pinned.as_deref().filter(|p| p.iter().any(Option::is_some) && std::ptr::eq(frame_pipeline, &self.pipeline) && target.is_none() && format == self.format);
+        // The pinned pipelines draw runs of one kind (`variant::PINNED` / `PINNED_ANDROID`), in
+        // paint order, whenever the pass targets `self.format` with the frame's own uber pipeline
+        // (including isolated SDR layers that share `self.format`, excluding additive/subpixel passes).
+        let pinned = self.pinned.as_deref().filter(|p| {
+            p.iter().any(Option::is_some)
+                && std::ptr::eq(frame_pipeline, &self.pipeline)
+                && format == self.format
+        });
         // Frame-profile builds: `RUNE_PINNED=off` draws every span with the general shader, `all` splits every span
         // whatever its runs; the screen comparison runs both against the general build.
         #[cfg(feature = "frame-profile")]
         let pinned = pinned.filter(|_| pinned_forced() != Some(false));
         let mut bound = frame_pipeline;
-        if let Some(properties) = &self.springs { pass.set_bind_group(1, &properties.group, &[]); }
+        if let Some(properties) = &self.springs {
+            pass.set_bind_group(1, &properties.group, &[]);
+        }
         pass.set_vertex_buffer(0, self.instances.slice(..));
-        let start = self.image_batches.partition_point(|(batch, _)| batch.end <= range.start);
-        for (batch, bind_kind) in self.image_batches[start..].iter().take_while(|(batch, _)| batch.start < range.end) {
+        let start = self
+            .image_batches
+            .partition_point(|(batch, _)| batch.end <= range.start);
+        for (batch, bind_kind) in self.image_batches[start..]
+            .iter()
+            .take_while(|(batch, _)| batch.start < range.end)
+        {
             let bind = match (*bind_kind, target) {
                 (BatchBind::Image(page), Some(index)) => {
                     let t = self.layers.targets[index].as_ref().unwrap();
-                    t.images.get(page).and_then(Option::as_ref).unwrap_or(&t.base)
+                    t.images
+                        .get(page)
+                        .and_then(Option::as_ref)
+                        .unwrap_or(&t.base)
                 }
-                (BatchBind::Image(page), None) => {
-                    self.images.get(page).and_then(Option::as_ref).map_or(&self.bind_group, |(_, bind)| bind)
-                }
+                (BatchBind::Image(page), None) => self
+                    .images
+                    .get(page)
+                    .and_then(Option::as_ref)
+                    .map_or(&self.bind_group, |(_, bind)| bind),
                 (BatchBind::Glyph(page), Some(index)) => {
                     let t = self.layers.targets[index].as_ref().unwrap();
                     t.glyphs.get(page).unwrap_or(&t.base)
                 }
-                (BatchBind::Glyph(page), None) => {
-                    self.atlas_pages.get(page).map_or(&self.bind_group, |(_, bind)| bind)
-                }
+                (BatchBind::Glyph(page), None) => self
+                    .atlas_pages
+                    .get(page)
+                    .map_or(&self.bind_group, |(_, bind)| bind),
             };
             pass.set_bind_group(0, bind, &[]);
             let span = batch.start.max(range.start)..batch.end.min(range.end);
@@ -185,19 +314,32 @@ impl Renderer {
             #[cfg(not(feature = "frame-profile"))]
             let split = pinned.filter(|_| few_runs(&self.kinds, span.clone()));
             #[cfg(feature = "frame-profile")]
-            let split = pinned.filter(|_| pinned_forced() == Some(true) || few_runs(&self.kinds, span.clone()));
+            let split = pinned
+                .filter(|_| pinned_forced() == Some(true) || few_runs(&self.kinds, span.clone()));
             #[cfg(feature = "frame-profile")]
-            PINNED_DRAWN[usize::from(split.is_some())].fetch_add(u64::from(span.end - span.start), std::sync::atomic::Ordering::Relaxed);
+            PINNED_DRAWN[usize::from(split.is_some())].fetch_add(
+                u64::from(span.end - span.start),
+                std::sync::atomic::Ordering::Relaxed,
+            );
             let Some(pinned) = split else {
-                if !std::ptr::eq(bound, frame_pipeline) { pass.set_pipeline(frame_pipeline); bound = frame_pipeline; }
+                if !std::ptr::eq(bound, frame_pipeline) {
+                    pass.set_pipeline(frame_pipeline);
+                    bound = frame_pipeline;
+                }
                 pass.draw(0..4, span);
                 continue;
             };
             #[cfg(target_os = "android")]
             for run in slot_runs(&self.pinned_slots, span) {
                 let slot = self.pinned_slots[run.start as usize] as usize;
-                let pipeline = pinned.get(slot).and_then(Option::as_ref).unwrap_or(&self.pipeline);
-                if !std::ptr::eq(pipeline, bound) { pass.set_pipeline(pipeline); bound = pipeline; }
+                let pipeline = pinned
+                    .get(slot)
+                    .and_then(Option::as_ref)
+                    .unwrap_or(&self.pipeline);
+                if !std::ptr::eq(pipeline, bound) {
+                    pass.set_pipeline(pipeline);
+                    bound = pipeline;
+                }
                 pass.draw(0..4, run);
             }
             #[cfg(not(target_os = "android"))]
@@ -207,21 +349,32 @@ impl Renderer {
                     .and_then(|k| variant::PINNED.iter().position(|&p| p == k.as_u32()))
                     .and_then(|at| pinned[at].as_ref())
                     .unwrap_or(&self.pipeline);
-                if !std::ptr::eq(pipeline, bound) { pass.set_pipeline(pipeline); bound = pipeline; }
+                if !std::ptr::eq(pipeline, bound) {
+                    pass.set_pipeline(pipeline);
+                    bound = pipeline;
+                }
                 pass.draw(0..4, run);
             }
         }
     }
 
     /// The format of the target the renderer was built for (`draw_range` with this format).
-    pub fn format(&self) -> wgpu::TextureFormat { self.format }
+    pub fn format(&self) -> wgpu::TextureFormat {
+        self.format
+    }
 
     /// True when colours are sRGB-encoded for blending: the target is a non-sRGB view and every
     /// pass, offscreen layers included, holds encoded premultiplied values. False means linear
     /// premultiplied values, encoded by the `*Srgb` target on write.
-    pub fn srgb_blend(&self) -> bool { self.srgb_blend }
+    pub fn srgb_blend(&self) -> bool {
+        self.srgb_blend
+    }
 
-    pub fn submit(&self, queue: &wgpu::Queue, mut encoder: wgpu::CommandEncoder) -> wgpu::SubmissionIndex {
+    pub fn submit(
+        &self,
+        queue: &wgpu::Queue,
+        mut encoder: wgpu::CommandEncoder,
+    ) -> wgpu::SubmissionIndex {
         self.before_submit(&mut encoder);
         let index = if let Some(s) = &self.surfaces {
             s.submit(queue, encoder)
@@ -230,7 +383,8 @@ impl Renderer {
         } else {
             queue.submit([encoder.finish()])
         };
-        self.first_frame_submitted.store(true, std::sync::atomic::Ordering::Release);
+        self.first_frame_submitted
+            .store(true, std::sync::atomic::Ordering::Release);
         index
     }
 
@@ -239,7 +393,10 @@ impl Renderer {
     #[cfg(target_os = "macos")]
     pub(crate) fn submits_plainly(&self) -> bool {
         self.surfaces.as_ref().is_none_or(|s| s.draws_nothing())
-            && self.surface_importer.as_ref().is_none_or(|i| !i.has_pending_submit())
+            && self
+                .surface_importer
+                .as_ref()
+                .is_none_or(|i| !i.has_pending_submit())
     }
 
     /// Advances native-surface importer frame generation when a plain macOS overlay submission
@@ -253,8 +410,15 @@ impl Renderer {
         }
     }
 
-    pub fn draw(&self, encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, clear: [f32; 4]) {
-        if self.armed() && self.draw_armed(encoder, view) { return; }
+    pub fn draw(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        clear: [f32; 4],
+    ) {
+        if self.armed() && self.draw_armed(encoder, view) {
+            return;
+        }
         self.draw_timed(encoder, view, clear, None);
     }
 
@@ -269,16 +433,36 @@ impl Renderer {
         self.draw_load(encoder, view, wgpu::LoadOp::Load, None);
     }
 
-    pub fn draw_timed(&self, encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, clear: [f32; 4], timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>) {
-        let clear = wgpu::Color { r: clear[0] as f64, g: clear[1] as f64, b: clear[2] as f64, a: clear[3] as f64 };
+    pub fn draw_timed(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        clear: [f32; 4],
+        timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
+    ) {
+        let clear = wgpu::Color {
+            r: clear[0] as f64,
+            g: clear[1] as f64,
+            b: clear[2] as f64,
+            a: clear[3] as f64,
+        };
         self.draw_load(encoder, view, wgpu::LoadOp::Clear(clear), timestamps);
     }
 
-    fn draw_load(&self, encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, load: wgpu::LoadOp<wgpu::Color>, timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>) {
-        let timestamps = timestamps.or_else(|| self.surfaces.as_ref().and_then(|s| s.timestamp_writes()));
+    fn draw_load(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        load: wgpu::LoadOp<wgpu::Color>,
+        timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
+    ) {
+        let timestamps =
+            timestamps.or_else(|| self.surfaces.as_ref().and_then(|s| s.timestamp_writes()));
         self.encode_layers_timed(encoder, timestamps.as_ref(), &mut |_, _| {});
         let timestamps = timestamps.map(|mut t| {
-            if self.layer_stats().extra_passes > 0 { t.beginning_of_pass_write_index = None; }
+            if self.layer_stats().extra_passes > 0 {
+                t.beginning_of_pass_write_index = None;
+            }
             t
         });
         let blurs = self.has_backdrop_blur();
@@ -288,7 +472,10 @@ impl Renderer {
                 view,
                 depth_slice: None,
                 resolve_target: None,
-                ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
+                ops: wgpu::Operations {
+                    load,
+                    store: wgpu::StoreOp::Store,
+                },
             })],
             depth_stencil_attachment: None,
             timestamp_writes: timestamps.clone(),
@@ -298,12 +485,24 @@ impl Renderer {
         pass::apply_subrect_viewport(&mut pass, view, self.target_frame(None).1);
         if !blurs {
             let mut active = ActivePass::borrowed(&mut pass);
-            self.draw_layer_range(&mut active, self.format, 0..self.count, None, &mut |_, _| {});
+            self.draw_layer_range(
+                &mut active,
+                self.format,
+                0..self.count,
+                None,
+                &mut |_, _| {},
+            );
             return;
         }
         // Backdrop blurs split the frame pass, which needs it owned along with the encoder.
         let pass = pass.forget_lifetime();
         let mut active = ActivePass::owned_timed(pass, encoder, view, timestamps);
-        self.draw_layer_range(&mut active, self.format, 0..self.count, None, &mut |_, _| {});
+        self.draw_layer_range(
+            &mut active,
+            self.format,
+            0..self.count,
+            None,
+            &mut |_, _| {},
+        );
     }
 }
