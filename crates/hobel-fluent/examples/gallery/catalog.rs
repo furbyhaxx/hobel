@@ -7,6 +7,7 @@ use hobel_kit::Kit;
 
 mod choices;
 mod editors;
+mod fields;
 mod icons;
 mod scratchpad;
 
@@ -17,6 +18,7 @@ pub(super) enum Exhibit {
     Inputs,
     Library,
     Editors,
+    Fields,
     Commands,
     Icons,
 }
@@ -33,6 +35,7 @@ pub(super) struct Catalog {
     pub(super) exhibit: Exhibit,
     choices: choices::Choices,
     editors: editors::Editors,
+    fields: fields::Fields,
     tree: TreeModel<FileNode<()>>,
     picked: String,
     jump: ComboboxState,
@@ -63,6 +66,7 @@ impl Default for Catalog {
             exhibit: Exhibit::Basics,
             choices: choices::Choices::default(),
             editors: editors::Editors::default(),
+            fields: fields::Fields::default(),
             tree,
             picked: String::new(),
             jump: ComboboxState::default(),
@@ -89,6 +93,7 @@ impl Catalog {
         self.tip_focus = false;
         self.date.close_picker();
         self.choices.dismiss();
+        self.fields.dismiss();
         self.jump.close();
         self.progress_format_open = false;
     }
@@ -101,13 +106,14 @@ pub(super) fn view(
     compact: bool,
     layer: &mut Vec<El>,
 ) -> El {
-    const TABS: [(Exhibit, &str, &str); 6] = [
+    const TABS: [(Exhibit, &str, &str); 7] = [
         (Exhibit::Basics, "basics", "Basic controls"),
         (Exhibit::Inputs, "inputs", "Selection and range"),
         (Exhibit::Library, "library", "Trees and dates"),
         (Exhibit::Commands, "commands", "Menus and windows"),
         (Exhibit::Editors, "editors", "Pickers and fields"),
         (Exhibit::Icons, "icons", "Icon catalog"),
+        (Exhibit::Fields, "fields", "Form editors"),
     ];
     let selected = TABS
         .iter()
@@ -122,6 +128,7 @@ pub(super) fn view(
             .gap(8.0)
             .child(choices::view(s, t, layer))
             .child(editors::view(s, t, &k)),
+        Exhibit::Fields => fields::view(s, t, &k, layer),
         Exhibit::Library => library(s, t, &k, layer),
         Exhibit::Commands => commands(s, t, &k, layer),
         Exhibit::Icons => icons::view(s, t),

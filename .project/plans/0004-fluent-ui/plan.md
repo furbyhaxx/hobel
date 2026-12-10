@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 9
+  revision: 10
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T15:03:04+01:00"
+  updated_at: "2026-12-10T15:33:00+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 9
-      reason: "Complete editable choice controls"
-      changes: ["Recorded the shared suggestion controller and gallery verification"]
+    - revision: 10
+      reason: "Record form editors and shared input behavior"
+      changes: ["Documented field bindings, secure reveal, multiline Return and gallery coverage"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -50,6 +50,12 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - `EditableChoice` uses a Hobel text editor and Kit’s suggestion state for ComboBox, AutoSuggestBox and TagPicker. The app supplies a name, option IDs, and display labels. Enter commits the active option, Escape restores the committed text, and IME confirmation takes precedence over selection. [Combobox](https://fluent2.microsoft.design/components/web/react/core/combobox/usage) · [AutoSuggestBox](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/auto-suggest-box)
 - **Pickers and fields** in Field Notes demonstrates fuzzy habitat lookup, free-text queries and individually removable observation tags. TagPicker filters out chosen IDs and Backspace removes the last tag when the input is empty. The title-bar search uses the same suggestion state with its own note results. [TagPicker](https://fluent2.microsoft.design/components/web/react/core/tagpicker/usage)
 - The runtime tests cover duplicate labels, disabled options, no results, pointer dismissal, keyboard selection, virtualized scrolling, IME and tag removal. The accessible input controls the named listbox and identifies its active option. [Gallery captures](evidence/editable-choices.png)
+
+## Form editors
+
+- Fluent `Field` composes a persistent label, helper text and validation. Kit's `FieldBinding` applies the accessible name, description and required and invalid states to the editor. `InfoLabel` opens a Kit popover for supplemental help. [Field](https://fluent2.microsoft.design/components/web/react/core/field/usage) · [InfoLabel](https://fluent2.microsoft.design/components/web/react/core/infolabel/usage)
+- `TextBox`, `TextArea`, `PasswordBox`, `NumberBox` and `SpinButton` use Kit editors and Fluent surface paint. Hobel and Kit provide opt-in paragraph breaks on Enter for multiline fields. Password reveal reuses Hobel Edit's secure model, returns focus and conceals on blur. Paste stays available in the password editor. IME composition is available in the standard editors and remains disabled in secure fields. [Input](https://fluent2.microsoft.design/components/web/react/core/input/usage) · [TextArea](https://fluent2.microsoft.design/components/web/react/core/textarea/usage) · [SpinButton](https://fluent2.microsoft.design/components/web/react/core/spin/usage)
+- **Form editors** exercises an export form in Field Notes. The tests drive the info popover, field associations, numeric bounds, secure reveal, paste, IME and multiline scrolling. [Gallery captures](evidence/form-editors.png)
 
 ## Navigation and tabs
 

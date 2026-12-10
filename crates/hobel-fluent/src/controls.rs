@@ -6,7 +6,8 @@ pub use hobel_kit::{
     Badge, BadgeVariant, Checkbox, ColorPicker, Combobox, ComboboxOption, ComboboxState, DateField,
     DateFieldState, DatePicker, DatePickerState, DateValue, Dialog, Divider, FileNode, FileTree,
     Hsv, Menu, MenuItem, NumberField, NumberFieldState, Progress, RadioGroup, RadioItem, Select,
-    Slider, TimeField, TimeFieldState, TimeValue, Tooltip, Tree, TreeItem, TreeModel, context_menu,
+    Slider, TextArea as TextAreaInput, TextInput, TimeField, TimeFieldState, TimeValue, Tooltip,
+    Tree, TreeItem, TreeModel, context_menu,
 };
 
 impl FluentTheme {
@@ -27,6 +28,17 @@ impl FluentTheme {
             chevron_box: 16.0,
         });
         kit.metrics.divider_thickness = Some(1.0);
+        kit.metrics.field = Some(hobel_kit::FieldMetrics {
+            height: 32.0,
+            large_height: 40.0,
+            padding_x: 10.0,
+            radius: 4.0,
+            ..hobel_kit::FieldMetrics::kit(&kit)
+        });
+        kit.metrics.text_area = Some(hobel_kit::TextAreaMetrics {
+            style: Self::BODY,
+            padding: 10.0,
+        });
         kit.metrics.radio_dot_diameter = Some(5.0);
         kit.metrics.slider_colors = Some(hobel_kit::SliderColors {
             track: self.stroke,

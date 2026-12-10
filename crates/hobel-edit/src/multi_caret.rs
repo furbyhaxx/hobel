@@ -645,7 +645,7 @@ impl TextEdit {
         let mut secondary = std::mem::take(&mut self.secondary);
         // Move primary using the single-caret read-only navigation path (never mutates text).
         self.column = primary_col;
-        let _ = self.key_inner(ev, layout, true);
+        let _ = self.key_inner(ev, layout, true, false);
         let p_anchor = self.anchor;
         let p_focus = self.focus;
         let p_col = self.column;
@@ -656,7 +656,7 @@ impl TextEdit {
             self.focus = c.focus;
             self.column = c.column;
             self.affinity = c.affinity;
-            let _ = self.key_inner(ev, layout, true);
+            let _ = self.key_inner(ev, layout, true, false);
             c.anchor = self.anchor;
             c.focus = self.focus;
             c.column = self.column;

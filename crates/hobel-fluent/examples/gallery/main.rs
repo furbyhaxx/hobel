@@ -255,6 +255,10 @@ fn main() {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Editors;
             }),
+            ("fields", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Fields;
+            }),
             ("search", |s: &mut State| {
                 s.open(Page::Preferences);
                 s.query.insert("river");

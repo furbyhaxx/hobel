@@ -31,7 +31,7 @@ pub(super) fn page(
         Page::Preferences => ("Preferences", preferences(s, t, dark)),
         Page::Components => (
             "Components",
-            super::catalog::view(s, t, dark, width < 690.0 * text_scale, layer),
+            super::catalog::view(s, t, dark, width < 880.0 * text_scale, layer),
         ),
         Page::Note(i) => ("Edit note", editor(s, t, i, tight)),
     };

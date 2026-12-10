@@ -14,6 +14,7 @@ Generic, brand-free, themable UI component library above `hobel`. Components rea
 
 ## Integration & invariants
 - Dependencies: `hobel`, `hobel-motion`, optional `hobel-highlights`, `hobel-mermaid`. Users: `themes/opencode`, examples, downstream apps.
+- Use `FieldBinding` and editor `build_with` methods when a downstream crate supplies field chrome and visible labels.
 - Never hardcode brand colours, brand fonts, or app-specific copy inside `hobel-kit`; read tokens from `Kit` and labels from `hobel::labels`.
 - Respect `Cx::safe_area()` and `Cx::keyboard_inset()` in overlays and touch-friendly controls.
 - Markdown nesting caps (`src/markdown/parser/builder.rs`) must stay safe on targets without `hobel-taffy` stack continuation (`wasm32`, iOS, Android).

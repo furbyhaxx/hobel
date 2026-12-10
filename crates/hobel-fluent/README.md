@@ -14,6 +14,8 @@ Create and edit a note, find it with **Search notes**, and use **Archive note** 
 
 Under **Components → Pickers and fields**, type `rdg` in **Habitat**, then use the arrow keys to choose one of the two Ridge trails. In **Field guide query**, press Enter to submit a suggestion or your own query. In **Observation tags**, add tags and remove them with their buttons or press Backspace in the empty field. Open this exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene choices`.
 
+Under **Components → Form editors**, try the field info button, password reveal, keyboard steppers, and wrapping export notes. Clear **Workspace name** and select **Check name** to see inline validation. Open the exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene fields`.
+
 At desktop widths the app places search in the custom title bar and uses a side navigation pane. Below 1000 points the pane becomes a rail. Below 720 points a labeled Menu opens the destinations and the same search field moves below the title bar. Typing searches active and archived notes over the current page. Up and Down select a suggestion, Enter opens it, and Escape dismisses it. Tab moves between controls. Enter or Space activates buttons and switches. On Windows, the window uses Hobel’s system-integrated caption controls.
 
 In **Components**, Tab enters the selected tab, the arrow keys move between categories, and Home and End reach the first and last tabs. The tabs stack vertically when space is limited. In a narrow note editor, **More locations** opens the hidden Notebook or Archive ancestor. Escape returns focus to the overflow button.
@@ -55,7 +57,9 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `Panel` | A themed surface for related content |
 | `SearchBox` | Window or page search using a Hobel text model |
 | `Button` and `Switch` | Actions and two-state preferences with keyboard and accessibility behavior |
-| `TextBox::style`, `TextBox::search` | Editable fields with a lower accent edge on focus and a trailing search glyph for filters |
+| `Field`, `Label`, `InfoLabel` | Visible field names, required markers, helper text, validation and supplemental help |
+| `TextBox`, `TextArea`, `PasswordBox` | Single-line, multiline and secure editing with Fluent focus and validation |
+| `NumberBox`, `SpinButton` | Typed numeric values and optional stepping on one Kit model |
 | `BreadcrumbBar`, `BreadcrumbItem`, `BreadcrumbOverflow` | A named path with directional separators, an overflow menu for ancestors, and a current heading |
 | `TabBar`, `TabItem`, `TabActivation` | Accent-marked tabs with automatic or manual activation, roving focus and an associated panel |
 | `controls::Checkbox`, `RadioGroup`, `RadioItem`, `Slider` | Accent-filled checked and mixed states, exclusive selection and keyboard-adjustable ranges |
@@ -71,13 +75,37 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 
 Build Kit-backed controls with `theme.kit(dark)`. Use `FluentTheme::for_window(cx)` to apply a pointing hand to the window’s enabled press targets. The showcase also demonstrates title-bar autosuggestions, an adaptive icon rail and a second native window. The [component backlog](../../BACKLOG.md) covers extracting those compositions and the remaining specialized controls.
 
+Compose a labeled editor by handing the field binding to the input builder.
+
+```rust
+use hobel::TextEdit;
+use hobel_fluent::{Field, FluentTheme, TextBox, controls::TextInput};
+
+struct Form { title: TextEdit }
+fn title_field(form: &Form, theme: &FluentTheme, dark: bool) -> hobel::El {
+    let kit = theme.kit(dark);
+    Field::new("title", "Title")
+        .required(true)
+        .helper("Printed on the cover.")
+        .build(theme, &kit, |binding| {
+            TextBox::build(
+                TextInput::new(&form.title).width(None).on_edit(|s: &mut Form| &mut s.title),
+                theme,
+                &kit,
+                Some(binding),
+            )
+        })
+}
+```
+
+Initialize a password model with `TextEdit::secure()`. The reveal button changes the visible text while Hobel Edit continues to protect copied and accessible data. Secure fields allow paste and keep IME composition disabled.
+
 ### Existing Hobel Kit building blocks
 
 These public Kit components can also use the Fluent kit palette today. Their specialized Fluent variants and showcase coverage are tracked in the backlog.
 
 | Family | Available in Hobel or Hobel Kit | Open Fluent work |
 | --- | --- | --- |
-| Text and selection | `Field`, `TextField`, `TextArea`, Hobel Edit masking, `ComboboxState` | Password reveal, field validation and dedicated number and text field skins |
 | Dates and values | `CalendarMonth`, `MonthGrid`, `TimeField`, `DateTimeField`, `NumberField`, `ColorPicker` | Inline calendar, time flyout, channel editors |
 | Commands | `Toolbar`, `Menu` | MenuBar, CommandBar and ribbon |
 | Collections | `List`, `ListItem`, `SortableList`, `SortableGroup`, `TreeModel` | Fluent reorder indicators, drop previews and mixed-state tree checkboxes |

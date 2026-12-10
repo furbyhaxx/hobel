@@ -96,6 +96,7 @@ pub use controls::date_picker::DatePickerState;
 pub use controls::date_picker::DatePopoverPhase;
 pub use controls::date_picker::MonthGrid;
 pub use controls::field::Field;
+pub use controls::field::FieldBinding;
 pub use controls::number_field::NumberField;
 pub use controls::number_field::NumberFieldState;
 pub use controls::number_field::ScrubPhase;

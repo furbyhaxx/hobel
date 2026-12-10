@@ -129,7 +129,8 @@ impl RuntimeCore {
                 }
             } else {
                 let layout = self.focused_layout();
-                if self.with_focused(app, |e| e.key_in(ev, layout.as_ref().map(TextLayout::view)), one) {
+                let enter_newline = self.focused_input().is_some_and(|i| i.enter_newline);
+                if self.with_focused(app, |e| e.key_in_with_newline(ev, layout.as_ref().map(TextLayout::view), enter_newline), one) {
                     #[cfg(any(target_os = "linux", test))]
                     if ev.edit_command() == Some('a') {
                         self.primary_selection_changed();

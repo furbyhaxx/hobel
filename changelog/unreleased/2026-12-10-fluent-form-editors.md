@@ -1,0 +1,1 @@
+- Add Fluent Field, Label, InfoLabel, PasswordBox, TextArea, NumberBox and SpinButton. Hobel Kit editors support shared field semantics, custom field surfaces and a secure password reveal that restores editor focus. Multiline editors can opt into inserting a paragraph on Enter.

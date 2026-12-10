@@ -6,4 +6,5 @@ Fluent 2-inspired app components above `hobel` and `hobel-kit`. Depends on Hobel
 - `src/button.rs`: action appearance using the shared headless button.
 - `src/title_bar.rs`: app title and slots using Hobel's titlebar geometry and input. Host caption controls and platform hit testing stay in `hobel`.
 - `src/navigation.rs`, `src/panel.rs`, `src/search_box.rs`, `src/switch.rs`: reusable shell, input and settings pieces.
+- `src/field.rs` composes labels and validation with Kit `FieldBinding`. `src/text_box.rs` supplies Fluent field chrome for Kit editors.
 - `examples/gallery/`: Field Notes showcase and named headless scenes. Check with `cargo check -p hobel-fluent --all-targets` and `cargo test -p hobel-fluent`.

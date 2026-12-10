@@ -151,6 +151,7 @@ pub struct NumberField {
     prefix: Option<String>,
     suffix: Option<String>,
     stepper: bool,
+    stepper_icons: (&'static Icon, &'static Icon),
     scrub: bool,
     scrub_whole_field: bool,
     scrub_rate: f32,
@@ -194,6 +195,7 @@ impl NumberField {
             prefix: None,
             suffix: None,
             stepper: false,
+            stepper_icons: (&glyphs::MINUS, &glyphs::PLUS),
             scrub: false,
             scrub_whole_field: false,
             scrub_rate: DEFAULT_SCRUB_RATE,
@@ -297,7 +299,14 @@ impl NumberField {
         self
     }
 
-    /// Shows compact `−` and `+` stepper buttons inside the trailing edge of the box.
+    /// Sets the decrement and increment glyphs and shows the buttons.
+    pub fn stepper_icons(mut self, decrement: &'static Icon, increment: &'static Icon) -> Self {
+        self.stepper = true;
+        self.stepper_icons = (decrement, increment);
+        self
+    }
+
+    /// Shows compact stepper buttons at the trailing edge of the box.
     /// Buttons stay out of the Tab order and preserve focus in the field when pressed.
     pub fn stepper(mut self, show: bool) -> Self {
         self.stepper = show;
@@ -489,6 +498,20 @@ impl NumberField {
 
     /// Builds the number field element using semantic tokens from `k`.
     pub fn build(self, k: &Kit) -> El {
+        let plain = self.plain;
+        let state = self.visual_state;
+        let focused = self.state.edit.focused;
+        self.build_with(k, None, |el, invalid, _| field_shell(k, el, plain, state, invalid, focused))
+    }
+
+    /// Builds the existing editor with optional field semantics and a custom surface.
+    /// The painter receives the box, whether it is invalid, and whether it is disabled.
+    pub fn build_with(
+        self,
+        k: &Kit,
+        binding: Option<&crate::FieldBinding>,
+        paint: impl FnOnce(El, bool, bool) -> El,
+    ) -> El {
         let c = &k.c;
         let disabled = self.visual_state == State::Disabled;
         let spec = Spec::normalized(
@@ -500,7 +523,8 @@ impl NumberField {
             self.fixed_decimals,
             self.allow_empty,
         );
-        let show_invalid = (self.invalid || self.state.is_invalid()) && !disabled;
+        let invalid = self.invalid || self.state.is_invalid() || binding.is_some_and(crate::FieldBinding::is_invalid);
+        let show_invalid = invalid && !disabled;
         let red = show_invalid && (k.invalid_text || self.plain);
         let ink = if red { c.danger.fg } else { c.text_base };
         let hint = if red { c.danger.fg } else { c.text_faint };
@@ -535,6 +559,9 @@ impl NumberField {
         field = name_field(field, self.label.as_deref(), &self.placeholder, self.description.as_deref(), disabled)
             .invalid(show_invalid)
             .read_only(self.read_only);
+        if let Some(binding) = binding {
+            field = binding.bind(field).invalid(show_invalid);
+        }
 
         if let (Some(v), Some((min, max))) = (self.state.value, spec.finite_bounds()) {
             field = field.range_value(v, min, max).range_step(spec.step);
@@ -663,7 +690,7 @@ impl NumberField {
                 k,
                 "decrement",
                 "Decrement",
-                &glyphs::MINUS,
+                self.stepper_icons.0,
                 btn_side,
                 icon_side,
                 dec_disabled,
@@ -674,7 +701,7 @@ impl NumberField {
                 k,
                 "increment",
                 "Increment",
-                &glyphs::PLUS,
+                self.stepper_icons.1,
                 btn_side,
                 icon_side,
                 inc_disabled,
@@ -690,7 +717,7 @@ impl NumberField {
             box_el = w.bind_scrub_pointer_move(box_el, scrub_rate);
         }
 
-        field_shell(k, box_el, self.plain, self.visual_state, show_invalid, self.state.edit.focused)
+        paint(box_el, show_invalid, disabled)
     }
 }
 
