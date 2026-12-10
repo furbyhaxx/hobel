@@ -1,4 +1,4 @@
-//! Android JNI bridge to `dev.rune.RuneMediaService` (`MediaSession`, `Notification.MediaStyle`
+//! Android JNI bridge to `dev.hobel.HobelMediaService` (`MediaSession`, `Notification.MediaStyle`
 //! foreground service, `AudioManager` audio focus, and `ACTION_AUDIO_BECOMING_NOISY`).
 
 #![allow(unsafe_code)]
@@ -16,7 +16,7 @@ use crate::lock::lock;
 
 use super::{AudioFocusEvent, Inner, MediaAction, MediaMetadata, MediaPlaybackStatus};
 
-const CLASS_NAME: &CStr = c"dev/rune/RuneMediaService";
+const CLASS_NAME: &CStr = c"dev/hobel/HobelMediaService";
 
 const ACTION_PLAY: jint = 0;
 const ACTION_PAUSE: jint = 1;
@@ -66,7 +66,7 @@ impl Drop for DetachGuard {
     }
 }
 
-/// Registers `dev.rune.RuneMediaService.nativeMediaAction` and caches static method IDs.
+/// Registers `dev.hobel.HobelMediaService.nativeMediaAction` and caches static method IDs.
 ///
 /// Called from `crates/hobel/src/platform/android/host/jni.rs` inside `JNI_OnLoad`.
 ///

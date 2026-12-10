@@ -184,7 +184,7 @@ fn reentrant_destroy_inside_frame_is_deferred_and_completes_teardown() {
     let view = MockView::new();
     MockView::attach_default(&view);
 
-    // Simulate `on_ready` calling `rune_ios_view_destroy` while Swift still owns the view.
+    // Simulate `on_ready` calling `hobel_ios_view_destroy` while Swift still owns the view.
     let fired = Rc::new(Cell::new(false));
     let fired_cb = Rc::clone(&fired);
     view.set_on_effect(move |effect, v| {

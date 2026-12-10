@@ -227,7 +227,7 @@ impl Tray {
     /// use hobel::{Tray, TrayIcon, TraySpec};
     ///
     /// let icon = TrayIcon::rgba(32, 32, vec![255; 32 * 32 * 4]);
-    /// let tray = Tray::new(TraySpec::new("dev.rune.app", "App", icon), |_| {}).unwrap();
+    /// let tray = Tray::new(TraySpec::new("dev.hobel.app", "App", icon), |_| {}).unwrap();
     /// let alert = TrayIcon::rgba(32, 32, vec![255, 64, 64, 255].repeat(32 * 32));
     /// tray.set_icon(alert).unwrap();
     /// ```
@@ -247,7 +247,7 @@ impl Tray {
     /// use hobel::{Tray, TrayIcon, TraySpec};
     ///
     /// let icon = TrayIcon::rgba(16, 16, vec![255; 16 * 16 * 4]);
-    /// let tray = Tray::new(TraySpec::new("dev.rune.app", "App", icon), |_| {}).unwrap();
+    /// let tray = Tray::new(TraySpec::new("dev.hobel.app", "App", icon), |_| {}).unwrap();
     /// tray.set_icon_name("network-transmit-receive-symbolic");
     /// ```
     pub fn set_icon_name(&self, name: impl Into<String>) {
@@ -268,7 +268,7 @@ impl Tray {
     /// use hobel::{Tray, TrayIcon, TraySpec};
     ///
     /// let icon = TrayIcon::rgba(32, 32, vec![255; 32 * 32 * 4]).template(true);
-    /// let tray = Tray::new(TraySpec::new("dev.rune.app", "App", icon), |_| {}).unwrap();
+    /// let tray = Tray::new(TraySpec::new("dev.hobel.app", "App", icon), |_| {}).unwrap();
     /// tray.set_title("42%");
     /// ```
     pub fn set_title(&self, title: impl Into<String>) {
@@ -294,7 +294,7 @@ impl Tray {
     /// use hobel::{Tray, TrayIcon, TraySpec};
     ///
     /// let icon = TrayIcon::rgba(32, 32, vec![255; 32 * 32 * 4]).template(true);
-    /// let tray = Tray::new(TraySpec::new("dev.rune.app", "App", icon), |_| {}).unwrap();
+    /// let tray = Tray::new(TraySpec::new("dev.hobel.app", "App", icon), |_| {}).unwrap();
     /// tray.set_highlighted(true); // popover opened
     /// tray.set_highlighted(false); // popover closed
     /// ```
@@ -318,7 +318,7 @@ impl Tray {
     /// use hobel::{Tray, TrayIcon, TraySpec};
     ///
     /// let icon = TrayIcon::rgba(32, 32, vec![255; 32 * 32 * 4]);
-    /// let tray = Tray::new(TraySpec::new("dev.rune.app", "App", icon), |_| {}).unwrap();
+    /// let tray = Tray::new(TraySpec::new("dev.hobel.app", "App", icon), |_| {}).unwrap();
     /// if let Some([x, y, w, h]) = tray.rect() {
     ///     let _ = (x, y, w, h);
     /// }

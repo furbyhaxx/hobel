@@ -811,7 +811,7 @@ mod secret_service_seam_tests {
 
     #[test]
     fn secret_service_unlock_rejects_unconfirmed_unlock_without_prompt() {
-        assert_eq!(SCHEMA, "dev.rune.Credential");
+        assert_eq!(SCHEMA, "dev.hobel.Credential");
         let mut st = FakeSecretService::default();
         st.items.insert(
             "/org/freedesktop/secrets/collection/login/1".into(),

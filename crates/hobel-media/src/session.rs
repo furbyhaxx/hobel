@@ -5,7 +5,7 @@
 //!
 //! - **Android:** `android.media.session.MediaSession`, `Notification.MediaStyle` foreground
 //!   service (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`), `AudioManager` focus requests, and
-//!   `ACTION_AUDIO_BECOMING_NOISY` headphone-unplug detection via `dev.rune.RuneMediaService`.
+//!   `ACTION_AUDIO_BECOMING_NOISY` headphone-unplug detection via `dev.hobel.HobelMediaService`.
 //! - **Linux Desktop:** MPRIS2 (`org.mpris.MediaPlayer2` and `org.mpris.MediaPlayer2.Player`)
 //!   over D-Bus when the `dbus` feature is enabled.
 //! - **Web (`wasm32`):** `navigator.mediaSession` metadata, playback state, position state, and

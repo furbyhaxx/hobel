@@ -1,13 +1,13 @@
 # AGENTS.md — ios
 
-Swift package (`ios/RuneView/`) wrapping Rune's C FFI (`CRuneView`) and `RuneHostView` SwiftUI bridge for iOS 15+.
+Swift package (`ios/HobelView/`) wrapping Hobel's C FFI (`CHobelView`) and `HobelHostView` SwiftUI bridge for iOS 15+.
 
 ## Layout
-- `RuneView/Package.swift`: SwiftPM manifest; auto-attaches `RuneView.xcframework` when built by `scripts/ios-lib --out ios/RuneView`.
-- `RuneView/Sources/CRuneView/include/RuneView.h`: C header matching `crates/rune/src/platform/ios/ffi.rs`.
-- `RuneView/Sources/RuneView/`: `RuneHostView` (`scenePhase`, keyboard inset, `RuneViewHandle.openURL`).
-- `RuneView/Tests/`: Swift package tests.
+- `HobelView/Package.swift`: SwiftPM manifest; auto-attaches `HobelView.xcframework` when built by `scripts/ios-lib --out ios/HobelView`.
+- `HobelView/Sources/CHobelView/include/HobelView.h`: C header matching `crates/hobel/src/platform/ios/ffi.rs`.
+- `HobelView/Sources/HobelView/`: `HobelHostView` (`scenePhase`, keyboard inset, `HobelViewHandle.openURL`).
+- `HobelView/Tests/`: Swift package tests.
 
 ## Cross-updates
-- Change any C FFI symbol in `crates/rune/src/platform/ios/ffi.rs` -> update `RuneView.h`, `RuneView/Sources/RuneView/`, `scripts/ios-lib`, and `IOS.md`.
-- Don't commit generated `RuneView.xcframework` binaries.
+- Change any C FFI symbol in `crates/hobel/src/platform/ios/ffi.rs` -> update `HobelView.h`, `HobelView/Sources/HobelView/`, `scripts/ios-lib`, and `IOS.md`.
+- Don't commit generated `HobelView.xcframework` binaries.

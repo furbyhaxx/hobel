@@ -1,4 +1,4 @@
-//! Android JNI calls bridging `dev.rune.RuneView` and [`super::selection`].
+//! Android JNI calls bridging `dev.hobel.HobelView` and [`super::selection`].
 
 #![allow(unsafe_code)]
 
@@ -17,7 +17,7 @@ use super::selection::{HandleKind, HandlePose, Presentation};
 /// JNI method signature for `HobelView.updateSelectionUi`.
 pub(super) const UPDATE_SELECTION_UI_SIG: &CStr = c"(ZFFFZFFFZFFFZFFIFFFF)V";
 
-/// Returns the native JNI methods on `dev.rune.RuneView` for touch text-selection handles and
+/// Returns the native JNI methods on `dev.hobel.HobelView` for touch text-selection handles and
 /// floating toolbar actions.
 pub(super) fn native_methods() -> [JNINativeMethod; 5] {
     [

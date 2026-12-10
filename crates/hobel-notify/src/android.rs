@@ -1,4 +1,4 @@
-//! JNI bridge to the Android notification service hosted by `dev.rune.RuneNotify`.
+//! JNI bridge to the Android notification service hosted by `dev.hobel.HobelNotify`.
 
 #![allow(unsafe_code)]
 
@@ -43,7 +43,7 @@ pub unsafe fn register_jni(env: *mut jni::sys::JNIEnv) -> bool {
         return false;
     };
     let result = env.with_local_frame(8, |env| {
-        let class = env.find_class("dev/rune/RuneNotify")?;
+        let class = env.find_class("dev/hobel/HobelNotify")?;
         let bridge = Bridge { vm: env.get_java_vm()?, class: env.new_global_ref(&class)? };
         env.register_native_methods(
             &class,

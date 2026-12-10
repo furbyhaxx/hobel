@@ -188,7 +188,7 @@ fn fake_host_lifecycle_menu_tooltip_clicks_and_drop() { crate::testing::on_main(
 fn fake_host_lifecycle_menu_tooltip_clicks_and_drop_on_main(mtm: MainThreadMarker) {
     let events: Arc<Mutex<Vec<TrayEvent>>> = Arc::new(Mutex::new(Vec::new()));
     let sink = events.clone();
-    let spec = TraySpec::new("dev.rune.test", "Test Tray", TrayIcon::rgba(32, 32, vec![255; 32 * 32 * 4]).template(true))
+    let spec = TraySpec::new("dev.hobel.test", "Test Tray", TrayIcon::rgba(32, 32, vec![255; 32 * 32 * 4]).template(true))
         .tooltip("Initial tip")
         .menu(vec![
             TrayItem::action("open", "Open"),
@@ -285,7 +285,7 @@ fn callback_panic_is_caught_and_reentrant_menu_click_is_ignored() { crate::testi
 fn callback_panic_is_caught_and_reentrant_menu_click_is_ignored_on_main(mtm: MainThreadMarker) {
     let calls = Arc::new(AtomicUsize::new(0));
     let count = calls.clone();
-    let spec = TraySpec::new("dev.rune.panic", "Panic", TrayIcon::rgba(16, 16, vec![255; 16 * 16 * 4]))
+    let spec = TraySpec::new("dev.hobel.panic", "Panic", TrayIcon::rgba(16, 16, vec![255; 16 * 16 * 4]))
         .menu(vec![TrayItem::action("a", "A")]);
     let (native, fake, target) = new_with_fake(mtm, spec, 22.0, move |_| {
         count.fetch_add(1, Ordering::SeqCst);
@@ -314,7 +314,7 @@ fn fake_host_set_icon_set_title_rect_and_check_menu_items_on_main(mtm: MainThrea
     let events: Arc<Mutex<Vec<TrayEvent>>> = Arc::new(Mutex::new(Vec::new()));
     let sink = events.clone();
     let spec = TraySpec::new(
-        "dev.rune.live",
+        "dev.hobel.live",
         "Live Status",
         TrayIcon::rgba(32, 32, vec![255; 32 * 32 * 4]).template(true),
     )
@@ -406,7 +406,7 @@ fn fake_host_set_icon_set_title_rect_and_check_menu_items_on_main(mtm: MainThrea
 fn set_highlighted_survives_icon_title_and_menu_updates() { crate::testing::on_main(); }
 
 fn set_highlighted_survives_icon_title_and_menu_updates_on_main(mtm: MainThreadMarker) {
-    let spec = TraySpec::new("dev.rune.pill", "Pill", TrayIcon::rgba(16, 16, vec![255; 16 * 16 * 4]))
+    let spec = TraySpec::new("dev.hobel.pill", "Pill", TrayIcon::rgba(16, 16, vec![255; 16 * 16 * 4]))
         .menu(vec![TrayItem::action("a", "A")]);
     let (native, fake, target) = new_with_fake(mtm, spec, 22.0, |_| {}).unwrap();
 
@@ -510,7 +510,7 @@ fn tray_dropped_in_its_activate_callback_keeps_the_button_target_until_the_click
 
 fn tray_dropped_in_its_activate_callback_keeps_the_button_target_until_the_click_returns_on_main(mtm: MainThreadMarker) {
     let (tray, watch, seen): (Slot<Native>, Slot<_>, Arc<Mutex<Vec<bool>>>) = Default::default();
-    let spec = TraySpec::new("dev.rune.drop-activate", "Drop", TrayIcon::rgba(16, 16, vec![255; 16 * 16 * 4]));
+    let spec = TraySpec::new("dev.hobel.drop-activate", "Drop", TrayIcon::rgba(16, 16, vec![255; 16 * 16 * 4]));
     let on_event = drop_tray_then_check::<ButtonTarget>(&tray, &watch, &seen);
     let (native, fake, target) = new_with_fake(mtm, spec, 22.0, on_event).unwrap();
     *watch.lock().unwrap() = Some(OnMain(objc2::rc::Weak::from_retained(&target)));
@@ -531,7 +531,7 @@ fn tray_dropped_in_its_menu_callback_keeps_the_menu_target_until_the_pick_return
 
 fn tray_dropped_in_its_menu_callback_keeps_the_menu_target_until_the_pick_returns_on_main(mtm: MainThreadMarker) {
     let (tray, watch, seen): (Slot<Native>, Slot<_>, Arc<Mutex<Vec<bool>>>) = Default::default();
-    let spec = TraySpec::new("dev.rune.drop-menu", "Drop", TrayIcon::rgba(16, 16, vec![255; 16 * 16 * 4]))
+    let spec = TraySpec::new("dev.hobel.drop-menu", "Drop", TrayIcon::rgba(16, 16, vec![255; 16 * 16 * 4]))
         .menu(vec![TrayItem::action("a", "A")]);
     let on_event = drop_tray_then_check::<MenuTarget>(&tray, &watch, &seen);
     let (native, fake, target) = new_with_fake(mtm, spec, 22.0, on_event).unwrap();

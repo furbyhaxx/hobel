@@ -1,4 +1,4 @@
-//! JNI bridge between `dev.rune.RuneView` (Android UI thread), a shared [`AndroidSurface`],
+//! JNI bridge between `dev.hobel.HobelView` (Android UI thread), a shared [`AndroidSurface`],
 //! and Hobel's in-activity [`PageStack`].
 //!
 //! `hobel::android_main!` exports `JNI_OnLoad`, which stores `JavaVM*`, binds all `HobelView`
@@ -70,7 +70,7 @@ pub(super) fn start_for_background() {
     }
 }
 
-/// JNI global reference to the live `dev.rune.RuneView` instance and its cached Java callbacks.
+/// JNI global reference to the live `dev.hobel.HobelView` instance and its cached Java callbacks.
 pub(super) struct ViewBridge {
     pub(super) obj: jobject,
     schedule_frame: jmethodID,

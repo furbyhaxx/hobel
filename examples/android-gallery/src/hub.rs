@@ -52,7 +52,7 @@ pub(crate) fn app() -> App<Hub> {
 
 fn init() -> Hub {
     let data_dir =
-        hobel::dirs::AppDirs::new("dev.rune.gallery").map(|d| d.data().display().to_string());
+        hobel::dirs::AppDirs::new("dev.hobel.gallery").map(|d| d.data().display().to_string());
     Hub {
         data_dir,
         ..Hub::default()

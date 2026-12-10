@@ -29,7 +29,7 @@ class ExtraKotlinSourcesTests(unittest.TestCase):
                 "targets": [],
             },
             lib="demo",
-            kotlin=root / "rune-kotlin",
+            kotlin=root / "hobel-kotlin",
         )
 
     def test_discovers_default_android_src_and_extra_dirs_without_duplicates(
@@ -71,8 +71,8 @@ class CapabilityManifestTests(unittest.TestCase):
     def make_app(self, root: Path) -> android_app.AppCrate:
         manifest = root / "Cargo.toml"
         manifest.write_text("[package]\nname = 'demo'\n", encoding="utf-8")
-        kotlin = root / "rune-kotlin"
-        provider = kotlin / "dev/rune/RuneCaptureProvider.kt"
+        kotlin = root / "hobel-kotlin"
+        provider = kotlin / "dev/hobel/HobelCaptureProvider.kt"
         provider.parent.mkdir(parents=True)
         provider.touch()
         return android_app.AppCrate(
@@ -105,7 +105,7 @@ class CapabilityManifestTests(unittest.TestCase):
         app_el = root.find("application")
         self.assertIsNotNone(app_el)
         assert app_el is not None
-        svc = app_el.find(f"service[@{a}name='dev.rune.RuneMediaService']")
+        svc = app_el.find(f"service[@{a}name='dev.hobel.HobelMediaService']")
         self.assertIsNotNone(svc)
         assert svc is not None
         self.assertEqual(svc.get(a + "exported"), "false")
@@ -204,7 +204,7 @@ class CapabilityManifestTests(unittest.TestCase):
         a = android_app.A
         app_el = root.find("application")
         assert app_el is not None
-        self.assertIsNone(app_el.find(f"service[@{a}name='dev.rune.RuneMediaService']"))
+        self.assertIsNone(app_el.find(f"service[@{a}name='dev.hobel.HobelMediaService']"))
 
     def test_generated_manifest_delegates_camera_without_declaring_camera_permission(
         self,
@@ -222,24 +222,24 @@ class CapabilityManifestTests(unittest.TestCase):
         a = android_app.A
         self.assertEqual(root.findall("uses-permission"), [])
         provider = root.find(
-            f"application/provider[@{a}name='dev.rune.RuneCaptureProvider']"
+            f"application/provider[@{a}name='dev.hobel.HobelCaptureProvider']"
         )
         self.assertIsNotNone(provider)
         assert provider is not None
         self.assertEqual(
-            provider.get(a + "authorities"), "com.example.notes.rune.capture"
+            provider.get(a + "authorities"), "com.example.notes.hobel.capture"
         )
         self.assertEqual(provider.get(a + "exported"), "false")
         self.assertEqual(provider.get(a + "grantUriPermissions"), "true")
 
-    def test_older_rune_dependency_does_not_get_a_missing_provider(self) -> None:
+    def test_older_hobel_dependency_does_not_get_a_missing_provider(self) -> None:
         template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
             encoding="utf-8"
         )
         args = android_app.build_parser("android-app").parse_args([])
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
-            app = replace(self.make_app(path), kotlin=path / "older-rune")
+            app = replace(self.make_app(path), kotlin=path / "older-hobel")
             root, _, _ = android_app.manifest_for(app, args, template)
         self.assertIsNone(
             root.find(
@@ -287,8 +287,8 @@ class CapabilityManifestTests(unittest.TestCase):
             app = self.make_app(Path(tmp))
             app.manifest.with_name("AndroidManifest.xml").write_text(
                 '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.old">'
-                '<application><provider android:name="dev.rune.RuneCaptureProvider" '
-                'android:authorities="com.example.old.rune.capture" android:exported="false" '
+                '<application><provider android:name="dev.hobel.HobelCaptureProvider" '
+                'android:authorities="com.example.old.hobel.capture" android:exported="false" '
                 'android:grantUriPermissions="true" /></application></manifest>',
                 encoding="utf-8",
             )
@@ -301,11 +301,11 @@ class CapabilityManifestTests(unittest.TestCase):
             ],
         )
         providers = root.findall(
-            f"application/provider[@{a}name='dev.rune.RuneCaptureProvider']"
+            f"application/provider[@{a}name='dev.hobel.HobelCaptureProvider']"
         )
         self.assertEqual(len(providers), 1)
         self.assertEqual(
-            providers[0].get(a + "authorities"), "com.example.notes.rune.capture"
+            providers[0].get(a + "authorities"), "com.example.notes.hobel.capture"
         )
 
 

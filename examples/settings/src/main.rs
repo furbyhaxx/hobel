@@ -326,7 +326,7 @@ fn main() {
             .window_options(WindowOptions { transparent: true, ..Default::default() })
             .window_backdrop(backdrop);
     }
-    hobel::set_app_id("dev.rune.settings");
+    hobel::set_app_id("dev.hobel.settings");
     let app = native_menu_items().into_iter().fold(base, App::menu_item);
     let handle = app.handle();
     let ready_handle = handle.clone();

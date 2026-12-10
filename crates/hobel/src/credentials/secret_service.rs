@@ -1,6 +1,6 @@
 //! The freedesktop Secret Service over D-Bus (GNOME Keyring, KWallet, KeePassXC): one item per
 //! service in the default collection, with the attributes `xdg:schema` ([`SCHEMA`]), `service`
-//! and `account`, so `secret-tool lookup xdg:schema dev.rune.Credential service <service>` finds
+//! and `account`, so `secret-tool lookup xdg:schema dev.hobel.Credential service <service>` finds
 //! it. The schema keeps Hobel's items apart from other apps' that also key by `service` (the
 //! `keyring` crate's, say). Secrets travel over the session bus in the `plain` session, as
 //! libsecret's do without its optional encryption. A locked collection or item is unlocked
@@ -13,7 +13,7 @@ use zeroize::Zeroizing;
 use super::{Credential, CredentialError};
 
 /// The `xdg:schema` attribute of every item Hobel stores, as libsecret names its schemas.
-pub(super) const SCHEMA: &str = "dev.rune.Credential";
+pub(super) const SCHEMA: &str = "dev.hobel.Credential";
 
 /// Plaintext secret bytes that zero themselves on drop, including across early returns, future
 /// cancellation, and panics.

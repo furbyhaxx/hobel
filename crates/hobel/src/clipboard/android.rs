@@ -1,4 +1,4 @@
-//! Android clipboard backend backed by `dev.rune.RuneClipboard` and `HobelClipboardProvider`.
+//! Android clipboard backend backed by `dev.hobel.HobelClipboard` and `HobelClipboardProvider`.
 //!
 //! Form selection ([`prepare_form`]) and read-back assembly ([`assemble_content`]) are pure Rust
 //! so unit tests verify every clipboard form off-device on every host target.

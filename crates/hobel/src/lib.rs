@@ -751,7 +751,7 @@ pub use winit::raw_window_handle;
 
 /// Exports the Android JNI entry point (`JNI_OnLoad`) for a Hobel app compiled as a `cdylib`.
 ///
-/// Pass your app's entry function (typically `main`). When `dev.rune.RuneView` loads your shared
+/// Pass your app's entry function (typically `main`). When `dev.hobel.HobelView` loads your shared
 /// library via `System.loadLibrary`, `JNI_OnLoad` installs logcat forwarding, binds `HobelView`'s
 /// native methods with `RegisterNatives`, and registers `entry` to run when `HobelView` initializes.
 ///

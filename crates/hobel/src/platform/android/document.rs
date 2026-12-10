@@ -141,7 +141,7 @@ pub(crate) fn reopen_file(name: String, uri: String) -> Option<crate::FileHandle
     Some(crate::FileHandle::from_provider(display, Document::new(bridge, uri)))
 }
 
-/// Launches a pending document pick on `dev.rune.RuneView` from the UI thread.
+/// Launches a pending document pick on `dev.hobel.HobelView` from the UI thread.
 ///
 /// Must be called after releasing the thread-local `HOST` borrow so synchronous error callbacks
 /// from `HobelView` (e.g. when no picker launcher is registered) can safely re-enter native code.

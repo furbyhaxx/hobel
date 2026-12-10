@@ -4,10 +4,10 @@ use super::{AndroidPaths, Bases, ROOT_ENV};
 
 fn android_paths() -> AndroidPaths {
     AndroidPaths {
-        files: "/data/user/0/dev.rune.gallery/files".into(),
-        cache: "/data/user/0/dev.rune.gallery/cache".into(),
-        no_backup_files: Some("/data/user/0/dev.rune.gallery/no_backup".into()),
-        downloads: Some("/storage/emulated/0/Android/data/dev.rune.gallery/files/Download".into()),
+        files: "/data/user/0/dev.hobel.gallery/files".into(),
+        cache: "/data/user/0/dev.hobel.gallery/cache".into(),
+        no_backup_files: Some("/data/user/0/dev.hobel.gallery/no_backup".into()),
+        downloads: Some("/storage/emulated/0/Android/data/dev.hobel.gallery/files/Download".into()),
     }
 }
 

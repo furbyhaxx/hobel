@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and sign Rune APKs and Android App Bundles with the Android SDK."""
+"""Build and sign Hobel APKs and Android App Bundles with the Android SDK."""
 
 from __future__ import annotations
 
@@ -27,11 +27,11 @@ MIN_API = 26
 SDK_INSTALL = 'sdkmanager "platforms;android-35" "build-tools;36.0.0" "ndk;28.2.13676358" platform-tools'
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 A = f"{{{ANDROID_NS}}}"
-ACTIVITY = "dev.rune.RuneActivity"
-JOB_SERVICE = "dev.rune.RuneJobService"
-CLIPBOARD = "dev.rune.RuneClipboardProvider"
-CAPTURE_PROVIDER = "dev.rune.RuneCaptureProvider"
-MEDIA_SERVICE = "dev.rune.RuneMediaService"
+ACTIVITY = "dev.hobel.HobelActivity"
+JOB_SERVICE = "dev.hobel.HobelJobService"
+CLIPBOARD = "dev.hobel.HobelClipboardProvider"
+CAPTURE_PROVIDER = "dev.hobel.HobelCaptureProvider"
+MEDIA_SERVICE = "dev.hobel.HobelMediaService"
 MEDIA_PLAYBACK_PERMISSIONS = (
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
@@ -299,7 +299,7 @@ def device(toolchain: Toolchain, serial: str | None) -> list[str]:
         ]
         if not serials:
             raise AndroidError(
-                "no ready Android device; start an emulator or connect a device with USB debugging, then run `rune android devices`"
+                "no ready Android device; start an emulator or connect a device with USB debugging, then run `hobel android devices`"
             )
         if len(serials) > 1:
             raise AndroidError(
@@ -310,7 +310,7 @@ def device(toolchain: Toolchain, serial: str | None) -> list[str]:
     command(
         [*adb_device, "get-state"],
         capture=True,
-        label=f"query for Android device {serial}; run `rune android devices` to see available devices",
+        label=f"query for Android device {serial}; run `hobel android devices` to see available devices",
     )
     return adb_device
 
@@ -365,7 +365,7 @@ def app_crate(
     path = (
         args.crate
         or args.manifest_path
-        or setting("RUNE_ANDROID_DEFAULT_MANIFEST")
+        or setting("HOBEL_ANDROID_DEFAULT_MANIFEST")
         or Path.cwd()
     )
     path = Path(path).resolve()
@@ -398,7 +398,7 @@ def app_crate(
     lib = cdylib(package)
     if lib is None:
         raise AndroidError(
-            f'{package["name"]} has no cdylib target; add [lib] with crate-type = ["cdylib"] and use rune::android_main!'
+            f'{package["name"]} has no cdylib target; add [lib] with crate-type = ["cdylib"] and use hobel::android_main!'
         )
     manifest = Path(package["manifest_path"])
     meta = cargo_metadata(
@@ -407,33 +407,33 @@ def app_crate(
         ["--manifest-path", manifest, "--filter-platform", target, *features],
     )
     nodes = {node["id"]: node["dependencies"] for node in meta["resolve"]["nodes"]}
-    rune = {pkg["id"]: pkg for pkg in meta["packages"] if pkg["name"] == "rune"}
+    hobel = {pkg["id"]: pkg for pkg in meta["packages"] if pkg["name"] == "hobel"}
     frontier = {package["id"]}
     visited: set[str] = set()
     while frontier:
-        matches = frontier.intersection(rune)
+        matches = frontier.intersection(hobel)
         if matches:
             if len(matches) > 1:
                 raise AndroidError(
-                    "this app depends on multiple Rune revisions; use one Rune revision for Rust and Kotlin"
+                    "this app depends on multiple Hobel revisions; use one Hobel revision for Rust and Kotlin"
                 )
             kotlin = (
-                Path(rune[matches.pop()]["manifest_path"]).parent
+                Path(hobel[matches.pop()]["manifest_path"]).parent
                 / "android"
                 / "src"
                 / "main"
                 / "java"
             )
-            if not (kotlin / "dev" / "rune" / "RuneActivity.kt").is_file():
+            if not (kotlin / "dev" / "hobel" / "HobelActivity.kt").is_file():
                 raise AndroidError(
-                    f"Rune Kotlin host not found in the app's Rune dependency: {kotlin}"
+                    f"Hobel Kotlin host not found in the app's Hobel dependency: {kotlin}"
                 )
             return AppCrate(
                 manifest, Path(meta["target_directory"]), package, lib, kotlin
             )
         visited.update(frontier)
         frontier = {dep for key in frontier for dep in nodes[key] if dep not in visited}
-    raise AndroidError(f"{package['name']} does not depend on Rune for {target}")
+    raise AndroidError(f"{package['name']} does not depend on Hobel for {target}")
 
 
 def rust_library(
@@ -537,7 +537,7 @@ def manifest_for(
     else:
         root = ET.fromstring(template)
         root.set(
-            "package", f"dev.rune.app_{app.package['name'].lower().replace('-', '_')}"
+            "package", f"dev.hobel.app_{app.package['name'].lower().replace('-', '_')}"
         )
         root.set(A + "versionName", app.package["version"])
     old_id = root.get("package")
@@ -555,7 +555,7 @@ def manifest_for(
     api = int(sdk.get(A + "minSdkVersion", str(MIN_API)))
     if api < MIN_API:
         raise AndroidError(
-            f"Rune requires minSdkVersion >= {MIN_API}; update {supplied}"
+            f"Hobel requires minSdkVersion >= {MIN_API}; update {supplied}"
         )
     sdk.set(A + "minSdkVersion", str(api))
     sdk.attrib.setdefault(A + "targetSdkVersion", "35")
@@ -564,7 +564,7 @@ def manifest_for(
         raise AndroidError(f"no <application> in {supplied}")
     if args.name is not None or application.get(A + "label") in (
         None,
-        "__RUNE_LABEL__",
+        "__HOBEL_LABEL__",
     ):
         application.set(A + "label", args.name or app.package["name"])
     root.set(
@@ -575,14 +575,14 @@ def manifest_for(
         args.version_name or root.get(A + "versionName", app.package["version"]),
     )
     if args.icon:
-        application.set(A + "icon", "@mipmap/rune_launcher")
-        application.set(A + "roundIcon", "@mipmap/rune_launcher")
+        application.set(A + "icon", "@mipmap/hobel_launcher")
+        application.set(A + "roundIcon", "@mipmap/hobel_launcher")
     activity = application.find(f"activity[@{A}name='{ACTIVITY}']")
     if activity is not None:
-        meta = activity.find(f"meta-data[@{A}name='dev.rune.lib_name']")
+        meta = activity.find(f"meta-data[@{A}name='dev.hobel.lib_name']")
         if meta is None:
             meta = ET.SubElement(
-                activity, "meta-data", {A + "name": "dev.rune.lib_name"}
+                activity, "meta-data", {A + "name": "dev.hobel.lib_name"}
             )
         meta.set(A + "value", app.lib)
     if args.scheme:
@@ -631,7 +631,7 @@ def manifest_for(
             )
             for mime in types:
                 ET.SubElement(intent, "data", {A + "mimeType": mime})
-    if (app.kotlin / "dev/rune/RuneCaptureProvider.kt").is_file() and application.find(
+    if (app.kotlin / "dev/hobel/HobelCaptureProvider.kt").is_file() and application.find(
         f"provider[@{A}name='{CAPTURE_PROVIDER}']"
     ) is None:
         ET.SubElement(
@@ -639,7 +639,7 @@ def manifest_for(
             "provider",
             {
                 A + "name": CAPTURE_PROVIDER,
-                A + "authorities": "${applicationId}.rune.capture",
+                A + "authorities": "${applicationId}.hobel.capture",
                 A + "exported": "false",
                 A + "grantUriPermissions": "true",
             },
@@ -658,9 +658,9 @@ def manifest_for(
             job = ET.SubElement(application, "service", {A + "name": JOB_SERVICE})
         job.set(A + "exported", "true")
         job.set(A + "permission", "android.permission.BIND_JOB_SERVICE")
-        library = job.find(f"meta-data[@{A}name='dev.rune.lib_name']")
+        library = job.find(f"meta-data[@{A}name='dev.hobel.lib_name']")
         if library is None:
-            library = ET.SubElement(job, "meta-data", {A + "name": "dev.rune.lib_name"})
+            library = ET.SubElement(job, "meta-data", {A + "name": "dev.hobel.lib_name"})
         library.set(A + "value", app.lib)
     for permission in permissions:
         name = permission if "." in permission else f"android.permission.{permission}"
@@ -685,8 +685,8 @@ def manifest_for(
             if "${applicationId}" in value:
                 element.set(key, value.replace("${applicationId}", app_id))
             elif key == A + "authorities" and (element.get(A + "name"), value) in (
-                (CLIPBOARD, f"{old_id}.rune.clipboard"),
-                (CAPTURE_PROVIDER, f"{old_id}.rune.capture"),
+                (CLIPBOARD, f"{old_id}.hobel.clipboard"),
+                (CAPTURE_PROVIDER, f"{old_id}.hobel.capture"),
             ):
                 element.set(key, f"{app_id}.{value.removeprefix(f'{old_id}.')}")
     return root, app_id, api
@@ -698,7 +698,7 @@ import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
 
-class RuneIcon {
+class HobelIcon {
     public static void main(String[] args) throws Exception {
         var image = ImageIO.read(Path.of(args[0]).toFile());
         if (image == null) throw new IllegalArgumentException("Invalid launcher icon PNG: " + args[0]);
@@ -716,7 +716,7 @@ class RuneIcon {
             graphics.dispose();
             var dir = Path.of(args[1], "mipmap-" + names[i]);
             java.nio.file.Files.createDirectories(dir);
-            ImageIO.write(scaled, "png", dir.resolve("rune_launcher.png").toFile());
+            ImageIO.write(scaled, "png", dir.resolve("hobel_launcher.png").toFile());
         }
     }
 }
@@ -759,11 +759,11 @@ def compile_host(
     sources = [*sorted(app.kotlin.rglob("*.kt")), *extra_kotlin]
     if extra_kotlin:
         print(
-            f"Compiling the Rune Kotlin host (+{len(extra_kotlin)} app Kotlin file(s))…",
+            f"Compiling the Hobel Kotlin host (+{len(extra_kotlin)} app Kotlin file(s))…",
             flush=True,
         )
     else:
-        print("Compiling the Rune Kotlin host…", flush=True)
+        print("Compiling the Hobel Kotlin host…", flush=True)
     command(
         [
             kotlinc,
@@ -802,10 +802,10 @@ class Signing:
 
 
 def signing(toolchain: Toolchain, args: argparse.Namespace) -> Signing:
-    store = args.ks or setting("RUNE_ANDROID_KS")
-    alias = args.ks_alias or setting("RUNE_ANDROID_KS_ALIAS")
-    env_password = os.environ.pop("RUNE_ANDROID_KS_PASS", None)
-    env_key_password = os.environ.pop("RUNE_ANDROID_KEY_PASS", None)
+    store = args.ks or setting("HOBEL_ANDROID_KS")
+    alias = args.ks_alias or setting("HOBEL_ANDROID_KS_ALIAS")
+    env_password = os.environ.pop("HOBEL_ANDROID_KS_PASS", None)
+    env_key_password = os.environ.pop("HOBEL_ANDROID_KEY_PASS", None)
     password = args.ks_pass if args.ks_pass is not None else env_password
     key_password = args.key_pass if args.key_pass is not None else env_key_password
     if store:
@@ -814,17 +814,17 @@ def signing(toolchain: Toolchain, args: argparse.Namespace) -> Signing:
             raise AndroidError(f"keystore not found: {path}")
         if not alias or password is None:
             raise AndroidError(
-                "custom signing requires --ks-alias and --ks-pass (or RUNE_ANDROID_KS_ALIAS and RUNE_ANDROID_KS_PASS)"
+                "custom signing requires --ks-alias and --ks-pass (or HOBEL_ANDROID_KS_ALIAS and HOBEL_ANDROID_KS_PASS)"
             )
     else:
         if any(value is not None for value in (alias, password, key_password)):
-            raise AndroidError("signing options require --ks or RUNE_ANDROID_KS")
+            raise AndroidError("signing options require --ks or HOBEL_ANDROID_KS")
         path = Path.home() / ".android" / "debug.keystore"
         alias, password = "androiddebugkey", "android"
         if not path.is_file():
             path.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(
-                prefix=".rune-keystore-", dir=path.parent
+                prefix=".hobel-keystore-", dir=path.parent
             ) as temp:
                 generated = Path(temp) / path.name
                 command(
@@ -865,7 +865,7 @@ def signing(toolchain: Toolchain, args: argparse.Namespace) -> Signing:
         path,
         alias,
         os.environ
-        | {"RUNE_SIGN_STORE": password, "RUNE_SIGN_KEY": key_password or password},
+        | {"HOBEL_SIGN_STORE": password, "HOBEL_SIGN_KEY": key_password or password},
     )
 
 
@@ -924,9 +924,9 @@ def package_app(
             "--ks-key-alias",
             key.alias,
             "--ks-pass",
-            "env:RUNE_SIGN_STORE",
+            "env:HOBEL_SIGN_STORE",
             "--key-pass",
-            "env:RUNE_SIGN_KEY",
+            "env:HOBEL_SIGN_KEY",
             "--v4-signing-enabled",
             "false",
             "--out",
@@ -975,9 +975,9 @@ def package_app(
             "-keystore",
             key.store,
             "-storepass:env",
-            "RUNE_SIGN_STORE",
+            "HOBEL_SIGN_STORE",
             "-keypass:env",
-            "RUNE_SIGN_KEY",
+            "HOBEL_SIGN_KEY",
             aab,
             key.alias,
         ],
@@ -1001,7 +1001,7 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
         if args.install or args.launch or args.logcat
         else None
     )
-    abi = args.abi or setting("RUNE_ANDROID_DEFAULT_ABI")
+    abi = args.abi or setting("HOBEL_ANDROID_DEFAULT_ABI")
     if abi is None and adb:
         offered = (
             command([*adb, "shell", "getprop", "ro.product.cpu.abilist"], capture=True)
@@ -1011,7 +1011,7 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
         abi = next((name for name in offered if name in ABIS), None)
         if abi is None:
             raise AndroidError(
-                f"device does not support a Rune ABI ({', '.join(ABIS)})"
+                f"device does not support a Hobel ABI ({', '.join(ABIS)})"
             )
     abi = abi or "arm64-v8a"
     names = list(ABIS) if abi == "all" else [abi]
@@ -1040,7 +1040,7 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
     out.mkdir(parents=True, exist_ok=True)
     basename = f"{app.package['name']}-{abi}"
     apk_out = out / f"{basename}.apk"
-    with tempfile.TemporaryDirectory(prefix=".rune-android-", dir=out) as tmp:
+    with tempfile.TemporaryDirectory(prefix=".hobel-android-", dir=out) as tmp:
         assert toolchain.ndk is not None and toolchain.tools is not None
         stage = Path(tmp)
         manifest_path = stage / "AndroidManifest.xml"
@@ -1055,7 +1055,7 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
         if app_res.is_dir():
             resources.append(app_res)
         if args.icon:
-            src, icons = stage / "RuneIcon.java", stage / "icons"
+            src, icons = stage / "HobelIcon.java", stage / "icons"
             src.write_text(ICON_GENERATOR, encoding="utf-8")
             command(
                 [
@@ -1139,7 +1139,7 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
             label=f"launch {app_id}",
         )
     if adb and args.logcat:
-        command([*adb, "logcat", "-s", "Rune"])
+        command([*adb, "logcat", "-s", "Hobel"])
 
 
 def version_code(value: str) -> int:
@@ -1207,7 +1207,7 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         type=Path,
         action="append",
         default=[],
-        help="additional Kotlin source directory to compile alongside dev.rune.* (repeatable; <crate>/android/src is also included automatically)",
+        help="additional Kotlin source directory to compile alongside dev.hobel.* (repeatable; <crate>/android/src is also included automatically)",
     )
     parser.add_argument(
         "--abi",
@@ -1236,7 +1236,7 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     parser.add_argument(
         "--scheme",
         type=scheme_name,
-        help="custom deep-link URI scheme for RuneActivity",
+        help="custom deep-link URI scheme for HobelActivity",
     )
     parser.add_argument(
         "--share-target",
@@ -1246,7 +1246,7 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="MIME",
-        help="make RuneActivity a share target (repeatable; no value or text/plain enables text/plain and image/*)",
+        help="make HobelActivity a share target (repeatable; no value or text/plain enables text/plain and image/*)",
     )
     parser.add_argument(
         "--background-jobs",
@@ -1278,22 +1278,22 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     parser.add_argument(
         "--media-playback",
         action="store_true",
-        help="declare foreground media playback permissions and dev.rune.RuneMediaService in the manifest",
+        help="declare foreground media playback permissions and dev.hobel.HobelMediaService in the manifest",
     )
     parser.add_argument(
         "--ks",
         type=Path,
-        help="signing keystore (or RUNE_ANDROID_KS; default: ~/.android/debug.keystore)",
+        help="signing keystore (or HOBEL_ANDROID_KS; default: ~/.android/debug.keystore)",
     )
     parser.add_argument(
-        "--ks-alias", help="signing key alias (or RUNE_ANDROID_KS_ALIAS)"
+        "--ks-alias", help="signing key alias (or HOBEL_ANDROID_KS_ALIAS)"
     )
     parser.add_argument(
         "--ks-pass",
-        help="keystore password (set RUNE_ANDROID_KS_PASS instead to keep it out of shell history)",
+        help="keystore password (set HOBEL_ANDROID_KS_PASS instead to keep it out of shell history)",
     )
     parser.add_argument(
-        "--key-pass", help="key password, if different (prefer RUNE_ANDROID_KEY_PASS)"
+        "--key-pass", help="key password, if different (prefer HOBEL_ANDROID_KEY_PASS)"
     )
     parser.add_argument(
         "--aab",
@@ -1328,7 +1328,7 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     parser.add_argument(
         "--logcat",
         action="store_true",
-        help="stream the Rune log after packaging (Ctrl+C to stop)",
+        help="stream the Hobel log after packaging (Ctrl+C to stop)",
     )
     add_serial(parser)
     return parser
@@ -1336,7 +1336,7 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str], template: str) -> int:
     prog, mode, *rest = argv
-    label = f"rune android {mode}" if prog == "rune" else prog
+    label = f"hobel android {mode}" if prog == "hobel" else prog
     try:
         if mode == "doctor":
             return doctor(Toolchain(), Path(rest[0]) if rest else Path.cwd())
@@ -1346,12 +1346,12 @@ def main(argv: Sequence[str], template: str) -> int:
                 allow_abbrev=False,
                 description="List Android devices"
                 if mode == "devices"
-                else "Stream device logs (default: Rune tag)",
+                else "Stream device logs (default: Hobel tag)",
             )
             if mode == "logcat":
                 add_serial(parser)
                 parser.epilog = (
-                    "Example: rune android logcat -s emulator-5554 -- -d -s Rune"
+                    "Example: hobel android logcat -s emulator-5554 -- -d -s Hobel"
                 )
             options, sep, extra = rest, [], []
             if "--" in rest and mode == "logcat":
@@ -1370,7 +1370,7 @@ def main(argv: Sequence[str], template: str) -> int:
                     [
                         *device(toolchain, args.serial),
                         "logcat",
-                        *(extra if sep else ["-s", "Rune"]),
+                        *(extra if sep else ["-s", "Hobel"]),
                     ]
                 )
             return 0

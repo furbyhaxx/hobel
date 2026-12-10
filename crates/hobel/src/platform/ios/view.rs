@@ -1093,7 +1093,7 @@ pub(super) fn create_hobel_view(mut app: Box<dyn IosApp>, frame: CGRect) -> Reta
 ///
 /// Must be called on the main thread. Returns an owned `UIView *` (+1 retain count); bridge to
 /// Swift with `Unmanaged<UIView>.fromOpaque(ptr).takeRetainedValue()` or release with
-/// `rune_ios_view_destroy`.
+/// `hobel_ios_view_destroy`.
 pub fn view<S: 'static>(spec: AppSpec<S>) -> *mut c_void {
     view_app(App::new(spec))
 }

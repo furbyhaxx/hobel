@@ -75,7 +75,7 @@ pub use links::handle_open_url;
 
 /// `winit`'s Android backend links `android-activity`'s `NativeActivity` glue, whose exported
 /// `ANativeActivity_onCreate` calls `android_main`. Hobel hosts Android apps through
-/// `dev.rune.RuneView` (`JNI_OnLoad`), so that glue never runs; this no-op satisfies the
+/// `dev.hobel.HobelView` (`JNI_OnLoad`), so that glue never runs; this no-op satisfies the
 /// symbol so Android's dynamic loader accepts the `.so`.
 #[cfg(target_os = "android")]
 #[allow(unsafe_code)]

@@ -288,7 +288,7 @@ fn main() {
         let hud_for_cb = hud_visible.clone();
         let alert_for_cb = alert_on.clone();
         let tray_for_cb = tray_slot.clone();
-        let spec = TraySpec::new("dev.rune.background", "Hobel Background", tray_icon(false))
+        let spec = TraySpec::new("dev.hobel.background", "Hobel Background", tray_icon(false))
             .tooltip("Hobel Background — click to open")
             .menu(tray_menu(false, false));
         match Tray::new(spec, move |event| match event {

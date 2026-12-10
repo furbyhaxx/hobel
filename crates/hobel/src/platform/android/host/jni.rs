@@ -90,7 +90,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         methods.push(document::tree::native_method());
 
         // SAFETY: `env` is a valid JNIEnv for the thread running `JNI_OnLoad`.
-        if !unsafe { bridge::register_natives(env, c"dev/rune/RuneView", &methods) } {
+        if !unsafe { bridge::register_natives(env, c"dev/hobel/HobelView", &methods) } {
             return JNI_ERR;
         }
         // SAFETY: `env` is a valid JNIEnv; missing `HobelClipboard` class is handled non-fatally.
@@ -164,7 +164,7 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
             c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
         );
         let install_apk = get_method(c"installApk", c"(Ljava/lang/String;)Ljava/lang/String;");
-        let get_clipboard = get_method(c"getClipboard", c"()Ldev/rune/RuneClipboard;");
+        let get_clipboard = get_method(c"getClipboard", c"()Ldev/hobel/HobelClipboard;");
         let update_selection_ui = get_method(c"updateSelectionUi", selection_jni::UPDATE_SELECTION_UI_SIG);
         let set_surface_translucent = get_method(c"setSurfaceTranslucent", c"(Z)V");
         let post_message_dialog = get_method(c"postMessageDialog", super::message_dialog::POST_SIGNATURE);
@@ -267,7 +267,7 @@ unsafe extern "system" fn native_init(
     jni_guard((), || {
         // SAFETY: `env` and `this` are valid JNI handles for `HobelView`.
         let Some(bridge) = (unsafe { build_view_bridge(env, this) }) else {
-            eprintln!("hobel: failed to bind dev.rune.RuneView JNI callbacks");
+            eprintln!("hobel: failed to bind dev.hobel.HobelView JNI callbacks");
             return;
         };
         // SAFETY: all strings are live references passed by `HobelView`, or null if unavailable.

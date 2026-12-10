@@ -25,7 +25,7 @@
 //! Linux arrive as process arguments instead of an Apple Event, which `App::on_open_files`
 //! doesn't receive. On iOS, `HobelIosAppDelegate` (`application:openURL:options:` and
 //! `application:continueUserActivity:restorationHandler:`), `HobelIosSceneDelegate`, embedded
-//! `HobelView` (`handleOpenURL:`), and `rune_ios_open_url` forward incoming URLs here.
+//! `HobelView` (`handleOpenURL:`), and `hobel_ios_open_url` forward incoming URLs here.
 //! On Android, `HobelActivity` forwards `ACTION_VIEW` intents through `HobelView` on both launch
 //! and `onNewIntent`. Custom hosts can forward them through `hobel::android::handle_open_url`.
 // The web build runs no native window, so nothing here is reached there.
@@ -410,7 +410,7 @@ pub(crate) fn android_inbox() -> &'static Inbox { &INBOX }
 pub(crate) fn receive(url: String) { INBOX.receive(url); }
 
 /// A link from iOS (`UIApplicationDelegate`, `UISceneDelegate`, embedded `HobelView`, or
-/// `rune_ios_open_url`). Returns `true` if a listener accepted or buffered it.
+/// `hobel_ios_open_url`). Returns `true` if a listener accepted or buffered it.
 #[cfg(target_os = "ios")]
 pub(crate) fn try_receive(url: String) -> bool { INBOX.try_receive(url) }
 

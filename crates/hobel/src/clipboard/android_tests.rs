@@ -101,7 +101,7 @@ fn android_form_backend_falls_back_cleanly_when_image_provider_absent() {
                 AndroidForm::Image(png) => {
                     if !s.provider_declared {
                         return Err(
-                            "clipboard image provider (dev.rune.test.rune.clipboard) is not declared in AndroidManifest.xml"
+                            "clipboard image provider (dev.hobel.test.hobel.clipboard) is not declared in AndroidManifest.xml"
                                 .into(),
                         );
                     }

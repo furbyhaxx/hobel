@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.rune"
+    namespace = "dev.hobel"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
 

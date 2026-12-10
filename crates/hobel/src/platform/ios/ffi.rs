@@ -15,7 +15,7 @@ use super::{links, view};
 /// # Safety
 /// `view` must be null or a live `HobelView *` returned by [`crate::ios::view`] / [`crate::ios::view_app`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rune_ios_view_wake(view_ptr: *mut c_void) {
+pub unsafe extern "C" fn hobel_ios_view_wake(view_ptr: *mut c_void) {
     // SAFETY: caller upholds the pointer contract.
     unsafe { view::dispatch_wake(view_ptr) };
 }
@@ -26,7 +26,7 @@ pub unsafe extern "C" fn rune_ios_view_wake(view_ptr: *mut c_void) {
 /// # Safety
 /// `view` must be null or a live `HobelView *` on the main thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rune_ios_view_pause(view_ptr: *mut c_void) {
+pub unsafe extern "C" fn hobel_ios_view_pause(view_ptr: *mut c_void) {
     // SAFETY: caller upholds the main-thread pointer contract.
     unsafe { view::dispatch_pause(view_ptr) };
 }
@@ -36,7 +36,7 @@ pub unsafe extern "C" fn rune_ios_view_pause(view_ptr: *mut c_void) {
 /// # Safety
 /// `view` must be null or a live `HobelView *` on the main thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rune_ios_view_resume(view_ptr: *mut c_void) {
+pub unsafe extern "C" fn hobel_ios_view_resume(view_ptr: *mut c_void) {
     // SAFETY: caller upholds the main-thread pointer contract.
     unsafe { view::dispatch_resume(view_ptr) };
 }
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn rune_ios_view_resume(view_ptr: *mut c_void) {
 /// # Safety
 /// `view` must be null or a live `HobelView *` on the main thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rune_ios_view_set_keyboard_inset(view_ptr: *mut c_void, points: f32) {
+pub unsafe extern "C" fn hobel_ios_view_set_keyboard_inset(view_ptr: *mut c_void, points: f32) {
     // SAFETY: caller upholds the main-thread pointer contract.
     unsafe { view::dispatch_keyboard_inset(view_ptr, points) };
 }
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn rune_ios_view_set_keyboard_inset(view_ptr: *mut c_void,
 /// # Safety
 /// `view` must be null or a live `HobelView *` on the main thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rune_ios_view_memory_warning(view_ptr: *mut c_void) {
+pub unsafe extern "C" fn hobel_ios_view_memory_warning(view_ptr: *mut c_void) {
     // SAFETY: caller upholds the main-thread pointer contract.
     unsafe { view::dispatch_memory_warning(view_ptr) };
 }
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn rune_ios_view_memory_warning(view_ptr: *mut c_void) {
 /// # Safety
 /// `view` must be null or a live `HobelView *` on the main thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rune_ios_view_scroll_to_top(view_ptr: *mut c_void) {
+pub unsafe extern "C" fn hobel_ios_view_scroll_to_top(view_ptr: *mut c_void) {
     // SAFETY: caller upholds the main-thread pointer contract.
     unsafe { view::dispatch_scroll_to_top(view_ptr) };
 }
@@ -81,7 +81,7 @@ pub unsafe extern "C" fn rune_ios_view_scroll_to_top(view_ptr: *mut c_void) {
 /// # Safety
 /// `view` must be null or a +1 owned `HobelView *` not used again after this call.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rune_ios_view_destroy(view_ptr: *mut c_void) {
+pub unsafe extern "C" fn hobel_ios_view_destroy(view_ptr: *mut c_void) {
     // SAFETY: caller transfers ownership of the retained `HobelView *` on the main thread.
     unsafe { view::destroy_view(view_ptr) };
 }
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn rune_ios_view_destroy(view_ptr: *mut c_void) {
 /// `url_utf8` must be null or point to a valid NUL-terminated UTF-8 C string for the duration of
 /// this call.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rune_ios_open_url(url_utf8: *const c_char) -> bool {
+pub unsafe extern "C" fn hobel_ios_open_url(url_utf8: *const c_char) -> bool {
     if url_utf8.is_null() {
         return false;
     }

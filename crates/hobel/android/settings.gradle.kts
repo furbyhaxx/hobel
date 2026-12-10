@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "rune-android"
+rootProject.name = "hobel-android"

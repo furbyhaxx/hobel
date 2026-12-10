@@ -1343,7 +1343,7 @@ fn unhandled_root_back_moves_to_background_and_resumes_without_losing_state() {
 
 #[test]
 fn hobel_activity_requests_no_title_before_content_and_moves_task_root_to_back() {
-    let src = include_str!("../../../android/src/main/java/dev/rune/RuneActivity.kt");
+    let src = include_str!("../../../android/src/main/java/dev/hobel/HobelActivity.kt");
 
     // Window.FEATURE_NO_TITLE must be requested inside onCreate() before configureEdgeToEdge()
     // (which touches decorView on API < 30) and before setContentView(hobelView).

@@ -1,5 +1,5 @@
 //! Process-wide JNI helpers and bridges for Android links (`HobelView.openUrl`) and clipboard
-//! (`dev.rune.RuneClipboard`).
+//! (`dev.hobel.HobelClipboard`).
 //!
 //! Kept outside `host.rs`'s UI-thread `RefCell<Option<Host>>` so `open_url` invoked during
 //! `LayerHost::frame` never re-borrows `HOST`, and so the background clipboard worker thread
@@ -468,7 +468,7 @@ unsafe extern "system" fn native_on_revision_changed(
     })
 }
 
-/// Registers `dev.rune.RuneClipboard.nativeOnRevisionChanged(J)V`. Missing class is non-fatal
+/// Registers `dev.hobel.HobelClipboard.nativeOnRevisionChanged(J)V`. Missing class is non-fatal
 /// so custom hosts that only embed `HobelView` still load cleanly.
 pub(super) unsafe fn register_clipboard_natives(env: *mut JNIEnv) {
     let methods = [JNINativeMethod {
@@ -481,7 +481,7 @@ pub(super) unsafe fn register_clipboard_natives(env: *mut JNIEnv) {
         let (Some(find_class), Some(register)) = ((**env).FindClass, (**env).RegisterNatives) else {
             return;
         };
-        let cls: jclass = find_class(env, c"dev/rune/RuneClipboard".as_ptr());
+        let cls: jclass = find_class(env, c"dev/hobel/HobelClipboard".as_ptr());
         if cls.is_null() {
             jni_clear_exception(env);
             return;
@@ -534,7 +534,7 @@ pub(super) unsafe fn clear_link_target(env: *mut JNIEnv) {
     }
 }
 
-/// Caches the process-wide `dev.rune.RuneClipboard` singleton from `HobelView.getClipboard()`
+/// Caches the process-wide `dev.hobel.HobelClipboard` singleton from `HobelView.getClipboard()`
 /// and seeds `CLIPBOARD_REVISION`.
 pub(super) unsafe fn init_clipboard(env: *mut JNIEnv, view: jobject, get_clipboard: jmethodID) {
     if CLIPBOARD.get().is_some() || get_clipboard.is_null() {

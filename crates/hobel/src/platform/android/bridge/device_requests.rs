@@ -52,11 +52,11 @@ pub(in crate::platform::android) fn register(env: *mut JNIEnv) {
     );
     // SAFETY: JNI_OnLoad supplied an attached env; the descriptors match the Kotlin objects.
     unsafe {
-        register_launcher(env, &CAMERA, c"dev/rune/RuneCapture", c"(JZ)Z", capture);
+        register_launcher(env, &CAMERA, c"dev/hobel/HobelCapture", c"(JZ)Z", capture);
         register_launcher(
             env,
             &LOCATION,
-            c"dev/rune/RuneLocation",
+            c"dev/hobel/HobelLocation",
             c"(JZJ)Z",
             location,
         );

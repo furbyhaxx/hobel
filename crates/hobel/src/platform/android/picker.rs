@@ -31,7 +31,7 @@ pub(crate) enum PickIntent {
     OpenDocumentTree = 3,
 }
 
-/// A handle-based file dialog converted into parameters for `dev.rune.RuneView.startDocumentPick`.
+/// A handle-based file dialog converted into parameters for `dev.hobel.HobelView.startDocumentPick`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PickRequest {
     pub(crate) id: u64,

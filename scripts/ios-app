@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build, bundle, optionally sign, and optionally package a standalone Rune iOS .app / .ipa.
+# Build, bundle, optionally sign, and optionally package a standalone Hobel iOS .app / .ipa.
 #
 # Usage:
 #   scripts/ios-app [options] [crate-dir-or-package]
@@ -10,7 +10,7 @@
 #   --manifest-path <path>        Workspace/crate Cargo.toml (default: <repo>/Cargo.toml)
 #   --name <name>                 App bundle name without .app (default: <bin>)
 #   --display-name <label>        CFBundleDisplayName (default: <name>)
-#   --bundle-id <id>              CFBundleIdentifier (default: dev.rune.<pkg>)
+#   --bundle-id <id>              CFBundleIdentifier (default: dev.hobel.<pkg>)
 #   --version <ver>               CFBundleShortVersionString (default: Cargo.toml version or 0.1.0)
 #   --build-number <num>          CFBundleVersion (default: 1)
 #   --deployment-target <ver>     Minimum iOS version (default: 15.0)
@@ -246,7 +246,7 @@ fi
 
 if [ -z "$BUNDLE_ID" ]; then
   SANITIZED_PKG="$(printf '%s' "$PKG" | tr '[:upper:]_' '[:lower:]-' | tr -cd 'a-z0-9.-')"
-  BUNDLE_ID="dev.rune.${SANITIZED_PKG:-app}"
+  BUNDLE_ID="dev.hobel.${SANITIZED_PKG:-app}"
 fi
 
 if [ -z "$APP_VERSION" ]; then
@@ -323,7 +323,7 @@ ICON_PLIST_FRAGMENT=""
 if [ -n "$ICON_PATH" ]; then
   if [ -d "$ICON_PATH" ] && [[ "$ICON_PATH" == *.xcassets ]]; then
     command -v xcrun >/dev/null 2>&1 || die "xcrun not found (required for .xcassets icon compilation)"
-    ACTOOL_PLIST="$(mktemp "${TMPDIR:-/tmp}/rune-actool.XXXXXX.plist")"
+    ACTOOL_PLIST="$(mktemp "${TMPDIR:-/tmp}/hobel-actool.XXXXXX.plist")"
     CLEANUP_PATHS+=("$ACTOOL_PLIST")
     xcrun actool "$ICON_PATH" \
       --compile "$APP_DIR" \
@@ -510,7 +510,7 @@ if [ "$MAKE_IPA" -eq 1 ]; then
   [ -n "$IPA_OUT" ] || IPA_OUT="$OUT_DIR/${APP_NAME}.ipa"
   mkdir -p "$(dirname "$IPA_OUT")"
   IPA_ABS="$(cd "$(dirname "$IPA_OUT")" && pwd)/$(basename "$IPA_OUT")"
-  IPA_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/rune-ios-ipa.XXXXXX")"
+  IPA_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/hobel-ios-ipa.XXXXXX")"
   CLEANUP_PATHS+=("$IPA_STAGE")
   mkdir -p "$IPA_STAGE/Payload"
   cp -R "$APP_DIR" "$IPA_STAGE/Payload/${APP_NAME}.app"

@@ -85,11 +85,11 @@ fn validation_rejects_bad_app_ids_display_names_and_args() {
         );
     }
 
-    let opts = LoginItemOptions::new().app_id("dev.rune.sample").display_name("Hobel Sample").args(["--hidden"]);
-    assert_eq!(resolve_app_id(&opts), Ok("dev.rune.sample".to_owned()));
+    let opts = LoginItemOptions::new().app_id("dev.hobel.sample").display_name("Hobel Sample").args(["--hidden"]);
+    assert_eq!(resolve_app_id(&opts), Ok("dev.hobel.sample".to_owned()));
     assert_eq!(resolve_display_name(&opts, "fallback"), Ok("Hobel Sample".to_owned()));
     assert_eq!(resolve_display_name(&LoginItemOptions::new(), "fallback"), Ok("fallback".to_owned()));
-    assert_eq!(opts.app_id_override(), Some("dev.rune.sample"));
+    assert_eq!(opts.app_id_override(), Some("dev.hobel.sample"));
     assert_eq!(opts.display_name_override(), Some("Hobel Sample"));
     assert_eq!(opts.launch_args(), &["--hidden"]);
     assert!(LoginItemError::Unsupported("no".into()).to_string().contains("unsupported"));
@@ -188,8 +188,8 @@ fn windows_registry_state_and_hresult_classification() {
 
 #[test]
 fn linux_xdg_autostart_dir_and_desktop_escaping() {
-    assert_eq!(desktop_filename("dev.rune.app"), "dev.rune.app.desktop");
-    assert_eq!(desktop_filename("dev.rune.app.desktop"), "dev.rune.app.desktop");
+    assert_eq!(desktop_filename("dev.hobel.app"), "dev.hobel.app.desktop");
+    assert_eq!(desktop_filename("dev.hobel.app.desktop"), "dev.hobel.app.desktop");
 
     let abs_xdg = PathBuf::from(if cfg!(windows) { r"C:\xdg-config" } else { "/tmp/xdg-config" });
     let abs_home = PathBuf::from(if cfg!(windows) { r"C:\user-home" } else { "/home/tester" });
@@ -264,20 +264,20 @@ fn linux_desktop_entry_parse_and_temp_dir_round_trip() {
     ));
     std::fs::remove_dir_all(&temp_dir).ok();
 
-    let id = "dev.rune.test-app";
+    let id = "dev.hobel.test-app";
     assert_eq!(status_in_dir(&temp_dir, id), LoginItemStatus::Disabled);
     assert_eq!(
         enable_in_dir(&temp_dir, id, "Hobel Test", "/opt/Hobel Test/app", &["--minimized".into()]),
         Ok(LoginItemStatus::Enabled)
     );
     assert_eq!(status_in_dir(&temp_dir, id), LoginItemStatus::Enabled);
-    let written = std::fs::read_to_string(temp_dir.join("dev.rune.test-app.desktop")).unwrap();
+    let written = std::fs::read_to_string(temp_dir.join("dev.hobel.test-app.desktop")).unwrap();
     assert!(written.contains("Name=Hobel Test\n"));
     assert!(written.contains("Exec=\"/opt/Hobel Test/app\" --minimized\n"));
 
     assert_eq!(disable_in_dir(&temp_dir, id), Ok(LoginItemStatus::Disabled));
     assert_eq!(status_in_dir(&temp_dir, id), LoginItemStatus::Disabled);
-    assert!(!temp_dir.join("dev.rune.test-app.desktop").exists());
+    assert!(!temp_dir.join("dev.hobel.test-app.desktop").exists());
     // Idempotent second disable.
     assert_eq!(disable_in_dir(&temp_dir, id), Ok(LoginItemStatus::Disabled));
 

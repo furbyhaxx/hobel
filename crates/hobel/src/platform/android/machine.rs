@@ -1,5 +1,5 @@
 //! Pure lifecycle, surface, inset, dark-mode, back-navigation, and Choreographer frame-scheduling
-//! state machine for the Android native host (`dev.rune.RuneView`).
+//! state machine for the Android native host (`dev.hobel.HobelView`).
 //!
 //! Every mode is encoded explicitly in [`State`] and [`Surface`]; [`step`] returns declarative
 //! [`Effect`]s instead of performing JNI or GPU work directly.
@@ -115,7 +115,7 @@ impl State {
     }
 }
 
-/// Input events delivered by `dev.rune.RuneView`, `dev.rune.RuneActivity`, Choreographer, and
+/// Input events delivered by `dev.hobel.HobelView`, `dev.hobel.HobelActivity`, Choreographer, and
 /// background wake handles.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Event {

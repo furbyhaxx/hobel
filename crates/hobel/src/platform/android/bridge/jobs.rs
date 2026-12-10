@@ -26,7 +26,7 @@ pub(in crate::platform::android) fn register(env: *mut JNIEnv) {
         jni_method(c"nativeBootstrap", c"()V", native_bootstrap as *const () as *mut c_void),
         jni_method(c"nativeRun", c"(I)Z", native_run as *const () as *mut c_void),
     ];
-    let name = c"dev/rune/RuneJobService";
+    let name = c"dev/hobel/HobelJobService";
     // SAFETY: JNI_OnLoad provides a live JNIEnv and the descriptors match the Kotlin class.
     unsafe {
         if !register_natives(env, name, &methods) { return; }

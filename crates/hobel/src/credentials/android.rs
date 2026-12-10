@@ -1,6 +1,6 @@
 //! Android Keystore (AES-256-GCM) + app-private `SharedPreferences` credential backend.
 //!
-//! Plaintext framing (encrypted as one AES-GCM blob by `dev.rune.RuneCredentials`):
+//! Plaintext framing (encrypted as one AES-GCM blob by `dev.hobel.HobelCredentials`):
 //! `version(u8 = 1) || account_len(u32 BE) || account_utf8 || secret_bytes`.
 
 #[cfg(target_os = "android")]
@@ -60,7 +60,7 @@ mod jni {
         jni_delete_local_ref, to_jbyte_array, to_jstring,
     };
 
-    const CLASS: &std::ffi::CStr = c"dev/rune/RuneCredentials";
+    const CLASS: &std::ffi::CStr = c"dev/hobel/HobelCredentials";
 
     struct Bridge {
         class: jclass,

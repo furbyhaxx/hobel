@@ -1,4 +1,4 @@
-//! Runtime permission queries and requests for Android hosts (`dev.rune.RunePermissions`).
+//! Runtime permission queries and requests for Android hosts (`dev.hobel.HobelPermissions`).
 //!
 //! Android displays one runtime permission dialog at a time, so every Hobel feature and app
 //! request shares the host's FIFO queue. Declare every permission you request in
@@ -28,7 +28,7 @@ const RESTRICTED: i32 = 3;
 #[cfg(target_os = "android")]
 const MICROPHONE: &str = "android.permission.RECORD_AUDIO";
 #[cfg(target_os = "android")]
-const CLASS: &std::ffi::CStr = c"dev/rune/RunePermissions";
+const CLASS: &std::ffi::CStr = c"dev/hobel/HobelPermissions";
 
 /// Current state of an Android runtime permission.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

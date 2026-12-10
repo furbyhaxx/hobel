@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a Rune iOS static library crate and package it into an XCFramework with C headers.
+# Build a Hobel iOS static library crate and package it into an XCFramework with C headers.
 #
 # Usage:
 #   scripts/ios-lib [options] [crate-dir-or-package]
@@ -7,7 +7,7 @@
 # Options:
 #   -p, --package <pkg>         Cargo package name (default: ios-hello, or inferred from crate dir)
 #   --manifest-path <path>      Workspace/crate Cargo.toml (default: <repo>/Cargo.toml)
-#   --name <name>               Output XCFramework name (default: RuneView)
+#   --name <name>               Output XCFramework name (default: HobelView)
 #   --out <dir-or-xcframework>  Output directory or .xcframework path (default: target/ios)
 #   --headers <dir>             Directory of public C headers (default: <crate-dir>/include if present)
 #   --target <mode>             Slices to build: all, sim, device, sim-x86_64 (default: all)
@@ -24,7 +24,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MANIFEST_PATH="$ROOT/Cargo.toml"
 PKG=""
 CRATE_DIR=""
-NAME="RuneView"
+NAME="HobelView"
 OUT_ARG=""
 HEADERS_DIR=""
 TARGET_MODE="all"
@@ -210,7 +210,7 @@ for t in "${TARGETS[@]}"; do
   [ -f "$lib_file" ] || die "expected static library not found: $lib_file (ensure crate-type includes \"staticlib\")"
 done
 
-STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rune-ios-lib.XXXXXX")"
+STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hobel-ios-lib.XXXXXX")"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
 STAGED_HEADERS="$STAGE_DIR/headers"
@@ -221,10 +221,10 @@ if [ -n "$HEADERS_DIR" ]; then
   cp -R "$HEADERS_DIR"/. "$STAGED_HEADERS/"
 fi
 
-if [ ! -f "$STAGED_HEADERS/RuneView.h" ]; then
-  cat >"$STAGED_HEADERS/RuneView.h" <<'EOF'
-#ifndef RUNE_IOS_VIEW_H
-#define RUNE_IOS_VIEW_H
+if [ ! -f "$STAGED_HEADERS/HobelView.h" ]; then
+  cat >"$STAGED_HEADERS/HobelView.h" <<'EOF'
+#ifndef HOBEL_IOS_VIEW_H
+#define HOBEL_IOS_VIEW_H
 
 #include <stdbool.h>
 
@@ -232,13 +232,13 @@ if [ ! -f "$STAGED_HEADERS/RuneView.h" ]; then
 extern "C" {
 #endif
 
-// Built-in Rune iOS lifecycle helpers exported by crate `rune`.
-void rune_ios_view_wake(void *view);
-void rune_ios_view_pause(void *view);
-void rune_ios_view_resume(void *view);
-void rune_ios_view_set_keyboard_inset(void *view, float points);
-void rune_ios_view_destroy(void *view);
-bool rune_ios_open_url(const char *url_utf8);
+// Built-in Hobel iOS lifecycle helpers exported by crate `hobel`.
+void hobel_ios_view_wake(void *view);
+void hobel_ios_view_pause(void *view);
+void hobel_ios_view_resume(void *view);
+void hobel_ios_view_set_keyboard_inset(void *view, float points);
+void hobel_ios_view_destroy(void *view);
+bool hobel_ios_open_url(const char *url_utf8);
 
 #ifdef __cplusplus
 }

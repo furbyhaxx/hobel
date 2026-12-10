@@ -7,18 +7,18 @@ pub fn main() {
 
     // Zero dimensions fail cleanly on the main thread before creating any NSStatusItem.
     for (w, h) in [(0, 0), (0, 16), (16, 0)] {
-        let spec = TraySpec::new("dev.rune.test", "Test", TrayIcon::rgba(w, h, Vec::new()));
+        let spec = TraySpec::new("dev.hobel.test", "Test", TrayIcon::rgba(w, h, Vec::new()));
         assert!(matches!(Tray::new(spec, |_| {}), Err(TrayError::Backend(_))));
     }
 
     // Mismatched pixel buffers fail before touching AppKit.
-    let bad = TraySpec::new("dev.rune.test", "Test", TrayIcon::rgba(4, 4, vec![0; 8]));
+    let bad = TraySpec::new("dev.hobel.test", "Test", TrayIcon::rgba(4, 4, vec![0; 8]));
     assert!(matches!(Tray::new(bad, |_| {}), Err(TrayError::Backend(_))));
 
     // Creating a tray off the main thread returns TrayError::Backend.
     let off_main = std::thread::spawn(|| {
         let spec = TraySpec::new(
-            "dev.rune.test",
+            "dev.hobel.test",
             "Test",
             TrayIcon::rgba(16, 16, vec![255; 16 * 16 * 4]).template(true),
         );
@@ -34,7 +34,7 @@ pub fn main() {
     }
 
     let spec = TraySpec::new(
-        "dev.rune.test",
+        "dev.hobel.test",
         "Hobel Tray Test",
         TrayIcon::rgba(32, 32, vec![255; 32 * 32 * 4]).template(true),
     )

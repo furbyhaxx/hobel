@@ -45,9 +45,9 @@ pub(super) fn open() {
 fn setup(state: &mut Media, waker: Waker) {
     state.waker = Some(waker.clone());
     state.fixture = Some(background(waker, || {
-        let dir = hobel::dirs::AppDirs::new("dev.rune.gallery")
+        let dir = hobel::dirs::AppDirs::new("dev.hobel.gallery")
             .map(|dirs| dirs.cache().to_owned())
-            .unwrap_or_else(|| PathBuf::from("/data/data/dev.rune.gallery/cache"));
+            .unwrap_or_else(|| PathBuf::from("/data/data/dev.hobel.gallery/cache"));
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = dir.join("media-test.mp4");
         std::fs::write(&path, CLIP).map_err(|e| e.to_string())?;

@@ -6,11 +6,11 @@
         </intent>
     </queries>
     <application>
-        <provider android:name="dev.rune.RuneClipboardProvider"
-            android:authorities="${applicationId}.rune.clipboard"
+        <provider android:name="dev.hobel.HobelClipboardProvider"
+            android:authorities="${applicationId}.hobel.clipboard"
             android:exported="false" android:grantUriPermissions="true" />
-        <provider android:name="dev.rune.RuneCaptureProvider"
-            android:authorities="${applicationId}.rune.capture"
+        <provider android:name="dev.hobel.HobelCaptureProvider"
+            android:authorities="${applicationId}.hobel.capture"
             android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

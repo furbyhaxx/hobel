@@ -5,15 +5,15 @@ document:
   title: "Rebrand Rune to Hobel, logo identity, and Flutter-style CLI with Hobel.toml"
   description: "Full workspace rename from rune to hobel, Swiss-red Holzhobel logo assets, and verb-first hobel / cargo-hobel CLI driven by Hobel.toml."
   status: "published"
-  revision: 3
+  revision: 4
   created_at: "2026-12-10T11:12:36+01:00"
-  updated_at: "2026-12-10T12:12:00+01:00"
+  updated_at: "2026-12-10T12:24:00+01:00"
   created_by: "orchestrator"
   updated_by: "orchestrator"
   changelog:
-    - revision: 3
-      reason: "Complete Slice 0 and Slice 1 (core workspace rename to hobel)"
-      changes: ["Merged origin/feat/fluent-ui, removed upstream remote, renamed all 27 crates/hobel* and tools/hobel-dev-guard"]
+    - revision: 4
+      reason: "Complete Slice 2 (Android dev.hobel.* and iOS ios/HobelView platform hosts)"
+      changes: ["Renamed Android Kotlin package/classes + JNI symbols to dev.hobel.* and iOS SwiftPM package/FFI to HobelView"]
 ---
 
 # PLAN-0005 — Hobel Rebrand, Logo Identity, and Flutter-Style CLI
@@ -33,9 +33,9 @@ document:
 
 ## Progress
 
-- **Done:** PLAN-0005 locked with logo 2B; `origin/feat/fluent-ui` rebased & merged onto `dev`; Slice 0 (`upstream` remote removed, rename audit complete); Slice 1 (all 27 `crates/hobel*` + `tools/hobel-dev-guard` + workspace `Cargo.toml` + `.cargo/config.toml` renamed and compiling on host + `wasm32`).
-- **Now:** Slice 2 (native platform hosts: Android `dev.hobel.*` + JNI, iOS `ios/HobelView` + C FFI).
-- **Next:** Slice 3 (`Hobel.toml` schema & `cargo metadata` engine) and Slice 4 (verb-first `hobel` / `cargo-hobel` CLI).
+- **Done:** PLAN-0005 locked with logo 2B; `origin/feat/fluent-ui` rebased & merged onto `dev`; Slice 0 (`upstream` remote removed, rename audit complete); Slice 1 (all 27 `crates/hobel*` + `tools/hobel-dev-guard` + workspace `Cargo.toml` + `.cargo/config.toml` renamed and compiling on host + `wasm32`); Slice 2 (Android `dev.hobel.*` Kotlin + Rust JNI + packager and iOS `ios/HobelView` SwiftPM + C FFI renamed and verified).
+- **Now:** Slice 3 (`Hobel.toml` schema & `cargo metadata` engine in `crates/hobel-cli`).
+- **Next:** Slice 4 (full verb-first `hobel` & `cargo-hobel` CLI).
 
 ## Current State Inventory
 

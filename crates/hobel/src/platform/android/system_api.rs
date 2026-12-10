@@ -53,7 +53,7 @@ impl Methods {
 pub(in crate::platform::android) fn register_connectivity(env: *mut JNIEnv) {
     let method = jni_method(c"nativeStatus", c"(ZIZ)V", native_network_status as *const () as *mut c_void);
     // SAFETY: JNI_OnLoad supplied a valid environment and descriptor.
-    unsafe { bridge::register_natives(env, c"dev/rune/RuneConnectivity", &[method]) };
+    unsafe { bridge::register_natives(env, c"dev/hobel/HobelConnectivity", &[method]) };
 }
 
 pub(in crate::platform::android) fn native_method() -> JNINativeMethod {

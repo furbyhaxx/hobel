@@ -187,7 +187,7 @@ pub(crate) enum Event {
     KeyUp(RawUiKey),
     /// One-shot hardware key-repeat timer scheduled by [`Effect::ScheduleKeyRepeat`] fired.
     KeyRepeatTimer(Attempt),
-    /// View is being torn down (`dealloc` or `rune_ios_view_destroy`).
+    /// View is being torn down (`dealloc` or `hobel_ios_view_destroy`).
     Destroy,
 }
 

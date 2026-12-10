@@ -3,7 +3,7 @@
 //!
 //! Compiled on iOS and on every host test target so cross-thread wake liveness, monotonic
 //! teardown phases (`Live -> Destroying -> Deallocating`), FIFO reentrant event deferral
-//! (for `rune_ios_view_destroy` or `didMoveToWindow` firing inside an active frame or focus
+//! (for `hobel_ios_view_destroy` or `didMoveToWindow` firing inside an active frame or focus
 //! callback), Dynamic Type scaling across every `UIContentSizeCategory` size, and lifecycle
 //! notification decoding are verified off-device.
 

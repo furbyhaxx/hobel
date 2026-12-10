@@ -317,7 +317,7 @@ impl<S: 'static> App<S> {
     /// URL value (`--server http://localhost:4096`) is one too. Linux: the same (never a `file:`
     /// URI), and `org.freedesktop.Application.Open`'s links; see the README. iOS: custom URL
     /// schemes and universal links delivered to `HobelIosAppDelegate`, `HobelIosSceneDelegate`,
-    /// embedded `HobelView`, or `hobel::ios::handle_open_url` / `rune_ios_open_url`.
+    /// embedded `HobelView`, or `hobel::ios::handle_open_url` / `hobel_ios_open_url`.
     /// Android: custom URL schemes and App Links dispatched by `HobelActivity` from
     /// `ACTION_VIEW` intents, or forwarded by embedding hosts to `hobel::android::handle_open_url`.
     /// The first listening page gets the link in a UI-thread transaction before the next frame.

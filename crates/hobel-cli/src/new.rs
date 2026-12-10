@@ -150,7 +150,7 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
             let manifest = crate::android::MANIFEST
                 .replace(
                     "__HOBEL_APP_ID__",
-                    &format!("dev.rune.app_{}", lib.to_ascii_lowercase()),
+                    &format!("dev.hobel.app_{}", lib.to_ascii_lowercase()),
                 )
                 .replace("__HOBEL_VERSION__", "0.1.0")
                 .replace("__HOBEL_LABEL__", &title)

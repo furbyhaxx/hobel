@@ -20,7 +20,7 @@ use crate::lock::lock;
 use super::{Inner, MediaAction, MediaMetadata, MediaPlaybackStatus};
 
 const MPRIS_PATH: &str = "/org/mpris/MediaPlayer2";
-const TRACK_PATH: &str = "/dev/rune/Track/0";
+const TRACK_PATH: &str = "/dev/hobel/Track/0";
 const SETUP_TIMEOUT: Duration = Duration::from_secs(2);
 
 enum Command {

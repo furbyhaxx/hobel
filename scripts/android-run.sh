@@ -2,8 +2,8 @@
 set -euo pipefail
 
 scripts=$(cd -- "$(dirname -- "$0")" && pwd)
-export RUNE_ANDROID_DEFAULT_ABI=x86_64
-export RUNE_ANDROID_DEFAULT_MANIFEST="$scripts/../examples/android-hello/Cargo.toml"
+export HOBEL_ANDROID_DEFAULT_ABI=x86_64
+export HOBEL_ANDROID_DEFAULT_MANIFEST="$scripts/../examples/android-hello/Cargo.toml"
 
 deploy=(--install --launch)
 args=()

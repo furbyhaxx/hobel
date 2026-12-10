@@ -478,7 +478,7 @@ fn synthetic_app(dir: &std::path::Path) -> std::path::PathBuf {
     std::fs::create_dir_all(&resources).unwrap();
     std::fs::write(app.join("Contents/Info.plist"), concat!(
         r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>"#,
-        "<key>CFBundleIdentifier</key><string>dev.rune.synthetic-icon</string>",
+        "<key>CFBundleIdentifier</key><string>dev.hobel.synthetic-icon</string>",
         "<key>CFBundleName</key><string>Synthetic</string>",
         "<key>CFBundlePackageType</key><string>APPL</string>",
         "<key>CFBundleIconFile</key><string>icon</string></dict></plist>",

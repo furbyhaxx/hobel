@@ -1,6 +1,6 @@
 //! JNI entry points for Android TalkBack (`AccessibilityNodeProvider` + touch exploration hover).
 //!
-//! Every method is registered on `dev.rune.RuneView` whether or not `feature = "accessibility"`
+//! Every method is registered on `dev.hobel.HobelView` whether or not `feature = "accessibility"`
 //! is enabled so the Kotlin host never trips `UnsatisfiedLinkError`. When the feature is enabled,
 //! all `accesskit_android::QueuedEvents::raise` calls happen strictly after releasing the
 //! thread-local `HOST` borrow so synchronous framework callbacks cannot re-enter `RefCell`.

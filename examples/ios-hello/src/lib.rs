@@ -118,7 +118,7 @@ pub fn start() {
 
 /// C entrypoint for SwiftUI / UIKit hosts linking `libios_hello.a`.
 /// Returns an owned (+1 retained) `HobelView *` (`UIView *`). Release with
-/// `rune_ios_view_destroy` or transfer to Swift via `Unmanaged<UIView>.fromOpaque`.
+/// `hobel_ios_view_destroy` or transfer to Swift via `Unmanaged<UIView>.fromOpaque`.
 #[cfg(target_os = "ios")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

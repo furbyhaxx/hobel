@@ -21,7 +21,7 @@ pub fn start() {
     #[cfg(target_os = "android")]
     {
         let _ = hobel::background::on_run(platform_apis::on_background_job);
-        let dirs = hobel::dirs::AppDirs::new("dev.rune.gallery");
+        let dirs = hobel::dirs::AppDirs::new("dev.hobel.gallery");
         let languages = hobel_i18n::system_languages();
         eprintln!("Android gallery startup: dirs={dirs:?}, languages={languages:?}");
     }
