@@ -10,7 +10,9 @@ use hobel::{
     App, AppSpec, Color, ColorScheme, Cx, El, ImageCache, WindowBackdrop, WindowOptions, col, el,
     icon, row, text,
 };
-use hobel_fluent::{Button, ButtonAppearance, FluentTheme, NavigationItem, PaneMode, TitleBar};
+use hobel_fluent::{
+    Button, ButtonAppearance, FluentTheme, NavigationItem, NavigationView, PaneMode, TitleBar,
+};
 use hobel_icons as glyph;
 use hobel_kit::headless::{self, DisclosureEvent};
 use state::{Page, State};
@@ -41,7 +43,9 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         theme.canvas()
     };
     let width = cx.window_size().0;
-    let mode = PaneMode::at(width / cx.system_text_scale().max(1.0));
+    let text_scale = cx.system_text_scale().max(1.0);
+    let mode = PaneMode::at(width / text_scale);
+    let nav = NavigationView::new(mode);
     let (search, popup) = search::build(s, &theme);
     let lead = if mode == PaneMode::Menu {
         Button::new("menu", "Menu")
@@ -80,7 +84,15 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         .build(cx, &theme);
     let offset = s.offset.clone();
     let mut layer = Vec::new();
-    let page = workspace::page(s, &theme, width - mode.width(), dark, forced, &mut layer);
+    let page = workspace::page(
+        s,
+        &theme,
+        width - mode.width(),
+        text_scale,
+        dark,
+        forced,
+        &mut layer,
+    );
     let mut root = col()
         .key("field-notes")
         .w_full()
@@ -88,7 +100,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         .fill(canvas)
         .child(header)
         .child(
-            mode.workspace(navigation(s, &theme, mode, forced), page, |viewport| {
+            nav.workspace(navigation(s, &theme, mode, forced), page, |viewport| {
                 viewport.on_scroll_offset(move |pos| {
                     offset.set(pos.offset[1]);
                 })
@@ -149,16 +161,8 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
                         .color(t.secondary_text()),
                 )
         }));
-    let mut pane = col()
-        .key("navigation")
-        .role("navigation")
-        .label("Workspace")
-        .px(if rail { 8.0 } else { 16.0 })
-        .pt(8.0)
-        .pb(16.0)
-        .gap(4.0)
-        .child(identity)
-        .child(el().h(12.0));
+    let nav = NavigationView::new(mode);
+    let mut pane = nav.pane("Workspace").child(identity).child(el().h(12.0));
     for (page, key, label, glyph, symbol, tint) in [
         (
             Page::Overview,
@@ -205,19 +209,21 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
             pane = pane.child(el().h(1.0).my(10.0).fill(t.text().alpha(0.1)));
         }
         pane = pane.child(
-            NavigationItem::new(key, label, glyph)
-                .fluent_icon(
-                    if s.section() == page {
-                        hobel_fluent::icons::IconSet::Filled
-                    } else {
-                        hobel_fluent::icons::IconSet::Regular
-                    },
-                    symbol,
-                )
-                .current(s.section() == page)
-                .compact(rail)
-                .icon_color(shade(tint))
-                .build(t, move |s: &mut State, tx| s.go(page, tx)),
+            nav.item(
+                NavigationItem::new(key, label, glyph)
+                    .fluent_icon(
+                        if s.section() == page {
+                            hobel_fluent::icons::IconSet::Filled
+                        } else {
+                            hobel_fluent::icons::IconSet::Regular
+                        },
+                        symbol,
+                    )
+                    .current(s.section() == page)
+                    .icon_color(shade(tint)),
+                t,
+                move |s: &mut State, tx| s.go(page, tx),
+            ),
         );
     }
     pane

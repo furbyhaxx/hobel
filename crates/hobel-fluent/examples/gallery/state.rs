@@ -50,6 +50,7 @@ pub(super) struct State {
     pub(super) focused: bool,
     pub(super) menu: DisclosureState,
     pub(super) details: DisclosureState,
+    pub(super) breadcrumb: DisclosureState,
     pub(super) suggestions: Suggestions,
     pub(super) covers: Option<[Image; 2]>,
     pub(super) offset: Live<f32>,
@@ -90,6 +91,7 @@ impl Default for State {
             focused: false,
             menu: DisclosureState::default(),
             details: DisclosureState::new(true),
+            breadcrumb: DisclosureState::default(),
             suggestions: Suggestions::default(),
             covers: None,
             offset: Live::new(0.0),
@@ -119,6 +121,7 @@ impl State {
             self.history.push((self.page, self.offset.get()));
         }
         self.catalog.dismiss();
+        self.breadcrumb.close();
         self.page = page;
         self.menu.close();
         self.suggestions = Suggestions::default();
@@ -132,6 +135,7 @@ impl State {
     pub(super) fn back(&mut self, tx: &mut Tx) {
         if let Some((page, y)) = self.history.pop() {
             self.catalog.dismiss();
+            self.breadcrumb.close();
             self.page = page;
             self.menu.close();
             self.suggestions = Suggestions::default();

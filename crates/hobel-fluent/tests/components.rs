@@ -344,3 +344,50 @@ fn selection_skins_keep_radio_bounds_and_use_the_window_accent() {
         assert_eq!(&dot.rect[2..], &[5.0, 5.0]);
     }
 }
+
+#[test]
+fn fluent_tabs_use_one_tab_stop_and_follow_rtl_in_manual_mode() {
+    use hobel_fluent::{TabActivation, TabBar, TabItem};
+
+    fn view(selected: &usize, cx: &mut Cx<usize>) -> El {
+        let t = FluentTheme::for_window(cx);
+        let (list, panel) = TabBar::new("settings", "Settings sections", *selected)
+            .tabs([
+                TabItem::new("account", "Account"),
+                TabItem::new("billing", "Billing").disabled(true),
+                TabItem::new("privacy", "Privacy"),
+            ])
+            .activation(TabActivation::Manual)
+            .build_parts(&t, |selected, index, _, _| *selected = index);
+        col().dir(Direction::Rtl).child(list).children(panel)
+    }
+    let mut app = Runtime::new(0usize, view, (400.0, 150.0), Env::default());
+    app.frame(0.0);
+    let focused = |app: &Runtime<usize>, key| {
+        app.elements()
+            .iter()
+            .any(|el| el.focused && el.key.as_deref() == Some(key))
+    };
+    let press = |app: &mut Runtime<usize>, key| {
+        app.key(KeyEvent {
+            key,
+            mods: Default::default(),
+        });
+        app.frame(0.016);
+    };
+    press(&mut app, Key::Tab);
+    assert!(focused(&app, "settings-tab-0"));
+    press(&mut app, Key::Left);
+    assert!(focused(&app, "settings-tab-2"));
+    assert_eq!(app.state, 0);
+    press(&mut app, Key::Enter);
+    assert_eq!(app.state, 2);
+    assert!(
+        app.elements()
+            .iter()
+            .any(|el| el.key.as_deref() == Some("settings-panel-2") && el.role == "tabpanel")
+    );
+    press(&mut app, Key::Home);
+    assert!(focused(&app, "settings-tab-0"));
+    assert_eq!(app.state, 2);
+}

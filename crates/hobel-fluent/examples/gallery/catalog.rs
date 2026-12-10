@@ -1,8 +1,8 @@
 //! Interactive exhibits built with the public Fluent and Hobel APIs.
 use super::{Page, State, workspace};
-use hobel::{El, PointerPress, TextEdit, col, row, text};
+use hobel::{El, Orientation, PointerPress, TextEdit, col, row, text};
 use hobel_fluent::icons::IconSet;
-use hobel_fluent::{Button, ButtonAppearance, FluentTheme, Panel, controls::*};
+use hobel_fluent::{Button, ButtonAppearance, FluentTheme, Panel, TabBar, TabItem, controls::*};
 use hobel_kit::Kit;
 
 mod editors;
@@ -90,33 +90,25 @@ impl Catalog {
     }
 }
 
-pub(super) fn view(s: &State, t: &FluentTheme, dark: bool, layer: &mut Vec<El>) -> El {
-    let mut tabs = row().w_full().flex_wrap().gap(6.0);
-    for (exhibit, key, title) in [
+pub(super) fn view(
+    s: &State,
+    t: &FluentTheme,
+    dark: bool,
+    compact: bool,
+    layer: &mut Vec<El>,
+) -> El {
+    const TABS: [(Exhibit, &str, &str); 6] = [
         (Exhibit::Basics, "basics", "Basic controls"),
         (Exhibit::Inputs, "inputs", "Selection and range"),
         (Exhibit::Library, "library", "Trees and dates"),
         (Exhibit::Commands, "commands", "Menus and windows"),
         (Exhibit::Editors, "editors", "Pickers and fields"),
         (Exhibit::Icons, "icons", "Icon catalog"),
-    ] {
-        let active = s.catalog.exhibit == exhibit;
-        let button = Button::new(format!("show-{key}"), title)
-            .appearance(if active {
-                ButtonAppearance::Primary
-            } else {
-                ButtonAppearance::Secondary
-            })
-            .build(t, move |s: &mut State, _| {
-                s.catalog.dismiss();
-                s.catalog.exhibit = exhibit;
-            });
-        tabs = tabs.child(if active {
-            button.current(hobel::Current::Page)
-        } else {
-            button
-        });
-    }
+    ];
+    let selected = TABS
+        .iter()
+        .position(|(exhibit, _, _)| *exhibit == s.catalog.exhibit)
+        .unwrap_or(0);
     let k = t.kit(dark);
     let content = match s.catalog.exhibit {
         Exhibit::Basics => workspace::components(s, t),
@@ -126,7 +118,30 @@ pub(super) fn view(s: &State, t: &FluentTheme, dark: bool, layer: &mut Vec<El>) 
         Exhibit::Commands => commands(s, t, &k, layer),
         Exhibit::Icons => icons::view(s, t),
     };
-    col().w_full().gap(18.0).child(tabs).child(content)
+    let mut content = Some(content);
+    let tabs = TABS.into_iter().map(|(exhibit, id, title)| {
+        let tab = TabItem::new(id, title);
+        if exhibit == s.catalog.exhibit
+            && let Some(content) = content.take()
+        {
+            tab.panel(col().w_full().child(content))
+        } else {
+            tab
+        }
+    });
+    let orientation = if compact {
+        Orientation::Vertical
+    } else {
+        Orientation::Horizontal
+    };
+    let (list, panel) = TabBar::new("exhibit", "Component categories", selected)
+        .orientation(orientation)
+        .tabs(tabs)
+        .build_parts(t, |s: &mut State, index, _, _| {
+            s.catalog.dismiss();
+            s.catalog.exhibit = TABS[index].0;
+        });
+    col().w_full().gap(18.0).child(list).children(panel)
 }
 
 fn card(title: &str, t: &FluentTheme) -> El {

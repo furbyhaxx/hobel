@@ -14,6 +14,8 @@ Create and edit a note, find it with **Search notes**, and use **Archive note** 
 
 At desktop widths the app places search in the custom title bar and uses a side navigation pane. Below 1000 points the pane becomes a rail. Below 720 points a labeled Menu opens the destinations and the same search field moves below the title bar. Typing searches active and archived notes over the current page. Up and Down select a suggestion, Enter opens it, and Escape dismisses it. Tab moves between controls. Enter or Space activates buttons and switches. On Windows, the window uses Hobel’s system-integrated caption controls.
 
+In **Components**, Tab enters the selected tab, the arrow keys move between categories, and Home and End reach the first and last tabs. The tabs stack vertically when space is limited. In a narrow note editor, **More locations** opens the hidden Notebook or Archive ancestor. Escape returns focus to the overflow button.
+
 Try the native Mica backdrop with `cargo run -p hobel-fluent --example gallery -- --mica`. The window uses a solid canvas when the backdrop is unavailable, the window is inactive, or contrast and transparency preferences call for solid surfaces.
 
 ## Use it in an app
@@ -46,14 +48,14 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | Component | Use |
 | --- | --- |
 | `TitleBar` | Window drag regions and host caption reservations, with leading, center, and trailing slots |
-| `PaneMode` | Responsive pane, rail and menu layout with one scrolling viewport |
+| `NavigationView`, `PaneMode`, `NavigationItem` | Responsive pane, rail and menu layout with one scrolling viewport and stable destination keys |
 | `SettingsRow` | A wrapping row with either a trailing control or a single full-row action |
-| `NavigationItem` | Named navigation action with a current-page indicator and compact icon mode |
 | `Panel` | A themed surface for related content |
 | `SearchBox` | Window or page search using a Hobel text model |
 | `Button` and `Switch` | Actions and two-state preferences with keyboard and accessibility behavior |
 | `TextBox::style`, `TextBox::search` | Editable fields with a lower accent edge on focus and a trailing search glyph for filters |
-| `BreadcrumbBar`, `breadcrumb_link` | A named path, actionable ancestors, directional separators and a current heading |
+| `BreadcrumbBar`, `BreadcrumbItem`, `BreadcrumbOverflow` | A named path with directional separators, an overflow menu for ancestors, and a current heading |
+| `TabBar`, `TabItem`, `TabActivation` | Accent-marked tabs with automatic or manual activation, roving focus and an associated panel |
 | `controls::Checkbox`, `RadioGroup`, `RadioItem`, `Slider` | Accent-filled checked and mixed states, exclusive selection and keyboard-adjustable ranges |
 | `controls::Select`, `Combobox` | A dropdown for fixed choices and a fuzzy-search picker with a committed option. Try **Progress units** or **Open a note**. |
 | `controls::ColorPicker`, `NumberField`, `TimeField` | HSV, swatches and hex input, a bounded number with steppers, and segmented time entry in **Pickers and fields** |
@@ -74,7 +76,7 @@ These public Kit components can also use the Fluent kit palette today. Their spe
 | --- | --- | --- |
 | Text and selection | `Field`, `TextField`, `TextArea`, Hobel Edit masking, `ComboboxState` | Password reveal, field validation, free-text commit, removable tags |
 | Dates and values | `CalendarMonth`, `MonthGrid`, `TimeField`, `DateTimeField`, `NumberField`, `ColorPicker` | Inline calendar, time flyout, channel editors |
-| Navigation and commands | `TabStrip`, `TabNav`, `Toolbar`, `Menu` | NavigationView, breadcrumb overflow, TabBar, MenuBar and ribbon |
+| Commands | `Toolbar`, `Menu` | MenuBar, CommandBar and ribbon |
 | Collections | `List`, `ListItem`, `SortableList`, `SortableGroup`, `TreeModel` | Fluent reorder indicators, drop previews and mixed-state tree checkboxes |
 | Surfaces and feedback | `Popover`, `HoverCard`, `BottomSheet`, `ToastStack`, `Accordion`, `Card`, `Avatar`, `Loader` | TeachingTip, desktop Drawer, actionable notices, Persona and AvatarGroup |
 

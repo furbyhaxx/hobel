@@ -4,7 +4,10 @@ use super::{
     state::{Note, Page, State},
 };
 use hobel::{Align, El, GrowthSpec, Icon, TextStyle, Tx, col, el, icon, row, text, text_input};
-use hobel_fluent::{Button, ButtonAppearance, FluentTheme, Panel, SettingsRow, Switch};
+use hobel_fluent::{
+    BreadcrumbBar, BreadcrumbItem, BreadcrumbOverflow, Button, ButtonAppearance, FluentTheme,
+    Panel, SettingsRow, Switch,
+};
 use hobel_icons as g;
 use hobel_kit::headless::{self, Disclosure};
 use std::rc::Rc;
@@ -13,6 +16,7 @@ pub(super) fn page(
     s: &State,
     t: &FluentTheme,
     available: f32,
+    text_scale: f32,
     dark: bool,
     forced: bool,
     layer: &mut Vec<El>,
@@ -25,7 +29,10 @@ pub(super) fn page(
         Page::Notebook => ("Notebook", notebook(s, t, false)),
         Page::Archive => ("Archive", notebook(s, t, true)),
         Page::Preferences => ("Preferences", preferences(s, t, dark)),
-        Page::Components => ("Components", super::catalog::view(s, t, dark, layer)),
+        Page::Components => (
+            "Components",
+            super::catalog::view(s, t, dark, width < 690.0 * text_scale, layer),
+        ),
         Page::Note(i) => ("Edit note", editor(s, t, i, tight)),
     };
     let heading = if let Page::Note(i) = s.page {
@@ -39,17 +46,34 @@ pub(super) fn page(
         } else {
             "Notebook"
         };
-        let crumb =
-            hobel_fluent::breadcrumb_link("parent-collection", from, t, move |s: &mut State, tx| {
+        let ancestors = vec![
+            BreadcrumbItem::new("parent-overview", "Overview", |s: &mut State, tx| {
+                s.go(Page::Overview, tx)
+            }),
+            BreadcrumbItem::new("parent-collection", from, move |s: &mut State, tx| {
                 if s.history.last().is_some_and(|(page, _)| *page == parent) {
                     s.back(tx);
                 } else {
                     s.go(parent, tx);
                 }
-            });
-        hobel_fluent::BreadcrumbBar::build(
+            }),
+        ];
+        let ancestors = BreadcrumbOverflow::new(
+            "path-overflow",
+            "More locations",
+            s.breadcrumb,
+            |s: &mut State| &mut s.breadcrumb,
+        )
+        .build(
+            ancestors,
+            width < 460.0 * text_scale,
+            t,
+            &t.kit(dark),
+            layer,
+        );
+        BreadcrumbBar::build(
             "Page path",
-            [crumb],
+            ancestors,
             text(s.notes[i].name())
                 .key("page-title")
                 .font(if tight {

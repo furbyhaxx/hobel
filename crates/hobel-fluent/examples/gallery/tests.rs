@@ -130,6 +130,10 @@ fn compact_navigation_and_contextual_commands_work_from_the_window() {
     assert!(!app.state.menu.is_open());
     click(&mut app, "note-0");
     assert_eq!(app.state.section(), Page::Notebook);
+    click(&mut app, "path-overflow-button");
+    for _ in 0..30 {
+        app.frame(0.016);
+    }
     click(&mut app, "parent-collection");
     assert_eq!(app.state.page, Page::Notebook);
     click(&mut app, "add");
@@ -147,7 +151,7 @@ fn compact_navigation_and_contextual_commands_work_from_the_window() {
 fn catalog_menu_and_modal_perform_real_notebook_actions() {
     let mut app = gallery();
     click(&mut app, "components");
-    click(&mut app, "show-commands");
+    click(&mut app, "exhibit-tab-3");
     for _ in 0..45 {
         app.frame(0.016);
     }
@@ -184,7 +188,7 @@ fn catalog_menu_and_modal_perform_real_notebook_actions() {
 fn catalog_calendar_and_icon_search_are_interactive() {
     let mut app = gallery();
     click(&mut app, "components");
-    click(&mut app, "show-library");
+    click(&mut app, "exhibit-tab-2");
     assert!(app.elements().iter().any(|e| e.role == "tree"));
     let leaf = "Field guide/Habitats/Riverbank";
     click(&mut app, leaf);
@@ -206,7 +210,7 @@ fn catalog_calendar_and_icon_search_are_interactive() {
         && e.item_selected
         && !e.exiting));
     press(&mut app, Key::Escape);
-    click(&mut app, "show-icons");
+    click(&mut app, "exhibit-tab-5");
     click(&mut app, "icons-next");
     assert!(app.elements().iter().any(|e| {
         e.text
@@ -234,7 +238,7 @@ fn catalog_calendar_and_icon_search_are_interactive() {
 fn choosing_units_and_fuzzy_note_search_use_the_live_controls() {
     let mut app = gallery();
     click(&mut app, "components");
-    click(&mut app, "show-inputs");
+    click(&mut app, "exhibit-tab-1");
     let [x, y, w, h] = rect(&app, "include-archived");
     app.pointer_move(x + w / 2.0, y + h / 2.0);
     assert_eq!(app.cursor(), hobel::Cursor::Pointer);
@@ -245,7 +249,7 @@ fn choosing_units_and_fuzzy_note_search_use_the_live_controls() {
             .iter()
             .any(|e| e.text.as_deref() == Some("8 of 20 steps"))
     );
-    click(&mut app, "show-library");
+    click(&mut app, "exhibit-tab-2");
     for _ in 0..45 {
         app.frame(0.016);
     }
@@ -271,4 +275,79 @@ fn choosing_units_and_fuzzy_note_search_use_the_live_controls() {
     );
     press(&mut app, Key::Enter);
     assert_eq!(app.state.page, Page::Note(0));
+}
+
+#[test]
+fn gallery_tabs_keep_selection_and_focus_after_switching_to_vertical() {
+    let mut app = gallery();
+    click(&mut app, "components");
+    click(&mut app, "exhibit-tab-0");
+    press(&mut app, Key::Right);
+    assert!(app.state.catalog.exhibit == catalog::Exhibit::Inputs);
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.key.as_deref() == Some("exhibit-panel-1") && e.role == "tabpanel")
+    );
+    app.set_viewport((620.0, 760.0), 1.0);
+    app.frame(0.016);
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.key.as_deref() == Some("exhibit-tab-1") && e.focused)
+    );
+    press(&mut app, Key::Down);
+    assert!(app.state.catalog.exhibit == catalog::Exhibit::Library);
+    press(&mut app, Key::End);
+    assert!(app.state.catalog.exhibit == catalog::Exhibit::Icons);
+    press(&mut app, Key::Home);
+    assert!(app.state.catalog.exhibit == catalog::Exhibit::Basics);
+    press(&mut app, Key::Tab);
+    assert!(app.elements().iter().all(|e| !e.focused || e.role != "tab"));
+}
+
+#[test]
+fn workspace_pane_focus_survives_rail_transition_and_back() {
+    let mut app = gallery();
+    click(&mut app, "notebook");
+    app.set_viewport((850.0, 750.0), 1.0);
+    app.frame(0.016);
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.key.as_deref() == Some("notebook") && e.focused)
+    );
+    assert_eq!(app.state.section(), Page::Notebook);
+    click(&mut app, "archive");
+    click(&mut app, "back");
+    assert_eq!(app.state.section(), Page::Notebook);
+}
+
+#[test]
+fn breadcrumb_overflow_keeps_focus_on_dismiss_and_navigates_with_keys() {
+    let mut app = gallery();
+    click(&mut app, "notebook");
+    click(&mut app, "note-0");
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.key.as_deref() == Some("parent-collection"))
+    );
+    app.set_viewport((360.0, 750.0), 1.0);
+    app.frame(0.016);
+    click(&mut app, "path-overflow-button");
+    press(&mut app, Key::Escape);
+    assert!(!app.state.breadcrumb.is_open());
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.focused && e.key.as_deref() == Some("path-overflow-button"))
+    );
+    press(&mut app, Key::Enter);
+    for _ in 0..30 {
+        app.frame(0.016);
+    }
+    press(&mut app, Key::Down);
+    press(&mut app, Key::Enter);
+    assert_eq!(app.state.page, Page::Notebook);
 }

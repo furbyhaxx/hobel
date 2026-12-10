@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 7
+  revision: 8
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T11:00:00+01:00"
+  updated_at: "2026-12-10T14:48:00+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 7
-      reason: "Apply selection-control feedback and map component coverage to follow-up work"
-      changes: ["Added interaction acceptance and linked the component-family backlog"]
+    - revision: 8
+      reason: "Complete navigation, tabs and breadcrumb overflow"
+      changes: ["Recorded the reusable navigation controls and gallery verification"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -41,9 +41,17 @@ The [control review](evidence/controls/review.md) records the Windows captures, 
 
 ## Component coverage
 
-The [crate inventory](../../../crates/hobel-fluent/README.md) lists the public components and gallery entry points. [B-0006 through B-0018](../../../BACKLOG.md) cover remaining variants and component families. Each entry identifies the existing Hobel or Hobel Kit implementation, proposed ownership, Microsoft guidance and a concrete acceptance scenario.
+The [crate inventory](../../../crates/hobel-fluent/README.md) lists the public components and gallery entry points. The [component backlog](../../../BACKLOG.md) covers remaining variants and component families. Each entry identifies the existing Hobel or Hobel Kit implementation, proposed ownership, Microsoft guidance and a concrete acceptance scenario.
 
 For each family, exercise a real task in the gallery using pointer and keyboard. Inspect accessible names, values and focus order. Compare the light, dark and Windows contrast states, including focus and disabled states, with the relevant platform guidance. Capture the state transitions a developer needs to reproduce. [Fluent component catalog](https://fluent2.microsoft.design/components/web/react/) · [Accessibility](https://fluent2.microsoft.design/accessibility) · [Design handoffs](https://fluent2.microsoft.design/handoffs)
+
+## Navigation and tabs
+
+- Field Notes uses `NavigationView` for its expanded pane, icon rail and compact menu. Destination keys stay stable when the pane becomes a rail. The gallery tests verify that focus and the selected route survive the change and that Back restores the previous destination. [Fluent Nav](https://fluent2.microsoft.design/components/web/react/core/nav/usage) · [Windows NavigationView](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/navigationview)
+- `TabBar` uses Kit's roving focus and exposes the selected tab's associated panel. The gallery switches between horizontal and vertical tabs as space changes. Tests cover arrows, Home, End, a single entry in the Tab order, disabled tabs and manual activation in RTL. [Fluent Tablist](https://fluent2.microsoft.design/components/web/react/core/tablist/usage)
+- The note path shows Overview, its collection and the current note. In a narrow editor, `BreadcrumbOverflow` keeps Overview and the current note visible and puts the collection in a named menu. Escape returns focus to the overflow button. Tests also open Notebook from the menu with the keyboard. [Fluent Breadcrumb](https://fluent2.microsoft.design/components/web/react/core/breadcrumb/usage)
+
+[Rendered desktop and compact states](evidence/navigation.png). The accessibility tree identifies **Component categories** as the tab list and associates **Basic controls** with its active panel. It also names **More locations** and exposes **Notebook** as the focused menu item when the overflow opens.
 
 ## Starting point before the redesign
 
