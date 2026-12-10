@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 17
+  revision: 18
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T17:31:41+01:00"
+  updated_at: "2026-12-10T17:41:37+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 17
-      reason: "Record settings disclosure and card components"
-      changes: ["Documented keyed expansion, card activation, accessible dividers, and gallery verification"]
+    - revision: 18
+      reason: "Record contributor identity and presence"
+      changes: ["Documented image fallback, accessible persona labels, and keyboard overflow"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -103,6 +103,12 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - Preferences uses the reusable Fluent Expander for **Session details**. Accordion wraps each trigger in a heading, exposes its expanded state and associates it with the named region while open. Kit's expansion state uses stable section IDs. The collection exhibit opens one section at a time, while the display exhibit opens both independently. [Fluent Accordion](https://fluent2.microsoft.design/components/web/react/core/accordion/usage) · [WAI-ARIA accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/) · [Windows Expander](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/expander) · [Flutter Expander](https://pub.dev/documentation/fluent_ui/latest/fluent_ui/Expander-class.html)
 - Card accepts preview, header, body and footer slots. The river walk card is one button that opens the note. The collections card is a named group that contains separate Notebook and Archive buttons. An oriented Divider can announce a horizontal or vertical boundary, and a decorative rule stays out of the accessibility tree. [Fluent Card](https://fluent2.microsoft.design/components/web/react/core/card/usage) · [Fluent Divider](https://fluent2.microsoft.design/components/web/react/core/divider/usage)
 - Run `cargo run -p hobel-fluent --example gallery -- --scene surfaces`. The light desktop replay opens one collection panel and two display panels with the keyboard. The compact Desert contrast replay shows stacked cards and both separator orientations. Tests cover Enter, Space, header and panel associations, tab order, single activation, and the pointer over the noninteractive card body. [Surface captures](evidence/surfaces.png)
+
+## Contributor identity
+
+- Kit's Avatar keeps a fallback visible until the shared image handle has pixels. Initials use the first grapheme of the first and last words, including combining marks. The Fluent avatar can use a team shape and an optional presence marker. [Fluent Avatar](https://fluent2.microsoft.design/components/web/react/core/avatar/usage) · [Windows Person Picture](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/person-picture)
+- Persona exposes one name and a description with supporting text and the localized presence label. The presence-only layout keeps the glyph and status text. The focused overflow trigger in AvatarGroup names the exact number of hidden people and anchors a Kit menu; picking a person restores focus to that trigger. [Fluent Persona](https://fluent2.microsoft.design/components/web/react/core/persona/usage) · [Fluent AvatarGroup](https://fluent2.microsoft.design/components/web/react/core/avatargroup/usage)
+- Run `cargo run -p hobel-fluent --example gallery -- --scene identity`. The desktop screenshot shows the overflow menu using the keyboard. The compact Desert contrast screenshot shows the selected contributor, distinct presence glyphs and focus returned to the trigger. Tests cover a pending photo, failed decoding, single-word and non-Latin names, grapheme-safe initials and spoken names in the accessibility tree. [Identity captures](evidence/identity.png)
 
 ## Navigation and tabs
 

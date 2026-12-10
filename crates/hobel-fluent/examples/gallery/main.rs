@@ -249,6 +249,10 @@ fn main() {
             }),
             ("preferences", |s: &mut State| s.open(Page::Preferences)),
             ("components", |s: &mut State| s.open(Page::Components)),
+            ("identity", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.open_identity_exhibit();
+            }),
             ("surfaces", |s: &mut State| {
                 s.open(Page::Components);
                 s.catalog.open_surfaces_exhibit();

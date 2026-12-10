@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 
 mod accordion;
+mod avatar;
+mod avatar_group;
 mod breadcrumb;
 mod button;
 mod calendar_view;
@@ -20,6 +22,7 @@ mod menu_bar;
 mod navigation;
 mod notice;
 mod panel;
+mod persona;
 mod popover;
 mod progress_ring;
 mod rating;
@@ -39,6 +42,10 @@ mod tooltip;
 pub use accordion::Accordion;
 pub use accordion::AccordionItem;
 pub use accordion::Expander;
+pub use avatar::Avatar;
+pub use avatar::Presence;
+pub use avatar::PresenceKind;
+pub use avatar_group::AvatarGroup;
 pub use breadcrumb::BreadcrumbBar;
 pub use breadcrumb::BreadcrumbItem;
 pub use breadcrumb::BreadcrumbOverflow;
@@ -86,6 +93,7 @@ pub use navigation::NavigationItem;
 pub use notice::InfoBar;
 pub use notice::MessageBar;
 pub use panel::Panel;
+pub use persona::Persona;
 pub use popover::Flyout;
 pub use popover::Popover;
 pub use popover::TeachingTip;

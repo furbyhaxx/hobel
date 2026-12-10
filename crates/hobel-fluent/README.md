@@ -24,6 +24,8 @@ Run `cargo run -p hobel-fluent --example gallery -- --scene notifications` to op
 
 Run `cargo run -p hobel-fluent --example gallery -- --scene surfaces` to open **Field notebook**. The river walk card opens its note. The collections card has separate Notebook and Archive buttons. In **Collection details**, open one section at a time. In **Display details**, keep both panels open while changing your notebook and editor settings.
 
+Run `cargo run -p hobel-fluent --example gallery -- --scene identity` to open **Notebook contributors**. Use the `+2` button to select a hidden contributor and view their role and presence. The survey team uses a picture, and its reviewers use presence markers next to their names.
+
 Under **Components → Form editors**, try the field info button, password reveal, keyboard steppers, and wrapping export notes. Clear **Workspace name** and select **Check name** to see inline validation. Open the exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene fields`.
 
 Under **Components → Trees and dates**, use the Field guide checkboxes to select an export subtree. Use Space on the focused row to check it or the arrow keys to expand and collapse it. The **Outing queue** supports dragging and keyboard reordering between groups. Press Space to lift a note, use the arrow keys to move it, then press Enter to drop or Escape to cancel. **Source files** lists the names of accepted Markdown and text files from a desktop drop. Run `cargo run -p hobel-fluent --example gallery -- --scene collections` to start at the queue.
@@ -93,6 +95,7 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `Popover`, `Flyout` | Anchored content with light dismissal. Flyout takes focus and can host nested flyouts. |
 | `TeachingTip` | Supplemental guidance anchored to an existing control, with dismiss and an optional action |
 | `Drawer` | Inline or modal side panel with a scrollable body, fixed header, and optional footer |
+| `Avatar`, `Persona`, `AvatarGroup`, `Presence` | Pictures or initials, identifying text, labeled presence and a keyboard-accessible contributor overflow menu |
 | `Expander`, `Accordion`, `AccordionItem`, `AccordionState` | Settings-style disclosure and single-open or multi-open sections with lazy panel content |
 | `Card`, `Divider` | Preview, header, body and footer slots, plus horizontal or vertical separators with optional inset |
 | `InfoBar`, `MessageBar`, `NoticeIntent` | Inline informational, success, warning and error messages with optional action and close button |
@@ -137,7 +140,7 @@ These public Kit components can also use the Fluent kit palette today. Their spe
 
 | Family | Available in Hobel or Hobel Kit | Open Fluent work |
 | --- | --- | --- |
-| Surfaces and feedback | `Avatar`, `Loader` | Persona, AvatarGroup and loading states |
+| Surfaces and feedback | `Loader` | Skeleton placeholders and loading states |
 
 [See the Windows control walkthrough and screenshots](../../.project/plans/0004-fluent-ui/evidence/controls/review.md).
 

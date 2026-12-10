@@ -14,6 +14,7 @@ mod command_surface;
 mod editors;
 mod fields;
 mod icons;
+mod identity;
 mod notifications;
 mod overlays;
 mod rating;
@@ -33,6 +34,14 @@ pub(super) enum Exhibit {
     Notifications,
 }
 
+#[derive(Clone, Copy, Default)]
+enum BasicsScene {
+    #[default]
+    Widgets,
+    Surfaces,
+    Identity,
+}
+
 #[derive(Default)]
 enum Surface {
     #[default]
@@ -43,6 +52,7 @@ enum Surface {
 
 pub(super) struct Catalog {
     pub(super) exhibit: Exhibit,
+    basics: BasicsScene,
     choices: choices::Choices,
     collections: collections::Collections,
     commands: command_surface::Showcase,
@@ -50,6 +60,7 @@ pub(super) struct Catalog {
     fields: fields::Fields,
     tree: TreeModel<FileNode<()>>,
     picked: String,
+    identity: identity::Showcase,
     jump: ComboboxState,
     notifications: notifications::Showcase,
     progress_format_open: bool,
@@ -78,6 +89,7 @@ impl Default for Catalog {
         tree.expand_all();
         Self {
             exhibit: Exhibit::Basics,
+            basics: BasicsScene::default(),
             choices: choices::Choices::default(),
             collections: collections::Collections::default(),
             commands: command_surface::Showcase::default(),
@@ -85,6 +97,7 @@ impl Default for Catalog {
             fields: fields::Fields::default(),
             tree,
             picked: String::new(),
+            identity: identity::Showcase::default(),
             jump: ComboboxState::default(),
             notifications: notifications::Showcase::default(),
             progress_format_open: false,
@@ -143,7 +156,11 @@ impl Catalog {
     }
 
     pub(super) fn open_surfaces_exhibit(&mut self) {
-        self.surfaces.promote = true;
+        self.basics = BasicsScene::Surfaces;
+    }
+
+    pub(super) fn open_identity_exhibit(&mut self) {
+        self.basics = BasicsScene::Identity;
     }
 
     pub(super) fn open_command_exhibit(&mut self) {
@@ -159,6 +176,7 @@ impl Catalog {
         self.collections.dismiss();
         self.commands.dismiss();
         self.fields.dismiss();
+        self.identity.dismiss();
         self.rating.dismiss();
         self.jump.close();
         self.progress_format_open = false;
@@ -206,7 +224,12 @@ pub(super) fn view(
         Exhibit::Basics => {
             let widgets = workspace::components(s, t);
             let surfaces = surfaces::view(s, t, compact);
-            let sections = if s.catalog.surfaces.promote { [surfaces, widgets] } else { [widgets, surfaces] };
+            let identity = identity::view(s, cx, t, layer);
+            let sections = match s.catalog.basics {
+                BasicsScene::Widgets => [widgets, surfaces, identity],
+                BasicsScene::Surfaces => [surfaces, identity, widgets],
+                BasicsScene::Identity => [identity, surfaces, widgets],
+            };
             col().w_full().gap(24.0).children(sections)
         }
         Exhibit::Inputs => col().w_full().gap(8.0)

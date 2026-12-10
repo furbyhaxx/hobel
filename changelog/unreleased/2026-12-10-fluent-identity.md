@@ -1,0 +1,1 @@
+- Add Fluent Avatar, Persona and AvatarGroup with presence markers and keyboard-accessible overflow. Kit keeps image fallbacks and preserves whole graphemes when deriving initials.

@@ -11,7 +11,6 @@ use super::{Page, State};
 pub(super) struct Showcase {
     single: AccordionState,
     multiple: AccordionState,
-    pub(super) promote: bool,
 }
 
 impl Default for Showcase {
@@ -23,7 +22,6 @@ impl Default for Showcase {
         Self {
             single,
             multiple,
-            promote: false,
         }
     }
 }
