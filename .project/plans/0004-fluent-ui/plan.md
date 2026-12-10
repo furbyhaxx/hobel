@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 19
+  revision: 20
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T17:49:56+01:00"
+  updated_at: "2026-12-10T17:59:15+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 19
-      reason: "Record media treatments and controlled slide rotation"
-      changes: ["Documented image fallback, wrapped links, accessible carousel navigation and reduced motion"]
+    - revision: 20
+      reason: "Record the loading exhibit and reusable placeholders"
+      changes: ["Documented stable summary geometry, wait and progress semantics, successful completion and recovery"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -115,6 +115,12 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - Image uses Hobel's cache and fit modes in a stable frame. An app can replace the placeholder and supply alternate text when it conveys information. Decorative icons are hidden, while icon-only commands have names. Text exposes named typography roles and optional heading levels. Link uses Hobel's glyph hit and focus geometry across wrapped lines. [Fluent Image](https://fluent2.microsoft.design/components/web/react/core/image/usage) · [Fluent Icon](https://fluent2.microsoft.design/components/web/react/core/icon/usage) · [Fluent Text](https://fluent2.microsoft.design/components/web/react/core/text/usage) · [Fluent Link](https://fluent2.microsoft.design/components/web/react/core/link/usage)
 - Carousel mounts one slide at a time. Manual navigation announces the title and position. Optional rotation begins on request and pauses on navigation, hover, focus entry, a hidden window or reduced motion. Kit schedules only its next deadline. Hobel provides the same live reduced-motion setting to handlers and polls. [Fluent Carousel](https://fluent2.microsoft.design/components/web/react/core/carousel/usage) · [WAI-ARIA carousel pattern](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/)
 - Run `cargo run -p hobel-fluent --example gallery -- --scene media`. The desktop replay uses a physical Right arrow in RTL to wrap to the unavailable archival preview. The compact light replay focuses a two-line link to the river walk note. Runtime tests also exercise the link's activation geometry and pause rotation under changed system settings. [Media captures](evidence/media.png)
+
+## Route summary loading
+
+- Kit provides decorative text lines, circles and blocks with dimensions set by the caller. Fluent adds a synchronized pulse, a still treatment for reduced motion and a visible outline in contrast palettes. A named Spinner covers unknown progress. [Fluent Skeleton](https://fluent2.microsoft.design/components/web/react/core/skeleton/usage) · [Fluent Spinner](https://fluent2.microsoft.design/components/web/react/core/spinner/usage)
+- Prepare summary finds active notebook notes, counts batches as progress becomes measurable and presents the result in the same space as the placeholders. Try unavailable notebook simulates a source failure. The status announces the start and the outcome, and the result region exposes its busy state. Either command can start a fresh attempt, leaving focus on the command. [Fluent Progress bar](https://fluent2.microsoft.design/components/web/react/core/progressbar/usage) · [Fluent Wait UX](https://fluent2.microsoft.design/wait-ux)
+- Run `cargo run -p hobel-fluent --example gallery -- --scene loading`. Gallery tests cover focus, unchanged result bounds, reduced motion, cancellation, recovery and an idle frame after settling. The optimized loading motion replay covered success and failure at 120 frames per second with zero findings. [Loading captures](evidence/loading.png)
 
 ## Navigation and tabs
 

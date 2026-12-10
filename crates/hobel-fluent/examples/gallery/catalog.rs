@@ -15,6 +15,7 @@ mod editors;
 mod fields;
 mod icons;
 mod identity;
+mod loading;
 mod media;
 mod notifications;
 mod overlays;
@@ -64,6 +65,7 @@ pub(super) struct Catalog {
     picked: String,
     identity: identity::Showcase,
     jump: ComboboxState,
+    loading: loading::Showcase,
     media: media::Showcase,
     notifications: notifications::Showcase,
     progress_format_open: bool,
@@ -102,6 +104,7 @@ impl Default for Catalog {
             picked: String::new(),
             identity: identity::Showcase::default(),
             jump: ComboboxState::default(),
+            loading: loading::Showcase::default(),
             media: media::Showcase::default(),
             notifications: notifications::Showcase::default(),
             progress_format_open: false,
@@ -167,6 +170,10 @@ impl Catalog {
         self.basics = BasicsScene::Surfaces;
     }
 
+    pub(super) fn open_loading_exhibit(&mut self) {
+        self.loading.promote = true;
+    }
+
     pub(super) fn open_identity_exhibit(&mut self) {
         self.basics = BasicsScene::Identity;
     }
@@ -186,6 +193,7 @@ impl Catalog {
         self.fields.dismiss();
         self.identity.dismiss();
         self.media.dismiss();
+        self.loading.dismiss();
         self.rating.dismiss();
         self.jump.close();
         self.progress_format_open = false;
@@ -201,7 +209,8 @@ pub(super) fn command_shortcut(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> 
 
 pub(super) fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
     let changed = s.catalog.notifications.queue.poll(now, tx);
-    s.catalog.media.poll(now, tx) || changed
+    let moved = s.catalog.media.poll(now, tx);
+    loading::poll(s, now, tx) || moved || changed
 }
 
 pub(super) fn toaster(s: &State, theme: &FluentTheme, cx: &Cx<State>) -> El {
@@ -269,7 +278,12 @@ pub(super) fn view(
         }
         Exhibit::Icons => icons::view(s, t),
         Exhibit::Notifications => notifications::view(s, t, cx),
-        Exhibit::Media => media::view(s, cx, t),
+        Exhibit::Media => {
+            let covers = media::view(s, cx, t);
+            let report = loading::view(s, cx, t);
+            let sections = if s.catalog.loading.promote { [report, covers] } else { [covers, report] };
+            col().w_full().gap(8.0).children(sections)
+        }
     };
     let mut content = Some(content);
     let tabs = TABS.into_iter().map(|(exhibit, id, title)| {

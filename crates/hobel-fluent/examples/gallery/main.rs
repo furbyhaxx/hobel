@@ -258,6 +258,11 @@ fn main() {
                 s.open(Page::Components);
                 s.catalog.open_surfaces_exhibit();
             }),
+            ("loading", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Media;
+                s.catalog.open_loading_exhibit();
+            }),
             ("media", |s: &mut State| {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Media;

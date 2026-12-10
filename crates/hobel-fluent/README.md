@@ -28,6 +28,8 @@ Run `cargo run -p hobel-fluent --example gallery -- --scene identity` to open **
 
 Run `cargo run -p hobel-fluent --example gallery -- --scene media` to open **Notebook covers**. Use the arrow buttons or keyboard arrows to browse the artwork, then follow a slide’s link to its note. Turn on **Right-to-left navigation** to reverse the controls. **Play slideshow** starts rotation, which pauses when focus or the pointer enters the carousel.
 
+Run `cargo run -p hobel-fluent --example gallery -- --scene loading` to open **Route summary**. **Prepare summary** uses a spinner while finding notes and shows measured progress as it reads them. **Try unavailable notebook** shows the recovery state. The result panel keeps the same size throughout.
+
 Under **Components → Form editors**, try the field info button, password reveal, keyboard steppers, and wrapping export notes. Clear **Workspace name** and select **Check name** to see inline validation. Open the exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene fields`.
 
 Under **Components → Trees and dates**, use the Field guide checkboxes to select an export subtree. Use Space on the focused row to check it or the arrow keys to expand and collapse it. The **Outing queue** supports dragging and keyboard reordering between groups. Press Space to lift a note, use the arrow keys to move it, then press Enter to drop or Escape to cancel. **Source files** lists the names of accepted Markdown and text files from a desktop drop. Run `cargo run -p hobel-fluent --example gallery -- --scene collections` to start at the queue.
@@ -97,6 +99,7 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `Popover`, `Flyout` | Anchored content with light dismissal. Flyout takes focus and can host nested flyouts. |
 | `TeachingTip` | Supplemental guidance anchored to an existing control, with dismiss and an optional action |
 | `Drawer` | Inline or modal side panel with a scrollable body, fixed header, and optional footer |
+| `Skeleton`, `Spinner` | Line, circle and rectangle placeholders with an optional synchronized pulse, and a circular indicator for unknown progress |
 | `Carousel`, `CarouselSlide`, `CarouselState` | Keyboard and pointer slide navigation, position announcements and optional pausable rotation |
 | `Image`, `Icon`, `Text`, `Link` | Alternate text and image fallback, named or decorative symbols, typography roles and wrapped navigation links |
 | `Avatar`, `Persona`, `AvatarGroup`, `Presence` | Pictures or initials, identifying text, labeled presence and a keyboard-accessible contributor overflow menu |
@@ -137,14 +140,6 @@ fn title_field(form: &Form, theme: &FluentTheme, dark: bool) -> hobel::El {
 ```
 
 Initialize a password model with `TextEdit::secure()`. The reveal button changes the visible text while Hobel Edit continues to protect copied and accessible data. Secure fields allow paste and keep IME composition disabled.
-
-### Existing Hobel Kit building blocks
-
-These public Kit components can also use the Fluent kit palette today. Their specialized Fluent variants and showcase coverage are tracked in the backlog.
-
-| Family | Available in Hobel or Hobel Kit | Open Fluent work |
-| --- | --- | --- |
-| Surfaces and feedback | `Loader` | Skeleton placeholders and loading states |
 
 [See the Windows control walkthrough and screenshots](../../.project/plans/0004-fluent-ui/evidence/controls/review.md).
 

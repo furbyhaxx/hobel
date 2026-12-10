@@ -569,3 +569,91 @@ fn source_drop_rejects_mixed_batches_and_unavailable_operations() {
     assert_eq!(app.state.catalog.imported_names(), &["ridge.MD"]);
     assert!(shown(&app, "ridge.MD"));
 }
+
+fn loading_gallery() -> Runtime<State> {
+    let mut app = gallery();
+    app.poll = Some(catalog::poll);
+    app.update(|s, _| {
+        s.open(Page::Components);
+        s.catalog.exhibit = catalog::Exhibit::Media;
+        s.catalog.open_loading_exhibit();
+    });
+    app.frame(0.016);
+    app.settle_all();
+    app.frame(0.016);
+    app
+}
+
+fn focus_loading_command(app: &mut Runtime<State>, key: &'static str) {
+    app.update(|_, tx| tx.focus(key, true));
+    app.frame(0.016);
+    press(app, Key::Enter);
+}
+
+fn advance_loading(app: &mut Runtime<State>, frames: usize) {
+    for _ in 0..frames {
+        app.frame(0.016);
+    }
+}
+
+#[test]
+fn route_summary_reports_progress_once_and_settles_at_the_same_geometry() {
+    let mut app = loading_gallery();
+    let before = rect(&app, "summary-result");
+    focus_loading_command(&mut app, "route-summary-start");
+    let tree = app.accessibility_tree();
+    let (_, region) = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("summary-result")).expect("summary region");
+    assert!(region.is_busy());
+    assert_eq!(tree.nodes.iter().filter(|(_, n)| n.label() == Some("Finding notes for the route summary")).count(), 1);
+    let (_, ring) = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("summary-progress")).expect("spinner");
+    assert_eq!(ring.numeric_value(), None);
+    assert!(shown(&app, "summary-placeholder-block"));
+    assert_eq!(rect(&app, "summary-result"), before);
+    advance_loading(&mut app, 79);
+    let tree = app.accessibility_tree();
+    let (_, progress) = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("summary-progress")).expect("determinate progress");
+    assert!(progress.numeric_value().is_some());
+    assert!(overlay_focus(&app, "route-summary-start"));
+    advance_loading(&mut app, 160);
+    assert_eq!(rect(&app, "summary-result"), before);
+    assert!(!shown(&app, "summary-placeholder-block"));
+    assert!(overlay_focus(&app, "route-summary-start"));
+    let tree = app.accessibility_tree();
+    let (_, region) = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("summary-result")).expect("summary region");
+    assert!(!region.is_busy());
+    assert!(tree.nodes.iter().any(|(_, n)| n.live() == Some(hobel::accesskit::Live::Polite)
+        && n.label().is_some_and(|label| label.starts_with("Route summary ready"))));
+    assert!(app.wake_deadline().is_none());
+    assert!(!app.frame(0.25), "a settled gallery must not draw another frame");
+}
+
+#[test]
+fn reduced_motion_holds_the_placeholder_and_a_retry_cancels_the_old_result() {
+    let mut app = loading_gallery();
+    app.set_system_reduced_motion(true);
+    app.frame(0.016);
+    focus_loading_command(&mut app, "route-summary-unavailable");
+    let spinner_phases = |app: &Runtime<State>| {
+        app.elements().into_iter()
+            .filter(|element| element.path.contains("/summary-progress/"))
+            .map(|element| element.loop_phase)
+            .collect::<Vec<_>>()
+    };
+    let phases = spinner_phases(&app);
+    assert!(!phases.is_empty());
+    advance_loading(&mut app, 20);
+    assert_eq!(spinner_phases(&app), phases);
+    let placeholder = app.elements().into_iter().find(|e| e.key.as_deref() == Some("summary-placeholder-block")).expect("still placeholder");
+    assert!(placeholder.loop_phase.is_none());
+    focus_loading_command(&mut app, "route-summary-start");
+    advance_loading(&mut app, 210);
+    assert!(app.elements().iter().any(|e| e.text.as_deref() == Some("3 active notes in this summary")));
+    focus_loading_command(&mut app, "route-summary-unavailable");
+    advance_loading(&mut app, 85);
+    assert!(app.accessibility_tree().nodes.iter().any(|(_, n)| {
+        n.live() == Some(hobel::accesskit::Live::Assertive)
+            && n.label().is_some_and(|label| label.starts_with("Notebook unavailable"))
+    }));
+    assert!(overlay_focus(&app, "route-summary-unavailable"));
+    assert!(app.wake_deadline().is_none());
+}

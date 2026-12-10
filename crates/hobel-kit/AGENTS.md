@@ -23,6 +23,7 @@ Generic, brand-free, themable UI component library above `hobel`. Components rea
 - Use `headless::AccordionState` for keyed single-open or multi-open panel state and `headless::Disclosure` for header and panel associations.
 - Use `Avatar` for grapheme-safe initials and image fallback. Skins can supply forced-color glyph and surface colors.
 - Connect `headless::CarouselState::poll` to the window clock when slides can rotate. Manual navigation pauses rotation.
+- Use `Skeleton` for placeholder geometry. Put loading status and busy state on the containing region.
 - Use `headless::Rating` for score bounds, pointer preview, keyboard input and the committed accessibility value.
 - Never hardcode brand colours, brand fonts, or app-specific copy inside `hobel-kit`; read tokens from `Kit` and labels from `hobel::labels`.
 - `headless::Drawer` handles inline and modal side panel layout. Use `headless::Popover::mount_at` to anchor to an existing control.

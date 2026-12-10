@@ -139,6 +139,7 @@ pub use feedback::Loader;
 pub use feedback::Progress;
 pub use feedback::ProgressCircle;
 pub use feedback::Spinner;
+pub use feedback::skeleton::Skeleton;
 pub use file_picker::EntryKind;
 pub use file_picker::FilePicker;
 pub use file_picker::FilePickerConfig;
