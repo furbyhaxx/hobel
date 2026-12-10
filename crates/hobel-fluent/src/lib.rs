@@ -18,6 +18,7 @@ mod tab_bar;
 mod text_box;
 mod theme;
 mod title_bar;
+mod tooltip;
 
 pub use breadcrumb::BreadcrumbBar;
 pub use breadcrumb::BreadcrumbItem;
@@ -52,3 +53,4 @@ pub use text_box::TextArea;
 pub use text_box::TextBox;
 pub use theme::FluentTheme;
 pub use title_bar::TitleBar;
+pub use tooltip::Tooltip;

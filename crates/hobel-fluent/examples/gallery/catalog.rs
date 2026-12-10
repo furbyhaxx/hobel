@@ -2,7 +2,9 @@
 use super::{Page, State, workspace};
 use hobel::{El, Orientation, PointerPress, TextEdit, col, row, text};
 use hobel_fluent::icons::IconSet;
-use hobel_fluent::{Button, ButtonAppearance, FluentTheme, Panel, TabBar, TabItem, controls::*};
+use hobel_fluent::{
+    Button, ButtonAppearance, FluentTheme, Panel, TabBar, TabItem, Tooltip, controls::*,
+};
 use hobel_kit::Kit;
 
 mod choices;
@@ -43,8 +45,6 @@ pub(super) struct Catalog {
     percent: bool,
     date: DateFieldState,
     surface: Surface,
-    tip_hover: bool,
-    tip_focus: bool,
     filter: TextEdit,
     face: IconSet,
     offset: usize,
@@ -74,8 +74,6 @@ impl Default for Catalog {
             percent: true,
             date: DateFieldState::new(DateValue::new(2026, 12, 10)),
             surface: Surface::Closed,
-            tip_hover: false,
-            tip_focus: false,
             filter: TextEdit::new(""),
             face: IconSet::Regular,
             offset: 0,
@@ -89,8 +87,6 @@ impl Default for Catalog {
 impl Catalog {
     pub(super) fn dismiss(&mut self) {
         self.surface = Surface::Closed;
-        self.tip_hover = false;
-        self.tip_focus = false;
         self.date.close_picker();
         self.choices.dismiss();
         self.fields.dismiss();
@@ -325,19 +321,10 @@ fn commands(s: &State, t: &FluentTheme, k: &Kit, layer: &mut Vec<El>) -> El {
         )
         .on_close(|s: &mut State| s.catalog.surface = Surface::Closed)
         .build(k, layer);
-    let trigger = Button::new("scratchpad", "Open scratchpad")
-        .build(t, |_: &mut State, _| scratchpad::open())
-        .hover_delays(
-            std::time::Duration::from_millis(400),
-            std::time::Duration::ZERO,
-        )
-        .on_hover_change(|s: &mut State, inside, _| s.catalog.tip_hover = inside)
-        .on_focus_change(|s: &mut State, inside, _| s.catalog.tip_focus = inside);
-    let tip = Tooltip::new("scratchpad-tip")
-        .trigger(trigger)
-        .open(s.catalog.tip_hover || s.catalog.tip_focus)
-        .text(k, "Open a separate window for temporary notes.")
-        .build(k, layer);
+    let tip = Tooltip::new("Open a separate window for temporary notes.").build(
+        Button::new("scratchpad", "Open scratchpad")
+            .build(t, |_: &mut State, _| scratchpad::open()),
+    );
     let confirm = Button::new("confirm-create", "Create a note…")
         .build(t, |s: &mut State, _| s.catalog.surface = Surface::Dialog);
     let cancel = Button::new("cancel-create", "Cancel").build(t, |s: &mut State, tx| {

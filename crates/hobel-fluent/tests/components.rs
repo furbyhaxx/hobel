@@ -391,3 +391,73 @@ fn fluent_tabs_use_one_tab_stop_and_follow_rtl_in_manual_mode() {
     assert!(focused(&app, "settings-tab-0"));
     assert_eq!(app.state, 2);
 }
+
+#[test]
+fn fluent_tooltip_uses_the_runtime_for_hover_focus_placement_and_escape() {
+    use hobel::Side;
+    use hobel_fluent::Tooltip;
+
+    fn view(_: &bool, cx: &mut Cx<bool>) -> El {
+        let theme = FluentTheme::for_window(cx);
+        let trigger = Button::new("target", "Copy link").build(&theme, |_: &mut bool, _| {});
+        hobel::el().w_full().h_full().child(
+            Tooltip::new("Copy a shareable link to the clipboard.")
+                .side(Side::Right)
+                .build(trigger)
+                .pin(None, Some(6.0), Some(4.0), None),
+        )
+    }
+
+    let mut runtime = Runtime::new(false, view, (256.0, 120.0), Env::default());
+    runtime.frame(0.0);
+    let target = runtime
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some("target"))
+        .unwrap();
+    let [x, y, w, h] = target.rect;
+    runtime.pointer_move(x + w / 2.0, y + h / 2.0);
+    runtime.frame(0.016);
+    runtime.frame(0.25);
+    assert!(runtime.help_tooltip().is_none());
+    runtime.frame(0.25);
+    let (_, tip) = runtime
+        .help_tooltip()
+        .expect("tooltip after the hover delay");
+    assert!(tip[0] < x);
+    assert!(tip[0] >= 0.0 && tip[1] >= 0.0 && tip[0] + tip[2] <= 256.0);
+
+    runtime.pointer_move(6.0, 110.0);
+    runtime.frame(0.12);
+    assert!(runtime.help_tooltip().is_none());
+    runtime.key(KeyEvent {
+        key: Key::Tab,
+        mods: Default::default(),
+    });
+    runtime.frame(0.016);
+    assert!(runtime.help_tooltip().is_some());
+
+    let tree = runtime.accessibility_tree();
+    let button = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.label() == Some("Copy link"))
+        .unwrap();
+    assert_eq!(
+        button.1.description(),
+        Some("Copy a shareable link to the clipboard.")
+    );
+
+    runtime.key(KeyEvent {
+        key: Key::Escape,
+        mods: Default::default(),
+    });
+    runtime.frame(0.12);
+    assert!(runtime.help_tooltip().is_none());
+    assert!(
+        runtime
+            .elements()
+            .iter()
+            .any(|el| el.key.as_deref() == Some("target") && el.focused)
+    );
+}

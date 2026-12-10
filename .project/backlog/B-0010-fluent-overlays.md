@@ -5,15 +5,15 @@ document:
   title: "Flyouts, TeachingTip, Tooltip, Popover and Drawer"
   description: "Provide Fluent Flyout and Popover with placement and dismissal over Kit."
   status: "open"
-  revision: 1
+  revision: 2
   created_at: "2026-12-10T11:00:00+01:00"
-  updated_at: "2026-12-10T11:00:00+01:00"
+  updated_at: "2026-12-10T15:42:00+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
-      changes: ["Recorded existing implementation, design references and acceptance criteria"]
+    - revision: 2
+      reason: "Complete the tooltip slice"
+      changes: ["Recorded shared hover and focus timing and updated the remaining overlay tasks"]
   kind: "feature"
   priority: "P1"
   scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
@@ -21,11 +21,13 @@ document:
 
 ## Current behavior
 
-The gallery mounts Kit Tooltip, context Menu and Dialog on the root overlay layer. Kit also has Popover and mobile BottomSheet. Tooltip visibility is still wired per trigger. See `crates/hobel-fluent/examples/gallery/catalog.rs:260`.
+The gallery uses the Fluent tooltip on the scratchpad button. `FluentTheme::for_window` configures Hobel's tooltip look. Hobel owns delayed hover, keyboard focus, placement and dismissal. The gallery also mounts a Kit context menu and dialog. Kit provides anchored popovers and a mobile bottom sheet.
+
+[Rendered tooltip in the gallery](../plans/0004-fluent-ui/evidence/overlay-tooltip.png).
 
 ## Work
 
-Provide Fluent Flyout and Popover with placement and dismissal over Kit. Extract hover/focus timing into a reusable tooltip trigger. Build TeachingTip with a target, optional action and dismiss control. Add inline and modal side drawers with distinct focus behavior.
+Provide Fluent Flyout and Popover over Kit's anchored surfaces. Verify placement at the edges, scroll following, Escape order and focus return. Build TeachingTip with a target, optional action and dismiss control. Add inline and modal side drawers with distinct focus behavior. Exercise these surfaces in Field Notes.
 
 ## Design guidance
 

@@ -70,7 +70,8 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `controls::Tree`, `TreeItem`, `FileTree` | Expandable, keyboard-navigable hierarchy and a file-tree model |
 | `controls::Progress`, `ProgressRing` | Linear progress, a determinate circular arc, or a spinning ring for an unknown duration |
 | `controls::Badge`, `Divider` | Neutral, accent and subtle status labels, and horizontal or vertical separators |
-| `controls::Menu`, `MenuItem`, `context_menu`, `Tooltip`, `Dialog` | Commands, contextual help and modal confirmation. Mount the overlay layer at the window root. |
+| `Tooltip` | Plain-text help on pointer hover and keyboard focus. Build it around the target. |
+| `controls::Menu`, `MenuItem`, `context_menu`, `Dialog` | Commands and modal confirmation. Mount the overlay layer at the window root. |
 | `icons::IconSet` | Look up a size-specific name such as `home_20` in Regular or Filled and render it with `symbol`. Add `icons::ICON_FONTS` to `AppSpec::fonts`. |
 
 Build Kit-backed controls with `theme.kit(dark)`. Use `FluentTheme::for_window(cx)` to apply a pointing hand to the window’s enabled press targets. The showcase also demonstrates title-bar autosuggestions, an adaptive icon rail and a second native window. The [component backlog](../../BACKLOG.md) covers extracting those compositions and the remaining specialized controls.

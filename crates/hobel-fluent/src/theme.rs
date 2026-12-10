@@ -55,11 +55,13 @@ impl FluentTheme {
         }
     }
 
-    /// Resolve the window theme and use a pointing hand for enabled press targets.
-    /// Hobel keeps explicit cursors and text editing cursors on their respective targets.
+    /// Resolve the window theme, style help tooltips and use a pointing hand for enabled press
+    /// targets. Hobel keeps explicit and text editing cursors on their respective targets.
     pub fn for_window<S>(cx: &mut Cx<S>) -> Self {
         cx.press_cursor(hobel::Cursor::Pointer);
-        Self::from_context(cx)
+        let theme = Self::from_context(cx);
+        cx.help_look(crate::tooltip::look(theme));
+        theme
     }
 
     /// Tint the host caption glyphs. The host owns their hit targets and close-button states.
