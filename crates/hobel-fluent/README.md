@@ -16,6 +16,8 @@ Under **Components → Pickers and fields**, type `rdg` in **Habitat**, then use
 
 Under **Components → Form editors**, try the field info button, password reveal, keyboard steppers, and wrapping export notes. Clear **Workspace name** and select **Check name** to see inline validation. Open the exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene fields`.
 
+Under **Components → Trees and dates**, use the Field guide checkboxes to select an export subtree. Use Space on the focused row to check it or the arrow keys to expand and collapse it. The **Outing queue** supports dragging and keyboard reordering between groups. Press Space to lift a note, use the arrow keys to move it, then press Enter to drop or Escape to cancel. **Source files** lists the names of accepted Markdown and text files from a desktop drop. Run `cargo run -p hobel-fluent --example gallery -- --scene collections` to start at the queue.
+
 Open **Components → Menus and windows** and scroll to **Export preview** to try anchored help, nested flyouts, a teaching tip, and inline and modal export settings. Open this exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene overlays`.
 
 At desktop widths the app places search in the custom title bar and uses a side navigation pane. Below 1000 points the pane becomes a rail. Below 720 points a labeled Menu opens the destinations and the same search field moves below the title bar. Typing searches active and archived notes over the current page. Up and Down select a suggestion, Enter opens it, and Escape dismisses it. Tab moves between controls. Enter or Space activates buttons and switches. On Windows, the window uses Hobel’s system-integrated caption controls.
@@ -69,7 +71,10 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `EditableChoice`, `EditableChoiceState` | Editable ComboBox, AutoSuggestBox and TagPicker for app-owned values and suggestions |
 | `controls::ColorPicker`, `NumberField`, `TimeField` | HSV, swatches and hex input, a bounded number with steppers, and segmented time entry in **Pickers and fields** |
 | `controls::DateField`, `DatePicker` | Segmented date entry and a calendar grid for choosing a day |
-| `controls::Tree`, `TreeItem`, `FileTree` | Expandable, keyboard-navigable hierarchy and a file-tree model |
+| `TreeView`, `controls::TreeItem`, `FileTree` | Expandable, virtualized hierarchy. Use `cascade_checks()` for checked, mixed, and unchecked subtrees. |
+| `ListRow`, `controls::List`, `ListItem` | Fluent row content with Kit list layout and stable item identity |
+| `controls::SortableList`, `SortableGroup`, `SortableItem` | Pointer and keyboard reorder with insertion feedback and edge scrolling |
+| `FileDropZone` | Desktop file drops with an explicit operation and a declared set of file extensions |
 | `controls::Progress`, `ProgressRing` | Linear progress, a determinate circular arc, or a spinning ring for an unknown duration |
 | `controls::Badge`, `Divider` | Neutral, accent and subtle status labels, and horizontal or vertical separators |
 | `Tooltip` | Plain-text help on pointer hover and keyboard focus. Build it around the target. |

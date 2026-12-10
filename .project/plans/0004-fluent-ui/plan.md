@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 11
+  revision: 12
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T15:52:00+01:00"
+  updated_at: "2026-12-10T16:09:24+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 11
-      reason: "Record anchored overlays and side drawers"
-      changes: ["Documented shared placement and focus behavior and the export preview walkthrough"]
+    - revision: 12
+      reason: "Record checked trees, sortable lists and file drops"
+      changes: ["Documented the shared collection behavior and showcase verification"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -63,6 +63,13 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - TeachingTip adds a heading, explanatory text, dismissal and an optional action. Kit can anchor it to an existing element so the target keeps its own action and accessibility role. Fluent Tooltip uses Hobel's shared hover and focus timing for plain-text help. [TeachingTip](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/dialogs-and-flyouts/teaching-tip) · [Tooltip](https://fluent2.microsoft.design/components/web/react/core/tooltip/usage)
 - Kit's headless drawer provides inline layout or modal focus trapping and reserves the caption band, safe area and keyboard inset. The Fluent drawer supplies the header, body and footer. The gallery changes an actual export format and reference setting, with separate inline and modal layouts. [Fluent Drawer](https://fluent2.microsoft.design/components/web/react/core/drawer/usage)
 - Run `cargo run -p hobel-fluent --example gallery -- --scene overlays` to open **Export preview**. [Overlay captures](evidence/overlays.png) · [Tooltip capture](evidence/overlay-tooltip.png)
+
+## Checked trees and collections
+
+- Kit stores subtree checkbox state separately from row selection and expansion. A fully checked branch passes its value to children loaded later. Ancestors summarize child state, including collapsed or filtered children. Space and checkbox presses change the check state. Row presses select, and the chevron or arrow keys control expansion. [Fluent Tree](https://fluent2.microsoft.design/components/web/react/core/tree/usage)
+- Fluent ListRow supplies the visual content for a stable Kit ListItem or SortableItem. Field Notes demonstrates an outing queue whose two groups can exchange notes with the pointer or keyboard. The existing Kit sortable state machine supplies the insertion guide, edge auto-scroll, accessible announcements and cancellation. [Fluent List](https://fluent2.microsoft.design/components/web/react/core/list/usage)
+- FileDropZone accepts desktop file batches by extension and requires the source to allow the chosen operation. Field Notes accepts Markdown and plain text under Copy and shows the accepted basenames. Tests reject mixed unsupported batches and verify that they leave the displayed list alone. [Windows drag and drop](https://learn.microsoft.com/en-us/windows/apps/develop/data/drag-and-drop)
+- Open **Components → Trees and dates** for the Field guide or run `cargo run -p hobel-fluent --example gallery -- --scene collections` for the queue and drop zone. [Collection captures](evidence/collections.png)
 
 ## Navigation and tabs
 

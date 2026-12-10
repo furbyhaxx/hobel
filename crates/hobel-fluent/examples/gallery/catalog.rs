@@ -3,11 +3,13 @@ use super::{Page, State, workspace};
 use hobel::{El, Orientation, PointerPress, TextEdit, col, row, text};
 use hobel_fluent::icons::IconSet;
 use hobel_fluent::{
-    Button, ButtonAppearance, DrawerViewport, FluentTheme, Panel, TabBar, TabItem, Tooltip, controls::*,
+    Button, ButtonAppearance, DrawerViewport, FluentTheme, Panel, TabBar, TabItem, Tooltip,
+    TreeView, controls::*,
 };
 use hobel_kit::Kit;
 
 mod choices;
+mod collections;
 mod editors;
 mod fields;
 mod icons;
@@ -37,6 +39,7 @@ enum Surface {
 pub(super) struct Catalog {
     pub(super) exhibit: Exhibit,
     choices: choices::Choices,
+    collections: collections::Collections,
     editors: editors::Editors,
     fields: fields::Fields,
     tree: TreeModel<FileNode<()>>,
@@ -67,6 +70,7 @@ impl Default for Catalog {
         Self {
             exhibit: Exhibit::Basics,
             choices: choices::Choices::default(),
+            collections: collections::Collections::default(),
             editors: editors::Editors::default(),
             fields: fields::Fields::default(),
             tree,
@@ -88,6 +92,35 @@ impl Default for Catalog {
 }
 
 impl Catalog {
+    #[cfg(test)]
+    pub(super) fn guide_is_selected(&self, id: &str) -> bool {
+        self.tree.is_selected(id)
+    }
+
+    #[cfg(test)]
+    pub(super) fn guide_check_state(&self, id: &str) -> Option<hobel_fluent::TreeCheckState> {
+        self.tree.check_state(id)
+    }
+
+    pub(super) fn open_collections_exhibit(&mut self) {
+        self.collections.promote = true;
+    }
+
+    #[cfg(test)]
+    pub(super) fn queue_order(&self, group: usize) -> Vec<&'static str> {
+        self.collections.order(group)
+    }
+
+    #[cfg(test)]
+    pub(super) fn source_hovering(&self) -> bool {
+        self.collections.hovering()
+    }
+
+    #[cfg(test)]
+    pub(super) fn imported_names(&self) -> &[String] {
+        self.collections.imported()
+    }
+
     pub(super) fn open_overlay_exhibit(&mut self) {
         self.overlays.promote = true;
     }
@@ -97,6 +130,7 @@ impl Catalog {
         self.overlays.dismiss();
         self.date.close_picker();
         self.choices.dismiss();
+        self.collections.dismiss();
         self.fields.dismiss();
         self.jump.close();
         self.progress_format_open = false;
@@ -288,12 +322,13 @@ fn library(s: &State, t: &FluentTheme, k: &Kit, layer: &mut Vec<El>) -> El {
         }
     })
     .build(k, layer);
-    let tree = Tree::new(
+    let tree = TreeView::new(
         |s: &State| &s.catalog.tree,
         |s: &mut State| &mut s.catalog.tree,
         |node: &FileNode<()>| node.name.as_str(),
     )
     .name("Field guide")
+    .cascade_checks()
     .row(|node, row| TreeItem::new(&node.name).icon(node.icon(row.expanded.unwrap_or(false))))
     .on_select(|s: &mut State, id, _| s.catalog.picked = id.to_owned())
     .build(s, k);
@@ -306,12 +341,19 @@ fn library(s: &State, t: &FluentTheme, k: &Kit, layer: &mut Vec<El>) -> El {
     if !s.catalog.picked.is_empty() {
         explorer = explorer.child(text(&s.catalog.picked).color(t.secondary_text()).wrap());
     }
-    col()
+    let queue = collections::view(s, t, k);
+    let guide = col()
         .w_full()
         .gap(8.0)
         .child(explorer)
         .child(card("Next outing", t).child(date))
-        .child(card("Open a note", t).child(jump.self_start()))
+        .child(card("Open a note", t).child(jump.self_start()));
+    let (first, second) = if s.catalog.collections.promote {
+        (queue, guide)
+    } else {
+        (guide, queue)
+    };
+    col().w_full().gap(8.0).child(first).child(second)
 }
 
 fn commands(s: &State, t: &FluentTheme, k: &Kit, layer: &mut Vec<El>) -> El {

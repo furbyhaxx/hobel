@@ -3,6 +3,7 @@
 
 mod breadcrumb;
 mod button;
+mod collections;
 pub mod controls;
 mod drawer;
 mod editable_choice;
@@ -28,6 +29,8 @@ pub use breadcrumb::BreadcrumbOverflow;
 pub use breadcrumb::breadcrumb_link;
 pub use button::Button;
 pub use button::ButtonAppearance;
+pub use collections::FileDropZone;
+pub use collections::ListRow;
 pub use drawer::Drawer;
 pub use drawer::DrawerEdge;
 pub use drawer::DrawerViewport;
@@ -40,6 +43,8 @@ pub use field::FieldValidation;
 pub use field::InfoLabel;
 pub use field::Label;
 pub use hobel_kit::FieldBinding;
+pub use hobel_kit::Tree as TreeView;
+pub use hobel_kit::TreeCheckState;
 pub use navigation::NavigationItem;
 pub use panel::Panel;
 pub use popover::Flyout;

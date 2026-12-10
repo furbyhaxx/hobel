@@ -6,7 +6,8 @@ use hobel::{Key, KeyEvent, Tx};
 
 use crate::list_nav::{self, NavAction, NavPolicy, TypeAhead, allows_list_mods, page_size};
 
-use super::{TreeKey, TreeRow};
+use super::checks::CheckCount;
+use super::{TreeCheckState, TreeKey, TreeRow};
 
 struct NodeMeta {
     id: String,
@@ -44,6 +45,7 @@ struct Visible {
 /// independent of the data stored at each node.
 pub(super) struct TreeMeta {
     nodes: Vec<NodeMeta>,
+    checks: Option<Vec<CheckCount>>,
     index: HashMap<String, usize>,
     roots: Vec<usize>,
     pub(super) cursor: Option<usize>,
@@ -64,6 +66,7 @@ impl TreeMeta {
     pub(super) fn new() -> TreeMeta {
         TreeMeta {
             nodes: Vec::new(),
+            checks: None,
             index: HashMap::new(),
             roots: Vec::new(),
             cursor: None,
@@ -120,6 +123,17 @@ impl TreeMeta {
             Some(p) => self.nodes[p].children.push(i),
             None => self.roots.push(i),
         }
+        if let Some(checks) = &mut self.checks {
+            let state = if parent.is_some_and(|parent| checks[parent].state == TreeCheckState::Checked) {
+                TreeCheckState::Checked
+            } else {
+                TreeCheckState::Unchecked
+            };
+            if let Some(parent) = parent {
+                checks[parent].added(state);
+            }
+            checks.push(CheckCount::uniform(state, 0));
+        }
         self.index.insert(id.clone(), i);
         self.nodes.push(NodeMeta { id, parent, children: Vec::new(), depth, branch, open: false, selected: false });
         if let Some(f) = &mut self.filter {
@@ -127,6 +141,43 @@ impl TreeMeta {
             f.closed.push(false);
         }
         self.dirty();
+        true
+    }
+
+    pub(super) fn check_state(&self, id: &str) -> Option<TreeCheckState> {
+        let node = self.index_of(id)?;
+        Some(self.checks.as_ref().map_or(TreeCheckState::Unchecked, |checks| checks[node].state))
+    }
+
+    pub(super) fn set_checked(&mut self, id: &str, checked: bool) -> bool {
+        let Some(root) = self.index_of(id) else { return false };
+        let to = TreeCheckState::from(checked);
+        let previous = self.checks.as_ref().map_or(TreeCheckState::Unchecked, |checks| checks[root].state);
+        if previous == to {
+            return false;
+        }
+        let checks = self.checks.get_or_insert_with(|| vec![CheckCount::default(); self.nodes.len()]);
+        let mut pending = vec![root];
+        while let Some(index) = pending.pop() {
+            let children = &self.nodes[index].children;
+            checks[index] = CheckCount::uniform(to, children.len());
+            pending.extend(children);
+        }
+
+        let mut parent = self.nodes[root].parent;
+        let mut previous = previous;
+        let mut current = to;
+        while let Some(index) = parent {
+            let before = checks[index].state;
+            checks[index].changed(previous, current, self.nodes[index].children.len());
+            let after = checks[index].state;
+            if before == after {
+                break;
+            }
+            previous = before;
+            current = after;
+            parent = self.nodes[index].parent;
+        }
         true
     }
 

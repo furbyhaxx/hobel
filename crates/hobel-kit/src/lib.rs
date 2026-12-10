@@ -336,6 +336,7 @@ pub use tokens::palette::PaletteSeed;
 pub use tree::FileNode;
 pub use tree::FileTree;
 pub use tree::Tree;
+pub use tree::TreeCheckState;
 pub use tree::TreeItem;
 pub use tree::TreeKey;
 pub use tree::TreeModel;

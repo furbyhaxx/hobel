@@ -452,3 +452,118 @@ fn drawer_tab_scope_depends_on_modality_and_escape_restores_focus() {
     assert!(!shown(&app, "export-inline"));
     assert!(overlay_focus(&app, "export-inline-open"));
 }
+
+#[test]
+fn field_guide_checks_cascade_and_survive_collapse_with_selection_intact() {
+    use hobel_fluent::TreeCheckState::{Checked, Mixed, Unchecked};
+
+    let mut app = gallery();
+    click(&mut app, "components");
+    click(&mut app, "exhibit-tab-2");
+    let tree = "files";
+    let branch = "Field guide/Habitats";
+    let child = "Field guide/Habitats/Riverbank";
+    click(&mut app, branch);
+    assert!(app.state.catalog.guide_is_selected(branch));
+    assert!(shown(&app, child), "selecting a branch leaves it expanded");
+    press(&mut app, Key::Text(" ".into()));
+    assert_eq!(app.state.catalog.guide_check_state(child), Some(Checked));
+    let row = app
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some(child))
+        .expect("child row");
+    let checkbox_path = format!("{}/leading/checkbox", row.path);
+    let checkbox = app
+        .elements()
+        .into_iter()
+        .find(|el| el.path == checkbox_path)
+        .expect("child checkbox");
+    let [x, y, w, h] = checkbox.rect;
+    app.pointer_move(x + w / 2.0, y + h / 2.0);
+    app.pointer_down(x + w / 2.0, y + h / 2.0);
+    app.pointer_up(x + w / 2.0, y + h / 2.0);
+    app.frame(0.016);
+    assert!(app.state.catalog.guide_is_selected(branch));
+    assert_eq!(app.state.catalog.guide_check_state(child), Some(Unchecked));
+    assert_eq!(app.state.catalog.guide_check_state(branch), Some(Mixed));
+
+    press(&mut app, Key::Left);
+    assert!(!shown(&app, child));
+    press(&mut app, Key::Right);
+    assert!(shown(&app, child));
+    assert_eq!(app.state.catalog.guide_check_state(branch), Some(Mixed));
+    assert!(overlay_focus(&app, tree));
+    let access = app.accessibility_tree();
+    assert!(access.nodes.iter().any(|(_, node)| {
+        node.author_id() == Some(branch) && node.toggled() == Some(hobel::accesskit::Toggled::Mixed)
+    }));
+}
+
+fn collections_gallery() -> Runtime<State> {
+    let mut app = gallery();
+    app.update(|s, _| {
+        s.open(Page::Components);
+        s.catalog.exhibit = catalog::Exhibit::Library;
+        s.catalog.open_collections_exhibit();
+    });
+    app.frame(0.016);
+    app
+}
+
+#[test]
+fn outing_queue_reorders_within_and_across_groups_and_cancels() {
+    use hobel_kit::sortable::item_key;
+    let mut app = collections_gallery();
+    app.update(|_, tx| tx.focus(item_key("outing-queue", "riverbank"), true));
+    press(&mut app, Key::Text(" ".into()));
+    press(&mut app, Key::Down);
+    press(&mut app, Key::Enter);
+    assert_eq!(
+        &app.state.catalog.queue_order(0)[..2],
+        ["ridge", "riverbank"]
+    );
+
+    app.update(|_, tx| tx.focus(item_key("outing-queue", "woodland"), true));
+    press(&mut app, Key::Text(" ".into()));
+    press(&mut app, Key::Down);
+    press(&mut app, Key::Enter);
+    assert!(!app.state.catalog.queue_order(0).contains(&"woodland"));
+    assert!(app.state.catalog.queue_order(1).contains(&"woodland"));
+    let previous = app.state.catalog.queue_order(1);
+    press(&mut app, Key::Text(" ".into()));
+    press(&mut app, Key::Down);
+    press(&mut app, Key::Escape);
+    assert_eq!(app.state.catalog.queue_order(1), previous);
+}
+
+#[test]
+fn source_drop_rejects_mixed_batches_and_unavailable_operations() {
+    use hobel::{DragOperation, DragOperations, Mods};
+    let mut app = collections_gallery();
+    let [x, y, w, h] = rect(&app, "source-drop");
+    let at = Some((x + w / 2.0, y + h / 2.0));
+
+    app.drop_files(vec!["ridge.md".into(), "unsupported.bin".into()], at);
+    app.frame(0.016);
+    assert!(app.state.catalog.imported_names().is_empty());
+
+    app.drop_files_with(
+        vec!["ridge.md".into()],
+        at,
+        Mods::default(),
+        DragOperations::MOVE,
+        Some(DragOperation::Move),
+    );
+    app.frame(0.016);
+    assert!(app.state.catalog.imported_names().is_empty());
+
+    app.drag_files(vec!["ridge.MD".into()], at);
+    app.frame(0.016);
+    assert!(app.state.catalog.source_hovering());
+
+    app.drop_files(vec!["ridge.MD".into()], at);
+    app.frame(0.016);
+    assert_eq!(app.state.catalog.imported_names(), &["ridge.MD"]);
+    assert!(shown(&app, "ridge.MD"));
+}

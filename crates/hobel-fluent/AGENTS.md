@@ -9,4 +9,5 @@ Fluent 2-inspired app components above `hobel` and `hobel-kit`. Depends on Hobel
 - `src/field.rs` composes labels and validation with Kit `FieldBinding`. `src/text_box.rs` supplies Fluent field chrome for Kit editors.
 - `src/tooltip.rs` styles Hobel help tooltips configured by `FluentTheme::for_window`.
 - `src/popover.rs` and `src/drawer.rs` supply Fluent overlay chrome above Kit placement and Hobel focus handling.
+- `src/collections.rs` supplies Fluent row and file-drop surfaces. Sorting and tree interaction use Kit.
 - `examples/gallery/`: Field Notes showcase and named headless scenes. Check with `cargo check -p hobel-fluent --all-targets` and `cargo test -p hobel-fluent`.

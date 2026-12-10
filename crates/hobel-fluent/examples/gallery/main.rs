@@ -252,6 +252,11 @@ fn main() {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Editors;
             }),
+            ("collections", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Library;
+                s.catalog.open_collections_exhibit();
+            }),
             ("overlays", |s: &mut State| {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Commands;
