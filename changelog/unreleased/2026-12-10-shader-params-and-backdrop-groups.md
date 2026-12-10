@@ -1,0 +1,1 @@
+- Custom element shaders can opt into the visibility-gated runtime clock with `ShaderSpec::uses_time(true)`.
