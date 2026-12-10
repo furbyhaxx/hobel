@@ -2,7 +2,7 @@
 //! full-screen area pickers, with optional capture exclusion.
 
 use std::sync::{Arc, Mutex};
-use rune::{Align, App, AppSpec, Color, ContentSizing, Cx, Display, DisplayTarget, El, Key, KeyEvent, KeyPolicy, OverlayHandle, OverlayInput, OverlayLevel, OverlayOptions, OverlayPlacement, OverlaySpec, Phase, PointerButton, PointerInput, RendererKind, RunOptions, ScreenEdge, Tx, WindowHandle, WindowSpec, WindowsWindowOptions, col, el, row, text};
+use hobel::{Align, App, AppSpec, Color, ContentSizing, Cx, Display, DisplayTarget, El, Key, KeyEvent, KeyPolicy, OverlayHandle, OverlayInput, OverlayLevel, OverlayOptions, OverlayPlacement, OverlaySpec, Phase, PointerButton, PointerInput, RendererKind, RunOptions, ScreenEdge, Tx, WindowHandle, WindowSpec, WindowsWindowOptions, col, el, row, text};
 
 const BLUE: Color = Color { r: 0.25, g: 0.55, b: 1.0, a: 1.0 };
 const DARK: Color = Color { r: 0.055, g: 0.065, b: 0.085, a: 0.97 };
@@ -46,7 +46,7 @@ struct State {
     work_area: String,
     selection: Option<[f32; 4]>,
     selection_at_press: Option<[f32; 4]>,
-    pointer: rune::Live<[f32; 2]>,
+    pointer: hobel::Live<[f32; 2]>,
     handles: Arc<Mutex<Handles>>,
 }
 fn init() -> State {
@@ -54,7 +54,7 @@ fn init() -> State {
         underlay: false, candidates: false, candidate_step: 0, native_window: false, exclude_from_capture: true, undecorated_shadow: true,
         no_activate: false, tool_window: false, hit_only: false, clicks: 0, picker: false, expanded: false,
         edge_slot: 0, hovered: String::new(), work_area: String::new(), selection: None, selection_at_press: None,
-        pointer: rune::Live::new([160.0, 100.0]), handles: Arc::default(),
+        pointer: hobel::Live::new([160.0, 100.0]), handles: Arc::default(),
     }
 }
 fn toggle_capture_exclusion(s: &mut State) {
@@ -110,7 +110,7 @@ fn key(s: &mut State, event: &KeyEvent, _: &mut Tx) -> bool {
 }
 fn drag_handle() -> El {
     let dot = || el().size(3.0, 3.0).radius(1.5).fill(Color::WHITE.alpha(0.55));
-    row().key("drag-handle").label("Drag overlay").hit().window_drag().cursor(rune::Cursor::Grab)
+    row().key("drag-handle").label("Drag overlay").hit().window_drag().cursor(hobel::Cursor::Grab)
         .padding(8.0).gap(3.0).radius(14.0).center()
         .child(col().gap(3.0).child(dot()).child(dot()).child(dot()))
         .child(col().gap(3.0).child(dot()).child(dot()).child(dot()))
@@ -226,7 +226,7 @@ fn spec() -> AppSpec<State> {
 /// Optional local control socket for bounded native lifecycle/presentation probes.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
-fn native_probe(pill: OverlayHandle<State>, app: rune::AppHandle<State>) {
+fn native_probe(pill: OverlayHandle<State>, app: hobel::AppHandle<State>) {
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::net::UnixListener;
     #[link(name = "QuartzCore", kind = "framework")]
@@ -260,20 +260,20 @@ fn native_probe(pill: OverlayHandle<State>, app: rune::AppHandle<State>) {
 }
 fn main() {
     if std::env::var_os("OVERLAY_LAB_UNDERLAY").is_some() {
-        rune::run_windows(|displays| {
+        hobel::run_windows(|displays| {
             let mut state = init(); state.underlay = true;
             let app = App::new(spec()).init(move || state);
-            if let Ok(seconds) = rune::env::var("OVERLAY_LAB_SECONDS").unwrap_or_default().parse::<u64>() {
+            if let Ok(seconds) = hobel::env::var("OVERLAY_LAB_SECONDS").unwrap_or_default().parse::<u64>() {
                 let handle = app.handle();
                 std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_secs(seconds)); handle.quit(); });
             }
-            let options = displays.iter().find(|d| d.primary).or_else(|| displays.first()).map(|display| rune::WindowOptions {
+            let options = displays.iter().find(|d| d.primary).or_else(|| displays.first()).map(|display| hobel::WindowOptions {
                 borderless: true, position: Some(display.position), physical_size: Some(display.size), ..Default::default()
             }).unwrap_or_default();
             let native = std::env::var_os("OVERLAY_LAB_NATIVE_WINDOW").is_some();
             let options = if native {
                 options
-                    .macos(rune::MacWindowOptions::default().shadow(false).level(24).collection_behavior(1 | 16 | 64 | 256))
+                    .macos(hobel::MacWindowOptions::default().shadow(false).level(24).collection_behavior(1 | 16 | 64 | 256))
                     .windows(|w| w.undecorated_shadow(true))
             } else { options.into() };
             let mut window = WindowSpec::from_app("underlay", app).configured_options(options);
@@ -283,7 +283,7 @@ fn main() {
         return;
     }
     if std::env::var_os("OVERLAY_LAB_NATIVE_WINDOW").is_some() {
-        rune::run_windows(|_| {
+        hobel::run_windows(|_| {
             let exclude = std::env::var_os("OVERLAY_LAB_INCLUDE_IN_CAPTURE").is_none();
             let no_activate = std::env::var_os("OVERLAY_LAB_NO_ACTIVATE").is_some();
             let tool_window = std::env::var_os("OVERLAY_LAB_TOOL_WINDOW").is_some();
@@ -296,11 +296,11 @@ fn main() {
             state.tool_window = tool_window;
             state.handles = handles.clone();
             let app = App::new(spec()).init(move || state);
-            if let Ok(seconds) = rune::env::var("OVERLAY_LAB_SECONDS").unwrap_or_default().parse::<u64>() {
+            if let Ok(seconds) = hobel::env::var("OVERLAY_LAB_SECONDS").unwrap_or_default().parse::<u64>() {
                 let handle = app.handle();
                 std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_secs(seconds)); handle.quit(); });
             }
-            let options = rune::WindowOptions { borderless: true, always_on_top: true, ..Default::default() }
+            let options = hobel::WindowOptions { borderless: true, always_on_top: true, ..Default::default() }
                 .windows(WindowsWindowOptions::default().undecorated_shadow(true).no_activate(no_activate).tool_window(tool_window));
             vec![WindowSpec::from_app("native-window", app)
                 .configured_options(options)
@@ -309,7 +309,7 @@ fn main() {
         });
         return;
     }
-    rune::run_windows_with(RunOptions { accessory: true }, |displays| {
+    hobel::run_windows_with(RunOptions { accessory: true }, |displays| {
         let cpu_overlay = std::env::args().any(|a| a == "--cpu");
         let candidates_mode = std::env::args().any(|a| a == "--candidates");
         let overlay_renderer = if cpu_overlay { RendererKind::Cpu } else { RendererKind::Gpu };
@@ -322,7 +322,7 @@ fn main() {
             state.picker = true;
             state.handles = handles.clone();
             let target = display.id.clone().map_or(DisplayTarget::Primary, DisplayTarget::Id);
-            let picker = app.overlay(OverlaySpec::new("Rune picker", (680.0, 160.0), view).options(OverlayOptions {
+            let picker = app.overlay(OverlaySpec::new("Hobel picker", (680.0, 160.0), view).options(OverlayOptions {
                 display: target, placement: Some(OverlayPlacement::FullScreen), level: OverlayLevel::AboveStatus,
                 input: OverlayInput::All, exclude_from_capture: exclude, keys: KeyPolicy::OnDemand, prewarm: true, ..Default::default()
             }).renderer(overlay_renderer).on_key(key).on_created(|created| eprintln!("overlay-lab picker created {created:?}")), state);
@@ -334,7 +334,7 @@ fn main() {
         state.work_area = displays.iter().find(|d| d.primary).or_else(|| displays.first()).map(format_work_area).unwrap_or_default();
         let mut pill_cfg = OverlaySpec {
             margin: 40.0,
-            ..OverlaySpec::new("Rune pill", if candidates_mode { (0.0, 0.0) } else { (680.0, 160.0) }, view)
+            ..OverlaySpec::new("Hobel pill", if candidates_mode { (0.0, 0.0) } else { (680.0, 160.0) }, view)
         }.options(OverlayOptions {
             display: DisplayTarget::UnderPointer, follow_pointer: true,
             input: OverlayInput::Regions, exclude_from_capture: exclude, level: OverlayLevel::AboveOverlays, prewarm: true, ..Default::default()
@@ -350,7 +350,7 @@ fn main() {
         if std::env::var_os("OVERLAY_LAB_PICKER").is_some() {
             let mut state = init(); state.handles = handles; show_picker(&mut state);
         }
-        if let Ok(seconds) = rune::env::var("OVERLAY_LAB_SECONDS").unwrap_or_default().parse::<u64>() {
+        if let Ok(seconds) = hobel::env::var("OVERLAY_LAB_SECONDS").unwrap_or_default().parse::<u64>() {
             let app_handle = app.handle();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(750));
@@ -359,6 +359,6 @@ fn main() {
                 app_handle.quit();
             });
         }
-        vec![WindowSpec::from_app("lab", app).options(rune::WindowOptions { transparent: true, ..Default::default() })]
+        vec![WindowSpec::from_app("lab", app).options(hobel::WindowOptions { transparent: true, ..Default::default() })]
     });
 }

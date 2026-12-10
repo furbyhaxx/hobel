@@ -8,7 +8,7 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-rune = { workspace = true, default-features = true }
+hobel = { workspace = true, default-features = true }
 
 [lints]
 workspace = true

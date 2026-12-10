@@ -9,7 +9,7 @@ use crate::rng::Rng;
 
 /// Chaos starts once the first frames have settled.
 pub const START: f64 = 0.6;
-/// A Rune script taps this long before the event's time and lifts at it, so the action lands at
+/// A Hobel script taps this long before the event's time and lifts at it, so the action lands at
 /// `t` in a recording.
 pub const TAP_LEAD: f64 = 0.01;
 
@@ -76,7 +76,7 @@ pub fn schedule(config: &Config) -> Vec<Event> {
     events
 }
 
-/// The schedule as a Rune headless script: one tap per action at its key, and an `end` mark a
+/// The schedule as a Hobel headless script: one tap per action at its key, and an `end` mark a
 /// second after the last so the springs settle on camera.
 pub fn script_json(config: &Config) -> String {
     let mut out = String::from("{\"events\": [\n");

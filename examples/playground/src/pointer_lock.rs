@@ -2,8 +2,8 @@
 //! `El::pointer_lock` and `Cx::pointer_locked()`, with a live yaw/pitch reticle, a HUD button
 //! inside the viewport that does not capture, a toggleable active state, and Escape release.
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cx, El, col, el, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cx, El, col, el, row, text};
 
 pub(crate) struct PointerLockDemo {
     pub(crate) enabled: bool,

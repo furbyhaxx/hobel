@@ -14,7 +14,7 @@ root.mkdir(parents=True, exist_ok=True)
 lock = open('/tmp/pro-gui.lock', 'a')
 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 driver = pathlib.Path.home() / '.local/bin/cua-driver'
-session = 'rune-layer-filter-overlay'
+session = 'hobel-layer-filter-overlay'
 binary = pathlib.Path(os.environ['CARGO_TARGET_DIR']) / 'debug/layer-filter-overlay'
 probe = root / 'presentation-probe.dylib'
 subprocess.run(['xcrun', 'clang', '-dynamiclib', '-fobjc-arc', '-framework', 'AppKit',

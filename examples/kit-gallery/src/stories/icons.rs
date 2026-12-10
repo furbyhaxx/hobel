@@ -1,8 +1,8 @@
-//! FileIcon and Icon, as `file-icon.stories.tsx` and `icon.stories.tsx` lay them out, and Rune's own
+//! FileIcon and Icon, as `file-icon.stories.tsx` and `icon.stories.tsx` lay them out, and Hobel's own
 //! catalogs of every OpenCode icon, file-type badge and file tree icon, and its file tree.
 
-use rune::icon;
-use rune_theme_opencode::{file_icons, tree_icons};
+use hobel::icon;
+use hobel_theme_opencode::{file_icons, tree_icons};
 
 use super::*;
 
@@ -89,7 +89,7 @@ pub(super) fn file_icon_catalog(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
 
 /// Every file tree icon, at rest in `icon-muted` and in its type's colour as a selected row draws it.
 pub(super) fn tree_icon_catalog(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
-    let muted = rune_theme_opencode::theme(k.dark).color("v2-icon-icon-muted");
+    let muted = hobel_theme_opencode::theme(k.dark).color("v2-icon-icon-muted");
     let cells = tree_icons::all()
         .map(|t| {
             row()

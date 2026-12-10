@@ -1,8 +1,8 @@
 //! The gallery's first page: what the platform reports (app directories, languages, text and
 //! motion settings, insets, links, lifecycle) and a button for every demo page.
 
-use rune::{col, row, text, App, AppSpec, Cx, El, LiveRegion, ScrollSpec, Tx, WindowSpec};
-use rune_kit::{root, Button, ButtonVariant, Kit};
+use hobel::{col, row, text, App, AppSpec, Cx, El, LiveRegion, ScrollSpec, Tx, WindowSpec};
+use hobel_kit::{root, Button, ButtonVariant, Kit};
 
 /// Lifecycle events kept on screen, newest first.
 const EVENTS: usize = 6;
@@ -22,7 +22,7 @@ impl Hub {
 }
 
 pub(crate) fn app() -> App<Hub> {
-    App::new(AppSpec::new("Rune on Android", (390.0, 844.0), init, view))
+    App::new(AppSpec::new("Hobel on Android", (390.0, 844.0), init, view))
         .on_open_url(|s, url, _| {
             eprintln!("Android gallery received URL: {url}");
             s.last_url = Some(url.to_owned());
@@ -52,7 +52,7 @@ pub(crate) fn app() -> App<Hub> {
 
 fn init() -> Hub {
     let data_dir =
-        rune::dirs::AppDirs::new("dev.rune.gallery").map(|d| d.data().display().to_string());
+        hobel::dirs::AppDirs::new("dev.rune.gallery").map(|d| d.data().display().to_string());
     Hub {
         data_dir,
         ..Hub::default()
@@ -75,12 +75,12 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
     let k = Kit::neutral(cx.system_dark());
     if cx.is_round_screen() {
         let (w, h) = cx.window_size();
-        return rune_kit::WearScaffold::new()
-            .title("Rune Wear")
+        return hobel_kit::WearScaffold::new()
+            .title("Hobel Wear")
             .child(
                 text(format!("Round · {}×{} dp", w as i32, h as i32))
                     .w_full()
-                    .align(rune::Align::Center)
+                    .align(hobel::Align::Center)
                     .font(k.ty.small)
                     .color(k.c.text_muted),
             )
@@ -150,7 +150,7 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
         .gap(12.0)
         .padding(16.0)
         .child(
-            text("Rune on Android")
+            text("Hobel on Android")
                 .font(k.ty.body_medium)
                 .color(k.c.text_base),
         )
@@ -167,12 +167,12 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
                 .gap(8.0)
                 .child(announce(
                     "Announce politely",
-                    "Rune saved your changes",
+                    "Hobel saved your changes",
                     LiveRegion::Polite,
                 ))
                 .child(announce(
                     "Announce now",
-                    "Rune connection lost",
+                    "Hobel connection lost",
                     LiveRegion::Assertive,
                 )),
         );
@@ -206,5 +206,5 @@ fn yes_no(on: bool) -> String {
 }
 
 fn open_components() {
-    rune::open_window(WindowSpec::from_app("components", kit_gallery::build_app()));
+    hobel::open_window(WindowSpec::from_app("components", kit_gallery::build_app()));
 }

@@ -1,5 +1,5 @@
 //! Drag a file, an app bundle, text, or a custom MIME payload with a hotspot drag icon out of a
-//! Rune window into Finder, Explorer, a Wayland file manager, or a text field.
+//! Hobel window into Finder, Explorer, a Wayland file manager, or a text field.
 //! `cargo run -p drag-out` (or `--scene custom-mime` for custom MIME + Copy/Move + hotspot).
 //! Set `DRAG_OUT_APP` to drag a different app bundle. A tile dims while it's dragged; each
 //! drag's end prints `drag-end <tile> <outcome>`.
@@ -8,8 +8,8 @@
 
 use std::path::PathBuf;
 
-use rune::tok::{self, radius, space, type_};
-use rune::{AppSpec, Cursor, Cx, DragImage, DragItem, DragOutcome, El, col, row, text};
+use hobel::tok::{self, radius, space, type_};
+use hobel::{AppSpec, Cursor, Cx, DragImage, DragItem, DragOutcome, El, col, row, text};
 
 struct State {
     file: PathBuf,
@@ -53,7 +53,7 @@ fn custom_mime_item(s: &State) -> DragItem {
         .allow_move()
         .data("x-special/gnome-copied-files", format!("copy\nfile://{}", s.file.display()))
         .data("application/x-kde-cutselection", b"0".as_slice())
-        .data("application/x-rune-example", b"custom-payload".as_slice());
+        .data("application/x-hobel-example", b"custom-payload".as_slice());
     if let Some(icon) = badge_icon() {
         item = item.image(icon);
     }
@@ -71,12 +71,12 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
         row().gap(space::S3)
             .child(tile(s, "custom", "Custom MIME", "Copy/Move + hotspot".into(), custom_mime_item))
             .child(tile(s, "file", "A file", name(&s.file), |s| DragItem::new().file(&s.file).allow_move()))
-            .child(tile(s, "text", "Some text", "Hello from Rune".into(), |_| DragItem::new().text("Hello from Rune")))
+            .child(tile(s, "text", "Some text", "Hello from Hobel".into(), |_| DragItem::new().text("Hello from Hobel")))
     } else {
         row().gap(space::S3)
             .child(tile(s, "file", "A file", name(&s.file), |s| DragItem::new().file(&s.file)))
             .child(tile(s, "app", "An app", name(&s.app), |s| DragItem::new().file(&s.app)))
-            .child(tile(s, "text", "Some text", "Hello from Rune".into(), |_| DragItem::new().text("Hello from Rune")))
+            .child(tile(s, "text", "Some text", "Hello from Hobel".into(), |_| DragItem::new().text("Hello from Hobel")))
     };
     col().w_full().h_full().center().gap(space::S6).fill(t.bg)
         .child(tiles)
@@ -84,14 +84,14 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
 }
 
 fn initial() -> State {
-    let file = std::env::temp_dir().join("Dragged out of Rune.txt");
-    std::fs::write(&file, "This file was dragged out of a Rune window.\n").ok();
+    let file = std::env::temp_dir().join("Dragged out of Hobel.txt");
+    std::fs::write(&file, "This file was dragged out of a Hobel window.\n").ok();
     let app = std::env::var_os("DRAG_OUT_APP").map_or_else(|| PathBuf::from("/System/Applications/Calculator.app"), PathBuf::from);
     State { file, app, custom_scene: false, last: None, dragging: None }
 }
 
 fn main() {
-    rune::run(AppSpec::<State> {
+    hobel::run(AppSpec::<State> {
         scenes: &[("custom-mime", |s| s.custom_scene = true)],
         ..AppSpec::new("Drag Out", (520.0, 200.0), initial, view)
     });
@@ -100,7 +100,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn dragging_a_tile_hands_its_file_to_the_system() {
@@ -122,7 +122,7 @@ mod tests {
         let state = State { file: "/tmp/a.txt".into(), app: "/Applications/Example.app".into(), custom_scene: true, last: None, dragging: None };
         let item = custom_mime_item(&state);
         assert!(item.allows_move());
-        assert_eq!(item.data_for("application/x-rune-example"), Some(b"custom-payload".as_slice()));
+        assert_eq!(item.data_for("application/x-hobel-example"), Some(b"custom-payload".as_slice()));
         assert_eq!(item.drag_image().and_then(DragImage::hotspot_point), Some((8.0, 8.0)));
         let mut rt = Runtime::new(state, view, (520.0, 200.0), Env { system_dark: true, scale: 2.0 });
         rt.frame(0.0);

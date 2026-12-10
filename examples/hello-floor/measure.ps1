@@ -1,7 +1,7 @@
 <#
 Prints the private working set of each step of the floor: the number Task Manager shows as "Memory".
 
-  pwsh examples/hello-floor/measure.ps1                     every step, on the adapter Rune picks
+  pwsh examples/hello-floor/measure.ps1                     every step, on the adapter Hobel picks
   pwsh examples/hello-floor/measure.ps1 -Adapter nvidia     ... on the adapter whose name holds "nvidia"
   pwsh examples/hello-floor/measure.ps1 -Settle 12 -NoBuild
 
@@ -31,12 +31,12 @@ $rows = @(
     @{ Step = 'bare D3D11: device'; Exe = 'hello-floor-bare'; Args = 'd3d11 device' }
     @{ Step = 'bare D3D11: + swap chain'; Exe = 'hello-floor-bare'; Args = 'd3d11 swapchain' }
     @{ Step = 'bare D3D11: + one frame'; Exe = 'hello-floor-bare'; Args = 'd3d11 frame' }
-    @{ Step = 'Rune: an empty window'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'empty' } }
-    @{ Step = 'Rune: + a line of text'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'text' } }
-    @{ Step = 'Rune: + a backdrop blur'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'effect' } }
-    @{ Step = 'Rune: text, GPU blocks of 4 to 64 MiB'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'text'; HELLO_FLOOR_MEMORY_POLICY = 'manual:4-64' } }
-    @{ Step = 'Rune: text, no effect pipeline warmed'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'text'; HELLO_FLOOR_WARM = 'none' } }
-    @{ Step = 'Rune: text, on the CPU renderer'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'text'; RUNE_CPU_FIRST = 'only' } }
+    @{ Step = 'Hobel: an empty window'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'empty' } }
+    @{ Step = 'Hobel: + a line of text'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'text' } }
+    @{ Step = 'Hobel: + a backdrop blur'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'effect' } }
+    @{ Step = 'Hobel: text, GPU blocks of 4 to 64 MiB'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'text'; HELLO_FLOOR_MEMORY_POLICY = 'manual:4-64' } }
+    @{ Step = 'Hobel: text, no effect pipeline warmed'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'text'; HELLO_FLOOR_WARM = 'none' } }
+    @{ Step = 'Hobel: text, on the CPU renderer'; Exe = 'hello-floor'; Env = @{ HELLO_FLOOR_STEP = 'text'; HOBEL_CPU_FIRST = 'only' } }
 )
 
 $mb = { param($bytes) [math]::Round($bytes / 1MB, 1) }
@@ -46,7 +46,7 @@ $table = foreach ($row in $rows) {
     $start = [Diagnostics.ProcessStartInfo]::new($exe)
     $start.UseShellExecute = $false
     if ($row.Args) { $start.Arguments = $row.Args }
-    foreach ($name in 'HELLO_FLOOR_STEP', 'HELLO_FLOOR_MEMORY_POLICY', 'HELLO_FLOOR_WARM', 'RUNE_CPU_FIRST') { $start.Environment.Remove($name) | Out-Null }
+    foreach ($name in 'HELLO_FLOOR_STEP', 'HELLO_FLOOR_MEMORY_POLICY', 'HELLO_FLOOR_WARM', 'HOBEL_CPU_FIRST') { $start.Environment.Remove($name) | Out-Null }
     if ($row.Env) { foreach ($pair in $row.Env.GetEnumerator()) { $start.Environment[$pair.Key] = $pair.Value } }
     if ($Adapter) { $start.Environment['WGPU_ADAPTER_NAME'] = $Adapter; $start.Environment['HELLO_FLOOR_ADAPTER'] = $Adapter }
     $process = [Diagnostics.Process]::Start($start)
@@ -69,5 +69,5 @@ $table = foreach ($row in $rows) {
     }
 }
 ''
-"Adapter: $(if ($Adapter) { $Adapter } else { 'the one Rune picks (RUNE_GPU_LOG=1 names it)' }); each read after $Settle s."
+"Adapter: $(if ($Adapter) { $Adapter } else { 'the one Hobel picks (HOBEL_GPU_LOG=1 names it)' }); each read after $Settle s."
 $table | Format-Table -AutoSize

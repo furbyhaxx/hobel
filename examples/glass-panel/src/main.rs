@@ -19,7 +19,7 @@
 //!
 //! ```sh
 //! cargo run -p glass-panel --release
-//! RUNE_SYSTEM_MATERIAL=legacy cargo run -p glass-panel --release  # the popover material, as before macOS 26
+//! HOBEL_SYSTEM_MATERIAL=legacy cargo run -p glass-panel --release  # the popover material, as before macOS 26
 //! ```
 //!
 //! `GLASS_PANEL_AT=x,y` places the flight window, in points from the primary display's top
@@ -33,7 +33,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use rune::{
+use hobel::{
     App, AppSpec, Color, Cx, DisplayTarget, El, KeyPolicy, LoopSpec, OverlayHandle, OverlayInput, OverlayOptions,
     OverlayPlacement, OverlaySpec, RunOptions, Shadow, SystemMaterial, TextStyle, Transition, Tx, WindowSpec, col, el,
     oklch, row, text,
@@ -141,7 +141,7 @@ fn button(label: &'static str, ink: Color, fill: f32) -> El {
 /// shadows that deepen and spread with `lift`.
 fn card(s: &Panel, dark: bool, [x, y, w, h]: [f32; 4], radius: f32, lift: f32, docked: bool) -> El {
     let ink = if dark { Color::WHITE } else { BLACK };
-    let frost = if dark { rune::color::hex("#1e1e1e").unwrap_or(BLACK) } else { Color::WHITE }.alpha(0.62);
+    let frost = if dark { hobel::color::hex("#1e1e1e").unwrap_or(BLACK) } else { Color::WHITE }.alpha(0.62);
     let swap = Transition::opacity().combined(Transition::scale(0.96)).combined(Transition::blur(3.0));
     let content = if docked {
         row().key("docked").absolute(0.0, 0.0).size(DOCK[2], DOCK[3]).px(20.0).gap(12.0).center_y().transition(swap)
@@ -209,10 +209,10 @@ fn backdrop() -> El {
 }
 
 fn main() {
-    let at = rune::env::var("GLASS_PANEL_AT")
+    let at = hobel::env::var("GLASS_PANEL_AT")
         .and_then(|v| v.split_once(',').and_then(|(x, y)| Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?))))
         .unwrap_or((360.0, 0.0));
-    rune::run_windows_with(RunOptions { accessory: true }, move |_| {
+    hobel::run_windows_with(RunOptions { accessory: true }, move |_| {
         let mut app = App::new(AppSpec::new("Glass panel", (1.0, 1.0), || panel(Role::Backdrop), view)).windowless();
         let rect = |x: f32, y: f32, (width, height): (f32, f32)| Some(OverlayPlacement::Rect { x, y, width, height });
         let options = |placement| OverlayOptions {
@@ -241,7 +241,7 @@ fn main() {
                 while !HANDED.load(Ordering::Acquire) { std::thread::park(); }
                 std::thread::sleep(Duration::from_millis(250));
                 // The docked window follows a target that moves side to side, 60 times a second.
-                let follow = rune::time::now();
+                let follow = hobel::time::now();
                 while follow.elapsed() < Duration::from_millis(2400) {
                     let dx = 60.0 * (std::f32::consts::TAU * follow.elapsed().as_secs_f32() / 2.4).sin();
                     dock.set_placement(rect(home.0 + dx, home.1, dock_size));
@@ -252,7 +252,7 @@ fn main() {
                 std::thread::sleep(Duration::from_millis(600));
             }
         });
-        if let Ok(seconds) = rune::env::var("GLASS_PANEL_SECONDS").unwrap_or_default().parse::<f64>() {
+        if let Ok(seconds) = hobel::env::var("GLASS_PANEL_SECONDS").unwrap_or_default().parse::<f64>() {
             let handle = app.handle();
             std::thread::spawn(move || { std::thread::sleep(Duration::from_secs_f64(seconds)); handle.quit(); });
         }

@@ -8,8 +8,8 @@
 
 #![forbid(unsafe_code)]
 
-use rune::tok::{self, radius, space, type_};
-use rune::{
+use hobel::tok::{self, radius, space, type_};
+use hobel::{
     AppSpec, Color, Cursor, CursorImage, Cx, El, LineCap, Phase, PointerButton, PointerPress,
     Shape, canvas, col, el, row, text,
 };
@@ -201,7 +201,7 @@ fn panned_scene(s: &mut State) {
 }
 
 fn main() {
-    rune::run(AppSpec::<State> {
+    hobel::run(AppSpec::<State> {
         scenes: &[("handles", |s| s.show_handles = true), ("panned", panned_scene)],
         ..AppSpec::new("Sketch", (560.0, 420.0), State::default, view)
     });
@@ -210,7 +210,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn the_paper_shows_the_pencil_and_takes_strokes() {

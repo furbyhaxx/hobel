@@ -1,6 +1,6 @@
 //! Browser `aria-autocomplete` mirror and focus-proxy fixture, selected only by `?auto-complete-proof`.
-use rune::{Align, AppSpec, AutoComplete, Cx, El, HasPopup, Side, TextEdit, Transition, col, el, row, text, text_input};
-use rune::tok::{self, type_};
+use hobel::{Align, AppSpec, AutoComplete, Cx, El, HasPopup, Side, TextEdit, Transition, col, el, row, text, text_input};
+use hobel::tok::{self, type_};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(inline_js = "
@@ -129,5 +129,5 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 pub fn run() {
-    rune::run(AppSpec::new("AutoComplete proof", (390.0, 640.0), State::default, view));
+    hobel::run(AppSpec::new("AutoComplete proof", (390.0, 640.0), State::default, view));
 }

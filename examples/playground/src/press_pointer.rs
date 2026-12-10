@@ -2,8 +2,8 @@
 //! `Tx::press_point` local/window press readout (mouse, double, middle, or `None` on keyboard),
 //! and opt-in `El::hover_tracks_bounds` during a held press beside a default-retention container.
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cursor, Cx, El, PointerEvent, TextEdit, Tx, col, el, row, text, text_input};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cursor, Cx, El, PointerEvent, TextEdit, Tx, col, el, row, text, text_input};
 
 pub(crate) struct PressPointerDemo {
     pub(crate) pointer_default: bool,
@@ -42,8 +42,8 @@ pub(crate) fn view(s: &PressPointerDemo, cx: &mut Cx<PressPointerDemo>) -> El {
     }
     let t = tok::theme(cx.system_dark());
     let accent = tok::accent(0, cx.system_dark());
-    let accent_hover = rune::color::hex("#274DEA").unwrap_or(accent);
-    let accent_press = rune::color::hex("#1A34A8").unwrap_or(accent);
+    let accent_hover = hobel::color::hex("#274DEA").unwrap_or(accent);
+    let accent_press = hobel::color::hex("#1A34A8").unwrap_or(accent);
 
     let toggle_cursor = row().key("toggle-cursor").h(28.0).px(12.0).center().radius(radius::SM)
         .fill(if s.pointer_default { accent } else { t.control_track })
@@ -141,7 +141,7 @@ pub(crate) fn view(s: &PressPointerDemo, cx: &mut Cx<PressPointerDemo>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Key, KeyEvent, Runtime};
+    use hobel::{Env, Key, KeyEvent, Runtime};
 
     #[test]
     fn press_pointer_story_exercises_cursor_point_bounds_and_a11y() {
@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn press_pointer_story_passes_motion_gate() {
         let rt = Runtime::new(PressPointerDemo::default(), view, (520.0, 320.0), Env::new(true, 1.0));
-        let mut run = rune::motion_gate::Run::new(rt, 120.0);
+        let mut run = hobel::motion_gate::Run::new(rt, 120.0);
         run.idle(0.1);
         run.act("hover bounds", |rt| { let (x, y) = rt.find("bounds-btn").unwrap(); rt.pointer_move(x, y); });
         run.play(0.15);

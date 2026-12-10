@@ -14,8 +14,8 @@
 
 #![forbid(unsafe_code)]
 
-use rune::tok::{self, type_};
-use rune::{App, AppSpec, Color, Cx, El, Key, KeyEvent, Live, LiveText, ScrollPos, ScrollSource, ScrollSpec, TextStyle, Tx, col, el, oklch, oklcha, row, text};
+use hobel::tok::{self, type_};
+use hobel::{App, AppSpec, Color, Cx, El, Key, KeyEvent, Live, LiveText, ScrollPos, ScrollSource, ScrollSpec, TextStyle, Tx, col, el, oklch, oklcha, row, text};
 
 const BAR: f32 = 60.0;
 const TABS: [&str; 4] = ["Inbox", "Today", "Later", "Done"];
@@ -153,8 +153,8 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::render::{Gpu, KIND_BACKDROP_BLUR, OFFSCREEN_FORMAT, Offscreen, Renderer};
-    use rune::{Env, Runtime, TouchPhase};
+    use hobel::render::{Gpu, KIND_BACKDROP_BLUR, OFFSCREEN_FORMAT, Offscreen, Renderer};
+    use hobel::{Env, Runtime, TouchPhase};
 
     #[test]
     fn the_bar_blurs_and_a_tab_takes_a_tap() {

@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use rune::tok::{self, motion, radius, type_};
-use rune::{Align, Color, Cx, El, Family, OverlaySpec, Play, ScreenEdge, ScrollSpec, TextStyle, Tx, col, el, row, text};
+use hobel::tok::{self, motion, radius, type_};
+use hobel::{Align, Color, Cx, El, Family, OverlaySpec, Play, ScreenEdge, ScrollSpec, TextStyle, Tx, col, el, row, text};
 
 use crate::{Prefs, init, switch};
 
@@ -169,7 +169,7 @@ pub(crate) fn scale_readout_view(s: &ScaleReadout, cx: &mut Cx<ScaleReadout>) ->
         )
 }
 
-pub(crate) const RUNTIME_FONT: &[u8] = include_bytes!("../../../crates/rune/assets/IBMPlexMono-Regular.ttf");
+pub(crate) const RUNTIME_FONT: &[u8] = include_bytes!("../../../crates/hobel/assets/IBMPlexMono-Regular.ttf");
 pub(crate) const RUNTIME_SAMPLE: &str = "Hamburgefonstiv 0123456789";
 
 /// The "Text/Runtime font" story: registers bundled font bytes at runtime via `Tx::add_font`.
@@ -182,7 +182,7 @@ pub(crate) struct RuntimeFont {
 pub(crate) fn runtime_font_view(s: &RuntimeFont, cx: &mut Cx<RuntimeFont>) -> El {
     let t = tok::theme(cx.system_dark());
     let sample_style = TextStyle::new(18.0, 400.0).family(if s.active { Family::Named("IBM Plex Mono") } else { Family::Sans });
-    let (sample_w, _) = rune::text::measure(RUNTIME_SAMPLE, &[], sample_style, None);
+    let (sample_w, _) = hobel::text::measure(RUNTIME_SAMPLE, &[], sample_style, None);
     let status = if s.families.is_empty() {
         "Not registered yet — sample uses Inter".to_owned()
     } else {

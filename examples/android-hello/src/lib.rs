@@ -1,12 +1,12 @@
-//! Minimal native Android Rune app demonstrating `rune::android_main!`, edge-to-edge
+//! Minimal native Android Hobel app demonstrating `hobel::android_main!`, edge-to-edge
 //! `Cx::safe_area()`, separate `Cx::keyboard_inset()`, system appearance, and Back-to-Escape focus blur.
 //!
 //! Build an APK with `scripts/android-run.sh --build-only`.
 
 #![forbid(unsafe_code)]
 
-use rune::tok::{self, motion, type_};
-use rune::{App, AppSpec, Cx, El, TextEdit, col, el, text, text_input};
+use hobel::tok::{self, motion, type_};
+use hobel::{App, AppSpec, Cx, El, TextEdit, col, el, text, text_input};
 
 struct State {
     on: bool,
@@ -93,12 +93,12 @@ pub fn start() {
     app.run();
 }
 
-rune::android_main!(start);
+hobel::android_main!(start);
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Key, KeyEvent, Mods, Runtime};
+    use hobel::{Env, Key, KeyEvent, Mods, Runtime};
 
     #[test]
     fn android_hello_renders_separates_keyboard_inset_and_blurs_on_escape() {
@@ -130,7 +130,7 @@ mod tests {
         let manifest = include_str!("../AndroidManifest.xml");
         assert!(
             manifest.contains(r#"android:theme="@android:style/Theme.DeviceDefault.NoActionBar""#),
-            "android-hello manifest must set a NoActionBar theme so no system title bar covers Rune",
+            "android-hello manifest must set a NoActionBar theme so no system title bar covers Hobel",
         );
     }
 }

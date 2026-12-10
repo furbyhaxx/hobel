@@ -1,8 +1,8 @@
-//! Rune's own `SplitView` scene showing `SplitView::flat_main` and `SidebarToggle::labels`.
+//! Hobel's own `SplitView` scene showing `SplitView::flat_main` and `SidebarToggle::labels`.
 
-use rune::{El, col, row, text};
-use rune_kit::shell::{self, Sidebar, SidebarRow, SidebarSection, SidebarToggle, SplitView, Toolbar};
-use rune_kit::{IconButton, IconButtonVariant, Kit, Switch};
+use hobel::{El, col, row, text};
+use hobel_kit::shell::{self, Sidebar, SidebarRow, SidebarSection, SidebarToggle, SplitView, Toolbar};
+use hobel_kit::{IconButton, IconButtonVariant, Kit, Switch};
 
 use crate::G;
 

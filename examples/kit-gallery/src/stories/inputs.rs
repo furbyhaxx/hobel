@@ -430,14 +430,14 @@ pub(super) fn text_input_hooks(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
         _ => ("TextInput", 4),
     };
     let open_menu = |name: &'static str| {
-        move |s: &mut G, p: rune::PointerPress, _: &mut Tx| {
+        move |s: &mut G, p: hobel::PointerPress, _: &mut Tx| {
             s.menu_at = Some(p);
             s.pick.insert("hooks-menu-field".into(), name.into());
             s.pick.insert("hooks-status".into(), format!("Context menu on {name} at ({:.0}, {:.0})", p.x, p.y));
         }
     };
     let on_paste = |idx: usize, name: &'static str| {
-        move |s: &mut G, content: &rune::ClipboardContent, _: &mut Tx| {
+        move |s: &mut G, content: &hobel::ClipboardContent, _: &mut Tx| {
             let files = content.files().len();
             if files > 0 {
                 s.edits[idx].insert(&format!("[{files} file(s)]"));

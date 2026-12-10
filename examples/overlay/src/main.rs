@@ -4,7 +4,7 @@
 #![forbid(unsafe_code)]
 
 use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
-use rune::{AppSpec, Color, Cx, El, Icon, Live, Tx, WindowHandle, WindowOptions, WindowSpec, col, el, icon, text};
+use hobel::{AppSpec, Color, Cx, El, Icon, Live, Tx, WindowHandle, WindowOptions, WindowSpec, col, el, icon, text};
 
 static WINDOWED: AtomicBool = AtomicBool::new(false);
 static STROKE: Icon = Icon {
@@ -39,7 +39,7 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
     }
     col().w_full().h_full().padding(40.0).gap(20.0)
         .fill(Color { r: 0.018, g: 0.024, b: 0.03, a: 1.0 })
-        .child(text("Display overlays").font(rune::tok::type_::BODY))
+        .child(text("Display overlays").font(hobel::tok::type_::BODY))
         .child(el().padding(16.0).radius(8.0).fill(green.alpha(0.15))
             .child(text("Test overlay input"))
             .on_press(|s: &mut State| {
@@ -56,14 +56,14 @@ fn poll(s: &mut State, t: f64, _: &mut Tx) -> bool {
     if !WINDOWED.load(Ordering::Relaxed) { s.cursor.set(point(t)); }
     false
 }
-fn setup(s: &mut State, _: rune::Waker) {
+fn setup(s: &mut State, _: hobel::Waker) {
     if !WINDOWED.load(Ordering::Relaxed) || s.overlay { return; }
     let cursor = s.cursor.clone();
     std::thread::spawn(move || {
-        let start = rune::time::now();
+        let start = hobel::time::now();
         for tick in 1..=480 {
             let t = tick as f64 / 120.0;
-            std::thread::sleep((start + std::time::Duration::from_secs_f64(t)).saturating_duration_since(rune::time::now()));
+            std::thread::sleep((start + std::time::Duration::from_secs_f64(t)).saturating_duration_since(hobel::time::now()));
             cursor.set(point(t));
         }
     });
@@ -73,7 +73,7 @@ fn spec() -> AppSpec<State> {
 }
 fn main() {
     WINDOWED.store(!std::env::args().any(|a| matches!(a.as_str(), "--snap" | "--trace" | "--tree" | "--frames" | "--strip" | "--first-pixels" | "--list-scenes" | "--list-windows")), Ordering::Relaxed);
-    rune::run_windows(|displays| {
+    hobel::run_windows(|displays| {
         let controls = init();
         let cursor = controls.cursor.clone();
         let overlays = controls.overlays.clone();

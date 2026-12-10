@@ -1,6 +1,6 @@
 //! No window/pixel readback. Import/encode/submit CPU and GPU render-pass timestamp duration.
-use rune::native_surface::{NativeSurface, SurfaceDraw, SurfaceFit, SurfaceRenderer, synthetic};
-use rune::render::{Gpu, OFFSCREEN_FORMAT};
+use hobel::native_surface::{NativeSurface, SurfaceDraw, SurfaceFit, SurfaceRenderer, synthetic};
+use hobel::render::{Gpu, OFFSCREEN_FORMAT};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -43,7 +43,7 @@ pub fn run() {
                 before_instance: 0,
                 rect: [(i as u32 % columns * w) as f32, (i as u32 / columns * h) as f32, w as f32, h as f32],
                 radii: [0.0; 4],
-                clip: rune::render::NO_CLIP,
+                clip: hobel::render::NO_CLIP,
                 fade: [0; 4],
                 opacity: 1.0,
             })
@@ -54,7 +54,7 @@ pub fn run() {
         let buffers: Vec<Vec<_>> = (0..tiles)
             .map(|_| {
                 (0..3)
-                    .map(|i| rune::native_surface::macos::PixelBuffer::from_bytes(&synthetic(w, h, i)).unwrap())
+                    .map(|i| hobel::native_surface::macos::PixelBuffer::from_bytes(&synthetic(w, h, i)).unwrap())
                     .collect()
             })
             .collect();
@@ -63,7 +63,7 @@ pub fn run() {
             timings.lock().unwrap().clear();
             let mut cpu = Vec::new();
             for frame in 0..30 {
-                let begin = rune::time::now();
+                let begin = hobel::time::now();
                 for (i, s) in surfaces.iter().enumerate() {
                     #[cfg(target_os = "macos")]
                     s.push(buffers[i][frame % 3].clone(), (run * 30 + frame) as u64).unwrap();

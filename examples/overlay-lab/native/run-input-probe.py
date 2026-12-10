@@ -3,7 +3,7 @@ import ast, json, os, pathlib, re, selectors, socket, subprocess, sys, time
 
 root = pathlib.Path(sys.argv[1])
 control = root / 'input.sock'
-env = dict(os.environ, OVERLAY_LAB_SECONDS='90', RUNE_OVERLAY_TRACE_INPUT='1',
+env = dict(os.environ, OVERLAY_LAB_SECONDS='90', HOBEL_OVERLAY_TRACE_INPUT='1',
            OVERLAY_LAB_INCLUDE_IN_CAPTURE='1')
 underlay = subprocess.Popen([str(root/'overlay-lab')], env=dict(env, OVERLAY_LAB_UNDERLAY='1'),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -47,7 +47,7 @@ def command(value):
         return client.recv(4096).decode()
 
 def move(start, finish, click=False):
-    helper = os.environ.get('OVERLAY_MOUSE_HELPER', str(pathlib.Path.home()/'tmp/rune-overlay-probe/mouse-path'))
+    helper = os.environ.get('OVERLAY_MOUSE_HELPER', str(pathlib.Path.home()/'tmp/hobel-overlay-probe/mouse-path'))
     result = subprocess.run([helper, *map(str, start+finish), '32'] + (['click'] if click else []),
                             capture_output=True, text=True, timeout=5)
     print(result.stdout.strip(), flush=True)

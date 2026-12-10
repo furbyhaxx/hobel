@@ -1,4 +1,4 @@
-//! Sandboxed `wasm32-unknown-unknown` LaTeX display-math parser & layout module for `rune-kit`.
+//! Sandboxed `wasm32-unknown-unknown` LaTeX display-math parser & layout module for `hobel-kit`.
 //!
 //! All security limits (fuel, linear memory, wall-clock deadline, and full binary wire validation)
 //! are enforced on the host outside this module. This guest is kept minimal and emits a compact

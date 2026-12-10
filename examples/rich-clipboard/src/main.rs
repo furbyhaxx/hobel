@@ -10,17 +10,17 @@
 //! HTML (on macOS, RTF-only sources arrive converted to HTML). Each paste also prints its
 //! HTML. "Copy formatted" puts plain text, HTML and RTF on the clipboard: paste it into
 //! TextEdit or Mail and it keeps its bold and italic. "Read clipboard" looks without pasting.
-//! "Check revision" reads `rune::clipboard::revision()` without opening the clipboard's
+//! "Check revision" reads `hobel::clipboard::revision()` without opening the clipboard's
 //! contents (available on macOS and Windows; unavailable on Linux and web).
 //! Selecting text in the field shows a floating formatting bar above the selection's line boxes;
 //! right-clicking the field or clicking the sample line prints the hit-tested UTF-8 byte offset.
 
 #![forbid(unsafe_code)]
 
-use rune::clipboard;
-use rune::color::hex;
-use rune::tok::{self, radius, space, type_};
-use rune::{AppSpec, ClipboardContent, Color, Cx, El, LineFill, Mark, OptionAsAlt, Phase, PillStyle, Pixels, Span, SpanBox, TextEdit, Tx, col, el, rich, row, text, text_input};
+use hobel::clipboard;
+use hobel::color::hex;
+use hobel::tok::{self, radius, space, type_};
+use hobel::{AppSpec, ClipboardContent, Color, Cx, El, LineFill, Mark, OptionAsAlt, Phase, PillStyle, Pixels, Span, SpanBox, TextEdit, Tx, col, el, rich, row, text, text_input};
 
 const SAMPLE_TEXT: &str = "Click here or right-click the field to hit-test a UTF-8 byte offset.";
 
@@ -209,9 +209,9 @@ fn service_pill_style(id: &str) -> PillStyle {
 }
 
 fn sample() -> ClipboardContent {
-    ClipboardContent::new("Rune copies bold, italic and coloured text.")
-        .with_html("Rune copies <b>bold</b>, <i>italic</i> and <span style=\"color:#e05252\">coloured</span> text.")
-        .with_rtf(r"{\rtf1\ansi{\fonttbl\f0\fswiss Helvetica;}\f0 Rune copies {\b bold}, {\i italic} and coloured text.}")
+    ClipboardContent::new("Hobel copies bold, italic and coloured text.")
+        .with_html("Hobel copies <b>bold</b>, <i>italic</i> and <span style=\"color:#e05252\">coloured</span> text.")
+        .with_rtf(r"{\rtf1\ansi{\fonttbl\f0\fswiss Helvetica;}\f0 Hobel copies {\b bold}, {\i italic} and coloured text.}")
 }
 
 fn seen(s: &mut State, how: &'static str, content: &ClipboardContent) {
@@ -554,10 +554,10 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 fn main() {
-    rune::run(AppSpec::<State> {
+    hobel::run(AppSpec::<State> {
         scenes: &[
             ("selected", |s| {
-                s.field = TextEdit::new("Rune copies bold, italic and coloured text.").rich();
+                s.field = TextEdit::new("Hobel copies bold, italic and coloured text.").rich();
                 s.field.focused = true;
                 s.field.set_selection(12, 24);
             }),
@@ -572,7 +572,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn a_rich_paste_shows_its_forms_and_the_field_keeps_the_text() {
@@ -627,7 +627,7 @@ mod tests {
 
         // Select text in the field: the floating bar mounts over the selection's line boxes.
         rt.update(|s, tx| {
-            s.field = TextEdit::new("Rune copies bold, italic and coloured text.").rich();
+            s.field = TextEdit::new("Hobel copies bold, italic and coloured text.").rich();
             s.field.focused = true;
             s.field.set_selection(12, 24);
             tx.instant();
@@ -686,9 +686,9 @@ mod tests {
         rt.frame(0.0);
         assert!(rt.find("copy-status").is_some());
 
-        rt.key(rune::KeyEvent {
-            key: rune::Key::Command('c'),
-            mods: rune::Mods { cmd: true, ..rune::Mods::default() },
+        rt.key(hobel::KeyEvent {
+            key: hobel::Key::Command('c'),
+            mods: hobel::Mods { cmd: true, ..hobel::Mods::default() },
         });
         rt.frame(0.0);
 
@@ -727,7 +727,7 @@ mod tests {
         // Focus field and arrow right: on_input_selection updates readout in the same frame.
         rt.update(|s, _| s.field.focused = true);
         rt.frame(1.0 / 60.0);
-        rt.key(rune::KeyEvent::from(rune::Key::Right));
+        rt.key(hobel::KeyEvent::from(hobel::Key::Right));
         rt.frame(1.0 / 60.0);
         assert_eq!(rt.state.selection_readout, (1, 1));
         assert_eq!(rt.state.selection_events, 1);
@@ -739,7 +739,7 @@ mod tests {
         for step in 0..80 {
             let px = fr[0] + 8.0 + step as f32 * 4.0;
             rt.pointer_move(px, py);
-            if rt.cursor() == rune::Cursor::Pointer {
+            if rt.cursor() == hobel::Cursor::Pointer {
                 pill_pt = Some((px, py));
                 break;
             }

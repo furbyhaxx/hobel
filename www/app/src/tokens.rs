@@ -1,13 +1,13 @@
 //! The page's tokens: black, one neutral at four strengths, hairlines as translucent white and
-//! Rune's blue ink as the only accent. One sans (Geist) and one mono (Geist Mono), line heights
+//! Hobel's blue ink as the only accent. One sans (Geist) and one mono (Geist Mono), line heights
 //! on the 4 pt grid.
 
-use rune::{Color, TextStyle, oklch};
+use hobel::{Color, TextStyle, oklch};
 
 pub const BG: Color = Color::BLACK;
 
 pub fn fg() -> Color {
-    rune::color::hex("#ededed").unwrap_or(Color::WHITE)
+    hobel::color::hex("#ededed").unwrap_or(Color::WHITE)
 }
 pub fn fg2() -> Color {
     Color::WHITE.alpha(0.62)

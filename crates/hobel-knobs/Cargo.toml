@@ -1,0 +1,21 @@
+[package]
+name = "hobel-knobs"
+version = "0.0.3"
+edition.workspace = true
+license.workspace = true
+description = "Live tuning values for Hobel apps: knobs in groups, and the ⌘⇧K panel that tunes them."
+
+[dependencies]
+hobel = { workspace = true }
+
+[features]
+# The panel and its live values. Dev builds only: without it, knobs read their defaults.
+panel = []
+
+[dev-dependencies]
+hobel = { workspace = true, default-features = true }
+# The tests drive the panel, so they build with it on.
+hobel-knobs = { path = ".", features = ["panel"] }
+
+[lints]
+workspace = true

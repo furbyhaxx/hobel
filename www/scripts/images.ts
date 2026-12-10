@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// `bun run images`: cuts the page's images from Rune's own renders in demo/ into AVIF at the sizes the page shows
+// `bun run images`: cuts the page's images from Hobel's own renders in demo/ into AVIF at the sizes the page shows
 // them, into public/img/. The widths and aspect ratios here match the `Picture`s in app/src/sections.rs.
 // Needs ImageMagick 7 with AVIF. The outputs are committed, so a build never needs it.
 import { mkdirSync, rmSync, statSync } from "node:fs"

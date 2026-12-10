@@ -6,8 +6,8 @@ bottom row of five tiles that reflow around whichever one has focus. A seeded ch
 them (a few times a second, with bursts of six to twelve taps 30–60 ms apart), so nearly every
 frame has springs in flight.
 
-`chaos/` (`motion-bento-chaos`) holds everything that isn't Rune: the model, the schedule, the
-look (colours, grid, spring tunings) and the frame meter. It has no Rune dependency, so another
+`chaos/` (`motion-bento-chaos`) holds everything that isn't Hobel: the model, the schedule, the
+look (colours, grid, spring tunings) and the frame meter. It has no Hobel dependency, so another
 toolkit can build the same window and play the same schedule.
 
 ```sh
@@ -17,14 +17,14 @@ cargo run -p motion-bento --profile perf -- --seed 7 --duration 30 --intensity 1
 | Flag | Default | |
 | --- | --- | --- |
 | `--seed N` | 1 | Names one schedule, and every random choice its taps make. |
-| `--duration S` | 20 | Seconds of chaos. The window quits a second later. Rune's headless runs read it too. |
+| `--duration S` | 20 | Seconds of chaos. The window quits a second later. Hobel's headless runs read it too. |
 | `--intensity X` | 1 | Scales the rate of taps: 2 is twice as many. |
 | `--variant NAME` | `default` | Spring tuning: `default`, `bouncy` or `stiff`. |
 | `--metrics PATH` | | Write the frame meter's JSON when the run ends (a headless run: at `--duration` + 1 s). |
 | `--hud` | off | Show the frame meter from the start. `H` toggles it. |
 | `--present-times` | off | Opt into `App::on_frame_presented` to show actual encode-to-present latency and skipped-frame counts in `--hud` and `--metrics` (macOS Metal, Windows DX12/DXGI, and Linux Wayland `wp_presentation`). |
 | `--stay` | off | Keep the window open after the schedule ends. |
-| `--emit-script PATH` | | Write the schedule as a Rune headless script and exit. |
+| `--emit-script PATH` | | Write the schedule as a Hobel headless script and exit. |
 | `--load N` | | Stress mode: a wall of N live controls instead of the bento. |
 | `--ramp A:B` | | Stress mode, growing from A to B controls by ×√2 a step. Sets `--duration` unless given. |
 | `--hold S` | 2.5 | Seconds a ramp spends at each step. |
@@ -48,7 +48,7 @@ motion-bento --seed 7 --ramp 32:1024 --frames ramp.csv --snap end.png --at 29.6 
 
 With `--hud`, the header shows a frame-time readout and graph against the 120 Hz and 60 Hz budgets.
 
-The wall is built the way a Rune app should build it (`src/stress/live.rs`): each card's inside is
+The wall is built the way a Hobel app should build it (`src/stress/live.rs`): each card's inside is
 a `memo` built once per size, and its reading, bars, switch, progress and colours are `Live`
 values that `poll` sets, so the view runs and commits only when the wall reshuffles or grows.
 `--naive` (`src/stress/naive.rs`) rebuilds every card every frame, as a first port would.

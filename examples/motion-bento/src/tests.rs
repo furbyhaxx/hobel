@@ -1,6 +1,6 @@
 use motion_bento_chaos::schedule::{TAP_LEAD, schedule};
 use motion_bento_chaos::{Config, Model};
-use rune::{Env, Runtime};
+use hobel::{Env, Runtime};
 
 use std::time::Duration;
 
@@ -48,7 +48,7 @@ fn script_taps_reach_the_same_state_as_the_schedule() {
 
 #[test]
 fn present_telemetry_correlates_latency_and_skipped_drawables() {
-    let base = rune::time::now();
+    let base = hobel::time::now();
     let mut telemetry = PresentTelemetry::default();
     assert_eq!(telemetry.hud_line(), "present waiting (macOS Metal)");
     assert_eq!(telemetry.summary_note(), None);

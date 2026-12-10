@@ -1,7 +1,7 @@
-// A panel a Rune app hosts: a header that counts presses, a pulse driven by task.wait, a
+// A panel a Hobel app hosts: a header that counts presses, a pulse driven by task.wait, a
 // signal, and a 1,000-row virtual list. Edit this file while the app runs: it reloads in place
 // and keeps the selection and counters (saveHotState / loadHotState).
-const ui = require("@rune/ui");
+const ui = require("@hobel/ui");
 const rows = require("@self/rows");
 const showcase = require("@self/showcase");
 
@@ -23,7 +23,7 @@ const items = rows.items(1000);
 let listVersion = 0;
 let headerVersion = 0;
 let pulsing = null;
-const pinged = require("@rune/signal").new();
+const pinged = require("@hobel/signal").new();
 
 function changed(list) {
   headerVersion += 1;

@@ -1,7 +1,7 @@
-use rune::Env;
-use rune::compose::{Compositor, Frame};
-use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
-use rune::runtime::Runtime;
+use hobel::Env;
+use hobel::compose::{Compositor, Frame};
+use hobel::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+use hobel::runtime::Runtime;
 
 use crate::knobs::{Scene, specs};
 use crate::{Lab, ui};
@@ -32,7 +32,7 @@ static GPU_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[test]
 fn apply_opacity_preserves_windfoil_glyph_outline_record_in_border() {
-    use rune::render::{Instance, KIND_GLYPH, KIND_GRADIENT, KIND_IMAGE, KIND_RECT, NO_CLIP};
+    use hobel::render::{Instance, KIND_GLYPH, KIND_GRADIENT, KIND_IMAGE, KIND_RECT, NO_CLIP};
 
     let glyph = Instance {
         rect: [10.0, 20.0, 9.0, 14.0],
@@ -243,7 +243,7 @@ fn amd_removed_device_recreation_needs_release_gpu() {
     dev1.poll(wgpu::PollType::wait_indefinitely()).ok();
     assert!(gfx.res.is_some());
 
-    // 2. Remove the AMD D3D12 device on purpose, then drop Rune's own surface/renderer/device
+    // 2. Remove the AMD D3D12 device on purpose, then drop Hobel's own surface/renderer/device
     // while LabGfx still owns LabGfx::res (the exact pre-fix Host::reattach state).
     // SAFETY: triggering intentional device removal on the test's own DX12 device.
     unsafe {
@@ -318,14 +318,14 @@ fn amd_removed_device_recreation_needs_release_gpu() {
 /// Off-screen Windows D3D12 proof on the AMD hardware adapter: 3 `ID3D12Device5::RemoveDevice`
 /// removals separated by 10 s on a synthetic clock (with `release_gpu()` and a healthy `lens-frost`
 /// frame between each) keep attempts 1-2 on AMD hardware, switch attempt 3 to WARP
-/// (`DeviceType::Cpu`) via `rune_gpu::pick::pick_software` and render cleanly, and 3 subsequent
+/// (`DeviceType::Cpu`) via `hobel_gpu::pick::pick_software` and render cleanly, and 3 subsequent
 /// WARP removals 10 s apart reach `LossEffect::GiveUp`.
 #[cfg(target_os = "windows")]
 #[allow(unsafe_code)]
 #[test]
 fn amd_repeated_removals_fall_back_to_warp_then_give_up() {
     use std::time::Duration;
-    use rune_gpu::fallback::{GpuMode, LossEffect, LossEvent, LossState, Policy, step_loss};
+    use hobel_gpu::fallback::{GpuMode, LossEffect, LossEvent, LossState, Policy, step_loss};
     use windows::Win32::Graphics::Direct3D12::ID3D12Device5;
     use windows::core::Interface;
 
@@ -416,7 +416,7 @@ fn amd_repeated_removals_fall_back_to_warp_then_give_up() {
     let mut off = Offscreen::new(&dev, size.0, size.1);
     render_frame(&mut gfx, &mut rt, &dev, &queue, &mut ui_ren, &off, 0.0);
 
-    let mut now = rune::time::now();
+    let mut now = hobel::time::now();
     let mut loss_state = LossState::default();
 
     // 3 AMD removals separated by 10 s with a healthy off-screen frame between each:
@@ -445,7 +445,7 @@ fn amd_repeated_removals_fall_back_to_warp_then_give_up() {
             assert_ne!(info.device_type, wgpu::DeviceType::Cpu, "attempt {attempt} must stay on AMD hardware");
         } else {
             assert_eq!(effect, LossEffect::Replace { mode: GpuMode::Software, switched_to_software: true });
-            let pick = rune_gpu::pick::pick_software(&instance, None)
+            let pick = hobel_gpu::pick::pick_software(&instance, None)
                 .expect("Windows DX12 must pick WARP on software fallback");
             adapter = pick.adapter;
             assert_eq!(adapter.get_info().device_type, wgpu::DeviceType::Cpu, "attempt 3 must switch to WARP");
@@ -479,7 +479,7 @@ fn amd_repeated_removals_fall_back_to_warp_then_give_up() {
 
         if warp_attempt < 3 {
             assert_eq!(effect, LossEffect::Replace { mode: GpuMode::Software, switched_to_software: false });
-            let pick = rune_gpu::pick::pick_software(&instance, None)
+            let pick = hobel_gpu::pick::pick_software(&instance, None)
                 .expect("WARP must remain available for retries");
             adapter = pick.adapter;
             assert_eq!(adapter.get_info().device_type, wgpu::DeviceType::Cpu);

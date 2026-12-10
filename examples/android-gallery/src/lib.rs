@@ -1,7 +1,7 @@
 //! Native Android gallery: a first page with what the platform reports and a button for each
 //! demo page (the `kit-gallery` components, mobile shell, keyboard dialog, native message dialog,
 //! notifications and media), exercising touch, insets, links and lifecycle through
-//! `RuneView` / `RuneActivity`.
+//! `HobelView` / `HobelActivity`.
 //!
 //! Build an APK with `scripts/android-run.sh --build-only examples/android-gallery`.
 
@@ -20,9 +20,9 @@ mod platform_apis;
 pub fn start() {
     #[cfg(target_os = "android")]
     {
-        let _ = rune::background::on_run(platform_apis::on_background_job);
-        let dirs = rune::dirs::AppDirs::new("dev.rune.gallery");
-        let languages = rune_i18n::system_languages();
+        let _ = hobel::background::on_run(platform_apis::on_background_job);
+        let dirs = hobel::dirs::AppDirs::new("dev.rune.gallery");
+        let languages = hobel_i18n::system_languages();
         eprintln!("Android gallery startup: dirs={dirs:?}, languages={languages:?}");
     }
     #[cfg(target_os = "android")]
@@ -32,11 +32,11 @@ pub fn start() {
     app.run();
 }
 
-rune::android_main!(start);
+hobel::android_main!(start);
 
 #[cfg(test)]
 mod tests {
-    use rune::{Env, TouchPhase};
+    use hobel::{Env, TouchPhase};
 
     #[test]
     fn android_gallery_runs_with_touch_controls_and_400ms_long_press() {
@@ -69,7 +69,7 @@ mod tests {
         let manifest = include_str!("../AndroidManifest.xml");
         assert!(
             manifest.contains(r#"android:theme="@android:style/Theme.DeviceDefault.NoActionBar""#),
-            "android-gallery manifest must set a NoActionBar theme so no system title bar covers Rune",
+            "android-gallery manifest must set a NoActionBar theme so no system title bar covers Hobel",
         );
 
         let mut rt = crate::hub::app().headless_runtime((390.0, 844.0), Env::new(true, 3.0));

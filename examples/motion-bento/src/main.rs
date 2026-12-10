@@ -23,8 +23,8 @@ use motion_bento_chaos::stress::Wall;
 use motion_bento_chaos::model::SCENES;
 use motion_bento_chaos::schedule::START;
 use motion_bento_chaos::{Action, Config, Meter, Model, Player, script_json};
-use rune::{AppSpec, Cx, El, FrameOutcome, Key, KeyEvent, Live, Tx, col, el, memo, row, spacer, text};
-use rune_kit::{Kit, RollingText};
+use hobel::{AppSpec, Cx, El, FrameOutcome, Key, KeyEvent, Live, Tx, col, el, memo, row, spacer, text};
+use hobel_kit::{Kit, RollingText};
 
 use style::{c, caption, font, nums, spring};
 
@@ -34,7 +34,7 @@ static CONFIG: OnceLock<Config> = OnceLock::new();
 #[derive(Default)]
 pub(crate) struct PresentTelemetry {
     /// `(seq, encoded_at, presents_at)` for in-flight drawn frames (capped at 64 entries).
-    pending: VecDeque<(u64, rune::time::Instant, Option<rune::time::Instant>)>,
+    pending: VecDeque<(u64, hobel::time::Instant, Option<hobel::time::Instant>)>,
     /// Recent encode-to-present durations in ms (capped at 240 samples for HUD percentiles).
     recent_ms: VecDeque<f64>,
     presented: u64,
@@ -49,8 +49,8 @@ impl PresentTelemetry {
     pub(crate) fn record_encoded(
         &mut self,
         seq: u64,
-        encoded_at: rune::time::Instant,
-        presents_at: Option<rune::time::Instant>,
+        encoded_at: hobel::time::Instant,
+        presents_at: Option<hobel::time::Instant>,
     ) {
         if self.pending.len() >= Self::PENDING_CAP {
             self.pending.pop_front();
@@ -58,7 +58,7 @@ impl PresentTelemetry {
         self.pending.push_back((seq, encoded_at, presents_at));
     }
 
-    pub(crate) fn record_presented(&mut self, seq: u64, presented_at: Option<rune::time::Instant>) {
+    pub(crate) fn record_presented(&mut self, seq: u64, presented_at: Option<hobel::time::Instant>) {
         let Some(pos) = self.pending.iter().position(|(s, _, _)| *s == seq) else { return };
         let Some((_, encoded_at, _)) = self.pending.remove(pos) else { return };
         match presented_at {
@@ -138,7 +138,7 @@ pub struct State {
 impl State {
     fn new() -> State {
         let cfg = config();
-        let scripted = rune::tooling::headless_run().is_some_and(|r| r.script().is_some());
+        let scripted = hobel::tooling::headless_run().is_some_and(|r| r.script().is_some());
         let m = Model::new(cfg.seed);
         let mut k = Kit::neutral(true);
         k.c.bg_accent = c(color::ACCENT);
@@ -231,8 +231,8 @@ fn poll(s: &mut State, t: f64, tx: &mut Tx) -> bool {
         s.ended = true;
         METER.with(|m| m.borrow_mut().as_mut().map(Meter::end));
     }
-    // Not `rune::is_headless()`: it reads the process's arguments, where `--variant` is ours.
-    let headless = rune::tooling::headless_run().is_some();
+    // Not `hobel::is_headless()`: it reads the process's arguments, where `--variant` is ours.
+    let headless = hobel::tooling::headless_run().is_some();
     if !headless && !cfg.stay {
         if t >= cfg.duration + 1.0 {
             s.write_metrics();
@@ -390,7 +390,7 @@ fn main() {
     }
     CONFIG.set(cfg).ok();
     METER.with(|m| {
-        let mut meter = Meter::new("rune", 120.0);
+        let mut meter = Meter::new("hobel", 120.0);
         meter.note("work", "update_ms + encode_ms: events, poll, view, layout, paint, upload and encode, to submit");
         meter.note("build", "update_ms: events, poll, view, layout and paint");
         meter.note("variant", &config().variant);
@@ -407,7 +407,7 @@ fn main() {
         min_size: Some((grid::WIDTH, grid::HEIGHT)),
         ..AppSpec::new("Motion bento", (grid::WIDTH, grid::HEIGHT), State::new, view)
     };
-    let mut app = rune::App::new(spec)
+    let mut app = hobel::App::new(spec)
         .args(rest.into_iter().skip(1))
         .on_close(on_close)
         .on_frame_encoded(|f| {

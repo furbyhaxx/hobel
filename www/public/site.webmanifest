@@ -1,6 +1,6 @@
 {
-  "name": "Rune",
-  "short_name": "Rune",
+  "name": "Hobel",
+  "short_name": "Hobel",
   "description": "A Rust UI framework with its own GPU renderer, text, layout and spring animation.",
   "start_url": "./",
   "display": "browser",

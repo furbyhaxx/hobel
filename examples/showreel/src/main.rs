@@ -1,4 +1,4 @@
-//! Showreel: purpose-made 960×540 scenes for Rune's showcase video. Each scene animates itself from
+//! Showreel: purpose-made 960×540 scenes for Hobel's showcase video. Each scene animates itself from
 //! the (virtual) clock, so a headless `--video` run records it frame-exact:
 //!
 //!     showreel --scene deploy --video deploy.mp4 --size 960x540 --scale 2 --duration 4
@@ -9,7 +9,7 @@ mod gfx;
 mod kit;
 mod scenes;
 
-use rune::{AppSpec, Cx, El};
+use hobel::{AppSpec, Cx, El};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Scene {
@@ -30,7 +30,7 @@ pub enum Scene {
 #[derive(Default)]
 pub struct State {
     pub scene: Scene,
-    /// Seconds since the scene started (Rune's virtual clock when headless).
+    /// Seconds since the scene started (Hobel's virtual clock when headless).
     pub t: f64,
 }
 
@@ -51,7 +51,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 fn main() {
-    let app = rune::App::new(AppSpec::<State> {
+    let app = hobel::App::new(AppSpec::<State> {
         scenes: &[
             ("word", |s| s.scene = Scene::Word),
             ("card", |s| s.scene = Scene::Card),
@@ -66,9 +66,9 @@ fn main() {
             ("type", |s| s.scene = Scene::Type),
         ],
         fonts: &[
-            include_bytes!("../../../crates/rune/assets/Inter-Regular.ttf"),
-            include_bytes!("../../../crates/rune/assets/Inter-Medium.ttf"),
-            include_bytes!("../../../crates/rune/assets/Inter-SemiBold.ttf"),
+            include_bytes!("../../../crates/hobel/assets/Inter-Regular.ttf"),
+            include_bytes!("../../../crates/hobel/assets/Inter-Medium.ttf"),
+            include_bytes!("../../../crates/hobel/assets/Inter-SemiBold.ttf"),
             include_bytes!("../../../themes/opencode/assets/fonts/IBMPlexMono-Medium.ttf"),
         ],
         families: ("Inter", "IBM Plex Mono"),

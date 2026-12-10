@@ -21,7 +21,7 @@ static void setAlpha(NSWindow *window, SEL selector, CGFloat alpha) {
     originalAlpha(window, selector, alpha);
     if (![window isKindOfClass:NSPanel.class]) return;
     fprintf(stderr, "probe alpha window=%ld alpha=%.1f time=%.9f\n", (long)window.windowNumber, alpha, CACurrentMediaTime());
-    // Opt-in measurement assistance, not Rune behavior. Alpha-only reveal reuses a
+    // Opt-in measurement assistance, not Hobel behavior. Alpha-only reveal reuses a
     // previously submitted drawable; Metal cannot timestamp its compositor reveal.
     if (alpha == 1 && getenv("OVERLAY_PROBE_REDRAW")) {
         double deadline = CACurrentMediaTime() + 2;
@@ -41,7 +41,7 @@ static id<CAMetalDrawable> nextDrawable(id layer, SEL selector) {
     for (NSWindow *window in NSApp.windows) {
         CALayer *root = window.contentView.layer;
         for (CALayer *p = layer; p; p = p.superlayer) {
-            // Rune forwards source-window readbacks to the adopted content view. Its
+            // Hobel forwards source-window readbacks to the adopted content view. Its
             // real NSView.window identifies the panel rather than the hidden source.
             if (p == root) { windowID = window.contentView.window.windowNumber; break; }
         }

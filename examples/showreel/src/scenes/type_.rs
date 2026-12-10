@@ -2,7 +2,7 @@
 //! double click selects two words and a format bar springs up over them. Made for macro shots
 //! (`--scale 6`), where the glyph edges are the subject.
 
-use rune::{Cx, El, TextStyle, col, el, row, text};
+use hobel::{Cx, El, TextStyle, col, el, row, text};
 
 use crate::kit::*;
 use crate::State;

@@ -49,4 +49,4 @@ const server = Bun.serve({
     return new Response(new Uint8Array(body), { status: response.status, headers })
   },
 })
-console.log(`rune-www on ${server.url}rune/`)
+console.log(`hobel-www on ${server.url}hobel/`)

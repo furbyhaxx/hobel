@@ -5,10 +5,10 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rune = { workspace = true, default-features = true, features = ["keys-overlay"] }
-rune-motion = { workspace = true }
-rune-fx = { workspace = true }
-rune-light = { workspace = true }
+hobel = { workspace = true, default-features = true, features = ["keys-overlay"] }
+hobel-motion = { workspace = true }
+hobel-fx = { workspace = true }
+hobel-light = { workspace = true }
 wgpu = { workspace = true, features = ["std", "parking_lot", "wgsl"] }
 bytemuck = { workspace = true }
 
@@ -20,7 +20,7 @@ wgpu = { workspace = true, features = ["dx12"] }
 
 [target.'cfg(target_os = "windows")'.dev-dependencies]
 pollster = { workspace = true }
-rune-gpu = { workspace = true }
+hobel-gpu = { workspace = true }
 windows = { workspace = true, features = ["Win32_Graphics_Direct3D12"] }
 
 [target.'cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32"), not(target_os = "windows")))'.dependencies]

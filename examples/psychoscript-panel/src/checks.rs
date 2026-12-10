@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
-use rune::time::now;
-use rune_psychoscript::{Data, ErrorKind, Script, ScriptOptions, Sources};
+use hobel::time::now;
+use hobel_psychoscript::{Data, ErrorKind, Script, ScriptOptions, Sources};
 
 use crate::State;
 
@@ -65,7 +65,7 @@ fn render_error() -> Check {
     let script = Script::new(
         "broken",
         Sources::single(
-            "const ui = require('@rune/ui');\nmodule.exports = { render() { const t = null; return ui.text(t.field); } };",
+            "const ui = require('@hobel/ui');\nmodule.exports = { render() { const t = null; return ui.text(t.field); } };",
         ),
     );
     let el = script.render_uncached::<State>("render", true);
@@ -155,7 +155,7 @@ fn host_signal_and_async() -> Check {
         let signal = host.signal("changed")?;
         let double = host.async_function("double", |_, args, done| {
             let n = args.first().and_then(|v| v.as_f64()).unwrap_or(0.0);
-            rune_psychoscript::spawn_blocking(move || done.complete(n * 2.0));
+            hobel_psychoscript::spawn_blocking(move || done.complete(n * 2.0));
             Ok(())
         })?;
         let ctx = host.ctx();
@@ -170,11 +170,11 @@ fn host_signal_and_async() -> Check {
     script.fire("changed", [Data::from("hello")]);
     script.call("start", []).ok();
     // The async result arrives on a worker thread; poll until the Promise resolves.
-    let mut rt = rune::Runtime::new(
+    let mut rt = hobel::Runtime::new(
         (),
-        |_: &(), _: &mut rune::Cx<()>| rune::el(),
+        |_: &(), _: &mut hobel::Cx<()>| hobel::el(),
         (10.0, 10.0),
-        rune::Env::new(true, 1.0),
+        hobel::Env::new(true, 1.0),
     );
     let mut now = 0.0;
     for _ in 0..200 {

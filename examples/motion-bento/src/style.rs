@@ -1,14 +1,14 @@
-//! The shared look in Rune terms: colours, type and the tile frame every tile sits in.
+//! The shared look in Hobel terms: colours, type and the tile frame every tile sits in.
 
 use motion_bento_chaos::look::{self, Lch, color, grid};
-use rune::{Color, El, TextStyle, col, oklcha, row, spacer, text};
+use hobel::{Color, El, TextStyle, col, oklcha, row, spacer, text};
 
 pub fn c(l: Lch) -> Color {
     oklcha(l.l, l.c, l.h, l.a)
 }
 
-pub fn spring(s: look::Spring) -> rune::Spring {
-    rune::Spring::new(s.duration, s.bounce)
+pub fn spring(s: look::Spring) -> hobel::Spring {
+    hobel::Spring::new(s.duration, s.bounce)
 }
 
 pub fn font(size: f32, weight: f32) -> TextStyle {

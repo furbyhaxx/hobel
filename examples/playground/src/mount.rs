@@ -2,8 +2,8 @@
 //! records mount state and mounts a chained badge in the same frame before drawing, with no
 //! one-frame lag.
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cx, El, Transition, Tx, col, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cx, El, Transition, Tx, col, row, text};
 
 #[derive(Default)]
 pub(crate) struct MountDemo {

@@ -1,5 +1,5 @@
-// Showcase of rune-psychoscript layout, transform, outline, clip, line-clamp, matched-flight, and ARIA props.
-const ui = require("@rune/ui");
+// Showcase of hobel-psychoscript layout, transform, outline, clip, line-clamp, matched-flight, and ARIA props.
+const ui = require("@hobel/ui");
 
 const CARD = Object.freeze({
   pad: 12,
@@ -11,7 +11,7 @@ const CARD = Object.freeze({
 });
 
 const SAMPLE_TEXT =
-  "Shared-element flights, line clamping, equal-column grids, percentage sizes, rounded clips, outlines, and 2D transforms all map directly onto Rune El builders from PsychoScript without a custom host node.";
+  "Shared-element flights, line clamping, equal-column grids, percentage sizes, rounded clips, outlines, and 2D transforms all map directly onto Hobel El builders from PsychoScript without a custom host node.";
 
 const PILLS = ["Alpha", "Bravo", "Charlie"];
 

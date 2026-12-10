@@ -1,11 +1,11 @@
 //! Stress scenes for the Lighthouse performance benchmark.
 //!
-//! Scenes are intentionally written the way a typical developer writes a Rune app out of the box—
+//! Scenes are intentionally written the way a typical developer writes a Hobel app out of the box—
 //! without hand-tuned `memo(...)` wrappers—so regressions and framework-level wins show up
 //! honestly across desktop, web, iOS, and Android.
 
-use rune::{col, el, row, text, Cx, El, GrowthSpec, LiveText, ScrollSpec, TextEdit};
-use rune_kit::{
+use hobel::{col, el, row, text, Cx, El, GrowthSpec, LiveText, ScrollSpec, TextEdit};
+use hobel_kit::{
     glyphs, Avatar, Badge, BadgeVariant, Button, ButtonVariant, Chip, ChipVariant, Kit, ListTile,
     NavDestination, NavStack, NavTransition, NavigationBar, NavigationBarStyle, Navigator,
     ProgressButton, Scaffold, TextInput, TopAppBar,
@@ -106,7 +106,7 @@ impl State {
                 score: 10 + (i * 7) % 90,
             })
             .collect();
-        let workload = rune::env::var("RUNE_LIGHTHOUSE_WORKLOAD")
+        let workload = hobel::env::var("HOBEL_LIGHTHOUSE_WORKLOAD")
             .and_then(|v| match v.as_str() {
                 "dense-feed" => Some(Workload::DenseFeed),
                 "virtual-feed" => Some(Workload::VirtualFeed),
@@ -188,7 +188,7 @@ pub fn render_view(s: &State, cx: &mut Cx<State>) -> El {
     };
     Scaffold::new(content)
         .top_app_bar(
-            TopAppBar::new("Rune Lighthouse").trailing(
+            TopAppBar::new("Hobel Lighthouse").trailing(
                 Button::new(if s.auto_drive { "Pause" } else { "Run" })
                     .variant(ButtonVariant::Ghost)
                     .on_press(|s: &mut State| s.auto_drive = !s.auto_drive)

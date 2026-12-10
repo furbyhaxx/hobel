@@ -1,10 +1,10 @@
 //! The "Controls/Motion/Reveal pacing" playground story: demonstrates `El::reveal` word fades
 //! with optional concurrent motion, ready to run with `App::reveal_fps(30.0)` (pass
-//! `--reveal-fps 30` or `RUNE_REVEAL_FPS=30` to the playground binary; `--reveal-fps` wins
+//! `--reveal-fps 30` or `HOBEL_REVEAL_FPS=30` to the playground binary; `--reveal-fps` wins
 //! when both are set).
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cycle, Cx, El, Story, TextStyle, col, el, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cycle, Cx, El, Story, TextStyle, col, el, row, text};
 
 const CHUNKS: &[&str] = &[
     "Opt-in App::reveal_fps(30.0) lets a streaming chat tail wake on a 30 Hz timer instead of holding the 120 Hz display link.",
@@ -143,7 +143,7 @@ pub(crate) fn view(s: &RevealFpsDemo, cx: &mut Cx<RevealFpsDemo>) -> El {
                     .radius(radius::MD)
                     .fill(t.card)
                     .outline(1.0, 0.0, t.card_border)
-                    .motion(rune::Spring::NONE)
+                    .motion(hobel::Spring::NONE)
                     .child(
                         text(content)
                             .key("reveal-body")
@@ -151,7 +151,7 @@ pub(crate) fn view(s: &RevealFpsDemo, cx: &mut Cx<RevealFpsDemo>) -> El {
                             .color(t.text)
                             .w_full()
                             .wrap()
-                            .motion(rune::Spring::NONE)
+                            .motion(hobel::Spring::NONE)
                             .reveal(0.22),
                     ),
             ),
@@ -161,7 +161,7 @@ pub(crate) fn view(s: &RevealFpsDemo, cx: &mut Cx<RevealFpsDemo>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn reveal_fps_story_streams_with_capped_wakes_and_exposes_controls() {

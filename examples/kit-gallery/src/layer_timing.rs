@@ -1,21 +1,21 @@
 //! Manual, headless disabled-control timing and legacy per-instance pixel comparison.
 use super::*;
-use rune::render::{Gpu, Instance, Renderer, Offscreen, OFFSCREEN_FORMAT, KIND_LAYER, KIND_LAYER_END};
+use hobel::render::{Gpu, Instance, Renderer, Offscreen, OFFSCREEN_FORMAT, KIND_LAYER, KIND_LAYER_END};
 
 fn disabled_controls(_: &G, _: &mut Cx<G>) -> El {
     let mut s = init();
     let k = kit(&s, true);
     let mut overlays = Vec::new();
-    let mut columns = rune::row().gap(24.0);
+    let mut columns = hobel::row().gap(24.0);
     for story in ["ui-radio--states", "ui-text-input--states", "ui-select--disabled"] {
         s.story = story;
         columns = columns.child(col().w(300.0).child(stories::render(&s, k, &mut overlays)));
     }
-    let segmented = rune_kit::SegmentedControl::new(&["List", "Grid", "Board"], Some(0))
-        .segment_state(0, rune_kit::State::Disabled)
-        .segment_state(1, rune_kit::State::Disabled)
-        .segment_state(2, rune_kit::State::Disabled).build(k);
-    rune_kit::root(col().fill(k.c.page).padding(24.0).gap(24.0).child(columns).child(segmented), overlays)
+    let segmented = hobel_kit::SegmentedControl::new(&["List", "Grid", "Board"], Some(0))
+        .segment_state(0, hobel_kit::State::Disabled)
+        .segment_state(1, hobel_kit::State::Disabled)
+        .segment_state(2, hobel_kit::State::Disabled).build(k);
+    hobel_kit::root(col().fill(k.c.page).padding(24.0).gap(24.0).child(columns).child(segmented), overlays)
 }
 
 fn legacy(instances: &[Instance]) -> Vec<Instance> {
@@ -36,12 +36,12 @@ fn legacy(instances: &[Instance]) -> Vec<Instance> {
 }
 
 #[test]
-#[ignore = "manual byte-for-byte disabled styling check; provide RUNE_KIT_PIXEL_BASELINE"]
+#[ignore = "manual byte-for-byte disabled styling check; provide HOBEL_KIT_PIXEL_BASELINE"]
 fn disabled_controls_match_legacy_pixels() {
     // Record against the pre-dimming kit source (reconstructing dev's per-instance opacity),
     // then run without RECORD on the new source. Keep the directory outside the build checkout.
-    let directory = std::path::PathBuf::from(std::env::var_os("RUNE_KIT_PIXEL_BASELINE").unwrap());
-    let record = std::env::var_os("RUNE_KIT_RECORD_BASELINE").is_some();
+    let directory = std::path::PathBuf::from(std::env::var_os("HOBEL_KIT_PIXEL_BASELINE").unwrap());
+    let record = std::env::var_os("HOBEL_KIT_RECORD_BASELINE").is_some();
     std::fs::create_dir_all(&directory).unwrap();
     let Some(gpu) = Gpu::test_headless() else { return };
     let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
@@ -53,8 +53,8 @@ fn disabled_controls_match_legacy_pixels() {
                 "ui-switch--states", "ui-menu--basic", "ui-segmented-control--basic"] {
                 let Some((_, setup)) = stories::SCENES.iter().find(|(id, _)| *id == story) else { panic!("missing {story}") };
                 let mut s = init(); setup(&mut s);
-                let text = rune::text::TextSystem::new(rune_theme_opencode::FONTS, rune_theme_opencode::FAMILIES);
-                let mut rt = rune::Runtime::with_text(s, view, (1024.0, 800.0), rune::Env { scale, system_dark: dark }, text);
+                let text = hobel::text::TextSystem::new(hobel_theme_opencode::FONTS, hobel_theme_opencode::FAMILIES);
+                let mut rt = hobel::Runtime::with_text(s, view, (1024.0, 800.0), hobel::Env { scale, system_dark: dark }, text);
                 rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
                 if record && story == "ui-button--all-states" {
                     assert!(rt.instances.iter().any(|i| i.params[1] == KIND_LAYER),
@@ -85,15 +85,15 @@ fn disabled_controls_gpu_cost() {
     let Some(gpu) = Gpu::test_headless() else { return };
     assert!(gpu.device.features().contains(wgpu::Features::TIMESTAMP_QUERY));
     eprintln!("adapter: {:?}", gpu.adapter.get_info());
-    let text = rune::text::TextSystem::new(rune_theme_opencode::FONTS, rune_theme_opencode::FAMILIES);
-    let mut rt = rune::Runtime::with_text(init(), disabled_controls, (1024.0, 640.0),
-        rune::Env { scale: 2.0, system_dark: true }, text);
+    let text = hobel::text::TextSystem::new(hobel_theme_opencode::FONTS, hobel_theme_opencode::FAMILIES);
+    let mut rt = hobel::Runtime::with_text(init(), disabled_controls, (1024.0, 640.0),
+        hobel::Env { scale: 2.0, system_dark: true }, text);
     rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
     assert!(rt.instances.iter().all(|i| i.params[1] != KIND_LAYER && i.params[1] != KIND_LAYER_END));
     let old = legacy(&rt.instances);
     let mut renderers = [Renderer::new(&gpu.device, OFFSCREEN_FORMAT), Renderer::new(&gpu.device, OFFSCREEN_FORMAT)];
     for (renderer, instances) in renderers.iter_mut().zip([&old, &rt.instances]) {
-        rt.text.atlas.dirty = Some((0, rune::text::ATLAS_SIZE));
+        rt.text.atlas.dirty = Some((0, hobel::text::ATLAS_SIZE));
         renderer.prepare(&gpu.device, &gpu.queue, &mut rt.text.atlas, instances, (2048, 1280));
     }
     assert_eq!(renderers[1].layer_stats().targets, 0, "disabled styling must stay on the direct path");

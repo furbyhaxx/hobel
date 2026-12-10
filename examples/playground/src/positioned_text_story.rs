@@ -1,9 +1,9 @@
 //! The "Text/Positioned PDF" playground story: a generated two-column PDF-style page bitmap
-//! (`Pixels`) beneath a transparent `rune::positioned_text` layer with drag selection,
+//! (`Pixels`) beneath a transparent `hobel::positioned_text` layer with drag selection,
 //! double-click word selection, copy, caret browsing, and zero-rebuild `El::live_scale` zoom.
 
-use rune::tok::{self, radius, type_};
-use rune::{
+use hobel::tok::{self, radius, type_};
+use hobel::{
     Color, Cx, El, Link, Live, Pixels, PositionedText, Story, TextHighlight, Tx, col, el, oklch,
     positioned_text, row, text,
 };
@@ -86,7 +86,7 @@ fn generate_two_column_page() -> (Pixels, PositionedText) {
     let ink = [52, 58, 68, 255];
     let link_ink = [30, 110, 210, 255];
 
-    push_line(&mut rgba, &mut content, &mut rects, "RUNE PDF LAYER - TWO-COLUMN SPECIMEN", [24.0, 20.0], [7.0, 14.0], [36, 40, 48, 255]);
+    push_line(&mut rgba, &mut content, &mut rects, "HOBEL PDF LAYER - TWO-COLUMN SPECIMEN", [24.0, 20.0], [7.0, 14.0], [36, 40, 48, 255]);
 
     // Column 1 (x = 24..224).
     push_line(&mut rgba, &mut content, &mut rects, "Column one shows selectable", [24.0, 62.0], [6.5, 12.0], ink);
@@ -117,7 +117,7 @@ fn generate_two_column_page() -> (Pixels, PositionedText) {
     push_line(&mut rgba, &mut content, &mut rects, "because lines split only on", [254.0, 80.0], [6.5, 12.0], ink);
     push_line(&mut rgba, &mut content, &mut rects, "explicit newline markers.", [254.0, 98.0], [6.5, 12.0], ink);
     push_line(&mut rgba, &mut content, &mut rects, "Line beside col-1 para gap", [254.0, 122.0], [6.5, 12.0], ink);
-    push_line(&mut rgba, &mut content, &mut rects, "See https://rune.dev docs.", [254.0, 146.0], [6.5, 12.0], link_ink);
+    push_line(&mut rgba, &mut content, &mut rects, "See https://hobel.dev docs.", [254.0, 146.0], [6.5, 12.0], link_ink);
 
     let pixels = Pixels::new();
     pixels.set(PAGE_W, PAGE_H, rgba);
@@ -139,8 +139,8 @@ pub(crate) fn view(s: &PositionedPdfDemo, cx: &mut Cx<PositionedPdfDemo>) -> El 
     let t = tok::theme(cx.system_dark());
     let accent = tok::accent(0, cx.system_dark());
     let sel_bg = oklch(0.65, 0.16, 250.0).alpha(0.35);
-    let url_start = s.page.text().find("https://rune.dev").unwrap_or(0);
-    let url_end = url_start + "https://rune.dev".len();
+    let url_start = s.page.text().find("https://hobel.dev").unwrap_or(0);
+    let url_end = url_start + "https://hobel.dev".len();
 
     let zoom_btn = |key: &'static str, label: &'static str, z: f32| {
         let on = (s.zoom_label - z).abs() < 0.05;
@@ -187,7 +187,7 @@ pub(crate) fn view(s: &PositionedPdfDemo, cx: &mut Cx<PositionedPdfDemo>) -> El 
                                     .h_full()
                                     .selection_color(sel_bg)
                                     .text_highlight(TextHighlight::new(0..4, oklch(0.9, 0.14, 95.0).alpha(0.45)))
-                                    .link(Link::new(url_start..url_end, "https://rune.dev"))
+                                    .link(Link::new(url_start..url_end, "https://hobel.dev"))
                                     .on_link(|s: &mut PositionedPdfDemo, id, _| s.link_clicked = id.to_owned()),
                             ),
                     ),
@@ -199,7 +199,7 @@ pub(crate) fn view(s: &PositionedPdfDemo, cx: &mut Cx<PositionedPdfDemo>) -> El 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn positioned_pdf_story_selects_and_live_zooms_without_rebuilds() {

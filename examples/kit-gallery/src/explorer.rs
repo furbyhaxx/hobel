@@ -6,12 +6,12 @@
 
 use std::borrow::Cow;
 
-use rune::{Cx, El, GrowthSpec, ScrollSpec, TextEdit, TextStyle, Tx, col, el, row, text};
-use rune_kit::{
+use hobel::{Cx, El, GrowthSpec, ScrollSpec, TextEdit, TextStyle, Tx, col, el, row, text};
+use hobel_kit::{
     Badge, BadgeVariant, Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit,
     ScrollBar, SegmentedControl, TextInput,
 };
-use rune_theme_opencode::icons as ic;
+use hobel_theme_opencode::icons as ic;
 
 use crate::{G, stories};
 
@@ -189,7 +189,7 @@ pub fn init_from_browser(s: &mut G) {
 fn format_story_label(id: &str) -> String {
     let stripped = id
         .strip_prefix("ui-")
-        .or_else(|| id.strip_prefix("rune-"))
+        .or_else(|| id.strip_prefix("hobel-"))
         .or_else(|| id.strip_prefix("components-"))
         .unwrap_or(id);
     if let Some((group, variant)) = stripped.split_once("--") {
@@ -254,7 +254,7 @@ fn topbar(s: &G, k: &'static Kit, compact: bool) -> El {
         .gap(8.0)
         .center_y()
         .child(
-            text("Rune Components")
+            text("Hobel Components")
                 .font(TextStyle::new(14.0, 600.0).lh(20.0))
                 .color(k.c.text_base),
         )
@@ -293,13 +293,13 @@ fn topbar(s: &G, k: &'static Kit, compact: bool) -> El {
 
     let home = row()
         .key("explorer-home")
-        .href("/rune/")
+        .href("/hobel/")
         .h(28.0)
         .px(10.0)
         .radius(k.radius.sm)
         .center_y()
         .hover(k.c.hover)
-        .child(text("Rune ↗").font(k.ty.ui_compact).color(k.c.text_muted));
+        .child(text("Hobel ↗").font(k.ty.ui_compact).color(k.c.text_muted));
 
     let mut controls = row()
         .key("explorer-controls")
@@ -375,7 +375,7 @@ fn sidebar(s: &G, k: &'static Kit, compact: bool) -> El {
         .radius(k.radius.sm)
         .center_y()
         .justify_between()
-        .fill(if all_active { k.c.layer_02 } else { rune::Color::TRANSPARENT })
+        .fill(if all_active { k.c.layer_02 } else { hobel::Color::TRANSPARENT })
         .hover(k.c.hover)
         .on_press(|s: &mut G| select_story(s, "index"))
         .child(
@@ -420,7 +420,7 @@ fn sidebar(s: &G, k: &'static Kit, compact: bool) -> El {
                     .px(10.0)
                     .radius(k.radius.sm)
                     .center_y()
-                    .fill(if active { k.c.layer_02 } else { rune::Color::TRANSPARENT })
+                    .fill(if active { k.c.layer_02 } else { hobel::Color::TRANSPARENT })
                     .hover(k.c.hover)
                     .on_press(move |s: &mut G| select_story(s, id))
                     .child(

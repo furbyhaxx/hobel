@@ -3,8 +3,8 @@
 use motion_bento_chaos::Action;
 use motion_bento_chaos::look::{color, grid};
 use motion_bento_chaos::model::{LIGHTS, SCENE_NOTES, SCENES};
-use rune::{El, LineCap, Shape, canvas, col, el, row, spacer, text};
-use rune_kit::{Kit, RollingText, Switch};
+use hobel::{El, LineCap, Shape, canvas, col, el, row, spacer, text};
+use hobel_kit::{Kit, RollingText, Switch};
 
 use crate::State;
 use crate::style::{c, caption, font, inner_h, inner_w, nums, spring, tile, well_button};

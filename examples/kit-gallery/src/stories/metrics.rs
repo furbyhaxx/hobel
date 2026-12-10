@@ -26,7 +26,7 @@ fn dense_kit(base: &Kit) -> Kit {
     k.metrics.switch_look = Some(SwitchLook {
         track_border: 1.0,
         track_border_off: k.c.border_strong,
-        track_border_on: rune::Color::TRANSPARENT,
+        track_border_on: hobel::Color::TRANSPARENT,
         ..SwitchLook::flat(&k)
     });
     k
@@ -150,7 +150,7 @@ pub(super) fn switch_flat(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     flat_bordered.metrics.switch_look = Some(SwitchLook {
         track_border: 1.0,
         track_border_off: k.c.border_strong,
-        track_border_on: rune::Color::TRANSPARENT,
+        track_border_on: hobel::Color::TRANSPARENT,
         ..SwitchLook::flat(k)
     });
     let mut both_bordered = k.clone();

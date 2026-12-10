@@ -2,8 +2,8 @@
 //! impact triggers (`Light`, `Medium`, `Heavy`, `Soft`, `Rigid`), and notification triggers
 //! (`Success`, `Warning`, `Error`) using [`Tx::haptic`].
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cx, El, Haptic, HapticOutcome, ImpactStrength, Story, Tx, col, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cx, El, Haptic, HapticOutcome, ImpactStrength, Story, Tx, col, row, text};
 
 const STOPS: [&str; 6] = ["Peek", "Quarter", "Half", "Three-quarter", "Tall", "Full"];
 

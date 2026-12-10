@@ -1,11 +1,11 @@
 //! The settings window's title bar and the app-menu sheets.
 
-use rune::tok::{radius, space, type_};
-use rune::{Color, El, col, el, row, text};
+use hobel::tok::{radius, space, type_};
+use hobel::{Color, El, col, el, row, text};
 
 use crate::{Paint, Settings};
 
-pub(crate) fn titlebar(p: Paint, insets: rune::ChromeInsets, maximized: bool, full_screen: bool) -> El {
+pub(crate) fn titlebar(p: Paint, insets: hobel::ChromeInsets, maximized: bool, full_screen: bool) -> El {
     let status = if full_screen {
         "Full screen"
     } else if maximized {
@@ -73,7 +73,7 @@ fn titlebar_button(
     key: &'static str,
     label: &'static str,
     active: bool,
-    action: fn(&mut Settings, &mut rune::Tx),
+    action: fn(&mut Settings, &mut hobel::Tx),
 ) -> El {
     el().key(key)
         .role("button")
@@ -134,7 +134,7 @@ pub(crate) fn sheet_button(
     key: &'static str,
     label: &'static str,
     primary: bool,
-    action: fn(&mut Settings, &mut rune::Tx),
+    action: fn(&mut Settings, &mut hobel::Tx),
 ) -> El {
     el().key(key)
         .role("button")

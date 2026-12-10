@@ -73,7 +73,7 @@ pub enum Action {
 
 impl Action {
     /// The key of the element a person would tap for this action. Both builds key their elements
-    /// this way, and the Rune script taps them.
+    /// this way, and the Hobel script taps them.
     pub fn key(self) -> String {
         match self {
             Action::Scene(i) => format!("scene/seg{i}"),

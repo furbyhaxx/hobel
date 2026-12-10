@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use rune::{App, AppSpec, Color, Cx, DisplayTarget, El, OverlayInput, OverlayLevel,
+use hobel::{App, AppSpec, Color, Cx, DisplayTarget, El, OverlayInput, OverlayLevel,
     OverlayOptions, OverlaySpec, RunOptions, WindowSpec, el, text};
 
 const INK: Color = Color { r: 0.06, g: 0.32, b: 1.0, a: 1.0 };
@@ -26,7 +26,7 @@ fn main() {
     let spec = AppSpec { title: "Layer filter overlay", size: (620.0, 176.0), min_size: None,
         init: || (), view, scenes: &[], fonts: &[], families: ("sans-serif", "monospace"),
         setup: None, poll: None, on_key: None };
-    rune::run_windows_with(RunOptions { accessory: true }, |_| {
+    hobel::run_windows_with(RunOptions { accessory: true }, |_| {
         let mut app = App::new(spec).windowless();
         let pill = app.overlay(OverlaySpec::new("Layer filter capsule proof", (620.0, 176.0), view)
             .options(OverlayOptions { display: DisplayTarget::Primary, input: OverlayInput::None,

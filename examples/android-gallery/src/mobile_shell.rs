@@ -1,5 +1,5 @@
-use rune::{col, row, text, AppSpec, Cx, El, TextEdit, WindowSpec};
-use rune_kit::{
+use hobel::{col, row, text, AppSpec, Cx, El, TextEdit, WindowSpec};
+use hobel_kit::{
     glyphs, Avatar, BottomSheet, BottomSheetState, Button, Chip, ChipVariant, EmptyState,
     FloatingActionButton, Kit, ListTile, NavDestination, NavigationBar, ProgressButton, Scaffold,
     SheetDetent, TextInput, TopAppBar,
@@ -15,7 +15,7 @@ struct State {
 }
 
 pub(crate) fn open() {
-    rune::open_window(WindowSpec::new(
+    hobel::open_window(WindowSpec::new(
         "mobile-shell",
         AppSpec::new("Mobile shell", (390.0, 844.0), State::default, view),
     ));

@@ -1,5 +1,5 @@
-//! The compositor: Rune's instances (tagged by `El::mark`) become rune-light occluders and anchor
-//! rune-fx layers. One HDR frame, one resolve into the window or the offscreen target.
+//! The compositor: Hobel's instances (tagged by `El::mark`) become hobel-light occluders and anchor
+//! hobel-fx layers. One HDR frame, one resolve into the window or the offscreen target.
 //!
 //! Per frame: partition the instances (lit canvases → base/text/prims, a moving card → its node
 //! layer, masks → the mask pyramid, everything else → the main list), light the lit canvases,
@@ -13,11 +13,11 @@ mod tests;
 
 use std::collections::HashMap;
 
-use rune::compose::{Compositor, Frame, is_glyph};
-use rune::render::{Instance, KIND_LAYER, KIND_LAYER_END, KIND_RECT};
-use rune_fx::{BlurMode, Fx, FxFrame, FxLayer, MotionBlurParams, MotionSamples, Pose, Rect, Shape};
-use rune_light::{Light, LightRenderer, Prim, Scene as LightScene, Settings};
-use rune_motion::Vec2;
+use hobel::compose::{Compositor, Frame, is_glyph};
+use hobel::render::{Instance, KIND_LAYER, KIND_LAYER_END, KIND_RECT};
+use hobel_fx::{BlurMode, Fx, FxFrame, FxLayer, MotionBlurParams, MotionSamples, Pose, Rect, Shape};
+use hobel_light::{Light, LightRenderer, Prim, Scene as LightScene, Settings};
+use hobel_motion::Vec2;
 
 use crate::knobs::{ALL, FX_COLORS, Scene};
 use crate::stage::{self, mark_material, mark_node, mark_scene, node};
@@ -140,7 +140,7 @@ impl Compositor<Lab> for LabGfx {
     }
 
     fn render(&mut self, f: &mut Frame<'_, Lab>) {
-        let started = rune::time::now();
+        let started = hobel::time::now();
         let device_key = f.device_key();
         let rebuilt = self.res.as_ref().is_none_or(|r| r.device_key != device_key || r.size != f.size || r.format != f.format);
         if rebuilt {
@@ -201,7 +201,7 @@ impl Compositor<Lab> for LabGfx {
             anim |= l.layer.is_animating();
         }
 
-        // ---- the motion card: rest rect (where Rune drew it) and its pose along the track
+        // ---- the motion card: rest rect (where Hobel drew it) and its pose along the track
         let card_drawn = rt.presented("card").map(|(r, _)| r);
         let mut card_blur: Option<(MotionBlurParams, MotionSamples, Rect)> = None;
         let mut card_off = [0.0f32; 2];
@@ -238,7 +238,7 @@ impl Compositor<Lab> for LabGfx {
             lays.push(Lay { layer, scene: Scene::Motion, anchor: Anchor::Over(node::CARD) });
         }
 
-        // ---- partition Rune's instances
+        // ---- partition Hobel's instances
         let inst = &rt.instances;
         let marks = &rt.marks;
         let mut main: Vec<Instance> = Vec::with_capacity(inst.len());
@@ -253,7 +253,7 @@ impl Compositor<Lab> for LabGfx {
         // This demo owns a different effect graph: it splits glyphs from their backgrounds
         // and inserts effects between individual nodes. Preserve its existing flattened
         // opacity semantics until that graph can composite an entire scope after lighting.
-        // Ordinary Rune compositors instead preserve scopes and call encode_layers.
+        // Ordinary Hobel compositors instead preserve scopes and call encode_layers.
         let mut opacity = 1.0;
         let mut opacity_stack = Vec::new();
         for (i, ins) in inst.iter().enumerate() {
@@ -263,7 +263,7 @@ impl Compositor<Lab> for LabGfx {
                 continue;
             }
             if ins.params[1] == KIND_LAYER_END {
-                opacity = opacity_stack.pop().expect("balanced Rune layer scopes");
+                opacity = opacity_stack.pop().expect("balanced Hobel layer scopes");
                 continue;
             }
             let flattened = apply_opacity(ins, opacity);
@@ -463,7 +463,7 @@ impl Compositor<Lab> for LabGfx {
         }
         self.animating = anim;
 
-        // ---- readout: averaged over a quarter second of Rune's clock. It asks for a redraw only on frames that
+        // ---- readout: averaged over a quarter second of Hobel's clock. It asks for a redraw only on frames that
         // were drawing anyway (animating, the display link flipping, the pointer moving), so a scene at rest never
         // draws frames for its own readout.
         let moved = std::mem::replace(&mut self.last_pointer, rt.pointer()) != self.last_pointer;

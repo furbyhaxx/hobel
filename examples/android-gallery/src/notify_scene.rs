@@ -2,11 +2,11 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use rune::tok::{self, Theme, radius, space, type_};
-use rune::{App, AppSpec, Cx, El, Waker, WindowHandle, WindowOptions, WindowSpec, col, el, text};
-use rune_notify::{Notification, Permission};
+use hobel::tok::{self, Theme, radius, space, type_};
+use hobel::{App, AppSpec, Cx, El, Waker, WindowHandle, WindowOptions, WindowSpec, col, el, text};
+use hobel_notify::{Notification, Permission};
 
-const ID: &str = "rune.gallery.demo";
+const ID: &str = "hobel.gallery.demo";
 const ACTION: &str = "open-demo";
 
 #[derive(Default)]
@@ -38,7 +38,7 @@ pub(crate) fn install<S: 'static>(mut root: App<S>) -> App<S> {
     let handle = app.handle();
     let app = app.on_ready(move |_| {
         let handle = handle.clone();
-        rune_notify::permission(move |permission| {
+        hobel_notify::permission(move |permission| {
             handle.update(move |s, _| s.permission = Some(permission));
         });
     });
@@ -46,7 +46,7 @@ pub(crate) fn install<S: 'static>(mut root: App<S>) -> App<S> {
         .options(WindowOptions { visible: false, ..WindowOptions::default() });
     let (handle, window) = root.window(page);
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
-    rune_notify::on_click(move |click| {
+    hobel_notify::on_click(move |click| {
         if click.id != ID {
             return;
         }
@@ -67,7 +67,7 @@ pub(crate) fn open() {
 fn request(s: &mut Scene) {
     let reply = Arc::clone(&s.reply);
     let wake = s.wake.clone();
-    rune_notify::request_permission(move |permission| {
+    hobel_notify::request_permission(move |permission| {
         *reply.lock().unwrap_or_else(PoisonError::into_inner) = Some(permission);
         if let Some(wake) = wake {
             wake();
@@ -77,12 +77,12 @@ fn request(s: &mut Scene) {
 
 fn post(s: &mut Scene, sound: bool) {
     s.posts += 1;
-    let notification = Notification::new(ID, "Rune notification demo")
+    let notification = Notification::new(ID, "Hobel notification demo")
         .body(format!("Post #{}. Tap this notification or Open demo.", s.posts))
         .info("source", "android-gallery")
         .action(ACTION, "Open demo")
         .sound(sound);
-    s.status = Some(if rune_notify::post(&notification) {
+    s.status = Some(if hobel_notify::post(&notification) {
         "Posted. Open the notification shade."
     } else {
         "Not posted. Check your notification settings."
@@ -128,7 +128,7 @@ pub(crate) fn view(s: &Scene, cx: &mut Cx<Scene>) -> El {
         .child(button("Post notification", theme).on_press(|s: &mut Scene| post(s, false)))
         .child(button("Post with sound", theme).on_press(|s: &mut Scene| post(s, true)))
         .child(button("Remove notification", theme).on_press(|s: &mut Scene| {
-            rune_notify::remove(&[ID]);
+            hobel_notify::remove(&[ID]);
             s.status = Some("Removed the demo notification.");
         }))
         .child(button("Return to component gallery", theme).on_press_tx(|_: &mut Scene, tx| tx.close_window()))

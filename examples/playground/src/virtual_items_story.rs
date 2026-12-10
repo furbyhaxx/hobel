@@ -5,8 +5,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use rune::tok::{self, radius, type_};
-use rune::{Cx, Drag, El, Live, LiveText, Phase, Story, Tx, VirtualItems, col, el, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Cx, Drag, El, Live, LiveText, Phase, Story, Tx, VirtualItems, col, el, row, text};
 
 const GRID_COLS: usize = 50;
 const GRID_ROWS: usize = 50; // 2,500 positioned canvas nodes

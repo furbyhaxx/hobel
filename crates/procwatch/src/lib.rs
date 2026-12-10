@@ -34,7 +34,7 @@ use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 
-// procwatch has no Rune dependencies and runs natively.
+// procwatch has no Hobel dependencies and runs natively.
 #[cfg(not(target_arch = "wasm32"))]
 #[inline]
 #[allow(clippy::disallowed_methods)]

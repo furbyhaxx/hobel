@@ -1,5 +1,5 @@
 //! The floor under an app's launch: one window and the least a first frame can hold, so
-//! `perf/launch.bench.ts` can time what Rune itself costs from the process's start to that frame.
+//! `perf/launch.bench.ts` can time what Hobel itself costs from the process's start to that frame.
 //!
 //! `LAUNCH_FLOOR=bare` (the default) draws one line of text and one rectangle. `LAUNCH_FLOOR=shell`
 //! draws what a desktop app's first screen is made of: a custom title bar, a sidebar of icon and
@@ -8,18 +8,18 @@
 //! `LAUNCH_FLOOR_SEED=<file>` it keeps what it read in the file and gives it to the next launch
 //! (`App::layout_seed`), whose first frame then builds the view once. `LAUNCH_FLOOR_QUIT_MS=<n>`
 //! quits the app that long after its report, as a person would, so the file is written.
-//! `LAUNCH_FLOOR=warm` opens nothing: it makes the GPU device and Rune's pipelines
-//! (`rune::warm_gpu_cache`) and exits, as a setup would run an installed app once, so a first
-//! launch finds the driver's compiled pipelines. `LAUNCH_FLOOR_MEMORY_POLICY` sets Rune's
+//! `LAUNCH_FLOOR=warm` opens nothing: it makes the GPU device and Hobel's pipelines
+//! (`hobel::warm_gpu_cache`) and exits, as a setup would run an installed app once, so a first
+//! launch finds the driver's compiled pipelines. `LAUNCH_FLOOR_MEMORY_POLICY` sets Hobel's
 //! startup GPU suballocation policy (`memory-usage`, `performance`, `manual:<mib>`, or
-//! `manual:<min>-<max>` in MiB) via `App::gpu_memory_policy` / `rune::set_gpu_memory_policy`.
-//! `LAUNCH_FLOOR_CPU_FIRST` sets Rune's startup CPU-first policy (`auto`, `only`, or `off`) via
-//! `App::cpu_first` without touching `RUNE_CPU_FIRST`.
+//! `manual:<min>-<max>` in MiB) via `App::gpu_memory_policy` / `hobel::set_gpu_memory_policy`.
+//! `LAUNCH_FLOOR_CPU_FIRST` sets Hobel's startup CPU-first policy (`auto`, `only`, or `off`) via
+//! `App::cpu_first` without touching `HOBEL_CPU_FIRST`.
 //! `LAUNCH_FLOOR_LIVE=1` makes the shell's first
 //! sidebar row answer the pointer (it changes colour under it, and a press counts in the title), to
 //! see that a window takes input from its first frame on, whichever renderer draws it.
 //!
-//! A moment after the first frame it prints every `rune::marks` step as
+//! A moment after the first frame it prints every `hobel::marks` step as
 //! `launch-mark <name> <µs since the process started> at=<epoch ms>`, then one JSON line
 //! (`launch-floor {..}`) with the marks and the totals before the first frame. `LAUNCH_FLOOR_TRACE`
 //! names a file that gets the JSON line appended too.
@@ -32,9 +32,9 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use rune::time::Instant;
-use rune::tok::{self, Theme, radius, type_};
-use rune::{AppSpec, Cx, El, Icon, col, el, icon, row, text};
+use hobel::time::Instant;
+use hobel::tok::{self, Theme, radius, type_};
+use hobel::{AppSpec, Cx, El, Icon, col, el, icon, row, text};
 
 static CHAT: Icon = Icon { name: "floor-chat", view: 256.0, body: r#"<path d="M216,48H40A16,16,0,0,0,24,64V224a15.84,15.84,0,0,0,9.25,14.5A16.05,16.05,0,0,0,40,240a15.89,15.89,0,0,0,10.25-3.78l.09-.07L83,208H216a16,16,0,0,0,16-16V64A16,16,0,0,0,216,48ZM216,192H80a8,8,0,0,0-5.23,1.95L40,224V64H216Z" fill="currentColor"/>"# };
 static PLUS: Icon = Icon { name: "floor-plus", view: 256.0, body: r#"<path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z" fill="currentColor"/>"# };
@@ -58,16 +58,16 @@ static FIRST_VIEWS: AtomicU32 = AtomicU32::new(0);
 
 /// Whether `LAUNCH_FLOOR` asks for the desktop app's first screen.
 fn shell_scene() -> bool {
-    rune::env::var("LAUNCH_FLOOR").is_some_and(|v| v == "shell" || v == "reads")
+    hobel::env::var("LAUNCH_FLOOR").is_some_and(|v| v == "shell" || v == "reads")
 }
 
 /// Whether `LAUNCH_FLOOR` asks for that screen with a view that reads rects from layout.
 fn reads_scene() -> bool {
-    rune::env::var("LAUNCH_FLOOR").is_some_and(|v| v == "reads")
+    hobel::env::var("LAUNCH_FLOOR").is_some_and(|v| v == "reads")
 }
 
 fn init() -> State {
-    State { shell: shell_scene(), reads: reads_scene(), presses: rune::env::var("LAUNCH_FLOOR_LIVE").map(|_| 0) }
+    State { shell: shell_scene(), reads: reads_scene(), presses: hobel::env::var("LAUNCH_FLOOR_LIVE").map(|_| 0) }
 }
 
 fn view(s: &State, cx: &mut Cx<State>) -> El {
@@ -155,7 +155,7 @@ fn report() {
     let Some(&(main_at, age, wall)) = BOOT.get() else { return };
     let epoch_ms = |at: Instant| wall.checked_add(at.saturating_duration_since(main_at)).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis());
     let micros = |at: Instant| (age + at.saturating_duration_since(main_at)).as_micros();
-    let marks = rune::marks::marks();
+    let marks = hobel::marks::marks();
     let mut out = String::new();
     for (name, at) in &marks {
         out.push_str(&format!("launch-mark {name} {} at={}\n", micros(*at), epoch_ms(*at)));
@@ -166,14 +166,14 @@ fn report() {
         if reads_scene() { "reads" } else if shell_scene() { "shell" } else { "bare" },
         FIRST_VIEWS.load(Ordering::Relaxed),
         list(marks.iter().map(|(name, at)| format!("\"{name}\":{}", micros(*at))).collect()),
-        list(rune::marks::metrics().iter().map(|(name, total)| format!("\"{name}\":{total}")).collect()),
-        list(rune::marks::notes().iter().map(|(key, value)| format!("\"{key}\":\"{value}\"")).collect()),
+        list(hobel::marks::metrics().iter().map(|(name, total)| format!("\"{name}\":{total}")).collect()),
+        list(hobel::marks::notes().iter().map(|(key, value)| format!("\"{key}\":\"{value}\"")).collect()),
     );
     out.push_str(&format!("launch-floor {json}\n"));
     let mut stdout = std::io::stdout().lock();
     stdout.write_all(out.as_bytes()).ok();
     stdout.flush().ok();
-    if let Some(path) = rune::env::var_os("LAUNCH_FLOOR_TRACE")
+    if let Some(path) = hobel::env::var_os("LAUNCH_FLOOR_TRACE")
         && let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path)
     {
         file.write_all(format!("{json}\n").as_bytes()).ok();
@@ -182,7 +182,7 @@ fn report() {
 
 /// A seed as text: the viewport, scale and zoom on the first line, then a line per key with
 /// its rect (`-` for a key with no element). Rust prints a float so that it parses back exactly.
-fn encode(seed: &rune::LayoutSeed) -> String {
+fn encode(seed: &hobel::LayoutSeed) -> String {
     let mut out = format!("{} {} {} {}\n", seed.viewport[0], seed.viewport[1], seed.scale, seed.zoom);
     for (key, rect) in &seed.rects {
         match rect {
@@ -193,7 +193,7 @@ fn encode(seed: &rune::LayoutSeed) -> String {
     out
 }
 
-fn decode(text: &str) -> Option<rune::LayoutSeed> {
+fn decode(text: &str) -> Option<hobel::LayoutSeed> {
     let floats = |s: &str| s.split(' ').map(|v| v.parse::<f32>().ok()).collect::<Option<Vec<f32>>>();
     let mut lines = text.lines();
     let &[w, h, scale, zoom] = floats(lines.next()?)?.as_slice() else { return None };
@@ -205,25 +205,25 @@ fn decode(text: &str) -> Option<rune::LayoutSeed> {
             Some((key.to_owned(), Some([x, y, w, h])))
         })
         .collect::<Option<Vec<_>>>()?;
-    Some(rune::LayoutSeed { viewport: [w, h], scale, zoom, rects })
+    Some(hobel::LayoutSeed { viewport: [w, h], scale, zoom, rects })
 }
 
 fn main() {
-    let age = rune::process_age().unwrap_or_default();
-    BOOT.get_or_init(|| (rune::time::now(), age, rune::time::system_now()));
-    rune::marks::mark("main.entered");
-    let memory_policy = rune::env::var("LAUNCH_FLOOR_MEMORY_POLICY").as_deref().and_then(parse_memory_policy);
+    let age = hobel::process_age().unwrap_or_default();
+    BOOT.get_or_init(|| (hobel::time::now(), age, hobel::time::system_now()));
+    hobel::marks::mark("main.entered");
+    let memory_policy = hobel::env::var("LAUNCH_FLOOR_MEMORY_POLICY").as_deref().and_then(parse_memory_policy);
     // LAUNCH_FLOOR=warm: what a setup would run once after an install. No window: the GPU device
-    // and Rune's pipelines are made, so Direct3D keeps them for this exe's later launches.
-    if rune::env::var("LAUNCH_FLOOR").is_some_and(|v| v == "warm") {
+    // and Hobel's pipelines are made, so Direct3D keeps them for this exe's later launches.
+    if hobel::env::var("LAUNCH_FLOOR").is_some_and(|v| v == "warm") {
         if let Some(policy) = memory_policy {
-            rune::set_gpu_memory_policy(policy);
+            hobel::set_gpu_memory_policy(policy);
         }
-        let began = rune::time::now();
-        let made = rune::warm_gpu_cache();
+        let began = hobel::time::now();
+        let made = hobel::warm_gpu_cache();
         let line = format!("{{\"scene\":\"warm\",\"ok\":{},\"us\":{},\"why\":\"{}\"}}\n", made.is_ok(), began.elapsed().as_micros(), made.err().unwrap_or_default().replace('"', "'"));
         print!("launch-floor {line}");
-        if let Some(path) = rune::env::var_os("LAUNCH_FLOOR_TRACE")
+        if let Some(path) = hobel::env::var_os("LAUNCH_FLOOR_TRACE")
             && let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path)
         {
             file.write_all(line.as_bytes()).ok();
@@ -231,8 +231,8 @@ fn main() {
         return;
     }    let spec = AppSpec::new("Launch floor", (1280.0, 800.0), init, view);
     let shell = shell_scene();
-    let cpu_first = rune::env::var("LAUNCH_FLOOR_CPU_FIRST").as_deref().and_then(parse_cpu_first);
-    let app = rune::App::new(spec);
+    let cpu_first = hobel::env::var("LAUNCH_FLOOR_CPU_FIRST").as_deref().and_then(parse_cpu_first);
+    let app = hobel::App::new(spec);
     let app = match memory_policy {
         Some(policy) => app.gpu_memory_policy(policy),
         None => app,
@@ -249,17 +249,17 @@ fn main() {
         std::thread::spawn(move || {
             // LAUNCH_FLOOR_SETTLE_MS: how long after the first frame the report waits (300); a GPU
             // hand-over on a machine that has never compiled the pipelines needs about 2,500.
-            let settle = rune::env::var("LAUNCH_FLOOR_SETTLE_MS").and_then(|v| v.parse().ok()).unwrap_or(300);
+            let settle = hobel::env::var("LAUNCH_FLOOR_SETTLE_MS").and_then(|v| v.parse().ok()).unwrap_or(300);
             std::thread::sleep(Duration::from_millis(settle));
             report();
-            if let Some(quit) = rune::env::var("LAUNCH_FLOOR_QUIT_MS").and_then(|v| v.parse().ok()) {
+            if let Some(quit) = hobel::env::var("LAUNCH_FLOOR_QUIT_MS").and_then(|v| v.parse().ok()) {
                 std::thread::sleep(Duration::from_millis(quit));
                 handle.quit();
             }
         });
     });
     // The view's layout reads, kept in a file between launches.
-    let app = match rune::env::var_os("LAUNCH_FLOOR_SEED") {
+    let app = match hobel::env::var_os("LAUNCH_FLOOR_SEED") {
         Some(path) => {
             let seed = std::fs::read_to_string(&path).ok().and_then(|s| decode(&s));
             app.layout_seed(seed, move |seed| { std::fs::write(&path, encode(&seed)).ok(); })
@@ -267,7 +267,7 @@ fn main() {
         None => app,
     };
     let app = if shell {
-        app.titlebar(rune::Titlebar::new(TITLEBAR_H)).chrome(rune::Chrome { full_size_content: true, traffic_lights: Some((20.0, 20.0)), drag_regions: true })
+        app.titlebar(hobel::Titlebar::new(TITLEBAR_H)).chrome(hobel::Chrome { full_size_content: true, traffic_lights: Some((20.0, 20.0)), drag_regions: true })
     } else {
         app
     };
@@ -276,11 +276,11 @@ fn main() {
 
 /// Parses `LAUNCH_FLOOR_MEMORY_POLICY`: `memory-usage`, `performance`, `manual:<mib>`, or
 /// `manual:<min>-<max>` (MiB).
-fn parse_memory_policy(raw: &str) -> Option<rune::GpuMemoryPolicy> {
+fn parse_memory_policy(raw: &str) -> Option<hobel::GpuMemoryPolicy> {
     const MIB: u64 = 1024 * 1024;
     match raw.trim() {
-        "memory-usage" => Some(rune::GpuMemoryPolicy::MemoryUsage),
-        "performance" => Some(rune::GpuMemoryPolicy::Performance),
+        "memory-usage" => Some(hobel::GpuMemoryPolicy::MemoryUsage),
+        "performance" => Some(hobel::GpuMemoryPolicy::Performance),
         other => {
             let spec = other.strip_prefix("manual:")?;
             let (min, max) = match spec.split_once('-') {
@@ -290,7 +290,7 @@ fn parse_memory_policy(raw: &str) -> Option<rune::GpuMemoryPolicy> {
                     (size, size)
                 }
             };
-            Some(rune::GpuMemoryPolicy::Manual {
+            Some(hobel::GpuMemoryPolicy::Manual {
                 block_size: min.saturating_mul(MIB)..max.saturating_mul(MIB),
             })
         }
@@ -298,11 +298,11 @@ fn parse_memory_policy(raw: &str) -> Option<rune::GpuMemoryPolicy> {
 }
 
 /// Parses `LAUNCH_FLOOR_CPU_FIRST`: `auto`, `only`, or `off` (`0`).
-fn parse_cpu_first(raw: &str) -> Option<rune::CpuFirst> {
+fn parse_cpu_first(raw: &str) -> Option<hobel::CpuFirst> {
     match raw.trim() {
-        "auto" => Some(rune::CpuFirst::Auto),
-        "only" => Some(rune::CpuFirst::Only),
-        "off" | "0" => Some(rune::CpuFirst::Off),
+        "auto" => Some(hobel::CpuFirst::Auto),
+        "only" => Some(hobel::CpuFirst::Only),
+        "off" | "0" => Some(hobel::CpuFirst::Off),
         _ => None,
     }
 }
@@ -310,7 +310,7 @@ fn parse_cpu_first(raw: &str) -> Option<rune::CpuFirst> {
 #[cfg(test)]
 mod tests {
     use super::{parse_cpu_first, parse_memory_policy};
-    use rune::{CpuFirst, GpuMemoryPolicy};
+    use hobel::{CpuFirst, GpuMemoryPolicy};
 
     #[test]
     fn parses_launch_floor_memory_policy_values() {

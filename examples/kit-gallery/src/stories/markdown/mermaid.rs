@@ -1,7 +1,7 @@
 //! Every Mermaid story: shapes, charts, maps, graphs, data, systems and streams.
 
-use rune::{El, col};
-use rune_kit::{Button, Kit, Markdown, MarkdownStyle};
+use hobel::{El, col};
+use hobel_kit::{Button, Kit, Markdown, MarkdownStyle};
 
 use crate::G;
 use super::SHAPES;
@@ -213,7 +213,7 @@ pub(crate) fn markdown_mermaid_charts(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
 /// A mindmap, a timeline and a user journey.
 const MAPS: &str = r#"```mermaid
 mindmap
-  root((Rune))
+  root((Hobel))
     Layout
       Flex rows
       Virtual lists
@@ -266,7 +266,7 @@ pub(crate) fn markdown_mermaid_maps(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
 /// A git graph, a short timeline and a quadrant chart.
 const GIT: &str = r#"```mermaid
 timeline
-    title Rune
+    title Hobel
     2024 : First window
     2025 : Kit components : Motion
     2026 : Mermaid diagrams
@@ -372,7 +372,7 @@ requirementDiagram
     }
     element runtime {
     type: crate
-    docref: crates/rune
+    docref: crates/hobel
     }
     fast_start - contains -> idle
     runtime - satisfies -> fast_start
@@ -384,7 +384,7 @@ C4Container
     title Notes app
     Person(user, "Writer", "Takes notes on a laptop")
     System_Boundary(app, "Notes") {
-        Container(ui, "Window", "Rust, Rune", "Draws the editor")
+        Container(ui, "Window", "Rust, Hobel", "Draws the editor")
         Container(sync, "Sync", "Rust", "Merges edits")
         ContainerDb(db, "Store", "SQLite", "Notes and history")
     }
@@ -426,7 +426,7 @@ pub(crate) fn markdown_mermaid_hover(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
 /// A wide build plan: four subgraphs whose ranks interleave, fourteen classDef-tinted nodes, and
 /// edges that fan out of one node into another subgraph.
 fn plan_markdown() -> String {
-    format!("```mermaid\n{}```\n", include_str!("../../../../../crates/rune-mermaid/fixtures/plan.mmd"))
+    format!("```mermaid\n{}```\n", include_str!("../../../../../crates/hobel-mermaid/fixtures/plan.mmd"))
 }
 
 /// The plan in a reply-wide column that fits any diagram whole, as a chat app shows it.

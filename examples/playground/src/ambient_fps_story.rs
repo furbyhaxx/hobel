@@ -1,10 +1,10 @@
 //! The "Controls/Motion/Ambient pacing" playground story: demonstrates unsteered ambient motion
 //! alongside an input-steered spring, ready to run with `App::ambient_fps(60.0)` (pass
-//! `--ambient-fps 60` or `RUNE_AMBIENT_FPS=60` to the playground binary; `--ambient-fps` wins
+//! `--ambient-fps 60` or `HOBEL_AMBIENT_FPS=60` to the playground binary; `--ambient-fps` wins
 //! when both are set).
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cycle, Cx, El, Spring, Story, TextStyle, col, el, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cycle, Cx, El, Spring, Story, TextStyle, col, el, row, text};
 
 const STREAM_STOPS: &[(f32, f32)] = &[(0.0, 0.2), (0.5, 1.0), (1.0, 0.2)];
 
@@ -167,7 +167,7 @@ pub(crate) fn view(s: &AmbientFpsDemo, cx: &mut Cx<AmbientFpsDemo>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn ambient_fps_story_exposes_controls_and_drives_stream_and_spring() {

@@ -1,7 +1,7 @@
 //! Now playing: the cover is a live mesh gradient under a huge title and a moving waveform. A
 //! slab of fluted glass slides in over all of it and the queue settles onto the glass.
 
-use rune::{Cx, El, col, el, row, spacer};
+use hobel::{Cx, El, col, el, row, spacer};
 
 use crate::gfx::{FLUTED, MESH};
 use crate::kit::*;

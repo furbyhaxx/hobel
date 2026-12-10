@@ -1,6 +1,6 @@
 //! A photo library of live gradients. Taps send shockwaves through the whole window, on the beat.
 
-use rune::{Cx, El, col, el, row, spacer};
+use hobel::{Cx, El, col, el, row, spacer};
 
 use crate::gfx::{MESH, SHOCK};
 use crate::kit::*;

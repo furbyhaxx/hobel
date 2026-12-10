@@ -10,7 +10,7 @@
 
     <application
         android:enableOnBackInvokedCallback="true"
-        android:label="Rune Lighthouse"
+        android:label="Hobel Lighthouse"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hasCode="true">
         <activity

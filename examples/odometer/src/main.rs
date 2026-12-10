@@ -9,8 +9,8 @@
 
 #![forbid(unsafe_code)]
 
-use rune::{AppSpec, Cx, El, Spring, TextStyle, col, el, row, spacer, text};
-use rune_kit::{Button, Kit, RollingText};
+use hobel::{AppSpec, Cx, El, Spring, TextStyle, col, el, row, spacer, text};
+use hobel_kit::{Button, Kit, RollingText};
 
 struct State {
     n: i64,
@@ -87,5 +87,5 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
 }
 
 fn main() {
-    rune::run(AppSpec::new("Odometer", (420.0, 360.0), || State { n: 9, cents: 42, tokens: 12_345 }, view));
+    hobel::run(AppSpec::new("Odometer", (420.0, 360.0), || State { n: 9, cents: 42, tokens: 12_345 }, view));
 }

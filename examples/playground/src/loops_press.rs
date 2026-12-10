@@ -3,8 +3,8 @@
 //! via `El::loop_times(2)` that rests idle until replayed, and one-shot rows that rise into
 //! place with a turning star (`Beat::translate`, `Beat::rotate`).
 
-use rune::tok::{self, radius, type_};
-use rune::{Beat, Color, Curve, Cx, Easing, El, LoopSpec, Sequence, col, el, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Beat, Color, Curve, Cx, Easing, El, LoopSpec, Sequence, col, el, row, text};
 
 const PULSE_BEATS: &[Beat] = &[
     Beat::new(0.0).opacity(0.35).scale(0.78),
@@ -41,8 +41,8 @@ impl Default for LoopsPressDemo {
 pub(crate) fn view(s: &LoopsPressDemo, cx: &mut Cx<LoopsPressDemo>) -> El {
     let t = tok::theme(cx.system_dark());
     let accent = tok::accent(0, cx.system_dark());
-    let accent_hover = rune::color::hex("#274DEA").unwrap_or(accent);
-    let accent_press = rune::color::hex("#1A34A8").unwrap_or(accent);
+    let accent_hover = hobel::color::hex("#274DEA").unwrap_or(accent);
+    let accent_press = hobel::color::hex("#1A34A8").unwrap_or(accent);
 
     let keycap_btn = row().key("keycap-btn").h(34.0).px(14.0).center().radius(radius::SM)
         .fill(accent).hover_fill(accent_hover).press_fill(accent_press)
@@ -124,7 +124,7 @@ pub(crate) fn view(s: &LoopsPressDemo, cx: &mut Cx<LoopsPressDemo>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn loops_press_story_exposes_controls_shifts_on_press_and_shimmer_sleeps_idle() {
@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn loops_press_story_passes_motion_gate() {
         let rt = Runtime::new(LoopsPressDemo::default(), view, (520.0, 320.0), Env::new(true, 1.0));
-        let mut run = rune::motion_gate::Run::new(rt, 120.0);
+        let mut run = hobel::motion_gate::Run::new(rt, 120.0);
         run.idle(1.3);
         run.step();
         run.act("hover keycap", |rt| { let (x, y) = rt.find("keycap-btn").unwrap(); rt.pointer_move(x, y); });

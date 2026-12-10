@@ -1,10 +1,10 @@
-//! The smallest Rune app: one piece of state, a view of it, and a switch that flips it on a spring.
+//! The smallest Hobel app: one piece of state, a view of it, and a switch that flips it on a spring.
 //! `cargo run -p hello` opens the window; `-- --snap hello.png --scene on` renders it headless.
 
 #![forbid(unsafe_code)]
 
-use rune::tok::{self, motion, type_};
-use rune::{AppSpec, Cx, El, col, el, text};
+use hobel::tok::{self, motion, type_};
+use hobel::{AppSpec, Cx, El, col, el, text};
 
 #[derive(Default)]
 struct State {
@@ -27,7 +27,7 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
 }
 
 fn main() {
-    rune::run(AppSpec::<State> {
+    hobel::run(AppSpec::<State> {
         scenes: &[("on", |s| s.on = true)],
         ..AppSpec::new("Hello", (320.0, 200.0), State::default, view)
     });
@@ -36,7 +36,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn a_tap_flips_the_switch_and_the_knob_springs_across() {

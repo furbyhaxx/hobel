@@ -1,7 +1,7 @@
 //! Stress mode's view: the wall of controls under a header with the load and, with `--hud`, the
 //! frame-time HUD. What the wall shows comes from `motion_bento_chaos::stress`; this only draws it.
 //!
-//! By default the wall is built the way Rune is meant to be used ([`live`]): memoised cards and
+//! By default the wall is built the way Hobel is meant to be used ([`live`]): memoised cards and
 //! live values, so a frame where only numbers, bars and colours move runs no view and commits
 //! nothing. `--naive` ([`naive`]) builds everything every frame.
 
@@ -12,7 +12,7 @@ mod naive;
 use motion_bento_chaos::hud::grade;
 use motion_bento_chaos::look::{Lch, color, lch};
 use motion_bento_chaos::stress::Wall;
-use rune::El;
+use hobel::El;
 
 pub use live::Bindings;
 

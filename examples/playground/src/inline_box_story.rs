@@ -2,8 +2,8 @@
 //! interactive chips inside wrapped prose, alignment modes, narrow-column whole-box wrapping,
 //! and RTL placement.
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cx, Direction, El, InlineAlign, InlineBox, Story, col, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cx, Direction, El, InlineAlign, InlineBox, Story, col, row, text};
 
 pub(crate) struct InlineBoxDemo {
     pub(crate) align: InlineAlign,

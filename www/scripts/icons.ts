@@ -80,10 +80,10 @@ function ico(images: { png: Uint8Array; size: number }[]) {
   return out
 }
 
-const rune = WORDMARK.glyphs[0]!.rows
+const hobel = WORDMARK.glyphs[0]!.rows
 const black: [number, number, number] = [0, 0, 0]
 for (const [name, size, px] of [["icon-512.png", 512, 32], ["icon-192.png", 192, 12], ["apple-touch-icon.png", 180, 12]] as const) {
-  writeFileSync(join(out, name), png(rune, px, black, size))
+  writeFileSync(join(out, name), png(hobel, px, black, size))
 }
 writeFileSync(join(out, "favicon.ico"), ico([32, 16].map(size => ({ size, png: png(ICON16, size / 16, null, size) }))))
 const word = Array.from({ length: WORDMARK.height }, (_, y) =>

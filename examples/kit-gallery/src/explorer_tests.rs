@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn duplicate_paths(rt: &rune::Runtime<G>) -> Vec<String> {
+fn duplicate_paths(rt: &hobel::Runtime<G>) -> Vec<String> {
     rt.elements()
         .into_iter()
         .filter(|e| e.key.as_deref().is_some_and(|k| k.contains("#dup")) || e.path.contains("#dup"))
@@ -10,8 +10,8 @@ fn duplicate_paths(rt: &rune::Runtime<G>) -> Vec<String> {
         .collect()
 }
 
-fn explorer_runtime() -> rune::Runtime<G> {
-    let mut rt = build_app().headless_runtime((1120.0, 720.0), rune::Env::new(true, 1.0));
+fn explorer_runtime() -> hobel::Runtime<G> {
+    let mut rt = build_app().headless_runtime((1120.0, 720.0), hobel::Env::new(true, 1.0));
     rt.update(|s, _| {
         s.explorer = true;
     });
@@ -28,7 +28,7 @@ fn explorer_renders_sidebar_toolbar_and_switches_stories() {
     assert!(duplicate_paths(&rt).is_empty(), "no duplicate keys in explorer index: {:?}", duplicate_paths(&rt));
 
     // Filter to button variants and click the story row in the sidebar.
-    rt.update(|s, _| s.search = rune::TextEdit::new("button variants"));
+    rt.update(|s, _| s.search = hobel::TextEdit::new("button variants"));
     for _ in 0..3 {
         rt.frame(1.0 / 60.0);
     }
@@ -59,7 +59,7 @@ fn explorer_renders_sidebar_toolbar_and_switches_stories() {
 fn explorer_filters_and_switches_appearance_and_kit() {
     let button_hits = explorer::filtered_stories("button");
     assert!(button_hits.contains(&"ui-button--variants"));
-    assert!(!button_hits.contains(&"rune-diff--custom"));
+    assert!(!button_hits.contains(&"hobel-diff--custom"));
 
     let mut rt = explorer_runtime();
     rt.update(|s, _| {

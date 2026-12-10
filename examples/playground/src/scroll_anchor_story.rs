@@ -2,8 +2,8 @@
 //! placeholder or on a `virtual_rows` list, and interior descendant anchoring inside a tall
 //! mounted `virtual_rows` row.
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cx, El, GrowthSpec, ScrollSpec, Story, Tx, col, el, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cx, El, GrowthSpec, ScrollSpec, Story, Tx, col, el, row, text};
 
 pub(crate) struct AnchorDemo {
     pub(crate) older: usize,
@@ -142,7 +142,7 @@ pub(crate) fn anchor_demo_view(s: &AnchorDemo, cx: &mut Cx<AnchorDemo>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn scroll_anchor_story_keeps_passage_and_skips_placeholder_and_exposes_a11y() {

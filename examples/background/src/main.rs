@@ -25,8 +25,8 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use rune::tok::{self, radius, space, type_};
-use rune::{
+use hobel::tok::{self, radius, space, type_};
+use hobel::{
     App, AppHandle, Availability, Cx, El, Key, KeyEvent, OverlayHandle, OverlayOptions, TextEdit,
     Tray, TrayEvent, TrayIcon, TrayItem, TraySpec, Tx, col, el, row, text, text_input,
 };
@@ -176,10 +176,10 @@ fn hud(h: &Hud, _: &mut Cx<Hud>) -> El {
             .gap(space::S2)
             .center()
             .radius(18.0)
-            .fill(rune::oklch(0.2, 0.0, 0.0))
-            .border(1.0, rune::oklch(0.3, 0.0, 0.0))
-            .child(el().key("dot").size(8.0, 8.0).radius(4.0).fill(if h.seconds.is_multiple_of(2) { rune::oklch(0.65, 0.2, 25.0) } else { rune::oklch(0.45, 0.12, 25.0) }))
-            .child(text(label).key("label").font(type_::LABEL).color(rune::oklch(0.93, 0.0, 0.0))),
+            .fill(hobel::oklch(0.2, 0.0, 0.0))
+            .border(1.0, hobel::oklch(0.3, 0.0, 0.0))
+            .child(el().key("dot").size(8.0, 8.0).radius(4.0).fill(if h.seconds.is_multiple_of(2) { hobel::oklch(0.65, 0.2, 25.0) } else { hobel::oklch(0.45, 0.12, 25.0) }))
+            .child(text(label).key("label").font(type_::LABEL).color(hobel::oklch(0.93, 0.0, 0.0))),
     )
 }
 
@@ -199,10 +199,10 @@ fn capsule(presses: &u32, _: &mut Cx<u32>) -> El {
 }
 
 fn main() {
-    let mut app = App::new(rune::AppSpec::<Background> {
+    let mut app = App::new(hobel::AppSpec::<Background> {
         scenes: &[("ticked", |s| s.ticks = 42)],
         on_key: Some(on_key),
-        ..rune::AppSpec::new("Background", (480.0, 420.0), init, view)
+        ..hobel::AppSpec::new("Background", (480.0, 420.0), init, view)
     })
     .keep_running()
     .on_close(on_close)
@@ -236,12 +236,12 @@ fn main() {
     // `--hud-large` covers most of the screen, to check that clicks pass through it.
     let size = if std::env::args().any(|a| a == "--hud-large") { (1200.0, 700.0) } else { (240.0, 44.0) };
     let overlay = app.overlay(
-        rune::OverlaySpec {
+        hobel::OverlaySpec {
             name: "background-hud",
             size,
-            edge: rune::ScreenEdge::Top,
+            edge: hobel::ScreenEdge::Top,
             margin: 16.0,
-            align: rune::Align::Center,
+            align: hobel::Align::Center,
             inset: 0.0,
             interactive: false,
             view: hud,
@@ -257,12 +257,12 @@ fn main() {
     // A clickable capsule in the top-right corner, like a meeting offer: clicks reach it, focus
     // stays where it was.
     let capsule = app.overlay(
-        rune::OverlaySpec {
+        hobel::OverlaySpec {
             name: "background-capsule",
             size: (220.0, 48.0),
-            edge: rune::ScreenEdge::Top,
+            edge: hobel::ScreenEdge::Top,
             margin: 40.0,
-            align: rune::Align::End,
+            align: hobel::Align::End,
             inset: 12.0,
             interactive: true,
             view: capsule,
@@ -288,8 +288,8 @@ fn main() {
         let hud_for_cb = hud_visible.clone();
         let alert_for_cb = alert_on.clone();
         let tray_for_cb = tray_slot.clone();
-        let spec = TraySpec::new("dev.rune.background", "Rune Background", tray_icon(false))
-            .tooltip("Rune Background — click to open")
+        let spec = TraySpec::new("dev.rune.background", "Hobel Background", tray_icon(false))
+            .tooltip("Hobel Background — click to open")
             .menu(tray_menu(false, false));
         match Tray::new(spec, move |event| match event {
             TrayEvent::Activate { token } => {
@@ -310,7 +310,7 @@ fn main() {
                     let alert = alert_for_cb.load(Ordering::Relaxed);
                     if let Ok(guard) = tray_for_cb.lock() && let Some(tray) = guard.as_ref() {
                         tray.set_menu(tray_menu(next, alert));
-                        tray.set_tooltip(if next { "Rune Background — HUD visible" } else { "Rune Background — click to open" });
+                        tray.set_tooltip(if next { "Hobel Background — HUD visible" } else { "Hobel Background — click to open" });
                     }
                 }
                 "alert" => {
@@ -358,14 +358,14 @@ fn main() {
                 (Some("dock"), Some(on)) => commands.set_dock_icon(on == "on"),
                 (Some("hud"), Some("show")) => overlay.show(),
                 (Some("hud"), Some("hide")) => overlay.hide(),
-                (Some("hud"), Some("top")) => overlay.set_edge(rune::ScreenEdge::Top),
-                (Some("hud"), Some("bottom")) => overlay.set_edge(rune::ScreenEdge::Bottom),
+                (Some("hud"), Some("top")) => overlay.set_edge(hobel::ScreenEdge::Top),
+                (Some("hud"), Some("bottom")) => overlay.set_edge(hobel::ScreenEdge::Bottom),
                 (Some("hud"), Some("transcribing")) => overlay.update(|h, _| h.transcribing = true),
                 (Some("hud"), Some("recording")) => overlay.update(|h, _| h.transcribing = false),
                 (Some("hud"), Some("status")) => eprintln!("background: hud {:?}", overlay.availability()),
                 (Some("capsule"), Some("show")) => capsule.show(),
                 (Some("capsule"), Some("hide")) => capsule.hide(),
-                (Some("capsule"), Some("left")) => capsule.set_align(rune::Align::Start, 12.0),
+                (Some("capsule"), Some("left")) => capsule.set_align(hobel::Align::Start, 12.0),
                 (Some("capsule"), Some("wide")) => capsule.resize((320.0, 48.0)),
                 (Some("capsule"), Some("status")) => eprintln!("background: capsule {:?}", capsule.availability()),
                 (Some("tray"), Some("tooltip")) => {

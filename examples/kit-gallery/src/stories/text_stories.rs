@@ -1,8 +1,8 @@
 //! Text and help stories: selectable commands, truncation, and the unwrapped and tall inputs.
 
-use rune::{El, TextEdit, TextStyle, Tx, col, row, text};
-use rune_kit::*;
-use rune_theme_opencode::icons as ic;
+use hobel::{El, TextEdit, TextStyle, Tx, col, row, text};
+use hobel_kit::*;
+use hobel_theme_opencode::icons as ic;
 
 use super::caption;
 use crate::G;
@@ -31,7 +31,7 @@ pub(crate) fn text_selectable_help(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             .on_edit(|s: &mut G| &mut s.edits[7]).build(k).key("field")))
 }
 
-const LONG_PATH: &str = "~/Projects/rune/crates/rune-kit/src/components/settings/appearance_panel.rs";
+const LONG_PATH: &str = "~/Projects/hobel/crates/hobel-kit/src/components/settings/appearance_panel.rs";
 
 /// A path keeps its folder and file name as its box narrows, beside the end and head cuts, each
 /// with a `Type::caption` line under it.
@@ -111,7 +111,7 @@ pub(crate) fn text_nowrap_input(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .border(1.0, border)
                 .scroll_xy()
                 .child(
-                    rune::text_input(&s.nowrap_code, k.ty.mono)
+                    hobel::text_input(&s.nowrap_code, k.ty.mono)
                         .key("nowrap-code")
                         .label("Code editor")
                         .nowrap()
@@ -133,13 +133,13 @@ pub(crate) fn text_nowrap_input(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
 pub(crate) fn text_align_y_input(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let c = &k.c;
     let st = TextStyle::new(14.0, 400.0).lh(20.0);
-    let field = |key: &'static str, label: &'static str, edit: &TextEdit, placeholder: &'static str, align: rune::Align, idx: usize| {
+    let field = |key: &'static str, label: &'static str, edit: &TextEdit, placeholder: &'static str, align: hobel::Align, idx: usize| {
         let border = if edit.focused { c.border_strong } else { c.border_weak };
         col()
             .gap(4.0)
             .child(caption(k, label))
             .child(
-                rune::text_input(edit, st)
+                hobel::text_input(edit, st)
                     .single_line()
                     .key(key)
                     .label(label)
@@ -153,14 +153,14 @@ pub(crate) fn text_align_y_input(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                     .color(c.text_base)
                     .placeholder(placeholder, c.text_faint)
                     .caret(c.text_base, k.selection())
-                    .on_edit(rune::edit_access(move |s: &mut G| &mut s.align_y_edits[idx])),
+                    .on_edit(hobel::edit_access(move |s: &mut G| &mut s.align_y_edits[idx])),
             )
     };
     col()
         .gap(12.0)
-        .child(field("align-y-center", "48 pt single_line · align_y(Align::Center) (text + caret)", &s.align_y_edits[0], "Type here…", rune::Align::Center, 0))
-        .child(field("align-y-placeholder", "48 pt single_line · align_y(Align::Center) (placeholder)", &s.align_y_edits[1], "Search notes…", rune::Align::Center, 1))
-        .child(field("align-y-end", "48 pt single_line · align_y(Align::End)", &s.align_y_edits[2], "Bottom-aligned…", rune::Align::End, 2))
-        .child(field("align-y-start", "48 pt single_line · default (Align::Start)", &s.align_y_edits[3], "Top-aligned…", rune::Align::Start, 3))
+        .child(field("align-y-center", "48 pt single_line · align_y(Align::Center) (text + caret)", &s.align_y_edits[0], "Type here…", hobel::Align::Center, 0))
+        .child(field("align-y-placeholder", "48 pt single_line · align_y(Align::Center) (placeholder)", &s.align_y_edits[1], "Search notes…", hobel::Align::Center, 1))
+        .child(field("align-y-end", "48 pt single_line · align_y(Align::End)", &s.align_y_edits[2], "Bottom-aligned…", hobel::Align::End, 2))
+        .child(field("align-y-start", "48 pt single_line · default (Align::Start)", &s.align_y_edits[3], "Top-aligned…", hobel::Align::Start, 3))
 }
 

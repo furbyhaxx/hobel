@@ -1,0 +1,13 @@
+[package]
+name = "hobel-icons"
+version = "0.1.2"
+edition.workspace = true
+license.workspace = true
+description = "Curated Lucide vector icon catalog for Hobel apps."
+publish = false
+
+[dependencies]
+hobel-text = { workspace = true, default-features = false }
+
+[lints]
+workspace = true

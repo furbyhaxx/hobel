@@ -1,11 +1,11 @@
-//! The stage: one canvas of Rune elements per scene, laid out in canvas points, plus the
+//! The stage: one canvas of Hobel elements per scene, laid out in canvas points, plus the
 //! stage's pointer handling. Marks tell the compositor what each element is: which canvas it
 //! belongs to, its lighting material, and the effect node it anchors.
 
-use rune::color::{Color, oklch, oklcha};
-use rune::{Drag, El, Phase, Tx, TextStyle, el, text};
-use rune_fx::Rect;
-use rune_motion::{Spring, Vec2};
+use hobel::color::{Color, oklch, oklcha};
+use hobel::{Drag, El, Phase, Tx, TextStyle, el, text};
+use hobel_fx::Rect;
+use hobel_motion::{Spring, Vec2};
 
 use crate::knobs::Scene;
 use crate::{Grab, Lab, Shot, ShotKind};
@@ -271,9 +271,9 @@ pub fn on_stage(s: &mut Lab, d: &mut Drag, tx: &mut Tx) {
                     // glide there on a zero-bounce spring that starts at the release velocity.
                     let v = s.card_vt.velocity();
                     let c = s.card.sample(now);
-                    let rate = rune_motion::deceleration::NORMAL;
-                    let tx_ = rune_motion::project(c.x, v.x, rate).clamp(0.0, CW - CARD_SIZE[0]);
-                    let ty_ = rune_motion::project(c.y, v.y, rate).clamp(0.0, CH - CARD_SIZE[1]);
+                    let rate = hobel_motion::deceleration::NORMAL;
+                    let tx_ = hobel_motion::project(c.x, v.x, rate).clamp(0.0, CW - CARD_SIZE[0]);
+                    let ty_ = hobel_motion::project(c.y, v.y, rate).clamp(0.0, CH - CARD_SIZE[1]);
                     let glide = s.k(Scene::Motion, "glide");
                     s.card.release(v, Vec2 { x: tx_, y: ty_ }, Spring::new(glide, 0.0), now);
                     tx.instant();
@@ -317,7 +317,7 @@ fn circle(c: [f32; 3]) -> El {
 }
 
 fn hx(h: u32) -> Color {
-    rune::color::hex(&format!("#{h:06x}")).unwrap_or(Color::BLACK)
+    hobel::color::hex(&format!("#{h:06x}")).unwrap_or(Color::BLACK)
 }
 
 /// Placeholder text lines (skeleton bars).
@@ -388,7 +388,7 @@ fn lamp(s: &Lab, p: &P) -> Vec<El> {
         40.0,
         122.0,
         &[
-            "Every Rune element is an analytic rounded rect, so the",
+            "Every Hobel element is an analytic rounded rect, so the",
             "frame is already an exact distance field. A light can",
             "sphere-trace soft shadows straight through it.",
         ],
@@ -575,7 +575,7 @@ fn keys(p: &P) -> Vec<El> {
 fn godrays(p: &P) -> Vec<El> {
     let names = [
         "Inbox", "Calendar", "Notes", "Music", "Photos", "Maps", "Files", "Terminal", "Mail", "Weather", "Clock", "Books", "Home", "Wallet",
-        "Health", "Code", "Notes", "Rune",
+        "Health", "Code", "Notes", "Hobel",
     ];
     let mut v = vec![
         label(28.0, 70.0, "Good evening", 30.0, 600.0, p.txt),
@@ -610,7 +610,7 @@ fn glow(s: &Lab, p: &P) -> Vec<El> {
     v.push(r(AURA).radius(AURA.h * 0.5).fill(oklch(0.2, 0.008, 265.0)).border(0.5, oklcha(1.0, 0.0, 0.0, 0.08)).shadow(6.0, 14.0, oklcha(0.0, 0.0, 0.0, 0.5)).mark(mk(p.sc, 0, node::AURA)));
     v.push(label(AURA.x + 26.0, AURA.y + 18.0, "Ask anything…", 15.0, 400.0, oklch(0.62, 0.01, 265.0)));
     v.push(caption(p, AURA.x, AURA.y + AURA.h + 24.0, "Aura · flowing spectrum"));
-    v.push(text("Rune").absolute(GLOW_TEXT.x, GLOW_TEXT.y).font(TextStyle::new(76.0, 600.0)).color(hx(0xfff4e6)).mark(mk(p.sc, 0, node::GLOW_TEXT)));
+    v.push(text("Hobel").absolute(GLOW_TEXT.x, GLOW_TEXT.y).font(TextStyle::new(76.0, 600.0)).color(hx(0xfff4e6)).mark(mk(p.sc, 0, node::GLOW_TEXT)));
     v.push(caption(p, GLOW_TEXT.x, AURA.y + AURA.h + 24.0, "Mask · text bloom"));
     v
 }
@@ -710,7 +710,7 @@ fn lens(p: &P) -> Vec<El> {
     for (i, l) in [
         "Glass bends what is behind it: the rim squeezes the page,",
         "the middle stays sharp, and colour splits only at the edge.",
-        "Rune copies the backdrop once per lens and lights the rim.",
+        "Hobel copies the backdrop once per lens and lights the rim.",
     ]
     .iter()
     .enumerate()
@@ -718,8 +718,8 @@ fn lens(p: &P) -> Vec<El> {
         v.push(label(40.0, 176.0 + i as f32 * 24.0, l, 15.0, 400.0, oklch(0.78, 0.01, 265.0)));
     }
     v.push(r(CRT).radius(14.0).fill(hx(0x0c1910)).mark(mk(p.sc, 0, node::CRT)));
-    v.push(mono(CRT.x + 18.0, CRT.y + 22.0, "> rune build --release", 13.0, hx(0x4ade80)));
-    v.push(mono(CRT.x + 18.0, CRT.y + 44.0, "  compiling rune-fx", 13.0, hx(0x86efac).alpha(0.8)));
+    v.push(mono(CRT.x + 18.0, CRT.y + 22.0, "> hobel build --release", 13.0, hx(0x4ade80)));
+    v.push(mono(CRT.x + 18.0, CRT.y + 44.0, "  compiling hobel-fx", 13.0, hx(0x86efac).alpha(0.8)));
     v.push(mono(CRT.x + 18.0, CRT.y + 66.0, "  finished in 1.84 s", 13.0, hx(0x86efac).alpha(0.8)));
     v.push(bx(CRT.x + 18.0, CRT.y + 96.0, 132.0, 14.0).radius(3.0).fill(hx(0x22c55e)).mark(mk(p.sc, 0, node::CRT)));
     v.push(text("Chromatic").absolute(CHROMA.x + 8.0, CHROMA.y + 6.0).font(TextStyle::new(52.0, 600.0)).color(oklch(0.96, 0.003, 265.0)).mark(mk(p.sc, 0, node::CHROMA)));

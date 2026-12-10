@@ -4,8 +4,8 @@
 
 #![forbid(unsafe_code)]
 
-use rune::tok::{self, Theme, radius, type_};
-use rune::{AppSpec, Curve, Cx, Easing, El, ScrollSpec, Spring, Transition, col, el, row, text};
+use hobel::tok::{self, Theme, radius, type_};
+use hobel::{AppSpec, Curve, Cx, Easing, El, ScrollSpec, Spring, Transition, col, el, row, text};
 
 struct Todo { id: u32, title: String, done: bool }
 
@@ -86,7 +86,7 @@ fn progress(done: usize, total: usize, timed: bool, t: Theme) -> El {
 }
 
 fn main() {
-    rune::run(AppSpec::<State> {
+    hobel::run(AppSpec::<State> {
         scenes: &[("default", |_| {}), ("timed", |s| s.timed = true)],
         ..AppSpec::new("Todo", (360.0, 240.0), State::default, view)
     });

@@ -1,14 +1,14 @@
 #![forbid(unsafe_code)]
 
 //! Cross-target JSON fetch example: `spawn_local` + `web_sys` `fetch` + `AppHandle::update_if` on
-//! web, and `rune::Latest` on native. Draws nothing when idle.
+//! web, and `hobel::Latest` on native. Draws nothing when idle.
 
-use rune::tok::{self, type_};
-use rune::{App, AppSpec, Cx, El, ScrollSpec, TextEdit, col, el, row, text, text_input};
+use hobel::tok::{self, type_};
+use hobel::{App, AppSpec, Cx, El, ScrollSpec, TextEdit, col, el, row, text, text_input};
 #[cfg(target_arch = "wasm32")]
-use rune::AppHandle;
+use hobel::AppHandle;
 #[cfg(not(target_arch = "wasm32"))]
-use rune::{Latest, Tx};
+use hobel::{Latest, Tx};
 
 enum Status { Idle, Loading, Ready(String), Error(String) }
 

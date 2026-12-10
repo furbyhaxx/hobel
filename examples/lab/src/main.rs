@@ -1,4 +1,4 @@
-//! Rune Lab: rune-light and rune-fx composited live inside Rune's renderer, with knobs.
+//! Hobel Lab: hobel-light and hobel-fx composited live inside Hobel's renderer, with knobs.
 
 #![cfg_attr(not(test), forbid(unsafe_code))]
 
@@ -8,8 +8,8 @@ mod stage;
 mod ui;
 
 use knobs::{ALL, Scene, specs};
-use rune::{AppSpec, Key, KeyEvent, Modifier, Tx};
-use rune_motion::{Animated, Spring, Vec2, VelocityTracker};
+use hobel::{AppSpec, Key, KeyEvent, Modifier, Tx};
+use hobel_motion::{Animated, Spring, Vec2, VelocityTracker};
 
 /// What the pointer is holding on the stage.
 #[derive(Clone, Copy, Debug)]
@@ -55,7 +55,7 @@ pub struct Lab {
     pub scene: Scene,
     pub reduced: bool,
     pub vals: Vec<Vec<f32>>,
-    /// Rune's animation clock at the last drawn frame (handlers stamp one-shots with it).
+    /// Hobel's animation clock at the last drawn frame (handlers stamp one-shots with it).
     pub now: f64,
     pub perf: Perf,
     pub lamp: [f32; 2],
@@ -64,7 +64,7 @@ pub struct Lab {
     pub uploading: bool,
     pub neon_on: bool,
     /// Taps, pings and shockwaves: each overlaps the ones still running (a bounded pool).
-    pub shots: rune_fx::OneShots<Shot>,
+    pub shots: hobel_fx::OneShots<Shot>,
     /// The motion card's top-left in canvas points.
     pub card: Animated<Vec2>,
     pub card_vt: VelocityTracker<Vec2>,
@@ -85,7 +85,7 @@ impl Lab {
             recording: true,
             uploading: true,
             neon_on: true,
-            shots: rune_fx::OneShots::new(8),
+            shots: hobel_fx::OneShots::new(8),
             card: Animated::new(Vec2 { x: stage::CARD_REST[0], y: stage::CARD_REST[1] }),
             card_vt: VelocityTracker::new(),
             lens: stage::LENS_REST,
@@ -151,7 +151,7 @@ fn thrown(s: &mut Lab) {
 }
 
 fn main() {
-    let app = rune::App::new(
+    let app = hobel::App::new(
         AppSpec::<Lab> {
             min_size: Some((1080.0, 640.0)),
             scenes: &[
@@ -190,14 +190,14 @@ fn main() {
                 }),
             ],
             fonts: &[
-                include_bytes!("../../../crates/rune/assets/Inter-Regular.ttf"),
-                include_bytes!("../../../crates/rune/assets/Inter-Medium.ttf"),
-                include_bytes!("../../../crates/rune/assets/Inter-SemiBold.ttf"),
+                include_bytes!("../../../crates/hobel/assets/Inter-Regular.ttf"),
+                include_bytes!("../../../crates/hobel/assets/Inter-Medium.ttf"),
+                include_bytes!("../../../crates/hobel/assets/Inter-SemiBold.ttf"),
                 include_bytes!("../../../themes/opencode/assets/fonts/IBMPlexMono-Medium.ttf"),
             ],
             families: ("Inter", "IBM Plex Mono"),
             on_key: Some(on_key),
-            ..AppSpec::new("Rune Lab", (1320.0, 800.0), Lab::new, ui::view)
+            ..AppSpec::new("Hobel Lab", (1320.0, 800.0), Lab::new, ui::view)
         },
     ).compositor(gfx::LabGfx::default()).modifier_keys();
     app.run();

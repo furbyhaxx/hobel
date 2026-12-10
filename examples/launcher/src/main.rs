@@ -16,10 +16,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use rune::tok::{self, type_};
+use hobel::tok::{self, type_};
 use std::path::PathBuf;
 
-use rune::{
+use hobel::{
     Align, App, AppHandle, AppSpec, CloseResponse, Color, Cx, DisplayTarget, El, Image, ImageCache,
     Key, KeyEvent, MacWindowOptions, OverlayPlacement, QuitResponse, ResizeEdge, ScreenEdge,
     SurfaceFit, TextEdit, Tx, Waker, WindowOptions, WindowSpec, col, el, row, spacer, text,
@@ -64,7 +64,7 @@ const NOTES: [NoteEntry; 4] = [
 ];
 
 fn note_path(index: usize) -> PathBuf {
-    PathBuf::from(format!("/tmp/rune-notes/{}", NOTES[index].file))
+    PathBuf::from(format!("/tmp/hobel-notes/{}", NOTES[index].file))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -357,7 +357,7 @@ fn menu_bar_view(_: &(), _: &mut Cx<()>) -> El {
 
 fn main() {
     DESKTOP.store(std::env::args().any(|a| a == "--desktop"), Ordering::Relaxed);
-    rune::run_windows(|displays| {
+    hobel::run_windows(|displays| {
         let notes_spec = AppSpec::<Notes> {
             setup: Some(|s, w| s.load_icons(w, false)),
             scenes: &[
@@ -436,7 +436,7 @@ fn main() {
                 ..Default::default()
             }.into()
         };
-        let mut windows: Vec<rune::AnyWindowSpec> = vec![
+        let mut windows: Vec<hobel::AnyWindowSpec> = vec![
             WindowSpec::from_app("notes", notes).into(),
             WindowSpec::from_app("launcher", launcher).configured_options(launcher_options).into(),
         ];
@@ -456,7 +456,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn notes_view_renders_themed_icon_or_not_found_fallback_cleanly() {
@@ -545,10 +545,10 @@ mod tests {
 
         // Accessibility tree exposes the dialog and its action buttons.
         let tree = rt.accessibility_tree();
-        assert!(tree.nodes.iter().any(|(_, n)| n.role() == rune::accesskit::Role::Dialog && n.label() == Some("Unsaved changes")));
+        assert!(tree.nodes.iter().any(|(_, n)| n.role() == hobel::accesskit::Role::Dialog && n.label() == Some("Unsaved changes")));
         for expected in ["Cancel", "Discard & Close", "Save & Close"] {
             assert!(
-                tree.nodes.iter().any(|(_, n)| n.role() == rune::accesskit::Role::Button && n.label() == Some(expected)),
+                tree.nodes.iter().any(|(_, n)| n.role() == hobel::accesskit::Role::Button && n.label() == Some(expected)),
                 "missing dialog button {expected}",
             );
         }
@@ -572,7 +572,7 @@ mod tests {
         rt.frame(0.4);
         assert_eq!(rt.state.prompt, UnsavedPrompt::None);
         assert!(!rt.state.has_unsaved());
-        assert_eq!(rt.shell_request, Some(rune::Shell::Close));
+        assert_eq!(rt.shell_request, Some(hobel::Shell::Close));
     }
 
     #[test]
@@ -605,10 +605,10 @@ mod tests {
         assert!(rt.find("close-confirm-dialog").is_some());
 
         let tree = rt.accessibility_tree();
-        assert!(tree.nodes.iter().any(|(_, n)| n.role() == rune::accesskit::Role::Dialog && n.label() == Some("Unsaved changes")));
+        assert!(tree.nodes.iter().any(|(_, n)| n.role() == hobel::accesskit::Role::Dialog && n.label() == Some("Unsaved changes")));
         for expected in ["Cancel", "Discard & Quit", "Save & Quit"] {
             assert!(
-                tree.nodes.iter().any(|(_, n)| n.role() == rune::accesskit::Role::Button && n.label() == Some(expected)),
+                tree.nodes.iter().any(|(_, n)| n.role() == hobel::accesskit::Role::Button && n.label() == Some(expected)),
                 "missing dialog button {expected}",
             );
         }
@@ -629,6 +629,6 @@ mod tests {
         rt.frame(0.4);
         assert_eq!(rt.state.prompt, UnsavedPrompt::None);
         assert!(!rt.state.has_unsaved());
-        assert_eq!(rt.shell_request, Some(rune::Shell::Quit));
+        assert_eq!(rt.shell_request, Some(hobel::Shell::Quit));
     }
 }

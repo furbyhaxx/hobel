@@ -3,8 +3,8 @@
 use motion_bento_chaos::Action;
 use motion_bento_chaos::look::{color, grid, lch};
 use motion_bento_chaos::model::{FADERS, FEED_KINDS, TRACKS};
-use rune::{Edge, El, Shape, Transition, canvas, col, el, row, spacer, text};
-use rune_kit::{Kit, RollingText};
+use hobel::{Edge, El, Shape, Transition, canvas, col, el, row, spacer, text};
+use hobel_kit::{Kit, RollingText};
 
 use crate::State;
 use crate::style::{c, caption, font, inner_h, inner_w, nums, spring, tile};
@@ -64,7 +64,7 @@ fn grid_lines(w: f32, h: f32) -> Shape {
     for i in 1..4 {
         let x = w * i as f32 / 4.0;
         let y = h * i as f32 / 4.0;
-        s = s.line([x, 0.0], [x, h], 1.0, rune::LineCap::Butt, line).line([0.0, y], [w, y], 1.0, rune::LineCap::Butt, line);
+        s = s.line([x, 0.0], [x, h], 1.0, hobel::LineCap::Butt, line).line([0.0, y], [w, y], 1.0, hobel::LineCap::Butt, line);
     }
     s
 }

@@ -3,8 +3,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use rune::time::Instant;
-use rune::{FrameEncoded, FrameOutcome};
+use hobel::time::Instant;
+use hobel::{FrameEncoded, FrameOutcome};
 
 const WINDOW: usize = 240;
 
@@ -45,7 +45,7 @@ struct Inner {
 impl Inner {
     fn new() -> Self {
         Self {
-            started_at: rune::time::now(),
+            started_at: hobel::time::now(),
             first_frame_ms: None,
             last_frame_at: None,
             total_frames: 0,
@@ -106,7 +106,7 @@ impl Inner {
     }
 
     fn record_step(&mut self, dt_secs: f64, cpu_ms: f64) {
-        let now = rune::time::now();
+        let now = hobel::time::now();
         if self.first_frame_ms.is_none() {
             self.first_frame_ms =
                 Some(now.saturating_duration_since(self.started_at).as_secs_f64() * 1000.0);

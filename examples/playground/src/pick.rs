@@ -2,8 +2,8 @@
 //! `Pick::default()`, `Pick::interactive(true)`, `Pick::drop_targets(true)`, and both over a
 //! passive full-size layer, showing `Picked::rect()` and `Picked::local()`.
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cx, El, Pick, Picked, Tx, col, el, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cx, El, Pick, Picked, Tx, col, el, row, text};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum PickMode {
@@ -217,7 +217,7 @@ pub(crate) fn view(s: &PointerPick, cx: &mut Cx<PointerPick>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn pointer_pick_story_filters_passive_layer_and_reports_geometry() {

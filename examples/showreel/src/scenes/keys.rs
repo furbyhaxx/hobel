@@ -1,7 +1,7 @@
 //! A pad controller playing a boom-bap pattern at 90 BPM: glossy plastic keys, two liquid-metal
 //! keys, each press springing down and lighting up.
 
-use rune::{Cx, El, col, el, row};
+use hobel::{Cx, El, col, el, row};
 
 use crate::gfx::{CHROME, GLOW, PLASTIC};
 use crate::kit::*;

@@ -4,11 +4,11 @@
 
 use std::sync::OnceLock;
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cx, El, Story, TextStyle, Tx, col, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cx, El, Story, TextStyle, Tx, col, row, text};
 
-const BASE_FONT: &[u8] = include_bytes!("../../../crates/rune/assets/IBMPlexMono-Regular.ttf");
-const DEMO_FAMILY: &str = "Rune Demo Emoji";
+const BASE_FONT: &[u8] = include_bytes!("../../../crates/hobel/assets/IBMPlexMono-Regular.ttf");
+const DEMO_FAMILY: &str = "Hobel Demo Emoji";
 
 #[derive(Default)]
 pub(crate) struct EmojiFamilyDemo {
@@ -292,7 +292,7 @@ pub(crate) fn view(s: &EmojiFamilyDemo, cx: &mut Cx<EmojiFamilyDemo>) -> El {
     };
 
     let active_desc = if s.use_custom {
-        r#"Active: emoji_family = Some("Rune Demo Emoji") — 🚀 ❤️ 🇧🇷 use COLR demo font; 🎉 falls back to system emoji"#
+        r#"Active: emoji_family = Some("Hobel Demo Emoji") — 🚀 ❤️ 🇧🇷 use COLR demo font; 🎉 falls back to system emoji"#
     } else {
         "Active: emoji_family = None — all emoji use the platform's system emoji font"
     };
@@ -343,8 +343,8 @@ pub(crate) fn view(s: &EmojiFamilyDemo, cx: &mut Cx<EmojiFamilyDemo>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::text::TextSystem;
-    use rune::{Env, Runtime};
+    use hobel::text::TextSystem;
+    use hobel::{Env, Runtime};
 
     #[test]
     fn emoji_family_story_toggles_demo_colr_font_and_emits_color_quads() {

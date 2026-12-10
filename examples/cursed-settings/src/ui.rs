@@ -2,10 +2,10 @@
 //! titled sections of rows with a control on the right. Nothing here knows about effects
 //! except the marks that tell the compositor which element is which.
 
-use rune::tok::motion;
-use rune::{Align, Color, Cx, Drag, El, Phase, Shape, Spring, TextStyle, Transition, Tx, canvas, col, el, icon, row, spacer, text};
-use rune_kit::{Badge, BadgeVariant, Button, ButtonVariant, ControlSize, Kit, SegmentedControl, Select, Switch, TextInput, Toast, ToastRegion};
-use rune_theme_opencode::icons as oc;
+use hobel::tok::motion;
+use hobel::{Align, Color, Cx, Drag, El, Phase, Shape, Spring, TextStyle, Transition, Tx, canvas, col, el, icon, row, spacer, text};
+use hobel_kit::{Badge, BadgeVariant, Button, ButtonVariant, ControlSize, Kit, SegmentedControl, Select, Switch, TextInput, Toast, ToastRegion};
+use hobel_theme_opencode::icons as oc;
 
 use crate::{APPEARANCES, Cursed, HAPTICS, PAGES, Page, icons};
 
@@ -72,7 +72,7 @@ pub fn dark_theme(s: &Cursed, system_dark: bool) -> bool {
 
 pub fn view(s: &Cursed, cx: &mut Cx<Cursed>) -> El {
     cx.reduced_motion(s.p.reduce_motion);
-    let k = rune_theme_opencode::kit(dark_theme(s, cx.system_dark()));
+    let k = hobel_theme_opencode::kit(dark_theme(s, cx.system_dark()));
     let hair = 1.0 / cx.env().scale;
     let c = &k.c;
     let mut overlays = Vec::new();
@@ -94,7 +94,7 @@ pub fn view(s: &Cursed, cx: &mut Cx<Cursed>) -> El {
         .child(sidebar(s, k))
         .child(el().key("sidebar-edge").w(hair).h_full().fill(c.border_base))
         .child(content(s, k, hair));
-    rune_kit::root(base, overlays)
+    hobel_kit::root(base, overlays)
 }
 
 // ---------------------------------------------------------------- sidebar
@@ -288,7 +288,7 @@ fn muted(k: &Kit, key: &str, s: &str) -> El {
 }
 
 fn hx(h: u32) -> Color {
-    rune::color::hex(&format!("#{h:06x}")).unwrap_or(Color::BLACK)
+    hobel::color::hex(&format!("#{h:06x}")).unwrap_or(Color::BLACK)
 }
 
 // ---------------------------------------------------------------- pages
@@ -419,7 +419,7 @@ fn network(s: &Cursed, k: &Kit, hair: f32) -> El {
             crate::ui::node::ALLOWED,
             vec![
                 allow("opencode", "O", 0x1d1d1f, "OpenCode"),
-                allow("rune", "R", 0x6d4aff, "Rune"),
+                allow("hobel", "R", 0x6d4aff, "Hobel"),
                 allow("display", "S", 0x2f80ed, "Studio Display Updater"),
             ],
         ))

@@ -1,7 +1,7 @@
 //! Browser input regression fixture, selected only by ?input-proof (and ?input-proof&audit).
 use std::{cell::Cell, rc::Rc};
 
-use rune::{
+use hobel::{
     App, AppHandle, AppSpec, Cx, Drag, El, Key, Phase, PhysicalInput, ScrollPos, TextEdit, col, el,
     row, text, text_input, tok,
 };
@@ -122,7 +122,7 @@ impl Default for Audit {
     }
 }
 
-fn mods_json(m: rune::Mods) -> String {
+fn mods_json(m: hobel::Mods) -> String {
     format!(r#"{{"shift":{},"ctrl":{},"alt":{},"meta":{}}}"#, m.shift, m.ctrl, m.alt, m.logo)
 }
 

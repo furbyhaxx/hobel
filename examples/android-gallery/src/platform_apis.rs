@@ -4,17 +4,17 @@
 
 use std::sync::{Arc, Mutex};
 
-use rune::auth_session::{AuthSessionRequest, AuthSessionResult};
-use rune::background::{self, BackgroundTask};
-use rune::biometrics::{self, BiometricPromptSpec};
-use rune::connectivity;
-use rune::system_ui::{ScreenOrientation, SystemBarsMode};
-use rune::{
+use hobel::auth_session::{AuthSessionRequest, AuthSessionResult};
+use hobel::background::{self, BackgroundTask};
+use hobel::biometrics::{self, BiometricPromptSpec};
+use hobel::connectivity;
+use hobel::system_ui::{ScreenOrientation, SystemBarsMode};
+use hobel::{
     col, list_audio_output_devices, row, text, App, AppSpec, CameraFacing, CaptureOptions,
     CaptureResult, Cx, El, FileDialogOptions, LocationAccuracy, LocationRequest, LocationResult,
     ScrollSpec, ShareFile, ShareRequest, SharedContent, Tx, WindowSpec,
 };
-use rune_kit::{root, Button, ButtonVariant, Kit};
+use hobel_kit::{root, Button, ButtonVariant, Kit};
 
 static SHARED_LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static JOB_RUNS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
@@ -42,7 +42,7 @@ pub(crate) fn on_background_job(id: u32) {
 }
 
 struct PlatformScene {
-    handle: Option<rune::AppHandle<PlatformScene>>,
+    handle: Option<hobel::AppHandle<PlatformScene>>,
     log: Arc<Mutex<Vec<String>>>,
     _net_sub: Option<connectivity::Subscription>,
     status: connectivity::NetworkStatus,
@@ -81,7 +81,7 @@ fn push_log(log: &Arc<Mutex<Vec<String>>>, msg: impl Into<String>) {
 }
 
 fn push_log_and_wake(
-    handle: &Option<rune::AppHandle<PlatformScene>>,
+    handle: &Option<hobel::AppHandle<PlatformScene>>,
     log: &Arc<Mutex<Vec<String>>>,
     msg: impl Into<String>,
 ) {
@@ -151,7 +151,7 @@ pub(crate) fn open() {
             );
         });
     });
-    rune::open_window(WindowSpec::from_app("platform-apis", app));
+    hobel::open_window(WindowSpec::from_app("platform-apis", app));
 }
 
 fn view(s: &PlatformScene, cx: &mut Cx<PlatformScene>) -> El {
@@ -199,8 +199,8 @@ fn view(s: &PlatformScene, cx: &mut Cx<PlatformScene>) -> El {
             text(format!(
                 "Keep awake: {} | Bars: {:?} | Orient: {:?}",
                 s.keep_awake,
-                rune::system_ui::system_bars(),
-                rune::system_ui::screen_orientation()
+                hobel::system_ui::system_bars(),
+                hobel::system_ui::screen_orientation()
             ))
             .font(k.ty.ui)
             .color(k.c.text_base)
@@ -275,7 +275,7 @@ fn view(s: &PlatformScene, cx: &mut Cx<PlatformScene>) -> El {
             let log = Arc::clone(&s.log);
             let h = s.handle.clone();
             let spec = BiometricPromptSpec::new()
-                .title("Verify Rune")
+                .title("Verify Hobel")
                 .subtitle("Biometric QA probe")
                 .allow_device_credential(true);
             tx.authenticate_biometrics(spec, move |res| {
@@ -326,12 +326,12 @@ fn view(s: &PlatformScene, cx: &mut Cx<PlatformScene>) -> El {
         .child(btn("Share File Attachment", |s, tx| {
             let log = Arc::clone(&s.log);
             let h = s.handle.clone();
-            let req = ShareRequest::text("Hello from Rune QA")
-                .title("Rune File Share")
+            let req = ShareRequest::text("Hello from Hobel QA")
+                .title("Hobel File Share")
                 .file(ShareFile::from_bytes(
                     "qa-note.txt",
                     "text/plain",
-                    b"Rune file attachment test".to_vec(),
+                    b"Hobel file attachment test".to_vec(),
                 ));
             tx.share_then(req, move |res| {
                 push_log_and_wake(&h, &log, format!("share_file: {res:?}"));
@@ -383,7 +383,7 @@ fn view(s: &PlatformScene, cx: &mut Cx<PlatformScene>) -> El {
             let log = Arc::clone(&s.log);
             let h = s.handle.clone();
             push_log(&log, "auth_session: launching...");
-            AuthSessionRequest::new("https://example.com", "rune-gallery").open_then(move |res| {
+            AuthSessionRequest::new("https://example.com", "hobel-gallery").open_then(move |res| {
                 let msg = match res {
                     AuthSessionResult::CallbackUrl(u) => format!("auth_session: callback {u}"),
                     other => format!("auth_session: {other:?}"),

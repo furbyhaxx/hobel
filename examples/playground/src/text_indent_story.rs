@@ -1,8 +1,8 @@
 //! The "Text/Indent & hanging" playground story: first-line `El::text_indent` for prose,
 //! compact chat messages and bibliography entries with negative hanging indents, and RTL mirroring.
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Cx, Direction, El, Span, Story, col, rich, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Cx, Direction, El, Span, Story, col, rich, row, text};
 
 pub(crate) struct TextIndentDemo {
     pub(crate) prose_indent: f32,
@@ -122,7 +122,7 @@ pub(crate) fn view(s: &TextIndentDemo, cx: &mut Cx<TextIndentDemo>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn text_indent_story_toggles_indent_and_rtl_and_exposes_controls() {

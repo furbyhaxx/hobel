@@ -3,8 +3,8 @@
 //! visible 1.5 pt caret, arrow/word/line/page/document navigation, `Shift`+selection across
 //! unmounted virtual rows, plain Left/Right collapse, scroll-to-caret, and Copy.
 
-use rune::{El, GrowthSpec, ScrollSpec, Tx, col, row, text};
-use rune_kit::*;
+use hobel::{El, GrowthSpec, ScrollSpec, Tx, col, row, text};
+use hobel_kit::*;
 
 use crate::G;
 

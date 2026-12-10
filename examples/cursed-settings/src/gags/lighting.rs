@@ -1,8 +1,8 @@
 //! Scene lighting for the gags: brightness, dark mode (lights out and torch), spotlight,
 //! contrast, and the lightning strike's flash.
 
-use rune_light::{Light, Settings, TextPolicy};
-use rune_motion::{Animated, Spring, Vec2};
+use hobel_light::{Light, Settings, TextPolicy};
+use hobel_motion::{Animated, Spring, Vec2};
 
 use super::{Gags, In, mix, smooth};
 

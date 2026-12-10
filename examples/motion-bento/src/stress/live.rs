@@ -1,4 +1,4 @@
-//! The wall as Rune means it to be built. A control's card is built once for each size it takes
+//! The wall as Hobel means it to be built. A control's card is built once for each size it takes
 //! (`memo`), and placed again only when the wall reshuffles. Everything that moves inside it, its
 //! reading, bars, switch, progress and colours, is a live value `poll` sets, so on most frames
 //! the view doesn't run and nothing commits.
@@ -6,7 +6,7 @@
 use motion_bento_chaos::hud::Readout;
 use motion_bento_chaos::look::{Springs, color, grid};
 use motion_bento_chaos::stress::{self, BARS, Cell, HEADER, HUES, Metrics, Wall, lh};
-use rune::{Align, Color, El, Live, LiveText, Transition, col, el, memo, row, spacer, text};
+use hobel::{Align, Color, El, Live, LiveText, Transition, col, el, memo, row, spacer, text};
 
 use super::hud::Hud;
 use super::{HUD_W, KNOB, SWITCH_OFF};
@@ -171,7 +171,7 @@ fn header(s: &State, wall: &Wall, b: &Bindings) -> El {
             row()
                 .gap(10.0)
                 .center_y()
-                .child(text("Rune").font(font(24.0, 680.0)).color(c(color::ACCENT)))
+                .child(text("Hobel").font(font(24.0, 680.0)).color(c(color::ACCENT)))
                 .child(text("stress wall").font(font(24.0, 680.0)).color(c(color::TEXT))),
         )
         .child(

@@ -1,7 +1,7 @@
 //! Cursed Settings: a believable settings window where every control does exactly what its
 //! label says. The Firewall switch builds a wall of fire, the electric fence electrifies the
-//! perimeter, Dark mode turns the lights off. Effects come from rune-fx and rune-light, drawn
-//! inside Rune's frame through the compositor hook (`gfx.rs`); `gags/` decides what burns.
+//! perimeter, Dark mode turns the lights off. Effects come from hobel-fx and hobel-light, drawn
+//! inside Hobel's frame through the compositor hook (`gfx.rs`); `gags/` decides what burns.
 
 #![forbid(unsafe_code)]
 
@@ -10,7 +10,7 @@ mod gfx;
 mod icons;
 mod ui;
 
-use rune::{AppSpec, TextEdit, Tx};
+use hobel::{AppSpec, TextEdit, Tx};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -121,7 +121,7 @@ impl Cursed {
             flush_t0: None,
             toast_until: None,
             now: 0.0,
-            show_cursor: rune::extra_args().iter().any(|a| a == "--cursor"),
+            show_cursor: hobel::extra_args().iter().any(|a| a == "--cursor"),
             cursor: None,
         }
     }
@@ -156,7 +156,7 @@ fn page(p: Page) -> impl Fn(&mut Cursed) {
 }
 
 fn main() {
-    rune::run_with(
+    hobel::run_with(
         AppSpec {
             title: "Settings",
             size: (960.0, 660.0),
@@ -207,8 +207,8 @@ fn main() {
                     s.p.reduce_motion = true;
                 }),
             ],
-            fonts: rune_theme_opencode::FONTS,
-            families: rune_theme_opencode::FAMILIES,
+            fonts: hobel_theme_opencode::FONTS,
+            families: hobel_theme_opencode::FAMILIES,
             setup: None,
             poll: Some(poll),
             on_key: None,

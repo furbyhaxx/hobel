@@ -1,10 +1,10 @@
-use rune::{
+use hobel::{
     App, AppSpec, AudioOutput, AudioOutputSpec, AudioOutputState, Color, Cx, El, Recorder,
     RecorderState, SampleFormat, ScrollSpec, Tx, Waker, WindowSpec, col, el, row, text,
 };
-use rune::native_surface::SurfaceFit;
-use rune::color::oklch;
-use rune::{Player, PlayerState, Thumbnails};
+use hobel::native_surface::SurfaceFit;
+use hobel::color::oklch;
+use hobel::{Player, PlayerState, Thumbnails};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 
@@ -35,7 +35,7 @@ enum Tone {
 }
 
 pub(super) fn open() {
-    rune::open_window(WindowSpec::from_app("android-media", App::new(AppSpec {
+    hobel::open_window(WindowSpec::from_app("android-media", App::new(AppSpec {
         setup: Some(setup),
         poll: Some(|s, _, _| s.poll()),
         ..AppSpec::new("Android media", (430.0, 780.0), Media::default, view)
@@ -45,7 +45,7 @@ pub(super) fn open() {
 fn setup(state: &mut Media, waker: Waker) {
     state.waker = Some(waker.clone());
     state.fixture = Some(background(waker, || {
-        let dir = rune::dirs::AppDirs::new("dev.rune.gallery")
+        let dir = hobel::dirs::AppDirs::new("dev.rune.gallery")
             .map(|dirs| dirs.cache().to_owned())
             .unwrap_or_else(|| PathBuf::from("/data/data/dev.rune.gallery/cache"));
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -58,7 +58,7 @@ fn setup(state: &mut Media, waker: Waker) {
 fn background<T: Send + 'static>(wake: Waker, work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Receiver<Result<T, String>> {
     let (send, receive) = mpsc::channel();
     let failed = send.clone();
-    if let Err(error) = rune::task::spawn("rune-media-gallery", move || {
+    if let Err(error) = hobel::task::spawn("hobel-media-gallery", move || {
         let _ = send.send(work());
         wake();
     }) {

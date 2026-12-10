@@ -1,9 +1,9 @@
 //! The stories, one function per `@opencode/ui` Storybook story id (title + export name).
 //! Layout wrappers copy each story's own inline styles.
 
-use rune::{Edge, El, Stagger, TextEdit, TextStyle, Transition, Tx, col, el, row, text};
-use rune_kit::*;
-use rune_theme_opencode::icons as ic;
+use hobel::{Edge, El, Stagger, TextEdit, TextStyle, Transition, Tx, col, el, row, text};
+use hobel_kit::*;
+use hobel_theme_opencode::icons as ic;
 
 use crate::G;
 
@@ -56,18 +56,18 @@ macro_rules! stories {
             s.combo_animated = ComboboxState::default();
             s.combo_localized = ComboboxState::default();
             s.reorder = sidebar::ReorderDemo::default();
-            if $id == "rune-combobox--searchable" { let _ = s.combo.step(ComboboxEvent::Toggle { current: None }); }
-            if $id == "rune-combobox--animated-filter" { let _ = s.combo_animated.step(ComboboxEvent::Toggle { current: None }); }
-            if $id == "rune-combobox--localized" { let _ = s.combo_localized.step(ComboboxEvent::Toggle { current: None }); }
-            if $id == "rune-popup-list--composer" {
+            if $id == "hobel-combobox--searchable" { let _ = s.combo.step(ComboboxEvent::Toggle { current: None }); }
+            if $id == "hobel-combobox--animated-filter" { let _ = s.combo_animated.step(ComboboxEvent::Toggle { current: None }); }
+            if $id == "hobel-combobox--localized" { let _ = s.combo_localized.step(ComboboxEvent::Toggle { current: None }); }
+            if $id == "hobel-popup-list--composer" {
                 s.edits[7] = TextEdit::new("/");
                 s.edits[7].focused = true;
             }
-            if $id == "rune-text--nowrap-input" {
+            if $id == "hobel-text--nowrap-input" {
                 s.nowrap_code = TextEdit::new(NOWRAP_CODE);
                 s.nowrap_code.focused = true;
             }
-            if $id == "rune-text--align-y-input" {
+            if $id == "hobel-text--align-y-input" {
                 s.align_y_edits = [
                     TextEdit::new("Vertically centred single-line text"),
                     TextEdit::new(""),
@@ -77,73 +77,73 @@ macro_rules! stories {
                 s.align_y_edits[0].focused = true;
                 s.align_y_edits[0].set_caret(10);
             }
-            if $id == "rune-textarea--composer" {
+            if $id == "hobel-textarea--composer" {
                 s.edits[8] = TextEdit::new("Draft a release note in a borderless composer container.");
-                s.edits[9] = TextEdit::new("feat(rune-kit): add plain, trailing, and scroll_bar builders to TextArea so long messages wrap clear of the trailing Commit button and scroll cleanly.");
+                s.edits[9] = TextEdit::new("feat(hobel-kit): add plain, trailing, and scroll_bar builders to TextArea so long messages wrap clear of the trailing Commit button and scroll cleanly.");
                 s.edits[10] = TextEdit::new("Line 1: Borderless plain() mode\nLine 2: Bottom-end trailing(El) slot\nLine 3: Built-in scroll_bar(true)\nLine 4: Custom scroll_bar_styled(style)\nLine 5: Works with auto_grow and max_height\nLine 6: Keeps focus while dragging the thumb\nLine 7: RTL inline-end placement\nLine 8: Accessible editor and trailing action");
             }
-            if $id == "rune-text-input--read-only" {
+            if $id == "hobel-text-input--read-only" {
                 s.read_only_edits = [
-                    TextEdit::new("https://api.example.com/v1/workspaces/rune"),
+                    TextEdit::new("https://api.example.com/v1/workspaces/hobel"),
                     TextEdit::new("fn preview(input: &str) -> usize {\n    // Move with arrows, Shift+arrows, Home/End, or word steps.\n    input.lines().count()\n}"),
                 ];
                 s.read_only_edits[1].set_caret(3);
                 s.read_only_edits[1].focused = true;
                 s.pick.remove("ro-status");
             }
-            if $id == "rune-textarea--code-keys" {
+            if $id == "hobel-textarea--code-keys" {
                 s.edits[11] = TextEdit::new("fn greet(name: &str) {\n    println!(\"hello, {name}\");\n}");
                 s.edits[11].set_caret(3);
                 s.edits[11].focused = true;
             }
-            if $id == "rune-textarea--focus-caret" {
+            if $id == "hobel-textarea--focus-caret" {
                 s.focus_caret_edit = TextEdit::new(focus_caret_sample());
             }
-            if $id == "rune-split-view--flat-main" {
+            if $id == "hobel-split-view--flat-main" {
                 s.split_sidebar.set_open(true);
                 s.split_inspector.set_open(true);
             }
-            if $id == "rune-table--options" {
+            if $id == "hobel-table--options" {
                 s.table = TableState::new().key("log-table").multi_select(true);
                 s.table.select("log-15");
                 s.table_rows = 16;
                 s.table_menu = None;
             }
-            if $id == "rune-table--wide" {
+            if $id == "hobel-table--wide" {
                 s.table = TableState::new().key("wide-table");
                 s.table.hide_column("region");
                 s.table_menu = None;
             }
-            if $id == "rune-table--overscan" {
+            if $id == "hobel-table--overscan" {
                 s.table = TableState::new().key("overscan-table");
                 s.pick.insert("table-overscan".into(), "tight".into());
                 s.table_menu = None;
             }
-            if $id == "rune-table--virtual-columns" {
+            if $id == "hobel-table--virtual-columns" {
                 s.table = TableState::new().key("vc-table");
                 s.pick.insert("table-frozen".into(), "2".into());
                 s.pick.remove("vc-last");
                 s.table_menu = None;
             }
-            if $id == "rune-image--decode" {
+            if $id == "hobel-image--decode" {
                 s.images.enter(cfg!(not(target_arch = "wasm32")));
             }
-            if $id == "rune-tree--lazy-branches" {
+            if $id == "hobel-tree--lazy-branches" {
                 s.lazy_files = crate::lazy_files();
                 s.lazy_loaded.clear();
             }
-            if $id == "rune-tree--checkboxes" {
+            if $id == "hobel-tree--checkboxes" {
                 s.checkbox_files = crate::checkbox_files();
                 s.checkbox_checked = crate::checkbox_checked();
             }
-            if $id == "rune-focus--key-preview" {
+            if $id == "hobel-focus--key-preview" {
                 s.key_preview_edit = TextEdit::new("");
                 s.key_preview_edit.focused = true;
                 s.on.insert("kp-tip".into());
                 s.on.insert("kp-list".into());
                 s.pick.remove("kp-log");
             }
-            if $id == "rune-menu--field-menu-fallback" {
+            if $id == "hobel-menu--field-menu-fallback" {
                 s.field_menu_edit = TextEdit::new("Select text, right-click or press Shift+F10");
                 s.field_menu_edit.set_selection(0, 11);
                 s.on.insert("fm-preview".into());
@@ -163,31 +163,31 @@ macro_rules! stories {
 /// their scene starts with that overlay open.
 pub(super) const OPENED: &[(&str, &str)] = &[
     ("ui-dialog--basic", "dialog"),
-    ("rune-dialog--fit", "dialog-fit"),
-    ("rune-dialog--close-disabled", "dialog-close-disabled"),
-    ("rune-popup-list--composer", "popup-list"),
+    ("hobel-dialog--fit", "dialog-fit"),
+    ("hobel-dialog--close-disabled", "dialog-close-disabled"),
+    ("hobel-popup-list--composer", "popup-list"),
     ("ui-menu--basic", "menu-basic"),
     ("ui-menu--rich", "menu-rich"),
     ("ui-menu--with-checkbox", "menu-checkbox"),
     ("ui-menu--with-radio", "menu-radio"),
     ("ui-menu--with-submenu", "menu-submenu"),
-    ("rune-menu--submenu-options", "menu-submenu-options"),
+    ("hobel-menu--submenu-options", "menu-submenu-options"),
     ("ui-menu--appearances", "menu-appearances"),
     ("ui-select--playground", "select-playground"),
     ("ui-select--grouped", "select-grouped"),
-    ("rune-select--states", "select-states"),
+    ("hobel-select--states", "select-states"),
     ("components-popover--basic", "popover-basic"),
     ("components-popover--controlled", "popover-controlled"),
-    ("rune-popover--bounded", "popover-bounded"),
-    ("rune-popover--wheel-outside", "popover-wheel-outside"),
+    ("hobel-popover--bounded", "popover-bounded"),
+    ("hobel-popover--wheel-outside", "popover-wheel-outside"),
     ("components-hover-card--basic", "card"),
-    ("rune-hover-card--placements", "hc-right-end"),
-    ("rune-overlays--tx-callbacks", "tx-popover"),
+    ("hobel-hover-card--placements", "hc-right-end"),
+    ("hobel-overlays--tx-callbacks", "tx-popover"),
     ("ui-tooltip--simple", "tip-simple"),
     ("ui-tooltip--with-keybind", "tip-keybind"),
     ("ui-tooltip--path", "tip-path"),
     ("ui-tooltip--title-description", "tip-title-description"),
-    ("rune-tooltip--help-arrow", "help-arrow"),
+    ("hobel-tooltip--help-arrow", "help-arrow"),
     ("ui-toast--all-examples", "toast"),
 ];
 
@@ -208,9 +208,9 @@ fn flip(key: &'static str) -> impl Fn(&mut G) {
 }
 
 stories! {
-    "rune-combobox--searchable" => combobox::searchable,
-    "rune-combobox--animated-filter" => combobox::animated_filter,
-    "rune-combobox--localized" => combobox::localized,
+    "hobel-combobox--searchable" => combobox::searchable,
+    "hobel-combobox--animated-filter" => combobox::animated_filter,
+    "hobel-combobox--localized" => combobox::localized,
     "ui-dialog--basic" => dialog_basic,
     "motion-focus-modal" => motion_focus_modal,
     "motion-stagger-list" => motion_stagger_list,
@@ -219,8 +219,8 @@ stories! {
     "ui-button--sizes" => button_sizes,
     "ui-button--icon" => button_icon,
     "ui-button--all-states" => button_all_states,
-    "rune-button--shortcuts" => button_shortcuts,
-    "rune-button--focus" => button_focus,
+    "hobel-button--shortcuts" => button_shortcuts,
+    "hobel-button--focus" => button_focus,
     "ui-icon-button--playground" => icon_button_playground,
     "ui-icon-button--variants" => icon_button_variants,
     "ui-icon-button--sizes" => icon_button_sizes,
@@ -229,7 +229,7 @@ stories! {
     "ui-switch--appearances" => switch_appearances,
     "ui-switch--states" => switch_states,
     "ui-switch--hidden-label" => switch_hidden_label,
-    "rune-switch--web" => switch_web,
+    "hobel-switch--web" => switch_web,
     "ui-checkbox--basic" => checkbox_basic,
     "ui-checkbox--states" => checkbox_states,
     "ui-checkbox--custom-icon" => checkbox_custom_icon,
@@ -244,53 +244,53 @@ stories! {
     "ui-text-input--appearances" => text_input_appearances,
     "ui-text-input--with-field" => text_input_with_field,
     "ui-text-input--states" => text_input_states,
-    "rune-text-input--hooks" => text_input_hooks,
-    "rune-text-input--read-only" => text_input_read_only,
-    "rune-text--caret-browsing" => caret_browsing::text_caret_browsing,
+    "hobel-text-input--hooks" => text_input_hooks,
+    "hobel-text-input--read-only" => text_input_read_only,
+    "hobel-text--caret-browsing" => caret_browsing::text_caret_browsing,
     "ui-textarea--playground" => textarea_playground,
     "ui-textarea--controlled" => textarea_controlled,
     "ui-textarea--with-field" => textarea_with_field,
     "ui-textarea--states" => textarea_states,
-    "rune-textarea--composer" => textarea_composer,
-    "rune-textarea--code-keys" => textarea_code_keys,
-    "rune-textarea--focus-caret" => textarea_focus_caret,
+    "hobel-textarea--composer" => textarea_composer,
+    "hobel-textarea--code-keys" => textarea_code_keys,
+    "hobel-textarea--focus-caret" => textarea_focus_caret,
     "ui-field--text-input-example" => field_text_input,
     "ui-field--text-input-direct-child" => field_direct_child,
     "ui-field--textarea-example" => field_textarea,
     "ui-field--invalid" => field_invalid,
-    "rune-number-field--scrub" => number_field_scrub,
+    "hobel-number-field--scrub" => number_field_scrub,
     "ui-select--playground" => select_playground,
     "ui-select--grouped" => select_grouped,
     "ui-select--invalid" => select_invalid,
     "ui-select--disabled" => select_disabled,
     "ui-select--with-field" => select_with_field,
-    "rune-select--states" => select_states,
-    "rune-select--step-closed" => select_step_closed,
+    "hobel-select--states" => select_states,
+    "hobel-select--step-closed" => select_step_closed,
     "components-popover--basic" => popover_basic,
     "components-popover--controlled" => popover_controlled,
-    "rune-popover--bounded" => popover_bounded,
-    "rune-popover--wheel-outside" => popover_wheel_outside,
+    "hobel-popover--bounded" => popover_bounded,
+    "hobel-popover--wheel-outside" => popover_wheel_outside,
     "ui-menu--basic" => menu_basic,
     "ui-menu--appearances" => menu_appearances,
     "ui-menu--rich" => menu_rich,
     "ui-menu--with-checkbox" => menu_checkbox,
     "ui-menu--with-radio" => menu_radio,
     "ui-menu--with-submenu" => menu_submenu,
-    "rune-menu--submenu-options" => menu_submenu_options,
-    "rune-menu--submenu-small-window" => menu_submenu_small_window,
-    "rune-menu--field-menu-fallback" => menu_field_menu_fallback,
-    "rune-menu--popup-menu-fallback" => menu_popup_menu_fallback,
+    "hobel-menu--submenu-options" => menu_submenu_options,
+    "hobel-menu--submenu-small-window" => menu_submenu_small_window,
+    "hobel-menu--field-menu-fallback" => menu_field_menu_fallback,
+    "hobel-menu--popup-menu-fallback" => menu_popup_menu_fallback,
     "ui-tooltip--simple" => tooltip_simple,
     "ui-tooltip--with-keybind" => tooltip_keybind,
     "ui-tooltip--path" => tooltip_path,
     "ui-tooltip--title-description" => tooltip_title_description,
-    "rune-tooltip--help-arrow" => tooltip_help_arrow,
+    "hobel-tooltip--help-arrow" => tooltip_help_arrow,
     "components-hover-card--basic" => hover_card_basic,
-    "rune-hover-card--placements" => hover_card_placements,
-    "rune-overlays--metrics" => overlay_metrics::overlays_metrics,
-    "rune-overlays--tx-callbacks" => overlays_tx_callbacks,
-    "rune-focus--keyboard" => focus_keyboard,
-    "rune-focus--key-preview" => combobox::key_preview,
+    "hobel-hover-card--placements" => hover_card_placements,
+    "hobel-overlays--metrics" => overlay_metrics::overlays_metrics,
+    "hobel-overlays--tx-callbacks" => overlays_tx_callbacks,
+    "hobel-focus--keyboard" => focus_keyboard,
+    "hobel-focus--key-preview" => combobox::key_preview,
     "ui-toast--all-examples" => toast_all,
     "components-card--normal" => card_normal,
     "components-card--error" => card_error,
@@ -327,77 +327,77 @@ stories! {
     "components-progress--indeterminate" => progress_indeterminate,
     "ui-segmented-control--basic" => segmented_basic,
     "ui-segmented-control--controlled" => segmented_controlled,
-    "rune-segmented-control--rich" => segmented_rich,
-    "rune-keybind--symbols" => keybind_symbols,
-    "rune-keybind--keep-case" => keybind_keep_case,
-    "rune-switch--sizes" => switch_sizes,
-    "rune-switch--flat" => metrics::switch_flat,
-    "rune-metrics--themes" => metrics::metrics_themes,
-    "rune-slider--basic" => slider_basic,
-    "rune-slider--sizes" => slider_sizes,
-    "rune-slider--states" => slider_states,
-    "rune-a11y--aria-properties" => a11y_aria_properties,
-    "rune-list--delegated-a11y" => list_delegated_a11y,
-    "rune-scroll-view--thumb" => scroll_view_thumb,
-    "rune-rolling-text--basic" => rolling_text_basic,
-    "rune-markdown--basic" => markdown_basic,
-    "rune-markdown--link-hover" => link_hover::markdown_link_hover,
-    "rune-markdown--link-popover" => link_popover::markdown_link_popover,
-    "rune-markdown--streaming" => markdown_streaming,
-    "rune-markdown--stream-tail" => markdown_stream_tail,
-    "rune-markdown--walkthrough" => markdown_walkthrough,
-    "rune-markdown--diagrams" => markdown_diagrams,
-    "rune-markdown--lenient" => markdown_lenient,
-    "rune-markdown--mermaid-shapes" => markdown_mermaid_shapes,
-    "rune-markdown--mermaid-charts" => markdown_mermaid_charts,
-    "rune-markdown--mermaid-maps" => markdown_mermaid_maps,
-    "rune-markdown--mermaid-git" => markdown_mermaid_git,
-    "rune-markdown--mermaid-data" => markdown_mermaid_data,
-    "rune-markdown--mermaid-systems" => markdown_mermaid_systems,
-    "rune-markdown--mermaid-flows" => markdown_mermaid_flows,
-    "rune-markdown--mermaid-hover" => markdown_mermaid_hover,
-    "rune-markdown--mermaid-streaming" => markdown_mermaid_streaming,
-    "rune-markdown--mermaid-plan" => markdown_mermaid_plan,
-    "rune-markdown--mermaid-plan-zoomed" => markdown_mermaid_plan_zoomed,
-    "rune-markdown--mermaid-large" => markdown_mermaid_large,
-    "rune-markdown--table-styles" => markdown_table_styles,
-    "rune-markdown--code" => markdown_code,
-    "rune-markdown--styled" => markdown_styled,
-    "rune-markdown--wrap-and-frames" => markdown_wrap_and_frames,
-    "rune-markdown--hard-breaks" => hard_breaks::markdown_hard_breaks,
-    "rune-text--selectable-help" => text_stories::text_selectable_help,
-    "rune-text--truncate-middle" => text_stories::text_truncate_middle,
-    "rune-text--max-lines-elide" => text_stories::text_max_lines_elide,
-    "rune-text--nowrap-input" => text_stories::text_nowrap_input,
-    "rune-text--align-y-input" => text_stories::text_align_y_input,
-    "rune-dialog--fit" => dialog_fit,
-    "rune-dialog--close-disabled" => dialog_close_disabled,
-    "rune-popup-list--composer" => popup_list_composer,
-    "rune-popup-list--rich-inline" => popup_list_rich_inline,
-    "rune-scroll-bar--basic" => scroll_bar::scroll_bar_basic,
-    "rune-scroll-bar--grow" => scroll_bar::scroll_bar_grow,
-    "rune-scroll-bar--styled" => scroll_bar::scroll_bar_styled,
-    "rune-scroll-bar--xy" => scroll_bar::scroll_bar_xy,
-    "rune-sidebar--reorder" => sidebar::reorder,
+    "hobel-segmented-control--rich" => segmented_rich,
+    "hobel-keybind--symbols" => keybind_symbols,
+    "hobel-keybind--keep-case" => keybind_keep_case,
+    "hobel-switch--sizes" => switch_sizes,
+    "hobel-switch--flat" => metrics::switch_flat,
+    "hobel-metrics--themes" => metrics::metrics_themes,
+    "hobel-slider--basic" => slider_basic,
+    "hobel-slider--sizes" => slider_sizes,
+    "hobel-slider--states" => slider_states,
+    "hobel-a11y--aria-properties" => a11y_aria_properties,
+    "hobel-list--delegated-a11y" => list_delegated_a11y,
+    "hobel-scroll-view--thumb" => scroll_view_thumb,
+    "hobel-rolling-text--basic" => rolling_text_basic,
+    "hobel-markdown--basic" => markdown_basic,
+    "hobel-markdown--link-hover" => link_hover::markdown_link_hover,
+    "hobel-markdown--link-popover" => link_popover::markdown_link_popover,
+    "hobel-markdown--streaming" => markdown_streaming,
+    "hobel-markdown--stream-tail" => markdown_stream_tail,
+    "hobel-markdown--walkthrough" => markdown_walkthrough,
+    "hobel-markdown--diagrams" => markdown_diagrams,
+    "hobel-markdown--lenient" => markdown_lenient,
+    "hobel-markdown--mermaid-shapes" => markdown_mermaid_shapes,
+    "hobel-markdown--mermaid-charts" => markdown_mermaid_charts,
+    "hobel-markdown--mermaid-maps" => markdown_mermaid_maps,
+    "hobel-markdown--mermaid-git" => markdown_mermaid_git,
+    "hobel-markdown--mermaid-data" => markdown_mermaid_data,
+    "hobel-markdown--mermaid-systems" => markdown_mermaid_systems,
+    "hobel-markdown--mermaid-flows" => markdown_mermaid_flows,
+    "hobel-markdown--mermaid-hover" => markdown_mermaid_hover,
+    "hobel-markdown--mermaid-streaming" => markdown_mermaid_streaming,
+    "hobel-markdown--mermaid-plan" => markdown_mermaid_plan,
+    "hobel-markdown--mermaid-plan-zoomed" => markdown_mermaid_plan_zoomed,
+    "hobel-markdown--mermaid-large" => markdown_mermaid_large,
+    "hobel-markdown--table-styles" => markdown_table_styles,
+    "hobel-markdown--code" => markdown_code,
+    "hobel-markdown--styled" => markdown_styled,
+    "hobel-markdown--wrap-and-frames" => markdown_wrap_and_frames,
+    "hobel-markdown--hard-breaks" => hard_breaks::markdown_hard_breaks,
+    "hobel-text--selectable-help" => text_stories::text_selectable_help,
+    "hobel-text--truncate-middle" => text_stories::text_truncate_middle,
+    "hobel-text--max-lines-elide" => text_stories::text_max_lines_elide,
+    "hobel-text--nowrap-input" => text_stories::text_nowrap_input,
+    "hobel-text--align-y-input" => text_stories::text_align_y_input,
+    "hobel-dialog--fit" => dialog_fit,
+    "hobel-dialog--close-disabled" => dialog_close_disabled,
+    "hobel-popup-list--composer" => popup_list_composer,
+    "hobel-popup-list--rich-inline" => popup_list_rich_inline,
+    "hobel-scroll-bar--basic" => scroll_bar::scroll_bar_basic,
+    "hobel-scroll-bar--grow" => scroll_bar::scroll_bar_grow,
+    "hobel-scroll-bar--styled" => scroll_bar::scroll_bar_styled,
+    "hobel-scroll-bar--xy" => scroll_bar::scroll_bar_xy,
+    "hobel-sidebar--reorder" => sidebar::reorder,
     "components-file-icon--samples" => icons::file_icon_samples,
     "components-file-icon--folder" => icons::file_icon_folder,
     "ui-icon--gallery" => icons::icon_gallery,
-    "rune-icon--catalog" => icons::icon_catalog,
-    "rune-file-icon--catalog" => icons::file_icon_catalog,
-    "rune-tree-icon--catalog" => icons::tree_icon_catalog,
-    "rune-tree--files" => icons::file_tree,
-    "rune-tree--scroll-menu" => icons::file_tree_scroll_menu,
-    "rune-tree--lazy-branches" => icons::file_tree_lazy_branches,
-    "rune-tree--checkboxes" => icons::file_tree_checkboxes,
-    "rune-split-view--flat-main" => split_view::flat_main,
-    "rune-table--options" => table::options,
-    "rune-table--wide" => table::wide,
-    "rune-table--overscan" => table::overscan,
-    "rune-table--virtual-columns" => table::virtual_columns,
-    "rune-diff--localized" => diff::localized,
-    "rune-diff--custom" => diff::custom,
-    "rune-diff--scroll-bars" => diff::scroll_bars,
-    "rune-image--decode" => images::decode,
+    "hobel-icon--catalog" => icons::icon_catalog,
+    "hobel-file-icon--catalog" => icons::file_icon_catalog,
+    "hobel-tree-icon--catalog" => icons::tree_icon_catalog,
+    "hobel-tree--files" => icons::file_tree,
+    "hobel-tree--scroll-menu" => icons::file_tree_scroll_menu,
+    "hobel-tree--lazy-branches" => icons::file_tree_lazy_branches,
+    "hobel-tree--checkboxes" => icons::file_tree_checkboxes,
+    "hobel-split-view--flat-main" => split_view::flat_main,
+    "hobel-table--options" => table::options,
+    "hobel-table--wide" => table::wide,
+    "hobel-table--overscan" => table::overscan,
+    "hobel-table--virtual-columns" => table::virtual_columns,
+    "hobel-diff--localized" => diff::localized,
+    "hobel-diff--custom" => diff::custom,
+    "hobel-diff--scroll-bars" => diff::scroll_bars,
+    "hobel-image--decode" => images::decode,
 }
 
 fn popup_list_composer(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -416,7 +416,7 @@ fn popup_list_composer(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
     let items = filtered.into_iter().map(|(id, label, desc, glyph, hint, disabled)| {
         let mut item = PopupItem::new(id, label)
             .description(desc)
-            .leading(rune::icon(glyph, 14.0).color(k.c.icon_muted))
+            .leading(hobel::icon(glyph, 14.0).color(k.c.icon_muted))
             .disabled(disabled);
         if !hint.is_empty() {
             item = item.trailing(text(hint).font(k.ty.small_medium).color(k.c.text_faint));

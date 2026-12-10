@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
-use rune::Env;
-use rune::compose::{Compositor, Frame};
-use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
-use rune::runtime::Runtime;
+use hobel::Env;
+use hobel::compose::{Compositor, Frame};
+use hobel::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+use hobel::runtime::Runtime;
 
 use crate::{Scene, State, view};
 

@@ -1,10 +1,10 @@
 //! Browser RTL direction, language, and locale proof, selected only by `?rtl-proof`: exercises
-//! `Cx::locale()`, `Cx::system_languages()`, `rune::text::set_language`, root `[data-rune-a11y]`
+//! `Cx::locale()`, `Cx::system_languages()`, `hobel::text::set_language`, root `[data-hobel-a11y]`
 //! `dir` and `lang` attributes, per-element `dir` overrides on direction flips, and logical
 //! `Align::Start`/`Align::End` text alignment.
 
-use rune::tok::{self, type_};
-use rune::{Align, AppSpec, Cx, Direction, El, col, el, row, text};
+use hobel::tok::{self, type_};
+use hobel::{Align, AppSpec, Cx, Direction, El, col, el, row, text};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(inline_js = "
@@ -24,7 +24,7 @@ struct State {
 
 impl Default for State {
     fn default() -> Self {
-        rune::text::set_language(Some("ar-EG"));
+        hobel::text::set_language(Some("ar-EG"));
         Self { rtl: true, lang: Some("ar-EG") }
     }
 }
@@ -56,7 +56,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .on_press(|s: &mut State| {
                     s.rtl = !s.rtl;
                     s.lang = Some(if s.rtl { "ar-EG" } else { "en-US" });
-                    rune::text::set_language(s.lang);
+                    hobel::text::set_language(s.lang);
                 }),
         )
         .child(
@@ -73,7 +73,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .child(text("Clear language").font(type_::LABEL).color(t.text))
                 .on_press(|s: &mut State| {
                     s.lang = None;
-                    rune::text::set_language(None);
+                    hobel::text::set_language(None);
                 }),
         );
 
@@ -169,5 +169,5 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 pub fn run() {
-    rune::run(AppSpec::new("Rune Web RTL Proof", (440.0, 520.0), State::default, view));
+    hobel::run(AppSpec::new("Hobel Web RTL Proof", (440.0, 520.0), State::default, view));
 }

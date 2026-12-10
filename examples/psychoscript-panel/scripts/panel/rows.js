@@ -1,4 +1,4 @@
-const ui = require("@rune/ui");
+const ui = require("@hobel/ui");
 
 const NAMES = [
   "alpha", "bravo", "charlie", "delta", "echo",

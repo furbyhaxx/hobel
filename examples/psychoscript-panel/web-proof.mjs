@@ -1,4 +1,4 @@
-// Browser proof for psychoscript-panel: the PsychoScript panel renders in Rune's web build, rests
+// Browser proof for psychoscript-panel: the PsychoScript panel renders in Hobel's web build, rests
 // at zero frames, scrolls its 1,000-row list, answers presses, and reports performance numbers.
 // Requires Playwright. Usage: node web-proof.mjs [web dir] [output dir]
 // (build first: scripts/web-build.sh psychoscript-panel --out target/web-psychoscript).

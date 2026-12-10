@@ -1,4 +1,4 @@
-//! Rune's home page, drawn by Rune. The page is one Rune app in web document mode: the browser
+//! Hobel's home page, drawn by Hobel. The page is one Hobel app in web document mode: the browser
 //! scrolls a semantic mirror of it (real headings, paragraphs and links), and the canvas draws
 //! the band in view. `--html` exports the same tree as the static first frame, so the page reads
 //! before the wasm arrives and without it.
@@ -8,8 +8,8 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use rune::time::Instant;
-use rune::{AppSpec, Cx, El, ImageCache, Tx, col, memo};
+use hobel::time::Instant;
+use hobel::{AppSpec, Cx, El, ImageCache, Tx, col, memo};
 
 mod code;
 mod hero;
@@ -24,15 +24,15 @@ use sections::{HELLO, HOME, LIGHT, GLASS, METAL, SESSION, STREAMING, ready};
 use tokens::*;
 use wordmark::{Glints, Glyphs, Which};
 
-pub const TITLE: &str = "Rune · A Rust UI framework with its own GPU renderer";
-pub const REPO: &str = "https://github.com/anomalyco/rune";
-pub const DOCS: &str = "https://github.com/anomalyco/rune/blob/dev/crates/rune/README.md";
+pub const TITLE: &str = "Hobel · A Rust UI framework with its own GPU renderer";
+pub const REPO: &str = "https://github.com/anomalyco/hobel";
+pub const DOCS: &str = "https://github.com/anomalyco/hobel/blob/dev/crates/hobel/README.md";
 /// The home page, relative to the site's host.
-pub const BRAND: &str = "/rune/";
+pub const BRAND: &str = "/hobel/";
 /// The live interactive component gallery, relative to the site's host.
-pub const COMPONENTS: &str = "/rune/components/";
+pub const COMPONENTS: &str = "/hobel/components/";
 /// The commit the Cargo line pins: the one the site was built from.
-pub const REV: &str = match option_env!("RUNE_REV") {
+pub const REV: &str = match option_env!("HOBEL_REV") {
     Some(rev) => rev,
     None => "dev",
 };
@@ -66,7 +66,7 @@ impl State {
             images: None,
             seen: HashSet::new(),
             copied_until: None,
-            clock: (0.0, rune::time::now()),
+            clock: (0.0, hobel::time::now()),
             not_found: not_found(),
         }
     }
@@ -81,13 +81,13 @@ impl State {
     }
 }
 
-/// The 404 page is exported natively with `RUNE_WWW_PAGE=404`; the browser never runs it.
+/// The 404 page is exported natively with `HOBEL_WWW_PAGE=404`; the browser never runs it.
 fn not_found() -> bool {
-    rune::env::var("RUNE_WWW_PAGE").is_some_and(|p| p == "404")
+    hobel::env::var("HOBEL_WWW_PAGE").is_some_and(|p| p == "404")
 }
 
 fn poll(s: &mut State, t: f64, tx: &mut Tx) -> bool {
-    s.clock = (t, rune::time::now());
+    s.clock = (t, hobel::time::now());
     let mut changed = false;
     let mut moving = false;
     let was = s.spring.running();
@@ -167,8 +167,8 @@ pub fn spec() -> AppSpec<State> {
 }
 
 /// The page as an app: document mode, with the page's own font files.
-pub fn app() -> rune::App<State> {
-    rune::App::new(spec()).web_document().font_url("fonts/geist.ttf").font_url("fonts/geist-mono.ttf")
+pub fn app() -> hobel::App<State> {
+    hobel::App::new(spec()).web_document().font_url("fonts/geist.ttf").font_url("fonts/geist-mono.ttf")
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]

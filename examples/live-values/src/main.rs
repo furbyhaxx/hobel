@@ -4,7 +4,7 @@
 
 #![forbid(unsafe_code)]
 
-use rune::{AppSpec, Color, Cx, El, Env, Live, LiveText, Runtime, Spring, TextStyle, Tx, col, el, row, text};
+use hobel::{AppSpec, Color, Cx, El, Env, Live, LiveText, Runtime, Spring, TextStyle, Tx, col, el, row, text};
 use std::sync::{Arc, atomic::{AtomicBool, AtomicUsize, Ordering}};
 
 static WINDOWED: AtomicBool = AtomicBool::new(false);
@@ -46,7 +46,7 @@ fn init() -> State {
         live_angle: Live::new(0.0),
         live_caption: LiveText::new(format_caption(0.0, 0)),
         live_ticker: LiveText::new(format_ticker(0.0, 0)),
-        rebuild: rune::extra_args().iter().any(|a| a == "--rebuild"),
+        rebuild: hobel::extra_args().iter().any(|a| a == "--rebuild"),
         smooth: false,
     };
     sample(&mut s, 0);
@@ -152,7 +152,7 @@ fn bench_mode(rebuild: bool) {
         rt.frame(0.0);
         let mut times = Vec::new();
         for _ in 0..480 {
-            let start = rune::time::now();
+            let start = hobel::time::now();
             rt.frame(1.0 / 120.0);
             times.push(start.elapsed().as_secs_f64() * 1e6);
         }
@@ -173,7 +173,7 @@ fn bench_mode(rebuild: bool) {
     println!("METRIC {}_cpu_us_median={:.3} runs={medians:?}", if rebuild { "rebuild" } else { "live" }, medians[3]);
 }
 
-fn setup(s: &mut State, wake: rune::Waker) {
+fn setup(s: &mut State, wake: hobel::Waker) {
     if !WINDOWED.load(Ordering::Relaxed) { return; }
     if s.rebuild {
         std::thread::spawn(move || {
@@ -187,9 +187,9 @@ fn setup(s: &mut State, wake: rune::Waker) {
     let caption = s.live_caption.clone();
     let ticker = s.live_ticker.clone();
     std::thread::spawn(move || {
-        let start = rune::time::now();
+        let start = hobel::time::now();
         for tick in 1..=480 {
-            std::thread::sleep((start + std::time::Duration::from_secs_f64(tick as f64 / 120.0)).saturating_duration_since(rune::time::now()));
+            std::thread::sleep((start + std::time::Duration::from_secs_f64(tick as f64 / 120.0)).saturating_duration_since(hobel::time::now()));
             if tick % 2 == 0 {
                 for (i, level) in levels.iter().enumerate() { level.set(0.5 + 0.45 * (tick as f32 / 120.0 * 3.0 + i as f32).sin()); }
             }
@@ -210,7 +210,7 @@ fn setup(s: &mut State, wake: rune::Waker) {
 fn main() {
     if std::env::args().any(|a| a == "--bench") { bench_mode(true); return bench_mode(false); }
     WINDOWED.store(!std::env::args().any(|a| matches!(a.as_str(), "--snap" | "--trace" | "--tree" | "--frames" | "--strip" | "--first-pixels" | "--list-scenes")), Ordering::Relaxed);
-    rune::run(AppSpec::<State> {
+    hobel::run(AppSpec::<State> {
         scenes: &[("smooth", |s| s.smooth = true)], setup: Some(setup), poll: Some(poll),
         ..AppSpec::new("Live values", (560.0, 440.0), init, view)
     });

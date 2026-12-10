@@ -10,7 +10,7 @@
 
 #![forbid(unsafe_code)]
 
-use rune::{
+use hobel::{
     AppSpec, Color, Cx, El, FillRule, ImageFilter, LineCap, Path, Pixels, PixelsWrap, Shape,
     SurfaceFit, Tx, canvas, col, el, memo, row, text,
 };
@@ -495,7 +495,7 @@ fn poll(s: &mut State, t: f64, _: &mut Tx) -> bool {
 }
 
 fn main() {
-    rune::run(AppSpec {
+    hobel::run(AppSpec {
         poll: Some(poll),
         ..AppSpec::new(
             "Shapes",

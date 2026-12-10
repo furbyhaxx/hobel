@@ -1,6 +1,6 @@
 //! The page's small parts: hairlines, paragraphs with inline code, buttons and links.
 
-use rune::{Color, El, Link, LinkPaint, Path, Shape, Span, TextStyle, Tx, canvas, el, rich, row, text};
+use hobel::{Color, El, Link, LinkPaint, Path, Shape, Span, TextStyle, Tx, canvas, el, rich, row, text};
 
 use crate::tokens::*;
 

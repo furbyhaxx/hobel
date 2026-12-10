@@ -1,11 +1,11 @@
 //! `@opencode/ui`'s `FileIcon`: the colour file-type badge Desktop shows beside a path in the
 //! command palette, the `@` mention list, tool rows, review headers and file tabs, chosen as its
-//! `chooseIconName` does. The badges paint their own colours, so `rune::icon` draws them as they
+//! `chooseIconName` does. The badges paint their own colours, so `hobel::icon` draws them as they
 //! are in either appearance; draw them at 16 points (`file-icon.css`).
 //!
 //! ```
-//! # use rune::{icon, row, text};
-//! # use rune_theme_opencode::file_icons;
+//! # use hobel::{icon, row, text};
+//! # use hobel_theme_opencode::file_icons;
 //! # let _ =
 //! row().gap(8.0).child(icon(file_icons::file("src/util/format.ts"), 16.0)).child(text("format.ts"))
 //! # ;
@@ -13,7 +13,7 @@
 
 mod catalog;
 
-use rune::Icon;
+use hobel::Icon;
 
 /// The badge for a file at `path` (`/` or `\` separated, or just a name): its whole name first
 /// (`package.json`, `Dockerfile`), then its dotted suffixes longest first (`d.ts` before `ts`), else

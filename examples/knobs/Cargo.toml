@@ -5,13 +5,13 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rune = { workspace = true, default-features = true, features = ["keys-overlay"] }
-rune-knobs = { workspace = true }
+hobel = { workspace = true, default-features = true, features = ["keys-overlay"] }
+hobel-knobs = { workspace = true }
 
 [features]
 default = ["panel"]
 # A real app turns this on only in its dev builds; shipped builds read each knob's default.
-panel = ["rune-knobs/panel"]
+panel = ["hobel-knobs/panel"]
 
 [lints]
 workspace = true

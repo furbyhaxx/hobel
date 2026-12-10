@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "rune-www",
+      "name": "hobel-www",
       "devDependencies": {
         "@cloudflare/build-output-utils": "0.8.5",
         "@cloudflare/vite-plugin": "2.0.0-beta.v.4",

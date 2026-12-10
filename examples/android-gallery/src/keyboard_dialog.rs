@@ -1,7 +1,7 @@
 //! A dialog with a real editable field and fixed actions for checking software-keyboard insets.
 
-use rune::{AppSpec, Cx, El, TextEdit, WindowSpec, col, row, text};
-use rune_kit::{Button, ButtonVariant, Dialog, Kit, TextInput, root};
+use hobel::{AppSpec, Cx, El, TextEdit, WindowSpec, col, row, text};
+use hobel_kit::{Button, ButtonVariant, Dialog, Kit, TextInput, root};
 
 #[derive(Default)]
 pub(crate) struct State {
@@ -11,7 +11,7 @@ pub(crate) struct State {
 }
 
 pub(crate) fn open() {
-    rune::open_window(WindowSpec::new(
+    hobel::open_window(WindowSpec::new(
         "keyboard-dialog",
         AppSpec::new("Keyboard dialog", (390.0, 844.0), State::default, view),
     ));

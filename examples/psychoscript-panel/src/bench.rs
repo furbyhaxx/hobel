@@ -4,9 +4,9 @@
 use std::fmt;
 use std::time::Duration;
 
-use rune::time::now;
-use rune::{Env, Runtime};
-use rune_psychoscript::{Data, Script, Sources};
+use hobel::time::now;
+use hobel::{Env, Runtime};
+use hobel_psychoscript::{Data, Script, Sources};
 
 use crate::{State, sources, view};
 
@@ -177,7 +177,7 @@ mod cpu {
     pub fn cycles_per_us() -> Option<f64> {
         (0..5)
             .filter_map(|_| {
-                let (start, c0) = (rune::time::now(), cycles()?);
+                let (start, c0) = (hobel::time::now(), cycles()?);
                 while start.elapsed().as_millis() < 20 {
                     std::hint::spin_loop();
                 }

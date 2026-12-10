@@ -1,12 +1,12 @@
-//! Per-scene lights, rune-light material primitives and rune-fx layers.
+//! Per-scene lights, hobel-light material primitives and hobel-fx layers.
 
-use rune::render::Instance;
-use rune_fx::{
+use hobel::render::Instance;
+use hobel_fx::{
     AuroraParams, DistortParams, ElectricParams, ElectricStyle, FireParams, Fx, FxLayer, GlowParams, GlowStyle,
     GrainParams, Heat, LensParams, PulseParams, PulseStyle, Shape, ShimmerParams, SparkleParams, rgb,
 };
-use rune_light::{Gi, Light, Prim, Settings, TextPolicy};
-use rune_motion::{Animated, Spring, Vec2};
+use hobel_light::{Gi, Light, Prim, Settings, TextPolicy};
+use hobel_motion::{Animated, Spring, Vec2};
 
 use crate::ShotKind;
 use crate::knobs::{LAMP_COLORS, Scene, lin};
@@ -112,14 +112,14 @@ pub(super) struct PrimCx {
 }
 
 fn srgbf(r: f32, g: f32, b: f32) -> [f32; 3] {
-    let f = rune::color::srgb_decode;
+    let f = hobel::color::srgb_decode;
     [f(r), f(g), f(b)]
 }
 
 pub(super) fn prim(ins: &Instance, material: u8, nd: u8, pc: &PrimCx, s: f32) -> Option<Prim> {
     let a = ins.fill[3].max(1e-4);
     let alb = [ins.fill[0] / a, ins.fill[1] / a, ins.fill[2] / a];
-    let p = Prim::from_rune(ins.rect, ins.radii).albedo(alb);
+    let p = Prim::from_hobel(ins.rect, ins.radii).albedo(alb);
     let (bv, g) = (pc.bevel, pc.gloss);
     Some(match material {
         mat::CARD => p.raised(6.0 * s).bevel(6.0 * s, 2.0 * s).gloss(0.55, 0.42),

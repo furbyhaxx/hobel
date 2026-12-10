@@ -5,8 +5,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use rune::tok::{self, Theme, radius, type_};
-use rune::{Color, Cx, El, Key, Live, LiveText, ScrollSpec, col, el, row, text};
+use hobel::tok::{self, Theme, radius, type_};
+use hobel::{Color, Cx, El, Key, Live, LiveText, ScrollSpec, col, el, row, text};
 
 const TICKS: [&str; 4] = ["00:00", "00:15", "00:30", "00:45"];
 
@@ -157,7 +157,7 @@ pub(crate) fn view(s: &AnyHandlersDemo, cx: &mut Cx<AnyHandlersDemo>) -> El {
         .center()
         .padding(18.0)
         .gap(10.0)
-        .on_key(|s: &mut AnyHandlersDemo, ev: &rune::KeyEvent, _| {
+        .on_key(|s: &mut AnyHandlersDemo, ev: &hobel::KeyEvent, _| {
             if matches!(ev.key, Key::Up | Key::Down | Key::Enter) {
                 s.outer_key = format!("Outer host caught {:?}", ev.key);
                 true
@@ -238,7 +238,7 @@ pub(crate) fn view(s: &AnyHandlersDemo, cx: &mut Cx<AnyHandlersDemo>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, KeyEvent, Mods, Runtime};
+    use hobel::{Env, KeyEvent, Mods, Runtime};
 
     #[test]
     fn story_exercises_layout_visible_and_key_any_without_host_state() {

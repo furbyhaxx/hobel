@@ -1,6 +1,6 @@
-//! Cross-platform Rune Performance Lighthouse.
+//! Cross-platform Hobel Performance Lighthouse.
 //!
-//! Runs the same heavy, out-of-the-box Rune + `rune-kit` workloads across desktop (macOS, Linux,
+//! Runs the same heavy, out-of-the-box Hobel + `hobel-kit` workloads across desktop (macOS, Linux,
 //! Windows), Android, and web (`wasm32`) with a live on-screen FPS / frame-time / jank HUD and
 //! deterministic auto-drive so before/after comparisons are directly apples-to-apples.
 //!
@@ -15,7 +15,7 @@ mod scenes;
 
 use std::cell::RefCell;
 
-use rune::{App, AppSpec, Tx};
+use hobel::{App, AppSpec, Tx};
 
 pub use scenes::{DemoRoute, State, Workload};
 
@@ -35,7 +35,7 @@ pub fn build_app() -> App<State> {
     let encoded_metrics = metrics.clone();
     PENDING_METRICS.with(|slot| *slot.borrow_mut() = Some(metrics));
     let mut spec = AppSpec::new(
-        "Rune Performance Lighthouse",
+        "Hobel Performance Lighthouse",
         (390.0, 844.0),
         init_state,
         scenes::render_view,
@@ -48,7 +48,7 @@ pub fn build_app() -> App<State> {
 }
 
 fn poll(s: &mut State, dt: f64, tx: &mut Tx) -> bool {
-    let t0 = rune::time::now();
+    let t0 = hobel::time::now();
     s.tick += 1;
     let mut changed = false;
 
@@ -120,11 +120,11 @@ pub fn start() {
     build_app().run();
 }
 
-rune::android_main!(start);
+hobel::android_main!(start);
 
 #[cfg(test)]
 mod tests {
-    use rune::Env;
+    use hobel::Env;
 
     use super::*;
 

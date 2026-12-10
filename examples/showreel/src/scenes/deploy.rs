@@ -1,7 +1,7 @@
 //! A deploy dashboard whose Deploy button is liquid metal. The pointer comes in, presses it, a new
 //! deployment springs into the list, builds and goes live.
 
-use rune::{Cx, El, Transition, col, el, row, spacer};
+use hobel::{Cx, El, Transition, col, el, row, spacer};
 
 use crate::gfx::{CHROME, GLOW, PULSE, SHIMMER, SPARKLES};
 use crate::kit::*;
@@ -18,7 +18,7 @@ const ROWS: [(&str, &str, &str, &str, u32); 5] = [
     ("overlay: motion started while hidden plays on show", "f6d096b", "38s", "12m", 0x7c5cff),
     ("text: a span keeps the paragraph's leading ratio", "4112cac", "41s", "1h", 0xff7a1a),
     ("text: snap the pen to 1/256 px before flooring", "bac9e90", "40s", "2h", 0x34d399),
-    ("rune-mermaid: hover settings keep their style", "c83aa06", "44s", "3h", 0x54b3fd),
+    ("hobel-mermaid: hover settings keep their style", "c83aa06", "44s", "3h", 0x54b3fd),
     ("fx: frosted glass reads a blurred backdrop", "9e1d4b2", "39s", "5h", 0xff5ca8),
 ];
 
@@ -79,7 +79,7 @@ pub fn view(s: &State, _: &mut Cx<State>) -> El {
         .child(logo)
         .child(t("anomaly", 14.0, 500.0, MUTED))
         .child(t("/", 14.0, 400.0, FAINT))
-        .child(t("rune", 14.0, 600.0, TEXT))
+        .child(t("hobel", 14.0, 600.0, TEXT))
         .child(
             row().ml(6.0).px(10.0).py(4.0).gap(6.0).radius(10.0).center_y().fill(ca(0x34d399, 0.12))
                 .child(dot(0x34d399, 6.0))
@@ -158,7 +158,7 @@ pub fn view(s: &State, _: &mut Cx<State>) -> El {
             .fill(c(0x151518)).border(1.0, ca(0xffffff, 0.1)).shadow(24.0, 60.0, ca(0x000000, 0.6))
             .transition(Transition::scale(0.9).combined(Transition::opacity()))
             .child(row().gap(10.0).center_y().child(dot(0x34d399, 8.0)).child(t("Production", 12.5, 600.0, 0x6ee7b7)))
-            .child(t("Deploy rune to production?", 21.0, 600.0, TEXT))
+            .child(t("Deploy hobel to production?", 21.0, 600.0, TEXT))
             .child(row().gap(8.0).center_y().child(mono("dev", 12.0, MUTED)).child(t("·", 12.0, 400.0, FAINT)).child(mono("ba5b054", 12.0, MUTED)).child(t("·", 12.0, 400.0, FAINT)).child(t("README: a 30 second showcase", 13.0, 400.0, MUTED)))
             .child(el().h(18.0))
             .child(big);

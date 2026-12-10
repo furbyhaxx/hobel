@@ -8,19 +8,19 @@ values at virtual time. Updates stop after four seconds, then the window sleeps.
 needle.
 
 ```rust
-let level = rune::Live::new(0.0_f32);
-let cursor = rune::Live::new([0.0_f32, 0.0]);
-let angle = rune::Live::new(0.0_f32);
-let caption = rune::LiveText::new("Angle 0.00 rad");
+let level = hobel::Live::new(0.0_f32);
+let cursor = hobel::Live::new([0.0_f32, 0.0]);
+let angle = hobel::Live::new(0.0_f32);
+let caption = hobel::LiveText::new("Angle 0.00 rad");
 // Clone into a producer thread; no view invalidation or explicit Waker needed.
 level.set(0.8);
 cursor.set([120.0, 64.0]);
 angle.set(std::f32::consts::FRAC_PI_4);
 caption.set("Angle 0.79 rad (wrapped live caption)");
-let ring = rune::el().live_opacity(&level);
-let pointer = rune::el().live_offset(cursor.smooth(rune::Spring::new(0.16, 0.0)));
-let needle = rune::el().origin(0.5, 1.0).live_rotation(&angle);
-let label = rune::text("Placeholder").size(120.0, 40.0).max_lines(2).live_text(&caption);
+let ring = hobel::el().live_opacity(&level);
+let pointer = hobel::el().live_offset(cursor.smooth(hobel::Spring::new(0.16, 0.0)));
+let needle = hobel::el().origin(0.5, 1.0).live_rotation(&angle);
+let label = hobel::text("Placeholder").size(120.0, 40.0).max_lines(2).live_text(&caption);
 ```
 
 ```sh
@@ -43,7 +43,7 @@ is additive in parent points; scale and rotation pivot about `El::origin` (defau
 centre), with rotation in clockwise radians. Fill is linear
 RGBA. Bindings on removed nodes disconnect while the last pose exits. Shared
 sources independently wake each subscribed, visible window. First mount lands
-immediately; smoothing obeys Rune's reduced-motion policy.
+immediately; smoothing obeys Hobel's reduced-motion policy.
 
 `.live_rect(&Live<[f32; 4]>)` controls `[x, y, width, height]` in parent points
 without reflowing siblings or rewrapping text. This also supports a meter's fill

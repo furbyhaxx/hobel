@@ -1,14 +1,14 @@
 //! An app embedding its own compute renderer. A compute shader draws a moving pattern into a
 //! texture, with its workgroup counts written on the GPU and read by an indirect dispatch, as a
 //! compute renderer like vello sizes its work; the compositor paints that texture at an
-//! `El::effect` slot inside Rune's own pass (`Renderer::draw_with`). The renderer's pipelines are
+//! `El::effect` slot inside Hobel's own pass (`Renderer::draw_with`). The renderer's pipelines are
 //! built on a worker thread through `Frame::gpu_handle`, with a pipeline cache saved for the next
-//! launch, while Rune draws the first frames. On macOS it runs on Rune's native Metal backend.
+//! launch, while Hobel draws the first frames. On macOS it runs on Hobel's native Metal backend.
 
 mod gfx;
 
-use rune::tok::{self, type_};
-use rune::{App, AppSpec, Cx, El, col, text};
+use hobel::tok::{self, type_};
+use hobel::{App, AppSpec, Cx, El, col, text};
 
 #[derive(Default)]
 struct State;
@@ -17,7 +17,7 @@ fn view(_: &State, _: &mut Cx<State>) -> El {
     let t = tok::theme(true);
     col().w_full().h_full().center().gap(12.0).fill(t.bg)
         .child(text("A compute shader at an effect slot").font(type_::TITLE).color(t.text))
-        .child(rune::effect(gfx::SLOT).key("pattern").size(gfx::WIDTH, gfx::HEIGHT))
+        .child(hobel::effect(gfx::SLOT).key("pattern").size(gfx::WIDTH, gfx::HEIGHT))
 }
 
 fn main() {
@@ -27,9 +27,9 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::compose::{Compositor, Frame};
-    use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
-    use rune::{Env, Runtime};
+    use hobel::compose::{Compositor, Frame};
+    use hobel::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+    use hobel::{Env, Runtime};
 
     /// Draws one frame through the compositor and returns the window's pixels.
     fn frame(pattern: &mut gfx::Pattern, rt: &mut Runtime<State>, gpu: &Gpu, ui: &mut Renderer, off: &Offscreen, dt: f64) -> Vec<u8> {

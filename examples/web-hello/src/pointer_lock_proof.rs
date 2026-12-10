@@ -1,7 +1,7 @@
 //! Browser `El::pointer_lock` and `Cx::pointer_locked()` interactive fixture, selected only by
 //! `?pointer-lock-proof` (matching `examples/playground`'s `Controls/Pointer/Pointer lock` story).
-use rune::tok::{self, radius, type_};
-use rune::{AppSpec, Color, Cx, El, col, el, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{AppSpec, Color, Cx, El, col, el, row, text};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(inline_js = "
@@ -136,5 +136,5 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 pub fn run() {
-    rune::App::new(AppSpec::new("Pointer Lock Proof", (400.0, 260.0), State::default, view)).run();
+    hobel::App::new(AppSpec::new("Pointer Lock Proof", (400.0, 260.0), State::default, view)).run();
 }

@@ -1,7 +1,7 @@
 //! A feed scrolling under a floating liquid-glass tab bar. The selection is a drop of the same
 //! glass that slides between tabs and bulges out of the bar as it goes.
 
-use rune::{Cx, El, col, el, row};
+use hobel::{Cx, El, col, el, row};
 
 use crate::gfx::{LENS, MESH};
 use crate::kit::*;

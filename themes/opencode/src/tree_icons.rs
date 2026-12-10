@@ -4,8 +4,8 @@
 //! [`CHEVRON`], turned a quarter clockwise while open.
 //!
 //! ```
-//! # use rune::icon;
-//! # use rune_theme_opencode::{kit, tree_icons};
+//! # use hobel::icon;
+//! # use hobel_theme_opencode::{kit, tree_icons};
 //! # struct Node { path: String }
 //! # let node = Node { path: "src/main.rs".into() };
 //! # let (selected, dark) = (true, true);
@@ -18,8 +18,8 @@
 
 mod catalog;
 
-use rune::{Color, Icon, TextStyle};
-use rune_kit::{Kit, TreeItem, TreeStyle};
+use hobel::{Color, Icon, TextStyle};
+use hobel_kit::{Kit, TreeItem, TreeStyle};
 
 /// A folder row's disclosure (`outline-chevron-right`, 16 points), drawn 1 point low.
 pub static CHEVRON: &Icon = &crate::icons::OUTLINE_CHEVRON_RIGHT;
@@ -42,7 +42,7 @@ impl TreeIcon {
     /// row draws its icon in.
     pub fn color(&self, dark: bool) -> Color {
         let (light, night) = catalog::tint(self.token);
-        rune::color::hex(if dark { night } else { light }).unwrap_or(Color::TRANSPARENT)
+        hobel::color::hex(if dark { night } else { light }).unwrap_or(Color::TRANSPARENT)
     }
 }
 

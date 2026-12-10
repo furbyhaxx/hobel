@@ -1,15 +1,15 @@
 //! ᚱUNE on Anomaly's pixel grid: letters 11 pixels tall, 2-pixel stems, notched corners, fitted one
-//! clear pixel apart. The R is the rune ᚱ (raidō), so the name is spelled with a real rune and
-//! still reads as RUNE. Drawn as one shape, so the static page gets it as an inline SVG.
+//! clear pixel apart. The R is the hobel ᚱ (raidō), so the name is spelled with a real hobel and
+//! still reads as HOBEL. Drawn as one shape, so the static page gets it as an inline SVG.
 //!
 //! A light runs down the ᚱ's strokes on hover (and every 5 to 9 s in the masthead while it's on
 //! screen): each cell warms in 40 ms and cools with a 180 ms time constant.
 
-use rune::{El, Shape, canvas};
+use hobel::{El, Shape, canvas};
 
 use crate::tokens::{glint, ink};
 
-const RUNE: [&str; 11] = [
+const HOBEL: [&str; 11] = [
     "###....", "####...", "##.##..", "##..##.", "##..##.", "##.##..", "####...", "##.##..", "##..##.", "##...##", "##...##",
 ];
 const U: [&str; 11] = [
@@ -57,13 +57,13 @@ pub struct Glyphs {
 impl Glyphs {
     pub fn new() -> Glyphs {
         let mut glyphs: Vec<(&'static [&'static str], i32)> = Vec::new();
-        for rows in [&RUNE[..], &U[..], &N[..], &E[..]] {
+        for rows in [&HOBEL[..], &U[..], &N[..], &E[..]] {
             let x = glyphs.last().map_or(0, |&(prev, at)| fit(prev, at, rows));
             glyphs.push((rows, x));
         }
         let &(last, at) = glyphs.last().unwrap();
         let width = at as usize + last[0].len();
-        Glyphs { glyphs, width, carve: carve_order(&RUNE) }
+        Glyphs { glyphs, width, carve: carve_order(&HOBEL) }
     }
 }
 
@@ -332,7 +332,7 @@ mod tests {
         let starts: Vec<i32> = g.glyphs.iter().map(|&(_, x)| x).collect();
         assert_eq!(starts[0], 0);
         assert!(starts.windows(2).all(|w| w[1] > w[0]), "{starts:?}");
-        assert_eq!(g.carve.len(), ink_cells(&RUNE).len());
+        assert_eq!(g.carve.len(), ink_cells(&HOBEL).len());
         assert!(g.carve.iter().all(|&(_, _, o)| (0.0..=1.0).contains(&o)));
     }
 

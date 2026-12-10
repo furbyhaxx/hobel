@@ -1,18 +1,18 @@
-//! Rune's own `Table` scenes:
-//! - `rune-table--options`: `Table::row` (right-click context menu and custom selection accent),
+//! Hobel's own `Table` scenes:
+//! - `hobel-table--options`: `Table::row` (right-click context menu and custom selection accent),
 //!   `Table::stick_bottom`, and `Table::cursor_outline`.
-//! - `rune-table--wide`: `Table::scroll_wide`, column visibility (`TableState::hide_column` /
+//! - `hobel-table--wide`: `Table::scroll_wide`, column visibility (`TableState::hide_column` /
 //!   `show_column`), `Table::on_header_secondary_press`, `Table::on_column_fit`, and
 //!   `TableColumn` getters.
-//! - `rune-table--overscan`: `Table::virtual_overscan` presets on a 10,000-row fixed-height
+//! - `hobel-table--overscan`: `Table::virtual_overscan` presets on a 10,000-row fixed-height
 //!   telemetry table (default `2.0 / 1.75`, tight `0.5 / 0.25`, viewport-only `0.0 / 0.0`).
-//! - `rune-table--virtual-columns`: `Table::virtual_columns` and `Table::frozen_columns` on a
+//! - `hobel-table--virtual-columns`: `Table::virtual_columns` and `Table::frozen_columns` on a
 //!   10,000-row × 200-column wide sheet with resizable, reorderable columns.
 
 use std::borrow::Cow;
 
-use rune::{Align, El, Tx, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, Cell, Kit, MenuItem, Switch, Table, TableColumn, context_menu};
+use hobel::{Align, El, Tx, col, el, row, text};
+use hobel_kit::{Button, ButtonVariant, Cell, Kit, MenuItem, Switch, Table, TableColumn, context_menu};
 
 use crate::G;
 

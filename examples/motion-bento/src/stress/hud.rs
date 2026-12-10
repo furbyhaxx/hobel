@@ -3,7 +3,7 @@
 use motion_bento_chaos::hud::{BUDGET_60, BUDGET_120, GRAPH, GRAPH_MAX, Readout};
 use motion_bento_chaos::look::{Lch, color, grid};
 use motion_bento_chaos::stress::HEADER;
-use rune::{Color, El, Live, LiveText, col, el, row, text};
+use hobel::{Color, El, Live, LiveText, col, el, row, text};
 
 use super::{GRAPH_H, GRAPH_W, HUD_W, OVER, grade_color};
 use crate::style::{c, caption, nums};
@@ -74,7 +74,7 @@ impl Hud {
                 col()
                     .w(HUD_W - GRAPH_W - 40.0 - 14.0 - 24.0)
                     .gap(1.0)
-                    .child(caption(format!("Rune · {}", self.source)))
+                    .child(caption(format!("Hobel · {}", self.source)))
                     .child(text("00.0 ms").font(nums(36.0, 700.0)).color(c(color::GOOD)).live_text_color(&self.big_color).live_text(&self.big))
                     .child(small("build + layout + paint · p95 00.0", &self.detail))
                     .child(small("≈ 000 fps at 120 Hz · 000 missed / s", &self.rate)),

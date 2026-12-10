@@ -1,9 +1,9 @@
 //! Sidebar drag-to-reorder gallery story exercising `ReorderLanding::HalfRow`,
 //! `Reorder::cancel_outside_x`, `Reorder::offset`/`pitch`/`shift`, and `SidebarRow::reorder_tx`.
 
-use rune::{El, LiveRegion, Tx, col, row, text};
-use rune_kit::shell::{Reorder, ReorderLanding, Sidebar, SidebarRow};
-use rune_kit::{Kit, SegmentedControl, Switch};
+use hobel::{El, LiveRegion, Tx, col, row, text};
+use hobel_kit::shell::{Reorder, ReorderLanding, Sidebar, SidebarRow};
+use hobel_kit::{Kit, SegmentedControl, Switch};
 
 use crate::G;
 

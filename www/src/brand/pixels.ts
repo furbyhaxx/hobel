@@ -1,5 +1,5 @@
 // ᚱUNE on Anomaly's pixel grid: letters 11 pixels tall, 2-pixel stems, notched corners, fitted one clear pixel apart.
-// The R is the rune ᚱ (raidō), so the name is spelled with a real rune and still reads as RUNE. Plain data and string
+// The R is the hobel ᚱ (raidō), so the name is spelled with a real hobel and still reads as HOBEL. Plain data and string
 // builders, so the site and the icon script draw the same pixels.
 
 export type Grid = readonly string[]
@@ -154,6 +154,6 @@ export function oklch(l: number, c: number, hDeg: number): [number, number, numb
   return [gamma(lin[0]!), gamma(lin[1]!), gamma(lin[2]!)]
 }
 
-/** Rune's ink, `--ink` in site.css, and the light the carve runs. */
+/** Hobel's ink, `--ink` in site.css, and the light the carve runs. */
 export const INK: [number, number, number] = [.74, .14, 245]
 export const HOT: [number, number, number] = [.97, .035, 245]

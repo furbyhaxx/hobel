@@ -1,7 +1,7 @@
 use super::*;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-use rune::accesskit::{Action, ActionData};
-use rune::accesskit::Role;
+use hobel::accesskit::{Action, ActionData};
+use hobel::accesskit::Role;
 use std::sync::Arc;
 
 fn test_viewer(clip: Player) -> Viewer {
@@ -24,9 +24,9 @@ fn test_viewer(clip: Player) -> Viewer {
 
 #[test]
 fn scrub_bar_exposes_slider_a11y_and_seeks_on_drag_and_a11y_action() {
-    let clip = Player::file(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/rune/tests/fixtures/rgbw.mp4"));
+    let clip = Player::file(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/hobel/tests/fixtures/rgbw.mp4"));
     let viewer = test_viewer(clip.clone());
-    let mut rt = rune::Runtime::new(viewer, view, (520.0, 440.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(viewer, view, (520.0, 440.0), hobel::Env::new(true, 1.0));
     rt.frame(0.0);
     // Run one more frame so the clip's duration from opening reflects in the slider's range.
     rt.frame(0.0);
@@ -64,9 +64,9 @@ fn scrub_bar_exposes_slider_a11y_and_seeks_on_drag_and_a11y_action() {
 
 #[test]
 fn frame_step_buttons_keys_and_readout_work_and_stay_accessible() {
-    let clip = Player::file(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/rune/tests/fixtures/rgbw.mp4"));
+    let clip = Player::file(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/hobel/tests/fixtures/rgbw.mp4"));
     let viewer = test_viewer(clip.clone());
-    let mut rt = rune::Runtime::new(viewer, view, (520.0, 440.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(viewer, view, (520.0, 440.0), hobel::Env::new(true, 1.0));
     rt.poll = Some(poll);
     rt.frame(0.0);
     rt.frame(0.0);
@@ -98,8 +98,8 @@ fn frame_step_buttons_keys_and_readout_work_and_stay_accessible() {
 
         // Right arrow while paused steps forward to frame 2; Left steps back to frame 1.
         let mut tx = Tx::default();
-        let right = KeyEvent { key: Key::Right, mods: rune::Mods::default() };
-        let left = KeyEvent { key: Key::Left, mods: rune::Mods::default() };
+        let right = KeyEvent { key: Key::Right, mods: hobel::Mods::default() };
+        let left = KeyEvent { key: Key::Left, mods: hobel::Mods::default() };
         assert!(on_key(&mut rt.state, &right, &mut tx));
         rt.frame(0.0);
         assert!((clip.presented_time().unwrap() - 0.5).abs() < 1e-3, "{:?}", clip.presented_time());
@@ -117,10 +117,10 @@ fn frame_step_buttons_keys_and_readout_work_and_stay_accessible() {
 
 #[test]
 fn hardware_media_keys_toggle_playback_only_when_opted_in() {
-    let clip = Player::file(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/rune/tests/fixtures/rgbw.mp4"));
+    let clip = Player::file(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/hobel/tests/fixtures/rgbw.mp4"));
     clip.set_muted(true);
     let viewer = test_viewer(clip.clone());
-    let mut rt = rune::Runtime::new(viewer, view, (520.0, 440.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(viewer, view, (520.0, 440.0), hobel::Env::new(true, 1.0));
     rt.on_key = Some(on_key);
     rt.frame(0.0);
     rt.frame(0.0);
@@ -150,10 +150,10 @@ fn hardware_media_keys_toggle_playback_only_when_opted_in() {
 
 #[test]
 fn filmstrip_exposes_accessible_tiles_hover_preview_and_click_to_seek() {
-    let clip = Player::file(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/rune/tests/fixtures/rgbw.mp4"));
+    let clip = Player::file(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/hobel/tests/fixtures/rgbw.mp4"));
     let mut viewer = test_viewer(clip.clone());
     viewer.waker = Some(Arc::new(|| {}));
-    let mut rt = rune::Runtime::new(viewer, view, (520.0, 440.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(viewer, view, (520.0, 440.0), hobel::Env::new(true, 1.0));
     rt.poll = Some(poll);
     rt.frame(0.0);
     rt.frame(0.0);

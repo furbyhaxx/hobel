@@ -4,7 +4,7 @@ use super::*;
 
 // Card, List, Accordion, Collapsible
 
-fn card(k: &Kit, accent: Option<rune::Color>, icon: Option<&'static rune::Icon>) -> El {
+fn card(k: &Kit, accent: Option<hobel::Color>, icon: Option<&'static hobel::Icon>) -> El {
     let mut c = Card::new()
         .title("Card title", icon)
         .description("Small supporting text.")
@@ -203,7 +203,7 @@ pub(super) fn keybind_all(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 text(name)
                     .w(50.0)
                     .font(TextStyle::new(11.0, 440.0).lh(24.0))
-                    .color(rune::theme::hex("#808080").unwrap_or_default()),
+                    .color(hobel::theme::hex("#808080").unwrap_or_default()),
             )
             .child(Keybind::new(&["⌘"]).variant(v).build(k))
             .child(Keybind::new(&["⌘", "K"]).variant(v).build(k))
@@ -332,7 +332,7 @@ pub(super) fn segmented_controlled(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .child(
             text(format!("Value: {}", ["a", "b", "c"][sel.min(2)]))
                 .font(TextStyle::new(12.0, 440.0).lh(24.0))
-                .color(rune::theme::hex("#808080").unwrap_or_default()),
+                .color(hobel::theme::hex("#808080").unwrap_or_default()),
         )
 }
 
@@ -480,7 +480,7 @@ pub(super) fn scroll_view_thumb(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let rows = (1..=24).map(|i| row().key(format!("row{i}")).h(28.0).px(12.0).center_y()
         .child(text(format!("Row {i}")).font(k.ty.ui_compact).color(k.c.text_base)));
     col().key("list").w(240.0).h(180.0).radius(k.radius.md).fill(k.c.bg_base).border(1.0, k.c.border_weak)
-        .scroll(rune::ScrollSpec { stick_bottom: false })
+        .scroll(hobel::ScrollSpec { stick_bottom: false })
         .child(col().children(rows))
         .scroll_bar_styled(ScrollBarStyle::scroll_view(k))
 }
@@ -499,7 +499,7 @@ pub(super) fn list_delegated_a11y(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let selected_label = ITEMS.iter().find(|(id, _, _)| *id == selected).map_or("README.md", |(_, name, _)| *name);
     let rows = ITEMS.iter().map(|&(id, name, disabled)| {
         let active = selected == id;
-        let fill = if active { k.c.layer_02 } else { rune::Color::TRANSPARENT };
+        let fill = if active { k.c.layer_02 } else { hobel::Color::TRANSPARENT };
         let fg = if disabled { k.c.text_faint } else if active { k.c.text_strong } else { k.c.text_base };
         row()
             .key(id)
@@ -532,7 +532,7 @@ pub(super) fn list_delegated_a11y(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .fill(k.c.bg_base)
                 .border(1.0, k.c.border_weak)
                 .on_drag(|s: &mut G, d, _| {
-                    if d.phase == rune::Phase::Up && !d.cancelled() {
+                    if d.phase == hobel::Phase::Up && !d.cancelled() {
                         let idx = ((d.y - 4.0) / ROW_H).floor() as isize;
                         if let Some(&(id, _, false)) = usize::try_from(idx).ok().and_then(|i| ITEMS.get(i)) {
                             s.pick.insert("delegated-a11y".into(), id.into());
@@ -543,15 +543,15 @@ pub(super) fn list_delegated_a11y(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                     let enabled: Vec<&str> = ITEMS.iter().filter(|(_, _, d)| !d).map(|(id, _, _)| *id).collect();
                     let cur = enabled.iter().position(|id| *id == s.picked("delegated-a11y", "opt-readme")).unwrap_or(0);
                     let next = match ev.key {
-                        rune::Key::Down => (cur + 1).min(enabled.len() - 1),
-                        rune::Key::Up => cur.saturating_sub(1),
+                        hobel::Key::Down => (cur + 1).min(enabled.len() - 1),
+                        hobel::Key::Up => cur.saturating_sub(1),
                         _ => return false,
                     };
                     s.pick.insert("delegated-a11y".into(), enabled[next].into());
                     true
                 })
                 .on_a11y_action(|s: &mut G, key, action, _| {
-                    if action == rune::accesskit::Action::Click
+                    if action == hobel::accesskit::Action::Click
                         && ITEMS.iter().any(|&(id, _, disabled)| id == key && !disabled)
                     {
                         s.pick.insert("delegated-a11y".into(), key.to_owned());
@@ -590,10 +590,10 @@ pub(super) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let popup_open = !s.is("aria-popup-closed");
     let ac_mode = s.picked("aria-ac", "list");
     let ac = match ac_mode {
-        "inline" => Some(rune::AutoComplete::Inline),
-        "both" => Some(rune::AutoComplete::Both),
+        "inline" => Some(hobel::AutoComplete::Inline),
+        "both" => Some(hobel::AutoComplete::Both),
         "none" => None,
-        _ => Some(rune::AutoComplete::List),
+        _ => Some(hobel::AutoComplete::List),
     };
 
     let mut pending_btn = row()
@@ -625,7 +625,7 @@ pub(super) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             .px(10.0)
             .center_y()
             .radius(k.radius.sm)
-            .fill(if selected { k.c.layer_02 } else { rune::Color::TRANSPARENT })
+            .fill(if selected { k.c.layer_02 } else { hobel::Color::TRANSPARENT })
             .focusable(true)
             .focus_selected(selected)
             .controls("aria-tabpanel")
@@ -633,11 +633,11 @@ pub(super) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             .child(text(label).font(k.ty.ui_compact).color(if selected { k.c.text_strong } else { k.c.text_weak }))
     });
 
-    let mut combo = rune::text_input(&s.aria_combo_edit, k.ty.ui_compact)
+    let mut combo = hobel::text_input(&s.aria_combo_edit, k.ty.ui_compact)
         .single_line().key("aria-combo").role("combobox").label("Fruit filter")
         .placeholder("Filter fruit…", k.c.text_faint).color(k.c.text_base).caret(k.c.text_base, k.selection())
         .grow(1.0).h(32.0).px(10.0).radius(k.radius.sm).fill(k.c.bg_base).border(1.0, k.c.border_weak)
-        .expanded(popup_open).has_popup(rune::HasPopup::Listbox).controls("aria-popup-list")
+        .expanded(popup_open).has_popup(hobel::HasPopup::Listbox).controls("aria-popup-list")
         .on_edit(|s: &mut G| &mut s.aria_combo_edit);
     if let Some(mode) = ac { combo = combo.auto_complete(mode); }
     let mode_btns = ["list", "inline", "both", "none"].into_iter().map(|m| {
@@ -677,7 +677,7 @@ pub(super) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                         .key("aria-tablist")
                         .role("tablist")
                         .label("ARIA details")
-                        .orientation(rune::Orientation::Horizontal)
+                        .orientation(hobel::Orientation::Horizontal)
                         .focus_group()
                         .gap(4.0)
                         .padding(3.0)
@@ -724,7 +724,7 @@ pub(super) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                         .border(1.0, k.c.border_weak)
                         .focusable(true)
                         .expanded(popup_open)
-                        .has_popup(rune::HasPopup::Listbox)
+                        .has_popup(hobel::HasPopup::Listbox)
                         .controls("aria-popup-list")
                         .on_press(|s: &mut G| s.flip("aria-popup-closed"))
                         .child(text(if popup_open { "Hide fruit list" } else { "Show fruit list" }).font(k.ty.ui_compact).color(k.c.text_base)),
@@ -743,7 +743,7 @@ pub(super) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .px(10.0)
                 .center_y()
                 .radius(k.radius.sm)
-                .fill(if selected { k.c.layer_02 } else { rune::Color::TRANSPARENT })
+                .fill(if selected { k.c.layer_02 } else { hobel::Color::TRANSPARENT })
                 .focusable(true)
                 .focus_selected(selected)
                 .on_press(move |s: &mut G| {
@@ -762,7 +762,7 @@ pub(super) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .label("Fruits")
                 .multiselectable(true)
                 .required(true)
-                .orientation(rune::Orientation::Vertical)
+                .orientation(hobel::Orientation::Vertical)
                 .focus_group()
                 .w_full()
                 .padding(4.0)

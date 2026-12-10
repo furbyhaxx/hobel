@@ -1,34 +1,34 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/rune",
-    "crates/rune-cli",
-    "crates/rune-core",
-    "crates/rune-edit",
-    "crates/rune-fluent",
-    "crates/rune-gpu",
-    "crates/rune-icons",
-    "crates/rune-image",
-    "crates/rune-media",
-    "crates/rune-spell",
-    "crates/rune-text",
-    "crates/rune-ref",
-    "crates/rune-motion",
-    "crates/rune-i18n",
-    "crates/rune-staging",
-    "crates/rune-kit",
-    "crates/rune-highlights",
-    "crates/rune-fx",
-    "crates/rune-light",
+    "crates/hobel",
+    "crates/hobel-cli",
+    "crates/hobel-core",
+    "crates/hobel-edit",
+    "crates/hobel-fluent",
+    "crates/hobel-gpu",
+    "crates/hobel-icons",
+    "crates/hobel-image",
+    "crates/hobel-media",
+    "crates/hobel-spell",
+    "crates/hobel-text",
+    "crates/hobel-ref",
+    "crates/hobel-motion",
+    "crates/hobel-i18n",
+    "crates/hobel-staging",
+    "crates/hobel-kit",
+    "crates/hobel-highlights",
+    "crates/hobel-fx",
+    "crates/hobel-light",
     "crates/procwatch",
-    "crates/rune-register",
-    "crates/rune-knobs",
-    "crates/rune-mac",
-    "crates/rune-notify",
-    "crates/rune-mermaid",
-    "crates/rune-perf",
-    "crates/rune-psychoscript",
-    "crates/rune-taffy",
+    "crates/hobel-register",
+    "crates/hobel-knobs",
+    "crates/hobel-mac",
+    "crates/hobel-notify",
+    "crates/hobel-mermaid",
+    "crates/hobel-perf",
+    "crates/hobel-psychoscript",
+    "crates/hobel-taffy",
     "themes/opencode",
     "examples/android-gallery",
     "examples/android-hello",
@@ -73,51 +73,51 @@ members = [
     "examples/psychoscript-panel",
 ]
 # Default cargo check/test targets: the core framework, libraries and theme.
-# Excludes examples/*, www/app, rune-psychoscript (optional pure-Rust JS scripting crate), rune-notify/rune-mac
-# (WinRT features on `windows`), rune-ref (`libm/force-soft-floats` and `serde/derive`), and
-# rune-i18n (`icu_provider/sync`, `writeable/default`, `smallvec/const_generics`); pass
+# Excludes examples/*, www/app, hobel-psychoscript (optional pure-Rust JS scripting crate), hobel-notify/hobel-mac
+# (WinRT features on `windows`), hobel-ref (`libm/force-soft-floats` and `serde/derive`), and
+# hobel-i18n (`icu_provider/sync`, `writeable/default`, `smallvec/const_generics`); pass
 # `--workspace` to check everything.
 default-members = [
-    "crates/rune",
-    "crates/rune-cli",
-    "crates/rune-core",
-    "crates/rune-edit",
-    "crates/rune-fluent",
-    "crates/rune-gpu",
-    "crates/rune-icons",
-    "crates/rune-image",
-    "crates/rune-media",
-    "crates/rune-spell",
-    "crates/rune-text",
-    "crates/rune-motion",
-    "crates/rune-staging",
-    "crates/rune-kit",
-    "crates/rune-highlights",
-    "crates/rune-fx",
-    "crates/rune-light",
+    "crates/hobel",
+    "crates/hobel-cli",
+    "crates/hobel-core",
+    "crates/hobel-edit",
+    "crates/hobel-fluent",
+    "crates/hobel-gpu",
+    "crates/hobel-icons",
+    "crates/hobel-image",
+    "crates/hobel-media",
+    "crates/hobel-spell",
+    "crates/hobel-text",
+    "crates/hobel-motion",
+    "crates/hobel-staging",
+    "crates/hobel-kit",
+    "crates/hobel-highlights",
+    "crates/hobel-fx",
+    "crates/hobel-light",
     "crates/procwatch",
-    "crates/rune-register",
-    "crates/rune-knobs",
-    "crates/rune-mermaid",
-    "crates/rune-perf",
-    "crates/rune-taffy",
+    "crates/hobel-register",
+    "crates/hobel-knobs",
+    "crates/hobel-mermaid",
+    "crates/hobel-perf",
+    "crates/hobel-taffy",
     "themes/opencode",
 ]
-exclude = ["tools/rune-dev-guard", "tools/ratex-math-wasm", "tools/ratex-math-wasm/pack", "vendor/accesskit_android", "vendor/accesskit_atspi_common", "vendor/accesskit_macos", "vendor/accesskit_unix", "vendor/accesskit_windows", "vendor/naga", "vendor/parley_engine", "vendor/sctk-adwaita", "vendor/tiny-skia-path", "vendor/wgpu-hal", "vendor/winit"]
+exclude = ["tools/hobel-dev-guard", "tools/ratex-math-wasm", "tools/ratex-math-wasm/pack", "vendor/accesskit_android", "vendor/accesskit_atspi_common", "vendor/accesskit_macos", "vendor/accesskit_unix", "vendor/accesskit_windows", "vendor/naga", "vendor/parley_engine", "vendor/sctk-adwaita", "vendor/tiny-skia-path", "vendor/wgpu-hal", "vendor/winit"]
 
 # wgpu-hal as published plus `vendor/wgpu-hal.patch`: `dx12::Instance::expose_adapter` (a `wgpu::Adapter` for the
-# one adapter Rune picks through DXGI, with no device made on the others, `crates/rune-gpu/src/pick.rs`), FXC loaded on
-# the first compile rather than with the instance (Rune's uber shader is precompiled), partial presents
+# one adapter Hobel picks through DXGI, with no device made on the others, `crates/hobel-gpu/src/pick.rs`), FXC loaded on
+# the first compile rather than with the instance (Hobel's uber shader is precompiled), partial presents
 # (`Surface::set_present_rects`: `Present1` dirty rectangles on a sequential flip-model swap chain, for
 # `render::damaged`), Windows system DLLs (`d3d12.dll`, `dxgi.dll`, `dcomp.dll`, `d3dcompiler_47.dll`,
 # `opengl32.dll`) loaded with `LOAD_LIBRARY_SEARCH_SYSTEM32`, a removed D3D12 device's work left
-# pending rather than read as finished (`Device::reached`; Rune sees the removal through
-# `rune_gpu::health::removed`), and GPU-written drain markers (`WriteBufferImmediate`) on software
+# pending rather than read as finished (`Device::reached`; Hobel sees the removal through
+# `hobel_gpu::health::removed`), and GPU-written drain markers (`WriteBufferImmediate`) on software
 # adapters (`DXGI_ADAPTER_FLAG_SOFTWARE`, WARP) so releasing a removed WARP device or unconfiguring
 # its surface waits until queued command lists finish executing instead of freeing resources under
 # its worker threads (`DrainTracker`; hardware adapters pay zero marker cost, while skipping
 # `ExecuteCommandLists` and `allocator.Reset()` once removed on every adapter), Linux `vulkan::Instance::with_direct_drivers` (`VK_LUNARG_direct_driver_loading` exclusive mode), optional Vulkan 1.1+ `VK_EXT_queue_family_foreign` device extension for dmabuf ownership transfers, Vulkan command pool trimming in `CommandEncoder::reset_all` (allocating one command buffer at a time and destroying/recreating the `TRANSIENT` pool when a submission uses fewer buffers or discards any so drivers like NVIDIA release peak host memory, falling back to freeing unused buffers and `vkTrimCommandPool` via `VK_KHR_maintenance1` or core Vulkan 1.1, gfx-rs/wgpu#10880), and GLES lazy shader compile-status checks (querying `COMPILE_STATUS`/logs only on link failure) plus opt-in `KHR_parallel_shader_compile` deferred program linking (`gles::Device::{supports_parallel_shader_compile,set_defer_program_links,pending_deferred_links,poll_deferred_links}`). Re-made by
-# `scripts/vendor-wgpu-hal.sh <version>` when wgpu is bumped. An app that builds Rune patches it too:
+# `scripts/vendor-wgpu-hal.sh <version>` when wgpu is bumped. An app that builds Hobel patches it too:
 # a dependency's `[patch]` doesn't apply to the workspace that depends on it.
 [patch.crates-io]
 wgpu-hal = { path = "vendor/wgpu-hal" }
@@ -127,7 +127,7 @@ wgpu-hal = { path = "vendor/wgpu-hal" }
 # constant-folding an expression (such as indexing a `let`-bound constant vector or composite) to an
 # earlier handle neither stretches an `Emit` backwards over earlier emits
 # (`ExpressionAlreadyInScope`) nor inverts it (`NotInScope`; gfx-rs/wgpu#7793). Re-made by
-# `scripts/vendor-naga.sh <version>` when wgpu/naga is bumped; apps that build Rune patch it too.
+# `scripts/vendor-naga.sh <version>` when wgpu/naga is bumped; apps that build Hobel patch it too.
 naga = { path = "vendor/naga" }
 # winit as published plus `vendor/winit.patch`: on Windows a new window isn't added again to the
 # taskbar it's already on (that took CoInitializeEx and a TaskbarList COM object, about 7,800 µs
@@ -139,7 +139,7 @@ naga = { path = "vendor/naga" }
 # corners to while a client-side frame rounds the window (see `vendor/sctk-adwaita`); and on a Wayland
 # compositor without the decoration protocol the client-side frame's two system reads start with
 # the event loop (`sctk_adwaita::read_system_config_early`). Re-made by
-# `scripts/vendor-winit.sh <version>` when winit is bumped; apps that build Rune patch it too.
+# `scripts/vendor-winit.sh <version>` when winit is bumped; apps that build Hobel patch it too.
 winit = { path = "vendor/winit" }
 # sctk-adwaita as published plus `vendor/sctk-adwaita.patch`: the visible one-point border a
 # Wayland client-side frame draws follows the window's rounded bottom corners, as the headerbar it
@@ -149,7 +149,7 @@ winit = { path = "vendor/winit" }
 # `read_system_config_early` starts the first frame's system reads (colour scheme and button
 # layout via `dbus-send`, plus the `ab_glyph` titlebar font via `gsettings` and `fc-match` when
 # enabled) on threads of their own instead of in the window's first configure. Re-made by
-# `scripts/vendor-sctk-adwaita.sh <version>` when sctk-adwaita is bumped; apps that build Rune
+# `scripts/vendor-sctk-adwaita.sh <version>` when sctk-adwaita is bumped; apps that build Hobel
 # patch it too.
 sctk-adwaita = { path = "vendor/sctk-adwaita" }
 # parley_engine as published plus `vendor/parley_engine.patch`: UAX #9 rule L1 for a paragraph's
@@ -157,11 +157,11 @@ sctk-adwaita = { path = "vendor/sctk-adwaita" }
 # shaping that stops redoing work from the same inputs: an analyzer keeps the ICU segmenters it
 # made, and a run's or a style's font metrics are made once per font instance and size (14% off
 # a text's shaping, layouts identical). Re-made by `scripts/vendor-parley-engine.sh <version>` when parley is bumped; apps that build
-# Rune patch it too.
+# Hobel patch it too.
 parley_engine = { path = "vendor/parley_engine" }
 # accesskit_windows as published plus `vendor/accesskit_windows.patch`: headings and landmarks reach
 # UI Automation (HeadingLevel, LandmarkType, LocalizedLandmarkType), which Narrator's and NVDA's
-# heading and landmark navigation read; a field past Rune's 64 KiB text-run limit keeps its text
+# heading and landmark navigation read; a field past Hobel's 64 KiB text-run limit keeps its text
 # pattern, its lines answered from its value when a reader asks (`src/long_text.rs`); item roles
 # read their own `size_of_set` before falling back to `size_of_set_from_container`, so levelled
 # items in a flat tree report their own level's set size without leaking container sizes onto
@@ -169,7 +169,7 @@ parley_engine = { path = "vendor/parley_engine" }
 # `Adapter::drop` detaches the HWND (`UiaReturnRawElementProvider(hwnd, 0, 0, None)`) and
 # disconnects all cached UIA COM providers on window teardown; and table cells and tables have
 # UIA's GridItem and Grid patterns (a merged cell's span). Re-made by
-# `scripts/vendor-accesskit-windows.sh <version>` when AccessKit is bumped; apps that build Rune
+# `scripts/vendor-accesskit-windows.sh <version>` when AccessKit is bumped; apps that build Hobel
 # patch it too.
 accesskit_windows = { path = "vendor/accesskit_windows" }
 # accesskit_atspi_common as published plus `vendor/accesskit_atspi_common.patch`: item roles read
@@ -179,12 +179,12 @@ accesskit_windows = { path = "vendor/accesskit_windows" }
 # and custom accessibility actions (`Action::CustomAction`) are exposed on AT-SPI's `Action`
 # interface; and a table cell with its row and column has the TableCell interface's place, span
 # and table (`accesskit_unix` serves it). Re-made by `scripts/vendor-accesskit-atspi-common.sh <version>` when AccessKit is
-# bumped; apps that build Rune patch it too.
+# bumped; apps that build Hobel patch it too.
 accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }
 # accesskit_unix as published plus `vendor/accesskit_unix.patch`: a table cell with its row and column
 # reaches AT-SPI as a TableCell (its place, span and table), which Orca reads with a merged cell; the
 # published adapter registers none. Re-made by `scripts/vendor-accesskit-unix.sh <version>` when
-# AccessKit is bumped; apps that build Rune patch it with accesskit_atspi_common (that one lists the
+# AccessKit is bumped; apps that build Hobel patch it with accesskit_atspi_common (that one lists the
 # TableCell interface this one serves: without it, Linux readers are told of an interface nobody answers).
 accesskit_unix = { path = "vendor/accesskit_unix" }
 # accesskit_macos as published plus `vendor/accesskit_macos.patch`: headings reach NSAccessibility as
@@ -200,17 +200,17 @@ accesskit_unix = { path = "vendor/accesskit_unix" }
 # include native AppKit subviews (merging `[super accessibilityChildren]`, delegating
 # `accessibilityHitTest:` to visible native subviews before AccessKit, and forwarding
 # `accessibilityFocusedUIElement` to a focused descendant native `NSView`) so embedded native
-# views such as `WKWebView` remain reachable by VoiceOver; and a field past Rune's 64 KiB text-run
+# views such as `WKWebView` remain reachable by VoiceOver; and a field past Hobel's 64 KiB text-run
 # limit keeps its line, string and selection ranges, answered from its value when a reader asks;
 # and a table cell's rows and columns reach AppKit (`AXRowIndexRange`, `AXColumnIndexRange`) for
 # a merged cell. Re-made by
-# `scripts/vendor-accesskit-macos.sh <version>` when AccessKit is bumped; apps that build Rune patch it too.
+# `scripts/vendor-accesskit-macos.sh <version>` when AccessKit is bumped; apps that build Hobel patch it too.
 accesskit_macos = { path = "vendor/accesskit_macos" }
 # accesskit_android as published plus `vendor/accesskit_android.patch`: a node that supports
 # `Action::Click` reports `isClickable`, which UiAutomator's `By.clickable`, Espresso and
 # Accessibility Scanner read (the published adapter only adds the click action, which TalkBack
 # uses). Re-made by `scripts/vendor-accesskit-android.sh <version>` when AccessKit is bumped; apps
-# that build Rune for Android patch it too.
+# that build Hobel for Android patch it too.
 accesskit_android = { path = "vendor/accesskit_android" }
 
 [workspace.package]
@@ -220,29 +220,29 @@ license = "MIT"
 [workspace.dependencies]
 # Internal workspace crates.
 procwatch = { path = "crates/procwatch" }
-rune = { path = "crates/rune", default-features = false }
-rune-core = { path = "crates/rune-core" }
-rune-edit = { path = "crates/rune-edit" }
-rune-fx = { path = "crates/rune-fx" }
-rune-gpu = { path = "crates/rune-gpu", default-features = false }
-rune-highlights = { path = "crates/rune-highlights" }
-rune-icons = { path = "crates/rune-icons" }
-rune-image = { path = "crates/rune-image", default-features = false }
-rune-fluent = { path = "crates/rune-fluent" }
-rune-kit = { path = "crates/rune-kit", default-features = false }
-rune-knobs = { path = "crates/rune-knobs" }
-rune-light = { path = "crates/rune-light" }
-rune-psychoscript = { path = "crates/rune-psychoscript" }
-rune-media = { path = "crates/rune-media", default-features = false }
-rune-mermaid = { path = "crates/rune-mermaid" }
-rune-motion = { path = "crates/rune-motion" }
-rune-notify = { path = "crates/rune-notify" }
-rune-ref = { path = "crates/rune-ref" }
-rune-spell = { path = "crates/rune-spell", default-features = false }
-rune-staging = { path = "crates/rune-staging" }
-rune-taffy = { path = "crates/rune-taffy" }
-rune-text = { path = "crates/rune-text", default-features = false }
-rune-theme-opencode = { path = "themes/opencode" }
+hobel = { path = "crates/hobel", default-features = false }
+hobel-core = { path = "crates/hobel-core" }
+hobel-edit = { path = "crates/hobel-edit" }
+hobel-fx = { path = "crates/hobel-fx" }
+hobel-gpu = { path = "crates/hobel-gpu", default-features = false }
+hobel-highlights = { path = "crates/hobel-highlights" }
+hobel-icons = { path = "crates/hobel-icons" }
+hobel-image = { path = "crates/hobel-image", default-features = false }
+hobel-fluent = { path = "crates/hobel-fluent" }
+hobel-kit = { path = "crates/hobel-kit", default-features = false }
+hobel-knobs = { path = "crates/hobel-knobs" }
+hobel-light = { path = "crates/hobel-light" }
+hobel-psychoscript = { path = "crates/hobel-psychoscript" }
+hobel-media = { path = "crates/hobel-media", default-features = false }
+hobel-mermaid = { path = "crates/hobel-mermaid" }
+hobel-motion = { path = "crates/hobel-motion" }
+hobel-notify = { path = "crates/hobel-notify" }
+hobel-ref = { path = "crates/hobel-ref" }
+hobel-spell = { path = "crates/hobel-spell", default-features = false }
+hobel-staging = { path = "crates/hobel-staging" }
+hobel-taffy = { path = "crates/hobel-taffy" }
+hobel-text = { path = "crates/hobel-text", default-features = false }
+hobel-theme-opencode = { path = "themes/opencode" }
 
 # Shared external crates.
 blake3 = "1"
@@ -287,7 +287,7 @@ winit = { version = "0.30.13", default-features = false }
 zeno = "0.3.3"
 zeroize = "1.8"
 
-# Full debug info for the workspace crates made a single `rune` test build use 18-23 GB of RAM;
+# Full debug info for the workspace crates made a single `hobel` test build use 18-23 GB of RAM;
 # line tables keep backtraces and file:line in panics at a fraction of that.
 [profile.dev]
 debug = "line-tables-only"
@@ -298,7 +298,7 @@ debug = false
 # Tests inherit dev (line tables, debug assertions, overflow checks) but compile optimised,
 # dependencies included: exhaustive walks and layout-heavy suites ran 10-20x slower unoptimised.
 # opt-level 2, not 1: rustc 1.99.1 on aarch64 miscompiles a safe `#[derive(PartialEq)]` comparison
-# at opt-level 1 (rune-media's `video::phases::tests` fail on identical values; 0 and 2 pass).
+# at opt-level 1 (hobel-media's `video::phases::tests` fail on identical values; 0 and 2 pass).
 [profile.test]
 opt-level = 2
 
@@ -337,15 +337,15 @@ incremental = false
 [profile.bench]
 incremental = false
 
-[profile.rune-hot]
+[profile.hobel-hot]
 inherits = "dev"
 debug = 0
 incremental = true
 
-[profile.rune-hot.package.png]
+[profile.hobel-hot.package.png]
 opt-level = 3
 
-[profile.rune-hot.package.fdeflate]
+[profile.hobel-hot.package.fdeflate]
 opt-level = 3
 
 [workspace.lints.rust]

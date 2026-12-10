@@ -14,8 +14,8 @@
 
 #![forbid(unsafe_code)]
 
-use rune::tok::{self, type_};
-use rune::{
+use hobel::tok::{self, type_};
+use hobel::{
     App, AppSpec, Cx, Drag, El, Key, KeyEvent, MediaKey, MediaSource, Phase, Player, PlayerState,
     PointerEvent, SurfaceFit, ThumbnailPrecision, Thumbnails, Tx, Waker, col, el, row, text,
 };
@@ -66,9 +66,9 @@ fn parse_args(args: &[String]) -> (Option<String>, Option<String>) {
 }
 
 fn state() -> Viewer {
-    let (source, preferred_output) = parse_args(rune::extra_args());
+    let (source, preferred_output) = parse_args(hobel::extra_args());
     let source_str = source
-        .unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/rune/tests/fixtures/rgbw.mp4").into());
+        .unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/hobel/tests/fixtures/rgbw.mp4").into());
     let ext = source_str.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase()).unwrap_or_default();
     let source: MediaSource = source_str.into();
     let clip = if AUDIO.contains(&ext.as_str()) {

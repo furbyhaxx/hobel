@@ -1,11 +1,11 @@
-//! Minimal iOS Rune app demonstrating `rune::run` / `App::run`, `rune::ios::view_app` for
+//! Minimal iOS Hobel app demonstrating `hobel::run` / `App::run`, `hobel::ios::view_app` for
 //! SwiftUI / UIKit embedding, `Cx::safe_area()`, `Cx::keyboard_inset()`, `Cx::system_dark()`,
 //! and native software-keyboard input through `text_input`.
 //!
 //! See `IOS.md` and `examples/ios-hello/README.md` for building and embedding in Xcode.
 
-use rune::tok::{self, motion, type_};
-use rune::{App, AppSpec, Cx, El, TextEdit, col, el, text, text_input};
+use hobel::tok::{self, motion, type_};
+use hobel::{App, AppSpec, Cx, El, TextEdit, col, el, text, text_input};
 
 #[derive(Default)]
 pub struct State {
@@ -17,7 +17,7 @@ pub struct State {
 
 impl State {
     pub fn from_env() -> Self {
-        let focus_note = std::env::var_os("RUNE_IOS_HELLO_FOCUS")
+        let focus_note = std::env::var_os("HOBEL_IOS_HELLO_FOCUS")
             .is_some_and(|v| !v.is_empty() && v != "0");
         Self {
             focus_note,
@@ -117,19 +117,19 @@ pub fn start() {
 }
 
 /// C entrypoint for SwiftUI / UIKit hosts linking `libios_hello.a`.
-/// Returns an owned (+1 retained) `RuneView *` (`UIView *`). Release with
+/// Returns an owned (+1 retained) `HobelView *` (`UIView *`). Release with
 /// `rune_ios_view_destroy` or transfer to Swift via `Unmanaged<UIView>.fromOpaque`.
 #[cfg(target_os = "ios")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn ios_hello_create_view() -> *mut std::ffi::c_void {
-    rune::ios::view_app(app())
+    hobel::ios::view_app(app())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Key, KeyEvent, Runtime};
+    use hobel::{Env, Key, KeyEvent, Runtime};
 
     #[test]
     fn ios_hello_renders_follows_safe_area_and_toggles_on_tap() {
@@ -162,8 +162,8 @@ mod tests {
         rt.frame(1.0 / 60.0);
         assert!(rt.state.note.focused);
 
-        rt.key(KeyEvent::from(Key::Text("Rune".into())));
+        rt.key(KeyEvent::from(Key::Text("Hobel".into())));
         rt.frame(1.0 / 60.0);
-        assert_eq!(rt.state.note.text, "Rune");
+        assert_eq!(rt.state.note.text, "Hobel");
     }
 }

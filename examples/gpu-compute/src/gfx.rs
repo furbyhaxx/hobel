@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use rune::compose::{Compositor, DeviceKey, Frame, GpuHandle};
+use hobel::compose::{Compositor, DeviceKey, Frame, GpuHandle};
 
 /// The effect slot's mark and size in points.
 pub const SLOT: u32 = 1;
@@ -146,7 +146,7 @@ fn paint_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 
 /// Where the pipeline cache lives between launches.
 pub fn cache_file() -> Option<PathBuf> {
-    Some(rune::dirs::AppDirs::new("gpu-compute")?.cache().join("pipelines.bin"))
+    Some(hobel::dirs::AppDirs::new("gpu-compute")?.cache().join("pipelines.bin"))
 }
 
 /// Builds the engine on `gpu`'s device on a worker; None once the device is lost.
@@ -159,7 +159,7 @@ fn build_on(gpu: &GpuHandle, file: Option<PathBuf>) -> Option<Engine> {
 fn build(device: &wgpu::Device, key: DeviceKey, file: Option<PathBuf>) -> Engine {
     {
         let saved = file.as_ref().and_then(|file| std::fs::read(file).ok());
-        // SAFETY: the data is what `get_data` saved; Rune checks it and recompiles for anything
+        // SAFETY: the data is what `get_data` saved; Hobel checks it and recompiles for anything
         // stale, foreign or damaged.
         #[allow(unsafe_code)]
         let cache = device.features().contains(wgpu::Features::PIPELINE_CACHE).then(|| unsafe {
@@ -176,7 +176,7 @@ fn build(device: &wgpu::Device, key: DeviceKey, file: Option<PathBuf>) -> Engine
     }
 }
 
-/// Paints the engine's texture at the effect slot; Rune draws everything else.
+/// Paints the engine's texture at the effect slot; Hobel draws everything else.
 #[derive(Default)]
 pub struct Pattern {
     /// Where the pipeline cache is saved, if anywhere.
@@ -207,8 +207,8 @@ impl Compositor<crate::State> for Pattern {
             // engine where nobody looks, and can't replace this device's.
             self.built = Arc::default();
             match f.gpu_handle() {
-                // A window builds on a worker while Rune draws its first frames.
-                Some(gpu) if !rune::is_headless() => {
+                // A window builds on a worker while Hobel draws its first frames.
+                Some(gpu) if !hobel::is_headless() => {
                     let (built, cache) = (Arc::clone(&self.built), self.cache.clone());
                     std::thread::spawn(move || {
                         if let Some(engine) = build_on(&gpu, cache) && !gpu.is_lost() { *built.lock().unwrap() = Some(engine); }

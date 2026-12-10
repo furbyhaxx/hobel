@@ -1,13 +1,13 @@
-//! Small-window submenu clamping (`rune-menu--submenu-small-window`) and in-window text-field
-//! menu fallback (`rune-menu--field-menu-fallback`) using `App::on_field_menu`,
+//! Small-window submenu clamping (`hobel-menu--submenu-small-window`) and in-window text-field
+//! menu fallback (`hobel-menu--field-menu-fallback`) using `App::on_field_menu`,
 //! `PopupMenu::entries`, and `Tx::resolve_field_menu`.
 
-use rune::{El, PointerPress, PopupEntry, PopupItem, PopupMenu, Tx, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuEntry, MenuItem, TextInput, context_menu};
+use hobel::{El, PointerPress, PopupEntry, PopupItem, PopupMenu, Tx, col, el, row, text};
+use hobel_kit::{Button, ButtonVariant, Kit, Menu, MenuEntry, MenuItem, TextInput, context_menu};
 
 use crate::G;
 
-/// Maps a `rune::PopupMenu`'s entries into `rune_kit::MenuEntry` rows, wiring item picks to
+/// Maps a `hobel::PopupMenu`'s entries into `hobel_kit::MenuEntry` rows, wiring item picks to
 /// `Tx::resolve_field_menu` (or recording preview picks when showing the sample preview).
 fn map_entries(entries: &[PopupEntry], live: bool, open_sub: Option<&str>) -> Vec<MenuEntry> {
     entries
@@ -59,7 +59,7 @@ fn map_entries(entries: &[PopupEntry], live: bool, open_sub: Option<&str>) -> Ve
         .collect()
 }
 
-/// Mounts the active `App::on_field_menu` request (if any) as an in-window `rune_kit::Menu`.
+/// Mounts the active `App::on_field_menu` request (if any) as an in-window `hobel_kit::Menu`.
 pub(crate) fn mount_live_field_menu(s: &G, k: &Kit, layer: &mut Vec<El>) {
     let Some(req) = &s.field_menu else { return };
     let open_sub = s.pick.get("fm-sub").map(String::as_str);
@@ -96,7 +96,7 @@ pub(super) fn menu_submenu_small_window(s: &G, k: &Kit, layer: &mut Vec<El>) -> 
         })
         .collect();
     let point = s.menu_at.or_else(|| {
-        (s.story == "rune-menu--submenu-small-window").then_some(PointerPress { x: 130.0, y: 60.0 })
+        (s.story == "hobel-menu--submenu-small-window").then_some(PointerPress { x: 130.0, y: 60.0 })
     });
     let trigger = context_menu("small-ctx", el().size(360.0, 220.0), point)
         .label("File actions")
@@ -127,7 +127,7 @@ pub(super) fn menu_submenu_small_window(s: &G, k: &Kit, layer: &mut Vec<El>) -> 
 /// and invokes `App::on_field_menu` on platforms where `popup_menu_supported()` is false; the
 /// preview button lets any platform inspect the rendered fallback menu.
 pub(super) fn menu_field_menu_fallback(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
-    let native = rune::popup_menu_supported();
+    let native = hobel::popup_menu_supported();
     let last = s.field_menu_last.as_deref().unwrap_or("None");
     let status = format!("popup_menu_supported() = {native} · last action: {last}");
     let field = TextInput::new(&s.field_menu_edit)

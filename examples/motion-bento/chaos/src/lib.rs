@@ -1,4 +1,4 @@
-//! The motion bento's shared parts, used by its Rune build and its GPUI build alike: the command
+//! The motion bento's shared parts, used by its Hobel build and its GPUI build alike: the command
 //! line, a seeded RNG, the chaos schedule, the tiles' logical state ([`Model`]), the springs and
 //! colours both builds animate with, and the frame meter that writes `metrics.json`.
 //!

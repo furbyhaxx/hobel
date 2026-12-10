@@ -1,0 +1,15 @@
+[package]
+name = "hobel-mermaid"
+version = "0.0.3"
+edition.workspace = true
+license.workspace = true
+description = "Native Mermaid diagrams for Hobel: flowcharts, sequence diagrams and state diagrams, drawn with Hobel shapes and text."
+
+[dependencies]
+hobel = { workspace = true }
+
+[dev-dependencies]
+hobel = { workspace = true, default-features = true }
+
+[lints]
+workspace = true

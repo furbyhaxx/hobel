@@ -3,8 +3,8 @@
 //! `search`), `aria-disabled` and `aria-busy` states, nested row actions, range controls
 //! (`slider`, `spinbutton`), and the canvas `aria-activedescendant` focus proxy.
 
-use rune::tok::{self, type_};
-use rune::{AppSpec, Cx, El, col, el, row, text};
+use hobel::tok::{self, type_};
+use hobel::{AppSpec, Cx, El, col, el, row, text};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(inline_js = "
@@ -315,5 +315,5 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 pub fn run() {
-    rune::run(AppSpec::new("Rune Web A11y Proof", (440.0, 720.0), State::default, view));
+    hobel::run(AppSpec::new("Hobel Web A11y Proof", (440.0, 720.0), State::default, view));
 }

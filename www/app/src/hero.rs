@@ -2,8 +2,8 @@
 //! with (a switch, a spring picker and a puck to throw along a track). Nothing on it moves
 //! until you touch it.
 
-use rune::tok;
-use rune::{Color, Cx, Drag, El, Phase, Spring, TextStyle, Tx, col, el, oklch, oklcha, row, text};
+use hobel::tok;
+use hobel::{Color, Cx, Drag, El, Phase, Spring, TextStyle, Tx, col, el, oklch, oklcha, row, text};
 
 use crate::tokens::*;
 use crate::ui::{Button, button, prose};
@@ -137,7 +137,7 @@ fn live(c: &Card, cx: &Cx<State>, bp: Bp) -> El {
         .child(track(c, inner));
     let live = col().key("live").role("figure").min_w(0.0)
         .child(col().key("stage").w_full().h(STAGE_H).center().radius(R2).fill(Color::BLACK).border(1.0, line()).child(card))
-        .child(text("Drawn by Rune, live. Flip the switch, pick a spring, throw the puck.").key("caption")
+        .child(text("Drawn by Hobel, live. Flip the switch, pick a spring, throw the puck.").key("caption")
             .font(TEXT_13).color(fg3()).wrap().mt(12.0));
     if bp.stack_hero() { live.w_full() } else { live.w(520.0) }
 }
@@ -148,7 +148,7 @@ pub fn hero(s: &State, cx: &Cx<State>, bp: Bp, glow: Glow) -> El {
         move |r| (r[2] / width).floor().clamp(2.0, 10.0) as u8
     }).unwrap_or(8);
     let reduced = cx.is_reduced_motion();
-    let masthead = col().key("masthead").w_full().label("Rune").role("image")
+    let masthead = col().key("masthead").w_full().label("Hobel").role("image")
         .on_hover_change(|s: &mut State, on: bool, _tx: &mut Tx| if on { let now = s.clock_now(); s.glints.masthead(now) })
         .on_visible(move |s: &mut State, on: bool, _tx: &mut Tx| {
             let now = s.clock_now();
@@ -161,7 +161,7 @@ pub fn hero(s: &State, cx: &Cx<State>, bp: Bp, glow: Glow) -> El {
         .child(masthead)
         .child(text("A Rust UI framework that draws every frame itself, at 120\u{a0}Hz.").key("hero-h").role("heading").level(1)
             .font(bp.h1()).color(fg()).wrap().selectable(true).max_w(bp.h1().size * 16.0).mt(if bp.phone() { 32.0 } else { 48.0 }))
-        .child(prose("lede", "Rune brings its own GPU renderer, text, layout and springs. Views are plain Rust, a small app's first window opens in about 300\u{a0}ms, and the same code runs on macOS, Windows, Linux, iOS and the web.", bp.lede(), fg2())
+        .child(prose("lede", "Hobel brings its own GPU renderer, text, layout and springs. Views are plain Rust, a small app's first window opens in about 300\u{a0}ms, and the same code runs on macOS, Windows, Linux, iOS and the web.", bp.lede(), fg2())
             .max_w(MEASURE).mt(24.0))
         .child(row().key("actions").flex_wrap().gap(12.0).mt(32.0)
             .child(button("github", "View on GitHub", REPO, Button::GitHub))

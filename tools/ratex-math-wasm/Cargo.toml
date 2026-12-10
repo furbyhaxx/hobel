@@ -6,7 +6,7 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 publish = false
-description = "Sandboxed wasm32-unknown-unknown LaTeX math parser and layout guest for rune-kit"
+description = "Sandboxed wasm32-unknown-unknown LaTeX math parser and layout guest for hobel-kit"
 
 [lib]
 crate-type = ["cdylib"]

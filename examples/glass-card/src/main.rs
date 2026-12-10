@@ -1,19 +1,19 @@
 //! A system material card in a transparent, borderless window, flying over a busy test pattern
-//! in a second window and docking, with a spring on its frame and corner radius. Rune draws the
+//! in a second window and docking, with a spring on its frame and corner radius. Hobel draws the
 //! card's shadow and contents; on macOS the glass, popover, or sidebar material is a native view
 //! that moves in the same Core Animation transaction as each frame.
 //!
 //! ```sh
 //! cargo run -p glass-card --release
 //! GLASS_CARD_SIDEBAR=1 cargo run -p glass-card --release           # NSVisualEffectView sidebar
-//! RUNE_SYSTEM_MATERIAL=legacy cargo run -p glass-card --release    # NSVisualEffectView popover
-//! RUNE_SYSTEM_MATERIAL=unsynced cargo run -p glass-card --release  # views move outside the frame's transaction
+//! HOBEL_SYSTEM_MATERIAL=legacy cargo run -p glass-card --release    # NSVisualEffectView popover
+//! HOBEL_SYSTEM_MATERIAL=unsynced cargo run -p glass-card --release  # views move outside the frame's transaction
 //! GLASS_CARD_PATTERN=black cargo run -p glass-card --release       # black backdrop and a magenta card edge, to measure sync
 //! GLASS_CARD_BUSY_MS=6 cargo run -p glass-card --release           # spend 6 ms of each frame busy on the main thread
 //! GLASS_CARD_MAX_MATERIALS=6 cargo run -p glass-card -- --window card --scene overflow --tree target/glass-card.json
 //! cargo run -p glass-card -- --window card --scene sidebar --tree target/glass-card.json
 //! cargo run -p glass-card -- --window card --scene overflow --tree target/glass-card.json
-//! cargo run -p glass-card --release --features rune/windows-system-material -- --overlay
+//! cargo run -p glass-card --release --features hobel/windows-system-material -- --overlay
 //! ```
 //!
 //! Space or the button flies and docks the card; `m` cycles `Glass` / `Popover` / `Sidebar`;
@@ -27,7 +27,7 @@
 
 use std::time::Duration;
 
-use rune::{
+use hobel::{
     App, AppSpec, Color, Cx, DisplayTarget, El, Key, KeyEvent, KeyPolicy, LoopSpec, MacWindowOptions,
     OverlayInput, OverlayOptions, OverlayPlacement, OverlaySpec, Spring, SystemMaterial, TextStyle, Tx,
     WindowOptions, WindowSpec, col, el, oklch, row, text,
@@ -61,7 +61,7 @@ fn init() -> Card {
     };
     Card {
         docked: false,
-        busy_ms: rune::env::var("GLASS_CARD_BUSY_MS").and_then(|v| v.parse().ok()).unwrap_or(0),
+        busy_ms: hobel::env::var("GLASS_CARD_BUSY_MS").and_then(|v| v.parse().ok()).unwrap_or(0),
         measure: measuring(),
         material,
         layout: Layout::Single,
@@ -69,7 +69,7 @@ fn init() -> Card {
 }
 
 fn measuring() -> bool {
-    rune::env::var("GLASS_CARD_PATTERN").is_some_and(|v| v == "black")
+    hobel::env::var("GLASS_CARD_PATTERN").is_some_and(|v| v == "black")
 }
 
 fn material_name(m: SystemMaterial) -> &'static str {
@@ -166,8 +166,8 @@ fn card_view(s: &Card, _: &mut Cx<Card>) -> El {
 
 fn busy(s: &mut Card, _: f64, _: &mut Tx) -> bool {
     if s.busy_ms > 0 {
-        let until = rune::time::now() + Duration::from_millis(s.busy_ms);
-        while rune::time::now() < until { std::hint::spin_loop(); }
+        let until = hobel::time::now() + Duration::from_millis(s.busy_ms);
+        while hobel::time::now() < until { std::hint::spin_loop(); }
     }
     false
 }
@@ -197,7 +197,7 @@ fn pattern_view(_: &(), _: &mut Cx<()>) -> El {
             .looping(LoopSpec { delay: k as f64 * 0.6, ..LoopSpec::slide(3.6, [-1.0, 0.0], [SIZE.0 / 36.0, 0.0]) })
     });
     let words = (0..3).map(|k| {
-        text("RUNE 120 Hz").font(TextStyle::new(64.0, 800.0)).color(Color::WHITE).absolute(40.0, 60.0 + k as f32 * 170.0)
+        text("HOBEL 120 Hz").font(TextStyle::new(64.0, 800.0)).color(Color::WHITE).absolute(40.0, 60.0 + k as f32 * 170.0)
             .looping(LoopSpec { delay: k as f64 * 1.3, ..LoopSpec::slide(4.0, [0.0, 0.0], [0.9, 0.0]) })
     });
     el().key("pattern").w_full().h_full().fill(Color { r: 0.1, g: 0.1, b: 0.12, a: 1.0 }).children(tiles).children(bars).children(words)
@@ -257,10 +257,10 @@ fn run_overlay_probe() {
     } else {
         SystemMaterial::Popover
     };
-    let place = rune::env::var("GLASS_CARD_AT")
+    let place = hobel::env::var("GLASS_CARD_AT")
         .and_then(|v| v.split_once(',').and_then(|(x, y)| Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?))));
     let (x, y) = place.unwrap_or((80.0, 80.0));
-    rune::run_windows(move |displays| {
+    hobel::run_windows(move |displays| {
         let display = displays.iter().find(|d| d.primary).or_else(|| displays.first());
         let origin = display.map_or((0, 0), |d| {
             (d.position.0 + (f64::from(x) * d.scale) as i32, d.position.1 + (f64::from(y) * d.scale) as i32)
@@ -280,7 +280,7 @@ fn run_overlay_probe() {
             OverlayPill { expanded: false, material },
         );
         hud.show();
-        if !rune::is_headless() && std::env::var_os("GLASS_CARD_MANUAL").is_none() {
+        if !hobel::is_headless() && std::env::var_os("GLASS_CARD_MANUAL").is_none() {
             let hud = hud.clone();
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_millis(1600));
@@ -288,11 +288,11 @@ fn run_overlay_probe() {
             });
         }
         let handle = pattern.handle();
-        if !rune::is_headless() && let Ok(seconds) = rune::env::var("GLASS_CARD_SECONDS").unwrap_or_default().parse::<f64>() {
+        if !hobel::is_headless() && let Ok(seconds) = hobel::env::var("GLASS_CARD_SECONDS").unwrap_or_default().parse::<f64>() {
             std::thread::spawn(move || { std::thread::sleep(Duration::from_secs_f64(seconds)); handle.quit(); });
         }
         let at = WindowOptions { borderless: true, position: Some(origin), resizable: false, ..Default::default() };
-        vec![WindowSpec::from_app("pattern", pattern).options(at).into()] as Vec<rune::AnyWindowSpec>
+        vec![WindowSpec::from_app("pattern", pattern).options(at).into()] as Vec<hobel::AnyWindowSpec>
     });
 }
 
@@ -301,43 +301,43 @@ fn main() {
         run_overlay_probe();
         return;
     }
-    rune::run_windows(|displays| {
+    hobel::run_windows(|displays| {
         let display = displays.iter().find(|d| d.primary).or_else(|| displays.first());
-        let place = rune::env::var("GLASS_CARD_AT").and_then(|v| v.split_once(',').and_then(|(x, y)| Some((x.parse::<f64>().ok()?, y.parse::<f64>().ok()?))));
+        let place = hobel::env::var("GLASS_CARD_AT").and_then(|v| v.split_once(',').and_then(|(x, y)| Some((x.parse::<f64>().ok()?, y.parse::<f64>().ok()?))));
         let (x, y) = place.unwrap_or((80.0, 80.0));
         let origin = display.map_or((0, 0), |d| (d.position.0 + (x * d.scale) as i32, d.position.1 + (y * d.scale) as i32));
         let pattern = App::new(AppSpec { min_size: Some(SIZE), ..AppSpec::new("Glass card pattern", SIZE, || (), pattern_view) }).args(vec![]);
         let mut card = App::new(card_spec());
-        if let Some(max) = rune::env::var("GLASS_CARD_MAX_MATERIALS").and_then(|v| v.parse().ok()) {
+        if let Some(max) = hobel::env::var("GLASS_CARD_MAX_MATERIALS").and_then(|v| v.parse().ok()) {
             card = card.max_native_materials(max);
         }
-        if let Some(path) = rune::env::var("GLASS_CARD_TRACE") {
+        if let Some(path) = hobel::env::var("GLASS_CARD_TRACE") {
             card = card.args(vec!["--native".into(), "--trace".into(), path]);
         }
         let handle = card.handle();
-        if !rune::is_headless() && std::env::var_os("GLASS_CARD_MANUAL").is_none() {
+        if !hobel::is_headless() && std::env::var_os("GLASS_CARD_MANUAL").is_none() {
             let handle = handle.clone();
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_millis(1600));
                 handle.update(toggle_card_auto);
             });
         }
-        if !rune::is_headless() && let Ok(seconds) = rune::env::var("GLASS_CARD_SECONDS").unwrap_or_default().parse::<f64>() {
+        if !hobel::is_headless() && let Ok(seconds) = hobel::env::var("GLASS_CARD_SECONDS").unwrap_or_default().parse::<f64>() {
             std::thread::spawn(move || { std::thread::sleep(Duration::from_secs_f64(seconds)); handle.quit(); });
         }
         let at = WindowOptions { borderless: true, position: Some(origin), resizable: false, always_on_top: true, ..Default::default() };
-        // Rune draws the card's shadow, so the window has none of its own.
+        // Hobel draws the card's shadow, so the window has none of its own.
         let over = WindowOptions { transparent: true, ..at.clone() }.macos(MacWindowOptions::default().shadow(false));
         vec![
             WindowSpec::from_app("pattern", pattern).options(at).into(),
             WindowSpec::from_app("card", card).configured_options(over).into(),
-        ] as Vec<rune::AnyWindowSpec>
+        ] as Vec<hobel::AnyWindowSpec>
     });
 }
 
 #[test]
 fn auto_toggle_springs_card_across_multiple_intermediate_frames() {
-    let mut rt = rune::Runtime::new(init(), card_view, SIZE, rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(init(), card_view, SIZE, hobel::Env::new(true, 1.0));
     rt.frame(0.0);
     let start_x = rt.system_materials()[0].rect[0];
     assert!((start_x - 70.0).abs() < 1.0, "initial full card x: {start_x}");
@@ -361,11 +361,11 @@ fn auto_toggle_springs_card_across_multiple_intermediate_frames() {
 #[test]
 fn overlay_pill_expansion_clips_label_and_tracks_material_at_125_percent() {
     let scale = 1.25f32;
-    let mut rt = rune::Runtime::new(
+    let mut rt = hobel::Runtime::new(
         OverlayPill { expanded: false, material: SystemMaterial::Popover },
         overlay_pill_view,
         (720.0, 200.0),
-        rune::Env::new(true, scale),
+        hobel::Env::new(true, scale),
     );
     rt.frame(0.0);
 

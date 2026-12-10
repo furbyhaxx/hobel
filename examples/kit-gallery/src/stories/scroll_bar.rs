@@ -1,7 +1,7 @@
 //! Scroll bar stories: always-visible, growing, styled and two-axis feeds.
 
-use rune::{El, col, el, row, text};
-use rune_kit::*;
+use hobel::{El, col, el, row, text};
+use hobel_kit::*;
 
 use super::flip;
 use crate::G;
@@ -110,7 +110,7 @@ pub(crate) fn scroll_feed_with(k: &Kit, rows: usize, tail: Option<f32>, style: S
                 .min_h(0.0)
                 .padding(8.0)
                 .gap(4.0)
-                .scroll(rune::ScrollSpec { stick_bottom: false })
+                .scroll(hobel::ScrollSpec { stick_bottom: false })
                 .children((0..rows).map(|i| {
                     row()
                         .key(format!("item-{i}"))

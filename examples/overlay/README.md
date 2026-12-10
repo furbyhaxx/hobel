@@ -7,10 +7,10 @@ This keeps the normal control window reachable. Each overlay draws a stroke and 
 background-driven `Live<[f32; 2]>` remote cursor. Updates stop after four seconds.
 
 ```rust
-rune::run_windows(|displays| {
+hobel::run_windows(|displays| {
     displays.iter().enumerate().map(|(i, display)| {
-        rune::WindowSpec::new(format!("overlay-{i}"), app_spec())
-            .options(rune::WindowOptions::overlay(display))
+        hobel::WindowSpec::new(format!("overlay-{i}"), app_spec())
+            .options(hobel::WindowOptions::overlay(display))
             .on_created(|window| {
                 // CGWindowID on macOS; retain these for ScreenCaptureKit exclusions.
                 let number = window.window_number();
@@ -33,7 +33,7 @@ whole loop. The outer tooling arguments apply to all specs; `App::args` is ignor
 inside `run_windows`. `App::accessory` is a process launch option for `App::run`,
 not a per-window option; `run_windows` starts with regular activation policy.
 Use `run_windows_with_args(RunOptions { accessory: true }, [], factory)`
-for a menu-bar app whose command-line flags belong to its host, not Rune.
+for a menu-bar app whose command-line flags belong to its host, not Hobel.
 An AppHandle's `set_dock_icon` still changes the whole process at runtime.
 
 ```sh
@@ -47,7 +47,7 @@ target/release/overlay --window overlay-0 --trace overlay.jsonl --frames 720 --f
 Headless tools select one window by its stable key and use one virtual display
 (1920×1080 physical pixels, 2× scale by default). They create no native windows;
 `on_created` does not run. `--size` and `--scale` override the selected capture.
-Overlay PNGs retain transparency. A stroke is an SVG icon rasterized by Rune;
+Overlay PNGs retain transparency. A stroke is an SVG icon rasterized by Hobel;
 an interactive drawing editor is outside this example.
 
 ## Native boundaries

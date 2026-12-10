@@ -6,8 +6,8 @@ license.workspace = true
 publish = false
 
 [dependencies]
-rune = { workspace = true, default-features = true, features = ["keys-overlay"] }
-rune-kit = { workspace = true, default-features = true }
+hobel = { workspace = true, default-features = true, features = ["keys-overlay"] }
+hobel-kit = { workspace = true, default-features = true }
 
 [lints]
 workspace = true

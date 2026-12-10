@@ -1,4 +1,4 @@
-use rune::{Env, Runtime};
+use hobel::{Env, Runtime};
 
 use super::*;
 use crate::code::{HELLO_TEST, HELLO_VIEW, RETARGET};
@@ -54,5 +54,5 @@ fn the_breakpoint_follows_the_window() {
 #[test]
 fn the_cargo_line_names_the_repo_and_a_rev() {
     let line = sections::cargo_line();
-    assert!(line.starts_with("rune = { git = \"https://github.com/anomalyco/rune\", rev = \""), "{line}");
+    assert!(line.starts_with("hobel = { git = \"https://github.com/anomalyco/hobel\", rev = \""), "{line}");
 }

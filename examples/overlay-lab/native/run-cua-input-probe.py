@@ -8,7 +8,7 @@ import ast, fcntl, json, os, pathlib, re, selectors, socket, subprocess, sys, th
 
 root = pathlib.Path(sys.argv[1]).resolve()
 driver = str(pathlib.Path.home()/'.local/bin/cua-driver')
-session = 'rune-overlay-boundary'
+session = 'hobel-overlay-boundary'
 target = {'kind': 'desktop', 'display_id': 'primary'}
 
 if len(sys.argv) > 2 and sys.argv[2] == 'prepare':
@@ -86,7 +86,7 @@ def command(value):
         record(actions, {'command': value, 'result': result})
 
 def launch(name, **extra):
-    env = dict(os.environ, OVERLAY_LAB_SECONDS='600', RUNE_OVERLAY_TRACE_INPUT='1',
+    env = dict(os.environ, OVERLAY_LAB_SECONDS='600', HOBEL_OVERLAY_TRACE_INPUT='1',
                OVERLAY_LAB_INCLUDE_IN_CAPTURE='1', **extra)
     app = subprocess.Popen([str(root/'overlay-lab')], env=env, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, text=True, bufsize=1)

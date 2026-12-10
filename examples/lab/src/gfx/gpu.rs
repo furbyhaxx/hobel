@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use rune::compose::DeviceKey;
-use rune_fx::{FxOptions, FxRenderer, MaskPyramid};
-use rune_light::LightRenderer;
+use hobel::compose::DeviceKey;
+use hobel_fx::{FxOptions, FxRenderer, MaskPyramid};
+use hobel_light::LightRenderer;
 
 pub(super) const HDR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
@@ -72,7 +72,7 @@ fn fs_resolve_srgb(in: V) -> @location(0) vec4f { return vec4f(from_srgb(dithere
 @fragment
 fn fs_resolve_unorm(in: V) -> @location(0) vec4f { return vec4f(dithered(in.pos.xy), 1.0); }
 
-// The lit stage (sRGB-encoded by rune-light's composite) into the linear scene.
+// The lit stage (sRGB-encoded by hobel-light's composite) into the linear scene.
 @fragment
 fn fs_blit(in: V) -> @location(0) vec4f {
     let c = textureLoad(src, vec2i(in.pos.xy), 0);
@@ -216,7 +216,7 @@ pub(super) struct Res {
 }
 
 impl Res {
-    pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue, device_key: DeviceKey, size: (u32, u32), format: wgpu::TextureFormat, ui: &mut rune::render::Renderer) -> Res {
+    pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue, device_key: DeviceKey, size: (u32, u32), format: wgpu::TextureFormat, ui: &mut hobel::render::Renderer) -> Res {
         use wgpu::TextureUsages as U;
         ui.add_format(device, HDR);
         let rt = U::RENDER_ATTACHMENT | U::TEXTURE_BINDING;

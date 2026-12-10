@@ -177,7 +177,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accent_is_rune_blue() {
+    fn accent_is_hobel_blue() {
         let [r, g, b, _] = color::ACCENT.srgb();
         assert!(b > r && b > g && r < 0.4, "{r} {g} {b}");
     }

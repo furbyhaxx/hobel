@@ -1,6 +1,6 @@
 //! Sidebar icons the OpenCode catalog doesn't have, drawn in its 16 point stroke style.
 
-use rune::Icon;
+use hobel::Icon;
 
 pub static SUN: Icon = Icon {
     name: "sun",

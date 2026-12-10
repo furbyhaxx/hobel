@@ -2,14 +2,14 @@
 
 #![forbid(unsafe_code)]
 
-use rune::native_surface::{ByteFrame, synthetic};
-use rune::{AppSpec, Cx, El, NativeSurface, SurfaceFit, Waker, col, el, row};
+use hobel::native_surface::{ByteFrame, synthetic};
+use hobel::{AppSpec, Cx, El, NativeSurface, SurfaceFit, Waker, col, el, row};
 use std::time::Duration;
 mod bench;
 
 fn push(surface: &NativeSurface, bytes: &ByteFrame, id: u64) {
     #[cfg(target_os = "macos")]
-    surface.push(rune::native_surface::macos::PixelBuffer::from_bytes(bytes).unwrap(), id).unwrap();
+    surface.push(hobel::native_surface::macos::PixelBuffer::from_bytes(bytes).unwrap(), id).unwrap();
     #[cfg(not(target_os = "macos"))]
     surface
         .push_bytes(
@@ -72,5 +72,5 @@ fn main() {
         bench::run();
         return;
     }
-    rune::run(AppSpec { setup: Some(setup), ..AppSpec::new("Video tiles", (664.0, 384.0), state, view) });
+    hobel::run(AppSpec { setup: Some(setup), ..AppSpec::new("Video tiles", (664.0, 384.0), state, view) });
 }

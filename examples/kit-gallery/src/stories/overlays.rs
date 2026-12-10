@@ -39,7 +39,7 @@ pub(super) fn popover_controlled(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
 pub(super) fn popover_bounded(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
     let open = is_open(s, "popover-bounded");
     let at_left = s.is("bounded-left");
-    let resolved = rune::memo::anchor_placement("bounded-card");
+    let resolved = hobel::memo::anchor_placement("bounded-card");
     let placement_label = match resolved {
         Some((side, align)) => format!("Resolved: {side:?} / {align:?}"),
         None => "Resolved: closed".to_owned(),
@@ -57,7 +57,7 @@ pub(super) fn popover_bounded(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
             k.radius.md,
         )
         .key("bounded-card")
-        .anchored("bounded-trigger", rune::Side::Right, rune::Align::Start, 6.0)
+        .anchored("bounded-trigger", hobel::Side::Right, hobel::Align::Start, 6.0)
         .anchored_in("bounded-list-pane");
         layer.push(card);
     }
@@ -151,7 +151,7 @@ pub(super) fn popover_wheel_outside(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                     .padding(6.0)
                     .radius(k.radius.sm)
                     .fill(k.c.layer_01)
-                    .scroll(rune::ScrollSpec { stick_bottom: false })
+                    .scroll(hobel::ScrollSpec { stick_bottom: false })
                     .child(details),
             );
         let surface = popover::raised(k, body, k.radius.md)
@@ -186,7 +186,7 @@ pub(super) fn popover_wheel_outside(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
             .key("wheel-outside-list")
             .w_full()
             .h(220.0)
-            .scroll(rune::ScrollSpec { stick_bottom: false })
+            .scroll(hobel::ScrollSpec { stick_bottom: false })
             .child(rows),
     )
     .w(320.0)
@@ -371,7 +371,7 @@ pub(super) fn menu_submenu_options(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
         .item(
             MenuItem::new("…/overlays/menu.rs")
                 .key("menu-rs")
-                .a11y_label("crates/rune-kit/src/overlays/menu.rs")
+                .a11y_label("crates/hobel-kit/src/overlays/menu.rs")
                 .on_select(close),
         )
         .item(
@@ -507,7 +507,7 @@ pub(super) fn tooltip_help_arrow(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                     .build(k)
                     .key("help-bottom")
                     .help("Overridden below")
-                    .help_side(rune::Side::Bottom),
+                    .help_side(hobel::Side::Bottom),
             )
             .child(
                 Button::new("Right override")
@@ -515,7 +515,7 @@ pub(super) fn tooltip_help_arrow(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                     .build(k)
                     .key("help-right")
                     .help("Overridden right")
-                    .help_side(rune::Side::Right),
+                    .help_side(hobel::Side::Right),
             ),
     )
 }
@@ -738,7 +738,7 @@ pub(super) fn focus_keyboard(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     col().gap(20.0).items_start().child(buttons).child(group)
 }
 
-static DOWNLOAD: rune::Icon = rune::Icon {
+static DOWNLOAD: hobel::Icon = hobel::Icon {
     name: "story-download",
     view: 16.0,
     body: r#"<path d="M13.5554 10.4453V13.5564H11.7777H4.22211C3.23989 13.5564 2.44434 13.5564 2.44434 13.5564V10.4453" stroke="currentColor"/><path d="M4.88867 6L7.99978 9.11111L11.1109 6" stroke="currentColor"/><path d="M8 9.11198V2.44531" stroke="currentColor"/>"#,

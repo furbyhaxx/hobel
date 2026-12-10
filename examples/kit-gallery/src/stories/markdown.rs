@@ -6,7 +6,7 @@ mod mermaid;
 
 pub(super) use mermaid::*;
 
-const MARKDOWN: &str = "# Rune markdown\n\nParagraphs take **strong**, *emphasis*, `inline code` and [links](https://rune.dev). \
+const MARKDOWN: &str = "# Hobel markdown\n\nParagraphs take **strong**, *emphasis*, `inline code` and [links](https://hobel.dev). \
 Links are styled now and become clickable with rich-text spans.\n\n## Lists\n\n- First item\n- Second item with `code`\n\n\
 1. One\n2. Two\n\n### Quote and rule\n\n> Quoted text sits behind a rule.\n\n---\n\n#### A muted heading\n\n```rust\nfn main() {\n    println!(\"hello\");\n}\n```\n";
 
@@ -89,7 +89,7 @@ const TABLE_STYLES: &str = "| Field | Compared |\n|---|---|\n| title | yes |\n| 
 
 pub(super) fn markdown_table_styles(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let style = MarkdownStyle::from_kit(k)
-        .table(k.c.border_muted, rune::Color::TRANSPARENT)
+        .table(k.c.border_muted, hobel::Color::TRANSPARENT)
         .table_outline(None)
         .table_header_text(k.c.text_muted)
         .diff_text_tint(0.5);
@@ -168,7 +168,7 @@ pub(super) fn markdown_code(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
 /// Editorial prose measure, accent-tinted inline code, tighter margins, and square code/diff cards.
 const STYLED_MARKDOWN: &str = r#"# Editorial measure
 
-Top-level paragraphs stay capped at a comfortable reading width (`prose_width`) while wide fences and tables use the full column. Ordinary `inline_code_text` picks up the accent tint, whereas [`linked_code`](https://rune.dev) keeps its link colour.
+Top-level paragraphs stay capped at a comfortable reading width (`prose_width`) while wide fences and tables use the full column. Ordinary `inline_code_text` picks up the accent tint, whereas [`linked_code`](https://hobel.dev) keeps its link colour.
 
 ## Margins and square fences
 

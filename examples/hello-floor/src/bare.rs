@@ -10,7 +10,7 @@
 //!   hello-floor-bare d3d11 device | swapchain | frame      the same through Direct3D 11
 //!
 //! `HELLO_FLOOR_ADAPTER=<part of a name>` picks the adapter (as `WGPU_ADAPTER_NAME` does for
-//! Rune); without it, DXGI's first. The window then only runs its message loop: WM_CLOSE ends it.
+//! Hobel); without it, DXGI's first. The window then only runs its message loop: WM_CLOSE ends it.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 

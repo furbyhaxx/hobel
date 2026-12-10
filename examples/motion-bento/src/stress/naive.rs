@@ -4,7 +4,7 @@
 use motion_bento_chaos::hud::{BUDGET_60, BUDGET_120, GRAPH, GRAPH_MAX, Readout};
 use motion_bento_chaos::look::{Lch, color, grid, lch};
 use motion_bento_chaos::stress::{self, Cell, HEADER, Metrics, Wall, lh};
-use rune::{El, Transition, col, el, row, spacer, text};
+use hobel::{El, Transition, col, el, row, spacer, text};
 
 use super::{GRAPH_H, GRAPH_W, HUD_W, KNOB, OVER, SWITCH_OFF, grade_color};
 use crate::State;
@@ -34,7 +34,7 @@ fn header(s: &State, wall: &Wall) -> El {
             row()
                 .gap(10.0)
                 .center_y()
-                .child(text("Rune").font(font(24.0, 680.0)).color(c(color::ACCENT)))
+                .child(text("Hobel").font(font(24.0, 680.0)).color(c(color::ACCENT)))
                 .child(text("stress wall").font(font(24.0, 680.0)).color(c(color::TEXT))),
         )
         .child(caption(format!("Seed {} · every control retargets, ticks and reflows at once · t {:.2} s", crate::config().seed, s.t)))
@@ -136,7 +136,7 @@ fn hud(r: &Readout) -> El {
             col()
                 .w(HUD_W - GRAPH_W - 40.0 - 14.0 - 24.0)
                 .gap(1.0)
-                .child(caption(format!("Rune · {}", r.source)))
+                .child(caption(format!("Hobel · {}", r.source)))
                 .child(text(r.big()).font(nums(36.0, 700.0)).color(c(grade_color(r.ms))))
                 .child(text(r.detail()).font(nums(11.0, 500.0)).color(c(color::TEXT_2)))
                 .child(text(r.rate()).font(nums(11.0, 500.0)).color(c(color::TEXT_2))),

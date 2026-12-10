@@ -1,4 +1,4 @@
-//! A Rune app hosting a PsychoScript (JS) script (`scripts/panel`): a header with buttons, a pulse
+//! A Hobel app hosting a PsychoScript (JS) script (`scripts/panel`): a header with buttons, a pulse
 //! driven by `await task.wait(...)`, a signal, and a 1,000-row `ui.virtualList`. Native builds
 //! watch the script folder, so saving a `.js` file reloads the panel in place. The same pure-Rust
 //! script runs on the web with no C/C++ toolchain or WASI SDK:
@@ -10,9 +10,9 @@
 use std::cell::Cell;
 use std::time::Duration;
 
-use rune::time::now;
-use rune::{AppSpec, Cx, El, Tx, Waker, col};
-use rune_psychoscript::{Data, Script, Sources};
+use hobel::time::now;
+use hobel::{AppSpec, Cx, El, Tx, Waker, col};
+use hobel_psychoscript::{Data, Script, Sources};
 
 pub mod bench;
 pub mod checks;
@@ -50,7 +50,7 @@ fn init() -> State {
     {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/panel");
         if let Ok(sources) = Sources::from_dir(dir) {
-            let options = rune_psychoscript::ScriptOptions::new()
+            let options = hobel_psychoscript::ScriptOptions::new()
                 .on_log(|level, line| eprintln!("psychoscript-panel {level:?}: {line}"));
             let script = Script::with_options("panel", sources, options);
             if let Err(e) = script.watch(dir) {
@@ -92,7 +92,7 @@ pub fn spec() -> AppSpec<State> {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
 pub fn start() {
-    rune::run(spec());
+    hobel::run(spec());
 }
 
 /// Runs the performance measurements in the page and returns them as JSON.

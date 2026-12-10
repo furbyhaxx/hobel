@@ -1,6 +1,6 @@
 //! Browser image-decode fixture, selected only by ?image-proof: a JPEG the browser decodes and a
-//! PNG Rune decodes, both from bytes, and the PNG again as the cursor over it.
-use rune::{AppSpec, Cursor, CursorImage, Cx, El, Image, ImageCache, col, el};
+//! PNG Hobel decodes, both from bytes, and the PNG again as the cursor over it.
+use hobel::{AppSpec, Cursor, CursorImage, Cx, El, Image, ImageCache, col, el};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(inline_js = "
@@ -79,7 +79,7 @@ pub fn run() {
         }
         false
     });
-    rune::run(spec);
+    hobel::run(spec);
 }
 
 const SMALL_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="8"><rect width="16" height="8" fill="#2060a0"/></svg>"##;
@@ -108,5 +108,5 @@ pub fn run_scaled() {
         }
         false
     });
-    rune::run(spec);
+    hobel::run(spec);
 }

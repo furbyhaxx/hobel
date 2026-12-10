@@ -10,8 +10,8 @@
 #![forbid(unsafe_code)]
 
 use std::sync::Arc;
-use rune::tok::{self, type_};
-use rune::{AppSpec, Color, Curve, Cx, Easing, El, ImageCache, Key, KeyEvent, LiveRegion, MotionIntent, Pixels, SurfaceFit, TextStyle, Transition, Tx, Waker, col, el, row, text};
+use hobel::tok::{self, type_};
+use hobel::{AppSpec, Color, Curve, Cx, Easing, El, ImageCache, Key, KeyEvent, LiveRegion, MotionIntent, Pixels, SurfaceFit, TextStyle, Transition, Tx, Waker, col, el, row, text};
 
 struct State {
     picked: usize,
@@ -439,7 +439,7 @@ fn on_key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
 }
 
 fn main() {
-    rune::run(AppSpec::<State> {
+    hobel::run(AppSpec::<State> {
         setup: Some(setup),
         scenes: &[
             ("grid", |_| {}),
@@ -456,7 +456,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn enter_zooms_the_picked_tile_from_its_grid_cell() {

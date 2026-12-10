@@ -14,7 +14,7 @@ python3 examples/overlay-lab/native/run-filter-probe.py examples/overlay-lab/art
 Run it on a GUI test Mac, never on a developer's desk display. The runner holds the host's GUI lock, waits for visible alpha and positive Metal presentation,
 then captures that exact window with Cua. It closes the app's stdin to quit, ends the Cua
 session and removes its diagnostic dylib. Evidence includes `native-overlay.png`, the
-presentation log and Cua's valid-frame/window metadata. This proves Rune's native rendering
+presentation log and Cua's valid-frame/window metadata. This proves Hobel's native rendering
 of a blurred, rounded capsule; the separate headless regression covers fully off-wall sources.
 
 ## Interactive lab
@@ -141,7 +141,7 @@ let configured = OverlaySpec::new("capsule", canvas_size, view)
 
 No early show or delay is needed. Hidden transitions keep their own render-clock time:
 show 16 ms after the commit and the entrance is near its start; show 2 s later and it is
-already at rest. Rune catches motion up when polling or preparing the reveal, without a
+already at rest. Hobel catches motion up when polling or preparing the reveal, without a
 hidden draw loop. Time before a commit is never charged to that new transition.
 
 The revealed frame contains current content, geometry and live values, including instant
@@ -217,7 +217,7 @@ presentation, not the beginning of the app's request.
 cycles. Build `mouse-path.swift`, copy it to a stable path and ad-hoc sign once before the
 user grants Accessibility. Do not replace the granted binary. Point
 `OVERLAY_MOUSE_HELPER` at it; the runner's default path is machine-specific. Set
-`RUNE_OVERLAY_TRACE_INPUT=1` to log regions, monitor callbacks, polls, and native input flips.
+`HOBEL_OVERLAY_TRACE_INPUT=1` to log regions, monitor callbacks, polls, and native input flips.
 
 `run-cua-input-probe.py <directory> prepare` drives the same checks through CuaDriver.
 It holds the GUI lock file, starts two disposable lab processes, captures `grounding.png`,

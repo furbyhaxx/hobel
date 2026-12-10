@@ -2,8 +2,8 @@
 //! border colours (`hover_fill`, `press_fill`, `hover_border`, `press_border`) and an overlying
 //! `.hit()` popup cover blocking hover underneath.
 
-use rune::tok::{self, radius, type_};
-use rune::{Color, Curve, Cx, Easing, El, Transition, col, row, text};
+use hobel::tok::{self, radius, type_};
+use hobel::{Color, Curve, Cx, Easing, El, Transition, col, row, text};
 
 #[derive(Default)]
 pub(crate) struct HoverPressDemo {
@@ -16,10 +16,10 @@ pub(crate) struct HoverPressDemo {
 pub(crate) fn view(s: &HoverPressDemo, cx: &mut Cx<HoverPressDemo>) -> El {
     let t = tok::theme(cx.system_dark());
     let accent = tok::accent(0, cx.system_dark());
-    let accent_hover = rune::color::hex("#274DEA").unwrap();
-    let accent_press = rune::color::hex("#1A34A8").unwrap();
-    let grad_top = rune::color::hex("#4F46E5").unwrap();
-    let grad_bot = rune::color::hex("#0EA5E9").unwrap();
+    let accent_hover = hobel::color::hex("#274DEA").unwrap();
+    let accent_press = hobel::color::hex("#1A34A8").unwrap();
+    let grad_top = hobel::color::hex("#4F46E5").unwrap();
+    let grad_bot = hobel::color::hex("#0EA5E9").unwrap();
     let press_down = Curve::tween(0.08, Easing::EASE_OUT);
     let press_up = Curve::tween(0.16, Easing::EASE_OUT);
 
@@ -101,7 +101,7 @@ pub(crate) fn view(s: &HoverPressDemo, cx: &mut Cx<HoverPressDemo>) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn hover_press_story_exposes_accessible_buttons_and_popup_blocks_hover() {
@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn hover_press_story_passes_motion_gate() {
         let rt = Runtime::new(HoverPressDemo::default(), view, (520.0, 320.0), Env::new(true, 1.0));
-        let mut run = rune::motion_gate::Run::new(rt, 120.0);
+        let mut run = hobel::motion_gate::Run::new(rt, 120.0);
         run.idle(0.1);
         run.act("hover solid", |rt| { let (x, y) = rt.find("solid-btn").unwrap(); rt.pointer_move(x, y); });
         run.play(0.2);
@@ -153,6 +153,6 @@ mod tests {
         run.quiet();
         run.play(0.2);
         let findings = run.finish();
-        assert!(findings.is_empty(), "unexpected motion_gate findings: {findings:?}\n{}", rune::motion_gate::dump(&run.rec, "solid-btn", 60, 75));
+        assert!(findings.is_empty(), "unexpected motion_gate findings: {findings:?}\n{}", hobel::motion_gate::dump(&run.rec, "solid-btn", 60, 75));
     }
 }

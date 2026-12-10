@@ -1,6 +1,6 @@
-//! The rune-kit gallery: one scene per `@opencode/ui` Storybook story, in the story's id, so
+//! The hobel-kit gallery: one scene per `@opencode/ui` Storybook story, in the story's id, so
 //! `scripts/kit-diff.py` can render both and diff them. `--kit neutral` renders the same
-//! components on Rune's core neutral theme instead of OpenCode's; `--kit palette` on
+//! components on Hobel's core neutral theme instead of OpenCode's; `--kit palette` on
 //! `Kit::from_palette` with a near-black, off-white and red seed (a dark palette with a red accent);
 //! `--kit palette black` (dark) and `--kit palette warm` (light) use pure-black and
 //! paper seeds with ink focus rings. `--reduced-motion` renders in the runtime's reduced-motion
@@ -25,8 +25,8 @@ mod layer_timing;
 
 use std::collections::{HashMap, HashSet};
 
-use rune::{AppSpec, Cx, El, TextEdit, col};
-use rune_kit::Kit;
+use hobel::{AppSpec, Cx, El, TextEdit, col};
+use hobel_kit::Kit;
 
 pub struct G {
     pub story: &'static str,
@@ -39,7 +39,7 @@ pub struct G {
     /// The open overlay, by key.
     pub open: Option<String>,
     /// Context menu anchor from a story's `on_secondary_press`.
-    pub menu_at: Option<rune::PointerPress>,
+    pub menu_at: Option<hobel::PointerPress>,
     /// Link popover state (`url`, `[left, top, width, height]`) from `Tx::link_rect`.
     pub link_popover: Option<(String, [f32; 4])>,
     /// Link hover preview state (`url`, `[left, top, width, height]`) from `Markdown::on_link_hover`.
@@ -50,45 +50,45 @@ pub struct G {
     pub align_y_edits: [TextEdit; 4],
     pub key_preview_edit: TextEdit,
     pub field_menu_edit: TextEdit,
-    pub field_menu: Option<rune::FieldMenuRequest>,
+    pub field_menu: Option<hobel::FieldMenuRequest>,
     pub field_menu_last: Option<String>,
-    pub popup_menu: Option<rune::PopupMenuRequest>,
+    pub popup_menu: Option<hobel::PopupMenuRequest>,
     pub popup_menu_last: Option<String>,
     pub popup_menu_theme: String,
     pub focus_caret_edit: TextEdit,
     pub aria_combo_edit: TextEdit,
-    pub scrub_xyz: [rune_kit::NumberFieldState; 3],
-    pub combo: rune_kit::ComboboxState,
-    pub combo_animated: rune_kit::ComboboxState,
-    pub combo_localized: rune_kit::ComboboxState,
+    pub scrub_xyz: [hobel_kit::NumberFieldState; 3],
+    pub combo: hobel_kit::ComboboxState,
+    pub combo_animated: hobel_kit::ComboboxState,
+    pub combo_localized: hobel_kit::ComboboxState,
     /// The sidebar reorder story's state.
     pub reorder: stories::sidebar::ReorderDemo,
     /// The file tree story's files.
-    pub files: rune_kit::TreeModel<rune_kit::FileNode<()>>,
+    pub files: hobel_kit::TreeModel<hobel_kit::FileNode<()>>,
     /// The scrollable tree story's files.
-    pub scroll_files: rune_kit::TreeModel<rune_kit::FileNode<()>>,
+    pub scroll_files: hobel_kit::TreeModel<hobel_kit::FileNode<()>>,
     /// The lazy-branches tree story's files and loaded folder ids.
-    pub lazy_files: rune_kit::TreeModel<rune_kit::FileNode<()>>,
+    pub lazy_files: hobel_kit::TreeModel<hobel_kit::FileNode<()>>,
     pub lazy_loaded: HashSet<String>,
     /// The checkbox tree story's files and checked leaf ids.
-    pub checkbox_files: rune_kit::TreeModel<rune_kit::FileNode<()>>,
+    pub checkbox_files: hobel_kit::TreeModel<hobel_kit::FileNode<()>>,
     pub checkbox_checked: HashSet<String>,
     /// Open tree context menu: (story key, row id, anchor point).
-    pub tree_menu: Option<(&'static str, String, rune::PointerPress)>,
+    pub tree_menu: Option<(&'static str, String, hobel::PointerPress)>,
     /// Last context-menu action picked in the tree story.
     pub tree_action: Option<String>,
     /// The split-view story's sidebar and inspector panes.
-    pub split_sidebar: rune_kit::PaneState,
-    pub split_inspector: rune_kit::PaneState,
+    pub split_sidebar: hobel_kit::PaneState,
+    pub split_inspector: hobel_kit::PaneState,
     /// The table options story's state, row count and open row context menu.
-    pub table: rune_kit::TableState,
+    pub table: hobel_kit::TableState,
     pub table_rows: usize,
-    pub table_menu: Option<(&'static str, String, rune::PointerPress)>,
+    pub table_menu: Option<(&'static str, String, hobel::PointerPress)>,
     /// The diff stories' state and most recent comment anchor.
-    pub diff: rune_kit::diff::DiffState,
-    pub diff_custom: rune_kit::diff::DiffState,
-    pub diff_scroll: rune_kit::diff::DiffState,
-    pub diff_comment: Option<rune_kit::diff::LineRange>,
+    pub diff: hobel_kit::diff::DiffState,
+    pub diff_custom: hobel_kit::diff::DiffState,
+    pub diff_scroll: hobel_kit::diff::DiffState,
+    pub diff_comment: Option<hobel_kit::diff::LineRange>,
     /// The image decode story's cache and sample handles.
     pub images: stories::images::ImageDemo,
     pub neutral: bool,
@@ -140,7 +140,7 @@ fn init() -> G {
         link_hover: None,
         edits: Default::default(),
         read_only_edits: [
-            TextEdit::new("https://api.example.com/v1/workspaces/rune"),
+            TextEdit::new("https://api.example.com/v1/workspaces/hobel"),
             TextEdit::new("fn preview(input: &str) -> usize {
     // Move with arrows, Shift+arrows, Home/End, or word steps.
     input.lines().count()
@@ -163,9 +163,9 @@ fn init() -> G {
         focus_caret_edit: TextEdit::new(stories::focus_caret_sample()),
         aria_combo_edit: TextEdit::new("Ap"),
         scrub_xyz: [
-            rune_kit::NumberFieldState::new(Some(12.5)),
-            rune_kit::NumberFieldState::new(Some(-4.0)),
-            rune_kit::NumberFieldState::new(Some(1.0)),
+            hobel_kit::NumberFieldState::new(Some(12.5)),
+            hobel_kit::NumberFieldState::new(Some(-4.0)),
+            hobel_kit::NumberFieldState::new(Some(1.0)),
         ],
         combo: Default::default(),
         combo_animated: Default::default(),
@@ -179,10 +179,10 @@ fn init() -> G {
         checkbox_checked: checkbox_checked(),
         tree_menu: None,
         tree_action: None,
-        split_sidebar: rune_kit::PaneState::new(180.0).range(120.0, 280.0),
-        split_inspector: rune_kit::PaneState::new(170.0).range(120.0, 260.0),
+        split_sidebar: hobel_kit::PaneState::new(180.0).range(120.0, 280.0),
+        split_inspector: hobel_kit::PaneState::new(170.0).range(120.0, 260.0),
         table: {
-            let mut t = rune_kit::TableState::new().key("log-table").multi_select(true);
+            let mut t = hobel_kit::TableState::new().key("log-table").multi_select(true);
             t.select("log-15");
             t
         },
@@ -193,10 +193,10 @@ fn init() -> G {
         diff_scroll: stories::scroll_bars_diff(),
         diff_comment: None,
         images: stories::images::ImageDemo::default(),
-        neutral: rune::extra_args().iter().any(|a| a == "neutral"),
-        palette: rune::extra_args().iter().any(|a| a == "palette"),
-        reduced: rune::extra_args().iter().any(|a| a == "--reduced-motion"),
-        explorer: cfg!(target_arch = "wasm32") || rune::extra_args().iter().any(|a| a == "--explorer"),
+        neutral: hobel::extra_args().iter().any(|a| a == "neutral"),
+        palette: hobel::extra_args().iter().any(|a| a == "palette"),
+        reduced: hobel::extra_args().iter().any(|a| a == "--reduced-motion"),
+        explorer: cfg!(target_arch = "wasm32") || hobel::extra_args().iter().any(|a| a == "--explorer"),
         appearance: explorer::Appearance::System,
         search: TextEdit::new(""),
         sidebar_open: true,
@@ -204,26 +204,26 @@ fn init() -> G {
 }
 
 /// The acme-web checkout Desktop's Files panel shows, `src/util` open on `format.ts`.
-fn files() -> rune_kit::TreeModel<rune_kit::FileNode<()>> {
+fn files() -> hobel_kit::TreeModel<hobel_kit::FileNode<()>> {
     let paths = [".git/HEAD", "src/util/format.ts", "src/money.ts", "src/index.ts", "package.json", "README.md"];
-    let mut m = rune_kit::FileTree::new().compact_folders(false).build(paths.map(|p| (p, ())));
+    let mut m = hobel_kit::FileTree::new().compact_folders(false).build(paths.map(|p| (p, ())));
     m.expand_to("src/util/format.ts");
     m.select("src/util/format.ts");
     m
 }
 
 /// A deeper checkout that overflows its viewport, for the scrollable tree and context-menu story.
-fn scroll_files() -> rune_kit::TreeModel<rune_kit::FileNode<()>> {
+fn scroll_files() -> hobel_kit::TreeModel<hobel_kit::FileNode<()>> {
     let paths = [
-        "crates/rune/src/el.rs",
-        "crates/rune/src/focus.rs",
-        "crates/rune/src/runtime.rs",
-        "crates/rune-kit/src/scroll_bar.rs",
-        "crates/rune-kit/src/tree.rs",
-        "crates/rune-kit/src/tree/meta.rs",
-        "crates/rune-kit/src/tree/view.rs",
-        "crates/rune-kit/src/overlays/menu.rs",
-        "crates/rune-kit/src/overlays/popover.rs",
+        "crates/hobel/src/el.rs",
+        "crates/hobel/src/focus.rs",
+        "crates/hobel/src/runtime.rs",
+        "crates/hobel-kit/src/scroll_bar.rs",
+        "crates/hobel-kit/src/tree.rs",
+        "crates/hobel-kit/src/tree/meta.rs",
+        "crates/hobel-kit/src/tree/view.rs",
+        "crates/hobel-kit/src/overlays/menu.rs",
+        "crates/hobel-kit/src/overlays/popover.rs",
         "examples/kit-gallery/src/main.rs",
         "examples/kit-gallery/src/stories.rs",
         "themes/opencode/src/icons.rs",
@@ -232,15 +232,15 @@ fn scroll_files() -> rune_kit::TreeModel<rune_kit::FileNode<()>> {
         "CHANGELOG.md",
         "README.md",
     ];
-    let mut m = rune_kit::FileTree::new().key("scroll-files").build(paths.map(|p| (p, ())));
+    let mut m = hobel_kit::FileTree::new().key("scroll-files").build(paths.map(|p| (p, ())));
     m.expand_all();
-    m.select("crates/rune-kit/src/tree/view.rs");
+    m.select("crates/hobel-kit/src/tree/view.rs");
     m
 }
 
-/// A file tree with unloaded and empty folder branches for `rune-tree--lazy-branches`.
-pub(crate) fn lazy_files() -> rune_kit::TreeModel<rune_kit::FileNode<()>> {
-    use rune_kit::{FileNode, TreeModel};
+/// A file tree with unloaded and empty folder branches for `hobel-tree--lazy-branches`.
+pub(crate) fn lazy_files() -> hobel_kit::TreeModel<hobel_kit::FileNode<()>> {
+    use hobel_kit::{FileNode, TreeModel};
     let dir = |name: &str, path: &str| FileNode { name: name.into(), path: path.into(), dir: true, data: None };
     let file = |name: &str, path: &str| FileNode { name: name.into(), path: path.into(), dir: false, data: Some(()) };
     let mut m = TreeModel::new().key("lazy-files");
@@ -254,8 +254,8 @@ pub(crate) fn lazy_files() -> rune_kit::TreeModel<rune_kit::FileNode<()>> {
     m
 }
 
-/// A file tree with tri-state checkboxes for `rune-tree--checkboxes`.
-pub(crate) fn checkbox_files() -> rune_kit::TreeModel<rune_kit::FileNode<()>> {
+/// A file tree with tri-state checkboxes for `hobel-tree--checkboxes`.
+pub(crate) fn checkbox_files() -> hobel_kit::TreeModel<hobel_kit::FileNode<()>> {
     let paths = [
         "src/app.rs",
         "src/tree.rs",
@@ -267,7 +267,7 @@ pub(crate) fn checkbox_files() -> rune_kit::TreeModel<rune_kit::FileNode<()>> {
         "Cargo.toml",
         "README.md",
     ];
-    let mut m = rune_kit::FileTree::new()
+    let mut m = hobel_kit::FileTree::new()
         .key("checkbox-files")
         .compact_folders(false)
         .build(paths.map(|p| (p, ())));
@@ -277,7 +277,7 @@ pub(crate) fn checkbox_files() -> rune_kit::TreeModel<rune_kit::FileNode<()>> {
     m
 }
 
-/// Initial checked leaves for `rune-tree--checkboxes`: `src` is partly checked, `tests` is
+/// Initial checked leaves for `hobel-tree--checkboxes`: `src` is partly checked, `tests` is
 /// checked, and `docs` is unchecked.
 pub(crate) fn checkbox_checked() -> HashSet<String> {
     ["src/app.rs", "src/theme.rs", "tests/smoke.rs", "tests/a11y.rs", "Cargo.toml"]
@@ -290,11 +290,11 @@ pub fn kit(s: &G, dark: bool) -> &'static Kit {
     if s.palette {
         static D: std::sync::OnceLock<Kit> = std::sync::OnceLock::new();
         static L: std::sync::OnceLock<Kit> = std::sync::OnceLock::new();
-        let hex = |c: &str| rune::color::hex(c).unwrap();
-        let seed = |bg: &str, fg: &str, accent: &str| rune_kit::PaletteSeed { bg: hex(bg), fg: hex(fg), accent: hex(accent) };
+        let hex = |c: &str| hobel::color::hex(c).unwrap();
+        let seed = |bg: &str, fg: &str, accent: &str| hobel_kit::PaletteSeed { bg: hex(bg), fg: hex(fg), accent: hex(accent) };
         // `--kit palette black|warm`: pure-black and paper seeds with ink focus.
-        let variant = |name: &str| rune::extra_args().iter().any(|a| a == name);
-        let ink = |seed| Kit::from_palette_focus(seed, rune_kit::PaletteFocus::Ink);
+        let variant = |name: &str| hobel::extra_args().iter().any(|a| a == name);
+        let ink = |seed| Kit::from_palette_focus(seed, hobel_kit::PaletteFocus::Ink);
         return if dark {
             D.get_or_init(|| match variant("black") {
                 true => ink(seed("#000000", "#ffffff", "#ff2a2a")),
@@ -312,7 +312,7 @@ pub fn kit(s: &G, dark: bool) -> &'static Kit {
         static L: std::sync::OnceLock<Kit> = std::sync::OnceLock::new();
         return if dark { D.get_or_init(|| Kit::neutral(true)) } else { L.get_or_init(|| Kit::neutral(false)) };
     }
-    rune_theme_opencode::kit(dark)
+    hobel_theme_opencode::kit(dark)
 }
 
 fn view(s: &G, cx: &mut Cx<G>) -> El {
@@ -323,11 +323,11 @@ fn view(s: &G, cx: &mut Cx<G>) -> El {
     }
     let dark = s.appearance.resolve(cx.system_dark());
     let k = kit(s, dark);
-    if s.story == "rune-tooltip--help-arrow" {
+    if s.story == "hobel-tooltip--help-arrow" {
         cx.help_look(
-            rune_kit::TooltipStyle::from_kit(k, rune_kit::TooltipAppearance::Compact)
+            hobel_kit::TooltipStyle::from_kit(k, hobel_kit::TooltipAppearance::Compact)
                 .help_look()
-                .side(rune::Side::Top)
+                .side(hobel::Side::Top)
                 .arrow(5.0),
         );
     }
@@ -366,11 +366,11 @@ fn view(s: &G, cx: &mut Cx<G>) -> El {
                 .child(body)
         }
     };
-    rune_kit::root(frame, overlays)
+    hobel_kit::root(frame, overlays)
 }
 
-pub fn build_app() -> rune::App<G> {
-    rune::App::new(AppSpec {
+pub fn build_app() -> hobel::App<G> {
+    hobel::App::new(AppSpec {
         scenes: stories::SCENES,
         setup: Some(|s, waker| {
             s.images.set_waker(waker);
@@ -379,14 +379,14 @@ pub fn build_app() -> rune::App<G> {
             }
         }),
         poll: Some(|s, _, _| {
-            if (s.story == "index" || s.story == "rune-image--decode") && !s.images.is_loaded() {
+            if (s.story == "index" || s.story == "hobel-image--decode") && !s.images.is_loaded() {
                 s.images.enter(false);
             }
             false
         }),
-        fonts: rune_theme_opencode::FONTS,
-        families: rune_theme_opencode::FAMILIES,
-        ..AppSpec::new("Rune Components", (1120.0, 720.0), init, view)
+        fonts: hobel_theme_opencode::FONTS,
+        families: hobel_theme_opencode::FAMILIES,
+        ..AppSpec::new("Hobel Components", (1120.0, 720.0), init, view)
     })
     .on_field_menu(|s: &mut G, req, _| {
         s.field_menu = Some(req);
@@ -438,17 +438,17 @@ mod tests {
         }
     }
 
-    /// Drives the `rune-menu--field-menu-fallback` story headless: opens the field menu,
-    /// chooses Cut and Paste (through the modal `rune_kit::Menu` on platforms without native
+    /// Drives the `hobel-menu--field-menu-fallback` story headless: opens the field menu,
+    /// chooses Cut and Paste (through the modal `hobel_kit::Menu` on platforms without native
     /// pop-ups, or `resolve_popup` on platforms with native pop-ups), and checks the edit.
     #[test]
     fn field_menu_fallback_story_drives_cut_and_paste() {
-        let board = rune::clipboard::memory();
-        let mut rt = build_app().headless_runtime((720.0, 480.0), rune::Env::new(true, 1.0));
+        let board = hobel::clipboard::memory();
+        let mut rt = build_app().headless_runtime((720.0, 480.0), hobel::Env::new(true, 1.0));
         rt.use_clipboard(&board);
         let (_, setup) = stories::SCENES
             .iter()
-            .find(|(id, _)| *id == "rune-menu--field-menu-fallback")
+            .find(|(id, _)| *id == "hobel-menu--field-menu-fallback")
             .expect("field-menu-fallback scene");
         rt.update(|s, _| {
             setup(s);
@@ -458,16 +458,16 @@ mod tests {
         });
         rt.frame(0.0);
 
-        rt.key(rune::KeyEvent::from(rune::Key::ContextMenu));
+        rt.key(hobel::KeyEvent::from(hobel::Key::ContextMenu));
         rt.frame(0.0);
-        if rune::popup_menu_supported() {
+        if hobel::popup_menu_supported() {
             assert!(rt.popup_menu().is_some());
             rt.resolve_popup(Some("cut")).unwrap();
             rt.frame(0.0);
             assert_eq!(board.content().as_ref().map(|c| c.text()), Some("Select text"));
             assert_eq!(rt.state.field_menu_edit.text, ", right-click or press Shift+F10");
         } else {
-            assert!(rt.state.field_menu.is_some(), "on_field_menu mounts modal rune_kit::Menu");
+            assert!(rt.state.field_menu.is_some(), "on_field_menu mounts modal hobel_kit::Menu");
             let (x, y) = rt.find("fm-cut").expect("fm-cut item in modal Menu");
             rt.pointer_down(x, y);
             rt.pointer_up(x, y);
@@ -478,7 +478,7 @@ mod tests {
             assert_eq!(board.content().as_ref().map(|c| c.text()), Some("Select text"));
             assert_eq!(rt.state.field_menu_edit.text, ", right-click or press Shift+F10");
 
-            rt.key(rune::KeyEvent::from(rune::Key::ContextMenu));
+            rt.key(hobel::KeyEvent::from(hobel::Key::ContextMenu));
             rt.frame(0.0);
             let (px, py) = rt.find("fm-paste").expect("fm-paste item in modal Menu");
             rt.pointer_down(px, py);
@@ -488,15 +488,15 @@ mod tests {
         }
     }
 
-    /// Drives the `rune-menu--popup-menu-fallback` story headless: opens the key-anchored picker
+    /// Drives the `hobel-menu--popup-menu-fallback` story headless: opens the key-anchored picker
     /// and the point-anchored context menu (with Share submenu) and verifies both native and
     /// Linux `App::on_popup_menu` + `Menu::from_popup_menu` paths.
     #[test]
     fn popup_menu_fallback_story_drives_picker_and_submenu() {
-        let mut rt = build_app().headless_runtime((720.0, 480.0), rune::Env::new(true, 1.0));
+        let mut rt = build_app().headless_runtime((720.0, 480.0), hobel::Env::new(true, 1.0));
         let (_, setup) = stories::SCENES
             .iter()
-            .find(|(id, _)| *id == "rune-menu--popup-menu-fallback")
+            .find(|(id, _)| *id == "hobel-menu--popup-menu-fallback")
             .expect("popup-menu-fallback scene");
         rt.update(|s, _| setup(s));
         rt.frame(0.0);
@@ -505,7 +505,7 @@ mod tests {
         rt.pointer_down(bx, by);
         rt.pointer_up(bx, by);
         rt.frame(0.0);
-        if rune::popup_menu_supported() {
+        if hobel::popup_menu_supported() {
             assert!(rt.state.popup_menu.is_none());
             assert!(rt.popup_menu().is_some());
             rt.resolve_popup(Some("dark")).unwrap();

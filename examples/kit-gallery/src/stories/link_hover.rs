@@ -1,14 +1,14 @@
-//! Inline link hover preview card anchored to `Markdown::on_link_hover` (`rune-markdown--link-hover`).
+//! Inline link hover preview card anchored to `Markdown::on_link_hover` (`hobel-markdown--link-hover`).
 
 use super::*;
 
-const LINK_HOVER_MD: &str = "Rest the pointer over [@alex](mention:alex), inspect [issue #867](https://github.com/anomalyco/rune/issues/867), or hover [a longer wrapped link that continues onto a second line inside the column](https://rune.dev/docs/links) to anchor a URL preview card to the hit line box.";
+const LINK_HOVER_MD: &str = "Rest the pointer over [@alex](mention:alex), inspect [issue #867](https://github.com/anomalyco/hobel/issues/867), or hover [a longer wrapped link that continues onto a second line inside the column](https://hobel.dev/docs/links) to anchor a URL preview card to the hit line box.";
 
 fn preview_copy(url: &str) -> (&'static str, &'static str) {
     match url {
         "mention:alex" => ("@alex", "Maintainer · Online — hover card anchored to inline mention"),
-        "https://github.com/anomalyco/rune/issues/867" => ("Issue #867", "Markdown link hover callback with hovered URL and rect"),
-        "https://rune.dev/docs/links" => ("Wrapped link", "Anchored to whichever line box of the wrapped link the pointer entered"),
+        "https://github.com/anomalyco/hobel/issues/867" => ("Issue #867", "Markdown link hover callback with hovered URL and rect"),
+        "https://hobel.dev/docs/links" => ("Wrapped link", "Anchored to whichever line box of the wrapped link the pointer entered"),
         _ => ("Link preview", "Hovered inline link"),
     }
 }
@@ -75,7 +75,7 @@ pub(super) fn markdown_link_hover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
 
 #[cfg(test)]
 mod tests {
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     use crate::{init, stories, view};
 
@@ -92,7 +92,7 @@ mod tests {
         let mut g = init();
         let (_, setup) = stories::SCENES
             .iter()
-            .find(|(id, _)| *id == "rune-markdown--link-hover")
+            .find(|(id, _)| *id == "hobel-markdown--link-hover")
             .expect("link-hover scene");
         setup(&mut g);
 

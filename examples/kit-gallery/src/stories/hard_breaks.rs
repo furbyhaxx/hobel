@@ -1,12 +1,12 @@
 //! Side-by-side comparison of default CommonMark soft breaks vs `Markdown::hard_breaks(true)`
-//! for user-typed chat messages (`rune-markdown--hard-breaks`).
+//! for user-typed chat messages (`hobel-markdown--hard-breaks`).
 
 use super::*;
 
 const CHAT_SAMPLE: &str = concat!(
     "First line of a chat message\n",
     "Second line typed with Shift+Return\n",
-    "Third line with *italic\nacross lines* and [a link\nlabel](https://rune.dev)\n\n",
+    "Third line with *italic\nacross lines* and [a link\nlabel](https://hobel.dev)\n\n",
     "- List item line one\n",
     "  List item line two\n\n",
     "> Quoted line one\n",
@@ -48,7 +48,7 @@ pub(super) fn markdown_hard_breaks(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
 
 #[cfg(test)]
 mod tests {
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     use crate::{init, stories, view};
 
@@ -57,7 +57,7 @@ mod tests {
         let mut g = init();
         let (_, setup) = stories::SCENES
             .iter()
-            .find(|(id, _)| *id == "rune-markdown--hard-breaks")
+            .find(|(id, _)| *id == "hobel-markdown--hard-breaks")
             .expect("hard-breaks scene");
         setup(&mut g);
 

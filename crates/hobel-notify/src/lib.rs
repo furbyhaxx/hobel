@@ -1,0 +1,637 @@
+//! System notifications for Hobel apps: post one with an id, title, body and string user info,
+//! take it back out of the system's list, and hear about clicks.
+//!
+//! - **macOS:** `UNUserNotificationCenter`. Only a bundled app can post (`available`);
+//!   `permission` reads the current authorization and `request_permission` asks without posting
+//!   (otherwise the first post asks, and posts are dropped until allowed).
+//! - **Windows:** toast notifications (`Windows.UI.Notifications`) under the app's
+//!   `AppUserModelID`. `register` gives the process that identity, with a name and icon for its
+//!   toasts, or `adopt` takes one an installer registered without writing anything; nothing
+//!   posts before either. With an activation scheme (`Identity::activation`) a click
+//!   opens a link on that scheme, which reaches the app whether it runs or not, as long as the
+//!   toast is in the notification center; `click_from_url` turns the link back into the click.
+//! - **Linux:** on its own D-Bus connection and thread. Inside a Flatpak sandbox
+//!   (`FLATPAK_ID` or `/.flatpak-info`), uses the XDG Notification portal
+//!   (`org.freedesktop.portal.Notification`, gating v2-only keys such as `sound` on
+//!   `version >= 2`) and falls back to `org.freedesktop.Notifications` if the portal is
+//!   unavailable; outside a sandbox, talks to `org.freedesktop.Notifications`. `available` is
+//!   whether a backend answered; the first call connects, waiting up to about 2.5 s, so make it
+//!   after the first frame (`on_ready`). Buttons post where supported; text boxes
+//!   (`Notification::reply`) are left out. A click comes back while the process that posted
+//!   runs, with the activation token (`Click::activation_token`) when provided. `register` names
+//!   the app and its desktop entry for `org.freedesktop.Notifications`.
+//! - **Android:** `NotificationManager` in a Hobel Android host. Declare `POST_NOTIFICATIONS`
+//!   and target API 33+ to call `request_permission` on Android 13 and later. Tapping a
+//!   notification or button opens the launcher activity and reaches `on_click`, including
+//!   when it starts the app.
+//! - **Web (`wasm32`):** requires a secure browser context and notification permission.
+//!   Call `request_permission` from a user gesture before posting. An active service worker
+//!   displays notifications on mobile; desktop browsers can also post from the page.
+//! - **Elsewhere:** `available` is false and every call does nothing.
+//!
+//! Notifications are silent by default; call `Notification::sound(true)` to opt into the
+//! system's default notification sound.
+//!
+//! Remote push is separate from local notifications. Use [`register_web_push`] in the browser,
+//! or pass an app-owned distributor's token and messages to [`deliver_push_registration`] and
+//! [`deliver_push_message`]. Incoming messages do not post a local notification automatically.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock};
+
+#[cfg(target_os = "android")]
+#[doc(hidden)]
+pub mod android;
+#[cfg(any(target_os = "android", test))]
+mod android_payload;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(any(target_os = "linux", test))]
+mod linux_format;
+#[cfg(target_os = "macos")]
+mod mac;
+mod push;
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_os = "windows")]
+mod windows;
+
+pub use push::PushError;
+pub use push::PushMessage;
+pub use push::PushStatus;
+pub use push::PushSubscription;
+pub use push::PushTransport;
+pub use push::deliver_push_failure;
+pub use push::deliver_push_message;
+pub use push::deliver_push_registration;
+pub use push::on_push_message;
+pub use push::on_push_token;
+pub use push::push_status;
+pub use push::register_web_push;
+pub use push::unregister_push;
+
+/// One notification to post, built with `Notification::new(id, title)`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Notification {
+    id: String,
+    title: String,
+    body: String,
+    info: Vec<(String, String)>,
+    #[cfg_attr(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+    actions: Vec<Action>,
+    #[cfg_attr(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+    sound: bool,
+}
+
+/// A button on a notification, or a text box with its send button.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(not(any(target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+enum Action {
+    Button { id: String, label: String },
+    Reply { id: String, placeholder: String, label: String },
+}
+
+/// The user-info key a click on a button carries its id under (`Click::action`).
+const ACTION: &str = "hobel.action";
+/// The prefix of the user-info keys a click carries a text box's words under (`Click::input`).
+const INPUT: &str = "hobel.input.";
+/// The user-info key a click carries its activation token under (`Click::activation_token`).
+const TOKEN: &str = "hobel.activation_token";
+
+impl Notification {
+    /// Posting another notification with the same `id` replaces this one.
+    pub fn new(id: impl Into<String>, title: impl Into<String>) -> Self {
+        Notification { id: id.into(), title: title.into(), ..Default::default() }
+    }
+
+    pub fn body(mut self, body: impl Into<String>) -> Self {
+        self.body = body.into();
+        self
+    }
+
+    /// A string the click hands back (`Click::info`), such as what to open.
+    pub fn info(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.info.push((key.into(), value.into()));
+        self
+    }
+
+    /// A button: a click on it comes back with `Click::action` = `id`. Android shows up to three
+    /// buttons and opens the app when one is tapped. Windows shows up to five, in order; macOS
+    /// up to ten (its banner shows two, the rest under Options); Linux as many as the
+    /// notification server supports. On those platforms, buttons need not bring the app forward.
+    pub fn action(mut self, id: impl Into<String>, label: impl Into<String>) -> Self {
+        self.actions.push(Action::Button { id: id.into(), label: label.into() });
+        self
+    }
+
+    /// A text box with a send button `label`: sending comes back with `Click::action` = `id`
+    /// and the words in `Click::input(id)`. Windows and macOS.
+    pub fn reply(mut self, id: impl Into<String>, placeholder: impl Into<String>, label: impl Into<String>) -> Self {
+        self.actions.push(Action::Reply { id: id.into(), placeholder: placeholder.into(), label: label.into() });
+        self
+    }
+
+    /// Whether the notification plays the system's default notification sound. Silent by default
+    /// (`false`).
+    ///
+    /// - **Linux:** outside Flatpak (`org.freedesktop.Notifications`), `false` sends
+    ///   `suppress-sound: true` and `true` sends `sound-name: "message-new-instant"`. Inside
+    ///   Flatpak (`org.freedesktop.portal.Notification`), portal v2+ sends `sound: "silent"` or
+    ///   `sound: "default"`; portal v1 ignores it.
+    /// - **Windows:** `false` emits `<audio silent="true"/>`; `true` uses the system toast sound.
+    /// - **macOS:** `false` stays silent; `true` requests sound authorization and plays the
+    ///   default notification sound.
+    /// - **Android:** selects a sound-enabled or silent channel. The user can change a channel's
+    ///   sound in system settings.
+    pub fn sound(mut self, enabled: bool) -> Self {
+        self.sound = enabled;
+        self
+    }
+}
+
+/// A click on one of the app's notifications, or on its default action.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Click {
+    pub id: String,
+    pub info: Vec<(String, String)>,
+}
+
+impl Click {
+    /// The user-info value posted under `key`.
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.info.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+    }
+
+    /// The button clicked (`Notification::action`, `Notification::reply`); None for a click on
+    /// the notification itself.
+    pub fn action(&self) -> Option<&str> {
+        self.get(ACTION)
+    }
+
+    /// What was typed in text box `id` (`Notification::reply`).
+    pub fn input(&self, id: &str) -> Option<&str> {
+        self.info.iter().find(|(k, _)| k.strip_prefix(INPUT) == Some(id)).map(|(_, v)| v.as_str())
+    }
+
+    /// Linux: the XDG activation token the notification server sent with the click, for the app
+    /// to raise its window with (on Wayland, a window can't take focus without one). None
+    /// elsewhere, or from a server that sends none.
+    pub fn activation_token(&self) -> Option<&str> {
+        self.get(TOKEN)
+    }
+}
+
+/// Who the app's notifications come from, built with `Identity::new(id, name)`. Windows shows
+/// the name and icon on each toast and in Settings › System › Notifications; macOS takes both
+/// from the app's bundle.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Identity {
+    id: String,
+    name: String,
+    icon: Option<PathBuf>,
+    scheme: Option<String>,
+}
+
+impl Identity {
+    /// `id` is the app's reverse-DNS identifier (on Windows its `AppUserModelID`, which also
+    /// groups its windows on the taskbar); `name` is what people see.
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Identity { id: id.into(), name: name.into(), icon: None, scheme: None }
+    }
+
+    /// An image file (PNG or ICO) for the app's toasts on Windows.
+    pub fn icon(mut self, path: impl Into<PathBuf>) -> Self {
+        self.icon = Some(path.into());
+        self
+    }
+
+    /// Windows: clicks reach the app as `<scheme>://notification/…` links, so a click on a toast
+    /// left in the notification center starts the app after it quit. `register` points the
+    /// scheme at this executable (`HKEY_CURRENT_USER\Software\Classes\<scheme>`); the app hands
+    /// the links it receives (`hobel::App::on_open_url`) to `click_from_url`. With
+    /// `hobel::single_instance`, a click while the app runs reaches the running process the same
+    /// way. Without a scheme a click reaches only the process that posted the toast, while it runs.
+    pub fn activation(mut self, scheme: impl Into<String>) -> Self {
+        self.scheme = Some(scheme.into());
+        self
+    }
+}
+
+/// Gives this process the app's identity. Call it first thing in `main`, before any window
+/// opens, so the taskbar groups the windows under it.
+///
+/// Windows: sets the process's `AppUserModelID` and registers the name and icon for it under
+/// `HKEY_CURRENT_USER\Software\Classes\AppUserModelId\<id>`, the identity an app without a
+/// package or Start-menu shortcut posts toasts with, and the activation scheme, if any, under
+/// `HKEY_CURRENT_USER\Software\Classes\<scheme>`. Linux writes nothing: notifications carry the
+/// name, and the id as their desktop entry (`<id>.desktop`, where the server finds the app's
+/// icon). Android uses `identity.name` to name its notification channels, or the app's label
+/// if no name was registered. macOS reads the identity from the bundle.
+pub fn register(identity: &Identity) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        android::register(&identity.name);
+        Ok(())
+    }
+    #[cfg(target_os = "windows")]
+    {
+        windows::register(identity)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux::register(&identity.id, &identity.name);
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "android", target_os = "linux", target_os = "windows")))]
+    {
+        let _ = identity;
+        Ok(())
+    }
+}
+
+/// Gives this process the app's identity without writing anything, for an app whose installer
+/// registered it (the `AppUserModelId\<id>` key and the activation scheme): toasts post under
+/// `identity.id` and, with an activation scheme, open links on it. Its name and icon are ignored;
+/// the registration names the toasts. Call it where `register` would go; calling it again with
+/// the same id only changes the activation scheme. Windows only; elsewhere it does nothing.
+pub fn adopt(identity: &Identity) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        windows::adopt(identity)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = identity;
+        Ok(())
+    }
+}
+
+/// Shared rather than owned, so a click takes its handler out from under the lock instead of
+/// running it there: the handler is free to call `on_click` itself.
+type Handler = Arc<dyn Fn(Click) + Send + Sync>;
+
+fn handler() -> &'static Mutex<Option<Handler>> {
+    static HANDLER: OnceLock<Mutex<Option<Handler>>> = OnceLock::new();
+    HANDLER.get_or_init(|| Mutex::new(None))
+}
+
+/// Runs `f`, which a platform callback calls, catching a panic so it never unwinds through the
+/// foreign frame that delivered the click; `on_panic` stands in for its answer. `what` names the
+/// callback in the one line written to stderr.
+#[cfg_attr(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+fn caught<T>(what: &str, on_panic: T, f: impl FnOnce() -> T) -> T {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(value) => value,
+        Err(_) => {
+            eprintln!("hobel-notify: {what} panicked");
+            on_panic
+        }
+    }
+}
+
+#[cfg_attr(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+fn deliver(click: Click) {
+    // Cloned out and the guard dropped before the handler runs: a handler that calls `on_click`
+    // (or anything else that takes this lock) would otherwise wait on the lock this thread holds.
+    let handler = handler().lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let Some(f) = handler else { return };
+    // A click arrives inside a platform callback (`extern "C"` on macOS, `extern "system"` on
+    // Windows): a panic must not unwind across it, so it is logged and the click is dropped.
+    caught("a click handler", (), || f(click));
+}
+
+/// Whether the system allows this app to deliver notifications.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Permission {
+    /// Notifications are allowed (macOS `Authorized` / `Ephemeral`, Windows `Enabled`, Linux
+    /// with an active notification backend).
+    Allowed,
+    /// Notifications are allowed quietly, delivered to Notification Center without banners or
+    /// sound (macOS `Provisional`).
+    Provisional,
+    /// The user has not been asked yet (macOS `NotDetermined`); call [`request_permission`] to
+    /// ask without posting a notification.
+    NotDetermined,
+    /// Notifications are turned off (macOS `Denied`; Windows `DisabledForApplication`,
+    /// `DisabledForUser`, `DisabledByGroupPolicy`, or `DisabledByManifest`).
+    Denied,
+    /// This process cannot check or post notifications (not a `.app` bundle on macOS, not
+    /// registered or adopted on Windows, no notification server on Linux, or an unsupported
+    /// platform).
+    Unavailable,
+}
+
+impl Permission {
+    /// Whether notifications can be delivered (`Allowed` or `Provisional`).
+    pub const fn is_allowed(self) -> bool {
+        matches!(self, Self::Allowed | Self::Provisional)
+    }
+}
+
+/// Maps Apple's `UNAuthorizationStatus` (`NSInteger`) to [`Permission`].
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn permission_from_un_authorization_status(status: isize) -> Permission {
+    match status {
+        0 => Permission::NotDetermined,
+        1 => Permission::Denied,
+        2 | 4 => Permission::Allowed,
+        3 => Permission::Provisional,
+        _ => Permission::Unavailable,
+    }
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn permission_from_web_status(status: Option<&str>) -> Permission {
+    match status {
+        Some("granted") => Permission::Allowed,
+        Some("denied") => Permission::Denied,
+        Some("default") => Permission::NotDetermined,
+        _ => Permission::Unavailable,
+    }
+}
+
+/// Whether this process can post: on macOS it runs from a `.app` bundle with a bundle
+/// identifier; on Windows `register` gave it an identity; on Linux a notification server answers
+/// on the session bus; on Android the app is running in a Hobel Android host; on web the
+/// Notifications API is exposed in a secure browser context.
+pub fn available() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        android::available()
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux::available()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        mac::bundled()
+    }
+    #[cfg(target_os = "windows")]
+    {
+        windows::registered()
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        web::available()
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")))]
+    {
+        false
+    }
+}
+
+/// Reads the system's notification permission for this app and passes it to `cb`, without
+/// prompting the user or posting a notification.
+///
+/// `cb` may run synchronously on the calling thread or asynchronously on a background thread
+/// (wake the app's loop from it).
+///
+/// - **macOS:** queries `UNUserNotificationCenter::getNotificationSettingsWithCompletionHandler:`
+///   when `available()`, reporting `NotDetermined`, `Denied`, `Allowed`, or `Provisional`;
+///   reports `Unavailable` outside a `.app` bundle.
+/// - **Windows:** reads `ToastNotifier::Setting()` for the registered `AppUserModelID`,
+///   reporting `Allowed` when enabled, `Denied` when disabled (for the app, for the user, by
+///   group policy, or by manifest), or `Unavailable` before `register`/`adopt` or if the query
+///   fails.
+/// - **Linux:** reports `Allowed` when a notification backend answers on the session bus and
+///   `Unavailable` otherwise. When the backend has not been probed yet, the probe runs on a
+///   background thread so the calling thread does not block.
+/// - **Android:** reads `POST_NOTIFICATIONS` on API 33+ and the app's notification setting.
+///   Reports `Denied` whenever either is off, including before the first prompt.
+/// - **Web:** reads the current browser permission synchronously, without a prompt.
+/// - **Elsewhere:** reports `Unavailable`.
+pub fn permission(cb: impl FnOnce(Permission) + Send + 'static) {
+    #[cfg(target_os = "android")]
+    {
+        cb(android::permission());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux::permission(cb);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if available() {
+            mac::permission(cb);
+        } else {
+            cb(Permission::Unavailable);
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        cb(windows::permission());
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        web::permission(cb);
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")))]
+    {
+        cb(Permission::Unavailable);
+    }
+}
+
+/// Asks the user for notification permission without posting a notification, and passes the
+/// resulting [`Permission`] to `cb`.
+///
+/// `cb` may run synchronously on the calling thread or asynchronously on a background thread
+/// (wake the app's loop from it).
+///
+/// - **macOS:** calls `UNUserNotificationCenter::requestAuthorizationWithOptions:` (alert and
+///   badge, matching [`post`]'s silent default) when `available()`, prompting the user when the
+///   status is `NotDetermined` and reporting `Allowed` or `Denied`. Reports `Unavailable`
+///   outside a `.app` bundle.
+/// - **Windows & Linux:** there is no system permission prompt; reports the same status as
+///   [`permission`] without posting anything.
+/// - **Android:** asks from the host Activity on API 33+ (the app must target API 33+ and
+///   declare `POST_NOTIFICATIONS`). On earlier versions, reports the current setting.
+/// - **Web:** call directly from a user gesture, such as a button click. The browser reports
+///   its decision asynchronously.
+/// - **Elsewhere:** reports `Unavailable`.
+pub fn request_permission(cb: impl FnOnce(Permission) + Send + 'static) {
+    #[cfg(target_os = "android")]
+    {
+        android::request_permission(cb);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if available() {
+            mac::request_permission(cb);
+        } else {
+            cb(Permission::Unavailable);
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        web::request_permission(cb);
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "macos")))]
+    {
+        permission(cb);
+    }
+}
+
+/// Posts `n` now (on macOS, asking for permission first if the person hasn't been asked).
+/// Returns false when the app can't post at all, or a platform refuses it synchronously.
+/// On web, permission must already be granted; `true` with a service worker means the
+/// request was dispatched, not that the browser has displayed it.
+#[cfg_attr(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")), allow(unused_variables))]
+pub fn post(n: &Notification) -> bool {
+    #[cfg(target_os = "android")]
+    {
+        android::post(n)
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    if !available() {
+        return false;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux::post(n)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        mac::post(n.clone());
+        true
+    }
+    #[cfg(target_os = "windows")]
+    {
+        windows::post(n)
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        web::post(n)
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "linux", target_os = "macos", target_os = "windows")))]
+    {
+        false
+    }
+}
+
+/// Takes the app's delivered notifications with these ids out of the system's notification list.
+pub fn remove(ids: &[&str]) {
+    if ids.is_empty() {
+        return;
+    }
+    #[cfg(target_os = "android")]
+    android::remove(ids);
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    if !available() {
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    linux::remove(ids);
+    #[cfg(target_os = "macos")]
+    mac::remove(ids);
+    #[cfg(target_os = "windows")]
+    windows::remove(ids);
+    #[cfg(target_arch = "wasm32")]
+    web::remove(ids);
+}
+
+/// The click a notification link stands for, when `url` is one of this app's
+/// (`Identity::activation`); None for any other link. Windows only: elsewhere a click never
+/// arrives as a link.
+pub fn click_from_url(url: &str) -> Option<Click> {
+    #[cfg(target_os = "windows")]
+    {
+        windows::click_from_url(url)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = url;
+        None
+    }
+}
+
+/// Calls `f` for every click on one of the app's notifications, from any thread (wake the app's
+/// loop from it). macOS brings the app forward on a click; call `bring_to_front` for the window.
+/// Install it at launch: on macOS a click that launched the app arrives too. On Windows a click
+/// arrives while the process that posted the toast runs, unless the identity has an activation
+/// scheme: then every click comes as a link (`click_from_url`). On Linux a click arrives while
+/// the process that posted runs. On Android the launcher activity forwards body and action taps
+/// both when the app is already running and when it starts. On web, page notifications deliver
+/// the click directly; for service worker notifications the app's worker must post
+/// `{ type: "hobel-notify-click", id, action?, info }` to the client, where `info` is an array
+/// of `[key, value]` pairs. Treat click data as untrusted input.
+pub fn on_click(f: impl Fn(Click) + Send + Sync + 'static) {
+    *handler().lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(f));
+    #[cfg(target_os = "macos")]
+    if available() {
+        mac::install_delegate();
+    }
+    #[cfg(target_arch = "wasm32")]
+    web::listen_for_worker_messages();
+}
+
+/// Windows: serves the app's toast activator, COM class `clsid` (`{xxxxxxxx-…}`), in this
+/// process from now on, so a click on a toast's button reaches it straight away (no process
+/// starts, nothing comes forward). Clicks go to `on_click`'s handler. It takes effect only where
+/// the install registered that class for the app (`AppUserModelId\<id>\CustomActivator` and
+/// `CLSID\<clsid>\LocalServer32`), which is also what lets a click start the app after it quit
+/// (`wait_activation`); without that registration buttons act through the toast's own event,
+/// while the app runs. Runs its own thread; call it once, after the first frame. Elsewhere it
+/// does nothing.
+pub fn serve_activations(clsid: &str) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        windows::serve(clsid, None)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = clsid;
+        Ok(())
+    }
+}
+
+/// Windows: for a process COM started to take a toast's activation (`-ToastActivated` or
+/// `-Embedding` on its command line, from the registered `LocalServer32`): serves `clsid` and
+/// waits up to `timeout` for the activation, which it returns. Elsewhere None.
+pub fn wait_activation(clsid: &str, timeout: std::time::Duration) -> Option<Click> {
+    #[cfg(target_os = "windows")]
+    {
+        windows::wait(clsid, timeout)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (clsid, timeout);
+        None
+    }
+}
+
+/// Whether the app is in front with one of its windows focused, the moment it matters to a
+/// notification: one that would show while the person is looking at the app is noise.
+pub fn app_focused() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        mac::app_focused()
+    }
+    #[cfg(target_os = "windows")]
+    {
+        windows::app_focused()
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        web::app_focused()
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "macos", target_os = "windows")))]
+    {
+        false
+    }
+}
+
+/// Brings the app's main window forward and focuses it, restoring it if minimized (on macOS,
+/// out of the Dock). Call it on the main thread (from `poll`), say after a click.
+pub fn bring_to_front() {
+    #[cfg(target_os = "macos")]
+    mac::bring_to_front();
+    #[cfg(target_os = "windows")]
+    windows::bring_to_front();
+    #[cfg(target_arch = "wasm32")]
+    web::bring_to_front();
+}
+
+#[cfg(test)]
+mod tests;

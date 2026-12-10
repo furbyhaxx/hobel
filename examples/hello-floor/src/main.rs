@@ -1,4 +1,4 @@
-//! The least a Rune window holds: one window, one line of text. A measuring instrument for
+//! The least a Hobel window holds: one window, one line of text. A measuring instrument for
 //! memory: read its private working set from outside (`measure.ps1` beside this file does, as
 //! Task Manager's "Memory" column does), change one thing, read it again.
 //!
@@ -9,17 +9,17 @@
 //!   what is under it and its blur pyramid).
 //!
 //! `HELLO_FLOOR_MEMORY_POLICY` sets the GPU suballocation policy before the device is made
-//! (`memory-usage`, Rune's default; `performance`; or `manual:<min>-<max>` in MiB, as
+//! (`memory-usage`, Hobel's default; `performance`; or `manual:<min>-<max>` in MiB, as
 //! `manual:4-64`). `HELLO_FLOOR_WARM` names the effect pipelines compiled ahead of their first
-//! use (`none`, `all`, `backdrop`). `WGPU_ADAPTER_NAME` picks the GPU, as in every Rune app, and
-//! `RUNE_CPU_FIRST=only` keeps the window on Rune's CPU renderer: no GPU device at all until a
+//! use (`none`, `all`, `backdrop`). `WGPU_ADAPTER_NAME` picks the GPU, as in every Hobel app, and
+//! `HOBEL_CPU_FIRST=only` keeps the window on Hobel's CPU renderer: no GPU device at all until a
 //! frame needs one (the `effect` step does).
 
 #![forbid(unsafe_code)]
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-use rune::tok::{self, type_};
-use rune::{AppSpec, Cx, El, col, el, text};
+use hobel::tok::{self, type_};
+use hobel::{AppSpec, Cx, El, col, el, text};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Step {
@@ -33,7 +33,7 @@ struct State {
 }
 
 fn init() -> State {
-    let step = match rune::env::var("HELLO_FLOOR_STEP").as_deref() {
+    let step = match hobel::env::var("HELLO_FLOOR_STEP").as_deref() {
         Some("empty") => Step::Empty,
         Some("effect") => Step::Effect,
         _ => Step::Text,
@@ -54,28 +54,28 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
 }
 
 fn main() {
-    let app = rune::App::new(AppSpec::new("Hello floor", (480.0, 320.0), init, view));
-    let app = match rune::env::var("HELLO_FLOOR_MEMORY_POLICY").as_deref().and_then(policy) {
+    let app = hobel::App::new(AppSpec::new("Hello floor", (480.0, 320.0), init, view));
+    let app = match hobel::env::var("HELLO_FLOOR_MEMORY_POLICY").as_deref().and_then(policy) {
         Some(policy) => app.gpu_memory_policy(policy),
         None => app,
     };
-    let app = match rune::env::var("HELLO_FLOOR_WARM").as_deref() {
-        Some("none") => app.prewarm_effects(rune::PrewarmEffects::NONE),
-        Some("all") => app.prewarm_effects(rune::PrewarmEffects::ALL),
-        Some("backdrop") => app.prewarm_effects(rune::PrewarmEffects::BACKDROP_BLUR),
+    let app = match hobel::env::var("HELLO_FLOOR_WARM").as_deref() {
+        Some("none") => app.prewarm_effects(hobel::PrewarmEffects::NONE),
+        Some("all") => app.prewarm_effects(hobel::PrewarmEffects::ALL),
+        Some("backdrop") => app.prewarm_effects(hobel::PrewarmEffects::BACKDROP_BLUR),
         _ => app,
     };
     app.run();
 }
 
-fn policy(raw: &str) -> Option<rune::GpuMemoryPolicy> {
+fn policy(raw: &str) -> Option<hobel::GpuMemoryPolicy> {
     match raw {
-        "memory-usage" => Some(rune::GpuMemoryPolicy::MemoryUsage),
-        "performance" => Some(rune::GpuMemoryPolicy::Performance),
+        "memory-usage" => Some(hobel::GpuMemoryPolicy::MemoryUsage),
+        "performance" => Some(hobel::GpuMemoryPolicy::Performance),
         _ => {
             let (min, max) = raw.strip_prefix("manual:")?.split_once('-')?;
             let mib = |s: &str| s.trim().parse::<u64>().ok().map(|n| n * 1024 * 1024);
-            Some(rune::GpuMemoryPolicy::Manual { block_size: mib(min)?..mib(max)? })
+            Some(hobel::GpuMemoryPolicy::Manual { block_size: mib(min)?..mib(max)? })
         }
     }
 }

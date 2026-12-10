@@ -2,8 +2,8 @@
 
 use std::borrow::Cow;
 
-use rune::{El, GrowthSpec, ScrollSpec, col};
-use rune_kit::Kit;
+use hobel::{El, GrowthSpec, ScrollSpec, col};
+use hobel_kit::Kit;
 
 use crate::G;
 

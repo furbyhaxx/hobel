@@ -1,11 +1,11 @@
-//! Rune's own `DiffView` scenes showing `DiffView::labels` (`DiffLabel`),
+//! Hobel's own `DiffView` scenes showing `DiffView::labels` (`DiffLabel`),
 //! `DiffView::comment_filter`, `DiffView::file_header`, `DiffView::syntax_theme`, and
 //! edge-whitespace-ignoring `DiffOptions`.
 
-use rune::{Color, Cursor, El, col, icon, row, text};
-use rune_kit::diff::{DiffLabel, DiffMode, DiffOptions, DiffState, DiffView, FileDiff, FileStatus, FoldRow, LineKind, Side, parse};
-use rune_kit::syntax::{Syntax, SyntaxTheme};
-use rune_kit::{Kit, ScrollBarStyle, Switch};
+use hobel::{Color, Cursor, El, col, icon, row, text};
+use hobel_kit::diff::{DiffLabel, DiffMode, DiffOptions, DiffState, DiffView, FileDiff, FileStatus, FoldRow, LineKind, Side, parse};
+use hobel_kit::syntax::{Syntax, SyntaxTheme};
+use hobel_kit::{Kit, ScrollBarStyle, Switch};
 
 use crate::G;
 

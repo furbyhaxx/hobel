@@ -1,4 +1,4 @@
-//! Drop files into a Rune window from Finder, Explorer or a file manager, pick several files
+//! Drop files into a Hobel window from Finder, Explorer or a file manager, pick several files
 //! at once with the native multi-file Open dialog (`Tx::open_files`), or receive files the
 //! system opens with the app on macOS (`App::on_open_files`, `kAEOpenDocuments` / `'odoc'`).
 //! `cargo run -p drop-files`. The pictures zone takes images only; the folder zone uses
@@ -22,8 +22,8 @@
 
 use std::path::{Path, PathBuf};
 
-use rune::tok::{self, radius, space, type_};
-use rune::{App, AppSpec, Color, Cursor, Cx, El, FileDialogOptions, PathAction, Tx, col, el, row, text};
+use hobel::tok::{self, radius, space, type_};
+use hobel::{App, AppSpec, Color, Cursor, Cx, El, FileDialogOptions, PathAction, Tx, col, el, row, text};
 
 const REJECT_RED: Color = Color { r: 0.92, g: 0.34, b: 0.34, a: 1.0 };
 
@@ -245,7 +245,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, FileDialogKind, Key, KeyEvent, Mods, PathRequest, Runtime};
+    use hobel::{Env, FileDialogKind, Key, KeyEvent, Mods, PathRequest, Runtime};
 
     fn run() -> Runtime<State> {
         let mut rt = Runtime::new(State::default(), view, (680.0, 420.0), Env { system_dark: true, scale: 2.0 });
@@ -321,7 +321,7 @@ mod tests {
 
         let tree = rt.accessibility_tree();
         let has_button = |name: &str| tree.nodes.iter().any(|(_, node)| {
-            node.role() == rune::accesskit::Role::Button && node.label() == Some(name)
+            node.role() == hobel::accesskit::Role::Button && node.label() == Some(name)
         });
         assert!(has_button("Open report.pdf"), "Open button must appear in accessibility tree");
         assert!(has_button("Reveal report.pdf"), "Reveal button must appear in accessibility tree");
@@ -352,7 +352,7 @@ mod tests {
         let mut rt = run();
         let tree = rt.accessibility_tree();
         let (_, btn) = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("open-files")).expect("open-files in a11y tree");
-        assert_eq!(btn.role(), rune::accesskit::Role::Button);
+        assert_eq!(btn.role(), hobel::accesskit::Role::Button);
         assert_eq!(btn.label(), Some("Open multiple files"));
 
         // Keyboard activation (Tab past read-only switch, then Space) opens the multi-file dialog.
@@ -395,7 +395,7 @@ mod tests {
         });
         assert!(has_status, "status must report files opened with the app");
         let has_open_btn = tree.nodes.iter().any(|(_, n)| {
-            n.role() == rune::accesskit::Role::Button && n.label() == Some("Open archive.torrent")
+            n.role() == hobel::accesskit::Role::Button && n.label() == Some("Open archive.torrent")
         });
         assert!(has_open_btn, "Open button for app-opened file must appear in accessibility tree");
     }

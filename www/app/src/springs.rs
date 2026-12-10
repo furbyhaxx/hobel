@@ -1,12 +1,12 @@
-//! The springs demo: a puck on a track driven by one of Rune's springs. Click to send it
+//! The springs demo: a puck on a track driven by one of Hobel's springs. Click to send it
 //! somewhere, click again before it lands, or grab it and throw it. The trace under it plots
 //! its position over the last 2.4 s: with velocity kept, every retarget bends the curve
 //! smoothly. It draws frames only while something moves and only while it's on screen.
 
 use std::collections::VecDeque;
 
-use rune::{AnimExt, Color, Cx, Drag, El, LineCap, Phase, Shape, Spring, TextStyle, Tx, Velocity, canvas, col, el, oklcha, row, text};
-use rune_motion::Animated;
+use hobel::{AnimExt, Color, Cx, Drag, El, LineCap, Phase, Shape, Spring, TextStyle, Tx, Velocity, canvas, col, el, oklcha, row, text};
+use hobel_motion::Animated;
 
 use crate::State;
 use crate::tokens::*;
@@ -292,7 +292,7 @@ pub fn demo(s: &State, cx: &Cx<State>, bp: Bp) -> El {
     let puck = el().key("puck").size(PUCK, PUCK).radius(PUCK / 2.0).fill(fg())
         .absolute(16.0 + d.x * travel_w, 20.0)
         .shadow(2.0, 8.0, oklcha(0.0, 0.0, 0.0, 0.5))
-        .box_shadow(rune::Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 4.0, color: ink().alpha(0.25), inset: false })
+        .box_shadow(hobel::Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 4.0, color: ink().alpha(0.25), inset: false })
         .a11y_hidden();
     let stage = el().key("spring-stage").w_full().h(STAGE_H).radius(R2).fill(surface1()).border(1.0, line())
         .role("slider").label("Puck position").focusable(true)

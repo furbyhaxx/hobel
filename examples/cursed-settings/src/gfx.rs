@@ -1,6 +1,6 @@
-//! The compositor: Rune builds the settings window as usual; this draws it into one HDR frame
+//! The compositor: Hobel builds the settings window as usual; this draws it into one HDR frame
 //! with the gags' effect layers slotted under or over the elements they belong to (by mark),
-//! lights the whole window with rune-light when a gag needs the lights, and resolves once with
+//! lights the whole window with hobel-light when a gag needs the lights, and resolves once with
 //! dither. With nothing burning it draws the plain UI and asks for no frames.
 
 #[cfg(test)]
@@ -11,10 +11,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use rune::compose::{Compositor, DeviceKey, Frame, is_glyph};
-use rune::render::{Instance, KIND_LAYER, KIND_LAYER_END, KIND_RECT};
-use rune_fx::{Fx, FxFrame, FxLayer, FxOptions, FxRenderer, Rect, Shape};
-use rune_light::{Light, LightRenderer, Prim, Scene as LightScene};
+use hobel::compose::{Compositor, DeviceKey, Frame, is_glyph};
+use hobel::render::{Instance, KIND_LAYER, KIND_LAYER_END, KIND_RECT};
+use hobel_fx::{Fx, FxFrame, FxLayer, FxOptions, FxRenderer, Rect, Shape};
+use hobel_light::{Light, LightRenderer, Prim, Scene as LightScene};
 
 use crate::Cursed;
 use crate::gags::{Anchor, FLUSH_SECONDS, Gags, In, SRC_NODE, Targets};
@@ -87,7 +87,7 @@ fn fs_resolve_srgb(in: V) -> @location(0) vec4f { return vec4f(from_srgb(dithere
 @fragment
 fn fs_resolve_unorm(in: V) -> @location(0) vec4f { return vec4f(dithered(in.pos.xy), 1.0); }
 
-// The lit window (sRGB-encoded by rune-light's composite) over the linear scene.
+// The lit window (sRGB-encoded by hobel-light's composite) over the linear scene.
 @fragment
 fn fs_blit(in: V) -> @location(0) vec4f {
     let c = textureLoad(src, vec2i(in.pos.xy), 0);
@@ -230,7 +230,7 @@ struct Res {
 }
 
 impl Res {
-    fn new(device: &wgpu::Device, queue: &wgpu::Queue, device_key: DeviceKey, size: (u32, u32), format: wgpu::TextureFormat, ui: &mut rune::render::Renderer) -> Res {
+    fn new(device: &wgpu::Device, queue: &wgpu::Queue, device_key: DeviceKey, size: (u32, u32), format: wgpu::TextureFormat, ui: &mut hobel::render::Renderer) -> Res {
         use wgpu::TextureUsages as U;
         ui.add_format(device, HDR);
         let rt = U::RENDER_ATTACHMENT | U::TEXTURE_BINDING;
@@ -334,7 +334,7 @@ fn prim(ins: &Instance, material: u8, s: f32) -> Option<Prim> {
         return None;
     }
     let a = ins.fill[3].max(1e-4);
-    let p = Prim::from_rune(ins.rect, ins.radii).albedo([ins.fill[0] / a, ins.fill[1] / a, ins.fill[2] / a]);
+    let p = Prim::from_hobel(ins.rect, ins.radii).albedo([ins.fill[0] / a, ins.fill[1] / a, ins.fill[2] / a]);
     Some(match material {
         mat::CARD => p.raised(5.0 * s).bevel(5.0 * s, 1.5 * s).gloss(0.45, 0.45),
         mat::CONTROL => p.on(5.0 * s).raised(2.5 * s).bevel(4.0 * s, 1.2 * s).gloss(0.6, 0.35),
@@ -419,7 +419,7 @@ impl Compositor<Cursed> for Gfx {
             sel: rect("nav-sel"),
         };
         let dark_theme = crate::ui::dark_theme(&rt.state, rt.env.system_dark);
-        let tint = rune_theme_opencode::kit(dark_theme).c.layer_03;
+        let tint = hobel_theme_opencode::kit(dark_theme).c.layer_03;
         let out = self.gags.frame(&In {
             s: &rt.state,
             t,
@@ -435,7 +435,7 @@ impl Compositor<Cursed> for Gfx {
         let lit_on = out.lit > 0.002;
         let flushing = out.flush.is_some();
 
-        // ---- partition Rune's instances
+        // ---- partition Hobel's instances
         let inst = &rt.instances;
         let marks = &rt.marks;
         let mut main: Vec<Instance> = Vec::with_capacity(inst.len());
@@ -446,7 +446,7 @@ impl Compositor<Cursed> for Gfx {
         // This demo owns a different effect graph: it splits glyphs from their backgrounds
         // and inserts effects between individual nodes. Preserve its existing flattened
         // opacity semantics until that graph can composite an entire scope after lighting.
-        // Ordinary Rune compositors instead preserve scopes and call encode_layers (or paint
+        // Ordinary Hobel compositors instead preserve scopes and call encode_layers (or paint
         // into `El::effect` slots with `Renderer::draw_with`).
         let mut opacity = 1.0f32;
         let mut opacity_stack = Vec::new();

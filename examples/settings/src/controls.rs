@@ -1,7 +1,7 @@
 //! The settings window's rows, switches, segmented controls and backdrop picker.
 
-use rune::tok::{self, motion, radius, space, type_};
-use rune::{Align, Color, ColorScheme, El, MenuItem, Spring, WindowBackdrop, col, el, row, text};
+use hobel::tok::{self, motion, radius, space, type_};
+use hobel::{Align, Color, ColorScheme, El, MenuItem, Spring, WindowBackdrop, col, el, row, text};
 
 use crate::{Paint, Settings, apply_color_scheme, speed_of};
 
@@ -154,7 +154,7 @@ pub(crate) fn swatches(p: Paint, current: usize, dark: bool) -> El {
 }
 
 pub(crate) fn speed_control(p: Paint, dark: bool, v: f32) -> El {
-    let mut k = rune_kit::Kit::neutral(dark);
+    let mut k = hobel_kit::Kit::neutral(dark);
     k.c.bg_accent = p.accent;
     k.c.border_focus = p.accent;
     row()
@@ -162,7 +162,7 @@ pub(crate) fn speed_control(p: Paint, dark: bool, v: f32) -> El {
         .gap(space::S3)
         .center_y()
         .child(
-            rune_kit::Slider::new("slider", v)
+            hobel_kit::Slider::new("slider", v)
                 .range(0.0..=1.0)
                 .label("Animation speed")
                 .hide_label()

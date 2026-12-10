@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
   const host = hostForMode(mode)
   return {
     worker: {
-      name: mode === "dev" ? "rune-www-dev" : "rune-www-production",
+      name: mode === "dev" ? "hobel-www-dev" : "hobel-www-production",
       compatibilityDate: "2026-10-13",
       entrypoint: "./worker.ts",
       assets: { runWorkerFirst: true },

@@ -4,12 +4,12 @@ version = "0.0.3"
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Renders the material stills on Rune's home page headless: liquid metal, glass and light."
+description = "Renders the material stills on Hobel's home page headless: liquid metal, glass and light."
 
 [dependencies]
-rune = { workspace = true, default-features = true }
-rune-fx = { workspace = true }
-rune-light = { workspace = true }
+hobel = { workspace = true, default-features = true }
+hobel-fx = { workspace = true }
+hobel-light = { workspace = true }
 wgpu = { workspace = true, features = ["std", "parking_lot", "wgsl"] }
 
 [target.'cfg(target_vendor = "apple")'.dependencies]

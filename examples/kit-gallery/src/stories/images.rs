@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use rune::{El, Image, ImageCache, ImageMenu, SurfaceFit, Waker, col, el, row, text};
-use rune_kit::{Badge, BadgeVariant, Kit, Markdown, SegmentedControl};
+use hobel::{El, Image, ImageCache, ImageMenu, SurfaceFit, Waker, col, el, row, text};
+use hobel_kit::{Badge, BadgeVariant, Kit, Markdown, SegmentedControl};
 
 use crate::G;
 
@@ -212,7 +212,7 @@ pub(super) fn decode(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .child({
                     let badge_img = demo.svg_default.clone();
                     let badge_bytes: Arc<[u8]> = Arc::from(BADGE_SVG);
-                    Markdown::new("![Demo SVG badge](https://rune.dev/assets/badge.svg)")
+                    Markdown::new("![Demo SVG badge](https://hobel.dev/assets/badge.svg)")
                         .images(move |_| badge_img.clone())
                         .image_frame(move |el, frame| {
                             el.image_menu(
@@ -496,8 +496,8 @@ mod tests {
         assert_eq!(demo.icc_untagged.as_ref().unwrap().size(), Some([160, 48]));
         assert_eq!(demo.icc_display_p3.as_ref().unwrap().size(), Some([160, 48]));
         // Verify the embedded Display P3 profile actually shifts decoded sRGB bytes vs untagged.
-        let untagged_rgba = rune::image::png_rgba8(&encode_swatch_png(160, 48, None)).unwrap();
-        let p3_rgba = rune::image::png_rgba8(&encode_swatch_png(160, 48, Some(&display_p3_icc_profile()))).unwrap();
+        let untagged_rgba = hobel::image::png_rgba8(&encode_swatch_png(160, 48, None)).unwrap();
+        let p3_rgba = hobel::image::png_rgba8(&encode_swatch_png(160, 48, Some(&display_p3_icc_profile()))).unwrap();
         assert_eq!(&untagged_rgba.as_raw()[0..4], &[200, 120, 60, 255]);
         assert!(
             p3_rgba.as_raw()[0] >= 212 && p3_rgba.as_raw()[2] <= 44,

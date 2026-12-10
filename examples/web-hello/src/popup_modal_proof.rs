@@ -1,6 +1,6 @@
 //! Browser popup-modal accessibility mirror fixture, selected only by `?popup-modal-proof`.
-use rune::{Align, AppSpec, Cx, El, HasPopup, Side, Transition, col, el, row, text};
-use rune::tok::{self, type_};
+use hobel::{Align, AppSpec, Cx, El, HasPopup, Side, Transition, col, el, row, text};
+use hobel::tok::{self, type_};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(inline_js = "
@@ -116,5 +116,5 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 pub fn run() {
-    rune::run(AppSpec::new("Popup modal proof", (390.0, 640.0), State::default, view));
+    hobel::run(AppSpec::new("Popup modal proof", (390.0, 640.0), State::default, view));
 }

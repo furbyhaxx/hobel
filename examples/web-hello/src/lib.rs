@@ -3,8 +3,8 @@
 
 #![forbid(unsafe_code)]
 
-use rune::{AppSpec, Cx, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
-use rune::tok::{self, type_};
+use hobel::{AppSpec, Cx, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
+use hobel::tok::{self, type_};
 #[cfg(target_arch = "wasm32")]
 mod a11y_proof;
 #[cfg(target_arch = "wasm32")]
@@ -34,7 +34,7 @@ struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
-            messages: (1..=24).map(|n| format!("Message {n}: Hello from Rune." )).collect(),
+            messages: (1..=24).map(|n| format!("Message {n}: Hello from Hobel." )).collect(),
             draft: TextEdit::new(""),
         }
     }
@@ -69,7 +69,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         });
     let title = text("Messages").font(type_::TITLE).color(t.text).grow(1.0);
     #[cfg(target_arch = "wasm32")]
-    let title = title.on_press(|_: &mut State| { rune::web::open_url("https://www.rust-lang.org/").ok(); });
+    let title = title.on_press(|_: &mut State| { hobel::web::open_url("https://www.rust-lang.org/").ok(); });
     col().w_full().h_full().pt(16.0 + top).pr(16.0 + right).pb(16.0 + bottom).pl(16.0 + left).gap(8.0).fill(t.bg)
         .child(row().key("header").role("toolbar").label("Conversation actions").w_full().center_y().child(title).child(copy))
         .child(col().key("messages").w_full().grow(1.0).shrink()
@@ -80,8 +80,8 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(inline_js = "
 export function recordFrameDrawn(messages, elements) {
-    const prev = window.__runeFramesDrawn;
-    window.__runeFramesDrawn = {
+    const prev = window.__hobelFramesDrawn;
+    window.__hobelFramesDrawn = {
         count: (prev ? prev.count : 0) + 1,
         messages,
         elements,
@@ -117,7 +117,7 @@ pub fn start() {
     if image_proof::enabled() { image_proof::run(); return; }
     #[cfg(target_arch = "wasm32")]
     if image_proof::scaled_enabled() { image_proof::run_scaled(); return; }
-    let app = rune::App::new(AppSpec::new("Messages", (390.0, 760.0), State::default, view));
+    let app = hobel::App::new(AppSpec::new("Messages", (390.0, 760.0), State::default, view));
     #[cfg(target_arch = "wasm32")]
     let app = app.on_frame_drawn(|rt| {
         record_frame_drawn(rt.state.messages.len(), rt.elements().len());

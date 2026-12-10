@@ -5,7 +5,7 @@ assert socket.gethostname().startswith('Kits-Shiny-Computer')
 root = pathlib.Path(sys.argv[1]).resolve()
 root.mkdir(parents=True, exist_ok=True)
 driver = str(pathlib.Path.home()/'.local/bin/cua-driver')
-session = 'rune-window-panel'
+session = 'hobel-window-panel'
 
 def command(text):
     with socket.socket(socket.AF_UNIX) as client:

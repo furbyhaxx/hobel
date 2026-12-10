@@ -2,7 +2,7 @@
 //! runs along it once, warming each step as it passes; a click runs it again. Under reduced
 //! motion the steps light together and fade.
 
-use rune::{Color, El, col, el, row, text};
+use hobel::{Color, El, col, el, row, text};
 
 use crate::State;
 use crate::tokens::*;
@@ -160,7 +160,7 @@ fn step(i: usize, heat: f32, stacked: bool) -> El {
     let (name, note) = STEPS[i];
     let body = if stacked { row().justify_between().gap(16.0) } else { col().gap(4.0).min_h(96.0).w(0.0).grow(1.0) };
     let glow = ink().alpha(0.35);
-    body.key(format!("pl-{}", name.to_lowercase())).role("listitem").padding(12.0).radius(R2).fill(rune::oklch(0.15, 0.004, 265.0)).border(1.0, line())
+    body.key(format!("pl-{}", name.to_lowercase())).role("listitem").padding(12.0).radius(R2).fill(hobel::oklch(0.15, 0.004, 265.0)).border(1.0, line())
         .child(el().key("heat").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(R2)
             .fill(ink().alpha(0.18)).border(1.0, ink().alpha(0.7)).shadow(0.0, 24.0, glow)
             .opacity(heat).a11y_hidden())
@@ -191,7 +191,7 @@ pub fn pipeline(p: &Pipeline, size: Option<[f32; 2]>, bp: Bp, reduced: bool) -> 
             let now = s.clock_now();
             s.pipeline.play(now, reduced);
         })
-        .on_visible(move |s: &mut State, on, _tx: &mut rune::Tx| {
+        .on_visible(move |s: &mut State, on, _tx: &mut hobel::Tx| {
             let now = s.clock_now();
             s.pipeline.set_visible(on, now, reduced);
         })

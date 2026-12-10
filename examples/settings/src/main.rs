@@ -1,4 +1,4 @@
-//! A small Settings window rendered entirely by Rune.
+//! A small Settings window rendered entirely by Hobel.
 
 #![forbid(unsafe_code)]
 
@@ -6,11 +6,11 @@ mod chrome;
 mod controls;
 mod panes;
 
-use rune::tok::{Theme, motion};
+use hobel::tok::{Theme, motion};
 #[cfg(feature = "frame-profile")]
 #[global_allocator]
 static ALLOC: procwatch::alloc::Counting = procwatch::alloc::Counting::system();
-use rune::{
+use hobel::{
     App, AppHandle, AppSpec, Color, ColorScheme, MacColorSpace, MacWindowOptions, ResizeSync, Tx,
     WindowBackdrop, WindowOptions,
 };
@@ -27,7 +27,7 @@ struct Settings {
     app_handle: Option<AppHandle<Settings>>,
     accent: usize,
     launch_at_login: bool,
-    login_item_status: Option<rune::LoginItemStatus>,
+    login_item_status: Option<hobel::LoginItemStatus>,
     login_item_seq: u64,
     menu_bar: bool,
     sounds: bool,
@@ -36,8 +36,8 @@ struct Settings {
     reduce_motion: bool,
     sans_font: Option<String>,
     mono_font: Option<String>,
-    sans_picker: rune_kit::ComboboxState,
-    mono_picker: rune_kit::ComboboxState,
+    sans_picker: hobel_kit::ComboboxState,
+    mono_picker: hobel_kit::ComboboxState,
     about_open: bool,
     quit_confirm: bool,
 }
@@ -59,8 +59,8 @@ impl Default for Settings {
             reduce_motion: false,
             sans_font: None,
             mono_font: None,
-            sans_picker: rune_kit::ComboboxState::default(),
-            mono_picker: rune_kit::ComboboxState::default(),
+            sans_picker: hobel_kit::ComboboxState::default(),
+            mono_picker: hobel_kit::ComboboxState::default(),
             about_open: false,
             quit_confirm: false,
         }
@@ -97,8 +97,8 @@ pub(crate) fn toggle_launch_at_login(s: &mut Settings) {
     let Some(handle) = s.app_handle.clone() else { return };
     s.login_item_seq = s.login_item_seq.wrapping_add(1);
     let seq = s.login_item_seq;
-    rune::task::spawn("settings login item", move || {
-        let result = rune::set_login_item(target);
+    hobel::task::spawn("settings login item", move || {
+        let result = hobel::set_login_item(target);
         handle.update_if(move |s, _| {
             if s.login_item_seq != seq {
                 return false;
@@ -124,14 +124,14 @@ pub(crate) fn speed_of(v: f32) -> f32 {
 
 #[test]
 fn cancelling_the_speed_slider_restores_its_value_before_a_track_press() {
-    let mut rt = rune::Runtime::new(Settings::default(), view, (620.0, 520.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(Settings::default(), view, (620.0, 520.0), hobel::Env::new(true, 1.0));
     rt.frame(0.0);
     let (x, y) = rt.find("slider").unwrap();
     rt.pointer_down(x + 60.0, y);
     rt.pointer_move(x + 70.0, y);
     rt.frame(1.0 / 60.0);
     assert!(rt.state.speed > 0.5);
-    rt.key(rune::KeyEvent { key: rune::Key::Escape, mods: rune::Mods::default() });
+    rt.key(hobel::KeyEvent { key: hobel::Key::Escape, mods: hobel::Mods::default() });
     rt.frame(1.0 / 60.0);
     assert_eq!(rt.state.speed, 0.5);
     rt.pointer_up(x + 70.0, y);
@@ -141,7 +141,7 @@ fn cancelling_the_speed_slider_restores_its_value_before_a_track_press() {
 
 #[test]
 fn about_and_quit_confirm_sheets_open_and_dismiss_on_escape() {
-    let mut rt = rune::Runtime::new(Settings::default(), view, (620.0, 520.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(Settings::default(), view, (620.0, 520.0), hobel::Env::new(true, 1.0));
     rt.frame(0.0);
     assert!(rt.find("about-dialog").is_none());
     assert!(rt.find("quit-dialog").is_none());
@@ -149,31 +149,31 @@ fn about_and_quit_confirm_sheets_open_and_dismiss_on_escape() {
     rt.update(|s, _| s.about_open = true);
     rt.frame(0.0);
     assert!(rt.find("about-dialog").is_some());
-    rt.key(rune::KeyEvent { key: rune::Key::Escape, mods: rune::Mods::default() });
+    rt.key(hobel::KeyEvent { key: hobel::Key::Escape, mods: hobel::Mods::default() });
     rt.frame(0.0);
     assert!(!rt.state.about_open);
 
     rt.update(|s, _| s.quit_confirm = true);
     rt.frame(0.0);
     assert!(rt.find("quit-dialog").is_some());
-    rt.key(rune::KeyEvent { key: rune::Key::Escape, mods: rune::Mods::default() });
+    rt.key(hobel::KeyEvent { key: hobel::Key::Escape, mods: hobel::Mods::default() });
     rt.frame(0.0);
     assert!(!rt.state.quit_confirm);
 }
 
 #[test]
 fn font_picker_lists_installed_families_and_updates_slot() {
-    let mut rt = rune::Runtime::new(Settings::default(), view, (620.0, 640.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(Settings::default(), view, (620.0, 640.0), hobel::Env::new(true, 1.0));
     rt.frame(0.0);
     assert!(!rt.state.mono_picker.is_open());
 
     rt.update(|s, _| {
-        s.mono_picker.step(rune_kit::ComboboxEvent::Toggle { current: Some(DEFAULT_FONT_ID) });
+        s.mono_picker.step(hobel_kit::ComboboxEvent::Toggle { current: Some(DEFAULT_FONT_ID) });
     });
     rt.frame(0.0);
     assert!(rt.state.mono_picker.is_open());
 
-    if let Some(mono) = rune::text::installed_families().iter().find(|f| f.monospace()) {
+    if let Some(mono) = hobel::text::installed_families().iter().find(|f| f.monospace()) {
         let name = mono.name().to_owned();
         rt.update(|s, tx| {
             s.mono_font = Some(name.clone());
@@ -188,10 +188,10 @@ fn font_picker_lists_installed_families_and_updates_slot() {
 
 #[test]
 fn titlebar_reflects_window_maximized_and_full_screen_state() {
-    let mut rt = rune::Runtime::new(Settings::default(), view, (620.0, 640.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(Settings::default(), view, (620.0, 640.0), hobel::Env::new(true, 1.0));
     rt.frame(0.0);
-    use rune::accesskit::Toggled;
-    let node_state = |rt: &mut rune::Runtime<Settings>, key: &str| {
+    use hobel::accesskit::Toggled;
+    let node_state = |rt: &mut hobel::Runtime<Settings>, key: &str| {
         let tree = rt.accessibility_tree();
         tree.nodes
             .iter()
@@ -307,16 +307,16 @@ fn main() {
             ("accent-pink", |s| s.accent = 2),
             ("slow", |s| s.speed = 0.0),
             ("fonts", |s| {
-                s.mono_picker.step(rune_kit::ComboboxEvent::Toggle { current: Some(DEFAULT_FONT_ID) });
+                s.mono_picker.step(hobel_kit::ComboboxEvent::Toggle { current: Some(DEFAULT_FONT_ID) });
             }),
             ("about", |s| s.about_open = true),
             ("quit-confirm", |s| s.quit_confirm = true),
         ],
         ..AppSpec::new("Settings", (620.0, 640.0), Settings::default, view)
     };
-    let color_space = parse_mac_color_space(rune::env::var("SETTINGS_MAC_COLOR_SPACE").as_deref());
-    let cli_backdrop = parse_backdrop_arg(rune::extra_args());
-    let cli_resize_sync = parse_resize_sync_arg(rune::extra_args());
+    let color_space = parse_mac_color_space(hobel::env::var("SETTINGS_MAC_COLOR_SPACE").as_deref());
+    let cli_backdrop = parse_backdrop_arg(hobel::extra_args());
+    let cli_resize_sync = parse_resize_sync_arg(hobel::extra_args());
     let mut base = App::new(spec)
         .color_scheme(ColorScheme::System)
         .resize_sync(cli_resize_sync)
@@ -326,7 +326,7 @@ fn main() {
             .window_options(WindowOptions { transparent: true, ..Default::default() })
             .window_backdrop(backdrop);
     }
-    rune::set_app_id("dev.rune.settings");
+    hobel::set_app_id("dev.rune.settings");
     let app = native_menu_items().into_iter().fold(base, App::menu_item);
     let handle = app.handle();
     let ready_handle = handle.clone();
@@ -338,8 +338,8 @@ fn main() {
     })
     .on_ready(move |_| {
         let handle = ready_handle.clone();
-        rune::task::spawn("settings login item status", move || {
-            let status = rune::login_item_status();
+        hobel::task::spawn("settings login item status", move || {
+            let status = hobel::login_item_status();
             handle.update(move |s, tx| {
                 if s.login_item_seq == 0 {
                     s.login_item_status = Some(status);
@@ -382,19 +382,19 @@ fn parse_backdrop_cli_flag_handles_all_variants() {
 #[test]
 fn backdrop_switcher_updates_state_and_cx_window_backdrop_controls_status() {
     // Default view omits the opt-in backdrop row so existing snaps remain unchanged.
-    let mut default_rt = rune::Runtime::new(Settings::default(), view, (620.0, 520.0), rune::Env::new(true, 1.0));
+    let mut default_rt = hobel::Runtime::new(Settings::default(), view, (620.0, 520.0), hobel::Env::new(true, 1.0));
     default_rt.frame(0.0);
     assert!(default_rt.find("backdrop-status").is_none());
 
     // Opt-in backdrop mode displays the switcher and reacts to Cx::window_backdrop().
-    let mut rt = rune::Runtime::new(
+    let mut rt = hobel::Runtime::new(
         Settings { backdrop_enabled: true, ..Settings::default() },
         view,
         (620.0, 640.0),
-        rune::Env::new(true, 1.0),
+        hobel::Env::new(true, 1.0),
     );
     rt.frame(0.0);
-    let status_label = |rt: &mut rune::Runtime<Settings>| {
+    let status_label = |rt: &mut hobel::Runtime<Settings>| {
         rt.accessibility_tree()
             .nodes
             .iter()
@@ -434,7 +434,7 @@ fn backdrop_switcher_updates_state_and_cx_window_backdrop_controls_status() {
 
 #[test]
 fn appearance_picker_switches_color_scheme_and_updates_accessibility_state() {
-    let mut rt = rune::Runtime::new(Settings::default(), view, (620.0, 520.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(Settings::default(), view, (620.0, 520.0), hobel::Env::new(true, 1.0));
     rt.frame(0.0);
     assert_eq!(rt.state.appearance, ColorScheme::System);
 
@@ -450,13 +450,13 @@ fn appearance_picker_switches_color_scheme_and_updates_accessibility_state() {
         assert_eq!(rt.state.appearance, expected);
         let tree = rt.accessibility_tree();
         let selected = tree.nodes.iter().find(|(_, n)| n.label() == Some(label)).expect("segment a11y node");
-        assert_eq!(selected.1.toggled(), Some(rune::accesskit::Toggled::True));
+        assert_eq!(selected.1.toggled(), Some(hobel::accesskit::Toggled::True));
     }
 }
 
 #[test]
 fn launch_at_login_toggle_updates_state_and_shows_approval_hint() {
-    let mut rt = rune::Runtime::new(Settings::default(), view, (620.0, 640.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(Settings::default(), view, (620.0, 640.0), hobel::Env::new(true, 1.0));
     rt.frame(0.0);
     assert!(rt.state.launch_at_login);
     let (x, y) = rt.find("login").expect("login toggle row");
@@ -465,7 +465,7 @@ fn launch_at_login_toggle_updates_state_and_shows_approval_hint() {
     rt.frame(0.0);
     assert!(!rt.state.launch_at_login);
 
-    rt.update(|s, _| s.login_item_status = Some(rune::LoginItemStatus::RequiresApproval));
+    rt.update(|s, _| s.login_item_status = Some(hobel::LoginItemStatus::RequiresApproval));
     rt.frame(0.0);
     let tree = rt.accessibility_tree();
     let row = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("login")).expect("login a11y node");

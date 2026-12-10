@@ -3,7 +3,7 @@
 
 use std::sync::OnceLock;
 
-use rune_fx::{ElectricParams, FireParams, GlowParams, Knob, LensParams, MotionBlurParams, PulseParams};
+use hobel_fx::{ElectricParams, FireParams, GlowParams, Knob, LensParams, MotionBlurParams, PulseParams};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Scene {
@@ -41,7 +41,7 @@ impl Scene {
         self as usize
     }
 
-    /// Lit by rune-light (the others composite rune-fx layers).
+    /// Lit by hobel-light (the others composite hobel-fx layers).
     pub fn lit(self) -> bool {
         self.idx() < 5
     }
@@ -220,6 +220,6 @@ pub fn defaults() -> Vec<Vec<f32>> {
 
 /// Linear RGB of an sRGB hex colour.
 pub fn lin(hex: u32) -> [f32; 3] {
-    let f = |c: u32| rune::color::srgb_decode(c as f32 / 255.0);
+    let f = |c: u32| hobel::color::srgb_decode(c as f32 / 255.0);
     [f((hex >> 16) & 255), f((hex >> 8) & 255), f(hex & 255)]
 }

@@ -4,7 +4,7 @@ version = "0.0.3"
 edition.workspace = true
 license.workspace = true
 
-# `hello-floor`: one Rune window, one line of text, and switches for what a window can do without.
+# `hello-floor`: one Hobel window, one line of text, and switches for what a window can do without.
 # `hello-floor-bare`: the same window with no framework, stopped at each step of a Direct3D
 # start, to read what the API and the driver cost on their own (Windows).
 [[bin]]
@@ -16,7 +16,7 @@ name = "hello-floor-bare"
 path = "src/bare.rs"
 
 [dependencies]
-rune = { workspace = true, default-features = true }
+hobel = { workspace = true, default-features = true }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [

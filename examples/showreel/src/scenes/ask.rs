@@ -1,7 +1,7 @@
 //! An assistant's composer wrapped in a flowing aura. A prompt types itself, send flares the glow,
 //! the composer drops to the bottom and the reply streams in under a shimmer.
 
-use rune::{Cx, El, col, el, row, spacer};
+use hobel::{Cx, El, col, el, row, spacer};
 
 use crate::gfx::{GLOW, PULSE, SHIMMER};
 use crate::kit::*;

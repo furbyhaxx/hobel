@@ -1,13 +1,13 @@
-//! A card tuned live with `rune-knobs`: ⌘⇧K slides the panel in beside the page, and its sliders
+//! A card tuned live with `hobel-knobs`: ⌘⇧K slides the panel in beside the page, and its sliders
 //! and choices change the card as you drag. `cargo run -p knobs`; `-- --snap knobs.png --scene
 //! open` renders it headless with the panel open, and `-- --playground "Knobs"` opens the
 //! playground, whose side column hosts the same knobs as rows.
 
 #![forbid(unsafe_code)]
 
-use rune::tok::{self, type_};
-use rune::{App, AppSpec, Cx, El, KeyEvent, Playground, Story, Tx, col, text};
-use rune_knobs::{Group, Knob, Knobs, Preset, Style};
+use hobel::tok::{self, type_};
+use hobel::{App, AppSpec, Cx, El, KeyEvent, Playground, Story, Tx, col, text};
+use hobel_knobs::{Group, Knob, Knobs, Preset, Style};
 
 const RADIUS: Knob = Knob::new("Card radius", 0.0, 32.0, 14.0).about("How round the card's corners are");
 const PAD: Knob = Knob::new("Card padding", 8.0, 48.0, 24.0).step(1.0);
@@ -44,7 +44,7 @@ fn page(s: &State, cx: &mut Cx<State>) -> El {
 
 fn view(s: &State, cx: &mut Cx<State>) -> El {
     let page = page(s, cx);
-    rune_knobs::side(page, &s.knobs, GROUPS, style(cx), |s: &mut State| &mut s.knobs)
+    hobel_knobs::side(page, &s.knobs, GROUPS, style(cx), |s: &mut State| &mut s.knobs)
 }
 
 fn style(cx: &Cx<State>) -> Style {
@@ -54,15 +54,15 @@ fn style(cx: &Cx<State>) -> Style {
 /// The playground's side column: the same knobs as rows, filling its width. With the keyboard
 /// on them (→ from the list), ↑↓ pick a knob and ←→ step it.
 fn story_side(s: &State, active: bool, cx: &mut Cx<State>) -> El {
-    rune_knobs::inline(&s.knobs, GROUPS, style(cx), |s: &mut State| &mut s.knobs, active)
+    hobel_knobs::inline(&s.knobs, GROUPS, style(cx), |s: &mut State| &mut s.knobs, active)
 }
 
 fn playground() -> Playground<State> {
-    Playground::new().story(Story::new("Card/Knobs", State::default, page).side_keys(story_side, rune_knobs::side_key(GROUPS, |s: &mut State| &mut s.knobs)))
+    Playground::new().story(Story::new("Card/Knobs", State::default, page).side_keys(story_side, hobel_knobs::side_key(GROUPS, |s: &mut State| &mut s.knobs)))
 }
 
 fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    let taken = rune_knobs::key(&mut s.knobs, ev);
+    let taken = hobel_knobs::key(&mut s.knobs, ev);
     if taken {
         tx.motion(s.knobs.slide());
     }
@@ -81,8 +81,8 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Key, Mods, Runtime};
-    use rune_knobs::Knob;
+    use hobel::{Env, Key, Mods, Runtime};
+    use hobel_knobs::Knob;
 
     fn press(rt: &mut Runtime<State>, key: Key, shift: bool) {
         rt.key(KeyEvent { key, mods: Mods { shift, ..Mods::default() } });

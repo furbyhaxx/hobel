@@ -1,7 +1,7 @@
 //! The settings window's content: its root view and the two font pickers.
 
-use rune::tok::{self, space};
-use rune::{Color, ColorScheme, Cx, El, ScrollSpec, WindowBackdrop, col, row};
+use hobel::tok::{self, space};
+use hobel::{Color, ColorScheme, Cx, El, ScrollSpec, WindowBackdrop, col, row};
 
 use crate::chrome::{modal_sheet, sheet_button, titlebar};
 use crate::controls::{backdrop_row, section, segmented, setting_row, speed_control, swatches, toggle_row};
@@ -17,7 +17,7 @@ pub(crate) fn view(s: &Settings, cx: &mut Cx<Settings>) -> El {
     cx.time_scale(speed_of(s.speed));
     let p = Paint { t: tok::theme(dark), accent: tok::accent(s.accent, dark), hair: 1.0 / cx.env().scale };
     let t = p.t;
-    let mut k = rune_kit::Kit::neutral(dark);
+    let mut k = hobel_kit::Kit::neutral(dark);
     k.c.bg_accent = p.accent;
     k.c.border_focus = p.accent;
     let mut overlays = Vec::new();
@@ -92,7 +92,7 @@ pub(crate) fn view(s: &Settings, cx: &mut Cx<Settings>) -> El {
                         toggle_row(
                             p,
                             "login",
-                            if s.login_item_status == Some(rune::LoginItemStatus::RequiresApproval) {
+                            if s.login_item_status == Some(hobel::LoginItemStatus::RequiresApproval) {
                                 "Launch at login (needs approval in System Settings)"
                             } else {
                                 "Launch at login"
@@ -144,32 +144,32 @@ pub(crate) fn view(s: &Settings, cx: &mut Cx<Settings>) -> El {
             |s| s.quit_confirm = false,
         )));
 
-    rune_kit::root(window, overlays)
+    hobel_kit::root(window, overlays)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn font_picker(
-    k: &rune_kit::Kit,
+    k: &hobel_kit::Kit,
     overlays: &mut Vec<El>,
     key: &'static str,
     label: &'static str,
     default_label: &'static str,
     current: Option<&str>,
-    state: &rune_kit::ComboboxState,
+    state: &hobel_kit::ComboboxState,
     mono_only: bool,
-    access: fn(&mut Settings) -> &mut rune_kit::ComboboxState,
-    choose: fn(&mut Settings, &str, &mut rune::Tx),
+    access: fn(&mut Settings) -> &mut hobel_kit::ComboboxState,
+    choose: fn(&mut Settings, &str, &mut hobel::Tx),
 ) -> El {
     let current_id = current.unwrap_or(DEFAULT_FONT_ID);
     // Avoid enumerating system fonts during first-frame launch; query lazily once opened.
     let options = if state.is_open() {
         let mut opts = Vec::new();
-        opts.push(rune_kit::ComboboxOption::new(DEFAULT_FONT_ID, default_label));
-        for fam in rune::text::installed_families() {
+        opts.push(hobel_kit::ComboboxOption::new(DEFAULT_FONT_ID, default_label));
+        for fam in hobel::text::installed_families() {
             if mono_only && !fam.monospace() {
                 continue;
             }
-            let mut opt = rune_kit::ComboboxOption::new(fam.name(), fam.name());
+            let mut opt = hobel_kit::ComboboxOption::new(fam.name(), fam.name());
             let n = fam.weights().len();
             let weights = if n == 1 { "1 weight".to_owned() } else { format!("{n} weights") };
             opt.detail = if !mono_only && fam.monospace() {
@@ -181,15 +181,15 @@ fn font_picker(
         }
         opts
     } else {
-        vec![rune_kit::ComboboxOption::new(current_id, current.unwrap_or(default_label))]
+        vec![hobel_kit::ComboboxOption::new(current_id, current.unwrap_or(default_label))]
     };
-    rune_kit::Combobox::new(key, state, &options, access)
+    hobel_kit::Combobox::new(key, state, &options, access)
         .label(label)
         .current(Some(current_id))
         .placeholder(default_label)
         .search_placeholder("Search installed fonts…")
         .width(220.0)
-        .placement(rune_kit::Placement::TopEnd)
+        .placement(hobel_kit::Placement::TopEnd)
         .on_choose(choose)
         .build(k, overlays)
 }

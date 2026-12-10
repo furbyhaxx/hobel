@@ -1,5 +1,5 @@
 //! Inline link popover anchored to `Tx::link_rect()` on both pointer click and keyboard
-//! Enter/Space (`rune-markdown--link-popover`).
+//! Enter/Space (`hobel-markdown--link-popover`).
 
 use super::*;
 
@@ -86,7 +86,7 @@ pub(super) fn markdown_link_popover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
         .child(text(status).key("link-popover-status").font(k.ty.small).color(k.c.text_weak))
         .child(text("Default link menu (right-click or Shift+F10)").font(k.ty.ui_medium).color(k.c.text_strong))
         .child(
-            Markdown::new("Right-click [Rune docs](https://rune.dev/docs) for Open Link / Copy Link, or try [email](mailto:hi@rune.dev).")
+            Markdown::new("Right-click [Hobel docs](https://hobel.dev/docs) for Open Link / Copy Link, or try [email](mailto:hi@hobel.dev).")
                 .selectable(true)
                 .on_link_tx(|s: &mut G, url, tx| {
                     if let Some(rect) = tx.link_rect() {
@@ -100,7 +100,7 @@ pub(super) fn markdown_link_popover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 .font(k.ty.small)
                 .color(k.c.text_base)
                 .selectable(true)
-                .link(rune::Link::new(16..26, "doc-42").href("https://rune.dev/doc/42"))
+                .link(hobel::Link::new(16..26, "doc-42").href("https://hobel.dev/doc/42"))
                 .on_link(|s: &mut G, id, tx| {
                     if let Some(rect) = tx.link_rect() {
                         s.link_popover = Some((id.to_owned(), rect));
@@ -108,7 +108,7 @@ pub(super) fn markdown_link_popover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 }),
         )
         .child(
-            Markdown::new("Opted out: [plain copy only](https://rune.dev/plain).")
+            Markdown::new("Opted out: [plain copy only](https://hobel.dev/plain).")
                 .selectable(true)
                 .link_menu(false)
                 .on_link(|_: &mut G, _| {})
@@ -118,7 +118,7 @@ pub(super) fn markdown_link_popover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
 
 #[cfg(test)]
 mod tests {
-    use rune::{Env, Key, KeyEvent, Mods, Runtime};
+    use hobel::{Env, Key, KeyEvent, Mods, Runtime};
 
     use crate::{init, stories, view};
 
@@ -135,7 +135,7 @@ mod tests {
         let mut g = init();
         let (_, setup) = stories::SCENES
             .iter()
-            .find(|(id, _)| *id == "rune-markdown--link-popover")
+            .find(|(id, _)| *id == "hobel-markdown--link-popover")
             .expect("link-popover scene");
         setup(&mut g);
 

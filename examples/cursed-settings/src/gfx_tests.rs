@@ -3,10 +3,10 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
-use rune::Env;
-use rune::compose::{Compositor, Frame};
-use rune::render::{Gpu, KIND_LAYER, OFFSCREEN_FORMAT, Offscreen, Renderer};
-use rune::runtime::Runtime;
+use hobel::Env;
+use hobel::compose::{Compositor, Frame};
+use hobel::render::{Gpu, KIND_LAYER, OFFSCREEN_FORMAT, Offscreen, Renderer};
+use hobel::runtime::Runtime;
 
 use crate::{Cursed, Page, ui};
 
@@ -163,7 +163,7 @@ fn cursed_gfx_release_gpu_drops_resources_and_rebuilds_cleanly() {
 
 #[test]
 fn apply_opacity_preserves_non_colour_border_payloads() {
-    use rune::render::{Instance, KIND_GLYPH, KIND_GRADIENT, KIND_IMAGE, KIND_RECT, NO_CLIP};
+    use hobel::render::{Instance, KIND_GLYPH, KIND_GRADIENT, KIND_IMAGE, KIND_RECT, NO_CLIP};
 
     let glyph = Instance {
         rect: [10.0, 20.0, 9.0, 14.0],

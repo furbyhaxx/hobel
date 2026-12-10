@@ -29,12 +29,12 @@ mod virtual_items_story;
 
 use std::time::Duration;
 
-use rune::tok::{self, Theme, motion, radius, type_};
+use hobel::tok::{self, Theme, motion, radius, type_};
 mod hover_press;
 mod loops_press;
 mod press_pointer;
 
-use rune::{App, AppSpec, Color, Cx, El, ElementInfo, Playground, Stage, Story, col, el, row, text};
+use hobel::{App, AppSpec, Color, Cx, El, ElementInfo, Playground, Stage, Story, col, el, row, text};
 use stories::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -148,13 +148,13 @@ fn switch<S: 'static>(t: Theme, accent: Color, key: &str, label: &'static str, o
 }
 
 fn configured_reveal_fps() -> f32 {
-    let extra = rune::extra_args();
+    let extra = hobel::extra_args();
     for pair in extra.windows(2) {
         if pair[0] == "--reveal-fps" && let Ok(hz) = pair[1].parse::<f32>() {
             return hz;
         }
     }
-    rune::env::var("RUNE_REVEAL_FPS").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0)
+    hobel::env::var("HOBEL_REVEAL_FPS").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0)
 }
 
 impl ElementInspector {
@@ -303,14 +303,14 @@ fn main() {
                 .story(
                     Story::new("Text/Runtime font", RuntimeFont::default, runtime_font_view)
                         .trigger('l', "Register font bytes", |s, play| {
-                            s.families = rune::text::add_font(RUNTIME_FONT);
+                            s.families = hobel::text::add_font(RUNTIME_FONT);
                             s.active = !s.families.is_empty();
                             play.wake_after(Duration::ZERO);
                         })
                         .trigger('r', "Use Inter", |s, _| s.active = false)
                         .variant("Before load", |_| {})
                         .variant("Loaded", |s| {
-                            s.families = rune::text::add_font(RUNTIME_FONT);
+                            s.families = hobel::text::add_font(RUNTIME_FONT);
                             s.active = !s.families.is_empty();
                         }),
                 )
@@ -354,19 +354,19 @@ fn main() {
 }
 
 fn configured_ambient_fps() -> f32 {
-    let extra = rune::extra_args();
+    let extra = hobel::extra_args();
     for pair in extra.windows(2) {
         if pair[0] == "--ambient-fps" && let Ok(hz) = pair[1].parse::<f32>() {
             return hz;
         }
     }
-    rune::env::var("RUNE_AMBIENT_FPS").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0)
+    hobel::env::var("HOBEL_AMBIENT_FPS").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime};
+    use hobel::{Env, Runtime};
 
     #[test]
     fn runtime_font_story_registers_font_bytes_and_updates_sample_width() {
@@ -420,7 +420,7 @@ mod tests {
 
     #[test]
     fn focus_card_story_tracks_focus_change_within_and_modality() {
-        use rune::{Key, KeyEvent, Mods};
+        use hobel::{Key, KeyEvent, Mods};
 
         let mut rt = Runtime::new(FocusCard::default(), focus_card_view, (460.0, 260.0), Env::new(true, 1.0));
         rt.frame(0.0);

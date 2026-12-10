@@ -16,7 +16,7 @@ pub struct Config {
     pub metrics: Option<PathBuf>,
     /// Show the frame meter over the window from the start (H toggles it).
     pub hud: bool,
-    /// Write the schedule as a Rune script and exit.
+    /// Write the schedule as a Hobel script and exit.
     pub emit_script: Option<PathBuf>,
     /// A named look or spring tuning (`look::Variant`).
     pub variant: String,
@@ -29,7 +29,7 @@ pub struct Config {
     /// Draw the stress HUD from this measured run's frames CSV instead of this run's own.
     pub hud_from: Option<PathBuf>,
     /// Build the whole view every frame, as a first port does, instead of each framework's
-    /// idiomatic way (memoised cards and live values in Rune, per-card entities in GPUI).
+    /// idiomatic way (memoised cards and live values in Hobel, per-card entities in GPUI).
     pub naive: bool,
 }
 
@@ -54,7 +54,7 @@ impl Default for Config {
 
 impl Config {
     /// Takes the bento's own flags out of `args` (the program name first) and returns them with the
-    /// rest. `--duration` is read and also kept, since Rune's headless runs use it for video length.
+    /// rest. `--duration` is read and also kept, since Hobel's headless runs use it for video length.
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<(Config, Vec<String>), String> {
         let mut config = Config::default();
         let mut rest = Vec::new();
@@ -115,7 +115,7 @@ impl Config {
             (None, Some(r)) => Some(Load::parse_ramp(&r, hold)?),
             (None, None) => None,
         };
-        // A ramp runs as long as its levels, unless told otherwise; Rune's headless runs read it too.
+        // A ramp runs as long as its levels, unless told otherwise; Hobel's headless runs read it too.
         if let (false, Some(d)) = (timed, config.load.as_ref().and_then(Load::duration)) {
             config.duration = d;
             rest.push("--duration".into());

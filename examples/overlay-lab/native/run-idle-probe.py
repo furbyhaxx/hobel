@@ -6,7 +6,7 @@ control = root/'idle.sock'
 env = dict(os.environ, OVERLAY_LAB_SECONDS='70', OVERLAY_LAB_CONTROL=str(control),
            DYLD_INSERT_LIBRARIES=str(root/'presentation-probe.dylib'))
 env.pop('OVERLAY_PROBE_REDRAW', None)
-env.pop('RUNE_OVERLAY_TRACE_INPUT', None)
+env.pop('HOBEL_OVERLAY_TRACE_INPUT', None)
 log = (root/'idle.log').open('w')
 process = subprocess.Popen([str(root/'overlay-lab')], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 selector = selectors.DefaultSelector()

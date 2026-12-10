@@ -3,8 +3,8 @@
 
 use std::sync::OnceLock;
 
-use rune::tok::motion;
-use rune::{Align, Color, Cx, Drag, El, Phase, Spring, TextStyle, Theme, col, el, row, spacer, text};
+use hobel::tok::motion;
+use hobel::{Align, Color, Cx, Drag, El, Phase, Spring, TextStyle, Theme, col, el, row, spacer, text};
 
 use crate::knobs::{ALL, Kind, KnobSpec, Scene, specs};
 use crate::stage;
@@ -150,7 +150,7 @@ fn sidebar(s: &Lab, hair: f32) -> El {
                 .w(SIDEBAR_W)
                 .h_full()
                 .fill(p.base)
-                .child(row().key("brand").h(52.0).w_full().pl(86.0).center_y().child(text("Rune Lab").key("title").font(TextStyle::new(13.0, 600.0)).color(p.text)))
+                .child(row().key("brand").h(52.0).w_full().pl(86.0).center_y().child(text("Hobel Lab").key("title").font(TextStyle::new(13.0, 600.0)).color(p.text)))
                 .child(list)
                 .child(spacer())
                 .child(
@@ -346,7 +346,7 @@ fn swatches(sc: Scene, i: usize, k: &KnobSpec, cur: usize, palette: &'static [u3
             .lead(Spring::new(0.22, 0.0), Spring::new(0.28, 0.0)),
     );
     for (j, hex) in palette.iter().enumerate() {
-        let c = rune::color::hex(&format!("#{hex:06x}")).unwrap_or(Color::WHITE);
+        let c = hobel::color::hex(&format!("#{hex:06x}")).unwrap_or(Color::WHITE);
         r = r.child(
             el().key(format!("c{j}"))
                 .role("swatch")

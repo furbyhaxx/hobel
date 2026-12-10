@@ -1,7 +1,7 @@
 //! A pricing page. The Pro card hums with a charged border; hovering charges it up, and Upgrade
 //! throws an electric border round it with a burst of sparks.
 
-use rune::{Cx, El, col, el, row, spacer};
+use hobel::{Cx, El, col, el, row, spacer};
 
 use crate::gfx::{ELECTRIC, GLOW, SPARKLES};
 use crate::kit::*;

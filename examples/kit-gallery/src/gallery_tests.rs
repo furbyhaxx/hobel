@@ -4,7 +4,7 @@ use std::cell::Cell;
 
 use super::*;
 
-fn duplicate_paths(rt: &rune::Runtime<G>) -> Vec<String> {
+fn duplicate_paths(rt: &hobel::Runtime<G>) -> Vec<String> {
     rt.elements()
         .into_iter()
         .filter(|e| e.key.as_deref().is_some_and(|k| k.contains("#dup")) || e.path.contains("#dup"))
@@ -13,7 +13,7 @@ fn duplicate_paths(rt: &rune::Runtime<G>) -> Vec<String> {
 }
 
 /// The gallery index mounts only rows in and near the viewport (not all 183 stories), and
-/// resizing with or without an open combobox takes Rune's relayout fast path.
+/// resizing with or without an open combobox takes Hobel's relayout fast path.
 #[test]
 fn index_virtualizes_stories_and_relayouts_on_resize() {
     thread_local! { static VIEWS: Cell<usize> = const { Cell::new(0) }; }
@@ -22,7 +22,7 @@ fn index_virtualizes_stories_and_relayouts_on_resize() {
         view(s, cx)
     }
 
-    let mut rt = rune::Runtime::new(init(), counted, (800.0, 560.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(init(), counted, (800.0, 560.0), hobel::Env::new(true, 1.0));
     rt.frame(0.0);
     // Let virtual_rows finish its initial spread overscan fill before measuring resizes.
     for _ in 0..8 {
@@ -44,7 +44,7 @@ fn index_virtualizes_stories_and_relayouts_on_resize() {
 
     // Opening the top combobox mounts its scrim and content once with no duplicates, and still relayouts on resize.
     rt.update(|s, _| {
-        let _ = s.combo.step(rune_kit::ComboboxEvent::Toggle { current: None });
+        let _ = s.combo.step(hobel_kit::ComboboxEvent::Toggle { current: None });
     });
     rt.frame(1.0 / 60.0);
     assert!(duplicate_paths(&rt).is_empty(), "open combobox in index must have no duplicate keys: {:?}", duplicate_paths(&rt));
@@ -59,19 +59,19 @@ fn index_virtualizes_stories_and_relayouts_on_resize() {
 }
 
 /// Opening the comboboxes and every shared overlay in index produces zero duplicate sibling keys
-/// (previously `rune-combobox--searchable` and `rune-combobox--animated-filter` both mounted
+/// (previously `hobel-combobox--searchable` and `hobel-combobox--animated-filter` both mounted
 /// `model-scrim` and `model-content` under `kit-root`).
 #[test]
 fn index_open_overlays_have_no_duplicate_sibling_keys() {
-    let mut rt = rune::Runtime::new(init(), view, (800.0, 560.0), rune::Env::new(true, 1.0));
+    let mut rt = hobel::Runtime::new(init(), view, (800.0, 560.0), hobel::Env::new(true, 1.0));
     rt.frame(0.0);
     assert!(duplicate_paths(&rt).is_empty(), "closed index duplicates: {:?}", duplicate_paths(&rt));
 
     // Open all three comboboxes simultaneously: each must use distinct scrim/content keys.
     rt.update(|s, _| {
-        let _ = s.combo.step(rune_kit::ComboboxEvent::Toggle { current: None });
-        let _ = s.combo_animated.step(rune_kit::ComboboxEvent::Toggle { current: None });
-        let _ = s.combo_localized.step(rune_kit::ComboboxEvent::Toggle { current: None });
+        let _ = s.combo.step(hobel_kit::ComboboxEvent::Toggle { current: None });
+        let _ = s.combo_animated.step(hobel_kit::ComboboxEvent::Toggle { current: None });
+        let _ = s.combo_localized.step(hobel_kit::ComboboxEvent::Toggle { current: None });
     });
     rt.frame(1.0 / 60.0);
     let dups = duplicate_paths(&rt);
@@ -100,7 +100,7 @@ fn no_story_produces_duplicate_sibling_keys() {
     for &(id, setup) in stories::SCENES {
         let mut g = init();
         setup(&mut g);
-        let mut rt = rune::Runtime::new(g, view, (720.0, 480.0), rune::Env::new(true, 1.0));
+        let mut rt = hobel::Runtime::new(g, view, (720.0, 480.0), hobel::Env::new(true, 1.0));
         rt.frame(0.0);
         let dups = duplicate_paths(&rt);
         assert!(dups.is_empty(), "story {id:?} produced duplicate sibling keys: {dups:?}");
@@ -112,22 +112,22 @@ fn no_story_produces_duplicate_sibling_keys() {
 /// switch). Every other gallery story must commit zero times on a pure pointer sweep when the
 /// debug `Tx::live_only` self-check is off.
 const STATEFUL_HOVER_STORIES: &[&str] = &[
-    "rune-combobox--searchable",
-    "rune-combobox--animated-filter",
-    "rune-combobox--localized",
+    "hobel-combobox--searchable",
+    "hobel-combobox--animated-filter",
+    "hobel-combobox--localized",
     "ui-select--playground",
     "ui-select--grouped",
-    "rune-select--states",
+    "hobel-select--states",
     "ui-menu--with-radio",
-    "rune-menu--submenu-options",
-    "rune-menu--submenu-small-window",
-    "rune-menu--field-menu-fallback",
-    "rune-hover-card--placements",
-    "rune-focus--keyboard",
-    "rune-popup-list--composer",
-    "rune-popup-list--rich-inline",
-    "rune-diff--localized",
-    "rune-diff--custom",
+    "hobel-menu--submenu-options",
+    "hobel-menu--submenu-small-window",
+    "hobel-menu--field-menu-fallback",
+    "hobel-hover-card--placements",
+    "hobel-focus--keyboard",
+    "hobel-popup-list--composer",
+    "hobel-popup-list--rich-inline",
+    "hobel-diff--localized",
+    "hobel-diff--custom",
 ];
 
 /// Standing check: sweeping the pointer across any gallery story without pressing must not commit
@@ -148,7 +148,7 @@ fn pure_hover_sweep_commits_only_on_stateful_hover_stories() {
         }
         let mut g = init();
         setup(&mut g);
-        let mut rt = rune::Runtime::new(g, view, (720.0, 480.0), rune::Env::new(true, 1.0));
+        let mut rt = hobel::Runtime::new(g, view, (720.0, 480.0), hobel::Env::new(true, 1.0));
         rt.check_live_only(false);
         for _ in 0..10 {
             rt.frame(1.0 / 60.0);
@@ -178,7 +178,7 @@ const PINNED_STORIES: &[&str] = &[
     // Controls and containers (31 stories).
     "ui-segmented-control--basic",
     "ui-segmented-control--controlled",
-    "rune-segmented-control--rich",
+    "hobel-segmented-control--rich",
     "components-collapsible--basic",
     "components-collapsible--ghost",
     "ui-accordion--basic",
@@ -192,34 +192,34 @@ const PINNED_STORIES: &[&str] = &[
     "ui-keybind--variants",
     "ui-keybind--multiple-keys",
     "ui-keybind--all-examples",
-    "rune-keybind--symbols",
-    "rune-keybind--keep-case",
+    "hobel-keybind--symbols",
+    "hobel-keybind--keep-case",
     "ui-textarea--playground",
     "ui-textarea--controlled",
     "ui-textarea--with-field",
     "ui-textarea--states",
-    "rune-textarea--composer",
-    "rune-textarea--code-keys",
-    "rune-textarea--focus-caret",
+    "hobel-textarea--composer",
+    "hobel-textarea--code-keys",
+    "hobel-textarea--focus-caret",
     "ui-switch--basic",
     "ui-switch--appearances",
     "ui-switch--states",
     "ui-switch--hidden-label",
-    "rune-switch--sizes",
-    "rune-switch--web",
+    "hobel-switch--sizes",
+    "hobel-switch--web",
     // Overlays (13 stories: open menus with separators & submenus, select lists, popup list, dialogs, popover).
     "ui-menu--basic",
     "ui-menu--appearances",
     "ui-menu--rich",
     "ui-menu--with-submenu",
-    "rune-menu--submenu-options",
+    "hobel-menu--submenu-options",
     "ui-menu--with-radio",
     "ui-select--playground",
     "ui-select--grouped",
-    "rune-select--states",
-    "rune-popup-list--composer",
+    "hobel-select--states",
+    "hobel-popup-list--composer",
     "ui-dialog--basic",
-    "rune-dialog--fit",
+    "hobel-dialog--fit",
     "components-popover--basic",
 ];
 
@@ -242,7 +242,7 @@ fn fnv_ch(h: &mut u64, v: f32) {
     fnv_bytes(h, &q.to_le_bytes());
 }
 
-fn fnv_color(h: &mut u64, c: rune::Color) {
+fn fnv_color(h: &mut u64, c: hobel::Color) {
     for ch in [c.r, c.g, c.b, c.a] {
         fnv_ch(h, ch);
     }
@@ -255,8 +255,8 @@ fn fnv_color(h: &mut u64, c: rune::Color) {
 /// are excluded. Every metric-driven geometry property (vertical position & height, corner
 /// radius, padding/border insets, fills, borders, text styles, chrome paint rects/radii/borders/
 /// shadows/gradients and icon box sizes) is rounded to 0.01 pt (colours to 1e-4) before hashing.
-fn hash_story_frame(rt: &rune::Runtime<G>, include_x_width: bool) -> (u64, u64, usize, usize) {
-    use rune::render::{KIND_GLYPH, KIND_IMAGE};
+fn hash_story_frame(rt: &hobel::Runtime<G>, include_x_width: bool) -> (u64, u64, usize, usize) {
+    use hobel::render::{KIND_GLYPH, KIND_IMAGE};
 
     let mut layout_h: u64 = 0xcbf2_9ce4_8422_2325;
     let els = rt.elements();
@@ -338,16 +338,16 @@ fn hash_story_frame(rt: &rune::Runtime<G>, include_x_width: bool) -> (u64, u64, 
 }
 
 /// Standing guard: pins the default look of every control, container and overlay story across
-/// `rune_theme_opencode` and `Kit::neutral` (light and dark) against the committed baseline
+/// `hobel_theme_opencode` and `Kit::neutral` (light and dark) against the committed baseline
 /// `golden/default-look.txt`. Runs in an ordinary `cargo test -p kit-gallery` with no window.
 ///
 /// To accept an intentional default-look change, run:
-/// `RUNE_BLESS=1 cargo test -p kit-gallery pinned_default_look_baseline`
+/// `HOBEL_BLESS=1 cargo test -p kit-gallery pinned_default_look_baseline`
 /// and review the changed lines in `examples/kit-gallery/golden/default-look.txt`.
-fn ensure_gallery_fonts(rt: &mut rune::Runtime<G>) {
+fn ensure_gallery_fonts(rt: &mut hobel::Runtime<G>) {
     static LOAD_FONTS: std::sync::Once = std::sync::Once::new();
     LOAD_FONTS.call_once(|| {
-        for &bytes in rune_theme_opencode::FONTS {
+        for &bytes in hobel_theme_opencode::FONTS {
             let _ = rt.add_font(bytes);
         }
     });
@@ -373,34 +373,34 @@ fn pinned_default_look_baseline() {
                 if id == "ui-menu--with-submenu" {
                     g.on.insert("recent".into());
                 }
-                let mut rt = rune::Runtime::new(g, view, (720.0, 480.0), rune::Env::new(dark, 1.0));
+                let mut rt = hobel::Runtime::new(g, view, (720.0, 480.0), hobel::Env::new(dark, 1.0));
                 if saved_families.is_none() {
                     let (sans, mono) = rt.font_families();
                     saved_families = Some((sans.to_owned(), mono.to_owned()));
                 }
                 ensure_gallery_fonts(&mut rt);
-                let (sans, mono) = rune_theme_opencode::FAMILIES;
+                let (sans, mono) = hobel_theme_opencode::FAMILIES;
                 rt.set_font_families(sans, mono);
                 rt.frame(0.0);
                 rt.settle_all();
                 rt.frame(0.0);
-                // `rune-keybind--symbols` exercises OS fallback symbol glyphs (⌫/⎋/⌥/⌃/⏎)
+                // `hobel-keybind--symbols` exercises OS fallback symbol glyphs (⌫/⎋/⌥/⌃/⏎)
                 // absent from bundled Inter / IBM Plex Mono, whose horizontal advance widths vary
                 // by platform font; vertical geometry, radii, padding insets, colours and chrome
                 // counts remain pinned identically across Windows, macOS and Linux.
-                let include_x_width = id != "rune-keybind--symbols";
+                let include_x_width = id != "hobel-keybind--symbols";
                 let (lh, ph, ne, nc) = hash_story_frame(&rt, include_x_width);
                 lines.push(format!("{id}|{theme_name}|dark={dark}|els={ne}|chrome={nc}|layout={lh:016x}|paint={ph:016x}"));
             }
         }
     }
     if let Some((sans, mono)) = saved_families {
-        let mut restore = rune::Runtime::new(init(), view, (16.0, 16.0), rune::Env::new(true, 1.0));
+        let mut restore = hobel::Runtime::new(init(), view, (16.0, 16.0), hobel::Env::new(true, 1.0));
         restore.set_font_families(&sans, &mono);
     }
 
     let fresh = format!("{}\n", lines.join("\n"));
-    if rune::env::var("RUNE_BLESS").is_some_and(|v| v != "0") {
+    if hobel::env::var("HOBEL_BLESS").is_some_and(|v| v != "0") {
         if let Some(parent) = baseline_path.parent() {
             std::fs::create_dir_all(parent).expect("create golden dir");
         }
@@ -409,14 +409,14 @@ fn pinned_default_look_baseline() {
     }
 
     let want = std::fs::read_to_string(&baseline_path).unwrap_or_else(|_| {
-        panic!("missing {}; run with RUNE_BLESS=1 to generate", baseline_path.display())
+        panic!("missing {}; run with HOBEL_BLESS=1 to generate", baseline_path.display())
     });
     let want_lines: Vec<&str> = want.lines().collect();
     let got_lines: Vec<&str> = fresh.lines().collect();
     assert_eq!(
         want_lines.len(),
         got_lines.len(),
-        "default-look baseline line count changed ({} vs {}); accept intended changes with RUNE_BLESS=1",
+        "default-look baseline line count changed ({} vs {}); accept intended changes with HOBEL_BLESS=1",
         want_lines.len(),
         got_lines.len(),
     );
@@ -428,19 +428,19 @@ fn pinned_default_look_baseline() {
         .collect();
     assert!(
         diffs.is_empty(),
-        "default kit look drifted for {} story/theme combination(s) (accept intentional changes with RUNE_BLESS=1):\n{}",
+        "default kit look drifted for {} story/theme combination(s) (accept intentional changes with HOBEL_BLESS=1):\n{}",
         diffs.len(),
         diffs.join("\n"),
     );
 }
 
-/// Standing check: every overlay story under `Kit::neutral` and `rune_theme_opencode::kit`
+/// Standing check: every overlay story under `Kit::neutral` and `hobel_theme_opencode::kit`
 /// produces bit-identical element geometry and GPU paint instances whether `Kit::metrics` is
 /// left at `Metrics::default()` or explicitly populated with the literal default values from
 /// #2362 and #2364. Also asserts each `::kit(&k)` returns those exact literal defaults.
 #[test]
 fn overlay_default_metrics_match_explicit_kit_defaults() {
-    use rune_kit::{DialogMetrics, MenuMetrics, PopoverMetrics, PopupRowMetrics, SelectMetrics};
+    use hobel_kit::{DialogMetrics, MenuMetrics, PopoverMetrics, PopupRowMetrics, SelectMetrics};
 
     const LITERAL_DIALOG: DialogMetrics = DialogMetrics { radius: 6.0, padding: 16.0, title: None };
     const LITERAL_POPUP_ROW: PopupRowMetrics = PopupRowMetrics { height: 28.0, radius: 4.0 };
@@ -460,14 +460,14 @@ fn overlay_default_metrics_match_explicit_kit_defaults() {
         "ui-menu--basic",
         "ui-menu--appearances",
         "ui-menu--with-submenu",
-        "rune-menu--submenu-options",
+        "hobel-menu--submenu-options",
         "ui-menu--with-radio",
         "ui-select--playground",
         "ui-select--grouped",
-        "rune-select--states",
-        "rune-popup-list--composer",
+        "hobel-select--states",
+        "hobel-popup-list--composer",
         "ui-dialog--basic",
-        "rune-dialog--fit",
+        "hobel-dialog--fit",
         "components-popover--basic",
     ];
 
@@ -492,7 +492,7 @@ fn overlay_default_metrics_match_explicit_kit_defaults() {
             .expect("story");
         let body = f(s, &owned, &mut overlays);
         let frame = col().key("frame").fill(owned.c.page).padding(24.0).child(body);
-        rune_kit::root(frame, overlays)
+        hobel_kit::root(frame, overlays)
     }
 
     fn snapshot(neutral: bool, dark: bool, id: &str, explicit_metrics: bool) -> (Vec<String>, Vec<[u32; 32]>) {
@@ -505,9 +505,9 @@ fn overlay_default_metrics_match_explicit_kit_defaults() {
         if id == "ui-menu--with-submenu" {
             g.on.insert("recent".into());
         }
-        let mut rt = rune::Runtime::new(g, pin_view, (720.0, 480.0), rune::Env::new(dark, 1.0));
+        let mut rt = hobel::Runtime::new(g, pin_view, (720.0, 480.0), hobel::Env::new(dark, 1.0));
         ensure_gallery_fonts(&mut rt);
-        let (sans, mono) = rune_theme_opencode::FAMILIES;
+        let (sans, mono) = hobel_theme_opencode::FAMILIES;
         rt.set_font_families(sans, mono);
         rt.frame(0.0);
         rt.settle_all();
@@ -554,7 +554,7 @@ fn overlay_default_metrics_match_explicit_kit_defaults() {
         ("opencode-dark", false, true),
         ("opencode-light", false, false),
     ] {
-        let base = if neutral { Kit::neutral(dark) } else { rune_theme_opencode::kit(dark).clone() };
+        let base = if neutral { Kit::neutral(dark) } else { hobel_theme_opencode::kit(dark).clone() };
         assert_eq!(DialogMetrics::kit(&base), LITERAL_DIALOG, "{theme}: DialogMetrics::kit default");
         assert_eq!(PopupRowMetrics::kit(&base), LITERAL_POPUP_ROW, "{theme}: PopupRowMetrics::kit default");
         assert_eq!(SelectMetrics::kit(&base), LITERAL_SELECT, "{theme}: SelectMetrics::kit default");
@@ -575,7 +575,7 @@ fn overlay_default_metrics_match_explicit_kit_defaults() {
 /// `Cx::keyboard_inset()`.
 #[test]
 fn gallery_pads_index_and_single_story_by_safe_area_and_keyboard_inset() {
-    let rect_of = |rt: &rune::Runtime<G>, key: &str| {
+    let rect_of = |rt: &hobel::Runtime<G>, key: &str| {
         rt.elements()
             .into_iter()
             .find(|e| e.key.as_deref() == Some(key))
@@ -583,7 +583,7 @@ fn gallery_pads_index_and_single_story_by_safe_area_and_keyboard_inset() {
             .unwrap_or_else(|| panic!("expected element with key {key:?}"))
     };
 
-    let mut rt = build_app().headless_runtime((390.0, 844.0), rune::Env::new(true, 3.0));
+    let mut rt = build_app().headless_runtime((390.0, 844.0), hobel::Env::new(true, 3.0));
     rt.frame(0.0);
     assert_eq!(rect_of(&rt, "frame"), [0.0, 0.0, 390.0, 844.0]);
     assert_eq!(rect_of(&rt, "index-scroll"), [0.0, 0.0, 390.0, 844.0]);
@@ -619,7 +619,7 @@ fn gallery_pads_index_and_single_story_by_safe_area_and_keyboard_inset() {
         .iter()
         .find(|(id, _)| *id == "ui-button--variants")
         .expect("ui-button--variants scene");
-    let mut single_zero = build_app().headless_runtime((390.0, 844.0), rune::Env::new(true, 3.0));
+    let mut single_zero = build_app().headless_runtime((390.0, 844.0), hobel::Env::new(true, 3.0));
     single_zero.update(|s, _| setup(s));
     single_zero.frame(0.0);
     let zero_btn_top = single_zero
@@ -629,7 +629,7 @@ fn gallery_pads_index_and_single_story_by_safe_area_and_keyboard_inset() {
         .expect("button in ui-button--variants")
         .rect;
 
-    let mut single_inset = build_app().headless_runtime((390.0, 844.0), rune::Env::new(true, 3.0));
+    let mut single_inset = build_app().headless_runtime((390.0, 844.0), hobel::Env::new(true, 3.0));
     single_inset.update(|s, _| setup(s));
     single_inset.set_safe_area([48.0, 12.0, 34.0, 16.0]);
     single_inset.frame(0.0);

@@ -1,7 +1,7 @@
 //! Browser `El::caret_browsing(true)` focus-proxy and DOM Selection mirror fixture, selected only
 //! by `?caret-browsing-proof`.
-use rune::{AppSpec, Cx, El, col, text};
-use rune::tok::{self, type_};
+use hobel::{AppSpec, Cx, El, col, text};
+use hobel::tok::{self, type_};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(inline_js = "
@@ -34,5 +34,5 @@ fn view(_: &(), cx: &mut Cx<()>) -> El {
 }
 
 pub fn run() {
-    rune::App::new(AppSpec::new("Caret Browsing Proof", (390.0, 320.0), || (), view)).run();
+    hobel::App::new(AppSpec::new("Caret Browsing Proof", (390.0, 320.0), || (), view)).run();
 }

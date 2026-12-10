@@ -1,8 +1,8 @@
-//! General in-window pop-up menu fallback story (`rune-menu--popup-menu-fallback`) using
-//! `App::on_popup_menu`, `rune_kit::Menu::from_popup_menu`, and `Tx::resolve_popup_menu`.
+//! General in-window pop-up menu fallback story (`hobel-menu--popup-menu-fallback`) using
+//! `App::on_popup_menu`, `hobel_kit::Menu::from_popup_menu`, and `Tx::resolve_popup_menu`.
 
-use rune::{El, Link, PointerPress, PopupItem, PopupMenu, Tx, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, Menu};
+use hobel::{El, Link, PointerPress, PopupItem, PopupMenu, Tx, col, el, row, text};
+use hobel_kit::{Button, ButtonVariant, Kit, Menu};
 
 use crate::G;
 
@@ -25,7 +25,7 @@ fn context_menu() -> PopupMenu {
 }
 
 /// Mounts the active `App::on_popup_menu` request (if any) in one call via
-/// `rune_kit::Menu::from_popup_menu`.
+/// `hobel_kit::Menu::from_popup_menu`.
 pub(crate) fn mount_live_popup_menu(s: &G, k: &Kit, layer: &mut Vec<El>) {
     let Some(req) = &s.popup_menu else { return };
     let _ = Menu::from_popup_menu("popup-menu-fallback", req, |s: &mut G, picked, tx: &mut Tx| {
@@ -36,12 +36,12 @@ pub(crate) fn mount_live_popup_menu(s: &G, k: &Kit, layer: &mut Vec<El>) {
     .build(k, layer);
 }
 
-/// In-window pop-up menu fallback story (`rune-menu--popup-menu-fallback`): demonstrates
+/// In-window pop-up menu fallback story (`hobel-menu--popup-menu-fallback`): demonstrates
 /// `Tx::popup_menu` (key-anchored picker + point-anchored context menu with submenu),
 /// selectable text Copy menu, and an inline link all flowing through `App::on_popup_menu` on
 /// Linux.
 pub(super) fn menu_popup_menu_fallback(s: &G, k: &Kit, _layer: &mut Vec<El>) -> El {
-    let native = rune::popup_menu_supported();
+    let native = hobel::popup_menu_supported();
     let last = s.popup_menu_last.as_deref().unwrap_or("None");
     let theme = s.popup_menu_theme.as_str();
     let picker = Button::new(format!("Theme: {theme}"))
@@ -68,17 +68,17 @@ pub(super) fn menu_popup_menu_fallback(s: &G, k: &Kit, _layer: &mut Vec<El>) -> 
             });
         })
         .child(text("Right-click here for an app context menu (with Share submenu)").font(k.ty.small).color(k.c.text_base));
-    let selectable = text("Select part of this line and right-click for Rune's Copy menu.")
+    let selectable = text("Select part of this line and right-click for Hobel's Copy menu.")
         .key("pm-selectable")
         .font(k.ty.small)
         .color(k.c.text_base)
         .selectable(true);
-    let link_line = text("Right-click the Rune docs link to test link menus.")
+    let link_line = text("Right-click the Hobel docs link to test link menus.")
         .key("pm-link")
         .font(k.ty.small)
         .color(k.c.text_base)
         .selectable(true)
-        .link(Link::new(16..25, "https://example.com/rune"))
+        .link(Link::new(16..25, "https://example.com/hobel"))
         .on_link(|s: &mut G, id: &str, _| s.popup_menu_last = Some(format!("link:{id}")));
     let status = format!("popup_menu_supported() = {native} · theme: {theme} · last: {last}");
     col()

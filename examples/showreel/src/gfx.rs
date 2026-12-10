@@ -1,4 +1,4 @@
-//! The compositor: every `El::effect` slot becomes one rune-fx layer. The slot's mark says which
+//! The compositor: every `El::effect` slot becomes one hobel-fx layer. The slot's mark says which
 //! effect, its `effect_data` carries the effect's few live numbers, and its presented rect and
 //! radius are the shape. Glass, lenses and shockwaves read a backdrop copy taken at their slot.
 
@@ -6,9 +6,9 @@
 #[path = "gfx_tests.rs"]
 mod tests;
 
-use rune::compose::{Compositor, DeviceKey, Frame};
-use rune::render::{EffectPhase, EffectSite, KIND_EFFECT};
-use rune_fx::*;
+use hobel::compose::{Compositor, DeviceKey, Frame};
+use hobel::render::{EffectPhase, EffectSite, KIND_EFFECT};
+use hobel_fx::*;
 
 use crate::State;
 

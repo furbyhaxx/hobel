@@ -1,6 +1,6 @@
 # ios-hello
 
-Minimal iOS Rune app demonstrating both standalone `rune::run` launch and SwiftUI / UIKit embedding via `rune::ios::view_app`.
+Minimal iOS Hobel app demonstrating both standalone `hobel::run` launch and SwiftUI / UIKit embedding via `hobel::ios::view_app`.
 
 ## Desktop preview
 
@@ -17,21 +17,21 @@ scripts/ios-app examples/ios-hello --target sim --install
 
 Pass `--ipa` to also package a `.ipa` archive, or `--target device --sign "<identity>"` for device signing.
 
-## Packaging `RuneView.xcframework` (`scripts/ios-lib`)
+## Packaging `HobelView.xcframework` (`scripts/ios-lib`)
 
 ```sh
-scripts/ios-lib examples/ios-hello --target sim --debug --out ios/RuneView
+scripts/ios-lib examples/ios-hello --target sim --debug --out ios/HobelView
 ```
 
-Then add the local Swift package at `ios/RuneView/` to your Xcode project and embed with `RuneHostView` (SwiftUI) or `RuneViewController` (UIKit):
+Then add the local Swift package at `ios/HobelView/` to your Xcode project and embed with `HobelHostView` (SwiftUI) or `HobelViewController` (UIKit):
 
 ```swift
-import RuneView
+import HobelView
 import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        RuneHostView(factory: { ios_hello_create_view() })
+        HobelHostView(factory: { ios_hello_create_view() })
             .ignoresSafeArea()
     }
 }

@@ -1,7 +1,7 @@
-//! Rune's own combobox scenes; there is no Storybook story to match.
+//! Hobel's own combobox scenes; there is no Storybook story to match.
 
-use rune::{El, Key, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, Combobox, ComboboxOption, ControlSize, Kit, Placement, TextInput, Tooltip};
+use hobel::{El, Key, Tx, col, row, text};
+use hobel_kit::{Button, ButtonVariant, Combobox, ComboboxOption, ControlSize, Kit, Placement, TextInput, Tooltip};
 
 use crate::G;
 
@@ -131,7 +131,7 @@ pub(super) fn key_preview(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                         .radius(k.radius.sm)
                         .hover(k.c.hover)
                         .on_press(move |s: &mut G| {
-                            s.key_preview_edit = rune::TextEdit::new(opt);
+                            s.key_preview_edit = hobel::TextEdit::new(opt);
                             s.key_preview_edit.focused = true;
                             s.on.remove("kp-list");
                         })
@@ -160,8 +160,8 @@ pub(super) fn key_preview(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
 fn models(
     s: &G,
     key: &'static str,
-    state: &rune_kit::ComboboxState,
-    access: impl for<'a> Fn(&'a mut G) -> &'a mut rune_kit::ComboboxState + 'static,
+    state: &hobel_kit::ComboboxState,
+    access: impl for<'a> Fn(&'a mut G) -> &'a mut hobel_kit::ComboboxState + 'static,
     animate: bool,
 ) -> Combobox<G> {
     let options: Vec<_> = (0..200).map(|i| ComboboxOption::new(format!("model-{i}"), format!("Model {i:03}"))).collect();

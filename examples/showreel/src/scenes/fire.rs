@@ -1,7 +1,7 @@
 //! Friday, 4:58 PM. A release card with a Ship it button; pressing it sets the card on fire
 //! (simulated flames and embers off its top edge, heat haze above).
 
-use rune::{Cx, El, col, el, row, spacer};
+use hobel::{Cx, El, col, el, row, spacer};
 
 use crate::gfx::{FIRE, GLOW, HAZE};
 use crate::kit::*;
@@ -55,7 +55,7 @@ pub fn view(s: &State, _: &mut Cx<State>) -> El {
     let thread = col().absolute(220.0 + 40.0, 40.0).w(W - 300.0).gap(18.0)
         .child(msg(0x7c5cff, "mira", "4:51 PM", "all green on dev, release notes are in"))
         .child(msg(0x34d399, "kai", "4:55 PM", "it's friday. it's 4:55. are we sure"))
-        .child(msg(0xff7a1a, "ode", "4:57 PM", "rune renders it at 120 Hz, what could go wrong"));
+        .child(msg(0xff7a1a, "ode", "4:57 PM", "hobel renders it at 120 Hz, what could go wrong"));
 
     el().w(W).h(H).fill(c(BG))
         .child(side.absolute(0.0, 0.0))

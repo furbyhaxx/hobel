@@ -7,7 +7,7 @@
 // stylesheets and ThemeProvider define (the v2 tokens and the v1 tokens the older components
 // still read), and resolves each through the browser: colours to #rrggbbaa (color-mix, rgba()
 // and var() chains included), shadows to their computed box-shadow lists. The result is plain
-// Rune theme data; nothing here is compiled into Rune.
+// Hobel theme data; nothing here is compiled into Hobel.
 
 import { openStory, playwright, serve } from "../../../scripts/kit/storybook.mjs"
 

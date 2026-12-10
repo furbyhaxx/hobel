@@ -1,11 +1,11 @@
-//! The live panel on Rune's website: a switch, a spring picker and a puck you can throw along a
-//! track, drawn by Rune on a canvas the page already has. Nothing moves until you touch it.
+//! The live panel on Hobel's website: a switch, a spring picker and a puck you can throw along a
+//! track, drawn by Hobel on a canvas the page already has. Nothing moves until you touch it.
 //! `cargo run -p web-showcase -- --snap poster.png --size 560x320 --scale 2` draws the page's poster.
 
 #![forbid(unsafe_code)]
 
-use rune::tok;
-use rune::{AppSpec, Color, Cx, Drag, El, Phase, Spring, TextStyle, Tx, col, el, oklch, oklcha, row, text};
+use hobel::tok;
+use hobel::{AppSpec, Color, Cx, Drag, El, Phase, Spring, TextStyle, Tx, col, el, oklch, oklcha, row, text};
 
 const SPRINGS: [(&str, Spring); 3] =
     [("Snappy", Spring::new(0.25, 0.0)), ("Smooth", Spring::new(0.4, 0.0)), ("Bouncy", Spring::new(0.5, 0.3))];
@@ -144,19 +144,19 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 fn spec() -> AppSpec<State> {
-    AppSpec::new("Rune", (560.0, STAGE_H), State::default, view)
+    AppSpec::new("Hobel", (560.0, STAGE_H), State::default, view)
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
 pub fn start() {
     #[cfg(target_arch = "wasm32")]
     {
-        if let Err(error) = rune::App::new(spec()).canvas_id("rune-live").fit_content_height().try_run() {
+        if let Err(error) = hobel::App::new(spec()).canvas_id("hobel-live").fit_content_height().try_run() {
             web_sys_log(&format!("{error}"));
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
-    rune::run(spec());
+    hobel::run(spec());
 }
 
 #[cfg(target_arch = "wasm32")]

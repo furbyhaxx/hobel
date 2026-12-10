@@ -10,12 +10,12 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 kit-gallery = { path = "../kit-gallery" }
-rune = { workspace = true, default-features = true }
-rune-kit.workspace = true
+hobel = { workspace = true, default-features = true }
+hobel-kit.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
-rune-i18n = { path = "../../crates/rune-i18n", default-features = false }
-rune-notify = { workspace = true }
+hobel-i18n = { path = "../../crates/hobel-i18n", default-features = false }
+hobel-notify = { workspace = true }
 
 [lints]
 workspace = true

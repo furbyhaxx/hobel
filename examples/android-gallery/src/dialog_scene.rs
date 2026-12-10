@@ -1,9 +1,9 @@
 //! Native message dialog gallery page.
 
-use rune::{AppSpec, Color, Cx, El, LiveText, MessageButton, MessageDialog, MessageResult, WindowSpec, col, el, text};
+use hobel::{AppSpec, Color, Cx, El, LiveText, MessageButton, MessageDialog, MessageResult, WindowSpec, col, el, text};
 
 pub(crate) fn open() {
-    rune::open_window(WindowSpec::new(
+    hobel::open_window(WindowSpec::new(
         "native-dialog",
         AppSpec::new("Native Message Dialog", (390.0, 844.0), || LiveText::new("No result yet"), view),
     ));

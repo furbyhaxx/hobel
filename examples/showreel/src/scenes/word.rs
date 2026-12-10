@@ -1,7 +1,7 @@
 //! ᚱUNE, the wordmark from the site's pixel grid, built from liquid-metal tiles that spring in
 //! along the letters and then flow as one surface. `card` adds the repository line under it.
 
-use rune::{Cx, El, el};
+use hobel::{Cx, El, el};
 
 use crate::gfx::CHROME;
 use crate::kit::*;
@@ -86,7 +86,7 @@ pub fn view(s: &State, _: &mut Cx<State>, card: bool) -> El {
             el().absolute(0.0, oy + total_h + 46.0 - 8.0 * a)
                 .w(W)
                 .center()
-                .child(mono_a("github.com/anomalyco/rune", 22.0, 0xb8bcc6, a)),
+                .child(mono_a("github.com/anomalyco/hobel", 22.0, 0xb8bcc6, a)),
         );
     }
     root

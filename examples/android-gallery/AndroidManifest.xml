@@ -13,7 +13,7 @@
 
     <application
         android:enableOnBackInvokedCallback="true"
-        android:label="Rune Gallery"
+        android:label="Hobel Gallery"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hasCode="true">
         <activity
@@ -33,7 +33,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="rune-gallery" />
+                <data android:scheme="hobel-gallery" />
             </intent-filter>
         </activity>
     </application>

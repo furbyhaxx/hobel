@@ -1,21 +1,21 @@
-//! The material stills on Rune's home page (`www/`), rendered headless at 2x: liquid metal from
-//! rune-fx, and glass and light from rune-light, over frames drawn by Rune's own renderer.
+//! The material stills on Hobel's home page (`www/`), rendered headless at 2x: liquid metal from
+//! hobel-fx, and glass and light from hobel-light, over frames drawn by Hobel's own renderer.
 //!
 //!     cargo run --release -p site-scenes -- [--out target/site-scenes] [--only NAME] [--t SECONDS]
 //!
 //! Each scene writes `<name>.png`, 1920 × 1080: one subject, centred and small, on the page's
-//! black, in Rune blue and neutrals.
+//! black, in Hobel blue and neutrals.
 
 #![forbid(unsafe_code)]
 
 use std::path::PathBuf;
 
-use rune::color::{Color, oklch, oklcha};
-use rune::render::{Gpu, Instance, KIND_RADIAL, KIND_RECT, KIND_SHADOW, NO_CLIP, OFFSCREEN_FORMAT, Offscreen, Renderer, write_png};
-use rune::text::TextSystem;
-use rune::{Align, Cx, El, Env, Pixels, Runtime, TextStyle, col, el, row, text};
-use rune_fx::{FillAnchor, Fx, FxFrame, FxOptions, FxRenderer, LiquidMetalParams, Shape, rgb};
-use rune_light::{Gi, Glass, GlassLight, GlassRenderer, GlassSettings, Light, LightRenderer, Prim, Scene, Settings};
+use hobel::color::{Color, oklch, oklcha};
+use hobel::render::{Gpu, Instance, KIND_RADIAL, KIND_RECT, KIND_SHADOW, NO_CLIP, OFFSCREEN_FORMAT, Offscreen, Renderer, write_png};
+use hobel::text::TextSystem;
+use hobel::{Align, Cx, El, Env, Pixels, Runtime, TextStyle, col, el, row, text};
+use hobel_fx::{FillAnchor, Fx, FxFrame, FxOptions, FxRenderer, LiquidMetalParams, Shape, rgb};
+use hobel_light::{Gi, Glass, GlassLight, GlassRenderer, GlassSettings, Light, LightRenderer, Prim, Scene, Settings};
 
 /// The canvas in points, and device px per point.
 const W: f32 = 960.0;
@@ -24,7 +24,7 @@ const S: f32 = 2.0;
 const PW: u32 = (W * S) as u32;
 const PH: u32 = (H * S) as u32;
 const F16: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
-/// Rune blue's OKLCH hue.
+/// Hobel blue's OKLCH hue.
 const HUE: f32 = 245.0;
 
 const SCENES: [&str; 3] = ["metal", "glass", "light"];
@@ -43,7 +43,7 @@ fn inst(rect: [f32; 4], radius: f32, fill: [f32; 4], border: [f32; 4], params: [
     Instance { rect, radii: [radius; 4], fill, border, params, uv, clip: NO_CLIP, fade: [0; 4] }
 }
 
-/// Rune instances in points, and the lighting primitives that go with them.
+/// Hobel instances in points, and the lighting primitives that go with them.
 #[derive(Default)]
 struct Paint {
     out: Vec<Instance>,
@@ -58,7 +58,7 @@ impl Paint {
     /// A rect that is also a lighting primitive, configured by `light`.
     fn solid(&mut self, r: [f32; 4], radius: f32, c: Color, light: impl FnOnce(Prim) -> Prim) {
         self.rect(r, radius, c);
-        self.prims.push(light(Prim::from_rune(px(r), [radius * S; 4]).albedo(lin(c))));
+        self.prims.push(light(Prim::from_hobel(px(r), [radius * S; 4]).albedo(lin(c))));
     }
 
     /// A Gaussian shadow of a rounded rect, `sigma` in points.
@@ -106,11 +106,11 @@ fn target(device: &wgpu::Device, w: u32, h: u32, usage: wgpu::TextureUsages) -> 
 struct Ctx {
     device: wgpu::Device,
     queue: wgpu::Queue,
-    rune: Renderer,
+    hobel: Renderer,
     ts: TextSystem,
-    /// The frame Rune draws (linear); effects draw onto it, glass and light read it.
+    /// The frame Hobel draws (linear); effects draw onto it, glass and light read it.
     base: wgpu::TextureView,
-    /// Glyphs only, for rune-light. These scenes have none.
+    /// Glyphs only, for hobel-light. These scenes have none.
     text: wgpu::TextureView,
     /// Glass output.
     glassed: wgpu::TextureView,
@@ -129,7 +129,7 @@ impl Ctx {
         let glassed = target(&device, PW, PH, rt);
         let black = target(&device, 1, 1, wgpu::TextureUsages::TEXTURE_BINDING);
         let out = Offscreen::with_format(&device, PW, PH, wgpu::TextureFormat::Rgba8Unorm);
-        let rune = Renderer::new(&device, F16);
+        let hobel = Renderer::new(&device, F16);
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("resolve"),
             source: wgpu::ShaderSource::Wgsl(include_str!("resolve.wgsl").into()),
@@ -150,18 +150,18 @@ impl Ctx {
             multiview_mask: None,
             cache: None,
         });
-        Ctx { device, queue, rune, ts: TextSystem::default(), base, text, glassed, black, out, resolve }
+        Ctx { device, queue, hobel, ts: TextSystem::default(), base, text, glassed, black, out, resolve }
     }
 
     /// Draws `p` into `base` over `clear`, and clears the text layer.
     fn draw(&mut self, p: &Paint, clear: Color) {
-        self.rune.prepare(&self.device, &self.queue, &mut self.ts.atlas, &p.out, (PW, PH));
+        self.hobel.prepare(&self.device, &self.queue, &mut self.ts.atlas, &p.out, (PW, PH));
         let mut enc = self.device.create_command_encoder(&Default::default());
-        self.rune.draw(&mut enc, &self.base, [clear.r, clear.g, clear.b, 1.0]);
+        self.hobel.draw(&mut enc, &self.base, [clear.r, clear.g, clear.b, 1.0]);
         self.queue.submit([enc.finish()]);
-        self.rune.prepare(&self.device, &self.queue, &mut self.ts.atlas, &[], (PW, PH));
+        self.hobel.prepare(&self.device, &self.queue, &mut self.ts.atlas, &[], (PW, PH));
         let mut enc = self.device.create_command_encoder(&Default::default());
-        self.rune.draw(&mut enc, &self.text, [0.0; 4]);
+        self.hobel.draw(&mut enc, &self.text, [0.0; 4]);
         self.queue.submit([enc.finish()]);
     }
 
@@ -337,7 +337,7 @@ fn render(ctx: &mut Ctx, name: &str, t: f32) -> Vec<u8> {
     }
 }
 
-/// A Rune `Runtime` card rendered directly through `Renderer::render_runtime_to_offscreen`.
+/// A Hobel `Runtime` card rendered directly through `Renderer::render_runtime_to_offscreen`.
 fn runtime_scene(ctx: &Ctx, t: f32) -> Vec<u8> {
     let swatch = Pixels::new();
     let (sw, sh) = (128u32, 128u32);

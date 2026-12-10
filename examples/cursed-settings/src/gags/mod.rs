@@ -1,17 +1,17 @@
-//! The punchlines. Each frame turns the settings (and where Rune drew their targets) into
-//! rune-fx layers and rune-light lights. Every gag runs on an envelope that springs from where
+//! The punchlines. Each frame turns the settings (and where Hobel drew their targets) into
+//! hobel-fx layers and hobel-light lights. Every gag runs on an envelope that springs from where
 //! it is toward on or off, so turning one off mid-flight cools it instead of cutting it.
 
 mod lighting;
 
 use std::f32::consts::{PI, TAU};
 
-use rune_fx::{
+use hobel_fx::{
     BlurMode, DistortParams, ElectricParams, ElectricStyle, FireParams, FireStyle, Fx, FxLayer, GlowParams,
     LensParams, MotionBlurParams, MotionSamples, OneShots, Pose, PulseParams, PulseStyle, Rect, Rgb, Shape, rgb,
 };
-use rune_light::{Light, Settings};
-use rune_motion::{Animated, Spring, Vec2};
+use hobel_light::{Light, Settings};
+use hobel_motion::{Animated, Spring, Vec2};
 
 use crate::ui::node;
 use crate::{Cursed, Page};
@@ -26,7 +26,7 @@ const STRIKE_WINDUP: f32 = 0.32;
 
 // ---------------------------------------------------------------- envelopes
 
-/// Step response of a spring with Rune's (duration, bounce) parameters.
+/// Step response of a spring with Hobel's (duration, bounce) parameters.
 fn step(u: f32, dur: f32, bounce: f32) -> f32 {
     if u <= 0.0 {
         return 0.0;
@@ -126,7 +126,7 @@ pub struct Lay {
     pub anchor: Anchor,
 }
 
-/// Where Rune drew each target this frame (points) and its opacity.
+/// Where Hobel drew each target this frame (points) and its opacity.
 #[derive(Default)]
 pub struct Targets {
     pub fast: Option<(Rect, f32)>,

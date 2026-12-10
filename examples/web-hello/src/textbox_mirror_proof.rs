@@ -1,5 +1,5 @@
 //! Browser accessibility mirror proof for unfocused and focused textboxes (`?textbox-mirror-proof`).
-use rune::{App, AppSpec, Color, Cx, El, TextEdit, col, el, text, text_input, tok};
+use hobel::{App, AppSpec, Color, Cx, El, TextEdit, col, el, text, text_input, tok};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(inline_js = "

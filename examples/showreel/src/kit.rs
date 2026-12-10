@@ -1,15 +1,15 @@
 //! Shared look and motion helpers for the scenes.
 
-use rune::color::Color;
-use rune::{El, TextStyle, el, text};
-use rune_motion::Spring;
+use hobel::color::Color;
+use hobel::{El, TextStyle, el, text};
+use hobel_motion::Spring;
 
 pub const W: f32 = 960.0;
 pub const H: f32 = 540.0;
 
 /// An sRGB hex colour.
 pub fn c(hex: u32) -> Color {
-    let ch = |shift: u32| rune::color::srgb_decode(((hex >> shift) & 0xff) as f32 / 255.0);
+    let ch = |shift: u32| hobel::color::srgb_decode(((hex >> shift) & 0xff) as f32 / 255.0);
     Color { r: ch(16), g: ch(8), b: ch(0), a: 1.0 }
 }
 
@@ -45,7 +45,7 @@ pub fn mono(s: impl Into<String>, size: f32, color: u32) -> El {
 
 /// An effect slot: `kind` is a `gfx` constant, `data` its numbers.
 pub fn fx(kind: u32, data: [f32; 4]) -> El {
-    rune::effect(kind).effect_data(data)
+    hobel::effect(kind).effect_data(data)
 }
 
 /// 0 → 1 between `t0` and `t0 + dur`, smoothstep.
@@ -55,7 +55,7 @@ pub fn ease(t: f64, t0: f64, dur: f64) -> f32 {
 }
 
 /// A value that starts at `from` and springs to each key's target at its time, carrying velocity
-/// across retargets (as an interrupted Rune spring does).
+/// across retargets (as an interrupted Hobel spring does).
 pub fn track(t: f64, from: f32, keys: &[(f64, f32, Spring)]) -> f32 {
     let (mut x, mut v, mut target, mut t0, mut spring) = (from, 0.0f32, from, 0.0f64, Spring::new(0.3, 0.0));
     for &(tk, to, sp) in keys {

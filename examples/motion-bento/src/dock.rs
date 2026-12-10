@@ -3,8 +3,8 @@
 use motion_bento_chaos::Action;
 use motion_bento_chaos::look::{color, grid, lch};
 use motion_bento_chaos::model::{CHIPS, DOCK, DOCK_KEYS, ENERGY_BARS, FILES, VISIT_MAX};
-use rune::{El, Transition, col, el, memo, row, spacer, text};
-use rune_kit::{Kit, RollingText};
+use hobel::{El, Transition, col, el, memo, row, spacer, text};
+use hobel_kit::{Kit, RollingText};
 
 use crate::State;
 use crate::style::{c, caption, font, nums, spring, tile};
@@ -185,7 +185,7 @@ fn visitors(s: &State, k: &Kit, h: f32) -> (El, El) {
                 .h(4.0 + (chart_h - 4.0) * v.count as f32 / VISIT_MAX as f32)
                 .radius(3.0)
                 .fill(c(if fresh { color::GOOD } else { lch(0.4, 0.06, 160.0) }))
-                .transition(Transition::scale_anchor(0.05, rune::Vec2::new(0.5, 1.0))),
+                .transition(Transition::scale_anchor(0.05, hobel::Vec2::new(0.5, 1.0))),
         );
     }
     let body = col().gap(4.0).child(count).child(caption("Unique visitors today")).child(el().h(10.0)).child(chart);

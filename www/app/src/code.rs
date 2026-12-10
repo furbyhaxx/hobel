@@ -1,17 +1,17 @@
-//! Code examples cut from Rune's own source when the page is built, so an example can't drift
+//! Code examples cut from Hobel's own source when the page is built, so an example can't drift
 //! from the code it shows. A piece starts at the first line beginning with `from` (attributes
 //! above it come along) and ends at `to`, just before `until`, or at the closing brace at the
 //! starting line's indent. A marker that stops matching fails the tests.
 
-use rune::{El, Span, col, rich, row, text};
-use rune_kit::syntax::{Paint, Syntax, highlight};
+use hobel::{El, Span, col, rich, row, text};
+use hobel_kit::syntax::{Paint, Syntax, highlight};
 
 use crate::REPO;
 use crate::tokens::*;
 use crate::ui::hairline;
 
 const HELLO: &str = include_str!("../../../examples/hello/src/main.rs");
-const SPRING_TESTS: &str = include_str!("../../../crates/rune-motion/tests/integration/spring.rs");
+const SPRING_TESTS: &str = include_str!("../../../crates/hobel-motion/tests/integration/spring.rs");
 
 /// Where a snippet ends.
 #[derive(Clone, Copy)]
@@ -34,7 +34,7 @@ pub struct Snippet {
 pub const HELLO_VIEW: Snippet = Snippet { file: "examples/hello/src/main.rs", source: HELLO, from: "fn view(", end: End::Until("fn main()") };
 pub const HELLO_TEST: Snippet = Snippet { file: "examples/hello/src/main.rs", source: HELLO, from: "    fn a_tap_flips_the_switch", end: End::Brace };
 pub const RETARGET: Snippet = Snippet {
-    file: "crates/rune-motion/tests/integration/spring.rs",
+    file: "crates/hobel-motion/tests/integration/spring.rs",
     source: SPRING_TESTS,
     from: "fn animated_value_retargets_keeping_velocity",
     end: End::To("    assert!((a.velocity(0.1) - v1).abs()"),
@@ -88,7 +88,7 @@ impl Snippet {
     }
 }
 
-fn paint(kind: Syntax) -> rune::Color {
+fn paint(kind: Syntax) -> hobel::Color {
     match kind {
         Syntax::Keyword => code_keyword(),
         Syntax::String | Syntax::Number => code_string(),
