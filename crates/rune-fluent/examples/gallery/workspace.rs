@@ -1,549 +1,717 @@
-//! The original Field Notes pages built from reusable Fluent components.
-
+//! Workspace pages composed from the same Fluent row, card, switch and navigation controls.
+use super::{
+    shade,
+    state::{Note, Page, State},
+};
+use rune::{Align, El, GrowthSpec, Icon, TextStyle, Tx, col, el, icon, row, text, text_input};
+use rune_fluent::{Button, ButtonAppearance, FluentTheme, Panel, SettingsRow, Switch};
+use rune_icons as g;
+use rune_kit::headless::{self, Disclosure};
 use std::rc::Rc;
 
-use rune::{Align, El, GrowthSpec, Icon, Tx, col, el, icon, row, text, text_input};
-use rune_fluent::{Button, ButtonAppearance, FluentTheme, Panel, Switch};
-use rune_icons as glyph;
-
-use super::state::{Note, Page, State};
-
-pub(super) fn page(state: &State, theme: &FluentTheme, width: f32, forced: bool) -> El {
-    let query = state.query.text.trim();
-    let (heading, body) = if query.is_empty() {
-        match state.page {
-            Page::Overview => ("Overview", overview(state, theme, width >= 1000.0, forced)),
-            Page::Notebook => ("Notebook", notebook(state, theme, false)),
-            Page::Archive => ("Archive", notebook(state, theme, true)),
-            Page::Preferences => ("Preferences", preferences(state, theme)),
-            Page::Components => ("Components", components(state, theme)),
-            Page::Note(index) => (
-                "Edit note",
-                editor(index, &state.notes[index], state.word_count, theme),
-            ),
-        }
+pub(super) fn page(s: &State, t: &FluentTheme, available: f32, dark: bool, forced: bool) -> El {
+    let tight = available < 460.0;
+    let gutter = if tight { 14.0 } else { 32.0 };
+    let width = (available - 2.0 * gutter).clamp(1.0, 1000.0);
+    let (name, body) = match s.page {
+        Page::Overview => ("Overview", overview(s, t, width, tight, forced)),
+        Page::Notebook => ("Notebook", notebook(s, t, false)),
+        Page::Archive => ("Archive", notebook(s, t, true)),
+        Page::Preferences => ("Preferences", preferences(s, t, dark)),
+        Page::Components => ("Components", components(s, t)),
+        Page::Note(i) => ("Edit note", editor(s, t, i, tight)),
+    };
+    let heading = if let Page::Note(i) = s.page {
+        let parent = if s.notes[i].archived {
+            Page::Archive
+        } else {
+            Page::Notebook
+        };
+        let from = if parent == Page::Archive {
+            "Archive"
+        } else {
+            "Notebook"
+        };
+        let crumb = headless::Button::new(
+            text(from)
+                .key("parent-collection")
+                .font(FluentTheme::TITLE)
+                .color(t.secondary_text())
+                .focus_ring(2.0, 0.0, t.focus()),
+        )
+        .label(from)
+        .on_press_tx(move |s: &mut State, tx| {
+            if s.history.last().is_some_and(|(page, _)| *page == parent) {
+                s.back(tx);
+            } else {
+                s.go(parent, tx);
+            }
+        })
+        .build();
+        row()
+            .w_full()
+            .center_y()
+            .gap(12.0)
+            .child(crumb)
+            .child(icon(&g::CHEVRON_RIGHT, 17.0).color(t.secondary_text()))
+            .child(
+                text(s.notes[i].name())
+                    .key("page-title")
+                    .role("heading")
+                    .font(if tight {
+                        FluentTheme::SUBTITLE
+                    } else {
+                        FluentTheme::TITLE
+                    })
+                    .color(t.text())
+                    .min_w(0.0)
+                    .shrink()
+                    .truncate(),
+            )
     } else {
-        ("Search results", results(state, query, theme))
+        text(name)
+            .key("page-title")
+            .role("heading")
+            .font(if tight {
+                TextStyle::new(24.0, 600.0)
+            } else {
+                FluentTheme::TITLE
+            })
+            .color(t.text())
     };
     col()
         .key("page")
         .w_full()
-        .max_w(1120.0)
+        .max_w(1000.0 + 2.0 * gutter)
         .self_center()
-        .px(if width >= 720.0 { 30.0 } else { 16.0 })
-        .pt(if width >= 720.0 { 24.0 } else { 8.0 })
-        .pb(28.0)
-        .gap(18.0)
-        .child(
-            text(heading)
-                .key("page-title")
-                .role("heading")
-                .font(FluentTheme::TITLE)
-                .color(theme.text()),
-        )
+        .px(gutter)
+        .pt(10.0)
+        .pb(36.0)
+        .gap(if tight { 12.0 } else { 18.0 })
+        .child(heading)
         .child(body)
 }
-
-fn heading(label: &str, theme: &FluentTheme) -> El {
-    text(label)
-        .role("heading")
-        .font(FluentTheme::SUBTITLE)
-        .color(theme.text())
-}
-
-fn copy(label: impl Into<String>, theme: &FluentTheme) -> El {
-    text(label)
-        .font(FluentTheme::BODY)
-        .color(theme.secondary_text())
+fn small(s: impl Into<String>, t: &FluentTheme) -> El {
+    text(s)
+        .font(FluentTheme::CAPTION)
+        .color(t.secondary_text())
         .wrap()
 }
-
-fn go(state: &mut State, tx: &mut Tx, page: Page) {
-    state.open(page);
-    tx.scroll_to_instant("viewport", 0.0, 0.0);
+fn label(s: impl Into<String>, t: &FluentTheme) -> El {
+    text(s).font(FluentTheme::BODY).color(t.text()).wrap()
 }
-
-fn new_note(theme: &FluentTheme) -> El {
-    Button::new("add", "New note")
-        .icon(&glyph::PLUS)
-        .appearance(ButtonAppearance::Primary)
-        .build(theme, |state: &mut State, tx| {
-            state.add_note();
-            tx.scroll_to_instant("viewport", 0.0, 0.0);
-            tx.focus("note-title", true);
-        })
+fn card(t: &FluentTheme) -> El {
+    Panel::surface(t).w_full().clip_rounded(8.0)
 }
-
-fn overview(state: &State, theme: &FluentTheme, split: bool, forced: bool) -> El {
-    let active = state.notes.iter().filter(|note| !note.archived).count();
-    let hero = Panel::surface(theme)
-        .key("summary")
-        .w_full()
-        .padding(22.0)
-        .gap(12.0)
-        .items_start();
-    let hero = if forced {
-        hero
-    } else {
-        hero.gradient(theme.surface().mix(theme.accent(), 0.09), theme.surface())
-    };
-    let hero = hero
-        .child(
-            row()
-                .gap(10.0)
-                .center_y()
-                .child(
-                    el().size(34.0, 34.0)
-                        .center()
-                        .radius(8.0)
-                        .fill(theme.surface())
-                        .child(
-                            icon(&glyph::COMPASS, 20.0)
-                                .color(theme.accent())
-                                .a11y_hidden(),
-                        ),
-                )
-                .child(heading("Field notebook", theme)),
-        )
-        .child(copy(
-            "Capture observations and keep your next outing organized.",
-            theme,
-        ))
-        .child(
-            row().gap(10.0).center_y().child(new_note(theme)).child(
-                text(format!("{active} active notes"))
-                    .font(FluentTheme::CAPTION)
-                    .color(theme.secondary_text()),
-            ),
-        );
-    let latest = state
-        .notes
-        .iter()
-        .enumerate()
-        .rev()
-        .filter(|(_, note)| !note.archived)
-        .take(4);
-    let list = Panel::surface(theme)
-        .key("recent")
-        .padding(16.0)
-        .gap(6.0)
-        .min_w(0.0)
-        .child(heading("Recent notes", theme))
-        .children((active == 0).then(|| copy("Add a note to get started.", theme)))
-        .children(latest.map(|(index, note)| note_row(index, note, theme, state.compact)));
-    let actions = Panel::surface(theme)
-        .key("tools")
-        .padding(16.0)
-        .gap(8.0)
-        .min_w(0.0)
-        .items_start()
-        .child(heading("Quick access", theme))
-        .child(destination(
-            "open-archive",
-            "Archived notes",
-            &glyph::ARCHIVE,
-            Page::Archive,
-            theme,
-        ))
-        .child(destination(
-            "open-preferences",
-            "Workspace preferences",
-            &glyph::SETTINGS,
-            Page::Preferences,
-            theme,
-        ))
-        .child(destination(
-            "open-components",
-            "Component gallery",
-            &glyph::LAYOUT_GRID,
-            Page::Components,
-            theme,
-        ));
-    let quick_preferences = Panel::surface(theme)
-        .key("quick-preferences")
-        .w_full()
-        .padding(16.0)
-        .gap(4.0)
-        .child(heading("Reading", theme))
-        .child(compact_setting(state, theme));
-    let sidebar = col()
-        .key("overview-tools")
-        .gap(14.0)
-        .child(actions)
-        .child(quick_preferences);
-    let groups = if split {
-        row()
-            .w_full()
-            .gap(14.0)
-            .items_start()
-            .child(list.grow(1.0))
-            .child(sidebar.w(278.0))
-    } else {
-        col().w_full().gap(14.0).child(list).child(sidebar)
-    };
-    col().w_full().gap(14.0).child(hero).child(groups)
+fn rule(t: &FluentTheme) -> El {
+    el().h(1.0).w_full().fill(Panel::separator_color(t))
 }
-
-fn destination(
-    key: &str,
-    label: &str,
-    glyph: &'static Icon,
-    page: Page,
-    theme: &FluentTheme,
-) -> El {
-    Button::new(key, label)
-        .icon(glyph)
-        .appearance(ButtonAppearance::Subtle)
-        .build(theme, move |state: &mut State, tx| go(state, tx, page))
-}
-
-fn notebook(state: &State, theme: &FluentTheme, archive: bool) -> El {
-    let notes = state
-        .notes
-        .iter()
-        .enumerate()
-        .rev()
-        .filter_map(|(index, note)| (note.archived == archive).then_some(index))
-        .collect();
-    let info = if archive {
-        "Archived notes are available to read or restore."
-    } else {
-        "Open a note to edit its title or text."
-    };
+fn section(name: &str, content: El, t: &FluentTheme) -> El {
     col()
         .w_full()
-        .gap(14.0)
-        .items_start()
-        .child(copy(info, theme))
-        .children((!archive).then(|| new_note(theme)))
-        .child(note_list(
-            notes,
-            if archive {
-                "The archive is empty."
-            } else {
-                "Your notebook is empty."
-            },
-            state.compact,
-            theme,
-        ))
+        .gap(8.0)
+        .child(
+            text(name)
+                .font(TextStyle::new(14.0, 600.0).lh(20.0))
+                .role("heading")
+                .color(t.text()),
+        )
+        .child(content)
 }
-
-fn note_row(index: usize, note: &Note, theme: &FluentTheme, compact: bool) -> El {
-    let label = note.name().to_owned();
-    let preview = note
-        .body
-        .text
-        .lines()
-        .find(|line| !line.trim().is_empty())
-        .unwrap_or("Empty note");
-    let icon = if note.archived {
-        &glyph::ARCHIVE
-    } else {
-        &glyph::FILE_TEXT
-    };
-    let base = row()
-        .key(format!("note-{index}"))
+fn group(name: &str, sub: &str, children: Vec<El>, t: &FluentTheme) -> El {
+    let mut panel = card(t).child(
+        col()
+            .w_full()
+            .px(24.0)
+            .pt(22.0)
+            .pb(20.0)
+            .gap(6.0)
+            .child(
+                text(name)
+                    .font(FluentTheme::SUBTITLE)
+                    .color(t.text())
+                    .role("heading"),
+            )
+            .child(
+                text(sub)
+                    .font(FluentTheme::BODY)
+                    .color(t.secondary_text())
+                    .wrap(),
+            ),
+    );
+    for child in children {
+        panel = panel.child(rule(t)).child(child);
+    }
+    panel
+}
+fn mark(symbol: &'static Icon, t: &FluentTheme) -> El {
+    el().size(56.0, 56.0)
+        .center()
+        .radius(12.0)
+        .fill(t.control())
+        .child(icon(symbol, 30.0).color(t.accent()).a11y_hidden())
+}
+fn summary(name: &str, sub: &str, art: El, action: Option<El>, tight: bool, t: &FluentTheme) -> El {
+    let line = row()
         .w_full()
-        .min_h(if compact { 40.0 } else { 57.0 })
-        .px(10.0)
-        .gap(12.0)
+        .min_h(if tight { 48.0 } else { 76.0 })
+        .gap(if tight { 10.0 } else { 16.0 })
         .center_y()
-        .radius(6.0)
-        .hover(theme.text().alpha(0.08))
-        .press(theme.text().alpha(0.12))
-        .focus_ring(2.0, -1.0, theme.accent());
-    base.child(rune::icon(icon, 17.0).color(theme.accent()).a11y_hidden())
+        .child(art)
         .child(
             col()
                 .grow(1.0)
                 .min_w(0.0)
                 .shrink()
                 .child(
-                    text(label.clone())
-                        .font(FluentTheme::BODY)
-                        .color(theme.text())
-                        .truncate()
-                        .a11y_hidden(),
+                    text(name)
+                        .font(TextStyle::new(18.0, 600.0).lh(26.0))
+                        .color(t.text())
+                        .wrap(),
                 )
-                .children((!compact).then(|| {
-                    text(preview)
-                        .font(FluentTheme::CAPTION)
-                        .color(theme.secondary_text())
-                        .truncate()
-                        .a11y_hidden()
-                })),
+                .child(
+                    text(sub)
+                        .font(FluentTheme::BODY)
+                        .color(t.secondary_text())
+                        .wrap(),
+                ),
+        );
+    if tight {
+        col()
+            .w_full()
+            .gap(4.0)
+            .child(line)
+            .children(action.map(|a| a.self_end()))
+    } else {
+        line.children(action)
+    }
+}
+fn new_note(t: &FluentTheme) -> El {
+    Button::new("add", "New note")
+        .icon(&g::PLUS)
+        .appearance(ButtonAppearance::Primary)
+        .build(t, |s: &mut State, tx| {
+            s.add_note();
+            tx.scroll_to_instant("viewport", 0.0, 0.0);
+            tx.focus("note-title", true);
+        })
+}
+fn destination(
+    key: &str,
+    name: &str,
+    desc: &str,
+    sym: &'static Icon,
+    page: Page,
+    t: &FluentTheme,
+) -> El {
+    SettingsRow::new(sym, name, desc).action(key, t, move |s: &mut State, tx| s.go(page, tx))
+}
+fn note_row(i: usize, n: &Note, compact: bool, brief: bool, t: &FluentTheme) -> El {
+    let preview = if compact {
+        ""
+    } else {
+        n.body.text.lines().next().unwrap_or("")
+    };
+    let preview = if brief {
+        preview
+            .split_once(". ")
+            .map_or(preview, |(sentence, _)| &preview[..sentence.len() + 1])
+    } else {
+        preview
+    };
+    let row = SettingsRow::new(&g::FILE_TEXT, n.name(), preview).action(
+        format!("note-{i}"),
+        t,
+        move |s: &mut State, tx| s.go(Page::Note(i), tx),
+    );
+    row.min_h(if compact { 44.0 } else { 66.0 })
+}
+fn overview(s: &State, t: &FluentTheme, width: f32, tight: bool, forced: bool) -> El {
+    let n = s.notes.iter().filter(|n| !n.archived).count();
+    let archived = s.notes.len() - n;
+    let book = el()
+        .size(
+            if tight { 38.0 } else { 60.0 },
+            if tight { 46.0 } else { 68.0 },
         )
-        .child(
-            rune::icon(&glyph::CHEVRON_RIGHT, 15.0)
-                .color(theme.secondary_text())
-                .a11y_hidden(),
-        )
-        .role("button")
-        .label(label)
-        .focusable(true)
-        .press_on_return()
-        .on_press_tx(move |state: &mut State, tx| go(state, tx, Page::Note(index)))
+        .center()
+        .radius(6.0)
+        .rotate(-0.065)
+        .fill(if forced { t.surface() } else { shade(0x79a492) })
+        .child(icon(&g::COMPASS, 27.0).color(if forced { t.text() } else { shade(0x254d40) }));
+    let intro = summary(
+        "Field notebook",
+        &format!(
+            "{n} active {} · {archived} archived {}",
+            plural(n),
+            plural(archived)
+        ),
+        book,
+        Some(new_note(t)),
+        tight,
+        t,
+    );
+    let mut recent: Vec<_> = s
+        .visit_order
+        .iter()
+        .copied()
+        .filter(|&id| !s.notes[id].archived)
+        .take(3)
+        .map(|id| note_row(id, &s.notes[id], s.compact, true, t))
+        .collect();
+    if recent.is_empty() {
+        recent.push(label("Add a note to get started.", t).padding(16.0));
+    }
+    let list = group("Recent notes", "Pick up where you left off.", recent, t);
+    let reading = group(
+        "Reading and editing",
+        "Choose how your notes appear.",
+        vec![compact_setting(s, t), count_setting(s, t)],
+        t,
+    );
+    let mut tiles = row().w_full().gap(8.0).px(24.0).pb(20.0);
+    for (slot, name, count, page) in [
+        (0, "Notebook", n, Page::Notebook),
+        (1, "Archive", archived, Page::Archive),
+    ] {
+        let mut art = el().w_full().h(88.0).fill(t.control());
+        if let Some(covers) = &s.covers {
+            art = art.pixels(covers[slot].pixels());
+        }
+        let tile = col()
+            .key(format!("collection-{slot}"))
+            .w(0.0)
+            .grow(1.0)
+            .min_w(0.0)
+            .radius(5.0)
+            .clip_rounded(5.0)
+            .fill(t.control())
+            .hover_fill(t.hover())
+            .focus_ring(2.0, -2.0, t.focus())
+            .child(art.a11y_hidden())
+            .child(
+                col()
+                    .padding(10.0)
+                    .child(label(name, t))
+                    .child(small(format!("{count} {}", plural(count)), t)),
+            );
+        tiles = tiles.child(
+            headless::Button::new(tile)
+                .label(name)
+                .on_press_tx(move |s: &mut State, tx| s.go(page, tx))
+                .build(),
+        );
+    }
+    let collections = group(
+        "Collections",
+        "Browse notes by where they’re kept.",
+        vec![],
+        t,
+    )
+    .child(tiles);
+    let workspace = group(
+        "Workspace",
+        "Adjust Field Notes and explore its controls.",
+        vec![
+            destination(
+                "open-preferences",
+                "Preferences",
+                "",
+                &g::SETTINGS,
+                Page::Preferences,
+                t,
+            ),
+            destination(
+                "open-components",
+                "Component gallery",
+                "",
+                &g::LAYOUT_GRID,
+                Page::Components,
+                t,
+            ),
+        ],
+        t,
+    );
+    let left = col().gap(8.0).min_w(0.0).child(list).child(reading);
+    let right = col()
+        .gap(8.0)
+        .min_w(0.0)
+        .child(collections)
+        .child(workspace);
+    let groups = if width >= 680.0 {
+        row()
+            .w_full()
+            .gap(8.0)
+            .items_start()
+            .child(left.w(0.0).grow(55.0))
+            .child(right.w(0.0).grow(45.0))
+    } else {
+        col()
+            .w_full()
+            .gap(8.0)
+            .child(left.w_full())
+            .child(right.w_full())
+    };
+    col()
+        .w_full()
+        .gap(if tight { 16.0 } else { 20.0 })
+        .child(intro)
+        .child(groups)
+}
+fn plural(n: usize) -> &'static str {
+    if n == 1 { "note" } else { "notes" }
 }
 
-fn results(state: &State, query: &str, theme: &FluentTheme) -> El {
-    let needle = query.to_lowercase();
-    let matches = state
+fn notebook(s: &State, t: &FluentTheme, archive: bool) -> El {
+    let indices: Rc<[usize]> = s
         .notes
         .iter()
         .enumerate()
-        .filter_map(|(index, note)| {
-            (note.name().to_lowercase().contains(&needle)
-                || note.body.text.to_lowercase().contains(&needle))
-            .then_some(index)
-        })
+        .filter_map(|(i, n)| (n.archived == archive).then_some(i))
         .collect();
-    note_list(matches, "No notes match your search.", state.compact, theme)
-}
-
-fn note_list(indices: Vec<usize>, empty_label: &str, compact: bool, theme: &FluentTheme) -> El {
-    let panel = Panel::surface(theme).w_full().padding(12.0);
-    if indices.is_empty() {
-        return panel.child(copy(empty_label, theme).role("status"));
-    }
-    let indices: Rc<[usize]> = indices.into();
-    let keys = Rc::clone(&indices);
-    let theme = *theme;
-    panel.child(
+    let count = indices.len();
+    let mut page = col().w_full().gap(30.0);
+    page = if archive {
+        page.child(summary(
+            "Archived notes",
+            &format!("{count} {} set aside in this workspace.", plural(count)),
+            mark(&g::ARCHIVE, t),
+            None,
+            false,
+            t,
+        ))
+    } else {
+        page.child(
+            SettingsRow::new(&g::PENCIL, "Start a note", "Capture a new observation.")
+                .content(t, new_note(t)),
+        )
+    };
+    let rows = if indices.is_empty() {
+        label(
+            if archive {
+                "The archive is empty."
+            } else {
+                "Your notebook is empty."
+            },
+            t,
+        )
+        .padding(18.0)
+    } else {
+        let keys = Rc::clone(&indices);
+        let theme = *t;
         col()
             .key("note-list")
+            .gap(6.0)
             .w_full()
-            .gap(5.0)
             .growth(GrowthSpec::default())
             .virtual_rows(
-                indices.len(),
-                if compact { 40.0 } else { 57.0 },
+                count,
+                if s.compact { 44.0 } else { 66.0 },
                 move |_: &State, i| format!("note-{}", keys[i]).into(),
-                move |state: &State, i| {
-                    let index = indices[i];
-                    note_row(index, &state.notes[index], &theme, state.compact)
+                move |s: &State, i| {
+                    let id = indices[i];
+                    note_row(id, &s.notes[id], s.compact, false, &theme)
                 },
-            ),
-    )
+            )
+    };
+    page = page.child(section(
+        if archive { "Notes" } else { "Active notes" },
+        rows,
+        t,
+    ));
+    if !archive {
+        page = page.child(section(
+            "Notebook options",
+            col()
+                .w_full()
+                .gap(6.0)
+                .child(compact_setting(s, t))
+                .child(destination(
+                    "open-archive",
+                    "Archive",
+                    "Browse notes you’ve set aside.",
+                    &g::ARCHIVE,
+                    Page::Archive,
+                    t,
+                )),
+            t,
+        ));
+    }
+    page
 }
-
-fn editor(index: usize, note: &Note, word_count: bool, theme: &FluentTheme) -> El {
-    let source = if note.archived {
-        Page::Archive
+fn editor(s: &State, t: &FluentTheme, i: usize, tight: bool) -> El {
+    let n = &s.notes[i];
+    let source = if n.archived {
+        "Archived note"
     } else {
-        Page::Notebook
+        "Active note"
     };
-    let status = if note.archived {
-        "Restore note"
-    } else {
-        "Archive note"
-    };
-    let action = Button::new("archive-note", status)
-        .appearance(ButtonAppearance::Outline)
-        .build(theme, move |state: &mut State, tx| {
-            let note = &mut state.notes[index];
-            note.archived = !note.archived;
-            let destination = if note.archived {
+    let action = Button::new(
+        "archive-note",
+        if n.archived {
+            "Restore note"
+        } else {
+            "Archive note"
+        },
+    )
+    .icon(&g::ARCHIVE)
+    .build(t, move |s: &mut State, tx| {
+        let archived = !s.notes[i].archived;
+        s.notes[i].archived = archived;
+        s.go(
+            if archived {
                 Page::Archive
             } else {
                 Page::Notebook
-            };
-            go(state, tx, destination);
-        });
-    let input = |field: El| {
+            },
+            tx,
+        );
+    });
+    let style = |field: El| {
         field
             .w_full()
-            .px(10.0)
-            .radius(6.0)
-            .fill(theme.canvas())
-            .outline(1.0, -1.0, Panel::separator_color(theme))
-            .focus_ring(2.0, -1.0, theme.accent())
-            .color(theme.text())
-            .caret_color(theme.text())
+            .px(12.0)
+            .radius(4.0)
+            .fill(t.canvas())
+            .outline(1.0, -1.0, t.secondary_text())
+            .focus_ring(2.0, -1.0, t.focus())
+            .color(t.text())
+            .caret_color(t.text())
     };
-    let title = input(text_input(&note.title, FluentTheme::SUBTITLE))
+    let title = style(text_input(&n.title, FluentTheme::BODY))
         .key("note-title")
-        .h(44.0)
+        .h(38.0)
         .align_y(Align::Center)
         .single_line()
         .label("Title")
-        .placeholder("Untitled note", theme.secondary_text())
-        .on_edit(move |state: &mut State| &mut state.notes[index].title);
-    let body = input(text_input(&note.body, FluentTheme::BODY))
+        .placeholder("Untitled note", t.secondary_text())
+        .on_edit(move |s: &mut State| &mut s.notes[i].title);
+    let body = style(text_input(&n.body, FluentTheme::BODY))
         .key("note-body")
-        .min_h(190.0)
-        .py(10.0)
-        .label("Note text")
-        .placeholder("Write an observation", theme.secondary_text())
-        .on_edit(move |state: &mut State| &mut state.notes[index].body)
-        .on_submit(move |state: &mut State, _| {
-            state.notes[index].body.insert("\n");
-        });
-    col()
-        .w_full()
-        .gap(14.0)
-        .child(
-            row()
-                .gap(10.0)
-                .center_y()
-                .justify_between()
-                .child(destination(
-                    "back",
-                    "Back",
-                    &glyph::ARROW_LEFT,
-                    source,
-                    theme,
-                ))
-                .child(action),
-        )
-        .child(
-            Panel::surface(theme)
-                .w_full()
-                .padding(16.0)
-                .gap(12.0)
-                .child(title)
-                .child(body)
-                .children(word_count.then(|| {
-                    copy(
-                        format!("{} words", note.body.text.split_whitespace().count()),
-                        theme,
-                    )
-                })),
-        )
-}
-
-fn preferences(state: &State, theme: &FluentTheme) -> El {
-    Panel::surface(theme)
-        .w_full()
-        .padding(16.0)
-        .gap(4.0)
-        .child(heading("Reading and editing", theme))
-        .child(compact_setting(state, theme))
-        .child(el().w_full().h(1.0).fill(Panel::separator_color(theme)))
-        .child(word_count_setting(state, theme))
-}
-
-fn compact_setting(state: &State, theme: &FluentTheme) -> El {
-    preference(
-        "Compact note list",
-        "Show titles without the note preview.",
-        Switch::new("compact", "Compact note list", state.compact)
-            .build(theme, |s: &mut State, on, _| s.compact = on),
-        theme,
-    )
-}
-
-fn word_count_setting(state: &State, theme: &FluentTheme) -> El {
-    preference(
-        "Word count",
-        "Show a running count in the note editor.",
-        Switch::new("word-count", "Word count", state.word_count)
-            .build(theme, |s: &mut State, on, _| s.word_count = on),
-        theme,
-    )
-}
-
-fn preference(title: &str, description: &str, control: El, theme: &FluentTheme) -> El {
-    row()
-        .w_full()
-        .min_h(60.0)
-        .gap(12.0)
-        .center_y()
+        .min_h(120.0)
         .py(8.0)
+        .label("Note text")
+        .placeholder("Write an observation", t.secondary_text())
+        .on_edit(move |s: &mut State| &mut s.notes[i].body)
+        .on_submit(move |s: &mut State, _| s.notes[i].body.insert("\n"));
+    let form = card(t)
         .child(
             col()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(2.0)
-                .child(
-                    text(title)
-                        .font(FluentTheme::BODY)
-                        .color(theme.text())
-                        .wrap(),
-                )
-                .child(copy(description, theme)),
+                .w_full()
+                .padding(20.0)
+                .gap(8.0)
+                .child(label("Title", t))
+                .child(title),
         )
-        .child(control)
+        .child(rule(t))
+        .child(
+            col()
+                .w_full()
+                .padding(20.0)
+                .gap(8.0)
+                .child(label("Note text", t))
+                .child(body)
+                .children(s.word_count.then(|| {
+                    small(
+                        format!("{} words", n.body.text.split_whitespace().count()),
+                        t,
+                    )
+                })),
+        );
+    col()
+        .w_full()
+        .gap(30.0)
+        .child(summary(
+            source,
+            "Available in this session",
+            mark(&g::FILE_TEXT, t),
+            Some(action),
+            tight,
+            t,
+        ))
+        .child(section("Note editor", form, t))
+        .child(section("Editor options", count_setting(s, t), t))
 }
-
-fn components(state: &State, theme: &FluentTheme) -> El {
-    let appearances = [
-        (
-            "primary",
-            "Primary",
-            "Use for the main action on a surface.",
-            ButtonAppearance::Primary,
-            false,
-        ),
-        (
-            "secondary",
-            "Secondary",
-            "Use alongside the main action.",
-            ButtonAppearance::Secondary,
-            false,
-        ),
-        (
-            "outline",
-            "Outline",
-            "Use when the action needs a visible boundary.",
-            ButtonAppearance::Outline,
-            false,
-        ),
-        (
-            "subtle",
-            "Subtle",
-            "Use for less prominent commands.",
-            ButtonAppearance::Subtle,
-            false,
-        ),
-        (
-            "transparent",
-            "Transparent",
-            "Use for quiet actions in a toolbar.",
-            ButtonAppearance::Transparent,
-            false,
-        ),
-        (
-            "disabled",
-            "Disabled",
-            "Shows an action that is currently unavailable.",
-            ButtonAppearance::Secondary,
-            true,
-        ),
-    ];
-    let buttons =
-        Panel::surface(theme)
-            .w_full()
-            .padding(16.0)
-            .gap(4.0)
-            .child(heading("Action buttons", theme))
-            .children(appearances.into_iter().map(
-                |(key, label, description, appearance, disabled)| {
-                    let button = Button::new(key, label)
-                        .appearance(appearance)
-                        .disabled(disabled)
-                        .build(theme, move |s: &mut State, _| s.last_action = Some(label));
+fn setting(
+    key: &str,
+    name: &str,
+    desc: &str,
+    sym: &'static Icon,
+    on: bool,
+    change: fn(&mut State, bool, &mut Tx),
+    t: &FluentTheme,
+) -> El {
+    let end = row()
+        .center_y()
+        .gap(8.0)
+        .child(label(if on { "On" } else { "Off" }, t).a11y_hidden())
+        .child(Switch::new(key, name, on).build(t, change));
+    SettingsRow::new(sym, name, desc).content(t, end)
+}
+fn compact_setting(s: &State, t: &FluentTheme) -> El {
+    setting(
+        "compact",
+        "Compact note list",
+        "Show titles without the note preview.",
+        &g::LIST,
+        s.compact,
+        |s, v, _| s.compact = v,
+        t,
+    )
+}
+fn count_setting(s: &State, t: &FluentTheme) -> El {
+    setting(
+        "word-count",
+        "Word count",
+        "Show a running count in the editor.",
+        &g::TYPE,
+        s.word_count,
+        |s, v, _| s.word_count = v,
+        t,
+    )
+}
+fn reset(s: &State, t: &FluentTheme) -> El {
+    let defaults = !s.compact && s.word_count;
+    let action = Button::new("reset", "Reset")
+        .disabled(defaults)
+        .build(t, |s: &mut State, _| {
+            s.compact = false;
+            s.word_count = true;
+        });
+    SettingsRow::new(
+        &g::ROTATE_CCW,
+        "Reset reading preferences",
+        if defaults {
+            "Your list and editor already use the defaults."
+        } else {
+            "Restore the default list density and word count."
+        },
+    )
+    .unavailable(defaults)
+    .content(t, action)
+}
+fn preferences(s: &State, t: &FluentTheme, dark: bool) -> El {
+    let open = s.details.is_open();
+    let disclosure = Disclosure::new("session", open)
+        .label("Session details")
+        .trigger(
+            SettingsRow::new(
+                &g::INFO,
+                "Session details",
+                "View this workspace’s storage and note counts.",
+            )
+            .content(
+                t,
+                icon(
+                    if open {
+                        &g::CHEVRON_UP
+                    } else {
+                        &g::CHEVRON_DOWN
+                    },
+                    14.0,
+                )
+                .color(t.text()),
+            )
+            .hover_fill(t.hover())
+            .focus_ring(2.0, -2.0, t.focus()),
+        )
+        .content_with(|| {
+            let n = s.notes.iter().filter(|n| !n.archived).count();
+            let mut info = col().w_full().px(24.0).py(12.0).gap(8.0);
+            for (key, value) in [
+                ("Storage", "In memory".to_string()),
+                ("Active notes", n.to_string()),
+                ("Archived notes", (s.notes.len() - n).to_string()),
+            ] {
+                info = info.child(
                     row()
                         .w_full()
-                        .min_h(44.0)
-                        .gap(10.0)
-                        .center_y()
-                        .py(4.0)
-                        .child(copy(description, theme).min_w(0.0).grow(1.0))
-                        .child(button)
-                },
-            ))
-            .children(
-                state
-                    .last_action
-                    .map(|label| copy(format!("Activated {label}"), theme).role("status")),
-            );
-    let switches = Panel::surface(theme)
+                        .justify_between()
+                        .child(label(key, t))
+                        .child(label(value, t)),
+                );
+            }
+            info
+        })
+        .on_toggle(|s: &mut State| {
+            s.details.toggle();
+        })
+        .build();
+    col()
         .w_full()
-        .padding(16.0)
-        .gap(4.0)
-        .child(heading("Switches", theme))
-        .child(compact_setting(state, theme))
-        .child(el().w_full().h(1.0).fill(Panel::separator_color(theme)))
-        .child(word_count_setting(state, theme));
-    col().w_full().gap(14.0).child(buttons).child(switches)
+        .gap(30.0)
+        .child(summary(
+            "Workspace preferences",
+            "Applies to this session of Field Notes.",
+            mark(&g::SETTINGS, t),
+            None,
+            false,
+            t,
+        ))
+        .child(section("Notebook", compact_setting(s, t), t))
+        .child(section("Editor", count_setting(s, t), t))
+        .child(section(
+            "Appearance",
+            SettingsRow::new(&g::PALETTE, "App theme", "Follows the system appearance.")
+                .content(t, label(if dark { "Dark" } else { "Light" }, t)),
+            t,
+        ))
+        .child(section(
+            "Workspace",
+            col()
+                .w_full()
+                .gap(6.0)
+                .child(card(t).child(disclosure))
+                .child(reset(s, t)),
+            t,
+        ))
+}
+fn components(s: &State, t: &FluentTheme) -> El {
+    let buttons = col()
+        .w_full()
+        .gap(6.0)
+        .child(
+            SettingsRow::new(&g::PLUS, "Primary", "Create a new note in this workspace.")
+                .content(t, new_note(t)),
+        )
+        .child(
+            SettingsRow::new(&g::BOOK_OPEN, "Secondary", "Open the active notebook.").content(
+                t,
+                Button::new("open-notebook", "Open notebook")
+                    .build(t, |s: &mut State, tx| s.go(Page::Notebook, tx)),
+            ),
+        )
+        .child(reset(s, t));
+    col()
+        .w_full()
+        .gap(30.0)
+        .child(summary(
+            "Fluent controls",
+            "Try the controls used throughout Field Notes.",
+            mark(&g::LAYOUT_GRID, t),
+            None,
+            false,
+            t,
+        ))
+        .child(section("Buttons", buttons, t))
+        .child(section(
+            "Switches",
+            card(t)
+                .child(compact_setting(s, t))
+                .child(rule(t))
+                .child(count_setting(s, t)),
+            t,
+        ))
+        .child(section(
+            "Navigation",
+            destination(
+                "open-archive",
+                "Archive",
+                "Open the archived collection.",
+                &g::ARCHIVE,
+                Page::Archive,
+                t,
+            ),
+            t,
+        ))
 }

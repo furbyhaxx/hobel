@@ -482,7 +482,12 @@ impl Measurement<'_> {
             let (main_len, cross_len) = if vertical { (n.local.h, n.local.w) } else { (n.local.w, n.local.h) };
             let main_bound = fit_bound(a, target, main_len * k, bounds);
             let cross_bound = cross_fit_bound(a, cross_len * k, bounds);
-            if main_bound.is_none() && cross_bound.is_none() { continue; }
+            let dropdown_width = n.dropdown_width.then(|| {
+                let span = node_zoomed_rect(nodes, self.scrolls, self.virtuals, j,
+                    sticky::anchored_target(nodes, self.scrolls, self.virtuals, j, window), window);
+                (span[2] - span[0]).min((bounds[2] - bounds[0] - 2.0 * MARGIN).max(0.0)) / k
+            }).filter(|w| (*w - n.local.w).abs() > 0.01);
+            if main_bound.is_none() && cross_bound.is_none() && dropdown_width.is_none() { continue; }
             let mut style = taffy.style(n.taffy).clone();
             saved.push((i, style.clone()));
             if let Some(bound) = main_bound {
@@ -498,6 +503,11 @@ impl Measurement<'_> {
                 } else {
                     clamp_max_height(&mut style, bound / k);
                 }
+            }
+            if let Some(width) = dropdown_width {
+                style.set_width(length(width));
+                style.set_min_width(length(width));
+                style.set_max_width(length(width));
             }
             taffy.set_style_and_mark_ancestors(
                 n.taffy,

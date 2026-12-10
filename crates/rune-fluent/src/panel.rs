@@ -10,15 +10,12 @@ pub struct Panel;
 impl Panel {
     /// Use the returned column as a container for headings, controls, or list rows.
     pub fn surface(theme: &FluentTheme) -> El {
-        col().radius(8.0).fill(theme.surface).outline(
-            1.0,
-            -1.0,
-            if theme.forced_colors {
-                theme.stroke
-            } else {
-                theme.text.alpha(0.08)
-            },
-        )
+        let panel = col().radius(8.0).fill(theme.surface);
+        if theme.forced_colors {
+            panel.outline(1.0, -1.0, theme.stroke)
+        } else {
+            panel
+        }
     }
 
     /// A separator between rows on a panel surface.
@@ -26,7 +23,7 @@ impl Panel {
         if theme.forced_colors {
             theme.stroke
         } else {
-            theme.text.alpha(0.12)
+            theme.canvas
         }
     }
 }

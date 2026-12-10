@@ -1,0 +1,4 @@
+{"events":[
+  {"t":0.1,"type":"tap","key":"add","hold":0.05},
+  {"t":0.4,"type":"type","every":0.004,"text":"Mapping the eastern footbridge and the reed beds after the winter flood"}
+]}

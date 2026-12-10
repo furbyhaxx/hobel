@@ -1,12 +1,12 @@
 # Field Notes target frames
 
-**Awaiting design review.** These static frames specify the proposed Rune showcase. Open [the frame source](frames.html) locally or inspect the PNGs below. The private comparison board pairs each supplied Windows image with its target at original resolution. A fresh, window-only capture of Windows Settings on the same desktop confirmed the printer-list hierarchy, spacing and control alignment. The public branch contains Field Notes imagery and synthetic content.
+**Approved on December 10, 2026.** The two-column Overview is the implementation target for the Rune showcase. Open [the frame source](frames.html) locally or inspect the PNGs below. The private comparison board pairs each supplied Windows image with its target at original resolution. A fresh, window-only capture of Windows Settings on the same desktop confirmed the printer-list hierarchy, spacing and control alignment. The public branch contains Field Notes imagery and synthetic content.
 
 ## Choose the Overview
 
 The proposed [two-column Overview](overview.png) puts recent notes on the left and both collections on the right. All four groups are visible at desktop size. At [330 points](compact.png) the recent notes come first, so returning users can reopen a note immediately. The [collections-first alternative](stacked.png) leads with Notebook and Archive and uses stacked sections throughout. It gives collection browsing priority and moves reading controls and workspace links farther down. That choice makes the biggest difference in the [compact alternative](stacked-compact.png), where opening a collection takes one tap while recent notes begin below the fold.
 
-Use the two-column version for review. Both directions use the same stacked list, editor and preferences layouts. Use the same three active notes and one archived note in the native implementation so reviewers can compare the resulting content directly.
+Use the approved two-column version for implementation. Both directions use the same stacked list, editor and preferences layouts. Use the same three active notes and one archived note in the native implementation so reviewers can compare the resulting content directly.
 
 ## Review by state
 

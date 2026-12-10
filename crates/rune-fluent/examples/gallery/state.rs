@@ -1,6 +1,8 @@
 //! In-session workspace and note editing state.
 
-use rune::TextEdit;
+use super::search::Suggestions;
+use rune::{Image, Live, TextEdit, Tx};
+use rune_kit::headless::DisclosureState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Page {
@@ -41,10 +43,16 @@ pub(super) struct State {
     pub(super) page: Page,
     pub(super) query: TextEdit,
     pub(super) notes: Vec<Note>,
+    pub(super) visit_order: Vec<usize>,
     pub(super) compact: bool,
     pub(super) word_count: bool,
     pub(super) focused: bool,
-    pub(super) last_action: Option<&'static str>,
+    pub(super) menu: DisclosureState,
+    pub(super) details: DisclosureState,
+    pub(super) suggestions: Suggestions,
+    pub(super) covers: Option<[Image; 2]>,
+    pub(super) offset: Live<f32>,
+    pub(super) history: Vec<(Page, f32)>,
 }
 
 impl Default for State {
@@ -75,9 +83,15 @@ impl Default for State {
                 ),
             ],
             compact: false,
+            visit_order: vec![0, 1, 2, 3],
             word_count: true,
             focused: false,
-            last_action: None,
+            menu: DisclosureState::default(),
+            details: DisclosureState::new(true),
+            suggestions: Suggestions::default(),
+            covers: None,
+            offset: Live::new(0.0),
+            history: Vec::new(),
         }
     }
 }
@@ -92,8 +106,34 @@ impl State {
     }
 
     pub(super) fn open(&mut self, page: Page) {
+        if let Page::Note(id) = page {
+            self.visit_order.retain(|&previous| previous != id);
+            self.visit_order.insert(0, id);
+        }
+        if page != self.page {
+            if self.history.len() == 128 {
+                self.history.remove(0);
+            }
+            self.history.push((self.page, self.offset.get()));
+        }
         self.page = page;
+        self.menu.close();
+        self.suggestions = Suggestions::default();
         self.query = TextEdit::new("");
+    }
+
+    pub(super) fn go(&mut self, page: Page, tx: &mut Tx) {
+        self.open(page);
+        tx.scroll_to_instant("viewport", 0.0, 0.0);
+    }
+    pub(super) fn back(&mut self, tx: &mut Tx) {
+        if let Some((page, y)) = self.history.pop() {
+            self.page = page;
+            self.menu.close();
+            self.suggestions = Suggestions::default();
+            self.query.clear();
+            tx.scroll_to_instant("viewport", 0.0, y);
+        }
     }
 
     pub(super) fn add_note(&mut self) {

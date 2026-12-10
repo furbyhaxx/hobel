@@ -1,6 +1,6 @@
 //! A single-line search field using Rune's editing and IME support.
 
-use rune::{Align, El, Key, TextEdit, el, icon, row, text_input};
+use rune::{Align, El, Key, TextEdit, col, el, icon, row, text_input};
 use rune_kit::headless;
 
 use crate::FluentTheme;
@@ -9,6 +9,19 @@ use crate::FluentTheme;
 pub struct SearchBox;
 
 impl SearchBox {
+    /// Mount this suggestion surface at the window root. The list and optional footer
+    /// follow the measured input width and pointer selection keeps its editing focus.
+    pub fn suggestions(anchor: &str, list: El, footer: Option<El>, theme: &FluentTheme) -> El {
+        col()
+            .dropdown(anchor, 0.0)
+            .no_window_drag()
+            .fill(theme.surface())
+            .corners([0.0, 0.0, 8.0, 8.0])
+            .outline(1.0, -1.0, super::Panel::separator_color(theme))
+            .preserve_focus_on_press(true)
+            .child(list)
+            .children(footer)
+    }
     /// The placeholder is also the field's accessible name. Supply the clear button's
     /// accessible name in the app's language. The caller displays results.
     pub fn field<S: 'static>(
@@ -18,6 +31,28 @@ impl SearchBox {
         edit: &TextEdit,
         theme: &FluentTheme,
         access: fn(&mut S) -> &mut TextEdit,
+    ) -> El {
+        Self::with_input(
+            key,
+            placeholder,
+            clear_label,
+            edit,
+            theme,
+            access,
+            |input| input,
+        )
+    }
+
+    /// Configure the live textbox itself, for example with listbox relationships,
+    /// composition-aware key handling and an input-change callback for suggestions.
+    pub fn with_input<S: 'static>(
+        key: &str,
+        placeholder: &str,
+        clear_label: &str,
+        edit: &TextEdit,
+        theme: &FluentTheme,
+        access: fn(&mut S) -> &mut TextEdit,
+        configure: impl FnOnce(El) -> El,
     ) -> El {
         let clear = (!edit.text.is_empty()).then(|| {
             let input = key.to_owned();
@@ -44,7 +79,7 @@ impl SearchBox {
             .px(10.0)
             .gap(8.0)
             .center_y()
-            .radius(7.0)
+            .radius(17.0)
             .fill(theme.surface())
             .outline(1.0, -1.0, super::Panel::separator_color(theme))
             .focus_within_ring(2.0, -1.0, theme.accent())
@@ -53,7 +88,7 @@ impl SearchBox {
                     .color(theme.secondary_text())
                     .a11y_hidden(),
             )
-            .child(
+            .child(configure(
                 text_input(edit, FluentTheme::BODY)
                     .key(key)
                     .label(placeholder)
@@ -70,13 +105,16 @@ impl SearchBox {
                     .on_edit(access)
                     .on_input_key(move |state: &mut S, event, _| {
                         let edit = access(state);
-                        if event.key == Key::Escape && !edit.text.is_empty() {
+                        if event.key == Key::Escape
+                            && edit.preedit().is_none()
+                            && !edit.text.is_empty()
+                        {
                             *edit = TextEdit::new("");
                             return true;
                         }
                         false
                     }),
-            )
+            ))
             .children(clear)
     }
 }

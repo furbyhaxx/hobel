@@ -1,21 +1,38 @@
-//! Run with `cargo run -p rune-fluent --example gallery`.
-
+//! Field Notes, a session workspace built with Rune Fluent.
+mod search;
 mod state;
+#[cfg(test)]
+mod tests;
 mod workspace;
 
 use rune::{
-    App, AppSpec, Color, ColorScheme, Cx, El, ScrollSpec, WindowBackdrop, WindowOptions, col, icon,
-    row, text,
+    App, AppSpec, Color, ColorScheme, Cx, El, ImageCache, WindowBackdrop, WindowOptions, col, el,
+    icon, row, text,
 };
-use rune_fluent::{FluentTheme, NavigationItem, SearchBox, TitleBar};
+use rune_fluent::{Button, ButtonAppearance, FluentTheme, NavigationItem, PaneMode, TitleBar};
 use rune_icons as glyph;
-
+use rune_kit::headless::{self, DisclosureEvent};
 use state::{Page, State};
 
-fn view(state: &State, cx: &mut Cx<State>) -> El {
-    let theme = FluentTheme::from_context(cx);
+fn shade(rgb: u32) -> Color {
+    let [_, r, g, b] = rgb.to_be_bytes();
+    let channel = |value: u8| rune::color::srgb_decode(f32::from(value) / 255.0);
+    Color {
+        r: channel(r),
+        g: channel(g),
+        b: channel(b),
+        a: 1.0,
+    }
+}
+
+fn view(s: &State, cx: &mut Cx<State>) -> El {
+    let dark = cx.system_dark();
     let forced = cx.system_contrast().is_some();
-    let canvas = if state.focused
+    let theme = FluentTheme::from_context(cx).with_accent(
+        shade(if dark { 0x79d7c1 } else { 0x006c59 }),
+        shade(if dark { 0x102d28 } else { 0xffffff }),
+    );
+    let canvas = if s.focused
         && cx.window_backdrop() == WindowBackdrop::Mica
         && !forced
         && !cx.system_reduced_transparency()
@@ -25,152 +42,217 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         theme.canvas()
     };
     let width = cx.window_size().0;
-    let wide = width >= 720.0;
-    let search = SearchBox::field(
-        "search",
-        "Search notes",
-        "Clear search",
-        &state.query,
-        &theme,
-        |s: &mut State| &mut s.query,
-    );
-    let mut header = TitleBar::new("header", "Field Notes").fill(canvas).leading(
-        icon(&glyph::NOTEBOOK_PEN, 18.0)
-            .color(theme.accent())
-            .a11y_hidden(),
-    );
-    let narrow_search = if wide {
-        header = header.center(
-            row()
-                .w((width * 0.34).min(400.0))
-                .min_w(0.0)
-                .shrink()
-                .child(search),
-        );
-        None
+    let mode = PaneMode::at(width / cx.system_text_scale().max(1.0));
+    let (search, popup) = search::build(s, &theme);
+    let lead = if mode == PaneMode::Menu {
+        Button::new("menu", "Menu")
+            .icon(&glyph::MENU)
+            .appearance(ButtonAppearance::Subtle)
+            .build(&theme, |s: &mut State, tx| {
+                s.menu.toggle();
+                tx.focus("overview", true);
+            })
+            .expanded(s.menu.is_open())
     } else {
-        Some(col().key("compact-search").w_full().px(16.0).child(search))
+        headless::Button::new(
+            el().key("back")
+                .size(28.0, 32.0)
+                .center()
+                .radius(4.0)
+                .focus_ring(2.0, -1.0, theme.focus())
+                .child(
+                    icon(&glyph::ARROW_LEFT, 16.0).color(if s.history.is_empty() {
+                        theme.disabled_text()
+                    } else {
+                        theme.text()
+                    }),
+                ),
+        )
+        .label("Back")
+        .disabled(s.history.is_empty())
+        .on_press_tx(|s: &mut State, tx| s.back(tx))
+        .build()
     };
-    let navigation = navigation(state, &theme, wide);
-    let content = col()
-        .key("viewport")
-        .min_h(0.0)
-        .min_w(0.0)
-        .grow(1.0)
-        .shrink()
-        .w_full()
-        .scroll(ScrollSpec::default())
-        .child(workspace::page(state, &theme, width, forced));
-    let content = if wide {
-        row()
-            .key("workspace")
-            .w_full()
-            .min_h(0.0)
-            .grow(1.0)
-            .child(navigation)
-            .child(content)
-    } else {
-        col()
-            .key("workspace")
-            .w_full()
-            .min_h(0.0)
-            .grow(1.0)
-            .child(navigation)
-            .child(content)
-    };
-    col()
+    let header = TitleBar::new("header", "Field Notes")
+        .leading(lead)
+        .fill(canvas)
+        .centered_slot(search, 480.0, 148.0, 12.0)
+        .slot_below(mode == PaneMode::Menu)
+        .build(cx, &theme);
+    let offset = s.offset.clone();
+    let page = workspace::page(s, &theme, width - mode.width(), dark, forced);
+    let mut root = col()
         .key("field-notes")
         .w_full()
         .h_full()
         .fill(canvas)
-        .child(header.build(cx, &theme))
-        .children(narrow_search)
-        .child(content)
+        .child(header)
+        .child(
+            mode.workspace(navigation(s, &theme, mode, forced), page, |viewport| {
+                viewport.on_scroll_offset(move |pos| {
+                    offset.set(pos.offset[1]);
+                })
+            }),
+        )
+        .children(popup);
+    if mode == PaneMode::Menu && s.menu.is_open() {
+        let dismiss = |s: &mut State, tx: &mut rune::Tx| {
+            s.menu.step(DisclosureEvent::OutsidePress);
+            tx.focus("menu", true);
+        };
+        root = root
+            .child(headless::outside_dismiss_tx("menu-scrim", dismiss))
+            .child(
+                navigation(s, &theme, PaneMode::Expanded, forced)
+                    .key("menu-pane")
+                    .w(width.min(292.0))
+                    .absolute(0.0, 44.0)
+                    .fill(theme.surface())
+                    .radius(6.0)
+                    .modal_tx(true, dismiss),
+            );
+    }
+    root
 }
 
-fn navigation(state: &State, theme: &FluentTheme, wide: bool) -> El {
-    let entries = [
-        (Page::Overview, "overview", "Overview", &glyph::LAYOUT_GRID),
-        (Page::Notebook, "notebook", "Notebook", &glyph::BOOK_OPEN),
-        (Page::Archive, "archive", "Archive", &glyph::ARCHIVE),
+fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
+    let rail = mode == PaneMode::Rail;
+    let avatar = el()
+        .size(
+            if rail { 42.0 } else { 55.0 },
+            if rail { 42.0 } else { 55.0 },
+        )
+        .center()
+        .radius(28.0)
+        .fill(if forced { t.surface() } else { shade(0x486458) })
+        .child(text("FN").font(FluentTheme::SUBTITLE).color(if forced {
+            t.text()
+        } else {
+            Color::WHITE
+        }));
+    let identity = row()
+        .h(66.0)
+        .gap(12.0)
+        .center_y()
+        .child(avatar)
+        .children((!rail).then(|| {
+            col()
+                .child(
+                    text("Local workspace")
+                        .font(rune::TextStyle::new(14.0, 600.0))
+                        .color(t.text()),
+                )
+                .child(
+                    text("Field Notes")
+                        .font(FluentTheme::CAPTION)
+                        .color(t.secondary_text()),
+                )
+        }));
+    let mut pane = col()
+        .key("navigation")
+        .role("navigation")
+        .label("Workspace")
+        .px(if rail { 8.0 } else { 16.0 })
+        .pt(8.0)
+        .pb(16.0)
+        .gap(4.0)
+        .child(identity)
+        .child(el().h(12.0));
+    for (page, key, label, glyph, tint) in [
+        (
+            Page::Overview,
+            "overview",
+            "Overview",
+            &glyph::HOME,
+            0xe0b575,
+        ),
+        (
+            Page::Notebook,
+            "notebook",
+            "Notebook",
+            &glyph::NOTEBOOK,
+            0x83bfab,
+        ),
+        (
+            Page::Archive,
+            "archive",
+            "Archive",
+            &glyph::ARCHIVE,
+            0xc6a4df,
+        ),
         (
             Page::Preferences,
             "preferences",
             "Preferences",
             &glyph::SETTINGS,
+            0x89b6d4,
         ),
         (
             Page::Components,
             "components",
             "Components",
-            &glyph::CHECK_SQUARE,
+            &glyph::LAYOUT_GRID,
+            0xdbac92,
         ),
-    ];
-    let entries = entries.into_iter().map(|(page, key, label, icon)| {
-        NavigationItem::new(key, label, icon)
-            .current(state.query.text.trim().is_empty() && state.section() == page)
-            .compact(!wide)
-            .build(theme, move |state: &mut State, tx| {
-                state.open(page);
-                tx.scroll_to_instant("viewport", 0.0, 0.0);
-            })
-    });
-    if wide {
-        col()
-            .key("navigation")
-            .role("navigation")
-            .label("Workspace")
-            .w(208.0)
-            .min_w(208.0)
-            .pt(26.0)
-            .px(14.0)
-            .gap(4.0)
-            .child(
-                text("Workspace")
-                    .font(FluentTheme::CAPTION)
-                    .color(theme.secondary_text())
-                    .pl(10.0)
-                    .pb(8.0),
-            )
-            .children(entries)
-    } else {
-        row()
-            .key("navigation")
-            .role("navigation")
-            .label("Workspace")
-            .w_full()
-            .px(16.0)
-            .py(8.0)
-            .gap(5.0)
-            .children(entries)
+    ] {
+        if page == Page::Preferences {
+            pane = pane.child(el().h(1.0).my(10.0).fill(t.text().alpha(0.1)));
+        }
+        pane = pane.child(
+            NavigationItem::new(key, label, glyph)
+                .current(s.section() == page)
+                .compact(rail)
+                .icon_color(shade(tint))
+                .build(t, move |s: &mut State, tx| s.go(page, tx)),
+        );
     }
+    pane
 }
 
 fn main() {
     let mut app = App::new(AppSpec {
+        families: ("Segoe UI Variable Text, Segoe UI, Inter", "ui-monospace"),
+        min_size: Some((330.0, 320.0)),
+        setup: Some(|s: &mut State, waker| {
+            let cache = ImageCache::new(waker);
+            s.covers = Some([
+                cache.load(&include_bytes!("art/river.png")[..]),
+                cache.load(&include_bytes!("art/ridge.png")[..]),
+            ]);
+        }),
         scenes: &[
             ("overview", |_| {}),
-            ("notebook", |state: &mut State| state.open(Page::Notebook)),
-            ("archive", |state: &mut State| state.open(Page::Archive)),
-            ("editor", |state: &mut State| state.open(Page::Note(0))),
-            ("preferences", |state: &mut State| {
-                state.open(Page::Preferences)
+            ("notebook", |s: &mut State| s.open(Page::Notebook)),
+            ("archive", |s: &mut State| s.open(Page::Archive)),
+            ("editor", |s: &mut State| {
+                s.open(Page::Notebook);
+                s.open(Page::Note(0));
             }),
-            ("components", |state: &mut State| {
-                state.open(Page::Components)
+            ("preferences", |s: &mut State| s.open(Page::Preferences)),
+            ("components", |s: &mut State| s.open(Page::Components)),
+            ("search", |s: &mut State| {
+                s.open(Page::Preferences);
+                s.query.insert("river");
+                s.suggestions = search::Suggestions::Open { active: 0 };
             }),
-            ("search", |state: &mut State| state.query.insert("river")),
         ],
-        ..AppSpec::new("Field Notes", (1120.0, 760.0), State::default, view)
+        ..AppSpec::new("Field Notes", (1280.0, 800.0), State::default, view)
+    })
+    .settle_ready(std::time::Duration::from_secs(4), |s| {
+        s.covers.as_ref().is_some_and(|covers| {
+            covers
+                .iter()
+                .all(|image| image.size().is_some() || image.error().is_some())
+        })
     })
     .color_scheme(ColorScheme::System)
     .titlebar(TitleBar::chrome())
-    .on_focus(|state, focused, _| state.focused = focused);
-    if rune::extra_args().iter().any(|arg| arg == "--mica") {
+    .on_focus(|s, f, _| s.focused = f);
+    if rune::extra_args().iter().any(|a| a == "--mica") {
         app = app
             .window_options(WindowOptions {
                 transparent: true,
-                ..WindowOptions::default()
+                ..Default::default()
             })
             .window_backdrop(WindowBackdrop::Mica);
     }

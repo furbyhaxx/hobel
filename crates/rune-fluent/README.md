@@ -6,9 +6,13 @@ Run the Field Notes showcase to try a Fluent desktop workspace.
 cargo run -p rune-fluent --example gallery
 ```
 
-Create and edit a note, find it with **Search notes**, and use **Archive note** and **Restore note** to move it between collections. **Preferences** changes list density and the editor’s word count. **Components** lets you try each button appearance. Demo data lives in memory for the session.
+![Field Notes on Windows with recent notes, collections and reading preferences](../../.project/plans/0004-fluent-ui/evidence/running/windows-overview.png)
 
-At desktop widths the app places search in the custom title bar and uses a side navigation pane. At compact widths the search and navigation move below the title bar. Tab moves between controls. Enter or Space activates buttons and switches. On Windows, the window uses Rune’s system-integrated caption controls.
+[Compare the running app with the approved designs](../../.project/plans/0004-fluent-ui/evidence/running/index.html).
+
+Create and edit a note, find it with **Search notes**, and use **Archive note** and **Restore note** to move it between collections. **Preferences** changes list density and the editor’s word count. **Components** demonstrates buttons and switches with actions on the same workspace. Demo data lives in memory for the session.
+
+At desktop widths the app places search in the custom title bar and uses a side navigation pane. Below 1000 points the pane becomes a rail. Below 720 points a labeled Menu opens the destinations and the same search field moves below the title bar. Typing searches active and archived notes over the current page. Up and Down select a suggestion, Enter opens it, and Escape dismisses it. Tab moves between controls. Enter or Space activates buttons and switches. On Windows, the window uses Rune’s system-integrated caption controls.
 
 Try the native Mica backdrop with `cargo run -p rune-fluent --example gallery -- --mica`. The window uses a solid canvas when the backdrop is unavailable, the window is inactive, or contrast and transparency preferences call for solid surfaces.
 
@@ -37,11 +41,13 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
     .run();
 ```
 
-`FluentTheme::from_context` follows the current window's light, dark, and contrast appearance. Use the resolved theme in the version of any memo that captures it. The default blue accent adapts to the background. The type ramp uses Rune’s app sans slot, so a host app can supply its preferred typeface for the entire workspace.
+`FluentTheme::from_context` follows the current window's light, dark, and contrast appearance. Use the resolved theme in the version of any memo that captures it. Applications can set a brand color and its paired text color with `with_accent`. A system contrast palette takes precedence. The type ramp uses Rune’s app sans slot, so a host app can supply its preferred typeface for the entire workspace.
 
 | Component | Use |
 | --- | --- |
 | `TitleBar` | Window drag regions and host caption reservations, with leading, center, and trailing slots |
+| `PaneMode` | Responsive pane, rail and menu layout with one scrolling viewport |
+| `SettingsRow` | A wrapping row with either a trailing control or a single full-row action |
 | `NavigationItem` | Named navigation action with a current-page indicator and compact icon mode |
 | `Panel` | A themed surface for related content |
 | `SearchBox` | Window or page search using a Rune text model |

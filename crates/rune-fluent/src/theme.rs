@@ -8,6 +8,7 @@ pub struct FluentTheme {
     pub(crate) forced_colors: bool,
     pub(crate) canvas: Color,
     pub(crate) surface: Color,
+    pub(crate) selected: Color,
     pub(crate) text: Color,
     pub(crate) button_fill: Color,
     pub(crate) button_text: Color,
@@ -47,9 +48,28 @@ impl FluentTheme {
         self.canvas
     }
 
+    /// Whether the platform supplied a user-selected system contrast palette.
+    pub fn forced_colors(self) -> bool {
+        self.forced_colors
+    }
+
     /// The background for content surfaces above the canvas.
     pub fn surface(self) -> Color {
         self.surface
+    }
+
+    /// Background of the current location or highlighted suggestion.
+    pub fn selected(self) -> Color {
+        self.selected
+    }
+
+    /// Foreground paired with the selected background, including in system contrast themes.
+    pub fn selected_text(self) -> Color {
+        if self.forced_colors {
+            self.button_active_text
+        } else {
+            self.text
+        }
     }
 
     /// Primary foreground on the canvas and content surfaces.
@@ -67,12 +87,38 @@ impl FluentTheme {
         self.accent
     }
 
+    /// Apply a brand accent and its paired ink while respecting the user's contrast palette.
+    pub fn with_accent(mut self, accent: Color, ink: Color) -> Self {
+        if !self.forced_colors {
+            self.accent = accent;
+            self.accent_hover = accent.mix(ink, 0.06);
+            self.accent_pressed = accent.mix(ink, 0.12);
+            self.on_accent = ink;
+            self.on_active_accent = ink;
+        }
+        self
+    }
+
+    pub fn control(self) -> Color {
+        self.button_fill
+    }
+    pub fn disabled_text(self) -> Color {
+        self.disabled_text
+    }
+    pub fn hover(self) -> Color {
+        self.hover
+    }
+    pub fn focus(self) -> Color {
+        self.focus
+    }
+
     /// The user-selected colors from a forced-colors or contrast theme.
     pub fn system_contrast(colors: SystemContrast) -> Self {
         Self {
             forced_colors: true,
             canvas: colors.window,
             surface: colors.window,
+            selected: colors.highlight,
             text: colors.text,
             button_fill: colors.button,
             button_text: colors.button_text,
@@ -105,29 +151,30 @@ impl FluentTheme {
             }
         };
         let pick = |light, dark_value| color(if dark { dark_value } else { light });
-        let text = pick(0x242424, 0xffffff);
-        let surface = pick(0xffffff, 0x292929);
+        let text = pick(0x191919, 0xfafafa);
+        let surface = pick(0xfdfdfd, 0x2b2b2b);
         let on_accent = pick(0xffffff, 0x102535);
         Self {
             forced_colors: false,
-            canvas: pick(0xf5f5f5, 0x202020),
+            canvas: pick(0xf3f3f3, 0x202020),
             surface,
+            selected: pick(0xe6e6e6, 0x303030),
             text,
-            button_fill: surface,
+            button_fill: pick(0xffffff, 0x383838),
             button_text: text,
             button_active_text: text,
             secondary_text: if increased_contrast {
                 text
             } else {
-                pick(0x616161, 0xd6d6d6)
+                pick(0x515151, 0xc6c6c6)
             },
             stroke: if increased_contrast {
                 text
             } else {
                 pick(0x8a8a8a, 0x777777)
             },
-            hover: pick(0xebebeb, 0x383838),
-            pressed: pick(0xd6d6d6, 0x474747),
+            hover: pick(0xf6f6f6, 0x333333),
+            pressed: pick(0xededed, 0x292929),
             accent: pick(0x0f6cbd, 0x61c5fa),
             accent_hover: pick(0x115ea3, 0x7acffb),
             accent_pressed: pick(0x0c3b66, 0x4aa5d9),

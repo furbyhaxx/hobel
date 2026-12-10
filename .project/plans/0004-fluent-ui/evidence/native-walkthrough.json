@@ -1,0 +1,13 @@
+{"events":[
+  {"t":6,"type":"mark","name":"overview"},
+  {"t":10,"type":"tap","key":"notebook","hold":0.08},
+  {"t":10.5,"type":"move","key":"note-0"},
+  {"t":11,"type":"mark","name":"notebook"},
+  {"t":14,"type":"tap","key":"note-0","hold":0.08},
+  {"t":15,"type":"mark","name":"detail"},
+  {"t":18,"type":"tap","key":"preferences","hold":0.08},
+  {"t":19,"type":"mark","name":"preferences"},
+  {"t":22,"type":"tap","key":"search","hold":0.08},
+  {"t":22.5,"type":"type","text":"river"},
+  {"t":24,"type":"mark","name":"search"}
+]}

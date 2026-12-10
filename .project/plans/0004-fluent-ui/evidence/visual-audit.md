@@ -33,7 +33,7 @@ Reviewed December 9, 2026. The Windows 11 Settings references are the six images
 
 ## Reproducing the Rune baseline
 
-The captures show the current implementation. From the repository root, run the gallery with the corresponding scene and `--size 1502x950 --scale 1 --theme dark`:
+These captures document the gallery before the approved redesign. To reproduce the baseline, use revision `67a57506a` and run the gallery with the corresponding scene and `--size 1502x950 --scale 1 --theme dark`:
 
 ```powershell
 $evidence = '.project/plans/0004-fluent-ui/evidence'

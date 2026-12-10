@@ -266,6 +266,7 @@ impl El {
             let (fit, above, above_boundary, transition) = (std::mem::replace(&mut c.aspect_fit, 0.0), c.above.take(), c.above_boundary.take(), c.transition.take());
             if fit > 0.0 || above.is_some() || above_boundary.is_some() || transition.is_some() {
                 let o = outer.cold_mut();
+                o.dropdown_width = std::mem::take(&mut c.dropdown_width);
                 (o.aspect_fit, o.above, o.above_boundary, o.transition) = (fit, above, above_boundary, transition);
             }
         }

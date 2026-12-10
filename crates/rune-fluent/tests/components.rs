@@ -177,3 +177,55 @@ fn text_meets_the_contrast_target_on_standard_primary_and_neutral_buttons() {
         }
     }
 }
+
+#[test]
+fn centered_slots_prefer_the_window_midpoint_then_clear_physical_captions() {
+    let mut chrome = ChromeInsets::default();
+    chrome.trailing = 138.0;
+    for (direction, expected) in [
+        (Direction::Ltr, (148.0, 422.0)),
+        (Direction::Rtl, (286.0, 422.0)),
+    ] {
+        assert_eq!(
+            chrome.centered_slot(direction, 720.0, 480.0, 148.0, 12.0),
+            expected
+        );
+        assert_eq!(
+            chrome.centered_slot(direction, 1502.0, 480.0, 148.0, 12.0),
+            (511.0, 480.0)
+        );
+    }
+    use rune_fluent::PaneMode;
+    assert_eq!(
+        [719.0, 720.0, 999.0, 1000.0].map(PaneMode::at),
+        [
+            PaneMode::Menu,
+            PaneMode::Rail,
+            PaneMode::Rail,
+            PaneMode::Expanded
+        ]
+    );
+}
+
+#[test]
+fn a_dropdown_tracks_its_anchor_and_caps_it_to_the_viewport() {
+    fn view(_: &(), cx: &mut Cx<()>) -> El {
+        col()
+            .w_full()
+            .h_full()
+            .child(el().key("trigger").size(cx.window_size().0 * 0.75, 34.0))
+            .child(col().key("popup").w(35.0).h(42.0).dropdown("trigger", 0.0))
+    }
+    let mut runtime = Runtime::new((), view, (400.0, 240.0), Env::default());
+    for width in [400.0, 320.0] {
+        runtime.set_viewport((width, 240.0), 1.0);
+        runtime.frame(0.016);
+        let popup = runtime
+            .elements()
+            .into_iter()
+            .find(|el| el.key.as_deref() == Some("popup"))
+            .unwrap();
+        assert_eq!(popup.rect[2], width * 0.75);
+        assert_eq!(popup.rect[1], 34.0);
+    }
+}

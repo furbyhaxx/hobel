@@ -10,6 +10,8 @@ pub struct TitleBar {
     title: String,
     leading: Option<El>,
     center: Option<El>,
+    center_size: Option<(f32, f32, f32)>,
+    below: bool,
     trailing: Option<El>,
     direction: Direction,
     fill: Option<Color>,
@@ -30,6 +32,8 @@ impl TitleBar {
             title: title.into(),
             leading: None,
             center: None,
+            center_size: None,
+            below: false,
             trailing: None,
             direction: Direction::Ltr,
             fill: None,
@@ -46,6 +50,21 @@ impl TitleBar {
     /// Make the content shrinkable if it should fit smaller windows.
     pub fn center(mut self, content: El) -> Self {
         self.center = Some(content);
+        self.center_size = None;
+        self
+    }
+
+    /// Center an input on the window and keep space for leading and trailing commands.
+    /// Reservations are logical points inside the native caption insets.
+    pub fn centered_slot(mut self, content: El, width: f32, before: f32, after: f32) -> Self {
+        self.center = Some(content);
+        self.center_size = Some((width, before, after));
+        self
+    }
+
+    /// Move a centered slot below the band while keeping the same focus and text-editing path.
+    pub fn slot_below(mut self, below: bool) -> Self {
+        self.below = below;
         self
     }
 
@@ -74,7 +93,7 @@ impl TitleBar {
 
     /// Reserves the current window's caption and full-screen reveal insets. Free space in
     /// the band moves the window. Interactive slots and their inner gaps stay in the app.
-    pub fn build<S>(self, cx: &Cx<S>, theme: &FluentTheme) -> El {
+    pub fn build<S>(mut self, cx: &Cx<S>, theme: &FluentTheme) -> El {
         let insets = cx.chrome_insets();
         let (start, end) = insets.inline_padding(self.direction);
         let height = if insets.height > 0.0 {
@@ -84,6 +103,51 @@ impl TitleBar {
         };
         let slot = |key, child| row().key(key).center_y().no_window_drag().child(child);
         let has_center = self.center.is_some();
+        let centered = self.center_size.map(|(width, before, after)| {
+            insets.centered_slot(self.direction, cx.window_size().0, width, before, after)
+        });
+        let floating = centered.and_then(|(offset, width)| {
+            let window = cx.window_size().0;
+            let (left, top, width, h) = if self.below {
+                (14.0, height, (window - 28.0).max(0.0), 34.0)
+            } else {
+                let left = if self.direction == Direction::Rtl {
+                    window - offset - width
+                } else {
+                    offset
+                };
+                (left, 0.0, width, height)
+            };
+            self.center.take().map(|child| {
+                row()
+                    .key("center-input")
+                    .absolute(left, top + insets.top)
+                    .w(width)
+                    .h(h)
+                    .center_y()
+                    .child(slot("input-slot", child).w_full())
+            })
+        });
+        let leading = row()
+            .key("identity")
+            .min_w(0.0)
+            .center_y()
+            .gap(8.0)
+            .children(self.leading.map(|child| slot("leading", child)))
+            .child(
+                text(self.title)
+                    .key("title")
+                    .font(FluentTheme::CAPTION)
+                    .color(theme.text())
+                    .shrink()
+                    .min_w(0.0)
+                    .selection_enabled(false)
+                    .truncate(),
+            );
+        let leading = match centered {
+            Some((offset, _)) if !self.below => leading.w((offset - start - 20.0).max(0.0)),
+            _ => leading.grow(1.0).shrink(),
+        };
         let mut band = row()
             .key("band")
             .dir(self.direction)
@@ -93,23 +157,14 @@ impl TitleBar {
             .pr(end + 12.0)
             .gap(8.0)
             .center_y()
-            .children(self.leading.map(|child| slot("leading", child)))
-            .child(
-                text(self.title)
-                    .key("title")
-                    .font(FluentTheme::CAPTION)
-                    .color(theme.text())
-                    .grow(1.0)
-                    .shrink()
-                    .min_w(0.0)
-                    .selection_enabled(false)
-                    .truncate(),
-            )
+            .child(leading.dir(self.direction))
             .children(
                 self.center
                     .map(|child| slot("center", child).min_w(0.0).shrink()),
             )
-            .children(has_center.then(|| el().key("end-gutter").grow(1.0).min_w(0.0)))
+            .children(
+                (has_center && !self.below).then(|| el().key("end-gutter").grow(1.0).min_w(0.0)),
+            )
             .children(self.trailing.map(|child| slot("trailing", child)));
         if insets.height > 0.0 {
             band = band.window_drag();
@@ -120,5 +175,7 @@ impl TitleBar {
             .fill(self.fill.unwrap_or_else(|| theme.canvas()))
             .children((insets.top > 0.0).then(|| el().key("reveal").h(insets.top)))
             .child(band)
+            .children((self.below && floating.is_some()).then(|| el().h(46.0)))
+            .children(floating)
     }
 }

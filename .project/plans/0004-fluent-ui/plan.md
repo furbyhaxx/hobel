@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Rune"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Rune Fluent controls."
   status: "published"
-  revision: 4
+  revision: 5
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-09T14:49:07+01:00"
+  updated_at: "2026-12-10T08:55:14+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 4
-      reason: "Submit the target frames for visual review"
-      changes: ["Twelve rendered design states and alternatives", "Six same-scale comparisons and a fresh Windows window capture", "Shell geometry, surface roles and interaction annotations"]
+    - revision: 5
+      reason: "Implement the approved two-column workspace and check its running window"
+      changes: ["Responsive native shell and controls", "Caption-aware geometry and dropdown sizing in Rune", "Running-app comparison and input checks"]
 ---
 
 # Build a Windows Fluent showcase for Rune
@@ -26,12 +26,11 @@ Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six su
 
 ## Progress
 
-- **Done** — The feature branch has the Rune Fluent crate, a functional Field Notes demo, caption contrast paint, and direction-aware chrome insets. The original five crate tests and scripted workflows passed. Fresh, comparable desktop baselines and six reference observations are in the audit. The baselines fail the new visual gate.
-- **Now** — Slice 1. Review the [target frames and annotated decisions](evidence/targets/review.md). Twelve frames are rendered. The six original user screenshots and the additional native Settings capture are in the private review board. Design approval is pending.
-- **Next** — Slice 2. After the user reviews the design, incorporate requested changes and build the shell against the accepted frames.
-- **Queued** — Slices 3–5. Apply that shell to the pages, finish anchored search and native integration, and run the release gate.
+- **Delivered** — Field Notes implements the approved Overview, Notebook, Archive, note editor, Preferences and Components pages. The Fluent shell uses the live window caption reservations and the search field keeps its editing identity when the layout changes.
+- **Design review** — [Compare ten target and implementation states at their original sizes](evidence/running/index.html). Five desktop comparisons use captures of the actual Windows client area. The other states use the same gallery with Rune’s offscreen GPU renderer.
+- **Verification** — [Read the measured geometry, interaction results and remaining platform coverage](evidence/running/results.md). The native replay can be repeated with `cargo run -p rune-fluent --example gallery -- --window-script .project/plans/0004-fluent-ui/evidence/native-walkthrough.json`.
 
-## Starting point
+## Starting point before the redesign
 
 | Area | Current entry points and behavior |
 | --- | --- |
@@ -56,26 +55,26 @@ Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six su
 
 **Depends on Slice 1.** Implement the selected visual frames first on Overview and Preferences with the existing route bodies.
 
-- [ ] Extend `src/theme.rs` and the relevant Rune Fluent skin files with the role tokens from Slice 1. Resolve forced colors from the actual platform palette. Use paired foreground/fill roles for active controls and preserve the app's existing sans slot. Keep palette values and layout metrics owned by the theme and shell, respectively.
-- [ ] Move the duplicated composition and breakpoint logic out of gallery `main.rs` into a reusable shell in `rune-fluent`. Keep route transitions and selection in gallery `state.rs`. The shell consumes an app title, navigation and page content; it owns width decisions, the pane/viewport geometry and scroll boundary. Start with expanded at 1000+, compact rail at 720–999, and an accessible menu at 330–719 points. Let larger text collapse sooner if the required content no longer fits.
-- [ ] Update `src/title_bar.rs` so a symmetric center position is attempted using the window midpoint, then clamped to the free area between title/commands and actual host caption reservations. Move the search field below the chrome at compact widths. Retain one live textbox across the layout change, or restore its focus and selection explicitly through Rune's existing focus and edit model when the old view unmounts. Keep the non-client hit test in Rune. Never infer the caption reservation from a fixed Windows button width.
-- [ ] Extend `tests/components.rs` for both sides' reservations, LTR/RTL, a long translated title, and the width boundaries (719/720 and 999/1000). Exercise keyboard tab order and drag hits over spaces between interactive slots. Verify that switching shell mode preserves the query, selected route and any focused text caret.
+- [x] Extend `src/theme.rs` and the relevant Rune Fluent skin files with the role tokens from Slice 1. Resolve forced colors from the actual platform palette. Use paired foreground/fill roles for active controls and preserve the app's existing sans slot. Keep palette values and layout metrics owned by the theme and shell, respectively.
+- [x] Move the duplicated composition and breakpoint logic out of gallery `main.rs` into a reusable shell in `rune-fluent`. Keep route transitions and selection in gallery `state.rs`. The shell consumes an app title, navigation and page content; it owns width decisions, the pane/viewport geometry and scroll boundary. Start with expanded at 1000+, compact rail at 720–999, and an accessible menu at 330–719 points. Let larger text collapse sooner if the required content no longer fits.
+- [x] Update `src/title_bar.rs` so a symmetric center position is attempted using the window midpoint, then clamped to the free area between title/commands and actual host caption reservations. Move the search field below the chrome at compact widths. Retain one live textbox across the layout change, or restore its focus and selection explicitly through Rune's existing focus and edit model when the old view unmounts. Keep the non-client hit test in Rune. Never infer the caption reservation from a fixed Windows button width.
+- [x] Extend `tests/components.rs` for both sides' reservations, LTR/RTL, a long translated title, and the width boundaries (719/720 and 999/1000). Exercise keyboard tab order and drag hits over spaces between interactive slots. Verify that switching shell mode preserves the query, selected route and any focused text caret.
 
 **Done when:** desktop Overview and Preferences share body geometry, have one current navigation item, and visually match the selected shell frames. At 330 the window actions, menu, search and content remain operable without clipping or horizontal scrolling. At 1502 wide the shell passes the measurements in Slice 1 based on the rendered tree, and produces dark/light captures at the specified scale.
 
 ## Slice 3 — Compose the actual pages and settings controls
 
-- [ ] Add a reusable settings row with label/supporting text/icon/action slots and a disclosure variant using `rune-kit/src/headless/disclosure.rs`. A row is either a full-row action or a container for separate controls. Use one keyboard stop for the former and native semantics for switch/disclosure state. Add wrapping and share the row layout across Notebook, Preferences and the component gallery.
-- [ ] Replace the Overview gradient hero with a compact workspace header and useful grouped actions. Build the two-column desktop composition from existing notes, collections and preferences. Preserve a single column below the tested content-width breakpoint. Use original Field Notes treatments for icons and grouping. Dense list and detail pages show real notes, not decorative copies of system settings entries.
-- [ ] Give Notebook and Edit note a shared page-header hierarchy. Edit note shows its section in a breadcrumb, retains the Notebook or Archive selection, and makes Back return to the originating collection and position. Preferences groups existing settings with a real disclosure path and uses descriptive off/on and disabled states only where the setting behavior warrants them.
-- [ ] Add captures of hover, focus, selection and expanded states plus a compact long-title case. Re-run the existing note CRUD and preferences flows and verify one accessible invocation per control and no clipped descriptions.
+- [x] Add a reusable settings row with label/supporting text/icon/action slots and a disclosure variant using `rune-kit/src/headless/disclosure.rs`. A row is either a full-row action or a container for separate controls. Use one keyboard stop for the former and native semantics for switch/disclosure state. Add wrapping and share the row layout across Notebook, Preferences and the component gallery.
+- [x] Replace the Overview gradient hero with a compact workspace header and useful grouped actions. Build the two-column desktop composition from existing notes, collections and preferences. Preserve a single column below the tested content-width breakpoint. Use original Field Notes treatments for icons and grouping. Dense list and detail pages show real notes, not decorative copies of system settings entries.
+- [x] Give Notebook and Edit note a shared page-header hierarchy. Edit note shows its section in a breadcrumb, retains the Notebook or Archive selection, and makes Back return to the originating collection and position. Preferences groups existing settings with a real disclosure path and uses descriptive off/on and disabled states only where the setting behavior warrants them.
+- [x] Add captures of hover, focus, selection and expanded states plus a compact long-title case. Re-run the existing note CRUD and preferences flows and verify one accessible invocation per control and no clipped descriptions.
 
 **Done when:** the page frames satisfy the agreed density, grouping, type and state annotations and every visible action changes or navigates real demo state. The gallery tests selection, disclosure, switch, and route behavior rather than relying on static render assertions alone.
 
 ## Slice 4 — Layer search over the current route
 
-- [ ] Use existing combobox/popover mechanics where they fit. Implement the suggestion state in a typed state machine. The default route remains mounted and retains its scroll position while typing. An anchored list owns loading/empty/match states and dismissal, while the editor retains focus and IME ownership. Style the focused input's lower edge and match the popup's width and leading edge to the input when space allows. Retain a strong keyboard focus treatment in forced colors. Enter on a selected result or clicking one navigates. An explicit all-results action may use the existing results route.
-- [ ] Add deterministic gallery scenes for focused search, an active suggestion over Preferences, and no match. Exercise Arrow Up/Down, Enter, Escape, clear, click-away, keyboard focus return and IME composition. Constrain the panel to available space at narrow widths and keep it out of the caption overlay. The tree exposes the active result, and there is no Tab trap.
+- [x] Use existing combobox/popover mechanics where they fit. Implement the suggestion state in a typed state machine. The default route remains mounted and retains its scroll position while typing. An anchored list owns loading/empty/match states and dismissal, while the editor retains focus and IME ownership. Style the focused input's lower edge and match the popup's width and leading edge to the input when space allows. Retain a strong keyboard focus treatment in forced colors. Enter on a selected result or clicking one navigates. An explicit all-results action may use the existing results route.
+- [x] Add deterministic gallery scenes for focused search, an active suggestion over Preferences, and no match. Exercise Arrow Up/Down, Enter, Escape, clear, click-away, keyboard focus return and IME composition. Constrain the panel to available space at narrow widths and keep it out of the caption overlay. The tree exposes the active result, and there is no Tab trap.
 
 **Done when:** the search frame shows the original page behind the suggestion panel, its first result is reachable by keyboard, and closing it leaves route, focus and scroll in the specified state.
 
@@ -83,7 +82,8 @@ Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six su
 
 - [ ] Verify focus and backdrop behavior against the real compositor. If application-only focus flags cannot correctly represent activation across windows, add a tracked activation read alongside `Cx::window_backdrop` through the existing host event, with inner-context and memo propagation tests. Request Mica only when supported and use an opaque solid canvas whenever the material is unavailable, inactive, contrast-forced, or reduced-transparency is active. Keep caption behavior in Rune. Only change the host implementation for a demonstrated gap, with a test at its owner.
 - [ ] At 100% and 150% DPI, check resize, maximize and restore, Snap Layouts via maximize hover and Win+Z, Alt+Space, drag and double-click on free title-band space, clicks through the search and menu slots, keyboard focus in the caption-adjacent controls, and inactive caption appearance. Check Narrator, a forced-colors theme, transparency off, and move the window between differently scaled displays if available. Capture evidence from the live window. On other desktop hosts verify caption avoidance and a usable opaque fallback before claiming support.
-- [ ] Replace the README hero evidence only after the current visual frames and behaviors pass inspection. Update the progress list with the actual results. Track the headless first-transition outlier in a native `--profile perf` run and confirm idle redraws stop. Run `scripts/motion-audit` with a scenario if changing motion.
+- [x] Promote the verified Windows Overview to the crate README and link the ten-state comparison.
+- [ ] Track the headless first-transition outlier in a native `--profile perf` run and confirm idle redraws stop. Run `scripts/motion-audit` with a scenario if changing motion.
 
 **Done when:** Windows behaves like a native Rune desktop window and every visual result meets the annotated design frames and common workflow tests. Record any required native verification unavailable on the current host as pending; headless results alone do not close it.
 

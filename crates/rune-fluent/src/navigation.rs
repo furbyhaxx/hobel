@@ -12,6 +12,7 @@ pub struct NavigationItem {
     icon: &'static Icon,
     current: bool,
     compact: bool,
+    tint: Option<Color>,
 }
 
 impl NavigationItem {
@@ -22,6 +23,7 @@ impl NavigationItem {
             icon,
             current: false,
             compact: false,
+            tint: None,
         }
     }
 
@@ -36,18 +38,27 @@ impl NavigationItem {
         self
     }
 
+    pub fn icon_color(mut self, color: Color) -> Self {
+        self.tint = Some(color);
+        self
+    }
+
     pub fn build<S: 'static>(
         self,
         theme: &FluentTheme,
         action: impl Fn(&mut S, &mut Tx) + 'static,
     ) -> El {
-        let glyph_color = if self.current {
-            theme.accent()
+        let glyph_color = if !theme.forced_colors
+            && let Some(color) = self.tint
+        {
+            color
+        } else if self.current {
+            theme.selected_text()
         } else {
             theme.text()
         };
         let base = if self.current {
-            theme.surface()
+            theme.selected()
         } else {
             Color::TRANSPARENT
         };
@@ -57,17 +68,21 @@ impl NavigationItem {
             .h(16.0)
             .radius(1.5)
             .fill(if self.current {
-                theme.accent()
+                if theme.forced_colors {
+                    theme.selected_text()
+                } else {
+                    theme.accent()
+                }
             } else {
                 Color::TRANSPARENT
             })
             .a11y_hidden();
         let mut visual = row()
             .key(self.key)
-            .h(40.0)
+            .h(36.0)
             .gap(9.0)
             .center_y()
-            .px(8.0)
+            .px(2.0)
             .radius(6.0)
             .fill(base)
             .hover_fill(theme.hover)
@@ -88,7 +103,11 @@ impl NavigationItem {
             visual = visual.w_full().child(
                 text(self.label.clone())
                     .font(FluentTheme::BODY)
-                    .color(theme.text())
+                    .color(if self.current {
+                        theme.selected_text()
+                    } else {
+                        theme.text()
+                    })
                     .group_color(theme.button_active_text)
                     .shrink()
                     .truncate()

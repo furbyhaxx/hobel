@@ -47,6 +47,7 @@ impl El {
         let cold = self.cold_mut();
         cold.above = Some(Anchor { key: key.into(), side, align, gap, fit: false, unscaled: false, round: false });
         cold.above_boundary = None;
+        cold.dropdown_width = false;
         self
     }
     /// [`El::anchored`], sized to the window as Floating UI's `size` middleware sizes a
@@ -64,6 +65,14 @@ impl El {
         }
         e
     }
+    /// Fit a dropdown above or below its anchor and take the anchor's width, within
+    /// the visible boundary. Resolves during layout, including the first frame.
+    pub fn dropdown(self, key: impl Into<String>, gap: f32) -> Self {
+        let mut surface = self.anchored_fit(key, Side::Bottom, Align::Start, gap);
+        surface.cold_mut().dropdown_width = true;
+        surface
+    }
+
     /// Keep this [`El::anchored`] overlay at window scale instead of its anchor's zoom, for an
     /// overlay that zooms its own content (or must not zoom). Call it after `anchored`.
     pub fn anchored_unscaled(mut self) -> Self {

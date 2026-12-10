@@ -208,6 +208,17 @@ pub struct ChromeInsets {
 }
 
 impl ChromeInsets {
+    /// Logical offset and width of a centered title-bar slot. Keep the slot at the window
+    /// midpoint when possible, then shift or shrink it to clear captions and app commands.
+    /// The command reservations include any desired spacing around the slot.
+    pub fn centered_slot(self, direction: crate::Direction, window: f32, preferred: f32, before: f32, after: f32) -> (f32, f32) {
+        let (start, end) = self.inline_padding(direction);
+        let left = (start + before.max(0.0)).min(window);
+        let right = (window - end - after.max(0.0)).max(left);
+        let width = preferred.max(0.0).min(right - left);
+        (((window - width) * 0.5).clamp(left, (right - width).max(left)), width)
+    }
+
     pub(crate) fn new(leading: f32, trailing: f32, height: f32) -> Self {
         Self { leading, trailing, height, top: 0.0 }
     }
