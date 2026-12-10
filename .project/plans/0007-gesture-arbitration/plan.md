@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T14:52:18+01:00"
+  updated_at: "2026-12-10T15:28:22+01:00"
   created_by: "nukii"
-  updated_by: "nukii"
+  updated_by: "orchestrator"
   changelog:
-    - revision: 1
-      reason: "Initial plan derived from RES-ui-framework-landscape-2026 (Flutter GestureArena)"
-      changes: ["Created PLAN-0007 covering GestureArena state machine, recognizer integration, and conflict tests"]
+    - revision: 2
+      reason: "Record the partial arena implementation and remaining integration work"
+      changes: ["Added an unverified test-only arena prototype; runtime wiring and validation remain open"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -25,7 +25,7 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 ## Progress
 
 - **Done** — Existing pointer/touch/gesture routing in `crates/hobel/src/runtime/input/{touch.rs,touch_machine.rs,gesture.rs,pointer/claim.rs,pointer/drag.rs,pointer/press.rs}`.
-- **Now** — Slice 1: pure `hobel::machine` `GestureArena` state machine with per-pointer entries, slop/timing rules, and cancellation.
+- **Now** — Slice 1: test-only arena prototype and transition tests are present but unverified; register the production module, finish tracing, and validate the state machine.
 - **Next** — Slice 2: wire scroll, drag, tap/double-tap/long-press, text selection, and pinch recognizers into the arena.
 - **Later** — Slice 3: multi-pointer teams, platform-specific slop tuning (iOS/Android/desktop), and trace/inspector diagnostics.
 
