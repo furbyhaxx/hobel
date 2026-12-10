@@ -342,3 +342,106 @@ fn tracing_records_candidate_timer_and_winner() {
         ]
     );
 }
+
+#[test]
+fn independent_pointers_and_reused_pointer_ids() {
+    let mut arena = GestureArena::default();
+    for pointer in [7, 8] {
+        arena.step(ArenaEvent::Down { pointer }, false);
+        arena.step(
+            ArenaEvent::Add {
+                pointer,
+                id: RecognizerId(1),
+                node: NodeId(pointer),
+                kind: RecognizerKind::Tap,
+            },
+            false,
+        );
+    }
+    assert_eq!(
+        arena
+            .step(ArenaEvent::PointerCancel(7), false)
+            .into_iter()
+            .collect::<Vec<_>>(),
+        [PointerEffect {
+            pointer: 7,
+            effect: ArenaEffect::Cancel(RecognizerId(1))
+        }]
+    );
+    assert_eq!(
+        arena
+            .step(
+                ArenaEvent::Accept {
+                    pointer: 8,
+                    id: RecognizerId(1)
+                },
+                false
+            )
+            .into_iter()
+            .collect::<Vec<_>>(),
+        [PointerEffect {
+            pointer: 8,
+            effect: ArenaEffect::Won(RecognizerId(1))
+        }]
+    );
+    arena.step(ArenaEvent::Finish(8), false);
+    arena.step(ArenaEvent::Down { pointer: 7 }, false);
+    arena.step(
+        ArenaEvent::Add {
+            pointer: 7,
+            id: RecognizerId(2),
+            node: NodeId(7),
+            kind: RecognizerKind::Tap,
+        },
+        false,
+    );
+    assert_eq!(
+        arena
+            .step(
+                ArenaEvent::Accept {
+                    pointer: 7,
+                    id: RecognizerId(2)
+                },
+                false
+            )
+            .into_iter()
+            .collect::<Vec<_>>(),
+        [PointerEffect {
+            pointer: 7,
+            effect: ArenaEffect::Won(RecognizerId(2))
+        }]
+    );
+}
+
+#[test]
+fn unmount_is_delivered_to_every_pointer_competing_for_the_node() {
+    let mut arena = GestureArena::default();
+    for pointer in [1, 2] {
+        arena.step(ArenaEvent::Down { pointer }, false);
+        arena.step(
+            ArenaEvent::Add {
+                pointer,
+                id: RecognizerId(1),
+                node: NodeId(42),
+                kind: RecognizerKind::Tap,
+            },
+            false,
+        );
+    }
+    assert_eq!(
+        arena
+            .step(ArenaEvent::NodeUnmounted(NodeId(42)), false)
+            .into_iter()
+            .collect::<Vec<_>>(),
+        [
+            PointerEffect {
+                pointer: 1,
+                effect: ArenaEffect::Cancel(RecognizerId(1))
+            },
+            PointerEffect {
+                pointer: 2,
+                effect: ArenaEffect::Cancel(RecognizerId(1))
+            }
+        ]
+    );
+}

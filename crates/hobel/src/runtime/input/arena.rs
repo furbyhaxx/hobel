@@ -103,6 +103,79 @@ pub(super) enum ArenaEvent {
     NodeUnmounted(NodeId),
     FocusLost,
     PointerCancel(u64),
+    Finish(u64),
+}
+
+#[derive(Debug, Default)]
+pub(super) struct GestureArena {
+    entries: Vec<ArenaState>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct PointerEffect {
+    pub(super) pointer: u64,
+    pub(super) effect: ArenaEffect,
+}
+
+impl ArenaState {
+    fn pointer(&self) -> Option<u64> {
+        match self {
+            Self::Open { pointer, .. }
+            | Self::Closed { pointer, .. }
+            | Self::Resolved { pointer, .. } => Some(*pointer),
+            Self::Idle | Self::Cancelled => None,
+        }
+    }
+}
+
+impl GestureArena {
+    pub(super) fn step(&mut self, event: ArenaEvent, tracing: bool) -> Effects<PointerEffect> {
+        let pointer = match event {
+            ArenaEvent::Down { pointer }
+            | ArenaEvent::Add { pointer, .. }
+            | ArenaEvent::Close { pointer, .. }
+            | ArenaEvent::Accept { pointer, .. }
+            | ArenaEvent::Reject { pointer, .. }
+            | ArenaEvent::Hold { pointer, .. }
+            | ArenaEvent::Release { pointer, .. }
+            | ArenaEvent::PointerCancel(pointer)
+            | ArenaEvent::Finish(pointer) => Some(pointer),
+            ArenaEvent::NodeUnmounted(_) | ArenaEvent::FocusLost => None,
+        };
+        if let ArenaEvent::Down { pointer } = event
+            && !self
+                .entries
+                .iter()
+                .any(|state| state.pointer() == Some(pointer))
+        {
+            if let Some(state) = self
+                .entries
+                .iter_mut()
+                .find(|state| state.pointer().is_none())
+            {
+                step(state, event, tracing);
+                return Effects::none();
+            }
+            let mut state = ArenaState::default();
+            step(&mut state, event, tracing);
+            self.entries.push(state);
+            return Effects::none();
+        }
+        let mut effects = Effects::none();
+        for state in &mut self.entries {
+            if let Some(id) = state.pointer()
+                && (pointer.is_none() || Some(id) == pointer)
+            {
+                effects.extend(step(state, event, tracing).into_iter().map(|effect| {
+                    PointerEffect {
+                        pointer: id,
+                        effect,
+                    }
+                }));
+            }
+        }
+        effects
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,6 +185,7 @@ pub(super) enum Reason {
     TimerReleased,
     Accepted,
     LastStanding,
+    Lost,
     Rejected,
     Unmounted,
     FocusLost,
@@ -172,7 +246,7 @@ fn win(
         } else if live(member.disposition) {
             member.disposition = MemberDisposition::Rejected;
             effects.push(ArenaEffect::Cancel(member.id));
-            record(&mut effects, tracing, pointer, member.id, reason);
+            record(&mut effects, tracing, pointer, member.id, Reason::Lost);
         }
     }
     effects
@@ -305,6 +379,7 @@ pub(super) fn step(
             }
             cancel_all = true;
         }
+        ArenaEvent::Finish(p) if p == pointer => cancel_all = true,
         _ => {}
     }
     if cancel_all {

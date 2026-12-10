@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 3
+  revision: 4
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T15:33:03+01:00"
+  updated_at: "2026-12-10T19:13:43+01:00"
   created_by: "nukii"
   updated_by: "orchestrator"
   changelog:
-    - revision: 3
-      reason: "Clarify arena hold semantics and remaining integration work"
-      changes: ["Keep held closure pending until sweep, record candidate and timer traces, and expose the test-only arena at its intended module path"]
+    - revision: 4
+      reason: "Track per-pointer arena prototype progress"
+      changes: ["Add independent pointer lifecycles and unmount dispatch; pure tests pass in isolation, runtime wiring and Cargo validation remain open"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -25,7 +25,7 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 ## Progress
 
 - **Done** — Existing pointer/touch/gesture routing in `crates/hobel/src/runtime/input/{touch.rs,touch_machine.rs,gesture.rs,pointer/claim.rs,pointer/drag.rs,pointer/press.rs}`.
-- **Now** — Slice 1: test-only arena prototype and transition tests are present but unverified; register the production module, finish tracing, and validate the state machine. Held closure waits for an explicit sweep; candidate and timer transitions emit trace records.
+- **Now** — Slice 1: test-only arena prototype includes independent pointer lifecycles and transition tests passing in isolation; register the production module, finish tracing, and validate the Cargo test target. Held closure waits for an explicit sweep; candidate and timer transitions emit trace records.
 - **Next** — Slice 2: wire scroll, drag, tap/double-tap/long-press, text selection, and pinch recognizers into the arena.
 - **Later** — Slice 3: multi-pointer teams, platform-specific slop tuning (iOS/Android/desktop), and trace/inspector diagnostics.
 
