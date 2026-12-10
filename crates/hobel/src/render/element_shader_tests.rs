@@ -14,6 +14,87 @@ fn fs_main(in: HobelShaderIn) -> @location(0) vec4<f32> {
 }
 "#;
 
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct CheckedParams {
+    color: [f32; 4],
+}
+
+impl crate::ShaderParams for CheckedParams {
+    const FIELDS: &'static [crate::ShaderParamField] = &[crate::ShaderParamField {
+        name: "color",
+        ty: "vec4<f32>",
+        offset: 0,
+        size: 16,
+    }];
+}
+
+#[test]
+fn checked_params_validate_before_upload() {
+    let shader = ElementShader::new(INVERT_WGSL)
+        .params(&CheckedParams {
+            color: [0.25, 0.5, 0.75, 1.0],
+        })
+        .unwrap();
+    assert_eq!(shader.uniform_data().resolve().0[0], [0.25, 0.5, 0.75, 1.0]);
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct Bad([f32; 4]);
+    impl crate::ShaderParams for Bad {
+        const FIELDS: &'static [crate::ShaderParamField] = &[crate::ShaderParamField {
+            name: "color",
+            ty: "vec4<f32>",
+            offset: 4,
+            size: 16,
+        }];
+        fn validate_layout() -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let error = ElementShader::new(INVERT_WGSL)
+        .params(&Bad([0.0; 4]))
+        .unwrap_err();
+    assert!(error.contains("color"));
+}
+
+#[test]
+fn checked_params_accept_the_full_uniform_capacity() {
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct Wide {
+        first: [f32; 4],
+        padding: [[f32; 4]; 14],
+        last: [f32; 4],
+    }
+    impl crate::ShaderParams for Wide {
+        const FIELDS: &'static [crate::ShaderParamField] = &[
+            crate::ShaderParamField {
+                name: "first",
+                ty: "vec4<f32>",
+                offset: 0,
+                size: 16,
+            },
+            crate::ShaderParamField {
+                name: "last",
+                ty: "vec4<f32>",
+                offset: 240,
+                size: 16,
+            },
+        ];
+    }
+    let shader = ElementShader::new(INVERT_WGSL)
+        .params(&Wide {
+            first: [0.0; 4],
+            padding: [[0.0; 4]; 14],
+            last: [1.0, 2.0, 3.0, 4.0],
+        })
+        .unwrap();
+    let (params, count) = shader.uniform_data().resolve();
+    assert_eq!(count, 64);
+    assert_eq!(params[15], [1.0, 2.0, 3.0, 4.0]);
+}
+
 const LIVE_TINT_WGSL: &str = r#"
 @fragment
 fn fs_main(in: HobelShaderIn) -> @location(0) vec4<f32> {

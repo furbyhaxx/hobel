@@ -1,1 +1,1 @@
-- Custom element shaders can opt into the visibility-gated runtime clock with `ShaderSpec::uses_time(true)`.
+- Custom element shaders can opt into the visibility-gated runtime clock with `ShaderSpec::uses_time(true)` and supply checked plain-data parameters with `ShaderParams`.

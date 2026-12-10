@@ -558,6 +558,8 @@ pub use render::GpuLossPolicy;
 pub use render::MAX_BACKDROP_BLURS;
 pub use render::PrewarmEffects;
 pub use render::RendererKind;
+pub use render::ShaderParamField;
+pub use render::ShaderParams;
 pub use render::gpu_events::GpuEvent;
 pub use render::gpu_events::on_gpu;
 pub use render::prewarm_gpu;

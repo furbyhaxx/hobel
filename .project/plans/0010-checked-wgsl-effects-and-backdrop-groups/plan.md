@@ -5,15 +5,15 @@ document:
   title: "Checked user-authored WGSL effects and grouped backdrop blur capture"
   description: "Upgrade El::shader with build-time WGSL validation, checked Rust-to-GPU uniform layouts, explicit filter reach for partial damage, and idle-stop; add BackdropGroup to coalesce sibling backdrop blur captures."
   status: "draft"
-  revision: 3
+  revision: 4
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T15:32:14+01:00"
+  updated_at: "2026-12-10T19:13:43+01:00"
   created_by: "nukii"
   updated_by: "Hobel"
   changelog:
-    - revision: 3
-      reason: "Clarify the remaining shader validation and damage boundaries"
-      changes: ["Record the test-only Naga constraint and the window presentation damage path"]
+    - revision: 4
+      reason: "Add typed shader parameters and clarify the remaining effect boundaries"
+      changes: ["Record the runtime layout contract and test-only WGSL verification"]
 ---
 
 # Checked user-authored WGSL effects and grouped backdrop blur capture
@@ -24,9 +24,9 @@ App and component authors can attach custom WGSL effects (`El::shader`) with com
 
 ## Progress
 
-- **Done** — Existing shader pipeline, damage and backdrop blur infrastructure; `ShaderSpec::uses_time` uses the existing visibility-gated shader clock.
-- **Now** — Slice 1: typed `ShaderParams` contract, layout validation, filter-reach damage expansion, and clock visibility validation. Keep Naga out of runtime dependencies: test-only validation cannot expose a public application-side checker, which needs a build-time mechanism. The window presentation damage plan is in `crates/hobel/src/window/surface/damage.rs`; updating only renderer damage cannot expand presented rectangles. Cargo checks are blocked when the worktree is outside Kache's approved source roots.
-- **Next** — Slice 2: `BackdropGroup` shared backdrop capture and identical-blur coalescing. Capture and pyramid execution live in `crates/hobel/src/render/backdrop_blur.rs`; move planning into `backdrop_group.rs` without growing that file past its ceiling.
+- **Done** — Existing shader pipeline, damage and backdrop blur infrastructure; `ShaderSpec::uses_time` uses the existing visibility-gated shader clock. Typed parameters check descriptor packing at runtime, and Naga compares WGSL fields in tests.
+- **Now** — Finish Slice 1 validation, including offscreen and clipped clocks, and implement filter reach. `crates/hobel/src/render/layers.rs` must include shader reach in layer input bounds as well as expanding redraw and presentation damage; otherwise neighborhood samples near clips and viewport edges are lost.
+- **Next** — Slice 2: `BackdropGroup` shared backdrop capture and identical-blur coalescing. Capture and pyramid execution live in `crates/hobel/src/render/backdrop_blur.rs`; move planning into `backdrop_group.rs` without growing that file past its ceiling. Reuse must be scoped to the active pass (`crates/hobel/src/render/pass.rs` and `crates/hobel/src/render/draw.rs`), including partial draw ranges and interrupted passes; overlapping output rectangles are not the only hazard when a later blur samples an earlier output.
 - **Later** — Slice 3: `hobel-ref` CPU fallback/diagnostics and WebGL2/Metal capability reporting.
 
 ## Current behavior and entry points
@@ -39,7 +39,7 @@ App and component authors can attach custom WGSL effects (`El::shader`) with com
 | Compositor | `crates/hobel/src/compose.rs` |
 | CPU reference oracle | `crates/hobel-ref/src/` |
 
-Today `El::shader` packs raw `[Vec4; 16]` params without typed field-layout verification against the WGSL struct and does not declare pixel sampling reach for partial-damage rects. `ShaderSpec::uses_time` opts into the visibility-gated clock. Each `El::backdrop_blur` captures its own backdrop pyramid even when sibling cards share the same background.
+Today `El::shader` accepts checked typed parameters but does not declare neighborhood sampling reach. `ShaderSpec::uses_time` opts into the visibility-gated clock. Each `El::backdrop_blur` captures its own backdrop pyramid even when sibling cards share the same background.
 
 ## Slice 1 — Checked `ShaderParams`, filter reach, and idle-safe time
 

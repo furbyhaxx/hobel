@@ -18,6 +18,63 @@ pub(crate) const LAYER_SHADER_PARAM: f32 = 2.0;
 /// Maximum number of compiled element-shader pipelines retained in the per-renderer LRU cache.
 pub(crate) const MAX_SHADER_PIPELINES: usize = 64;
 
+/// A field in the caller's packed shader parameters. Offsets are relative to `u_hobel.params`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShaderParamField {
+    /// Field name in the WGSL parameter struct.
+    pub name: &'static str,
+    /// WGSL scalar or vector type, such as `f32` or `vec4<f32>`.
+    pub ty: &'static str,
+    /// Byte offset from the beginning of the parameters.
+    pub offset: usize,
+    /// Field size in bytes, excluding padding.
+    pub size: usize,
+}
+
+/// Plain-data shader parameters whose fields describe their WGSL layout.
+///
+/// Implementations must describe the actual Rust fields and offsets, for example with
+/// `std::mem::offset_of!`. Pass a value through [`crate::ElementShader::params`].
+/// Supported fields are 32-bit `f32`, `u32` and `i32` scalars and their two-, three- and
+/// four-component WGSL vectors. Include explicit padding in the Rust type where necessary.
+pub trait ShaderParams: Pod {
+    /// Fields in increasing byte-offset order.
+    const FIELDS: &'static [ShaderParamField];
+
+    /// Checks field alignment, sizes, ordering and the 256-byte parameter limit.
+    fn validate_layout() -> Result<(), String> {
+        validate_params::<Self>()
+    }
+}
+
+pub(crate) fn validate_params<T: ShaderParams>() -> Result<(), String> {
+    let size = size_of::<T>();
+    if size > crate::MAX_SHADER_UNIFORM_BYTES || size % 4 != 0 {
+        return Err(format!("shader parameters have invalid size {size} (maximum 256 bytes, aligned to 4)"));
+    }
+    let mut end = 0usize;
+    for (index, field) in T::FIELDS.iter().enumerate() {
+        let (align, expected) = match field.ty {
+            "f32" | "u32" | "i32" => (4, 4),
+            "vec2<f32>" | "vec2<u32>" | "vec2<i32>" => (8, 8),
+            "vec3<f32>" | "vec3<u32>" | "vec3<i32>" => (16, 12),
+            "vec4<f32>" | "vec4<u32>" | "vec4<i32>" => (16, 16),
+            _ => return Err(format!("shader field {} has unsupported WGSL type {}", field.name, field.ty)),
+        };
+        if field.name.is_empty() || T::FIELDS[..index].iter().any(|f| f.name == field.name) {
+            return Err(format!("shader field {:?} has an empty or duplicate name", field.name));
+        }
+        if field.size != expected || field.offset % align != 0 || field.offset < end {
+            return Err(format!("shader field {}: type {} requires size {expected} and alignment {align}, got offset {} and size {}", field.name, field.ty, field.offset, field.size));
+        }
+        end = field.offset.checked_add(field.size).ok_or_else(|| format!("shader field {} exceeds parameter bounds", field.name))?;
+        if end > size {
+            return Err(format!("shader field {} ends at {end}, beyond parameter size {size}", field.name));
+        }
+    }
+    Ok(())
+}
+
 /// WGSL prelude prepended before every caller-supplied element fragment shader.
 pub const ELEMENT_SHADER_PRELUDE_WGSL: &str = r#"
 struct HobelShaderUniforms {

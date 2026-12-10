@@ -19,6 +19,66 @@ use std::sync::{Arc, Mutex};
 
 use crate::machine::{Attempt, Effects, Seq};
 
+#[cfg(test)]
+pub(super) fn check_params<T: crate::ShaderParams>(source: &str, name: &str) -> Result<(), String> {
+    use naga::{ScalarKind, TypeInner, VectorSize};
+    super::element_shader::validate_params::<T>()?;
+    let module = naga::front::wgsl::parse_str(source).map_err(|e| e.emit_to_string(source))?;
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::default(),
+    )
+    .validate(&module)
+    .map_err(|e| e.to_string())?;
+    let (_, ty) = module
+        .types
+        .iter()
+        .find(|(_, ty)| ty.name.as_deref() == Some(name))
+        .ok_or_else(|| format!("WGSL struct {name} not found"))?;
+    let TypeInner::Struct { members, span } = &ty.inner else {
+        return Err(format!("WGSL {name} is not a struct"));
+    };
+    if members.len() != T::FIELDS.len() {
+        return Err(format!("WGSL {name}: field count differs from Rust"));
+    }
+    let mut layout = naga::proc::Layouter::default();
+    layout.update(module.to_ctx()).map_err(|e| e.to_string())?;
+    for (member, field) in members.iter().zip(T::FIELDS) {
+        let scalar = |s: naga::Scalar| match (s.kind, s.width) {
+            (ScalarKind::Float, 4) => Some("f32"),
+            (ScalarKind::Uint, 4) => Some("u32"),
+            (ScalarKind::Sint, 4) => Some("i32"),
+            _ => None,
+        };
+        let actual = match module.types[member.ty].inner {
+            TypeInner::Scalar(s) => scalar(s).map(str::to_owned),
+            TypeInner::Vector { size, scalar: s } => scalar(s).map(|s| {
+                let n = match size {
+                    VectorSize::Bi => 2,
+                    VectorSize::Tri => 3,
+                    VectorSize::Quad => 4,
+                };
+                format!("vec{n}<{s}>")
+            }),
+            _ => None,
+        };
+        if member.name.as_deref() != Some(field.name)
+            || actual.as_deref() != Some(field.ty)
+            || member.offset as usize != field.offset
+            || layout[member.ty].size as usize != field.size
+        {
+            return Err(format!(
+                "shader field {} differs from WGSL (name {:?}, type {:?}, offset {}, size {})",
+                field.name, member.name, actual, member.offset, layout[member.ty].size
+            ));
+        }
+    }
+    if *span as usize != std::mem::size_of::<T>() {
+        return Err(format!("WGSL {name}: struct size differs from Rust"));
+    }
+    Ok(())
+}
+
 /// A browser's answer to an async primary-shader error-scope check: `None` while pending,
 /// `Some(None)` when accepted, `Some(Some(why))` when rejected.
 pub(crate) type Answer = Arc<Mutex<Option<Option<String>>>>;
@@ -29,7 +89,10 @@ pub(crate) type WakeSlot = Arc<Mutex<Option<crate::Waker>>>;
 
 /// Pops browser WebGPU error scopes into a shared [`Answer`] and wakes `wake` once resolved.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn pop_scope_answer(scopes: crate::platform::web::health::Scopes, wake: &WakeSlot) -> Answer {
+pub(crate) fn pop_scope_answer(
+    scopes: crate::platform::web::health::Scopes,
+    wake: &WakeSlot,
+) -> Answer {
     let answer = Answer::default();
     let to = answer.clone();
     let wake = wake.clone();
@@ -148,7 +211,10 @@ pub(crate) enum UberCheckEvent {
     /// Started an async browser error-scope check for the primary shader/pipeline.
     Started(Answer),
     /// The browser answered check `attempt` (`None` = accepted, `Some` = rejected).
-    Answered { attempt: Attempt, error: Option<String> },
+    Answered {
+        attempt: Attempt,
+        error: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -168,23 +234,30 @@ impl UberCheck {
         match (&*self, event) {
             (Self::Failed { .. }, _) => Effects::none(),
             (_, UberCheckEvent::Started(answer)) => {
-                *self = Self::Checking { attempt: seq.next(), answer };
+                *self = Self::Checking {
+                    attempt: seq.next(),
+                    answer,
+                };
                 Effects::none()
             }
-            (Self::Checking { attempt, .. }, UberCheckEvent::Answered { attempt: answered, error })
-                if *attempt == answered =>
-            {
-                match error {
-                    None => {
-                        *self = Self::Ready;
-                        Effects::none()
-                    }
-                    Some(reason) => {
-                        *self = Self::Failed { reason: reason.clone() };
-                        Effects::one(UberCheckEffect::Fail(reason))
-                    }
+            (
+                Self::Checking { attempt, .. },
+                UberCheckEvent::Answered {
+                    attempt: answered,
+                    error,
+                },
+            ) if *attempt == answered => match error {
+                None => {
+                    *self = Self::Ready;
+                    Effects::none()
                 }
-            }
+                Some(reason) => {
+                    *self = Self::Failed {
+                        reason: reason.clone(),
+                    };
+                    Effects::one(UberCheckEffect::Fail(reason))
+                }
+            },
             _ => Effects::none(),
         }
     }
@@ -196,15 +269,22 @@ impl UberCheck {
     /// Non-destructive check for whether a browser answer has already been written.
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn has_answer(&self) -> bool {
-        let Self::Checking { answer, .. } = self else { return false };
+        let Self::Checking { answer, .. } = self else {
+            return false;
+        };
         answer.lock().unwrap_or_else(|e| e.into_inner()).is_some()
     }
 
     #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
     pub(crate) fn answered(&self) -> Option<UberCheckEvent> {
-        let Self::Checking { attempt, answer } = self else { return None };
+        let Self::Checking { attempt, answer } = self else {
+            return None;
+        };
         let error = answer.lock().unwrap_or_else(|e| e.into_inner()).take()?;
-        Some(UberCheckEvent::Answered { attempt: *attempt, error })
+        Some(UberCheckEvent::Answered {
+            attempt: *attempt,
+            error,
+        })
     }
 
     #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]

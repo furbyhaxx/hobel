@@ -138,6 +138,8 @@ pub use device::prewarm_gpu_on;
 pub use device::set_gpu_memory_policy;
 pub use effect_warm::PrewarmEffects;
 pub use element_shader::ELEMENT_SHADER_PRELUDE_WGSL;
+pub use element_shader::ShaderParamField;
+pub use element_shader::ShaderParams;
 pub use renderer_kind::RendererKind;
 #[doc(hidden)]
 pub use fill::FillDrift;

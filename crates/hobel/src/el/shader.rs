@@ -408,6 +408,17 @@ impl ElementShader {
         self
     }
 
+    /// Replaces the uniforms with a checked plain-data parameter block.
+    ///
+    /// Field descriptors must match both the Rust layout and the shader's WGSL declarations.
+    /// The runtime checks the descriptors' packing; verify the WGSL layout in tests.
+    /// Integer fields retain their bits; use WGSL `bitcast` when reading them from `u_hobel.params`.
+    pub fn params<T: crate::ShaderParams>(mut self, params: &T) -> Result<Self, String> {
+        crate::render::element_shader::validate_params::<T>()?;
+        self.uniforms = ShaderUniforms::new().bytes(bytemuck::bytes_of(params));
+        Ok(self)
+    }
+
     /// Opts into or out of the runtime animation clock (`u_hobel.time`). Defaults to `false` so
     /// static shaders allow the window to go idle.
     pub fn clock(mut self, enabled: bool) -> Self {
