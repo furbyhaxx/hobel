@@ -3,12 +3,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use hobel_cli::args::{parse, AndroidAction, AndroidArgs, Command, DevArgs, DevMode, NewArgs};
-use hobel_cli::config::resolve_dev_config;
+use hobel_cli::args::{parse, BuildTarget, Command, CreateArgs, DevMode, Platform, ShellKind};
+use hobel_cli::config::{resolve_run_config, RunOverrides, CONFIG_FILE_NAME};
 use hobel_cli::dev::hot::{build_dx_args, classify_change, ChangeDecision};
 use hobel_cli::dev::mirror::{
     discover_layout, prune_workspace_manifest, resolve_bin_entry_keys, resolve_package_crate_key,
-    sync_mirror, touch_bin_entries,
+    sync_mirror,
 };
 use hobel_cli::dev::restart::build_cargo_run_args;
 use hobel_cli::dev::{select_mode, SelectedMode};
@@ -50,40 +50,49 @@ fn svec(items: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn args_parse_all_commands_and_cargo_subcommand_prefix() {
+fn args_parse_all_verb_first_commands_and_cargo_subcommand_prefix() {
     let cmd = parse(&svec(&[
         "hobel",
-        "new",
+        "create",
         "my-app",
         "--rev",
         "abc1234",
+        "--platforms",
+        "desktop,android,web",
+        "--app-id",
+        "ch.hobel.demo",
         "--no-git",
         "--no-lockfile",
     ]))
     .unwrap();
     assert_eq!(
         cmd,
-        Command::New(NewArgs {
+        Command::Create(CreateArgs {
             target: PathBuf::from("my-app"),
             name: None,
+            app_id: Some("ch.hobel.demo".to_string()),
             rev: Some("abc1234".to_string()),
             git: None,
             hobel_path: None,
+            platforms: vec![Platform::Desktop, Platform::Android, Platform::Web],
             force: false,
             no_git: true,
             no_lockfile: true,
-            android: false,
-            web: false,
         })
     );
 
     let cargo_cmd = parse(&svec(&[
         "cargo-hobel",
         "hobel",
-        "dev",
+        "run",
+        "-d",
+        "desktop",
         "--port=19000",
-        "--mode",
-        "hot",
+        "--hot",
+        "--flavor",
+        "staging",
+        "--define",
+        "API_URL=https://example.com",
         "--patch",
         "src/ui/**/*.rs",
         "-F",
@@ -94,67 +103,107 @@ fn args_parse_all_commands_and_cargo_subcommand_prefix() {
     ]))
     .unwrap();
     match cargo_cmd {
-        Command::Dev(dev) => {
-            assert_eq!(dev.port, Some(19000));
-            assert_eq!(dev.mode, Some(DevMode::Hot));
-            assert_eq!(dev.patch, svec(&["src/ui/**/*.rs"]));
-            assert_eq!(dev.features, svec(&["a", "b"]));
-            assert_eq!(dev.app_args, svec(&["--scene", "on"]));
+        Command::Run(run) => {
+            assert_eq!(run.device.as_deref(), Some("desktop"));
+            assert_eq!(run.port, Some(19000));
+            assert_eq!(run.mode, Some(DevMode::Hot));
+            assert_eq!(run.flavor.as_deref(), Some("staging"));
+            assert_eq!(
+                run.defines,
+                vec![("API_URL".to_string(), "https://example.com".to_string())]
+            );
+            assert_eq!(run.patch, svec(&["src/ui/**/*.rs"]));
+            assert_eq!(run.features, svec(&["a", "b"]));
+            assert_eq!(run.app_args, svec(&["--scene", "on"]));
         }
-        other => panic!("expected Dev, got {other:?}"),
+        other => panic!("expected Run, got {other:?}"),
     }
 
-    assert!(parse(&svec(&[
-        "hobel", "new", "a", "--path", ".", "--rev", "deadbeef"
-    ]))
-    .is_err());
-    assert!(parse(&svec(&["hobel", "dev", "--port", "0"])).is_err());
-    assert!(parse(&svec(&["hobel", "dev", "--mode", "bogus"])).is_err());
-    assert!(parse(&svec(&["hobel", "unknown"])).is_err());
-}
-
-#[test]
-fn android_commands_route_abi_options_and_adb_arguments() {
-    for (verb, action, rest) in [
-        (
-            "build",
-            AndroidAction::Build,
-            &["my app", "--abi", "all", "--release"][..],
-        ),
-        (
-            "run",
-            AndroidAction::Run,
-            &["--manifest-path=app/Cargo.toml", "-s", "emulator-5554"][..],
-        ),
-        ("devices", AndroidAction::Devices, &[][..]),
-        (
-            "logcat",
-            AndroidAction::Logcat,
-            &["-s", "emulator-5554", "--", "-d", "-s", "Hobel"][..],
-        ),
+    for (target_str, target_enum) in [
+        ("desktop", BuildTarget::Desktop),
+        ("web", BuildTarget::Web),
+        ("apk", BuildTarget::Apk),
+        ("aab", BuildTarget::Aab),
+        ("macos", BuildTarget::Macos),
+        ("ios", BuildTarget::Ios),
+        ("ipa", BuildTarget::Ipa),
     ] {
-        let mut argv = svec(&["cargo-hobel", "hobel", "android", verb]);
-        argv.extend(svec(rest));
-        assert_eq!(
-            parse(&argv).unwrap(),
-            Command::Android(AndroidArgs {
-                action,
-                args: svec(rest)
-            })
-        );
+        match parse(&svec(&[
+            "cargo-hobel",
+            "hobel",
+            "build",
+            target_str,
+            "--release",
+            "--build-name",
+            "1.2.0",
+            "--build-number",
+            "7",
+        ]))
+        .unwrap()
+        {
+            Command::Build(b) => {
+                assert_eq!(b.target, target_enum);
+                assert!(b.release);
+                assert_eq!(b.build_name.as_deref(), Some("1.2.0"));
+                assert_eq!(b.build_number, Some(7));
+            }
+            other => panic!("expected Build, got {other:?}"),
+        }
     }
-    assert!(
-        matches!(parse(&svec(&["hobel", "new", "demo", "--android"])), Ok(Command::New(args)) if args.android)
-    );
-    assert!(
-        matches!(parse(&svec(&["hobel", "doctor", "--android"])), Ok(Command::Doctor(args)) if args.android)
-    );
+
     assert_eq!(
-        parse(&svec(&["hobel", "android", "deploy"]))
+        parse(&svec(&["hobel", "devices"])).unwrap(),
+        Command::Devices
+    );
+    assert!(matches!(
+        parse(&svec(&["hobel", "emulators", "--launch", "Pixel_8"])).unwrap(),
+        Command::Emulators(e) if e.launch.as_deref() == Some("Pixel_8")
+    ));
+    assert!(matches!(
+        parse(&svec(&["hobel", "logs", "-d", "emulator-5554", "--", "-d", "-s", "Hobel"])).unwrap(),
+        Command::Logs(l) if l.device.as_deref() == Some("emulator-5554") && l.extra_args == svec(&["-d", "-s", "Hobel"])
+    ));
+    assert!(matches!(
+        parse(&svec(&["hobel", "install", "-d", "emulator-5554", "--apk", "app.apk"])).unwrap(),
+        Command::Install(i) if i.device.as_deref() == Some("emulator-5554")
+    ));
+    assert!(matches!(
+        parse(&svec(&["hobel", "test", "--headless", "--", "--nocapture"])).unwrap(),
+        Command::Test(t) if t.headless
+    ));
+    assert!(matches!(
+        parse(&svec(&["hobel", "clean", "-p", "demo"])).unwrap(),
+        Command::Clean(c) if c.package.as_deref() == Some("demo")
+    ));
+    assert!(matches!(
+        parse(&svec(&["hobel", "screenshot", "-o", "snap.png", "--size", "800x600", "--tree", "--scene", "on"])).unwrap(),
+        Command::Screenshot(s) if s.size == Some((800, 600)) && s.tree && s.scene.as_deref() == Some("on")
+    ));
+    assert_eq!(
+        parse(&svec(&["hobel", "completions", "zsh"])).unwrap(),
+        Command::Completions(ShellKind::Zsh)
+    );
+
+    // Old platform-first verbs and invalid flags must fail cleanly with exit code 2.
+    assert_eq!(
+        parse(&svec(&["hobel", "android", "build"]))
             .unwrap_err()
             .exit_code,
         2
     );
+    assert_eq!(
+        parse(&svec(&["hobel", "web", "dev"]))
+            .unwrap_err()
+            .exit_code,
+        2
+    );
+    assert!(parse(&svec(&[
+        "hobel", "create", "a", "--path", ".", "--rev", "deadbeef"
+    ]))
+    .is_err());
+    assert!(parse(&svec(&["hobel", "run", "--port", "0"])).is_err());
+    assert!(parse(&svec(&["hobel", "run", "--mode", "bogus"])).is_err());
+    assert!(parse(&svec(&["hobel", "unknown"])).is_err());
 }
 
 #[test]
@@ -171,7 +220,8 @@ fn android_doctor_reports_missing_sdk_without_breaking_desktop_diagnostics() {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
     }
     let mut hobel = std::process::Command::new(env!("CARGO_BIN_EXE_hobel"));
-    hobel.arg("doctor")
+    hobel
+        .arg("doctor")
         .current_dir(dir.path())
         .env("ANDROID_HOME", dir.path().join("missing-sdk"))
         .env("JAVA_HOME", dir.path().join("jdk"))
@@ -304,7 +354,6 @@ fn dev_mode_selection_handles_windows_missing_dx_and_explicit_modes() {
         version: "deno 2.0".to_string(),
     };
 
-    // Auto on macOS/Linux with dx 0.7.10 + hot feature -> Hot
     assert_eq!(
         select_mode(DevMode::Auto, false, true, &ready).unwrap(),
         SelectedMode::Hot {
@@ -312,14 +361,10 @@ fn dev_mode_selection_handles_windows_missing_dx_and_explicit_modes() {
             windows_opt_in_notice: false,
         }
     );
-
-    // Auto on Windows defaults to watch-and-restart even if dx is installed
     assert!(matches!(
         select_mode(DevMode::Auto, true, true, &ready).unwrap(),
         SelectedMode::Restart { reason: Some(_) }
     ));
-
-    // Explicit --mode hot on Windows honors opt-in with notice
     assert_eq!(
         select_mode(DevMode::Hot, true, true, &ready).unwrap(),
         SelectedMode::Hot {
@@ -327,8 +372,6 @@ fn dev_mode_selection_handles_windows_missing_dx_and_explicit_modes() {
             windows_opt_in_notice: true,
         }
     );
-
-    // Auto without dx or with wrong dx falls back to Restart
     assert!(matches!(
         select_mode(DevMode::Auto, false, true, &DxStatus::Missing).unwrap(),
         SelectedMode::Restart { reason: Some(_) }
@@ -341,45 +384,43 @@ fn dev_mode_selection_handles_windows_missing_dx_and_explicit_modes() {
         select_mode(DevMode::Auto, false, false, &ready).unwrap(),
         SelectedMode::Restart { reason: Some(_) }
     ));
-
-    // Explicit --mode hot errors if dx or hot feature is missing
     assert!(select_mode(DevMode::Hot, false, true, &DxStatus::Missing).is_err());
     assert!(select_mode(DevMode::Hot, false, true, &wrong).is_err());
     assert!(select_mode(DevMode::Hot, false, false, &ready).is_err());
 }
 
 #[test]
-fn hobel_new_scaffolds_valid_pinned_project_and_passes_pin_checks() {
-    let tmp = TempDir::new("new-git");
+fn hobel_create_scaffolds_valid_pinned_project_with_capital_hobel_toml_and_passes_pin_checks() {
+    let tmp = TempDir::new("create-git");
     let app_dir = tmp.path().join("my-hobel-app");
     let rev = "0123456789abcdef0123456789abcdef01234567";
-    new::run(&NewArgs {
+    new::run(&CreateArgs {
         target: app_dir.clone(),
         name: None,
+        app_id: None,
         rev: Some(rev.to_string()),
         git: None,
         hobel_path: None,
+        platforms: vec![Platform::Desktop],
         force: false,
         no_git: true,
         no_lockfile: true,
-        android: false,
-        web: false,
     })
     .unwrap();
 
     assert!(app_dir.join("Cargo.toml").is_file());
-    assert!(app_dir.join("hobel.toml").is_file());
+    assert!(app_dir.join(CONFIG_FILE_NAME).is_file());
     assert!(app_dir.join("src/main.rs").is_file());
     assert!(app_dir.join("src/view.rs").is_file());
     assert!(app_dir.join(".gitignore").is_file());
     assert!(app_dir.join("README.md").is_file());
 
     let manifest = fs::read_to_string(app_dir.join("Cargo.toml")).unwrap();
+    assert!(manifest.contains("https://github.com/furbyhaxx/hobel"));
     assert!(manifest.contains(&format!("rev = \"{rev}\"")));
     assert!(manifest.contains("hot = [\"hobel/hot\"]"));
     assert!(manifest.contains("[profile.hobel-hot]"));
 
-    // Generated Cargo.toml must match Hobel's root [patch.crates-io] exactly.
     let root_manifest =
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml")).unwrap();
     let required = required_patches_from_manifest(&root_manifest).unwrap();
@@ -387,18 +428,17 @@ fn hobel_new_scaffolds_valid_pinned_project_and_passes_pin_checks() {
     let problems = check_pins(&manifest, &required, None, None).unwrap();
     assert!(problems.is_empty(), "unexpected pin problems: {problems:?}");
 
-    // Re-running without --force must refuse non-empty directory.
-    assert!(new::run(&NewArgs {
-        target: app_dir.clone(),
+    assert!(new::run(&CreateArgs {
+        target: app_dir,
         name: None,
+        app_id: None,
         rev: Some(rev.to_string()),
         git: None,
         hobel_path: None,
+        platforms: vec![Platform::Desktop],
         force: false,
         no_git: true,
         no_lockfile: true,
-        android: false,
-        web: false,
     })
     .is_err());
 
@@ -409,9 +449,11 @@ fn hobel_new_scaffolds_valid_pinned_project_and_passes_pin_checks() {
 }
 
 #[test]
-fn config_merges_cargo_metadata_hobel_toml_and_cli_flags_in_order() {
+fn config_merges_hobel_toml_flavors_and_cli_flags_and_rejects_lowercase_file() {
     let tmp = TempDir::new("config");
     let dir = tmp.path();
+    fs::create_dir_all(dir.join("src")).unwrap();
+    fs::write(dir.join("src/main.rs"), "fn main() {}\n").unwrap();
     fs::write(
         dir.join("Cargo.toml"),
         r#"[package]
@@ -420,79 +462,80 @@ version = "0.2.0"
 edition = "2024"
 
 [features]
-hot = ["hobel/hot"]
-
-[package.metadata.hobel.dev]
-patch = ["src/meta.rs"]
-features = ["from-meta"]
-bin = "meta-bin"
-port = 18001
+hot = []
+staging = []
+extra = []
 "#,
     )
     .unwrap();
 
-    let empty_args = DevArgs {
-        manifest_path: None,
-        package: None,
-        bin: None,
-        features: Vec::new(),
-        patch: Vec::new(),
-        port: None,
-        mode: None,
-        interactive: None,
-        jobs: Some(2),
-        target_dir: None,
-        mobile: None,
-        app_args: Vec::new(),
-    };
+    // Lowercase hobel.toml is rejected cleanly on case-sensitive platforms.
+    #[cfg(target_os = "linux")]
+    {
+        fs::write(dir.join("hobel.toml"), "[run]\nport = 18002\n").unwrap();
+        let err = resolve_run_config(&RunOverrides::default(), dir).unwrap_err();
+        assert!(err.message.contains("Hobel.toml"), "{}", err.message);
+        fs::remove_file(dir.join("hobel.toml")).unwrap();
+    }
 
-    let cfg1 = resolve_dev_config(&empty_args, dir).unwrap();
-    assert_eq!(cfg1.patch, svec(&["src/meta.rs"]));
-    assert_eq!(cfg1.features, svec(&["from-meta"]));
-    assert_eq!(cfg1.bin.as_deref(), Some("meta-bin"));
-    assert_eq!(cfg1.port, 18001);
-
-    // hobel.toml overrides Cargo.toml metadata
     fs::write(
-        dir.join("hobel.toml"),
-        r#"[dev]
+        dir.join("Hobel.toml"),
+        r#"[app]
+name = "Demo"
+id = "ch.hobel.demo"
+
+[run]
+bin = "toml-bin"
+features = ["from-toml"]
 patch = ["src/view.rs"]
 port = 18002
 mode = "restart"
+
+[flavors.staging]
+id_suffix = ".stg"
+name_suffix = " Staging"
+features = ["staging"]
+define = { ENV = "staging" }
 "#,
     )
     .unwrap();
-    let cfg2 = resolve_dev_config(&empty_args, dir).unwrap();
-    assert_eq!(cfg2.patch, svec(&["src/view.rs"]));
-    assert_eq!(cfg2.port, 18002);
-    assert_eq!(cfg2.mode, DevMode::Restart);
-    // Unspecified fields in hobel.toml inherit from metadata
-    assert_eq!(cfg2.bin.as_deref(), Some("meta-bin"));
 
-    // CLI flags override hobel.toml
-    let cli_args = DevArgs {
+    let base = RunOverrides {
+        jobs: Some(2),
+        ..RunOverrides::default()
+    };
+    let cfg_toml = resolve_run_config(&base, dir).unwrap();
+    assert_eq!(cfg_toml.patch, svec(&["src/view.rs"]));
+    assert_eq!(cfg_toml.port, 18002);
+    assert_eq!(cfg_toml.mode, DevMode::Restart);
+    assert_eq!(cfg_toml.bin.as_deref(), Some("toml-bin"));
+
+    let cli_args = RunOverrides {
         bin: Some("cli-bin".to_string()),
         features: svec(&["extra"]),
+        flavor: Some("staging".to_string()),
         patch: svec(&["src/custom/**/*.rs"]),
         port: Some(18003),
         mode: Some(DevMode::Hot),
         app_args: svec(&["--scene", "on"]),
-        ..empty_args
+        ..base
     };
-    let cfg3 = resolve_dev_config(&cli_args, dir).unwrap();
-    assert_eq!(cfg3.bin.as_deref(), Some("cli-bin"));
-    assert_eq!(cfg3.features, svec(&["from-meta", "extra"]));
-    assert_eq!(cfg3.patch, svec(&["src/custom/**/*.rs"]));
-    assert_eq!(cfg3.port, 18003);
-    assert_eq!(cfg3.mode, DevMode::Hot);
+    let cfg_cli = resolve_run_config(&cli_args, dir).unwrap();
+    assert_eq!(cfg_cli.app.name, "Demo Staging");
+    assert_eq!(cfg_cli.app.id, "ch.hobel.demo.stg");
+    assert_eq!(cfg_cli.bin.as_deref(), Some("cli-bin"));
+    assert_eq!(cfg_cli.features, svec(&["from-toml", "staging", "extra"]));
+    assert_eq!(cfg_cli.patch, svec(&["src/custom/**/*.rs"]));
+    assert_eq!(cfg_cli.port, 18003);
+    assert_eq!(cfg_cli.mode, DevMode::Hot);
 
-    let dx_args = build_dx_args(&cfg3);
+    let dx_args = build_dx_args(&cfg_cli);
     assert!(dx_args.contains(&"--hot-patch".to_string()));
-    assert!(dx_args.contains(&"hot,from-meta,extra".to_string()));
+    assert!(dx_args.contains(&"hot,from-toml,staging,extra".to_string()));
     assert!(dx_args.iter().any(|a| a.starts_with("--cargo-args=")));
     assert!(dx_args.contains(&"--args=--scene on".to_string()));
 
-    let run_args = build_cargo_run_args(&cfg3);
+    let run_args = build_cargo_run_args(&cfg_cli);
     assert_eq!(run_args[0], "run");
     assert!(run_args.contains(&"--bin".to_string()));
     assert!(run_args.contains(&"cli-bin".to_string()));
@@ -505,7 +548,7 @@ fn pins_detects_missing_patch_mismatched_rev_and_lock_drift() {
     let manifest = render_cargo_toml(
         "demo",
         &HobelSource::Git {
-            url: "https://github.com/anomalyco/hobel".to_string(),
+            url: "https://github.com/furbyhaxx/hobel".to_string(),
             rev: Some("aaaaaaaaaaaa".to_string()),
         },
         &required,
@@ -515,7 +558,7 @@ fn pins_detects_missing_patch_mismatched_rev_and_lock_drift() {
         .is_empty());
 
     let missing = manifest.replace(
-        "winit = { git = \"https://github.com/anomalyco/hobel\", rev = \"aaaaaaaaaaaa\" }\n",
+        "winit = { git = \"https://github.com/furbyhaxx/hobel\", rev = \"aaaaaaaaaaaa\" }\n",
         "",
     );
     let probs = check_pins(&missing, &required, None, None).unwrap();
@@ -524,8 +567,8 @@ fn pins_detects_missing_patch_mismatched_rev_and_lock_drift() {
         .any(|p| p.contains("patch.crates-io.winit: missing")));
 
     let mismatched = manifest.replace(
-        "winit = { git = \"https://github.com/anomalyco/hobel\", rev = \"aaaaaaaaaaaa\" }",
-        "winit = { git = \"https://github.com/anomalyco/hobel\", rev = \"bbbbbbbbbbbb\" }",
+        "winit = { git = \"https://github.com/furbyhaxx/hobel\", rev = \"aaaaaaaaaaaa\" }",
+        "winit = { git = \"https://github.com/furbyhaxx/hobel\", rev = \"bbbbbbbbbbbb\" }",
     );
     let probs = check_pins(&mismatched, &required, None, None).unwrap();
     assert!(probs.iter().any(|p| p.contains("Hobel git lines differ")));
@@ -533,7 +576,7 @@ fn pins_detects_missing_patch_mismatched_rev_and_lock_drift() {
     let bad_lock = r#"[[package]]
 name = "hobel"
 version = "0.0.1"
-source = "git+https://github.com/anomalyco/hobel?rev=cccccccccccc#cccccccccccc1111111111111111111111111111"
+source = "git+https://github.com/furbyhaxx/hobel?rev=cccccccccccc#cccccccccccc1111111111111111111111111111"
 "#;
     let probs = check_pins(&manifest, &required, Some(bad_lock), None).unwrap();
     assert!(probs
@@ -555,7 +598,6 @@ fn hot_change_classifier_patches_fn_body_waits_on_syntax_and_restarts_on_schema_
     );
     let globs = svec(&["src/view.rs", "src/ui/**/*.rs"]);
 
-    // Compatible body edit -> Patch
     let mut after_patch = before.clone();
     after_patch.insert(
         "external/app/src/view.rs".to_string(),
@@ -568,7 +610,6 @@ fn hot_change_classifier_patches_fn_body_waits_on_syntax_and_restarts_on_schema_
         })
     );
 
-    // Syntax error -> WaitForSyntax (no restart)
     let mut after_syntax = before.clone();
     after_syntax.insert(
         "external/app/src/view.rs".to_string(),
@@ -579,7 +620,6 @@ fn hot_change_classifier_patches_fn_body_waits_on_syntax_and_restarts_on_schema_
         Some(ChangeDecision::WaitForSyntax { .. })
     ));
 
-    // Struct change -> Restart
     let mut after_struct = before.clone();
     after_struct.insert(
         "external/app/src/view.rs".to_string(),
@@ -590,7 +630,6 @@ fn hot_change_classifier_patches_fn_body_waits_on_syntax_and_restarts_on_schema_
         Some(ChangeDecision::Restart { .. })
     ));
 
-    // Non-patchable file -> Restart
     let mut after_manifest = before.clone();
     after_manifest.insert(
         "external/app/Cargo.toml".to_string(),
@@ -649,17 +688,10 @@ exclude = ["apps/ignored"]
     let layout = discover_layout(&src.join("Cargo.toml")).unwrap();
     let mut cache = FileCache::default();
     let snap1 = scan_sources(&mut cache, &layout.source_entries()).unwrap();
-    assert!(
-        !snap1.keys().any(|k| k.ends_with(".env")),
-        ".env must never be mirrored"
-    );
-    assert!(
-        !snap1
-            .keys()
-            .any(|k| k == "external/.git" || k.ends_with("/.git")),
-        ".git pointer files must never be mirrored: {:?}",
-        snap1.keys().collect::<Vec<_>>()
-    );
+    assert!(!snap1.keys().any(|k| k.ends_with(".env")));
+    assert!(!snap1
+        .keys()
+        .any(|k| k == "external/.git" || k.ends_with("/.git")));
     assert!(snap1.contains_key("external/.gitignore"));
     assert!(snap1.contains_key("external/vendor/sub/lib.rs"));
 
@@ -669,7 +701,6 @@ exclude = ["apps/ignored"]
     assert!(!mirror.join("external/.git").exists());
     assert!(!mirror.join("external/vendor/sub/.git").exists());
 
-    // Remove a file and verify diff + mirror cleanup
     fs::write(src.join("src/extra.rs"), "pub fn x() {}").unwrap();
     let snap2 = scan_sources(&mut cache, &layout.source_entries()).unwrap();
     assert_eq!(
@@ -686,22 +717,26 @@ exclude = ["apps/ignored"]
 }
 
 #[test]
-fn hobel_binary_new_check_and_doctor_work_end_to_end() {
+fn hobel_and_cargo_hobel_binaries_work_end_to_end() {
     let exe = env!("CARGO_BIN_EXE_hobel");
+    let cargo_hobel = env!("CARGO_BIN_EXE_cargo-hobel");
     let tmp = TempDir::new("e2e-bin");
     let app_dir = tmp.path().join("smoke-app");
     let rev = "1111111111111111111111111111111111111111";
 
-    let ver = std::process::Command::new(exe)
-        .arg("--version")
-        .output()
-        .unwrap();
-    assert!(ver.status.success());
-    assert!(String::from_utf8_lossy(&ver.stdout).starts_with("hobel "));
+    for (bin, prefix) in [(exe, &[][..]), (cargo_hobel, &["hobel"][..])] {
+        let ver = std::process::Command::new(bin)
+            .args(prefix)
+            .arg("--version")
+            .output()
+            .unwrap();
+        assert!(ver.status.success());
+        assert!(String::from_utf8_lossy(&ver.stdout).starts_with("hobel "));
+    }
 
     let created = std::process::Command::new(exe)
         .args([
-            "new",
+            "create",
             app_dir.to_str().unwrap(),
             "--rev",
             rev,
@@ -712,12 +747,13 @@ fn hobel_binary_new_check_and_doctor_work_end_to_end() {
         .unwrap();
     assert!(
         created.status.success(),
-        "hobel new failed: {}",
+        "hobel create failed: {}",
         String::from_utf8_lossy(&created.stderr)
     );
 
-    let checked = std::process::Command::new(exe)
+    let checked = std::process::Command::new(cargo_hobel)
         .args([
+            "hobel",
             "check",
             "--pins-only",
             "--manifest-path",
@@ -727,10 +763,28 @@ fn hobel_binary_new_check_and_doctor_work_end_to_end() {
         .unwrap();
     assert!(
         checked.status.success(),
-        "hobel check --pins-only failed: {}",
+        "cargo-hobel check --pins-only failed: {}",
         String::from_utf8_lossy(&checked.stderr)
     );
     assert!(String::from_utf8_lossy(&checked.stdout).contains("Hobel pins agree"));
+
+    let devices_out = std::process::Command::new(exe)
+        .arg("devices")
+        .output()
+        .unwrap();
+    assert!(devices_out.status.success());
+    let dev_txt = String::from_utf8_lossy(&devices_out.stdout);
+    assert!(
+        dev_txt.contains("desktop") && dev_txt.contains("web"),
+        "{dev_txt}"
+    );
+
+    let comp_out = std::process::Command::new(exe)
+        .args(["completions", "bash"])
+        .output()
+        .unwrap();
+    assert!(comp_out.status.success());
+    assert!(String::from_utf8_lossy(&comp_out.stdout).contains("complete -F _hobel_complete hobel"));
 
     let doctor = std::process::Command::new(exe)
         .args([
@@ -747,6 +801,7 @@ fn hobel_binary_new_check_and_doctor_work_end_to_end() {
     );
     let doc_out = String::from_utf8_lossy(&doctor.stdout);
     assert!(doc_out.contains("project: smoke-app"));
+    assert!(doc_out.contains("Hobel.toml"));
     assert!(doc_out.contains("Hobel pins: URL, rev, and [patch.crates-io] agree"));
 }
 
@@ -794,12 +849,10 @@ name = "inferred"
         b"pub fn f() {}".to_vec(),
     );
 
-    // default-run selects src/bin/tool.rs when --bin is omitted
     assert_eq!(
         resolve_bin_entry_keys("external/app", &snap, None),
         svec(&["external/app/src/bin/tool.rs"])
     );
-    // Explicit --bin overrides default-run for custom [[bin]] path, inferred [[bin]], auto bin, and package main
     assert_eq!(
         resolve_bin_entry_keys("external/app", &snap, Some("custom")),
         svec(&["external/app/src/custom_entry.rs"])
@@ -817,7 +870,6 @@ name = "inferred"
         svec(&["external/app/src/main.rs"])
     );
 
-    // autobins = false ignores src/main.rs and src/bin/* unless declared in [[bin]]
     let mut no_auto: Snapshot = BTreeMap::new();
     no_auto.insert(
         "external/app/Cargo.toml".to_string(),
@@ -845,14 +897,10 @@ path = "bin/only.rs"
         svec(&["external/app/bin/only.rs"])
     );
 
-    // Workspace package lookup resolves a sibling package when -p names another member
     let mut ws_snap: Snapshot = BTreeMap::new();
     ws_snap.insert(
         "external/apps/a/Cargo.toml".to_string(),
-        br#"[package]
-name = "alpha"
-"#
-        .to_vec(),
+        b"[package]\nname = \"alpha\"\n".to_vec(),
     );
     ws_snap.insert(
         "external/apps/a/src/main.rs".to_string(),
@@ -860,10 +908,7 @@ name = "alpha"
     );
     ws_snap.insert(
         "external/apps/b/Cargo.toml".to_string(),
-        br#"[package]
-name = "beta"
-"#
-        .to_vec(),
+        b"[package]\nname = \"beta\"\n".to_vec(),
     );
     ws_snap.insert(
         "external/apps/b/src/main.rs".to_string(),
@@ -872,123 +917,5 @@ name = "beta"
     assert_eq!(
         resolve_package_crate_key("external/apps/a", &ws_snap, Some("beta")),
         "external/apps/b"
-    );
-}
-
-#[test]
-fn touch_bin_entries_advances_mtime_preserving_bytes_and_forces_cargo_relink_on_warm_target() {
-    let tmp = TempDir::new("hot-relink");
-    let src = tmp.path().join("app");
-    fs::create_dir_all(src.join("src")).unwrap();
-    fs::write(
-        src.join("Cargo.toml"),
-        r#"[package]
-name = "relink-probe"
-version = "0.1.0"
-edition = "2024"
-
-[profile.hobel-hot]
-inherits = "dev"
-debug = 0
-incremental = true
-"#,
-    )
-    .unwrap();
-    let lib_src = br#"pub fn greeting() -> &'static str { "ok" }
-"#;
-    let main_src = br#"fn main() { let _ = relink_probe::greeting(); }
-"#;
-    fs::write(src.join("src/lib.rs"), lib_src).unwrap();
-    fs::write(src.join("src/main.rs"), main_src).unwrap();
-
-    let layout = discover_layout(&src.join("Cargo.toml")).unwrap();
-    let mut cache = FileCache::default();
-    let snap = scan_sources(&mut cache, &layout.source_entries()).unwrap();
-
-    let mirror = tmp.path().join("mirror");
-    let target_dir = tmp.path().join("target");
-    sync_mirror(&mirror, &layout.crate_key, &snap).unwrap();
-
-    let mirror_manifest = mirror.join("external/Cargo.toml");
-    let mirror_main = mirror.join("external/src/main.rs");
-    let mirror_lib = mirror.join("external/src/lib.rs");
-
-    let run_cargo = || {
-        std::process::Command::new("cargo")
-            .args([
-                "build",
-                "--manifest-path",
-                mirror_manifest.to_str().unwrap(),
-                "--profile",
-                "hobel-hot",
-                "-v",
-            ])
-            .env("CARGO_TARGET_DIR", &target_dir)
-            .env("CARGO_INCREMENTAL", "1")
-            .env("RUSTC_WRAPPER", "")
-            .output()
-            .unwrap()
-    };
-
-    // First build populates the warm target directory.
-    let build1 = run_cargo();
-    assert!(
-        build1.status.success(),
-        "initial build failed: {}",
-        String::from_utf8_lossy(&build1.stderr)
-    );
-
-    // Second run with no source changes: sync_mirror leaves files untouched, so Cargo skips relink.
-    sync_mirror(&mirror, &layout.crate_key, &snap).unwrap();
-    let build2_untouched = run_cargo();
-    assert!(build2_untouched.status.success());
-    let build2_err = String::from_utf8_lossy(&build2_untouched.stderr);
-    assert!(
-        !build2_err.contains("--crate-type bin"),
-        "expected Cargo to skip bin relink before touching entry; stderr:
-{build2_err}"
-    );
-
-    // Touching the mirrored binary entry advances its mtime without altering bytes or lib.rs.
-    let main_mtime_before = fs::metadata(&mirror_main).unwrap().modified().unwrap();
-    let lib_mtime_before = fs::metadata(&mirror_lib).unwrap().modified().unwrap();
-    let touched = touch_bin_entries(
-        &mirror,
-        &layout.crate_key,
-        &snap,
-        Some("relink-probe"),
-        None,
-    )
-    .unwrap();
-    assert_eq!(touched, vec![mirror_main.clone()]);
-    assert_eq!(fs::read(&mirror_main).unwrap(), main_src);
-    let main_mtime_after = fs::metadata(&mirror_main).unwrap().modified().unwrap();
-    let lib_mtime_after = fs::metadata(&mirror_lib).unwrap().modified().unwrap();
-    assert!(
-        main_mtime_after > main_mtime_before,
-        "expected main.rs mtime to advance ({main_mtime_after:?} <= {main_mtime_before:?})"
-    );
-    assert_eq!(
-        lib_mtime_after, lib_mtime_before,
-        "lib.rs must stay untouched"
-    );
-
-    // Cargo now recompiles and relinks the bin target while keeping the lib target cached.
-    let build3_touched = run_cargo();
-    assert!(
-        build3_touched.status.success(),
-        "relink build failed: {}",
-        String::from_utf8_lossy(&build3_touched.stderr)
-    );
-    let build3_err = String::from_utf8_lossy(&build3_touched.stderr);
-    assert!(
-        build3_err.contains("--crate-type bin"),
-        "expected Cargo to invoke rustc for bin target after touching entry; stderr:
-{build3_err}"
-    );
-    assert!(
-        !build3_err.contains("--crate-type lib"),
-        "expected lib target to remain cached when only bin entry is touched; stderr:
-{build3_err}"
     );
 }

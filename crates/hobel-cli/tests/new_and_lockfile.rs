@@ -11,7 +11,7 @@ use hobel_cli::git_rev::{
     same_repo_url, upstream_dev_rev,
 };
 use hobel_cli::new::generate_lockfile;
-use hobel_cli::watch::{FileCache, scan_sources};
+use hobel_cli::watch::{scan_sources, FileCache};
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -93,26 +93,29 @@ fn make_fake_cargo(dir: &Path, name: &str, succeed: bool) -> PathBuf {
 
 #[test]
 fn git_rev_url_matching_ls_remote_parsing_and_precedence() {
-    // Upstream anomalyco/hobel URL matching across protocols and formats.
+    // Upstream furbyhaxx/hobel URL matching across protocols and formats.
     for valid in [
-        "https://github.com/anomalyco/hobel",
-        "https://github.com/anomalyco/hobel.git",
-        "https://github.com/anomalyco/hobel/",
-        "https://x-access-token:tok@github.com/anomalyco/hobel.git",
-        "http://github.com/anomalyco/hobel.git",
-        "ssh://git@github.com/anomalyco/hobel.git",
-        "git@github.com:anomalyco/hobel.git",
-        "git@github.com:ANOMALYCO/HOBEL",
-        "git://github.com/anomalyco/hobel.git",
+        "https://github.com/furbyhaxx/hobel",
+        "https://github.com/furbyhaxx/hobel.git",
+        "https://github.com/furbyhaxx/hobel/",
+        "https://x-access-token:tok@github.com/furbyhaxx/hobel.git",
+        "http://github.com/furbyhaxx/hobel.git",
+        "ssh://git@github.com/furbyhaxx/hobel.git",
+        "git@github.com:furbyhaxx/hobel.git",
+        "git@github.com:FURBYHAXX/HOBEL",
+        "git://github.com/furbyhaxx/hobel.git",
     ] {
-        assert!(is_upstream_hobel_url(valid), "expected upstream match for {valid}");
+        assert!(
+            is_upstream_hobel_url(valid),
+            "expected upstream match for {valid}"
+        );
     }
 
     for invalid in [
         "https://github.com/someone/hobel.git",
-        "https://github.com/anomalyco/hobel-fork.git",
-        "https://github.com/anomalyco/hobel/extra",
-        "https://evil.example.com/github.com/anomalyco/hobel.git",
+        "https://github.com/furbyhaxx/hobel-fork.git",
+        "https://github.com/furbyhaxx/hobel/extra",
+        "https://evil.example.com/github.com/furbyhaxx/hobel.git",
         "file:///tmp/cargo/git/db/hobel-0123456789abcdef",
         r"Z:\work\hobel",
         "",
@@ -124,11 +127,11 @@ fn git_rev_url_matching_ls_remote_parsing_and_precedence() {
     }
 
     assert!(same_repo_url(
-        "https://github.com/anomalyco/hobel",
-        "git@github.com:anomalyco/hobel.git"
+        "https://github.com/furbyhaxx/hobel",
+        "git@github.com:furbyhaxx/hobel.git"
     ));
     assert!(!same_repo_url(
-        "https://github.com/anomalyco/hobel",
+        "https://github.com/furbyhaxx/hobel",
         "https://github.com/someone/hobel"
     ));
 
@@ -146,8 +149,8 @@ fn git_rev_url_matching_ls_remote_parsing_and_precedence() {
     let mut called = false;
     let rev = resolve_git_rev(
         Some("abcdef1234567"),
-        "https://github.com/anomalyco/hobel",
-        "https://github.com/anomalyco/hobel",
+        "https://github.com/furbyhaxx/hobel",
+        "https://github.com/furbyhaxx/hobel",
         "0000000000000000000000000000000000000000",
         |_| {
             called = true;
@@ -160,52 +163,61 @@ fn git_rev_url_matching_ls_remote_parsing_and_precedence() {
     // 2. Default URL + verified compile-time DEFAULT_REV uses it without network lookup.
     let rev = resolve_git_rev(
         None,
-        "https://github.com/anomalyco/hobel.git",
-        "https://github.com/anomalyco/hobel",
+        "https://github.com/furbyhaxx/hobel.git",
+        "https://github.com/furbyhaxx/hobel",
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         |_| {
             called = true;
             None
         },
     );
-    assert_eq!(rev.as_deref(), Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+    assert_eq!(
+        rev.as_deref(),
+        Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    );
     assert!(!called);
 
     // 3. Empty DEFAULT_REV (fork/tarball/cargo-git build) queries upstream dev tip.
     let rev = resolve_git_rev(
         None,
-        "https://github.com/anomalyco/hobel",
-        "https://github.com/anomalyco/hobel",
+        "https://github.com/furbyhaxx/hobel",
+        "https://github.com/furbyhaxx/hobel",
         "",
         |url| {
-            assert_eq!(url, "https://github.com/anomalyco/hobel");
+            assert_eq!(url, "https://github.com/furbyhaxx/hobel");
             Some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_string())
         },
     );
-    assert_eq!(rev.as_deref(), Some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+    assert_eq!(
+        rev.as_deref(),
+        Some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+    );
 
     // 4. Empty DEFAULT_REV + offline lookup falls back to None (renders branch = "dev").
     let rev = resolve_git_rev(
         None,
-        "https://github.com/anomalyco/hobel",
-        "https://github.com/anomalyco/hobel",
+        "https://github.com/furbyhaxx/hobel",
+        "https://github.com/furbyhaxx/hobel",
         "",
         |_| None,
     );
     assert_eq!(rev, None);
 
-    // 5. Custom --git URL without --rev must NOT reuse anomalyco/hobel DEFAULT_REV.
+    // 5. Custom --git URL without --rev must NOT reuse furbyhaxx/hobel DEFAULT_REV.
     let rev = resolve_git_rev(
         None,
         "https://github.com/someone/hobel",
-        "https://github.com/anomalyco/hobel",
+        "https://github.com/furbyhaxx/hobel",
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         |url| {
             assert_eq!(url, "https://github.com/someone/hobel");
             Some("cccccccccccccccccccccccccccccccccccccccc".to_string())
         },
     );
-    assert_eq!(rev.as_deref(), Some("cccccccccccccccccccccccccccccccccccccccc"));
+    assert_eq!(
+        rev.as_deref(),
+        Some("cccccccccccccccccccccccccccccccccccccccc")
+    );
 }
 
 #[test]
@@ -221,10 +233,15 @@ fn upstream_dev_rev_never_pins_fork_or_unpushed_local_commits() {
     git_ok(&repo, &["commit", "-q", "-m", "base"]);
     let sha_a = git_ok(&repo, &["rev-parse", "HEAD"]);
 
-    // Case 1: Official checkout where origin is anomalyco/hobel and HEAD == origin/dev.
+    // Case 1: Official checkout where origin is furbyhaxx/hobel and HEAD == origin/dev.
     git_ok(
         &repo,
-        &["remote", "add", "origin", "https://github.com/anomalyco/hobel.git"],
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/furbyhaxx/hobel.git",
+        ],
     );
     git_ok(&repo, &["update-ref", "refs/remotes/origin/dev", &sha_a]);
     assert_eq!(upstream_dev_rev(&repo).rev.as_deref(), Some(sha_a.as_str()));
@@ -240,15 +257,25 @@ fn upstream_dev_rev_never_pins_fork_or_unpushed_local_commits() {
     // Case 3: Fork with ONLY origin pointing to a fork must return None (never sha_b).
     git_ok(
         &repo,
-        &["remote", "set-url", "origin", "https://github.com/fork-user/hobel.git"],
+        &[
+            "remote",
+            "set-url",
+            "origin",
+            "https://github.com/fork-user/hobel.git",
+        ],
     );
     git_ok(&repo, &["update-ref", "refs/remotes/origin/dev", &sha_b]);
     assert_eq!(upstream_dev_rev(&repo).rev, None);
 
-    // Case 4: Fork that also has an upstream remote pointing to anomalyco/hobel resolves to A.
+    // Case 4: Fork that also has an upstream remote pointing to furbyhaxx/hobel resolves to A.
     git_ok(
         &repo,
-        &["remote", "add", "upstream", "git@github.com:anomalyco/hobel.git"],
+        &[
+            "remote",
+            "add",
+            "upstream",
+            "git@github.com:furbyhaxx/hobel.git",
+        ],
     );
     git_ok(&repo, &["update-ref", "refs/remotes/upstream/dev", &sha_a]);
     assert_eq!(upstream_dev_rev(&repo).rev.as_deref(), Some(sha_a.as_str()));
@@ -351,7 +378,7 @@ fn hobel_new_generates_lockfile_by_default_and_stays_best_effort_on_failure() {
     // 1. Default `hobel new` runs `cargo generate-lockfile` and creates Cargo.lock.
     let app_ok = tmp.path().join("app-ok");
     let out_ok = Command::new(exe)
-        .args(["new", app_ok.to_str().unwrap(), "--rev", rev, "--no-git"])
+        .args(["create", app_ok.to_str().unwrap(), "--rev", rev, "--no-git"])
         .env("CARGO", &fake_ok)
         .output()
         .unwrap();
@@ -367,7 +394,7 @@ fn hobel_new_generates_lockfile_by_default_and_stays_best_effort_on_failure() {
     let app_skip = tmp.path().join("app-skip");
     let out_skip = Command::new(exe)
         .args([
-            "new",
+            "create",
             app_skip.to_str().unwrap(),
             "--rev",
             rev,
@@ -383,7 +410,13 @@ fn hobel_new_generates_lockfile_by_default_and_stays_best_effort_on_failure() {
     // 3. Failed `cargo generate-lockfile` is best-effort: project still succeeds with a note.
     let app_fail = tmp.path().join("app-fail");
     let out_fail = Command::new(exe)
-        .args(["new", app_fail.to_str().unwrap(), "--rev", rev, "--no-git"])
+        .args([
+            "create",
+            app_fail.to_str().unwrap(),
+            "--rev",
+            rev,
+            "--no-git",
+        ])
         .env("CARGO", &fake_fail)
         .output()
         .unwrap();

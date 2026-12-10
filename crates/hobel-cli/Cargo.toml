@@ -4,11 +4,27 @@ version = "0.0.3"
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Cross-platform CLI for creating, checking, and running Hobel apps with guarded hot reload."
+repository = "https://github.com/furbyhaxx/hobel"
+description = "Cross-platform Flutter-style CLI and Cargo subcommand (`hobel` / `cargo hobel`) for creating, running, building, testing, and checking Hobel apps."
 
 [[bin]]
 name = "hobel"
 path = "src/main.rs"
+
+[[bin]]
+name = "cargo-hobel"
+path = "src/bin/cargo_hobel.rs"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/hobel-cli-{ target }{ archive-suffix }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
+
+[package.metadata.binstall.overrides.aarch64-pc-windows-msvc]
+pkg-fmt = "zip"
 
 [dependencies]
 blake3 = { workspace = true }

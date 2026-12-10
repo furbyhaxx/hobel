@@ -5,7 +5,8 @@ use std::thread;
 use std::time::Duration;
 
 use crate::CliError;
-use crate::config::ResolvedDevConfig;
+use crate::build_cmd::apply_define_envs;
+use crate::config::ResolvedRunConfig;
 use crate::dev::mirror::discover_layout;
 use crate::dev::proc::ChildGuard;
 use crate::dev::state::DevStateHandoff;
@@ -14,7 +15,7 @@ use crate::watch::{FileCache, diff_snapshots, scan_sources};
 const POLL_INTERVAL: Duration = Duration::from_millis(150);
 
 /// Builds the `cargo run` argument list for watch-and-restart mode.
-pub fn build_cargo_run_args(cfg: &ResolvedDevConfig) -> Vec<String> {
+pub fn build_cargo_run_args(cfg: &ResolvedRunConfig) -> Vec<String> {
     let mut args = vec![
         "run".to_string(),
         "--manifest-path".to_string(),
@@ -26,9 +27,18 @@ pub fn build_cargo_run_args(cfg: &ResolvedDevConfig) -> Vec<String> {
         args.push("--bin".to_string());
         args.push(bin.clone());
     }
+    if cfg.no_default_features {
+        args.push("--no-default-features".to_string());
+    }
     if !cfg.features.is_empty() {
         args.push("--features".to_string());
         args.push(cfg.features.join(","));
+    }
+    if cfg.release {
+        args.push("--release".to_string());
+    } else if let Some(prof) = &cfg.profile {
+        args.push("--profile".to_string());
+        args.push(prof.clone());
     }
     if !cfg.app_args.is_empty() {
         args.push("--".to_string());
@@ -38,21 +48,21 @@ pub fn build_cargo_run_args(cfg: &ResolvedDevConfig) -> Vec<String> {
 }
 
 /// Runs the app with `cargo run` and automatically rebuilds & relaunches on file edits.
-pub fn run_restart(cfg: &ResolvedDevConfig) -> Result<(), CliError> {
+pub fn run_restart(cfg: &ResolvedRunConfig) -> Result<(), CliError> {
     let initial = cfg.clone();
     run_restart_with_reloader(initial, || Ok(cfg.clone()))
 }
 
-/// Runs watch-and-restart mode, reloading `ResolvedDevConfig` on each restart so edits to
-/// `Cargo.toml` or `hobel.toml` take effect immediately.
+/// Runs watch-and-restart mode, reloading `ResolvedRunConfig` on each restart so edits to
+/// `Cargo.toml` or `Hobel.toml` take effect immediately.
 pub fn run_restart_with_reloader<F>(
-    mut cfg: ResolvedDevConfig,
+    mut cfg: ResolvedRunConfig,
     mut reload_cfg: F,
 ) -> Result<(), CliError>
 where
-    F: FnMut() -> Result<ResolvedDevConfig, CliError>,
+    F: FnMut() -> Result<ResolvedRunConfig, CliError>,
 {
-    println!("hobel dev: watch-and-restart for `{}`", cfg.package);
+    println!("hobel run: watch-and-restart for `{}`", cfg.package);
 
     let mut cache = FileCache::default();
     let mut first_run = true;
@@ -64,7 +74,7 @@ where
                 Ok(updated) => cfg = updated,
                 Err(err) => {
                     eprintln!(
-                        "hobel dev: keeping previous config after reload error: {}",
+                        "hobel run: keeping previous config after reload error: {}",
                         err.message
                     );
                 }
@@ -84,6 +94,7 @@ where
         if let Some(target_dir) = &cfg.target_dir {
             cmd.env("CARGO_TARGET_DIR", target_dir);
         }
+        apply_define_envs(&mut cmd, &cfg.app.defines);
         if let Some(h) = &handoff {
             h.apply_env(&mut cmd);
         }
@@ -103,7 +114,7 @@ where
                     return Ok(());
                 }
                 eprintln!(
-                    "hobel dev: process exited with status {}; waiting for file changes (Ctrl+C to quit)...",
+                    "hobel run: process exited with status {}; waiting for file changes (Ctrl+C to quit)...",
                     status.code().unwrap_or(1)
                 );
                 waiting_after_error = true;
@@ -127,7 +138,7 @@ where
                         changed.len() - 3
                     )
                 };
-                println!("hobel dev: changed {preview}; rebuilding...");
+                println!("hobel run: changed {preview}; rebuilding...");
                 if let Some(h) = &handoff {
                     h.request_save();
                 }

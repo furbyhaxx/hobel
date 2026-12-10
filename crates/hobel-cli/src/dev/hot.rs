@@ -8,7 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use crate::CliError;
-use crate::config::ResolvedDevConfig;
+use crate::config::ResolvedRunConfig;
 use crate::dev::fingerprint::{clear_manifest_fingerprints, is_manifest_change};
 use crate::dev::mirror::{
     atomic_write, default_target_dir_for, discover_layout, join_posix, mirror_dir_for,
@@ -204,7 +204,7 @@ pub fn resolve_interactive(
 
 /// Formats the startup banner line for guarded hot reload, accurately reflecting whether `dx`'s
 /// interactive TUI (build progress list and keyboard shortcuts) is enabled.
-pub fn format_hot_banner(cfg: &ResolvedDevConfig, interactive: bool, is_tty: bool) -> String {
+pub fn format_hot_banner(cfg: &ResolvedRunConfig, interactive: bool, is_tty: bool) -> String {
     let interactive_status = if interactive {
         "on"
     } else if !is_tty && cfg.interactive.is_none() {
@@ -224,7 +224,7 @@ pub fn format_hot_banner(cfg: &ResolvedDevConfig, interactive: bool, is_tty: boo
 /// Constructs the exact `dx serve` command-line arguments for a guarded Hobel hot-patch session,
 /// enabling `dx`'s interactive TUI automatically when stdin and stdout are TTYs unless overridden
 /// via `cfg.interactive`.
-pub fn build_dx_args(cfg: &ResolvedDevConfig) -> Vec<String> {
+pub fn build_dx_args(cfg: &ResolvedRunConfig) -> Vec<String> {
     build_dx_args_with_tty(
         cfg,
         std::io::stdin().is_terminal(),
@@ -234,7 +234,7 @@ pub fn build_dx_args(cfg: &ResolvedDevConfig) -> Vec<String> {
 
 /// Testable variant of [`build_dx_args`] with explicit TTY flags for stdin and stdout.
 pub fn build_dx_args_with_tty(
-    cfg: &ResolvedDevConfig,
+    cfg: &ResolvedRunConfig,
     stdin_is_tty: bool,
     stdout_is_tty: bool,
 ) -> Vec<String> {
@@ -340,20 +340,20 @@ pub fn ensure_workspace_lockfile_with(
 }
 
 /// Runs the guarded hot-patching loop with a fixed config.
-pub fn run_hot(cfg: &ResolvedDevConfig, dx_path: &Path) -> Result<(), CliError> {
+pub fn run_hot(cfg: &ResolvedRunConfig, dx_path: &Path) -> Result<(), CliError> {
     let initial = cfg.clone();
     run_hot_with_reloader(initial, dx_path, || Ok(cfg.clone()))
 }
 
-/// Runs the guarded hot-patching loop, reloading `ResolvedDevConfig` on each restart so edits to
+/// Runs the guarded hot-patching loop, reloading `ResolvedRunConfig` on each restart so edits to
 /// `Cargo.toml` or `hobel.toml` take effect without restarting `hobel dev`.
 pub fn run_hot_with_reloader<F>(
-    mut cfg: ResolvedDevConfig,
+    mut cfg: ResolvedRunConfig,
     dx_path: &Path,
     mut reload_cfg: F,
 ) -> Result<(), CliError>
 where
-    F: FnMut() -> Result<ResolvedDevConfig, CliError>,
+    F: FnMut() -> Result<ResolvedRunConfig, CliError>,
 {
     let initial_stdin_tty = std::io::stdin().is_terminal();
     let initial_stdout_tty = std::io::stdout().is_terminal();
@@ -428,6 +428,7 @@ where
             .env("CARGO_TARGET_DIR", &target_dir)
             .env("HOBEL_DEV_GUARDED", "1")
             .env("HOBEL_HOT", "1");
+        crate::build_cmd::apply_define_envs(&mut cmd, &cfg.app.defines);
         if let Some(h) = &handoff {
             h.apply_env(&mut cmd);
         }

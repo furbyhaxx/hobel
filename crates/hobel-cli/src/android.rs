@@ -1,11 +1,12 @@
-//! Runs the same Android packager as the repository script, without requiring a checkout.
+//! Runs the embedded Android packager without requiring a Hobel checkout.
 
+use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
+use crate::build_cmd::apply_define_envs;
 use crate::CliError;
-use crate::args::AndroidArgs;
 
 const DRIVER: &str = include_str!("../../../scripts/android_app.py");
 const CHECKER: &str = include_str!("../../../scripts/check_android_so.py");
@@ -20,32 +21,39 @@ for name, source in [('check_android_so', checker), ('android_app', driver)]:
 sys.exit(module.main(['hobel', *sys.argv[1:]], template))
 "#;
 
-pub(crate) fn run(opts: AndroidArgs) -> Result<(), CliError> {
-    let code = invoke(opts.action.name(), opts.args)?;
-    if code == 0 {
-        Ok(())
-    } else {
-        // argparse and the packager have already reported the error.
-        Err(CliError::with_code("", code))
-    }
+pub(crate) fn invoke(
+    mode: &str,
+    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+) -> Result<i32, CliError> {
+    invoke_with_defines(mode, args, &BTreeMap::new())
 }
 
-pub(crate) fn invoke(mode: &str, args: impl IntoIterator<Item = impl AsRef<OsStr>>) -> Result<i32, CliError> {
-    let mut child = Command::new("python3")
-        .args(["-B", "-c", BOOTSTRAP, mode])
+pub(crate) fn invoke_with_defines(
+    mode: &str,
+    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+    defines: &BTreeMap<String, String>,
+) -> Result<i32, CliError> {
+    let mut cmd = Command::new("python3");
+    cmd.args(["-B", "-c", BOOTSTRAP, mode])
         .args(args)
-        .stdin(Stdio::piped())
-        .spawn()
-        .map_err(|err| CliError::new(format!(
+        .stdin(Stdio::piped());
+    apply_define_envs(&mut cmd, defines);
+    let mut child = cmd.spawn().map_err(|err| {
+        CliError::new(format!(
             "could not start python3 for Android tooling: {err}. Install Python 3.10+ and add it to PATH"
-        )))?;
+        ))
+    })?;
     let sent = child.stdin.take().map(|mut stdin| -> io::Result<()> {
         serde_json::to_writer(&mut stdin, &[CHECKER, DRIVER, MANIFEST])?;
         stdin.flush()
     });
-    let status = child.wait().map_err(|err| CliError::new(format!("could not wait for Android tooling: {err}")))?;
+    let status = child
+        .wait()
+        .map_err(|err| CliError::new(format!("could not wait for Android tooling: {err}")))?;
     if let Some(Err(err)) = sent {
-        return Err(CliError::new(format!("could not send the embedded Android packager to Python: {err}")));
+        return Err(CliError::new(format!(
+            "could not send the embedded Android packager to Python: {err}"
+        )));
     }
     Ok(status.code().unwrap_or(130))
 }

@@ -57,7 +57,10 @@ pub fn canonical_git_repo(url: &str) -> Option<(String, String)> {
     if host_part.len() <= 1 || host_part.contains('/') || host_part.contains('\\') {
         return None;
     }
-    let host = host_part.rsplit_once('@').map_or(host_part, |(_, h)| h).trim();
+    let host = host_part
+        .rsplit_once('@')
+        .map_or(host_part, |(_, h)| h)
+        .trim();
     let norm_path = strip_repo_path(path);
     if host.is_empty() || norm_path.is_empty() {
         return None;
@@ -73,10 +76,10 @@ fn strip_repo_path(path: &str) -> &str {
     s.trim_matches('/')
 }
 
-/// Returns `true` when `url` points directly to the upstream `anomalyco/hobel` GitHub repository.
+/// Returns `true` when `url` points directly to the upstream `furbyhaxx/hobel` GitHub repository.
 pub fn is_upstream_hobel_url(url: &str) -> bool {
     canonical_git_repo(url)
-        .is_some_and(|(host, path)| host == "github.com" && path == "anomalyco/hobel")
+        .is_some_and(|(host, path)| host == "github.com" && path == "furbyhaxx/hobel")
 }
 
 /// Returns `true` when `a` and `b` identify the same Git repository (ignoring protocol,
@@ -256,5 +259,9 @@ fn git_stdout(dir: &Path, args: &[&str]) -> Option<String> {
         return None;
     }
     let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if text.is_empty() { None } else { Some(text) }
+    if text.is_empty() {
+        None
+    } else {
+        Some(text)
+    }
 }

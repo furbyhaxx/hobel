@@ -7,8 +7,8 @@ use std::process::Command;
 
 use toml_edit::{DocumentMut, Item, TableLike};
 
-use crate::args::CheckArgs;
-use crate::config::{find_manifest, find_workspace_root, parse_toml};
+use crate::args::{AuditArgs, CheckArgs};
+use crate::config::{find_manifest, find_workspace_root, load_hobel_toml, parse_toml};
 use crate::{CliError, default_patches};
 
 const DEP_TABLES: &[&str] = &["dependencies", "dev-dependencies", "build-dependencies"];
@@ -371,6 +371,9 @@ pub fn run_check(opts: &CheckArgs) -> Result<(), CliError> {
         None
     };
 
+    // Also validate Hobel.toml if present in the crate or workspace root.
+    let _ = load_hobel_toml(crate_dir, &ws_root)?;
+
     let check_text = combine_workspace_and_crate_if_needed(
         &ws_manifest,
         &ws_text,
@@ -410,6 +413,13 @@ pub fn run_check(opts: &CheckArgs) -> Result<(), CliError> {
         .map_err(|err| CliError::new(format!("failed to invoke cargo check: {err}")))?;
     if !status.success() {
         return Err(CliError::with_code("", status.code().unwrap_or(1)));
+    }
+
+    if opts.audit {
+        crate::audit::run(&AuditArgs {
+            path: Some(crate_dir.to_path_buf()),
+            strict: true,
+        })?;
     }
     Ok(())
 }

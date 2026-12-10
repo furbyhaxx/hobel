@@ -1,0 +1,391 @@
+//! Argument parser and help text for the `hobel` and `cargo hobel` CLI.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use crate::CliError;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DevMode {
+    Auto,
+    Hot,
+    Restart,
+}
+
+impl DevMode {
+    pub fn parse(value: &str) -> Result<Self, CliError> {
+        match value {
+            "auto" => Ok(Self::Auto),
+            "hot" => Ok(Self::Hot),
+            "restart" => Ok(Self::Restart),
+            other => Err(CliError::usage(format!(
+                "invalid --mode '{other}'; expected one of: auto, hot, restart"
+            ))),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Hot => "hot",
+            Self::Restart => "restart",
+        }
+    }
+}
+
+/// Mobile preview preset forwarded to the app by `hobel run --mobile [phone|tablet]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MobilePreview {
+    Phone,
+    Tablet,
+}
+
+impl MobilePreview {
+    pub fn parse(value: &str) -> Result<Self, CliError> {
+        match value {
+            "phone" => Ok(Self::Phone),
+            "tablet" => Ok(Self::Tablet),
+            other => Err(CliError::usage(format!(
+                "invalid --mobile '{other}'; expected one of: phone, tablet"
+            ))),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Phone => "phone",
+            Self::Tablet => "tablet",
+        }
+    }
+}
+
+/// Target platform selected for `hobel create --platforms ...`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Platform {
+    Desktop,
+    Android,
+    Web,
+    Ios,
+}
+
+impl Platform {
+    pub fn parse(value: &str) -> Result<Self, CliError> {
+        match value {
+            "desktop" => Ok(Self::Desktop),
+            "android" => Ok(Self::Android),
+            "web" => Ok(Self::Web),
+            "ios" => Ok(Self::Ios),
+            other => Err(CliError::usage(format!(
+                "unknown platform '{other}' in --platforms; expected desktop, android, web, or ios"
+            ))),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreateArgs {
+    pub target: PathBuf,
+    pub name: Option<String>,
+    pub app_id: Option<String>,
+    pub rev: Option<String>,
+    pub git: Option<String>,
+    pub hobel_path: Option<PathBuf>,
+    pub platforms: Vec<Platform>,
+    pub force: bool,
+    pub no_git: bool,
+    pub no_lockfile: bool,
+}
+
+impl CreateArgs {
+    pub fn has_android(&self) -> bool {
+        self.platforms.contains(&Platform::Android)
+    }
+    pub fn has_web(&self) -> bool {
+        self.platforms.contains(&Platform::Web)
+    }
+    pub fn has_ios(&self) -> bool {
+        self.platforms.contains(&Platform::Ios)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunArgs {
+    pub device: Option<String>,
+    pub manifest_path: Option<PathBuf>,
+    pub package: Option<String>,
+    pub bin: Option<String>,
+    pub example: Option<String>,
+    pub features: Vec<String>,
+    pub no_default_features: bool,
+    pub release: bool,
+    pub debug: bool,
+    pub profile: Option<String>,
+    pub flavor: Option<String>,
+    pub defines: Vec<(String, String)>,
+    pub patch: Vec<String>,
+    pub port: Option<u16>,
+    pub web_port: Option<u16>,
+    pub open: bool,
+    pub mode: Option<DevMode>,
+    pub interactive: Option<bool>,
+    pub jobs: Option<usize>,
+    pub target_dir: Option<PathBuf>,
+    pub mobile: Option<MobilePreview>,
+    pub app_args: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuildTarget {
+    Desktop,
+    Web,
+    Apk,
+    Aab,
+    Macos,
+    Ios,
+    Ipa,
+}
+
+impl BuildTarget {
+    pub fn parse(value: &str) -> Result<Self, CliError> {
+        match value {
+            "desktop" => Ok(Self::Desktop),
+            "web" => Ok(Self::Web),
+            "apk" => Ok(Self::Apk),
+            "aab" | "appbundle" => Ok(Self::Aab),
+            "macos" => Ok(Self::Macos),
+            "ios" => Ok(Self::Ios),
+            "ipa" => Ok(Self::Ipa),
+            other => Err(CliError::usage(format!(
+                "unknown build target '{other}'; expected one of: desktop, web, apk, aab, macos, ios, ipa"
+            ))),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuildArgs {
+    pub target: BuildTarget,
+    pub manifest_path: Option<PathBuf>,
+    pub package: Option<String>,
+    pub bin: Option<String>,
+    pub example: Option<String>,
+    pub features: Vec<String>,
+    pub no_default_features: bool,
+    pub release: bool,
+    pub debug: bool,
+    pub profile: Option<String>,
+    pub flavor: Option<String>,
+    pub build_name: Option<String>,
+    pub build_number: Option<u32>,
+    pub defines: Vec<(String, String)>,
+    pub abi: Option<String>,
+    pub out: Option<PathBuf>,
+    pub opt: bool,
+    pub no_html: bool,
+    pub names: bool,
+    pub jobs: Option<usize>,
+    pub target_dir: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstallArgs {
+    pub device: Option<String>,
+    pub manifest_path: Option<PathBuf>,
+    pub package: Option<String>,
+    pub flavor: Option<String>,
+    pub apk: Option<PathBuf>,
+    pub bundle: Option<PathBuf>,
+    pub release: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EmulatorsArgs {
+    pub launch: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogsArgs {
+    pub device: Option<String>,
+    pub extra_args: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TestArgs {
+    pub manifest_path: Option<PathBuf>,
+    pub package: Option<String>,
+    pub features: Vec<String>,
+    pub no_default_features: bool,
+    pub release: bool,
+    pub profile: Option<String>,
+    pub headless: bool,
+    pub no_strict: bool,
+    pub jobs: Option<usize>,
+    pub target_dir: Option<PathBuf>,
+    pub cargo_args: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckArgs {
+    pub manifest_path: Option<PathBuf>,
+    pub lock_path: Option<PathBuf>,
+    pub hobel_manifest: Option<PathBuf>,
+    pub wasm_bindgen_cli: Option<String>,
+    pub pins_only: bool,
+    pub audit: bool,
+    pub cargo_args: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DoctorArgs {
+    pub manifest_path: Option<PathBuf>,
+    pub hobel_manifest: Option<PathBuf>,
+    pub android: bool,
+    pub web: bool,
+    pub ios: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuditArgs {
+    pub path: Option<PathBuf>,
+    pub strict: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CleanArgs {
+    pub manifest_path: Option<PathBuf>,
+    pub package: Option<String>,
+    pub target_dir: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScreenshotArgs {
+    pub manifest_path: Option<PathBuf>,
+    pub package: Option<String>,
+    pub bin: Option<String>,
+    pub example: Option<String>,
+    pub features: Vec<String>,
+    pub no_default_features: bool,
+    pub release: bool,
+    pub out: Option<PathBuf>,
+    pub scene: Option<String>,
+    pub size: Option<(u32, u32)>,
+    pub tree: bool,
+    pub script: Option<PathBuf>,
+    pub app_args: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShellKind {
+    Bash,
+    Zsh,
+    Fish,
+    Powershell,
+}
+
+impl ShellKind {
+    pub fn parse(value: &str) -> Result<Self, CliError> {
+        match value {
+            "bash" => Ok(Self::Bash),
+            "zsh" => Ok(Self::Zsh),
+            "fish" => Ok(Self::Fish),
+            "powershell" | "pwsh" => Ok(Self::Powershell),
+            other => Err(CliError::usage(format!(
+                "unknown shell '{other}'; expected one of: bash, zsh, fish, powershell"
+            ))),
+        }
+    }
+}
+
+/// Internal driver configuration passed to `web::run`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebAction {
+    Build,
+    Dev,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebArgs {
+    pub action: WebAction,
+    pub manifest_path: Option<PathBuf>,
+    pub package: Option<String>,
+    pub example: Option<String>,
+    pub features: Vec<String>,
+    pub no_default_features: bool,
+    pub out: Option<PathBuf>,
+    pub opt: bool,
+    pub dev: bool,
+    pub watch: bool,
+    pub no_html: bool,
+    pub names: bool,
+    pub web_port: Option<u16>,
+    pub open: bool,
+    pub title: Option<String>,
+    pub defines: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    Create(CreateArgs),
+    Run(RunArgs),
+    Build(BuildArgs),
+    Install(InstallArgs),
+    Devices,
+    Emulators(EmulatorsArgs),
+    Logs(LogsArgs),
+    Test(TestArgs),
+    Check(CheckArgs),
+    Audit(AuditArgs),
+    Doctor(DoctorArgs),
+    Clean(CleanArgs),
+    Screenshot(ScreenshotArgs),
+    Completions(ShellKind),
+    Help(Option<String>),
+    Version,
+}
+
+/// Parses command-line arguments (including `argv[0]`).
+/// When invoked as a Cargo subcommand (`cargo hobel ...`), strips the leading `"hobel"` token.
+pub fn parse(argv: &[String]) -> Result<Command, CliError> {
+    let mut slice = argv.get(1..).unwrap_or(&[]);
+    if let Some(exe) = argv.first() {
+        let stem = std::path::Path::new(exe)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("");
+        if stem == "cargo-hobel" && slice.first().is_some_and(|a| a == "hobel") {
+            slice = &slice[1..];
+        }
+    }
+
+    let Some(first) = slice.first().map(String::as_str) else {
+        return Ok(Command::Help(None));
+    };
+
+    match first {
+        "-h" | "--help" => Ok(Command::Help(None)),
+        "help" => Ok(Command::Help(slice.get(1).cloned())),
+        "-V" | "--version" | "version" => Ok(Command::Version),
+        "create" => parse::parse_create(&slice[1..]),
+        "run" => parse::parse_run(&slice[1..]),
+        "build" => parse::parse_build(&slice[1..]),
+        "install" => parse::parse_install(&slice[1..]),
+        "devices" => parse::parse_devices(&slice[1..]),
+        "emulators" => parse::parse_emulators(&slice[1..]),
+        "logs" => parse::parse_logs(&slice[1..]),
+        "test" => parse::parse_test(&slice[1..]),
+        "check" => parse::parse_check(&slice[1..]),
+        "audit" => parse::parse_audit(&slice[1..]),
+        "doctor" => parse::parse_doctor(&slice[1..]),
+        "clean" => parse::parse_clean(&slice[1..]),
+        "screenshot" => parse::parse_screenshot(&slice[1..]),
+        "completions" => parse::parse_completions(&slice[1..]),
+        other => Err(CliError::usage(format!(
+            "unknown command '{other}'. Run `hobel --help` to see available commands."
+        ))),
+    }
+}
+
+
+mod help;
+mod parse;
+pub use help::help_text;

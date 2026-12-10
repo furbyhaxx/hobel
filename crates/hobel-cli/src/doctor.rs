@@ -6,11 +6,9 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::args::DoctorArgs;
-use crate::config::{find_manifest, load_crate_meta, load_hobel_toml};
+use crate::config::{find_manifest, load_crate_meta, load_hobel_toml, CONFIG_FILE_NAME};
 use crate::dx::{self, DxStatus};
-use crate::pins::{
-    check_pins, combine_workspace_and_crate_if_needed, resolve_required_patches,
-};
+use crate::pins::{check_pins, combine_workspace_and_crate_if_needed, resolve_required_patches};
 use crate::{CliError, REQUIRED_DX_VERSION};
 
 pub fn run(opts: &DoctorArgs) -> Result<(), CliError> {
@@ -45,7 +43,7 @@ pub fn run(opts: &DoctorArgs) -> Result<(), CliError> {
             };
             if cfg!(windows) {
                 println!(
-                    "[warn] dx: {version} ({}){unpinned_tag} — stock upstream dx {REQUIRED_DX_VERSION} has known Windows patching bugs; `hobel dev` defaults to watch-and-restart (pass `--mode hot` with a patched/newer dx via HOBEL_DX or HOBEL_DX_UNPINNED=1 to opt in)",
+                    "[warn] dx: {version} ({}){unpinned_tag} — stock upstream dx {REQUIRED_DX_VERSION} has known Windows patching bugs; `hobel run` defaults to watch-and-restart (pass `--hot` with a patched/newer dx via HOBEL_DX or HOBEL_DX_UNPINNED=1 to opt in)",
                     path.display()
                 );
             } else {
@@ -62,7 +60,7 @@ pub fn run(opts: &DoctorArgs) -> Result<(), CliError> {
         }
         DxStatus::Missing => {
             println!(
-                "[warn] dx: not found. `hobel dev` will use watch-and-restart mode. For live fn-body patching, install: {}",
+                "[warn] dx: not found. `hobel run` will use watch-and-restart mode. For live fn-body patching, install: {}",
                 DxStatus::install_hint()
             );
         }
@@ -70,7 +68,7 @@ pub fn run(opts: &DoctorArgs) -> Result<(), CliError> {
 
     let cwd = env::current_dir()
         .map_err(|err| CliError::new(format!("cannot read current directory: {err}")))?;
-    let android_cwd = match find_manifest(opts.manifest_path.as_deref(), &cwd) {
+    let project_cwd = match find_manifest(opts.manifest_path.as_deref(), &cwd) {
         Ok(manifest) => {
             errors += check_project(&manifest, opts.hobel_manifest.as_deref());
             manifest.parent().unwrap_or(&cwd).to_path_buf()
@@ -83,23 +81,98 @@ pub fn run(opts: &DoctorArgs) -> Result<(), CliError> {
             cwd
         }
     };
-    errors += check_android(opts, &android_cwd);
+
+    errors += check_web(opts);
+    errors += check_android(opts, &project_cwd);
+    errors += check_ios(opts);
 
     if errors > 0 {
-        Err(CliError::new(format!(
-            "doctor reported {errors} error(s)"
-        )))
+        Err(CliError::new(format!("doctor reported {errors} error(s)")))
     } else {
         Ok(())
     }
 }
 
+fn check_web(opts: &DoctorArgs) -> usize {
+    let mut errors = 0usize;
+    let has_target = Command::new("rustup")
+        .args(["target", "list", "--installed"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .is_some_and(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .any(|l| l.trim() == "wasm32-unknown-unknown")
+        });
+    let bindgen = tool_version("wasm-bindgen", &["--version"]);
+
+    if !opts.web && !has_target && bindgen.is_none() {
+        println!(
+            "[info] Web toolchain not configured; run `hobel doctor --web` for WebAssembly checks"
+        );
+        return 0;
+    }
+
+    if has_target {
+        println!("[ok]   wasm32 target: wasm32-unknown-unknown installed");
+    } else {
+        let tag = if opts.web { "[err] " } else { "[warn]" };
+        println!("{tag} wasm32 target: missing (run `rustup target add wasm32-unknown-unknown`)");
+        if opts.web {
+            errors += 1;
+        }
+    }
+
+    match bindgen {
+        Some(v) => println!("[ok]   wasm-bindgen: {v}"),
+        None => {
+            let tag = if opts.web { "[err] " } else { "[warn]" };
+            println!("{tag} wasm-bindgen: missing (run `cargo install wasm-bindgen-cli`)");
+            if opts.web {
+                errors += 1;
+            }
+        }
+    }
+    errors
+}
+
+fn check_ios(opts: &DoctorArgs) -> usize {
+    if !opts.ios && !cfg!(target_os = "macos") {
+        return 0;
+    }
+    if !cfg!(target_os = "macos") {
+        println!("[err]  iOS: requires a macOS host with Xcode installed");
+        return 1;
+    }
+    let mut errors = 0usize;
+    match tool_version("xcodebuild", &["-version"]) {
+        Some(v) => println!("[ok]   Xcode: {v}"),
+        None => {
+            if opts.ios {
+                println!("[err]  Xcode: `xcodebuild` not found (install Xcode from the App Store)");
+                errors += 1;
+            } else {
+                println!("[info] Xcode: not configured; run `hobel doctor --ios` for iOS checks");
+            }
+        }
+    }
+    errors
+}
+
 fn check_android(opts: &DoctorArgs, cwd: &Path) -> usize {
-    let configured = ["ANDROID_HOME", "ANDROID_SDK_ROOT", "ANDROID_NDK_HOME", "ANDROID_NDK_LATEST_HOME"]
-        .iter()
-        .any(|name| env::var_os(name).is_some_and(|value| !value.is_empty()));
+    let configured = [
+        "ANDROID_HOME",
+        "ANDROID_SDK_ROOT",
+        "ANDROID_NDK_HOME",
+        "ANDROID_NDK_LATEST_HOME",
+    ]
+    .iter()
+    .any(|name| env::var_os(name).is_some_and(|value| !value.is_empty()));
     if !opts.android && !configured {
-        println!("[info] Android SDK not configured; run `hobel doctor --android` for Android setup checks");
+        println!(
+            "[info] Android SDK not configured; run `hobel doctor --android` for Android setup checks"
+        );
         return 0;
     }
     match crate::android::invoke("doctor", [cwd]) {
@@ -141,13 +214,13 @@ fn check_project(manifest: &Path, hobel_manifest: Option<&Path>) -> usize {
         println!("[ok]   hot profile: [profile.hobel-hot] is defined");
     } else {
         println!(
-            "[info] hot profile: not in Cargo.toml (`hobel dev` supplies one automatically when needed)"
+            "[info] hot profile: not in Cargo.toml (`hobel run` supplies one automatically when needed)"
         );
     }
 
     match load_hobel_toml(&meta.crate_dir, &meta.workspace_root) {
         Ok(Some((path, _))) => println!("[ok]   config: {}", path.display()),
-        Ok(None) => println!("[info] config: no hobel.toml (using Cargo.toml metadata / defaults)"),
+        Ok(None) => println!("[info] config: no {CONFIG_FILE_NAME} (using built-in defaults)"),
         Err(err) => {
             println!("[err]  config: {}", err.message);
             errors += 1;
@@ -170,7 +243,7 @@ fn check_project(manifest: &Path, hobel_manifest: Option<&Path>) -> usize {
         let lock_text = fs::read_to_string(&lock_path).ok();
         if lock_text.is_none() {
             println!(
-                "[info] lockfile: no Cargo.lock yet (run `cargo generate-lockfile` or `hobel dev` to generate one)"
+                "[info] lockfile: no Cargo.lock yet (run `cargo generate-lockfile` or `hobel run` to generate one)"
             );
         }
         match combine_workspace_and_crate_if_needed(
@@ -242,7 +315,11 @@ fn tool_version(bin: &str, args: &[&str]) -> Option<String> {
         .unwrap_or("")
         .trim()
         .to_string();
-    if line.is_empty() { None } else { Some(line) }
+    if line.is_empty() {
+        None
+    } else {
+        Some(line)
+    }
 }
 
 fn rustc_host_triple() -> Option<String> {

@@ -1,33 +1,43 @@
-//! Cross-platform CLI for creating, checking, and running Hobel apps with guarded hot reload.
+//! Cross-platform verb-first CLI (`hobel` and `cargo hobel`) for creating, running, building,
+//! testing, and checking Hobel applications configured by `Hobel.toml`.
 //!
 //! Workspace lints enforce `deny(unsafe_code)` across the crate; only the leaf process-group
 //! signal helpers in `dev::proc` opt in locally.
 
 mod android;
+mod apple;
 pub mod args;
 pub mod audit;
+pub mod build_cmd;
+pub mod cargo_meta;
+pub mod completions;
 pub mod config;
+#[cfg(test)]
+mod config_tests;
 pub mod dev;
+pub mod devices;
 pub mod doctor;
 pub mod dx;
 pub mod git_rev;
 pub mod glob;
 pub mod guard;
 pub mod new;
+pub mod ops;
 pub mod pins;
 pub mod watch;
 pub mod web;
+pub mod web_server;
 
 use std::fmt;
 
 /// Default Hobel git repository URL used when scaffolding new apps.
-pub const DEFAULT_REPO_URL: &str = "https://github.com/anomalyco/hobel";
+pub const DEFAULT_REPO_URL: &str = "https://github.com/furbyhaxx/hobel";
 
 /// Git commit `hobel-cli` itself was compiled from (empty if built outside a git checkout).
 pub const BUILD_REV: &str = env!("HOBEL_BUILD_REV");
 
-/// Verified upstream `anomalyco/hobel` revision captured at compile time (empty if built from an
-/// unverified fork, Cargo git checkout, or outside git; `hobel new` falls back to `git ls-remote`).
+/// Verified upstream `furbyhaxx/hobel` revision captured at compile time (empty if built from an
+/// unverified fork, Cargo git checkout, or outside git; `hobel create` falls back to `git ls-remote`).
 pub const DEFAULT_REV: &str = env!("HOBEL_DEFAULT_REV");
 
 /// Required Dioxus CLI version for live function-body hot patching.
@@ -105,12 +115,19 @@ pub fn run(argv: &[String]) -> Result<(), CliError> {
             }
             Ok(())
         }
-        args::Command::New(opts) => new::run(&opts),
-        args::Command::Dev(opts) => dev::run(&opts),
+        args::Command::Create(opts) => new::run(&opts),
+        args::Command::Run(opts) => dev::run(&opts),
+        args::Command::Build(opts) => build_cmd::run(&opts),
+        args::Command::Install(opts) => ops::run_install(&opts),
+        args::Command::Devices => devices::run_devices(),
+        args::Command::Emulators(opts) => devices::run_emulators(&opts),
+        args::Command::Logs(opts) => ops::run_logs(&opts),
+        args::Command::Test(opts) => ops::run_test(&opts),
         args::Command::Check(opts) => pins::run_check(&opts),
-        args::Command::Doctor(opts) => doctor::run(&opts),
-        args::Command::Android(opts) => android::run(opts),
-        args::Command::Web(opts) => web::run(&opts),
         args::Command::Audit(opts) => audit::run(&opts),
+        args::Command::Doctor(opts) => doctor::run(&opts),
+        args::Command::Clean(opts) => ops::run_clean(&opts),
+        args::Command::Screenshot(opts) => ops::run_screenshot(&opts),
+        args::Command::Completions(shell) => completions::run(shell),
     }
 }

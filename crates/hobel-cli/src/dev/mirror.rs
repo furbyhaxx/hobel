@@ -16,7 +16,7 @@ use crate::watch::{Snapshot, walk_files};
 const WORKSPACE_TOP_FILES: &[&str] = &[
     "Cargo.toml",
     "Cargo.lock",
-    "hobel.toml",
+    "Hobel.toml",
     "rust-toolchain",
     "rust-toolchain.toml",
     ".cargo/config.toml",

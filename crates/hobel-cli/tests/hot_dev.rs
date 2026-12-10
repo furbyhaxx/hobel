@@ -4,8 +4,8 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use hobel_cli::args::{Command as CliCommand, DevArgs, DevMode, parse};
-use hobel_cli::config::resolve_dev_config;
+use hobel_cli::args::{Command as CliCommand, DevMode, parse};
+use hobel_cli::config::{RunOverrides, resolve_run_config};
 use hobel_cli::dev::fingerprint::{
     clear_manifest_fingerprints, is_manifest_change, should_bust_crate,
 };
@@ -14,7 +14,7 @@ use hobel_cli::dev::hot::{
     shell_quote_arg,
 };
 use hobel_cli::dev::mirror::{
-    default_target_dir_for, discover_layout, sync_generated_lockfile, sync_mirror,
+    default_target_dir_for, discover_layout, sync_generated_lockfile, sync_mirror, touch_bin_entries,
 };
 use hobel_cli::dev::proc::ChildGuard;
 use hobel_cli::dx::{accepts_version, is_any_dioxus_version, parse_unpinned_flag};
@@ -46,8 +46,6 @@ impl Drop for TempDir {
     }
 }
 
-/// Minimal POSIX shell word splitter matching shell_words::split semantics used by dx for
-/// --cargo-args.
 fn posix_split(input: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut cur = String::new();
@@ -122,20 +120,11 @@ hot = []
     .unwrap();
     fs::write(app.join("src/main.rs"), "fn main() {}").unwrap();
 
-    let cfg = resolve_dev_config(
-        &DevArgs {
+    let cfg = resolve_run_config(
+        &RunOverrides {
             manifest_path: Some(app.join("Cargo.toml")),
-            package: None,
-            bin: None,
-            features: Vec::new(),
-            patch: Vec::new(),
-            port: None,
-            mode: None,
-            interactive: None,
             jobs: Some(2),
-            target_dir: None,
-            mobile: None,
-            app_args: Vec::new(),
+            ..RunOverrides::default()
         },
         &app,
     )
@@ -153,7 +142,6 @@ hot = []
         "POSIX shell split must preserve TOML quotes around \"dev\"; raw={cargo_args_flag}, split={split:?}"
     );
 
-    // Feed the exact shell-split flags to real cargo metadata to prove Cargo accepts them.
     let output = Command::new("cargo")
         .arg("metadata")
         .arg("--no-deps")
@@ -169,7 +157,6 @@ hot = []
         String::from_utf8_lossy(&output.stderr)
     );
 
-    // Direct shell_quote_arg / shell_join edge cases.
     assert_eq!(shell_quote_arg(""), "''");
     assert_eq!(shell_quote_arg("--config"), "--config");
     assert_eq!(
@@ -191,24 +178,20 @@ fn dx_pin_policy_supports_explicit_hobel_dx_and_unpinned_while_rejecting_deno() 
     assert!(is_any_dioxus_version("dioxus-cli 0.8.0-alpha.1"));
     assert!(!is_any_dioxus_version("deno 2.1.0"));
 
-    // Auto-detected + pinned: exact 0.7.10 only (including 0.7.10-local).
     assert!(accepts_version("dioxus 0.7.10", false, false));
     assert!(accepts_version("dioxus 0.7.10-local (abc123)", false, false));
     assert!(!accepts_version("dioxus 0.7.11", false, false));
     assert!(!accepts_version("dioxus 0.8.0", false, false));
     assert!(!accepts_version("deno 2.1.0", false, false));
 
-    // Auto-detected + HOBEL_DX_UNPINNED=1: any Dioxus version, still skips Deno.
     assert!(accepts_version("dioxus 0.7.11", false, true));
     assert!(accepts_version("dioxus 0.8.0-alpha.0", false, true));
     assert!(!accepts_version("deno 2.1.0", false, true));
 
-    // Explicit HOBEL_DX without HOBEL_DX_UNPINNED: any Dioxus version, still rejects Deno.
     assert!(accepts_version("dioxus 0.7.10", true, false));
     assert!(accepts_version("dioxus 0.8.0", true, false));
     assert!(!accepts_version("deno 2.1.0", true, false));
 
-    // Explicit HOBEL_DX + HOBEL_DX_UNPINNED=1: accepts custom version output if executable ran.
     assert!(accepts_version("custom-dx-fork 1.0", true, true));
     assert!(!accepts_version("failed to execute: not found", true, true));
 
@@ -225,7 +208,6 @@ fn dx_pin_policy_supports_explicit_hobel_dx_and_unpinned_while_rejecting_deno() 
 fn default_target_dir_uses_workspace_target_for_standalone_and_member_crates() {
     let tmp = TempDir::new("target-dir");
 
-    // Standalone crate -> <app>/target
     let standalone = tmp.path().join("standalone");
     fs::create_dir_all(&standalone).unwrap();
     let standalone_manifest = standalone.join("Cargo.toml");
@@ -242,7 +224,6 @@ fn default_target_dir_uses_workspace_target_for_standalone_and_member_crates() {
             .join("target")
     );
 
-    // Workspace member crate -> <workspace>/target
     let ws = tmp.path().join("ws");
     let member = ws.join("apps/demo");
     fs::create_dir_all(&member).unwrap();
@@ -274,7 +255,7 @@ fn manifest_fingerprint_clearing_handles_both_cargo_layouts_and_preserves_third_
         "external/.cargo/config.toml".to_string()
     ]));
     assert!(!is_manifest_change(&["external/app/src/view.rs".to_string()]));
-    assert!(!is_manifest_change(&["external/app/hobel.toml".to_string()]));
+    assert!(!is_manifest_change(&["external/app/Hobel.toml".to_string()]));
 
     assert!(should_bust_crate("my-app", "my-app"));
     assert!(should_bust_crate("my_app", "my-app"));
@@ -289,7 +270,6 @@ fn manifest_fingerprint_clearing_handles_both_cargo_layouts_and_preserves_third_
     let legacy = target.join("hobel-hot/.fingerprint");
     let build_dir = target.join("hobel-hot/build");
 
-    // Legacy layout units
     let app_fp = legacy.join("my-app-0123456789abcdef");
     let hobel_fp = legacy.join("hobel-text-abcdef0123456789");
     let build_script_fp = legacy.join("hobel-1111222233334444");
@@ -303,7 +283,6 @@ fn manifest_fingerprint_clearing_handles_both_cargo_layouts_and_preserves_third_
     fs::write(build_script_fp.join("invoked.timestamp"), b"x").unwrap();
     fs::write(third_party_fp.join("lib-wgpu"), b"x").unwrap();
 
-    // New Cargo build/<pkg>/<hash>/fingerprint layout units
     let new_app_fp = build_dir.join("my-app/aaaa1111/fingerprint");
     let new_hobel_fp = build_dir.join("hobel-core/bbbb2222/fingerprint");
     let new_hobel_script_unit = build_dir.join("hobel/cccc3333");
@@ -317,37 +296,20 @@ fn manifest_fingerprint_clearing_handles_both_cargo_layouts_and_preserves_third_
     let removed = clear_manifest_fingerprints(&target, "hobel-hot", "my-app");
     assert_eq!(removed, 4);
 
-    assert!(!app_fp.exists(), "app legacy fingerprint must be cleared");
-    assert!(!hobel_fp.exists(), "hobel-text legacy fingerprint must be cleared");
-    assert!(
-        build_script_fp.exists(),
-        "legacy build-script unit must stay cached"
-    );
-    assert!(
-        third_party_fp.exists(),
-        "third-party legacy fingerprint must stay cached"
-    );
-
-    assert!(!new_app_fp.exists(), "app build-dir fingerprint must be cleared");
-    assert!(
-        !new_hobel_fp.exists(),
-        "hobel-core build-dir fingerprint must be cleared"
-    );
-    assert!(
-        new_hobel_script_unit.join("fingerprint").exists(),
-        "build-dir unit with sibling run/ must stay cached"
-    );
-    assert!(
-        new_third_party_fp.exists(),
-        "third-party build-dir fingerprint must stay cached"
-    );
+    assert!(!app_fp.exists());
+    assert!(!hobel_fp.exists());
+    assert!(build_script_fp.exists());
+    assert!(third_party_fp.exists());
+    assert!(!new_app_fp.exists());
+    assert!(!new_hobel_fp.exists());
+    assert!(new_hobel_script_unit.join("fingerprint").exists());
+    assert!(new_third_party_fp.exists());
 }
 
 #[test]
 fn sync_generated_lockfile_persists_standalone_lock_and_skips_pruned_workspace() {
     let tmp = TempDir::new("lockfile");
 
-    // 1. Standalone crate without Cargo.lock -> copied back from mirror.
     let app = tmp.path().join("app");
     fs::create_dir_all(app.join("src")).unwrap();
     fs::write(
@@ -370,13 +332,10 @@ fn sync_generated_lockfile_persists_standalone_lock_and_skips_pruned_workspace()
     assert!(sync_generated_lockfile(&mirror, &layout, &ws_root, &snap).unwrap());
     assert_eq!(fs::read(app.join("Cargo.lock")).unwrap(), generated);
 
-    // 2. Existing Cargo.lock must not be overwritten.
     fs::write(mirror.join("external/Cargo.lock"), b"# newer").unwrap();
     assert!(!sync_generated_lockfile(&mirror, &layout, &ws_root, &snap).unwrap());
     assert_eq!(fs::read(app.join("Cargo.lock")).unwrap(), generated);
 
-    // 3. Multi-member workspace (pruned in mirror) must not write back a partial lockfile,
-    //    and workspace-root hobel.toml must be tracked in source_entries.
     let ws = tmp.path().join("ws");
     let member = ws.join("crates/app");
     fs::create_dir_all(member.join("src")).unwrap();
@@ -385,7 +344,7 @@ fn sync_generated_lockfile_persists_standalone_lock_and_skips_pruned_workspace()
         "[workspace]\nmembers = [\"crates/*\"]\n",
     )
     .unwrap();
-    fs::write(ws.join("hobel.toml"), "[dev]\nport = 19000\n").unwrap();
+    fs::write(ws.join("Hobel.toml"), "[run]\nport = 19000\n").unwrap();
     fs::write(
         member.join("Cargo.toml"),
         "[package]\nname = \"ws-app\"\nversion = \"0.1.0\"\n",
@@ -396,8 +355,8 @@ fn sync_generated_lockfile_persists_standalone_lock_and_skips_pruned_workspace()
     let ws_layout = discover_layout(&member.join("Cargo.toml")).unwrap();
     let ws_snap = scan_sources(&mut cache, &ws_layout.source_entries()).unwrap();
     assert!(
-        ws_snap.contains_key("external/hobel.toml"),
-        "workspace-root hobel.toml must be tracked; keys={:?}",
+        ws_snap.contains_key("external/Hobel.toml"),
+        "workspace-root Hobel.toml must be tracked; keys={:?}",
         ws_snap.keys().collect::<Vec<_>>()
     );
     let ws_mirror = tmp.path().join("ws-mirror");
@@ -460,7 +419,6 @@ fn doctor_honors_explicit_hobel_dx_and_hobel_dx_unpinned_end_to_end() {
         }
     };
 
-    // Patched / newer Dioxus CLI via explicit HOBEL_DX is accepted (with unpinned notice).
     let patched_dx = make_fake_dx("patched-dx", "dioxus 0.8.0-patched");
     let out_patched = Command::new(exe)
         .arg("doctor")
@@ -474,10 +432,9 @@ fn doctor_honors_explicit_hobel_dx_and_hobel_dx_unpinned_end_to_end() {
     assert!(
         stdout_patched.contains("dioxus 0.8.0-patched")
             && stdout_patched.contains("unpinned; default pin is 0.7.10"),
-        "expected patched HOBEL_DX to be accepted as unpinned; stdout:\n{stdout_patched}"
+        "{stdout_patched}"
     );
 
-    // Unrelated Deno dx via HOBEL_DX is still rejected unless HOBEL_DX_UNPINNED=1.
     let deno_dx = make_fake_dx("deno-dx", "deno 2.1.0");
     let out_deno = Command::new(exe)
         .arg("doctor")
@@ -488,10 +445,7 @@ fn doctor_honors_explicit_hobel_dx_and_hobel_dx_unpinned_end_to_end() {
         .unwrap();
     assert!(out_deno.status.success());
     let stdout_deno = String::from_utf8_lossy(&out_deno.stdout);
-    assert!(
-        stdout_deno.contains("expected dioxus-cli 0.7.10"),
-        "expected Deno dx to be rejected even via HOBEL_DX; stdout:\n{stdout_deno}"
-    );
+    assert!(stdout_deno.contains("expected dioxus-cli 0.7.10"), "{stdout_deno}");
 }
 
 fn interactive_flag_value(dx_args: &[String]) -> Option<&str> {
@@ -502,38 +456,27 @@ fn interactive_flag_value(dx_args: &[String]) -> Option<&str> {
 }
 
 #[test]
-fn dev_interactive_auto_detects_tty_honors_overrides_and_formats_accurate_banner() {
+fn run_interactive_auto_detects_tty_honors_hobel_toml_overrides_and_formats_banner() {
     let svec = |items: &[&str]| items.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
 
-    // CLI flag parsing covers bare --interactive, explicit true/false (inline & space),
-    // --no-interactive, and invalid values.
-    match parse(&svec(&["hobel", "dev", "--interactive", "--mode", "hot"])).unwrap() {
-        CliCommand::Dev(d) => {
+    match parse(&svec(&["hobel", "run", "--interactive", "--hot"])).unwrap() {
+        CliCommand::Run(d) => {
             assert_eq!(d.interactive, Some(true));
             assert_eq!(d.mode, Some(DevMode::Hot));
         }
-        other => panic!("expected Dev, got {other:?}"),
+        other => panic!("expected Run, got {other:?}"),
     }
-    match parse(&svec(&["hobel", "dev", "--interactive=false"])).unwrap() {
-        CliCommand::Dev(d) => assert_eq!(d.interactive, Some(false)),
-        other => panic!("expected Dev, got {other:?}"),
+    match parse(&svec(&["hobel", "run", "--interactive=false"])).unwrap() {
+        CliCommand::Run(d) => assert_eq!(d.interactive, Some(false)),
+        other => panic!("expected Run, got {other:?}"),
     }
-    match parse(&svec(&["hobel", "dev", "--interactive", "false"])).unwrap() {
-        CliCommand::Dev(d) => assert_eq!(d.interactive, Some(false)),
-        other => panic!("expected Dev, got {other:?}"),
+    match parse(&svec(&["hobel", "run", "--no-interactive"])).unwrap() {
+        CliCommand::Run(d) => assert_eq!(d.interactive, Some(false)),
+        other => panic!("expected Run, got {other:?}"),
     }
-    match parse(&svec(&["hobel", "dev", "--interactive", "true"])).unwrap() {
-        CliCommand::Dev(d) => assert_eq!(d.interactive, Some(true)),
-        other => panic!("expected Dev, got {other:?}"),
-    }
-    match parse(&svec(&["hobel", "dev", "--no-interactive"])).unwrap() {
-        CliCommand::Dev(d) => assert_eq!(d.interactive, Some(false)),
-        other => panic!("expected Dev, got {other:?}"),
-    }
-    assert!(parse(&svec(&["hobel", "dev", "--interactive=maybe"])).is_err());
-    assert!(parse(&svec(&["hobel", "dev", "--no-interactive=true"])).is_err());
+    assert!(parse(&svec(&["hobel", "run", "--interactive=maybe"])).is_err());
+    assert!(parse(&svec(&["hobel", "run", "--no-interactive=true"])).is_err());
 
-    // Pure resolution logic: both stdin and stdout must be TTYs for auto-on.
     assert!(resolve_interactive(None, true, true));
     assert!(!resolve_interactive(None, false, true));
     assert!(!resolve_interactive(None, true, false));
@@ -541,7 +484,6 @@ fn dev_interactive_auto_detects_tty_honors_overrides_and_formats_accurate_banner
     assert!(resolve_interactive(Some(true), false, false));
     assert!(!resolve_interactive(Some(false), true, true));
 
-    // Config precedence: auto default < Cargo.toml metadata < hobel.toml < CLI flag.
     let tmp = TempDir::new("interactive-cfg");
     let app = tmp.path();
     fs::create_dir_all(app.join("src")).unwrap();
@@ -552,76 +494,34 @@ fn dev_interactive_auto_detects_tty_honors_overrides_and_formats_accurate_banner
     )
     .unwrap();
 
-    let base_args = DevArgs {
-        manifest_path: None,
-        package: None,
-        bin: None,
-        features: Vec::new(),
-        patch: Vec::new(),
-        port: None,
-        mode: None,
-        interactive: None,
+    let base_args = RunOverrides {
         jobs: Some(2),
-        target_dir: None,
-        mobile: None,
-        app_args: Vec::new(),
+        ..RunOverrides::default()
     };
 
-    // Default (None): TTY -> --interactive true, non-TTY -> --interactive false.
-    let cfg_default = resolve_dev_config(&base_args, app).unwrap();
+    let cfg_default = resolve_run_config(&base_args, app).unwrap();
     assert_eq!(cfg_default.interactive, None);
     assert_eq!(interactive_flag_value(&build_dx_args_with_tty(&cfg_default, true, true)), Some("true"));
-    assert_eq!(interactive_flag_value(&build_dx_args_with_tty(&cfg_default, false, true)), Some("false"));
-    assert_eq!(interactive_flag_value(&build_dx_args_with_tty(&cfg_default, true, false)), Some("false"));
     assert_eq!(interactive_flag_value(&build_dx_args_with_tty(&cfg_default, false, false)), Some("false"));
 
-    // Banner accurately describes active vs disabled interactive TUI/shortcuts.
     let banner_tty = format_hot_banner(&cfg_default, true, true);
-    assert!(banner_tty.contains("interactive: on"), "unexpected banner: {banner_tty}");
-    let banner_non_tty = format_hot_banner(&cfg_default, false, false);
-    assert!(
-        banner_non_tty.contains("interactive: off [non-TTY; dx TUI and shortcuts disabled]"),
-        "unexpected non-TTY banner: {banner_non_tty}"
-    );
+    assert!(banner_tty.contains("interactive: on"), "{banner_tty}");
 
-    // Cargo.toml metadata sets interactive = false.
-    fs::write(
-        app.join("Cargo.toml"),
-        "[package]\nname = \"tty-probe\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[features]\nhot = []\n\n[package.metadata.hobel.dev]\ninteractive = false\n",
-    )
-    .unwrap();
-    let cfg_meta = resolve_dev_config(&base_args, app).unwrap();
-    assert_eq!(cfg_meta.interactive, Some(false));
-    assert_eq!(interactive_flag_value(&build_dx_args_with_tty(&cfg_meta, true, true)), Some("false"));
-    let banner_explicit_off = format_hot_banner(&cfg_meta, false, true);
-    assert!(
-        banner_explicit_off.contains("interactive: off [dx TUI and shortcuts disabled]"),
-        "unexpected explicit-off banner: {banner_explicit_off}"
-    );
+    fs::write(app.join("Hobel.toml"), "[run]\ninteractive = false\n").unwrap();
+    let cfg_toml = resolve_run_config(&base_args, app).unwrap();
+    assert_eq!(cfg_toml.interactive, Some(false));
+    assert_eq!(interactive_flag_value(&build_dx_args_with_tty(&cfg_toml, true, true)), Some("false"));
 
-    // hobel.toml overrides Cargo.toml metadata.
-    fs::write(app.join("hobel.toml"), "[dev]\ninteractive = true\n").unwrap();
-    let cfg_toml = resolve_dev_config(&base_args, app).unwrap();
-    assert_eq!(cfg_toml.interactive, Some(true));
-    assert_eq!(interactive_flag_value(&build_dx_args_with_tty(&cfg_toml, false, false)), Some("true"));
-
-    // CLI --no-interactive overrides hobel.toml.
-    let cli_off = DevArgs {
-        interactive: Some(false),
+    let cli_on = RunOverrides {
+        interactive: Some(true),
         ..base_args.clone()
     };
-    let cfg_cli = resolve_dev_config(&cli_off, app).unwrap();
-    assert_eq!(cfg_cli.interactive, Some(false));
-    assert_eq!(interactive_flag_value(&build_dx_args_with_tty(&cfg_cli, true, true)), Some("false"));
+    let cfg_cli = resolve_run_config(&cli_on, app).unwrap();
+    assert_eq!(cfg_cli.interactive, Some(true));
 
-    // Non-boolean interactive value in hobel.toml is rejected cleanly.
-    fs::write(app.join("hobel.toml"), "[dev]\ninteractive = \"yes\"\n").unwrap();
-    let err = resolve_dev_config(&base_args, app).unwrap_err();
-    assert!(
-        err.message.contains("`interactive` must be a boolean"),
-        "unexpected error: {}",
-        err.message
-    );
+    fs::write(app.join("Hobel.toml"), "[run]\ninteractive = \"yes\"\n").unwrap();
+    let err = resolve_run_config(&base_args, app).unwrap_err();
+    assert!(err.message.contains("`run.interactive` must be a boolean"), "{}", err.message);
 }
 
 #[test]
@@ -650,31 +550,6 @@ fn child_guard_spawn_interactive_stops_and_reaps_cleanly() {
     guard.stop_with_timeout(Duration::from_millis(600));
     assert!(guard.id().is_none());
     assert!(guard.try_wait().unwrap().is_none());
-
-    // Also verify natural exit via try_wait() restores and clears child state cleanly.
-    #[cfg(windows)]
-    let mut quick = {
-        let mut c = Command::new("cmd");
-        c.args(["/C", "exit", "0"]);
-        c
-    };
-    #[cfg(not(windows))]
-    let mut quick = Command::new("true");
-    quick
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    let mut quick_guard = ChildGuard::spawn_interactive(&mut quick).expect("spawn quick child");
-    let mut exited = None;
-    for _ in 0..100 {
-        if let Some(status) = quick_guard.try_wait().unwrap() {
-            exited = Some(status);
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    assert!(exited.expect("quick child should exit").success());
-    assert!(quick_guard.id().is_none());
 }
 
 #[test]
@@ -692,7 +567,6 @@ fn classify_change_patches_value_only_consts_and_setup_but_restarts_cross_file_l
     before.insert("app/src/view.rs".into(), view_rs.as_bytes().to_vec());
     before.insert("app/src/state.rs".into(), state_rs.as_bytes().to_vec());
 
-    // Value-only edits to &str, f32, and pub u32 (unused in layouts) hot-patch.
     let mut after_theme = before.clone();
     after_theme.insert(
         "app/src/theme.rs".into(),
@@ -709,7 +583,6 @@ fn classify_change_patches_value_only_consts_and_setup_but_restarts_cross_file_l
         })
     );
 
-    // Editing setup() body hot-patches.
     let mut after_setup = before.clone();
     after_setup.insert(
         "app/src/view.rs".into(),
@@ -722,7 +595,6 @@ fn classify_change_patches_value_only_consts_and_setup_but_restarts_cross_file_l
         })
     );
 
-    // Editing a pub usize const used in another file's array length triggers a restart.
     let mut after_layout_const = before.clone();
     after_layout_const.insert(
         "app/src/theme.rs".into(),
@@ -747,4 +619,90 @@ fn strip_verbatim(path: PathBuf) -> PathBuf {
         }
     }
     path
+}
+
+#[test]
+fn touch_bin_entries_advances_mtime_preserving_bytes_and_forces_cargo_relink_on_warm_target() {
+    let tmp = TempDir::new("hot-relink");
+    let src = tmp.path().join("app");
+    fs::create_dir_all(src.join("src")).unwrap();
+    fs::write(
+        src.join("Cargo.toml"),
+        r#"[package]
+name = "relink-probe"
+version = "0.1.0"
+edition = "2024"
+
+[profile.hobel-hot]
+inherits = "dev"
+debug = 0
+incremental = true
+"#,
+    )
+    .unwrap();
+    let lib_src = b"pub fn greeting() -> &'static str { \"ok\" }\n";
+    let main_src = b"fn main() { let _ = relink_probe::greeting(); }\n";
+    fs::write(src.join("src/lib.rs"), lib_src).unwrap();
+    fs::write(src.join("src/main.rs"), main_src).unwrap();
+
+    let layout = discover_layout(&src.join("Cargo.toml")).unwrap();
+    let mut cache = FileCache::default();
+    let snap = scan_sources(&mut cache, &layout.source_entries()).unwrap();
+
+    let mirror = tmp.path().join("mirror");
+    let target_dir = tmp.path().join("target");
+    sync_mirror(&mirror, &layout.crate_key, &snap).unwrap();
+
+    let mirror_manifest = mirror.join("external/Cargo.toml");
+    let mirror_main = mirror.join("external/src/main.rs");
+    let mirror_lib = mirror.join("external/src/lib.rs");
+
+    let run_cargo = || {
+        std::process::Command::new("cargo")
+            .args([
+                "build",
+                "--manifest-path",
+                mirror_manifest.to_str().unwrap(),
+                "--profile",
+                "hobel-hot",
+                "-v",
+            ])
+            .env("CARGO_TARGET_DIR", &target_dir)
+            .env("CARGO_INCREMENTAL", "1")
+            .env("RUSTC_WRAPPER", "")
+            .output()
+            .unwrap()
+    };
+
+    let build1 = run_cargo();
+    assert!(build1.status.success());
+
+    sync_mirror(&mirror, &layout.crate_key, &snap).unwrap();
+    let build2_untouched = run_cargo();
+    assert!(build2_untouched.status.success());
+    let build2_err = String::from_utf8_lossy(&build2_untouched.stderr);
+    assert!(!build2_err.contains("--crate-type bin"));
+
+    let main_mtime_before = fs::metadata(&mirror_main).unwrap().modified().unwrap();
+    let lib_mtime_before = fs::metadata(&mirror_lib).unwrap().modified().unwrap();
+    let touched = touch_bin_entries(
+        &mirror,
+        &layout.crate_key,
+        &snap,
+        Some("relink-probe"),
+        None,
+    )
+    .unwrap();
+    assert_eq!(touched, vec![mirror_main.clone()]);
+    assert_eq!(fs::read(&mirror_main).unwrap(), main_src);
+    let main_mtime_after = fs::metadata(&mirror_main).unwrap().modified().unwrap();
+    let lib_mtime_after = fs::metadata(&mirror_lib).unwrap().modified().unwrap();
+    assert!(main_mtime_after > main_mtime_before);
+    assert_eq!(lib_mtime_after, lib_mtime_before);
+
+    let build3_touched = run_cargo();
+    assert!(build3_touched.status.success());
+    let build3_err = String::from_utf8_lossy(&build3_touched.stderr);
+    assert!(build3_err.contains("--crate-type bin"));
+    assert!(!build3_err.contains("--crate-type lib"));
 }

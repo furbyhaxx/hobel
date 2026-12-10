@@ -1,20 +1,24 @@
 use std::fs;
+use std::io::{Read, Write};
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use hobel_cli::args::{
-    parse, AuditArgs, Command, DevArgs, MobilePreview, NewArgs, WebAction, WebArgs,
+    parse, AuditArgs, BuildTarget, Command, CreateArgs, MobilePreview, Platform,
 };
 use hobel_cli::audit::{audit_dir, audit_source};
-use hobel_cli::config::resolve_dev_config;
+use hobel_cli::config::{resolve_run_config, RunOverrides, CONFIG_FILE_NAME};
 use hobel_cli::new;
-use hobel_cli::web::render_index_html;
+use hobel_cli::web::{render_index_html, render_index_html_with_title};
+use hobel_cli::web_server::DevHttpServer;
 
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 struct TempDir(PathBuf);
 
 impl TempDir {
+    #[allow(clippy::unwrap_used)]
     fn new(tag: &str) -> Self {
         let id = SEQ.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
@@ -42,11 +46,11 @@ fn svec(items: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn parse_web_build_and_dev_flags() {
+fn parse_verb_first_web_build_and_builtin_dev_http_server() {
     let build = parse(&svec(&[
         "hobel",
-        "web",
         "build",
+        "web",
         "--manifest-path",
         "app/Cargo.toml",
         "-p",
@@ -60,37 +64,67 @@ fn parse_web_build_and_dev_flags() {
         "--names",
     ]))
     .unwrap();
-    assert_eq!(
-        build,
-        Command::Web(WebArgs {
-            action: WebAction::Build,
-            manifest_path: Some(PathBuf::from("app/Cargo.toml")),
-            package: Some("demo".to_string()),
-            example: None,
-            features: svec(&["webgl", "foo"]),
-            no_default_features: false,
-            out: Some(PathBuf::from("dist")),
-            opt: true,
-            dev: false,
-            watch: false,
-            no_html: true,
-            names: true,
-        })
-    );
-
-    let dev = parse(&svec(&["hobel", "web", "dev", "--out=out-web"])).unwrap();
-    match dev {
-        Command::Web(w) => {
-            assert_eq!(w.action, WebAction::Dev);
-            assert!(w.dev && w.watch);
-            assert_eq!(w.out, Some(PathBuf::from("out-web")));
+    match build {
+        Command::Build(b) => {
+            assert_eq!(b.target, BuildTarget::Web);
+            assert_eq!(b.package.as_deref(), Some("demo"));
+            assert_eq!(b.features, svec(&["webgl", "foo"]));
+            assert_eq!(b.out, Some(PathBuf::from("dist")));
+            assert!(b.opt && b.no_html && b.names);
         }
-        other => panic!("expected Web, got {other:?}"),
+        other => panic!("expected Build, got {other:?}"),
     }
 
-    assert!(parse(&svec(&["hobel", "web", "unknown"])).is_err());
+    let dev = parse(&svec(&[
+        "hobel",
+        "run",
+        "-d",
+        "web",
+        "--web-port=9090",
+        "--open",
+    ]))
+    .unwrap();
+    match dev {
+        Command::Run(r) => {
+            assert_eq!(r.device.as_deref(), Some("web"));
+            assert_eq!(r.web_port, Some(9090));
+            assert!(r.open);
+        }
+        other => panic!("expected Run, got {other:?}"),
+    }
+
     assert!(render_index_html(true).contains("reload.js"));
     assert!(!render_index_html(false).contains("reload.js"));
+    assert!(render_index_html_with_title(false, "A & B").contains("<title>A &amp; B</title>"));
+
+    // Verify built-in pure-Rust DevHttpServer serves HTML/WASM with COOP/COEP headers and blocks traversal.
+    let tmp = TempDir::new("http-srv");
+    fs::write(tmp.path().join("index.html"), b"<h1>Hobel Web</h1>").unwrap();
+    fs::write(tmp.path().join("app_bg.wasm"), b"\0asm\x01\0\0\0").unwrap();
+    let mut srv = DevHttpServer::start(tmp.path().to_path_buf(), 0).unwrap();
+
+    let fetch = |req_path: &str| -> String {
+        let mut s = TcpStream::connect(srv.addr).unwrap();
+        write!(s, "GET {req_path} HTTP/1.1\r\nHost: localhost\r\n\r\n").unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).unwrap();
+        out
+    };
+
+    let root_resp = fetch("/");
+    assert!(root_resp.starts_with("HTTP/1.1 200 OK"), "{root_resp}");
+    assert!(root_resp.contains("Content-Type: text/html; charset=utf-8"));
+    assert!(root_resp.contains("Cross-Origin-Opener-Policy: same-origin"));
+    assert!(root_resp.contains("<h1>Hobel Web</h1>"));
+
+    let wasm_resp = fetch("/app_bg.wasm?v=123");
+    assert!(wasm_resp.starts_with("HTTP/1.1 200 OK"));
+    assert!(wasm_resp.contains("Content-Type: application/wasm"));
+
+    let blocked = fetch("/../secret.txt");
+    assert!(blocked.starts_with("HTTP/1.1 403 Forbidden"), "{blocked}");
+
+    srv.shutdown();
 }
 
 #[test]
@@ -108,7 +142,6 @@ fn parse_audit_and_detect_static_performance_findings() {
     fs::create_dir_all(tmp.path().join("src")).unwrap();
     fs::create_dir_all(tmp.path().join("target")).unwrap();
 
-    // Fixture with every rule triggered + a #[cfg(test)] section that must be ignored.
     fs::write(
         tmp.path().join("src/bad.rs"),
         r#"
@@ -136,7 +169,6 @@ mod tests {
     )
     .unwrap();
 
-    // Files under target/ must be skipped.
     fs::write(
         tmp.path().join("target/generated.rs"),
         "fn view() { let _ = std::fs::read_to_string(\"skip\"); }\n",
@@ -145,41 +177,16 @@ mod tests {
 
     let findings = audit_dir(tmp.path()).unwrap();
     let checks: Vec<&str> = findings.iter().map(|f| f.check).collect();
-    assert!(
-        checks.contains(&"blocking call near view/poll/init"),
-        "checks={checks:?}"
-    );
-    assert!(
-        checks.contains(&"virtualize over built rows"),
-        "checks={checks:?}"
-    );
-    assert!(
-        checks.contains(&"wake_after <= 33 ms, unconditional"),
-        "checks={checks:?}"
-    );
-    assert!(
-        checks.contains(&"layout rect read for one size"),
-        "checks={checks:?}"
-    );
-    assert!(
-        checks.contains(&"static map cache with no eviction in file"),
-        "checks={checks:?}"
-    );
-    assert!(
-        checks.contains(&"window_layout read (re-runs each scroll frame)"),
-        "checks={checks:?}"
-    );
-    assert!(
-        checks.contains(&"layout handler without live_only"),
-        "checks={checks:?}"
-    );
-    assert!(checks.contains(&"hover kept in state"), "checks={checks:?}");
-    assert!(
-        findings.iter().all(|f| !f.file.starts_with("target/")),
-        "target/ must be skipped: {findings:?}"
-    );
+    assert!(checks.contains(&"blocking call near view/poll/init"));
+    assert!(checks.contains(&"virtualize over built rows"));
+    assert!(checks.contains(&"wake_after <= 33 ms, unconditional"));
+    assert!(checks.contains(&"layout rect read for one size"));
+    assert!(checks.contains(&"static map cache with no eviction in file"));
+    assert!(checks.contains(&"window_layout read (re-runs each scroll frame)"));
+    assert!(checks.contains(&"layout handler without live_only"));
+    assert!(checks.contains(&"hover kept in state"));
+    assert!(findings.iter().all(|f| !f.file.starts_with("target/")));
 
-    // Clean source produces zero findings.
     let mut clean = Vec::new();
     audit_source(
         "src/clean.rs",
@@ -195,15 +202,15 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 #[test]
-fn dev_mobile_flag_forwards_mobile_preset_to_app_args() {
-    let parsed_default = parse(&svec(&["hobel", "dev", "--mobile"])).unwrap();
+fn run_mobile_flag_forwards_mobile_preset_to_app_args() {
+    let parsed_default = parse(&svec(&["hobel", "run", "--mobile"])).unwrap();
     match parsed_default {
-        Command::Dev(d) => assert_eq!(d.mobile, Some(MobilePreview::Phone)),
-        other => panic!("expected Dev, got {other:?}"),
+        Command::Run(d) => assert_eq!(d.mobile, Some(MobilePreview::Phone)),
+        other => panic!("expected Run, got {other:?}"),
     }
     let parsed_tablet = parse(&svec(&[
         "hobel",
-        "dev",
+        "run",
         "--mobile=tablet",
         "--",
         "--scene",
@@ -211,34 +218,28 @@ fn dev_mobile_flag_forwards_mobile_preset_to_app_args() {
     ]))
     .unwrap();
     match parsed_tablet {
-        Command::Dev(d) => {
+        Command::Run(d) => {
             assert_eq!(d.mobile, Some(MobilePreview::Tablet));
             assert_eq!(d.app_args, svec(&["--scene", "on"]));
         }
-        other => panic!("expected Dev, got {other:?}"),
+        other => panic!("expected Run, got {other:?}"),
     }
-    assert!(parse(&svec(&["hobel", "dev", "--mobile=watch"])).is_err());
+    assert!(parse(&svec(&["hobel", "run", "--mobile=watch"])).is_err());
 
-    let tmp = TempDir::new("dev-mobile");
+    let tmp = TempDir::new("run-mobile");
+    fs::create_dir_all(tmp.path().join("src")).unwrap();
+    fs::write(tmp.path().join("src/main.rs"), "fn main() {}\n").unwrap();
     fs::write(
         tmp.path().join("Cargo.toml"),
         "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
     )
     .unwrap();
-    let cfg = resolve_dev_config(
-        &DevArgs {
-            manifest_path: None,
-            package: None,
-            bin: None,
-            features: Vec::new(),
-            patch: Vec::new(),
-            port: None,
-            mode: None,
-            interactive: None,
+    let cfg = resolve_run_config(
+        &RunOverrides {
             jobs: Some(2),
-            target_dir: None,
             mobile: Some(MobilePreview::Tablet),
             app_args: svec(&["--scene", "on"]),
+            ..RunOverrides::default()
         },
         tmp.path(),
     )
@@ -247,41 +248,46 @@ fn dev_mobile_flag_forwards_mobile_preset_to_app_args() {
 }
 
 #[test]
-fn hobel_new_mobile_scaffolds_desktop_android_and_web_targets() {
+fn hobel_create_multiplatform_scaffolds_desktop_android_and_web_targets() {
     let cmd = parse(&svec(&[
         "hobel",
-        "new",
+        "create",
         "mobile-app",
-        "--mobile",
+        "--platforms",
+        "desktop,android,web",
         "--no-git",
         "--no-lockfile",
     ]))
     .unwrap();
     match cmd {
-        Command::New(n) => assert!(n.android && n.web),
-        other => panic!("expected New, got {other:?}"),
+        Command::Create(n) => assert!(n.has_android() && n.has_web()),
+        other => panic!("expected Create, got {other:?}"),
     }
 
-    let tmp = TempDir::new("new-mobile");
+    let tmp = TempDir::new("create-mobile");
     let app_dir = tmp.path().join("my-mobile-app");
-    new::run(&NewArgs {
+    new::run(&CreateArgs {
         target: app_dir.clone(),
         name: None,
+        app_id: Some("ch.hobel.mobile".to_string()),
         rev: Some("0123456789abcdef0123456789abcdef01234567".to_string()),
         git: None,
         hobel_path: None,
+        platforms: vec![Platform::Desktop, Platform::Android, Platform::Web],
         force: false,
         no_git: true,
         no_lockfile: true,
-        android: true,
-        web: true,
     })
     .unwrap();
 
     let manifest = fs::read_to_string(app_dir.join("Cargo.toml")).unwrap();
+    let hobel_toml = fs::read_to_string(app_dir.join(CONFIG_FILE_NAME)).unwrap();
     let lib_rs = fs::read_to_string(app_dir.join("src/lib.rs")).unwrap();
     assert!(manifest.contains("crate-type = [\"cdylib\", \"rlib\"]"));
     assert!(manifest.contains("wasm-bindgen = \"0.2\""));
+    assert!(hobel_toml.contains("id = \"ch.hobel.mobile\""));
+    assert!(hobel_toml.contains("[build.web]"));
+    assert!(hobel_toml.contains("[build.android]"));
     assert!(app_dir.join("AndroidManifest.xml").is_file());
     assert!(lib_rs.contains("hobel::android_main!(start);"));
     assert!(lib_rs.contains("wasm_bindgen(start)"));

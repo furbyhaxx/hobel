@@ -1,11 +1,12 @@
-//! Project scaffolding for `hobel new <path>`.
+//! Project scaffolding for `hobel create <path>`.
 
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::args::NewArgs;
+use crate::args::{CreateArgs, Platform};
+use crate::config::{canonical_or_self, default_display_name, CONFIG_FILE_NAME};
 use crate::git_rev;
 use crate::{default_patches, CliError, DEFAULT_REPO_URL, DEFAULT_REV};
 
@@ -48,8 +49,8 @@ pub fn validate_package_name(name: &str) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Executes `hobel new`, writing a ready-to-run Hobel app to `opts.target`.
-pub fn run(opts: &NewArgs) -> Result<(), CliError> {
+/// Executes `hobel create`, writing a ready-to-run Hobel app with `Hobel.toml` to `opts.target`.
+pub fn run(opts: &CreateArgs) -> Result<(), CliError> {
     let cwd = std::env::current_dir()
         .map_err(|err| CliError::new(format!("cannot read current directory: {err}")))?;
     let target_dir = if opts.target.is_absolute() {
@@ -88,7 +89,7 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
         } else {
             cwd.join(hobel_path)
         };
-        let resolved = crate::config::canonical_or_self(&resolved)?;
+        let resolved = canonical_or_self(&resolved)?;
         if !resolved.join("crates/hobel/Cargo.toml").is_file() {
             return Err(CliError::new(format!(
                 "--path {} does not look like a Hobel repository (missing crates/hobel/Cargo.toml)",
@@ -127,12 +128,21 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
     fs::create_dir_all(&src_dir)
         .map_err(|err| CliError::new(format!("failed to create {}: {err}", src_dir.display())))?;
 
+    let title = default_display_name(&pkg_name);
+    let lib = pkg_name.replace('-', "_");
+    let app_id = opts
+        .app_id
+        .clone()
+        .unwrap_or_else(|| format!("dev.hobel.{}", lib.to_ascii_lowercase()));
+
+    let android = opts.has_android();
+    let web = opts.has_web();
+    let ios = opts.has_ios();
+
     let mut cargo_toml = render_cargo_toml(&pkg_name, &source, &patches);
-    let title = display_title(&pkg_name);
-    let has_lib = opts.android || opts.web;
+    let has_lib = android || web;
     if has_lib {
-        let lib = pkg_name.replace('-', "_");
-        if opts.web {
+        if web {
             cargo_toml.push_str(
                 "\n[target.'cfg(target_arch = \"wasm32\")'.dependencies]\nwasm-bindgen = \"0.2\"\n",
             );
@@ -140,18 +150,15 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
         cargo_toml.push_str("\n[lib]\ncrate-type = [\"cdylib\", \"rlib\"]\n");
         write_file(
             &src_dir.join("lib.rs"),
-            &render_app_rs(&title, opts.android, opts.web),
+            &render_app_rs(&title, android, web),
         )?;
         write_file(
             &src_dir.join("main.rs"),
             &format!("fn main() {{\n    {lib}::start();\n}}\n"),
         )?;
-        if opts.android {
+        if android {
             let manifest = crate::android::MANIFEST
-                .replace(
-                    "__HOBEL_APP_ID__",
-                    &format!("dev.hobel.app_{}", lib.to_ascii_lowercase()),
-                )
+                .replace("__HOBEL_APP_ID__", &app_id)
                 .replace("__HOBEL_VERSION__", "0.1.0")
                 .replace("__HOBEL_LABEL__", &title)
                 .replace("__HOBEL_LIB__", &lib);
@@ -163,13 +170,17 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
             &render_app_rs(&title, false, false),
         )?;
     }
+
     write_file(&target_dir.join("Cargo.toml"), &cargo_toml)?;
-    write_file(&target_dir.join("hobel.toml"), &render_hobel_toml(&pkg_name))?;
+    write_file(
+        &target_dir.join(CONFIG_FILE_NAME),
+        &render_hobel_toml(&pkg_name, &title, &app_id, &opts.platforms),
+    )?;
     write_file(&src_dir.join("view.rs"), RENDER_VIEW_RS)?;
     write_file(&target_dir.join(".gitignore"), "/target\n")?;
     write_file(
         &target_dir.join("README.md"),
-        &render_readme(&pkg_name, &source, opts.android, opts.web),
+        &render_readme(&pkg_name, &source, android, web, ios),
     )?;
 
     if !opts.no_git && !inside_git_repo(&target_dir) {
@@ -184,23 +195,29 @@ pub fn run(opts: &NewArgs) -> Result<(), CliError> {
         println!("Generating Cargo.lock...");
         if let Err(err) = generate_lockfile(&target_dir.join("Cargo.toml")) {
             eprintln!(
-                "hobel new: note: could not generate Cargo.lock ({err}); the project was created and the first build will resolve dependencies instead"
+                "hobel create: note: could not generate Cargo.lock ({err}); the project was created and the first build will resolve dependencies instead"
             );
         }
     }
 
-    println!("Created Hobel app `{pkg_name}` in {}", opts.target.display());
+    println!(
+        "Created Hobel app `{pkg_name}` in {}",
+        opts.target.display()
+    );
     println!();
     println!("Next steps:");
     println!("  cd {}", opts.target.display());
-    println!("  hobel dev");
-    if opts.android {
-        println!("  hobel dev --mobile");
+    println!("  hobel run");
+    if android {
+        println!("  hobel run --mobile");
         println!("  hobel doctor --android");
-        println!("  hobel android run");
+        println!("  hobel run -d android");
     }
-    if opts.web {
-        println!("  hobel web dev");
+    if web {
+        println!("  hobel run -d web --open");
+    }
+    if ios {
+        println!("  hobel run -d ios");
     }
     Ok(())
 }
@@ -246,10 +263,26 @@ pub fn render_cargo_toml(pkg_name: &str, source: &HobelSource, patches: &[String
     out
 }
 
-pub fn render_hobel_toml(pkg_name: &str) -> String {
-    format!(
-        "[dev]\npatch = [\"src/view.rs\", \"src/ui/**/*.rs\"]\nfeatures = []\nbin = \"{pkg_name}\"\n"
-    )
+/// Renders the generated project's `Hobel.toml`.
+pub fn render_hobel_toml(
+    pkg_name: &str,
+    title: &str,
+    app_id: &str,
+    platforms: &[Platform],
+) -> String {
+    let mut out = format!(
+        "[app]\nname = \"{title}\"\nid = \"{app_id}\"\n\n[run]\nbin = \"{pkg_name}\"\npatch = [\"src/view.rs\", \"src/ui/**/*.rs\"]\nfeatures = []\n"
+    );
+    if platforms.contains(&Platform::Web) {
+        out.push_str("\n[build.web]\nout = \"target/web\"\nopt = true\n");
+    }
+    if platforms.contains(&Platform::Android) {
+        out.push_str("\n[build.android]\nabis = [\"arm64-v8a\"]\n");
+    }
+    if platforms.contains(&Platform::Ios) {
+        out.push_str("\n[build.ios]\ndeployment_target = \"15.0\"\n");
+    }
+    out
 }
 
 fn render_app_rs(title: &str, android: bool, web: bool) -> String {
@@ -323,7 +356,7 @@ mod tests {{
 }
 
 const RENDER_VIEW_RS: &str = r#"//! View function for the app.
-//! Under `hobel dev`, edits to function bodies in this file patch live without restarting.
+//! Under `hobel run`, edits to function bodies in this file patch live without restarting.
 
 use hobel::tok::{self, motion, type_};
 use hobel::{Cx, El, col, el, text};
@@ -373,7 +406,13 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 "#;
 
-fn render_readme(pkg_name: &str, source: &HobelSource, android: bool, web: bool) -> String {
+fn render_readme(
+    pkg_name: &str,
+    source: &HobelSource,
+    android: bool,
+    web: bool,
+    ios: bool,
+) -> String {
     let pin_note = match source {
         HobelSource::Git { rev: Some(rev), .. } => {
             let short = &rev[..rev.len().min(12)];
@@ -389,21 +428,30 @@ fn render_readme(pkg_name: &str, source: &HobelSource, android: bool, web: bool)
         }
     };
 
-    let platforms = match (android, web) {
-        (true, true) => "desktop, Android, and Web",
-        (true, false) => "desktop and Android",
-        (false, true) => "desktop and Web",
-        (false, false) => "desktop",
-    };
-    let mut extra_docs = String::new();
+    let mut targets = vec!["desktop"];
     if android {
-        extra_docs.push_str("\n## Android\n\nPreview mobile layout on desktop with `hobel dev --mobile` (press `F8` to toggle a simulated soft keyboard).\n\nWith an emulator running or a device connected:\n\n```sh\nhobel doctor --android\nhobel android run\n```\n");
+        targets.push("Android");
     }
     if web {
-        extra_docs.push_str("\n## Web\n\n```sh\nhobel web dev\nhobel web build\n```\n");
+        targets.push("Web");
+    }
+    if ios {
+        targets.push("iOS");
+    }
+    let platforms = targets.join(", ");
+
+    let mut extra_docs = String::new();
+    if android {
+        extra_docs.push_str("\n## Android\n\nPreview mobile layout on desktop with `hobel run --mobile` (press `F8` to toggle a simulated soft keyboard).\n\nWith an emulator running or a device connected:\n\n```sh\nhobel doctor --android\nhobel run -d android\nhobel build apk --release\n```\n");
+    }
+    if web {
+        extra_docs.push_str("\n## Web\n\n```sh\nhobel run -d web --open\nhobel build web\n```\n");
+    }
+    if ios {
+        extra_docs.push_str("\n## iOS\n\n```sh\nhobel run -d ios\nhobel build ipa\n```\n");
     }
     format!(
-        "# {pkg_name}\n\nA Hobel {platforms} application.\n\n## Develop\n\n```sh\nhobel dev\n```\n\nEdit `src/view.rs` to see live updates. Struct/state or signature changes automatically trigger a rebuild and relaunch.\n{extra_docs}\n## Verify\n\n```sh\nhobel check\nhobel audit\ncargo test\ncargo run -- --snap preview.png --scene on\n```\n\n## Hobel pin\n\n{pin_note}"
+        "# {pkg_name}\n\nA Hobel application targeting {platforms}.\n\n## Develop\n\n```sh\nhobel run\n```\n\nEdit `src/view.rs` to see live updates. Struct/state or signature changes automatically trigger a rebuild and relaunch.\n{extra_docs}\n## Verify\n\n```sh\nhobel check --audit\nhobel test\nhobel screenshot -o preview.png --scene on\n```\n\n## Hobel pin\n\n{pin_note}"
     )
 }
 
@@ -418,21 +466,6 @@ fn toml_path(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
-fn display_title(pkg_name: &str) -> String {
-    pkg_name
-        .split(['-', '_'])
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
-                None => String::new(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 fn inside_git_repo(dir: &Path) -> bool {
     let mut cur = Some(dir);
     while let Some(d) = cur {
@@ -444,8 +477,7 @@ fn inside_git_repo(dir: &Path) -> bool {
     false
 }
 
-/// Runs `cargo generate-lockfile` for `manifest_path`, inheriting stdio so Cargo's own progress
-/// and network diagnostics remain visible.
+/// Runs `cargo generate-lockfile` for `manifest_path`.
 pub fn generate_lockfile(manifest_path: &Path) -> Result<(), String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     generate_lockfile_with(&cargo, manifest_path)
