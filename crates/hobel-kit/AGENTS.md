@@ -17,6 +17,7 @@ Generic, brand-free, themable UI component library above `hobel`. Components rea
 - Use `Tree::cascade_checks` for model-owned branch checks with a separate chevron action.
 - Use `FieldBinding` and editor `build_with` methods when a downstream crate supplies field chrome and visible labels.
 - Use `TimePickerState` to keep time picker drafts separate from the accepted `TimeFieldState`. `ColorFields` pairs with `ColorPickerState` to synchronize preview, hex and channel editors.
+- Use `headless::Rating` for score bounds, pointer preview, keyboard input and the committed accessibility value.
 - Never hardcode brand colours, brand fonts, or app-specific copy inside `hobel-kit`; read tokens from `Kit` and labels from `hobel::labels`.
 - `headless::Drawer` handles inline and modal side panel layout. Use `headless::Popover::mount_at` to anchor to an existing control.
 - Respect `Cx::safe_area()` and `Cx::keyboard_inset()` in overlays and touch-friendly controls.

@@ -14,6 +14,7 @@ mod editors;
 mod fields;
 mod icons;
 mod overlays;
+mod rating;
 mod scratchpad;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -46,6 +47,7 @@ pub(super) struct Catalog {
     picked: String,
     jump: ComboboxState,
     progress_format_open: bool,
+    rating: rating::Showcase,
     percent: bool,
     date: DateFieldState,
     surface: Surface,
@@ -77,6 +79,7 @@ impl Default for Catalog {
             picked: String::new(),
             jump: ComboboxState::default(),
             progress_format_open: false,
+            rating: rating::Showcase::default(),
             percent: true,
             date: DateFieldState::new(DateValue::new(2026, 12, 10)),
             surface: Surface::Closed,
@@ -137,6 +140,7 @@ impl Catalog {
         self.editors.dismiss();
         self.collections.dismiss();
         self.fields.dismiss();
+        self.rating.dismiss();
         self.jump.close();
         self.progress_format_open = false;
     }
@@ -166,7 +170,9 @@ pub(super) fn view(
     let k = t.kit(dark);
     let content = match s.catalog.exhibit {
         Exhibit::Basics => workspace::components(s, t),
-        Exhibit::Inputs => inputs(s, t, &k, layer),
+        Exhibit::Inputs => col().w_full().gap(8.0)
+            .child(rating::view(s, t))
+            .child(inputs(s, t, &k, layer)),
         Exhibit::Editors => {
             let pickers = editors::view(s, t, &k, layer);
             let choices = choices::view(s, t, layer);

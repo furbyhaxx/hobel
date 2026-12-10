@@ -16,6 +16,8 @@ Under **Components → Pickers and fields**, type `rdg` in **Habitat**, then use
 
 Run `cargo run -p hobel-fluent --example gallery -- --scene pickers` to start at the outing calendar, time pickers and marker color. Use the calendar’s arrow keys to cross from February 29 into March. Open **Departure time** for 15-minute steps in a 12-hour clock, or **Check-in time** for 5-minute steps in a 24-hour clock. Apply confirms the draft. Cancel, Escape and clicking outside discard it. In **Marker color**, choose RGB or HSV, edit a channel or hex code, and adjust the preview’s opacity.
 
+Run `cargo run -p hobel-fluent --example gallery -- --scene ratings` to open **Route feedback**. Hover over a star to preview the score, then click or tap to save it. Use the arrow keys to adjust the focused rating and press Delete or select the same star again to clear it. The exhibit also shows a read-only average and a disabled rating. Enable **Right-to-left ratings** to try the mirrored input order.
+
 Under **Components → Form editors**, try the field info button, password reveal, keyboard steppers, and wrapping export notes. Clear **Workspace name** and select **Check name** to see inline validation. Open the exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene fields`.
 
 Under **Components → Trees and dates**, use the Field guide checkboxes to select an export subtree. Use Space on the focused row to check it or the arrow keys to expand and collapse it. The **Outing queue** supports dragging and keyboard reordering between groups. Press Space to lift a note, use the arrow keys to move it, then press Enter to drop or Escape to cancel. **Source files** lists the names of accepted Markdown and text files from a desktop drop. Run `cargo run -p hobel-fluent --example gallery -- --scene collections` to start at the queue.
@@ -74,6 +76,7 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `CalendarView`, `controls::DateField`, `DatePicker` | Inline month grid and segmented date entry sharing civil dates, keyboard navigation and date limits |
 | `TimePicker`, `TimePickerState` | Segmented time entry with an anchored draft picker, hour-cycle selection and minute increments |
 | `ColorPicker`, `ColorPickerState` | Spectrum, named swatches, RGB or HSV channels, hex entry and an optional opacity field |
+| `RatingControl`, `RatingState` | Editable or display-only star ratings with whole or half-star steps, a configurable maximum and optional clearing |
 | `TreeView`, `controls::TreeItem`, `FileTree` | Expandable, virtualized hierarchy. Use `cascade_checks()` for checked, mixed, and unchecked subtrees. |
 | `ListRow`, `controls::List`, `ListItem` | Fluent row content with Kit list layout and stable item identity |
 | `controls::SortableList`, `SortableGroup`, `SortableItem` | Pointer and keyboard reorder with insertion feedback and edge scrolling |

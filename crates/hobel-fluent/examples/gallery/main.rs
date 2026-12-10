@@ -248,6 +248,10 @@ fn main() {
             }),
             ("preferences", |s: &mut State| s.open(Page::Preferences)),
             ("components", |s: &mut State| s.open(Page::Components)),
+            ("ratings", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Inputs;
+            }),
             ("choices", |s: &mut State| {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Editors;

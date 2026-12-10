@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 13
+  revision: 14
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T16:26:13+01:00"
+  updated_at: "2026-12-10T16:43:08+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 13
-      reason: "Record the calendar, time and color pickers"
-      changes: ["Documented shared Kit behavior and the picker exhibit verification"]
+    - revision: 14
+      reason: "Record editable and read-only ratings"
+      changes: ["Documented the shared rating state, input paths, and gallery verification"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -77,6 +77,13 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - TimePicker pairs Kit's editable time segments with a focus-taking flyout. A draft picks hours, stepped minutes and AM/PM as applicable. Apply updates the accepted field. Cancel, outside press and Escape discard the draft and restore focus to the clock button. [Windows TimePicker](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/time-picker)
 - ColorPicker composes the Kit spectrum with named swatches, RGB or HSV fields, hexadecimal input and optional opacity. The preview shows the current transparency. Kit preserves hue through neutral colors, synchronizes the editors and restores the current code when an invalid hex edit is committed. [Windows ColorPicker](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/color-picker)
 - Run `cargo run -p hobel-fluent --example gallery -- --scene pickers` to start at the exhibit. [Picker captures](evidence/pickers.png)
+
+## Rating and selection
+
+- Kit stores the committed value in bounded whole or half-star steps and keeps pointer preview separate. The Fluent control paints outline, partial and filled stars, with an explicit readout beside them. Read-only displays expose a single accessible label. Disabled ratings retain their score. [Fluent Rating](https://fluent2.microsoft.design/components/web/react/core/rating/usage) · [Windows RatingControl](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/rating)
+- Field Notes uses whole stars for personal ratings and a half-star group average. Flutter's Fluent UI package documents the same use of whole-star entry and fractional averages. [Flutter RatingControl](https://pub.dev/documentation/fluent_ui/latest/fluent_ui/RatingControl-class.html)
+- Tests drive hover, mouse and touch activation, keyboard stepping, clearing, RTL, and assistive value actions. The same contrast palette test activates a Fluent switch and a Kit radio group. [Switch](https://fluent2.microsoft.design/components/web/react/core/switch/usage) · [RadioGroup](https://fluent2.microsoft.design/components/web/react/core/radiogroup/usage)
+- Run `cargo run -p hobel-fluent --example gallery -- --scene ratings` to open **Route feedback**. [Rating captures](evidence/rating.png)
 
 ## Navigation and tabs
 
