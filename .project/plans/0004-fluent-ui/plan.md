@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 12
+  revision: 13
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T16:09:24+01:00"
+  updated_at: "2026-12-10T16:26:13+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 12
-      reason: "Record checked trees, sortable lists and file drops"
-      changes: ["Documented the shared collection behavior and showcase verification"]
+    - revision: 13
+      reason: "Record the calendar, time and color pickers"
+      changes: ["Documented shared Kit behavior and the picker exhibit verification"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -70,6 +70,13 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - Fluent ListRow supplies the visual content for a stable Kit ListItem or SortableItem. Field Notes demonstrates an outing queue whose two groups can exchange notes with the pointer or keyboard. The existing Kit sortable state machine supplies the insertion guide, edge auto-scroll, accessible announcements and cancellation. [Fluent List](https://fluent2.microsoft.design/components/web/react/core/list/usage)
 - FileDropZone accepts desktop file batches by extension and requires the source to allow the chosen operation. Field Notes accepts Markdown and plain text under Copy and shows the accepted basenames. Tests reject mixed unsupported batches and verify that they leave the displayed list alone. [Windows drag and drop](https://learn.microsoft.com/en-us/windows/apps/develop/data/drag-and-drop)
 - Open **Components → Trees and dates** for the Field guide or run `cargo run -p hobel-fluent --example gallery -- --scene collections` for the queue and drop zone. [Collection captures](evidence/collections.png)
+
+## Calendar, time and color
+
+- CalendarView uses the same Kit civil calendar as DateField. The inline view keeps a single selected date and has a compact month header. Tests exercise limits, a leap day, crossing into the next month and physical arrow navigation in RTL. [Windows CalendarView](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/calendar-view)
+- TimePicker pairs Kit's editable time segments with a focus-taking flyout. A draft picks hours, stepped minutes and AM/PM as applicable. Apply updates the accepted field. Cancel, outside press and Escape discard the draft and restore focus to the clock button. [Windows TimePicker](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/time-picker)
+- ColorPicker composes the Kit spectrum with named swatches, RGB or HSV fields, hexadecimal input and optional opacity. The preview shows the current transparency. Kit preserves hue through neutral colors, synchronizes the editors and restores the current code when an invalid hex edit is committed. [Windows ColorPicker](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/color-picker)
+- Run `cargo run -p hobel-fluent --example gallery -- --scene pickers` to start at the exhibit. [Picker captures](evidence/pickers.png)
 
 ## Navigation and tabs
 

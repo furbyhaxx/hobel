@@ -10,4 +10,5 @@ Fluent 2-inspired app components above `hobel` and `hobel-kit`. Depends on Hobel
 - `src/tooltip.rs` styles Hobel help tooltips configured by `FluentTheme::for_window`.
 - `src/popover.rs` and `src/drawer.rs` supply Fluent overlay chrome above Kit placement and Hobel focus handling.
 - `src/collections.rs` supplies Fluent row and file-drop surfaces. Sorting and tree interaction use Kit.
+- `src/calendar_view.rs`, `src/time_picker.rs`, and `src/color_picker.rs` compose Kit calendars, time drafts and color editors.
 - `examples/gallery/`: Field Notes showcase and named headless scenes. Check with `cargo check -p hobel-fluent --all-targets` and `cargo test -p hobel-fluent`.

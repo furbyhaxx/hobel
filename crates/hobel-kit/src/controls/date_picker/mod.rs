@@ -66,6 +66,7 @@ pub struct DatePicker {
     min: Option<DateValue>,
     max: Option<DateValue>,
     first_day_of_week: Weekday,
+    year_buttons: bool,
     is_disabled: Option<DisabledDateFn>,
     visual_state: State,
     lens: Option<OptLensFn<DatePickerState>>,
@@ -85,6 +86,7 @@ impl DatePicker {
             min: None,
             max: None,
             first_day_of_week: Weekday::Sunday,
+            year_buttons: true,
             is_disabled: None,
             visual_state: State::Rest,
             lens: None,
@@ -119,6 +121,7 @@ impl DatePicker {
             min,
             max,
             first_day_of_week,
+            year_buttons: true,
             is_disabled,
             visual_state: State::Rest,
             lens,
@@ -170,6 +173,12 @@ impl DatePicker {
     /// Sets the first column weekday (default [`Weekday::Sunday`]).
     pub fn first_day_of_week(mut self, day: Weekday) -> Self {
         self.first_day_of_week = day;
+        self
+    }
+
+    /// Shows dedicated year buttons. Shift+PageUp/PageDown still works without them.
+    pub fn year_buttons(mut self, show: bool) -> Self {
+        self.year_buttons = show;
         self
     }
 
@@ -244,7 +253,7 @@ impl DatePicker {
             })
             .flatten();
 
-        let header = build_header(k, &prefix, month, &constraints, disabled, wire.as_ref());
+        let header = build_header(k, &prefix, month, &constraints, disabled, self.year_buttons, wire.as_ref());
         let grid_label = self
             .label
             .filter(|l| !l.trim().is_empty())
@@ -330,6 +339,7 @@ fn build_header(
     month: CalendarMonth,
     constraints: &DateConstraints,
     disabled: bool,
+    year_buttons: bool,
     wire: Option<&PickerWiring>,
 ) -> El {
     let nav_btn = |suffix: &str, glyph: &'static Icon, label: &'static str, enabled: bool, ev: DatePickerEvent| {
@@ -343,11 +353,11 @@ fn build_header(
             .center()
             .radius(k.radius.sm)
             .disabled(!active)
-            .child(icon(glyph, 14.0).color(color));
+            .child(icon(glyph, 14.0).color(color).mirror_in_rtl());
         if active {
             btn = k.interactive(btn.focusable(true).hit());
             if let Some(w) = wire {
-                btn = w.bind_nav(btn, ev);
+                btn = w.bind_nav(btn.cursor(hobel::Cursor::Pointer), ev);
             }
         } else {
             btn = btn.opacity(0.45);
@@ -393,16 +403,16 @@ fn build_header(
         .live_region(LiveRegion::Polite)
         .child(text(month.title()).font(k.ty.ui_medium).color(k.c.text_strong).unselectable());
 
-    row()
+    let header = row()
         .key(format!("{prefix}-header"))
         .w_full()
         .center_y()
-        .gap(2.0)
-        .child(prev_year)
-        .child(prev_month)
-        .child(heading)
-        .child(next_month)
-        .child(next_year)
+        .gap(2.0);
+    if year_buttons {
+        header.child(prev_year).child(prev_month).child(heading).child(next_month).child(next_year)
+    } else {
+        header.child(heading.justify_start()).child(prev_month).child(next_month)
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -543,7 +553,7 @@ impl PickerWiring {
         if !day_disabled {
             let w_press = self.clone_wire();
             e = self.bind.press(
-                e,
+                e.cursor(hobel::Cursor::Pointer),
                 Rc::new(move |s: &mut Erased, tx: &mut Tx| {
                     w_press.dispatch(s, tx, DatePickerEvent::Select(date));
                 }),
@@ -599,7 +609,7 @@ fn handle_picker_key(
         Key::End => DatePickerEvent::EndOfWeek,
         Key::Enter => DatePickerEvent::Select(cell_date),
         Key::Text(txt) if txt == " " => DatePickerEvent::Select(cell_date),
-        Key::Escape => DatePickerEvent::Escape,
+        Key::Escape if w.on_escape.is_some() => DatePickerEvent::Escape,
         _ => return false,
     };
     w.dispatch(s, tx, event);

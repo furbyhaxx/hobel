@@ -14,6 +14,8 @@ Create and edit a note, find it with **Search notes**, and use **Archive note** 
 
 Under **Components → Pickers and fields**, type `rdg` in **Habitat**, then use the arrow keys to choose one of the two Ridge trails. In **Field guide query**, press Enter to submit a suggestion or your own query. In **Observation tags**, add tags and remove them with their buttons or press Backspace in the empty field. Open this exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene choices`.
 
+Run `cargo run -p hobel-fluent --example gallery -- --scene pickers` to start at the outing calendar, time pickers and marker color. Use the calendar’s arrow keys to cross from February 29 into March. Open **Departure time** for 15-minute steps in a 12-hour clock, or **Check-in time** for 5-minute steps in a 24-hour clock. Apply confirms the draft. Cancel, Escape and clicking outside discard it. In **Marker color**, choose RGB or HSV, edit a channel or hex code, and adjust the preview’s opacity.
+
 Under **Components → Form editors**, try the field info button, password reveal, keyboard steppers, and wrapping export notes. Clear **Workspace name** and select **Check name** to see inline validation. Open the exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene fields`.
 
 Under **Components → Trees and dates**, use the Field guide checkboxes to select an export subtree. Use Space on the focused row to check it or the arrow keys to expand and collapse it. The **Outing queue** supports dragging and keyboard reordering between groups. Press Space to lift a note, use the arrow keys to move it, then press Enter to drop or Escape to cancel. **Source files** lists the names of accepted Markdown and text files from a desktop drop. Run `cargo run -p hobel-fluent --example gallery -- --scene collections` to start at the queue.
@@ -69,8 +71,9 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `controls::Checkbox`, `RadioGroup`, `RadioItem`, `Slider` | Accent-filled checked and mixed states, exclusive selection and keyboard-adjustable ranges |
 | `controls::Select`, `Combobox` | A dropdown for fixed choices and a fuzzy-search picker with a committed option. Try **Progress units** or **Open a note**. |
 | `EditableChoice`, `EditableChoiceState` | Editable ComboBox, AutoSuggestBox and TagPicker for app-owned values and suggestions |
-| `controls::ColorPicker`, `NumberField`, `TimeField` | HSV, swatches and hex input, a bounded number with steppers, and segmented time entry in **Pickers and fields** |
-| `controls::DateField`, `DatePicker` | Segmented date entry and a calendar grid for choosing a day |
+| `CalendarView`, `controls::DateField`, `DatePicker` | Inline month grid and segmented date entry sharing civil dates, keyboard navigation and date limits |
+| `TimePicker`, `TimePickerState` | Segmented time entry with an anchored draft picker, hour-cycle selection and minute increments |
+| `ColorPicker`, `ColorPickerState` | Spectrum, named swatches, RGB or HSV channels, hex entry and an optional opacity field |
 | `TreeView`, `controls::TreeItem`, `FileTree` | Expandable, virtualized hierarchy. Use `cascade_checks()` for checked, mixed, and unchecked subtrees. |
 | `ListRow`, `controls::List`, `ListItem` | Fluent row content with Kit list layout and stable item identity |
 | `controls::SortableList`, `SortableGroup`, `SortableItem` | Pointer and keyboard reorder with insertion feedback and edge scrolling |
@@ -117,10 +120,8 @@ These public Kit components can also use the Fluent kit palette today. Their spe
 
 | Family | Available in Hobel or Hobel Kit | Open Fluent work |
 | --- | --- | --- |
-| Dates and values | `CalendarMonth`, `MonthGrid`, `TimeField`, `DateTimeField`, `NumberField`, `ColorPicker` | Inline calendar, time flyout, channel editors |
 | Commands | `Toolbar`, `Menu` | MenuBar, CommandBar and ribbon |
-| Collections | `List`, `ListItem`, `SortableList`, `SortableGroup`, `TreeModel` | Fluent reorder indicators, drop previews and mixed-state tree checkboxes |
-| Surfaces and feedback | `Popover`, `HoverCard`, `BottomSheet`, `ToastStack`, `Accordion`, `Card`, `Avatar`, `Loader` | TeachingTip, desktop Drawer, actionable notices, Persona and AvatarGroup |
+| Surfaces and feedback | `ToastStack`, `Accordion`, `Card`, `Avatar`, `Loader` | Actionable notices, disclosure and content cards, Persona, AvatarGroup and loading states |
 
 [See the Windows control walkthrough and screenshots](../../.project/plans/0004-fluent-ui/evidence/controls/review.md).
 

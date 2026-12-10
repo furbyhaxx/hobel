@@ -252,6 +252,11 @@ fn main() {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Editors;
             }),
+            ("pickers", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Editors;
+                s.catalog.open_picker_exhibit();
+            }),
             ("collections", |s: &mut State| {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Library;

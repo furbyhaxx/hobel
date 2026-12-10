@@ -186,7 +186,7 @@ impl TeachingTip {
     }
 }
 
-fn surface(body: El, width: f32, theme: &FluentTheme, kit: &Kit) -> El {
+pub(crate) fn surface(body: El, width: f32, theme: &FluentTheme, kit: &Kit) -> El {
     let chrome = col()
         .w(width)
         .min_w(0.0)

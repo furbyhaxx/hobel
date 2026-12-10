@@ -64,6 +64,11 @@ impl Popover {
         self
     }
 
+    /// The panel's key for control associations when mounting beside an existing anchor.
+    pub fn panel_key(&self) -> String {
+        content_key(&self.key)
+    }
+
     /// Sets the custom surface element mounted into `layer` while open.
     pub fn content(mut self, content: El) -> Self {
         self.content = Some(content);
@@ -180,7 +185,7 @@ impl Popover {
     /// any dismiss scrim) into `layer`.
     pub fn build(mut self, layer: &mut Vec<El>) -> El {
         let anchor_key = trigger_key(&self.key);
-        let panel_key = content_key(&self.key);
+        let panel_key = self.panel_key();
         let open = self.open;
         let has_popup = self.has_popup;
 
@@ -205,7 +210,7 @@ impl Popover {
         if !self.open {
             return;
         }
-        let panel_key = content_key(&self.key);
+        let panel_key = self.panel_key();
         let mut surface = self.content.unwrap_or_else(hobel::el).key(panel_key).role(self.role);
         if let Some(label) = self.label {
             surface = surface.label(label);

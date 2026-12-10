@@ -14,6 +14,7 @@ pub(crate) mod machine;
 mod picker;
 pub(crate) mod segment_ui;
 mod state;
+mod time_choices;
 pub(crate) mod value;
 mod wiring;
 
@@ -31,6 +32,7 @@ use crate::{Kit, State, glyphs};
 pub use date_time::DateTimeField;
 pub use dt_state::DateTimeFieldState;
 pub use state::TimeFieldState;
+pub use time_choices::{TimePickerEffect, TimePickerEvent, TimePickerOptions, TimePickerState};
 pub use value::{DateOrder, DateTimeValue, DateValue, HourCycle, ParseDateTimeError, TimeValue, Weekday};
 
 /// Segmented local time field (`role="group"` containing `role="spinbutton"` parts), styled with

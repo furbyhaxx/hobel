@@ -125,11 +125,16 @@ impl Catalog {
         self.overlays.promote = true;
     }
 
+    pub(super) fn open_picker_exhibit(&mut self) {
+        self.editors.promote = true;
+    }
+
     pub(super) fn dismiss(&mut self) {
         self.surface = Surface::Closed;
         self.overlays.dismiss();
         self.date.close_picker();
         self.choices.dismiss();
+        self.editors.dismiss();
         self.collections.dismiss();
         self.fields.dismiss();
         self.jump.close();
@@ -162,11 +167,12 @@ pub(super) fn view(
     let content = match s.catalog.exhibit {
         Exhibit::Basics => workspace::components(s, t),
         Exhibit::Inputs => inputs(s, t, &k, layer),
-        Exhibit::Editors => col()
-            .w_full()
-            .gap(8.0)
-            .child(choices::view(s, t, layer))
-            .child(editors::view(s, t, &k)),
+        Exhibit::Editors => {
+            let pickers = editors::view(s, t, &k, layer);
+            let choices = choices::view(s, t, layer);
+            let sections = if s.catalog.editors.promote { [pickers, choices] } else { [choices, pickers] };
+            col().w_full().gap(8.0).children(sections)
+        }
         Exhibit::Fields => fields::view(s, t, &k, layer),
         Exhibit::Library => library(s, t, &k, layer),
         Exhibit::Commands => {

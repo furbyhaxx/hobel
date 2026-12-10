@@ -2,6 +2,7 @@
 //! swatches and an eyedropper toggle, all working in [`Hsv`].
 
 mod bind;
+mod fields;
 mod hsv;
 
 use std::cell::Cell;
@@ -11,6 +12,7 @@ use std::rc::Rc;
 use hobel::{Color, Drag, El, Key, KeyEvent, Phase, Shadow, TextEdit, TextStyle, Tx, col, el, row, text};
 
 use self::bind::{Bind, ChangeFn, Erased, LensFn, erase_lens, state, typed};
+pub use self::fields::{ColorEntryMode, ColorFields, ColorPickerState};
 pub use self::hsv::Hsv;
 use self::hsv::unit;
 use crate::{IconButton, IconButtonVariant, Kit, State, TextInput, glyphs};
@@ -61,7 +63,7 @@ pub struct ColorPicker {
     label: Option<String>,
     width: f32,
     height: f32,
-    swatches: Vec<Hsv>,
+    swatches: Vec<(Hsv, String)>,
     disabled: bool,
     change: Option<ChangeFn>,
     hex: Option<HexField>,
@@ -110,7 +112,16 @@ impl ColorPicker {
     /// Suggested colours, drawn as a row of swatches (a radio group) under the hex field. The
     /// one whose code matches the current colour shows as chosen.
     pub fn swatches(mut self, swatches: impl IntoIterator<Item = Hsv>) -> Self {
-        self.swatches = swatches.into_iter().collect();
+        self.swatches = swatches.into_iter().map(|hsv| (hsv, hsv.hex())).collect();
+        self
+    }
+
+    /// Labels swatches by an app-defined name that stays meaningful independently of color.
+    pub fn named_swatches(
+        mut self,
+        swatches: impl IntoIterator<Item = (impl Into<String>, Hsv)>,
+    ) -> Self {
+        self.swatches = swatches.into_iter().map(|(name, hsv)| (hsv, name.into())).collect();
         self
     }
 
@@ -291,13 +302,13 @@ impl ColorPicker {
                 .gap(6.0)
                 .w(w)
                 .flex_wrap();
-            for (i, sw) in self.swatches.into_iter().enumerate() {
+            for (i, (sw, name)) in self.swatches.into_iter().enumerate() {
                 let code = sw.hex();
                 let chosen = code == current;
                 let mut e = el()
                     .key(format!("swatch{i}"))
                     .role("radio")
-                    .label(code)
+                    .label(name.clone())
                     .size(SWATCH, SWATCH)
                     .radius(k.radius.sm)
                     .fill(sw.to_color())
@@ -312,7 +323,10 @@ impl ColorPicker {
                 }
                 e = k.focus_ring(e, 2.0, 2.0);
                 if let Some(wire) = &live {
-                    e = wire.swatch(e, sw.keep_hue(hsv));
+                    e = wire.swatch(
+                        e.cursor(hobel::Cursor::Pointer).hover_border(c.border_strong).help(name),
+                        sw.keep_hue(hsv),
+                    );
                 }
                 group = group.child(e);
             }
