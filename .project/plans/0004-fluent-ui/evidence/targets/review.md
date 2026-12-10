@@ -1,6 +1,6 @@
 # Field Notes target frames
 
-**Approved on December 10, 2026.** The two-column Overview is the implementation target for the Rune showcase. Open [the frame source](frames.html) locally or inspect the PNGs below. The private comparison board pairs each supplied Windows image with its target at original resolution. A fresh, window-only capture of Windows Settings on the same desktop confirmed the printer-list hierarchy, spacing and control alignment. The public branch contains Field Notes imagery and synthetic content.
+**Approved on December 10, 2026.** The two-column Overview is the implementation target for the Hobel showcase. Open [the frame source](frames.html) locally or inspect the PNGs below. The private comparison board pairs each supplied Windows image with its target at original resolution. A fresh, window-only capture of Windows Settings on the same desktop confirmed the printer-list hierarchy, spacing and control alignment. The public branch contains Field Notes imagery and synthetic content.
 
 ## Choose the Overview
 
@@ -24,7 +24,7 @@ Use the approved two-column version for implementation. Both directions use the 
 
 All dimensions refer to logical pixels at 1×. Desktop frames are 1502×950. References are 1502×949. Each side of a comparison uses the same scale. Compact frames are 330×640. Render measurements showed zero horizontal overflow across all twelve frames.
 
-| Role | Dark | Light | Forced-colors role for the Rune implementation |
+| Role | Dark | Light | Forced-colors role for the Hobel implementation |
 | --- | --- | --- | --- |
 | Foundation / raised row | `#202020` / `#2B2B2B` | `#F3F3F3` / `#FDFDFD` | Window background for both, with a system foreground boundary |
 | Hover / pressed | `#333333` / `#292929` | `#F6F6F6` / `#EDEDED` | Highlight with paired highlight text for active fill |
@@ -34,7 +34,7 @@ All dimensions refer to logical pixels at 1×. Desktop frames are 1502×950. Ref
 | Accent / text on accent | `#79D7C1` / `#102D28` | `#006C59` / white | Highlight / highlight text |
 | Focus / overlay | white / `#2C2C2C` | `#141414` / `#FAFAFA` | Window text focus outline / window surface with visible border |
 
-- **Shell.** 48-point title band. Search is 480×34, centered at x751. The selected nav row is 268×36 with a 3×16 marker. The 1000-point body starts at x397. At 330, Menu has a visible label, the search input moves below the title band and the main region scrolls as one column. The target models the Windows caption area. Rune supplies the real platform reservations, drag hit testing and caption actions.
+- **Shell.** 48-point title band. Search is 480×34, centered at x751. The selected nav row is 268×36 with a 3×16 marker. The 1000-point body starts at x397. At 330, Menu has a visible label, the search input moves below the title band and the main region scrolls as one column. The target models the Windows caption area. Hobel supplies the real platform reservations, drag hit testing and caption actions.
 - **Hierarchy.** Segoe UI Variable with Segoe UI fallback. Page headings use 28/36 semibold, card headings 20/28 semibold, identity titles 18/26 semibold, group labels 14/20 semibold, rows 14/20 regular and supporting labels 12/17 regular.
 - **Spacing and surfaces.** Use 4 points between nav rows, 6 between separate list rows, 8 between cards or columns, 12 within compact controls, 16 around pane and page actions, 24 inside desktop cards and 32 before new groups. Ordinary rows have a 66-point minimum and grow for wrapped text. Cards have an 8-point radius. Separate rows and input edges use 4–5. Keep elevation for the search overlay.
 - **Information and controls.** Counts, map art, app theme and storage readouts are static. Note and collection rows, breadcrumbs and navigation items are links. A compound row with a switch or button exposes one action target for that control. Archive and Restore are complementary note commands. Session details toggles disclosure. Reset becomes available when a reading preference changes. Back uses route history. Minimize, maximize/restore and close belong to the host.
@@ -42,4 +42,4 @@ All dimensions refer to logical pixels at 1×. Desktop frames are 1502×950. Ref
 
 ## Evidence boundary
 
-Each PNG was rendered from the same local design source and inspected. The six private comparisons were checked for pixel-for-pixel identity against both input images. These results cover visual hierarchy, geometry and scroll width. Native controls, interaction, contrast-theme rendering, keyboard behavior and compositor integration remain acceptance gates for the Rune implementation.
+Each PNG was rendered from the same local design source and inspected. The six private comparisons were checked for pixel-for-pixel identity against both input images. These results cover visual hierarchy, geometry and scroll width. Native controls, interaction, contrast-theme rendering, keyboard behavior and compositor integration remain acceptance gates for the Hobel implementation.

@@ -12,16 +12,16 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P2"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-Kit exposes Toast, ToastStack, ToastRegion and Badge. Fluent can render an accent badge. Inline severity bars, badge attachment and a gallery scenario for toast actions remain open. See `crates/rune-kit/src/overlays/toast/stack.rs:43`.
+Kit exposes Toast, ToastStack, ToastRegion and Badge. Fluent can render an accent badge. Inline severity bars, badge attachment and a gallery scenario for toast actions remain open. See `crates/hobel-kit/src/overlays/toast/stack.rs:43`.
 
 ## Work
 

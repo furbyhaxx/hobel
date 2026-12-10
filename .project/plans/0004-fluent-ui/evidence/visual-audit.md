@@ -31,16 +31,16 @@ Reviewed December 9, 2026. The Windows 11 Settings references are the six images
 | [Flutter Fluent UI live gallery](https://bdlukaa.github.io/fluent_ui/), [package](https://pub.dev/packages/fluent_ui), [source](https://github.com/bdlukaa/fluent_ui), and [NavigationView](https://pub.dev/documentation/fluent_ui/latest/fluent_ui/NavigationView-class.html) | Observed Home with a persistent app bar and left pane, then Settings in both expanded and compact pane mode. Compact mode narrowed the rail and kept the page selected. Use this as an example of a reusable shell with app-owned navigation, with Windows Settings as the primary styling and density reference. |
 | [Fluent 2 foundations](https://fluent2.microsoft.design/design-tokens/), [typography](https://fluent2.microsoft.design/typography/), and [Windows material guidance](https://learn.microsoft.com/en-us/windows/apps/design/style/mica) | Define semantic roles and a type ramp, then check material and accessibility on the actual host. The Fluent 2 web theme remains a reference for shared language while Windows guidance drives desktop geometry. |
 
-## Reproducing the Rune baseline
+## Reproducing the Hobel baseline
 
 These captures document the gallery before the approved redesign. To reproduce the baseline, use revision `67a57506a` and run the gallery with the corresponding scene and `--size 1502x950 --scale 1 --theme dark`:
 
 ```powershell
 $evidence = '.project/plans/0004-fluent-ui/evidence'
 foreach ($scene in 'overview', 'preferences', 'editor') {
-    cargo run -p rune-fluent --example gallery -- --scene $scene --size 1502x950 --scale 1 --theme dark --snap "$evidence/baseline-$scene.png"
+    cargo run -p hobel-fluent --example gallery -- --scene $scene --size 1502x950 --scale 1 --theme dark --snap "$evidence/baseline-$scene.png"
 }
-cargo run -p rune-fluent --example gallery -- --scene overview --size 1502x950 --scale 1 --theme dark --script "$evidence/search-repro.json" --frames 50 --snap "$evidence/baseline-search.png"
+cargo run -p hobel-fluent --example gallery -- --scene overview --size 1502x950 --scale 1 --theme dark --script "$evidence/search-repro.json" --frames 50 --snap "$evidence/baseline-search.png"
 ```
 
 The baseline is a layout and interaction comparison. These headless renders leave native activation, window frame and material validation for the live Windows gate.

@@ -1,6 +1,6 @@
 """Pro-only, no capture. Same 3 batches x 3 intervals and endpoint as the overlay team's probe.
 
-Run through hash-checked GUI admission on the build queue. A matched 1360x320 Rune surface is
+Run through hash-checked GUI admission on the build queue. A matched 1360x320 Hobel surface is
 tested with both injected 60 Hz redraws and its real continuous animation scheduler.
 """
 import argparse
@@ -22,7 +22,7 @@ from perf_binary import perf_binary
 
 parser = argparse.ArgumentParser()
 parser.add_argument("out", type=Path)
-parser.add_argument("rune", type=Path)
+parser.add_argument("hobel", type=Path)
 parser.add_argument("--reference", type=Path)
 parser.add_argument("--modes", default="injected,native")
 parser.add_argument("--display-link", choices=["cv", "ca"], default="cv")
@@ -31,7 +31,7 @@ parser.add_argument("--display-sync", choices=["0", "1"])
 parser.add_argument("--guard", choices=["production", "no-half"], help="requires the diagnostic admission patch")
 args = parser.parse_args()
 assert socket.gethostname().startswith("Kits-Shiny-Computer"), "Pro only"
-root, rune = args.out.resolve(), perf_binary(args.rune)
+root, hobel = args.out.resolve(), perf_binary(args.hobel)
 root.mkdir(parents=True, exist_ok=True)
 
 
@@ -97,8 +97,8 @@ with open("/tmp/pro-gui.lock", "a") as lock:
                     "-Wno-deprecated-declarations", "-framework", "AppKit", "-framework", "CoreVideo",
                     "-framework", "QuartzCore", "-framework", "Metal", "-o", str(library)], check=True)
     env = dict(os.environ, DYLD_INSERT_LIBRARIES=str(library))
-    for key in ["OVERLAY_LAB_CONTROL", "OVERLAY_PROBE_REDRAW", "RUNE_OVERLAY_TRACE_INPUT",
-                "STEADY_RUNE_REDRAW", "STEADY_MAX_DRAWABLES", "STEADY_TRANSACTION", "PACING_NATIVE",
+    for key in ["OVERLAY_LAB_CONTROL", "OVERLAY_PROBE_REDRAW", "HOBEL_OVERLAY_TRACE_INPUT",
+                "STEADY_HOBEL_REDRAW", "STEADY_MAX_DRAWABLES", "STEADY_TRANSACTION", "PACING_NATIVE",
                 "STEADY_CA", "STEADY_CLOCK", "STEADY_DISPLAY_SYNC", "STEADY_GUARD"]:
         env.pop(key, None)
     modes = args.modes.split(",") + (["reference"] if args.reference else [])
@@ -108,7 +108,7 @@ with open("/tmp/pro-gui.lock", "a") as lock:
     try:
         for batch in range(3):
             for mode in (modes if batch % 2 == 0 else list(reversed(modes))):
-                command = [str(rune)] if mode != "reference" else [str(args.reference.resolve()), "lab", "pill",
+                command = [str(hobel)] if mode != "reference" else [str(args.reference.resolve()), "lab", "pill",
                     "tap-then-screen", "--repeat", "0", "--time-scale", "1", "--no-backdrop"]
                 runenv = dict(env)
                 if mode != "reference":
@@ -118,7 +118,7 @@ with open("/tmp/pro-gui.lock", "a") as lock:
                     if args.display_sync: runenv["STEADY_DISPLAY_SYNC"] = args.display_sync
                     if args.guard: runenv["STEADY_GUARD"] = args.guard
                 if mode == "injected":
-                    runenv["STEADY_RUNE_REDRAW"] = "1"
+                    runenv["STEADY_HOBEL_REDRAW"] = "1"
                 elif mode == "native":
                     runenv["PACING_NATIVE"] = "1"
                 log = root / f"{batch}-{mode}.log"
@@ -143,7 +143,7 @@ with open("/tmp/pro-gui.lock", "a") as lock:
                 results.append(result)
                 print(json.dumps(result), flush=True)
         summary = dict(endpoint="nextDrawable entry to positive Metal presentedTime",
-                       rune_sha256=hashlib.sha256(rune.read_bytes()).hexdigest(), runs=results,
+                       hobel_sha256=hashlib.sha256(hobel.read_bytes()).hexdigest(), runs=results,
                        experiment=dict(display_link=args.display_link, drawables=args.drawables,
                                        display_sync=args.display_sync, guard=args.guard))
         if args.reference:

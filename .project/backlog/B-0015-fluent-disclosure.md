@@ -12,16 +12,16 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P2"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-Kit has Accordion, AccordionItem, Card and Divider. Fluent Panel and SettingsRow compose the gallery cards and a headless disclosure expands settings. A simple Divider is available through controls. See `crates/rune-kit/src/containers/accordion.rs:46`.
+Kit has Accordion, AccordionItem, Card and Divider. Fluent Panel and SettingsRow compose the gallery cards and a headless disclosure expands settings. A simple Divider is available through controls. See `crates/hobel-kit/src/containers/accordion.rs:46`.
 
 ## Work
 

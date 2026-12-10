@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Guarded Rune hot editing. The compiler and app always run in the same build lease.
+"""Guarded Hobel hot editing. The compiler and app always run in the same build lease.
 
 On the desk Mac this relays source edits to the build Mac; on a worker it watches a validated mirror.
 Only view function bodies can patch. All other build inputs require a restart.
 
-  rune-dev settings [-- APP ARGS]
-  rune-dev --manifest-path APP/Cargo.toml --patch 'src/ui/*.rs' [--bin B] [--features F] [-- APP ARGS]
+  hobel-dev settings [-- APP ARGS]
+  hobel-dev --manifest-path APP/Cargo.toml --patch 'src/ui/*.rs' [--bin B] [--features F] [-- APP ARGS]
 
 --desk compiles on the build Mac but runs the app on this Mac, patching it over an SSH tunnel.
---local (or RUNE_DEV_LOCAL=1) compiles and runs the app on this machine, with no build Mac, and
-rebuilds and relaunches it after an edit that needs a restart. RUNE_DEV_WRAP runs that under a
+--local (or HOBEL_DEV_LOCAL=1) compiles and runs the app on this machine, with no build Mac, and
+rebuilds and relaunches it after an edit that needs a restart. HOBEL_DEV_WRAP runs that under a
 command prefix (a build-queue lease, say); by default it's plain cargo.
-RUNE_DEV_TARGET_DIR sets cargo's target directory and RUNE_DEV_JOBS (else CARGO_BUILD_JOBS) its jobs.
+HOBEL_DEV_TARGET_DIR sets cargo's target directory and HOBEL_DEV_JOBS (else CARGO_BUILD_JOBS) its jobs.
 """
 import argparse
 from dataclasses import dataclass
@@ -39,15 +39,15 @@ from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = {"settings": {"examples/settings/src/main.rs"}}
-# Matches the workspace's [profile.rune-hot], for apps that don't define their own.
-PROFILE = ['profile.rune-hot.inherits="dev"', "profile.rune-hot.debug=0", "profile.rune-hot.incremental=true",
-           "profile.rune-hot.package.png.opt-level=3", "profile.rune-hot.package.fdeflate.opt-level=3"]
+# Matches the workspace's [profile.hobel-hot], for apps that don't define their own.
+PROFILE = ['profile.hobel-hot.inherits="dev"', "profile.hobel-hot.debug=0", "profile.hobel-hot.incremental=true",
+           "profile.hobel-hot.package.png.opt-level=3", "profile.hobel-hot.package.fdeflate.opt-level=3"]
 SKIP_DIRS = ("target", ".git", "__pycache__", "node_modules")
 
 
 @dataclass
 class External:
-    """An app crate outside Rune. Its files are `external/<path from base>` keys."""
+    """An app crate outside Hobel. Its files are `external/<path from base>` keys."""
     base: Path
     crate: str
     dirs: list
@@ -92,12 +92,12 @@ def git_or_walk(directory, roots=("",)):
 
 
 def files():
-    manifest = ROOT / ".rune-dev-files.json"
+    manifest = ROOT / ".hobel-dev-files.json"
     if manifest.exists():
         return json.loads(manifest.read_text())
     if EXTERNAL:
-        tooling = [p for p in git_or_walk(ROOT, ("tools/rune-dev-guard",)) if not p.startswith("tools/rune-dev-guard/target/")]
-        keys = set(tooling) | {"scripts/rune-dev"} | {"external/" + p for p in EXTERNAL.tops}
+        tooling = [p for p in git_or_walk(ROOT, ("tools/hobel-dev-guard",)) if not p.startswith("tools/hobel-dev-guard/target/")]
+        keys = set(tooling) | {"scripts/hobel-dev"} | {"external/" + p for p in EXTERNAL.tops}
         for d in EXTERNAL.dirs:
             keys.update(str(PurePosixPath("external", d, p)) for p in git_or_walk(EXTERNAL.base / d))
         return sorted(keys)
@@ -160,7 +160,7 @@ def inputs(cache):
 
 
 def transfer_files(source):
-    return sorted(set(source) | {p for p in files() if p.startswith("tools/rune-dev-guard/")} | {"scripts/rune-dev"})
+    return sorted(set(source) | {p for p in files() if p.startswith("tools/hobel-dev-guard/")} | {"scripts/hobel-dev"})
 
 
 def watch(on_change, process, previous, cache, on_tick=None):
@@ -190,7 +190,7 @@ def stop(process):
 # --- Arguments --------------------------------------------------------------------------------
 
 def parse(argv):
-    parser = argparse.ArgumentParser(prog="rune-dev", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(prog="hobel-dev", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("example", nargs="?", choices=sorted(EXAMPLES))
     parser.add_argument("--manifest-path", type=Path, help="an external app crate's Cargo.toml")
     parser.add_argument("--package", help="default: the manifest's package")
@@ -200,9 +200,9 @@ def parse(argv):
                         help="files, relative to the app crate, whose fn bodies patch live (repeatable; ** spans directories)")
     parser.add_argument("--port", type=int, default=18744)
     parser.add_argument("--desk", action="store_true", help="run the app on this Mac and compile on --build-host")
-    parser.add_argument("--local", action="store_true", default=bool(os.environ.get("RUNE_DEV_LOCAL")),
-                        help="compile and run here; a restart-needed edit rebuilds and relaunches (env RUNE_DEV_LOCAL)")
-    parser.add_argument("--build-host", default=os.environ.get("RUNE_DEV_BUILD_HOST", "pro"), help="SSH host (env RUNE_DEV_BUILD_HOST)")
+    parser.add_argument("--local", action="store_true", default=bool(os.environ.get("HOBEL_DEV_LOCAL")),
+                        help="compile and run here; a restart-needed edit rebuilds and relaunches (env HOBEL_DEV_LOCAL)")
+    parser.add_argument("--build-host", default=os.environ.get("HOBEL_DEV_BUILD_HOST", "pro"), help="SSH host (env HOBEL_DEV_BUILD_HOST)")
     split = argv.index("--") if "--" in argv else len(argv)
     opts, unknown = parser.parse_known_args(argv[:split])
     # Before `--`, unrecognised arguments go to the app too, as they always have.
@@ -220,7 +220,7 @@ def parse(argv):
 
 
 def worker(host):
-    return os.environ.get("RUNE_DEV_WORKER", host)
+    return os.environ.get("HOBEL_DEV_WORKER", host)
 
 
 # --- External crates --------------------------------------------------------------------------
@@ -267,7 +267,7 @@ def external_layout(manifest):
         if package in packages:
             continue
         if not (package / "Cargo.toml").exists():
-            raise SystemExit(f"rune-dev: path dependency {package} has no Cargo.toml")
+            raise SystemExit(f"hobel-dev: path dependency {package} has no Cargo.toml")
         packages.append(package)
         pending.extend(path_dependencies(read_toml(package / "Cargo.toml"), package))
         root = workspace_root(package)
@@ -482,7 +482,7 @@ def touch_bin_entries(mirror, crate, data, package=None, bin_name=None):
             continue
         old_ns = dest.stat().st_mtime_ns
         raw = dest.read_bytes()
-        tmp = dest.with_name(f".{dest.name}.rune-tmp")
+        tmp = dest.with_name(f".{dest.name}.hobel-tmp")
         tmp.write_bytes(raw)
         tmp.replace(dest)
         if dest.stat().st_mtime_ns <= old_ns:
@@ -520,13 +520,13 @@ def patchable(crate, globs):
 
 
 def crate_settings(crate_dir, stop):
-    """(package name, whether a [profile.rune-hot] is defined) for an app crate on this machine."""
+    """(package name, whether a [profile.hobel-hot] is defined) for an app crate on this machine."""
     doc = read_toml(crate_dir / "Cargo.toml")
     if "hot" not in doc.get("features", {}):
-        raise SystemExit(f'rune-dev: add `hot = ["rune/hot"]` to [features] in {crate_dir / "Cargo.toml"}')
+        raise SystemExit(f'hobel-dev: add `hot = ["hobel/hot"]` to [features] in {crate_dir / "Cargo.toml"}')
     root = workspace_root(crate_dir, stop) or crate_dir
     profiles = read_toml(root / "Cargo.toml").get("profile", {})
-    return doc.get("package", {}).get("name"), "rune-hot" in profiles
+    return doc.get("package", {}).get("name"), "hobel-hot" in profiles
 
 
 def package_spec(crate_dir, stop):
@@ -568,7 +568,7 @@ def cargo_shim(directory, name, spec, path):
 
 def dx_command(dx, port, package, features, bin, cargo_config, app_args):
     command = [str(dx), "serve", "--hot-patch", "--platform", "server", "--open", "false", "--interactive", "false",
-               "--addr", "127.0.0.1", "--port", str(port), "--package", package, "--features", ",".join(["hot", *filter(None, features.split(","))]), "--profile", "rune-hot"]
+               "--addr", "127.0.0.1", "--port", str(port), "--package", package, "--features", ",".join(["hot", *filter(None, features.split(","))]), "--profile", "hobel-hot"]
     if bin:
         command += ["--bin", bin]
     if cargo_config:
@@ -583,7 +583,7 @@ def dx_command(dx, port, package, features, bin, cargo_config, app_args):
 
 def ssh_options():
     # One connection for every rsync, fetch and the tunnel.
-    return ["-o", "ControlMaster=auto", "-o", f"ControlPath=/tmp/rune-dev-{os.getuid()}-%C", "-o", "ControlPersist=60"]
+    return ["-o", "ControlMaster=auto", "-o", f"ControlPath=/tmp/hobel-dev-{os.getuid()}-%C", "-o", "ControlPersist=60"]
 
 
 def ssh(*args):
@@ -620,7 +620,7 @@ def remote_argv(opts, desk):
 
 
 def app_argv(opts, root):
-    """Arguments for the app process, with Rune's file flags resolved against `root`."""
+    """Arguments for the app process, with Hobel's file flags resolved against `root`."""
     app_args = list(opts.app_args)
     for flag in ("--snap-on-patch", "--hot-control", "--fixture"):
         if flag in app_args:
@@ -632,15 +632,15 @@ def app_argv(opts, root):
 
 def check_base(info, local):
     if (info.get("system"), info.get("machine")) != (local["system"], local["machine"]):
-        return f"rune-dev: the build Mac built for {info.get('system')} {info.get('machine')}; this Mac is {local['system']} {local['machine']}"
+        return f"hobel-dev: the build Mac built for {info.get('system')} {info.get('machine')}; this Mac is {local['system']} {local['machine']}"
     return None
 
 
 class DevStateHandoff:
     """Per-session dev-state snapshot file and loopback save-request listener.
 
-    Apps that opt in with `App::dev_state(save, restore)` read `RUNE_DEV_STATE_FILE` once at
-    startup and connect to `RUNE_DEV_STATE_CONTROL` on a background thread. Before restarting the
+    Apps that opt in with `App::dev_state(save, restore)` read `HOBEL_DEV_STATE_FILE` once at
+    startup and connect to `HOBEL_DEV_STATE_CONTROL` on a background thread. Before restarting the
     app, the launcher calls `request_save()`, which asks connected apps to flush their snapshot
     and waits briefly for `OK\n` before `stop()` terminates the process.
     """
@@ -650,7 +650,7 @@ class DevStateHandoff:
         if state_file:
             self.state_file = Path(state_file)
         else:
-            self._tmp = tempfile.TemporaryDirectory(prefix="rune-dev-state-")
+            self._tmp = tempfile.TemporaryDirectory(prefix="hobel-dev-state-")
             self.state_file = Path(self._tmp.name) / "dev-state.bin"
         self.timeout = timeout
         self._lock = threading.Lock()
@@ -663,8 +663,8 @@ class DevStateHandoff:
 
     def env(self):
         return {
-            "RUNE_DEV_STATE_FILE": str(self.state_file),
-            "RUNE_DEV_STATE_CONTROL": f"127.0.0.1:{self.port}",
+            "HOBEL_DEV_STATE_FILE": str(self.state_file),
+            "HOBEL_DEV_STATE_CONTROL": f"127.0.0.1:{self.port}",
         }
 
     def _accept(self):
@@ -772,7 +772,7 @@ class Desk:
                 subprocess.run(["scp", *ssh_options(), "-q", f"{self.host}:{info['exe']}", str(temp)], check=True)
                 if sha256(temp) != info["sha256"]:
                     temp.unlink()
-                    self.failed = "rune-dev: the copied app binary does not match the build Mac's"
+                    self.failed = "hobel-dev: the copied app binary does not match the build Mac's"
                     print(self.failed, file=sys.stderr, flush=True)
                     return
                 temp.chmod(0o755)
@@ -780,14 +780,14 @@ class Desk:
             self.ready()
             self.restarting = True
             if self.app:
-                print("rune-dev: the build Mac rebuilt the app; restarting it here", flush=True)
+                print("hobel-dev: the build Mac rebuilt the app; restarting it here", flush=True)
                 if self.handoff:
                     self.handoff.request_save()
                 stop(self.app)
             self.remote_exe, self.sha = info["exe"], info["sha256"]
             self.app = subprocess.Popen([str(exe), *self.argv], cwd=self.cwd, env=self.env, start_new_session=True)
             self.restarting = False
-            print(f"rune-dev: running {exe.name} here (sha256 {self.sha[:12]}), pid {self.app.pid}", flush=True)
+            print(f"hobel-dev: running {exe.name} here (sha256 {self.sha[:12]}), pid {self.app.pid}", flush=True)
 
     def fetch_patch(self, lib):
         """Copies a patch dylib, after checking the build Mac still has the binary this one runs."""
@@ -797,10 +797,10 @@ class Desk:
         out = subprocess.run(ssh(self.host, script), capture_output=True)
         head, _, data = out.stdout.partition(b"\n")
         if out.returncode or not data:
-            raise RuntimeError(f"rune-dev: could not fetch patch {lib}: {out.stderr.decode().strip()}")
+            raise RuntimeError(f"hobel-dev: could not fetch patch {lib}: {out.stderr.decode().strip()}")
         built = head.decode().strip()
         if built != sha:
-            raise RuntimeError(f"rune-dev: patch built against base {built[:12]}, but this Mac runs {sha[:12]}; not applying it")
+            raise RuntimeError(f"hobel-dev: patch built against base {built[:12]}, but this Mac runs {sha[:12]}; not applying it")
         dest = self.cache / sha[:16] / "patches" / PurePosixPath(lib).name
         dest.parent.mkdir(parents=True, exist_ok=True)
         temp = dest.with_suffix(".fetch")
@@ -813,7 +813,7 @@ class Desk:
             return self.app is not None and not self.restarting and self.app.poll() is not None
 
 
-BASE = "rune-dev-base "
+BASE = "hobel-dev-base "
 
 
 def base_message(line):
@@ -824,7 +824,7 @@ def base_message(line):
 
 def tunnel_failure(tunnel):
     if tunnel.poll() is not None:
-        return f"rune-dev: the SSH tunnel to dx exited ({tunnel.returncode}); edits can't reach the app. Rerun rune-dev."
+        return f"hobel-dev: the SSH tunnel to dx exited ({tunnel.returncode}); edits can't reach the app. Rerun hobel-dev."
     return None
 
 
@@ -846,7 +846,7 @@ def wait_forward(port, tunnel, timeout=60.0, interval=.25):
         if failure:
             raise RuntimeError(failure)
         if time.monotonic() > deadline:
-            raise RuntimeError(f"rune-dev: dx did not answer through the SSH tunnel within {timeout:.0f} s")
+            raise RuntimeError(f"hobel-dev: dx did not answer through the SSH tunnel within {timeout:.0f} s")
         time.sleep(interval)
 
 
@@ -945,15 +945,15 @@ class PatchRelay:
                 client.sendall(response + body)
                 return
             client.sendall(response)
-            print(f"rune-dev: app pid {pid} connected to the devserver", flush=True)
+            print(f"hobel-dev: app pid {pid} connected to the devserver", flush=True)
             threading.Thread(target=self.pipe, args=(client, upstream), daemon=True).start()
             # Frames that arrived with the handshake are parsed like the rest.
             self.patches(Prefixed(body, upstream.makefile("rb")), client, pid)
         except EOFError:
             if pid is not None:
-                print(f"rune-dev: app pid {pid} left the devserver", flush=True)
+                print(f"hobel-dev: app pid {pid} left the devserver", flush=True)
         except (OSError, ValueError, IndexError) as error:
-            print(f"rune-dev: the devserver relay failed for app pid {pid}: {error}; edits will not reach it", file=sys.stderr, flush=True)
+            print(f"hobel-dev: the devserver relay failed for app pid {pid}: {error}; edits will not reach it", file=sys.stderr, flush=True)
         finally:
             client.close()
 
@@ -1028,7 +1028,7 @@ def relay(argv):
         EXTERNAL = external_layout(opts.manifest_path)
     key = str(ROOT) if not EXTERNAL else f"{ROOT}\0{EXTERNAL.base}\0{EXTERNAL.crate}"
     tag = hashlib.sha256(key.encode()).hexdigest()[:12]
-    remote = os.environ.get("RUNE_DEV_REMOTE", f"scratch/rune-dev-{tag}")
+    remote = os.environ.get("HOBEL_DEV_REMOTE", f"scratch/hobel-dev-{tag}")
     # The build queue's local admission requires a Git root. This is an empty staging
     # repository, not a copy of the user's history; the manifest supplies its inputs.
     subprocess.run(ssh(host, f"mkdir -p {shlex.quote(remote)} && if [ ! -e {shlex.quote(remote + '/.git')} ]; then git -C {shlex.quote(remote)} init -q; fi"), check=True)
@@ -1042,15 +1042,15 @@ def relay(argv):
                 listing.write_text("\n".join(paths) + "\n")
                 subprocess.run(["rsync", "-ac", "-e", rsh, "--files-from", str(listing), str(local) + "/", f"{host}:{dest}/"], check=True)
 
-    with tempfile.TemporaryDirectory(prefix="rune-relay-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="hobel-relay-") as tmp:
         cache = {}
         previous = inputs(cache)
-        manifest = Path(tmp) / ".rune-dev-files.json"
+        manifest = Path(tmp) / ".hobel-dev-files.json"
         manifest.write_text(json.dumps(transfer_files(previous)))
         listing = Path(tmp) / "files"
         sync(transfer_files(previous), listing)
-        subprocess.run(["scp", *ssh_options(), "-q", str(manifest), f"{host}:{remote}/.rune-dev-files.json"], check=True)
-        command = f'export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$HOME/bin:/opt/homebrew/bin:$PATH"; cd "$HOME/{remote}" && HIVEMIND_STRICT_PIN=1 hivemind run --worker {shlex.quote(worker(host))} --kind cargo --no-sync -- env RUNE_DEV_LEASE=1 python3 scripts/rune-dev ' + shlex.join(remote_argv(opts, opts.desk))
+        subprocess.run(["scp", *ssh_options(), "-q", str(manifest), f"{host}:{remote}/.hobel-dev-files.json"], check=True)
+        command = f'export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$HOME/bin:/opt/homebrew/bin:$PATH"; cd "$HOME/{remote}" && HIVEMIND_STRICT_PIN=1 hivemind run --worker {shlex.quote(worker(host))} --kind cargo --no-sync -- env HOBEL_DEV_LEASE=1 python3 scripts/hobel-dev ' + shlex.join(remote_argv(opts, opts.desk))
         process = subprocess.Popen(["ssh", "-tt", host, command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
         desk = tunnel = patch_relay = handoff = None
         snap = control = None
@@ -1058,12 +1058,12 @@ def relay(argv):
             local = free_port()
             tunnel = subprocess.Popen(["ssh", "-N", "-o", "ExitOnForwardFailure=yes", "-L", f"127.0.0.1:{local}:127.0.0.1:{opts.port}", host], start_new_session=True)
             cwd = source(EXTERNAL.crate) if EXTERNAL else ROOT / "examples" / opts.example
-            env = {k: v for k, v in os.environ.items() if k not in ("RUNE_HOT_PARK", "RUNE_DEV_LEASE")}
-            handoff = DevStateHandoff(state_file=os.environ.get("RUNE_DEV_STATE_FILE"))
+            env = {k: v for k, v in os.environ.items() if k not in ("HOBEL_HOT_PARK", "HOBEL_DEV_LEASE")}
+            handoff = DevStateHandoff(state_file=os.environ.get("HOBEL_DEV_STATE_FILE"))
             # The app connects to its devserver once, at startup: start it only once dx answers.
-            desk = Desk(host, ROOT / "target/rune-dev-desk" / tag, app_argv(opts, Path.cwd()), cwd, env, lambda: wait_forward(local, tunnel), handoff=handoff)
+            desk = Desk(host, ROOT / "target/hobel-dev-desk" / tag, app_argv(opts, Path.cwd()), cwd, env, lambda: wait_forward(local, tunnel), handoff=handoff)
             patch_relay = PatchRelay(("127.0.0.1", local), desk.fetch_patch)
-            env.update(RUNE_DEV_GUARDED="1", RUNE_HOT="1", DIOXUS_DEVSERVER_IP="127.0.0.1", DIOXUS_DEVSERVER_PORT=str(patch_relay.port),
+            env.update(HOBEL_DEV_GUARDED="1", HOBEL_HOT="1", DIOXUS_DEVSERVER_IP="127.0.0.1", DIOXUS_DEVSERVER_PORT=str(patch_relay.port),
                        DIOXUS_BUILD_ID="0", CARGO_MANIFEST_DIR=str(cwd), **handoff.env())
         else:
             def path_arg(flag):
@@ -1082,11 +1082,11 @@ def relay(argv):
                     try:
                         desk.base(base_message(line))
                     except (subprocess.CalledProcessError, OSError, ValueError, RuntimeError) as error:
-                        desk.failed = f"rune-dev: could not start the app here: {error}"
+                        desk.failed = f"hobel-dev: could not start the app here: {error}"
                         print(desk.failed, file=sys.stderr, flush=True)
                     continue
                 complete = True
-                if snap and "rune-hot-pixels " in line:
+                if snap and "hobel-hot-pixels " in line:
                     for path in (snap, snap.with_suffix(".json")):
                         dest = ROOT / path
                         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -1098,7 +1098,7 @@ def relay(argv):
                     # A completion marker on the desk Mac means its local PNG/tree have arrived too.
                     print(line, end="", flush=True)
                 else:
-                    print("rune-dev: snapshot fetch failed", file=sys.stderr, flush=True)
+                    print("hobel-dev: snapshot fetch failed", file=sys.stderr, flush=True)
         receiver = threading.Thread(target=receive, daemon=True)
         receiver.start()
         previous_control = None
@@ -1109,7 +1109,7 @@ def relay(argv):
                 print(failure, file=sys.stderr, flush=True)
             if desk and (desk.failed or desk.exited()):
                 if not desk.failed:
-                    print(f"rune-dev: the app exited ({desk.app.returncode})", flush=True)
+                    print(f"hobel-dev: the app exited ({desk.app.returncode})", flush=True)
                 stop(process)
                 return
             if control:
@@ -1127,11 +1127,11 @@ def relay(argv):
             # Missing/new inputs are caught by the worker's manifest comparison.
             sync(changed, listing)
             manifest.write_text(json.dumps(transfer_files(current)))
-            subprocess.run(["scp", *ssh_options(), "-q", str(manifest), f"{host}:{remote}/.rune-dev-files.json"], check=True)
+            subprocess.run(["scp", *ssh_options(), "-q", str(manifest), f"{host}:{remote}/.hobel-dev-files.json"], check=True)
             previous = current
 
         where = "the app runs here; patches arrive over SSH" if desk else "PNG/tree snapshots are fetched here"
-        print(f"rune-dev: {host} source ~/{remote}; edit this checkout. {where}.", flush=True)
+        print(f"hobel-dev: {host} source ~/{remote}; edit this checkout. {where}.", flush=True)
         try:
             watch(relay_source, process, previous, cache, tick)
         finally:
@@ -1157,7 +1157,7 @@ def guarded(guard, before, after, name, local, crate_dir=None):
         cmd.extend(["--crate-dir", str(crate_dir), "--edited", str(before)])
     code = subprocess.run(cmd).returncode
     if code == 3:
-        print(f"rune-dev: restart needed (guard): {name}" + ("" if local else "; rerun rune-dev to apply it"), flush=True)
+        print(f"hobel-dev: restart needed (guard): {name}" + ("" if local else "; rerun hobel-dev to apply it"), flush=True)
         if local:
             raise Restart()
     return code == 0
@@ -1165,36 +1165,36 @@ def guarded(guard, before, after, name, local, crate_dir=None):
 
 def local(argv):
     """Compiles and runs the app here, rebuilding and relaunching it after a restart-needed edit."""
-    wrap = os.environ.get("RUNE_DEV_WRAP")
-    if wrap and not os.environ.get("RUNE_DEV_WRAPPED"):
-        os.environ["RUNE_DEV_WRAPPED"] = "1"
+    wrap = os.environ.get("HOBEL_DEV_WRAP")
+    if wrap and not os.environ.get("HOBEL_DEV_WRAPPED"):
+        os.environ["HOBEL_DEV_WRAPPED"] = "1"
         command = [*shlex.split(wrap), "python3", str(Path(__file__).resolve()), *argv]
         os.execvp(command[0], command)
-    with DevStateHandoff(state_file=os.environ.get("RUNE_DEV_STATE_FILE")) as handoff:
+    with DevStateHandoff(state_file=os.environ.get("HOBEL_DEV_STATE_FILE")) as handoff:
         while True:
             try:
                 return run(argv, handoff=handoff)
             except Restart:
-                print("rune-dev: restarting with the new build", flush=True)
+                print("hobel-dev: restarting with the new build", flush=True)
 
 
 def cache_dir():
-    return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "rune-dev"
+    return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "hobel-dev"
 
 
 def build_env(opts):
     """Cargo's environment for the guard and app builds.
 
-    RUNE_DEV_TARGET_DIR picks the target directory; an external app's run defaults to the user's
-    cache, so a read-only Rune checkout (a Cargo git dependency) is never written. RUNE_DEV_JOBS,
+    HOBEL_DEV_TARGET_DIR picks the target directory; an external app's run defaults to the user's
+    cache, so a read-only Hobel checkout (a Cargo git dependency) is never written. HOBEL_DEV_JOBS,
     else an exported CARGO_BUILD_JOBS, sets the job count; 2 when neither is set."""
-    target = os.environ.get("RUNE_DEV_TARGET_DIR")
+    target = os.environ.get("HOBEL_DEV_TARGET_DIR")
     if not target:
-        staged = (ROOT / ".rune-dev-files.json").exists()
+        staged = (ROOT / ".hobel-dev-files.json").exists()
         target = ROOT / "target/live-edit-build" if opts.example or staged else \
             cache_dir() / f"build-{hashlib.sha256(str(ROOT).encode()).hexdigest()[:12]}"
-    jobs = os.environ.get("RUNE_DEV_JOBS") or os.environ.get("CARGO_BUILD_JOBS") or "2"
-    return dict(os.environ, RUSTC_WRAPPER="", CARGO_INCREMENTAL="1", CARGO_BUILD_JOBS=jobs, RUNE_DEV_GUARDED="1", RUNE_HOT="1",
+    jobs = os.environ.get("HOBEL_DEV_JOBS") or os.environ.get("CARGO_BUILD_JOBS") or "2"
+    return dict(os.environ, RUSTC_WRAPPER="", CARGO_INCREMENTAL="1", CARGO_BUILD_JOBS=jobs, HOBEL_DEV_GUARDED="1", HOBEL_HOT="1",
                 CARGO_TARGET_DIR=str(Path(target).expanduser().absolute()))
 
 
@@ -1202,22 +1202,22 @@ def run(args, handoff=None):
     global EXTERNAL
     opts = parse(args)
     if not opts.local and "studio" in socket.gethostname().lower():
-        raise SystemExit("rune-dev: compiler and renderer must stay on Pro; restart without RUNE_DEV_LEASE")
+        raise SystemExit("hobel-dev: compiler and renderer must stay on Pro; restart without HOBEL_DEV_LEASE")
     parser = opts.parser
     # The build Mac's copy parks in desk mode, so it needs no app arguments. A local run's file
     # flags are relative to where it was started.
     app_args = app_argv(opts, Path.cwd() if opts.local else ROOT) if not opts.desk else (["--hot"] if opts.example else [])
     env = build_env(opts)
-    env.pop("RUNE_HOT_PARK", None)
-    guard_root = ROOT / "tools/rune-dev-guard"
+    env.pop("HOBEL_HOT_PARK", None)
+    guard_root = ROOT / "tools/hobel-dev-guard"
     subprocess.run(["cargo", "build", "--manifest-path", str(guard_root / "Cargo.toml")], env=env, check=True)
-    guard = Path(env.get("CARGO_TARGET_DIR", str(guard_root / "target"))) / "debug/rune-dev-guard"
+    guard = Path(env.get("CARGO_TARGET_DIR", str(guard_root / "target"))) / "debug/hobel-dev-guard"
     if opts.example:
-        mirror = ROOT / "target/rune-dev" / opts.example
+        mirror = ROOT / "target/hobel-dev" / opts.example
         allowed = EXAMPLES[opts.example].__contains__
         package, crate, cargo_config = opts.example, None, []
     else:
-        if (ROOT / ".rune-dev-files.json").exists():
+        if (ROOT / ".hobel-dev-files.json").exists():
             # A relay staged the crate at its key.
             crate = opts.manifest_path.parent.as_posix()
             if crate != "external" and not crate.startswith("external/"): parser.error("a staged --manifest-path is external/…/Cargo.toml")
@@ -1230,7 +1230,7 @@ def run(args, handoff=None):
         package = opts.package or name
         if package == name:
             spec = package_spec(source(crate), source("external"))
-            env["PATH"] = cargo_shim(mirror / ".rune-dev-bin", name, spec, env.get("PATH", os.defpath))
+            env["PATH"] = cargo_shim(mirror / ".hobel-dev-bin", name, spec, env.get("PATH", os.defpath))
         cargo_config = [] if has_profile else PROFILE
         allowed = patchable(crate, opts.patch)
     cache = {}
@@ -1252,12 +1252,12 @@ def run(args, handoff=None):
     old_manifest.write_text(json.dumps(list(baseline)))
     touch_bin_entries(mirror, crate or f"examples/{opts.example}", baseline, package=package, bin_name=opts.bin)
     # Workspace excludes reference this independent tool; Cargo needn't see its source.
-    dx = Path(os.environ.get("RUNE_DX", str(Path.home() / ".cargo/bin/dx")))
+    dx = Path(os.environ.get("HOBEL_DX", str(Path.home() / ".cargo/bin/dx")))
     if not dx.exists(): parser.error("install dioxus-cli 0.7.10 (the Deno dx command is unrelated)")
-    park = mirror / ".rune-hot-park"
+    park = mirror / ".hobel-hot-park"
     park.unlink(missing_ok=True)
     if opts.desk:
-        env["RUNE_HOT_PARK"] = str(park)
+        env["HOBEL_HOT_PARK"] = str(park)
     elif handoff:
         env.update(handoff.env())
     command = dx_command(dx, opts.port, package, opts.features, opts.bin, cargo_config, app_args)
@@ -1275,14 +1275,14 @@ def run(args, handoff=None):
             reported = exe, stamp
             print(BASE + json.dumps({"exe": exe, "sha256": sha256(exe), **platform_info()}), flush=True)
     try:
-        with tempfile.TemporaryDirectory(prefix="rune-guard-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="hobel-guard-") as tmp:
             candidate = Path(tmp) / "candidate.rs"
             def publish(current):
                 nonlocal baseline
                 changed = [p for p, data in current.items() if baseline.get(p) != data]
                 incompatible = (set(current) ^ set(baseline)) | {p for p in changed if not allowed(p)}
                 if incompatible:
-                    print("rune-dev: restart needed: " + ", ".join(sorted(incompatible)), flush=True)
+                    print("hobel-dev: restart needed: " + ", ".join(sorted(incompatible)), flush=True)
                     if opts.local:
                         raise Restart()
                     return
@@ -1294,11 +1294,11 @@ def run(args, handoff=None):
                 # All files validated from immutable bytes before publishing any of them.
                 for p in changed:
                     dest = mirror / p
-                    temp = dest.with_suffix(".rune-tmp")
+                    temp = dest.with_suffix(".hobel-tmp")
                     temp.write_bytes(current[p])
                     temp.replace(dest)
                 baseline = current
-                print("rune-dev: accepted " + ", ".join(changed), flush=True)
+                print("hobel-dev: accepted " + ", ".join(changed), flush=True)
             watch(publish, process, baseline, cache, report_base if opts.desk else None)
     except Restart:
         if handoff:
@@ -1316,14 +1316,14 @@ if __name__ == "__main__":
     signal.signal(signal.SIGHUP, interrupted)
     try:
         ours = sys.argv[1:sys.argv.index("--")] if "--" in sys.argv else sys.argv[1:]
-        if "--local" in ours or os.environ.get("RUNE_DEV_LOCAL"):
+        if "--local" in ours or os.environ.get("HOBEL_DEV_LOCAL"):
             sys.exit(local(sys.argv[1:]))
-        if not os.environ.get("RUNE_DEV_LEASE"):
+        if not os.environ.get("HOBEL_DEV_LEASE"):
             if "--desk" in ours or "studio" in socket.gethostname().lower():
                 sys.exit(relay(sys.argv[1:]))
             os.environ["HIVEMIND_STRICT_PIN"] = "1"
-            host = os.environ.get("RUNE_DEV_BUILD_HOST", "pro")
-            os.execvp("hivemind", ["hivemind", "run", "--worker", worker(host), "--kind", "cargo", "--no-sync", "--", "env", "RUNE_DEV_LEASE=1", "python3", str(Path(__file__).resolve()), *sys.argv[1:]])
+            host = os.environ.get("HOBEL_DEV_BUILD_HOST", "pro")
+            os.execvp("hivemind", ["hivemind", "run", "--worker", worker(host), "--kind", "cargo", "--no-sync", "--", "env", "HOBEL_DEV_LEASE=1", "python3", str(Path(__file__).resolve()), *sys.argv[1:]])
         sys.exit(run(sys.argv[1:]))
     except KeyboardInterrupt:
         sys.exit(130)

@@ -21,7 +21,7 @@ concurrency:
 env:
   CARGO_INCREMENTAL: "0"
   # Tests panic on a paint-reuse self-check mismatch; running apps only log it.
-  RUNE_PAINT_KEEP_STRICT: "1"
+  HOBEL_PAINT_KEEP_STRICT: "1"
   CARGO_PROFILE_TEST_DEBUG: "0"
   CARGO_PROFILE_TEST_STRIP: debuginfo
 
@@ -69,10 +69,10 @@ jobs:
           cache-on-failure: true
       - name: Run unit test suites (lavapipe)
         run: >-
-          cargo test -p rune -p rune-core -p rune-edit -p rune-image -p rune-spell -p rune-text -p rune-mermaid -p rune-kit
+          cargo test -p hobel -p hobel-core -p hobel-edit -p hobel-image -p hobel-spell -p hobel-text -p hobel-mermaid -p hobel-kit
           --lib --no-fail-fast
-      - name: Run rune-cli unit and integration tests
-        run: cargo test -p rune-cli --all-targets --no-fail-fast
+      - name: Run hobel-cli unit and integration tests
+        run: cargo test -p hobel-cli --all-targets --no-fail-fast
 
   windows-tests:
     needs: changes
@@ -89,7 +89,7 @@ jobs:
           cache-on-failure: true
       - name: Run unit test suites (WARP)
         run: >-
-          cargo test -p rune -p rune-core -p rune-edit -p rune-image -p rune-spell -p rune-text -p rune-mermaid -p rune-kit
+          cargo test -p hobel -p hobel-core -p hobel-edit -p hobel-image -p hobel-spell -p hobel-text -p hobel-mermaid -p hobel-kit
           --lib --no-fail-fast
-      - name: Run rune-cli unit and integration tests
-        run: cargo test -p rune-cli --all-targets --no-fail-fast
+      - name: Run hobel-cli unit and integration tests
+        run: cargo test -p hobel-cli --all-targets --no-fail-fast

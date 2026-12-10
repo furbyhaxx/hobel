@@ -1,17 +1,17 @@
-# Rune
+# Hobel
 
-A native GPU-rendered Rust UI framework for macOS, Windows, Linux, iOS and the web, with its own renderer, text, layout and springs.
+A native GPU-rendered Rust UI framework for macOS, Windows, Linux, Android, iOS, and the web, with its own renderer, text, layout, and springs.
 
-Every app can run headless, so an agent can render to PNG, dump the element tree and drive it with scripted input.
+Every app can run headlessly, so an agent can render to PNG, dump the element tree, and drive it with scripted input.
 
 <p align="center">
-  <a href="demo/rune.mp4">
-    <img src="demo/rune-poster.png" alt="Rune in motion: real apps, rune-kit components and GPU effects" width="100%">
+  <a href="demo/hobel.mp4">
+    <img src="demo/hobel-poster.png" alt="Hobel in motion: real apps, hobel-kit components and GPU effects" width="100%">
   </a>
 </p>
 
 <p align="center">
-  <img src="demo/opencode/session-top.png" alt="A coding agent app built with Rune" width="100%">
+  <img src="demo/opencode/session-top.png" alt="A coding agent app built with Hobel" width="100%">
 </p>
 
 <p align="center">
@@ -40,75 +40,58 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
 }
 ```
 
+## Quick start (`hobel` / `cargo hobel`)
+
+Install the CLI (`hobel` and `cargo-hobel`), scaffold an app configured by `Hobel.toml`, and run it with guarded live hot reload:
+
+```sh
+cargo install --git https://github.com/furbyhaxx/hobel --rev <dev-rev> hobel-cli
+hobel create my-app --platforms desktop,android,web
+cd my-app
+hobel run
+```
+
+Common workflows:
+
+- `hobel run` — desktop window with guarded live function-body hot patching (or watch-and-restart fallback).
+- `hobel run --mobile` — desktop mobile preview (`phone` 390×844 or `tablet` 820×1180, touch, `F8` soft keyboard).
+- `hobel run -d web --open` — watch-rebuild WebAssembly and serve on the built-in localhost server.
+- `hobel run -d android` — build, install, launch APK, and stream `Hobel` logs.
+- `hobel build <desktop|web|apk|aab|macos|ios|ipa> --release` — build release artifacts driven by `Hobel.toml`.
+- `hobel screenshot -o preview.png --tree` — render a headless PNG and dump the element tree.
+- `hobel check --audit`, `hobel test`, `hobel doctor`, `hobel devices` — verify pins, performance rules, tests, and toolchains.
+
+Every command also works as `cargo hobel <command>`. See [`crates/hobel-cli/README.md`](crates/hobel-cli/README.md) for the full command and `Hobel.toml` reference.
+
 ## Use it with your agent
 
-Give your coding agent this repo. Have it start from [`examples/hello`](examples/hello), the [examples index](examples/README.md), and [`crates/rune/README.md`](crates/rune/README.md), then check its own work headlessly by rendering PNGs and inspecting the element tree.
+Give your coding agent this repo. Have it start from [`examples/hello`](examples/hello), the [examples index](examples/README.md), and [`crates/hobel/README.md`](crates/hobel/README.md), then check its own work headlessly with `hobel screenshot` or `--snap` / `--tree`.
 
-> Build me a <thing> with Rune (github.com/anomalyco/rune). Start from examples/hello and check your work headlessly.
+> Build me a <thing> with Hobel (github.com/furbyhaxx/hobel). Start from examples/hello and check your work headlessly.
 
-## Add it
+## Add it manually to `Cargo.toml`
 
 ```toml
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
+hobel = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
 
 [patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
-accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
-accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
-accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
-accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
-accesskit_android = { git = "https://github.com/anomalyco/rune", rev = "<dev rev>" }
+winit = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
+sctk-adwaita = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
+parley_engine = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
+wgpu-hal = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
+naga = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
+accesskit_windows = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
+accesskit_macos = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
+accesskit_atspi_common = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
+accesskit_unix = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
+accesskit_android = { git = "https://github.com/furbyhaxx/hobel", rev = "<dev rev>" }
 ```
 
-Rune is pre-release. Pin a rev of `dev`; `dev` is never rewritten. Cargo does not inherit
-`[patch.crates-io]` from a dependency, so put those patches in your workspace root `Cargo.toml` at
-the same `rev`. When pinning or bumping `rev`, check Rune's [`Cargo.toml`](Cargo.toml) for the
-current `[patch.crates-io]` list and see [Depending on Rune](crates/rune/README.md#depending-on-rune)
-for details. To build from an internal mirror or without network, see
-[From a mirror or without network](crates/rune/README.md#from-a-mirror-or-without-network); every
-Rune line must use the same URL as well as the same `rev`, and
-[`scripts/check_rune_pins.py`](scripts/check_rune_pins.py) checks that on each bump.
+Pin a `dev` commit (`dev` is fast-forward-only and never rewritten). Cargo does not inherit `[patch.crates-io]` from dependencies, so place those entries in your workspace root `Cargo.toml` at the same URL and `rev`, and verify with `hobel check --pins-only` (or `python3 scripts/check_hobel_pins.py`).
 
-On Windows, the MSVC toolchain (`x86_64-pc-windows-msvc`, rustup's default) needs only the Visual
-Studio C++ build tools rustup asks for. The GNU toolchain (`x86_64-pc-windows-gnu`) also needs
-MinGW-w64's binutils on `PATH`: `windows-link` imports with `raw-dylib`, rustc makes those import
-libraries with `dlltool` on GNU targets, and the `dlltool` in rustup's `rust-mingw` can't run
-without an `as` it doesn't ship ([rust-lang/rust#140704](https://github.com/rust-lang/rust/issues/140704)).
-Install [MSYS2](https://www.msys2.org), run `pacman -S mingw-w64-ucrt-x86_64-binutils`, and put
-`C:\msys64\ucrt64\bin` on `PATH` (or build with `RUSTFLAGS=-Cdlltool=C:\msys64\ucrt64\bin\dlltool.exe`).
+On Windows, the default MSVC toolchain (`x86_64-pc-windows-msvc`) needs only the Visual Studio C++ build tools rustup asks for. For `x86_64-pc-windows-gnu`, install [MSYS2](https://www.msys2.org) `mingw-w64-ucrt-x86_64-binutils` and put `C:\msys64\ucrt64\bin` on `PATH` ([rust-lang/rust#140704](https://github.com/rust-lang/rust/issues/140704)).
 
-### Development builds on crates.io
+[Framework Docs](crates/hobel/README.md) · [CLI & `Hobel.toml`](crates/hobel-cli/README.md) · [Components](crates/hobel-kit/README.md) · [Android](ANDROID.md) · [iOS](IOS.md) · [Web](WEB.md) · [Examples](examples) · [Changelog](CHANGELOG.md)
 
-Pinning a `dev` git revision above remains the supported way to use Rune. Maintainers stage, verify,
-and publish `0.0.0-dev.N` development snapshots under `rune-ui` (with `[lib] name = "rune"` and
-twelve `rune-ui-*` internal crates) using `scripts/publish-crates.sh --version <ver> --rev <rev>`
-(dry run by default; `--publish --wait` uploads in dependency order without modifying committed
-manifests). Consumers of `rune-ui` still add the same workspace `[patch.crates-io]` block pinned to
-that snapshot's commit.
-
-### CLI (`rune`)
-
-Install the cross-platform CLI (`crates/rune-cli`) to scaffold new projects, verify Rune pins, and run the guarded hot-reload / watch-and-restart dev loop without Bash or Python:
-
-```sh
-cargo install --git https://github.com/anomalyco/rune --rev <dev rev> rune-cli
-rune new my-app
-cd my-app
-rune dev
-```
-
-See [`crates/rune-cli/README.md`](crates/rune-cli/README.md) for `rune new`, `rune dev`, `rune check`, `rune doctor`, and `rune.toml` / `[package.metadata.rune.dev]` options.
-
-[Docs](crates/rune/README.md) · [CLI](crates/rune-cli/README.md) · [Components](crates/rune-kit/README.md) · [Live Component Gallery](https://anoma.ly/rune/components/) · [Examples](examples) · [Changelog](CHANGELOG.md)
-
-## Contributing
-
-We don't take pull requests. Have your agent [open an issue](https://github.com/anomalyco/rune/issues)
-describing the bug or idea, and our agents usually turn it around fast.
-
-MIT, © Anomaly. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party assets bundled in Rune.
+MIT License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party assets bundled in Hobel.

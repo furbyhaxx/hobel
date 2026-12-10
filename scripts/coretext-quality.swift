@@ -41,7 +41,7 @@ for url in try FileManager.default.contentsOfDirectory(at: dir, includingPropert
         let line = CTLineCreateWithAttributedString(attributed)
         let advance = CTLineGetTypographicBounds(line, nil, nil, nil) * scale
         shaping.append(["sample": url.lastPathComponent, "size": row["size"]!, "text": row["text"]!,
-            "rune_advance": row["advance"] ?? 0, "coretext_advance": advance,
+            "hobel_advance": row["advance"] ?? 0, "coretext_advance": advance,
             "coretext_variations": String(describing: CTFontCopyVariation(font))])
         let items = row["glyphs"] as! [[String:Any]]
         var glyphs = items.map { CGGlyph($0["id"] as! Int) }

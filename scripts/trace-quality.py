@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Research-15 metrics from Rune traces. Virtual cadence is not measured display cadence."""
+"""Research-15 metrics from Hobel traces. Virtual cadence is not measured display cadence."""
 import json
 import statistics
 import sys

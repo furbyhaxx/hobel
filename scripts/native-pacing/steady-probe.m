@@ -47,7 +47,7 @@ static id<CAMetalDrawable> nextDrawable(CAMetalLayer *layer, SEL selector) {
 __attribute__((constructor)) static void install(void) {
     Method method = class_getInstanceMethod(CAMetalLayer.class, @selector(nextDrawable));
     originalNext = (void *)method_setImplementation(method, (IMP)nextDrawable);
-    if (!getenv("STEADY_RUNE_REDRAW")) return;
+    if (!getenv("STEADY_HOBEL_REDRAW")) return;
     dispatch_async(dispatch_get_main_queue(), ^{
         timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
         dispatch_source_set_timer(timer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC / 60, 0);

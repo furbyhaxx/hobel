@@ -1,6 +1,6 @@
 name: check
 
-# Fast Linux and Windows MSVC compile checks for core crates (rune and rune-kit) on pull requests
+# Fast Linux and Windows MSVC compile checks for core crates (hobel and hobel-kit) on pull requests
 # and pushes to dev.
 on:
   push:
@@ -30,11 +30,11 @@ jobs:
         with:
           shared-key: check
           cache-on-failure: true
-      - run: cargo check -p rune -p rune-kit
+      - run: cargo check -p hobel -p hobel-kit
       - name: Check Linux Wayland-only (x11 off)
         run: |
-          cargo check -p rune --no-default-features --lib --tests
-          cargo check -p rune --no-default-features --features dbus,accessibility,embedded-fonts,hunspell,ogg-audio,png,svg,wayland-csd-title --lib
+          cargo check -p hobel --no-default-features --lib --tests
+          cargo check -p hobel --no-default-features --features dbus,accessibility,embedded-fonts,hunspell,ogg-audio,png,svg,wayland-csd-title --lib
 
   windows-check:
     runs-on: windows-latest
@@ -47,4 +47,4 @@ jobs:
         with:
           shared-key: windows-check
           cache-on-failure: true
-      - run: cargo check -p rune -p rune-kit
+      - run: cargo check -p hobel -p hobel-kit

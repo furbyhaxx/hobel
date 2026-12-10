@@ -3,7 +3,7 @@ document:
   type: "backlog-item"
   id: "B-0004"
   title: "Optional companion crates for specialized device APIs (Contacts, Calendar, Telephony, Health, NFC, BLE, Sensors)"
-  description: "Keep specialized hardware/PIM APIs out of rune core as opt-in companion crates using the Kotlin/Swift host seam"
+  description: "Keep specialized hardware/PIM APIs out of hobel core as opt-in companion crates using the Kotlin/Swift host seam"
   status: "open"
   revision: 1
   created_at: "2026-12-08T06:54:55+01:00"
@@ -21,7 +21,7 @@ document:
 
 ## Current behavior
 
-Rune core covers general app platform APIs (storage, credentials, permissions, file/photo/folder pickers, camera, location, share, notifications, media, connectivity, biometrics) and provides an app-local Kotlin (`android/src`) and Swift (`ios/RuneView`) extension seam, but has no pre-built crates for Contacts, Calendar, Telephony (`TelecomManager`/`InCallService`), Health Connect/HealthKit, NFC, BLE GATT, or raw motion/proximity/compass sensors.
+Hobel core covers general app platform APIs (storage, credentials, permissions, file/photo/folder pickers, camera, location, share, notifications, media, connectivity, biometrics) and provides an app-local Kotlin (`android/src`) and Swift (`ios/HobelView`) extension seam, but has no pre-built crates for Contacts, Calendar, Telephony (`TelecomManager`/`InCallService`), Health Connect/HealthKit, NFC, BLE GATT, or raw motion/proximity/compass sensors.
 
 ## Target behavior
 
@@ -32,4 +32,4 @@ Provide opt-in companion crates (outside default workspace members so ordinary a
 
 ## Why it matters
 
-Keeps `crates/rune` lean and privacy-minimal while giving specialized apps (dialers, fitness trackers, hardware companions) reusable native bindings.
+Keeps `crates/hobel` lean and privacy-minimal while giving specialized apps (dialers, fitness trackers, hardware companions) reusable native bindings.

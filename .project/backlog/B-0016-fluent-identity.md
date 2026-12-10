@@ -12,16 +12,16 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P2"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-Kit has Avatar, and Rune can decode and cache profile images. Fluent has no desktop Persona or AvatarGroup API. See `crates/rune-kit/src/mobile/widgets.rs:105`.
+Kit has Avatar, and Hobel can decode and cache profile images. Fluent has no desktop Persona or AvatarGroup API. See `crates/hobel-kit/src/mobile/widgets.rs:105`.
 
 ## Work
 

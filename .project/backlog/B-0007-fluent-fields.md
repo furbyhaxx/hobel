@@ -12,20 +12,20 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P1"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-TextBox styles the Rune editor. Kit supplies Field, TextField, TextArea and NumberField. Rune Edit owns masked input. The editor page already uses a multiline model. The Pickers and fields exhibit exercises the stepper and numeric editor. See `crates/rune-fluent/src/text_box.rs:1`.
+TextBox styles the Hobel editor. Kit supplies Field, TextField, TextArea and NumberField. Hobel Edit owns masked input. The editor page already uses a multiline model. The Pickers and fields exhibit exercises the stepper and numeric editor. See `crates/hobel-fluent/src/text_box.rs:1`.
 
 ## Work
 
-Compose Field, Label and InfoLabel around the existing editors. Use secure storage and accessibility handling from Rune Edit for PasswordBox. Expose NumberBox and SpinButton through one numeric model. Apply Fluent focus and validation visuals to single-line TextBox and multiline TextArea.
+Compose Field, Label and InfoLabel around the existing editors. Use secure storage and accessibility handling from Hobel Edit for PasswordBox. Expose NumberBox and SpinButton through one numeric model. Apply Fluent focus and validation visuals to single-line TextBox and multiline TextArea.
 
 ## Design guidance
 

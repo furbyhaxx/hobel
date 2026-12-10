@@ -12,16 +12,16 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P2"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-Fluent includes Regular and Filled system icon fonts, and Rune provides text, inline links and decoded images. The Overview already displays original cover art. Shared Fluent media treatments and a carousel are missing. See `crates/rune-fluent/src/icons.rs:1`.
+Fluent includes Regular and Filled system icon fonts, and Hobel provides text, inline links and decoded images. The Overview already displays original cover art. Shared Fluent media treatments and a carousel are missing. See `crates/hobel-fluent/src/icons.rs:1`.
 
 ## Work
 

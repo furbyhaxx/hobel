@@ -22,7 +22,7 @@ for font in ('inter','sf'):
             width=400*scale;row_h=42*scale;gap=8
             sheet=Image.new('RGB',(width*3+gap*2,28+5*row_h),'#808080')
             draw=ImageDraw.Draw(sheet)
-            for col,(directory,stem,title) in enumerate([(before,'rune','Before'),(after,'rune','After'),(after,'coretext','CoreText')]):
+            for col,(directory,stem,title) in enumerate([(before,'hobel','Before'),(after,'hobel','After'),(after,'coretext','CoreText')]):
                 draw.text((col*(width+gap)+8,8),title,fill='white')
                 image=Image.open(directory/f'{stem}-{name}.png').convert('RGB')
                 for ri,row in enumerate(m['rows'][::5]):
@@ -32,7 +32,7 @@ for font in ('inter','sf'):
             diffs=Image.new('RGB',(width*2+gap,28+5*row_h),'#808080');d=ImageDraw.Draw(diffs)
             for col,directory in enumerate((before,after)):
                 d.text((col*(width+gap)+8,8),('Before' if col==0 else 'After')+' absolute error x4',fill='white')
-                image=np.array(Image.open(directory/f'rune-{name}.png').convert('RGB'),dtype=np.int16)
+                image=np.array(Image.open(directory/f'hobel-{name}.png').convert('RGB'),dtype=np.int16)
                 diff=Image.fromarray(np.uint8(np.clip(abs(image-ref)*4,0,255)))
                 for ri,row in enumerate(m['rows'][::5]):
                     y=int(row['top']);diffs.paste(diff.crop((0,y,width,y+row_h)),(col*(width+gap),28+ri*row_h))

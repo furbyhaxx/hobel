@@ -7,10 +7,10 @@ command -v valgrind >/dev/null
 command -v gungraun-runner >/dev/null
 export RUSTC_WRAPPER=
 export RUSTFLAGS="${RUSTFLAGS:-} -C llvm-args=-fp-contract=off"
-baseline="${CARGO_TARGET_DIR:-target}/rune-ref-instruction-baseline"
+baseline="${CARGO_TARGET_DIR:-target}/hobel-ref-instruction-baseline"
 case "${1:-check}" in
   save)
-    cargo bench --locked -p rune-ref --bench instructions -- --save-baseline=main
+    cargo bench --locked -p hobel-ref --bench instructions -- --save-baseline=main
     mkdir -p "$(dirname "$baseline")"
     { rustc -Vv; valgrind --version; gungraun-runner --version; } > "$baseline"
     ;;
@@ -20,7 +20,7 @@ case "${1:-check}" in
     trap 'rm -f "$current"' EXIT
     { rustc -Vv; valgrind --version; gungraun-runner --version; } > "$current"
     cmp "$baseline" "$current"
-    cargo bench --locked -p rune-ref --bench instructions -- --baseline=main
+    cargo bench --locked -p hobel-ref --bench instructions -- --baseline=main
     ;;
   *) echo 'usage: check-reference-instructions.sh save|check' >&2; exit 1 ;;
 esac

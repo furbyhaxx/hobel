@@ -3,7 +3,7 @@
 where the main thread's time goes.
 
   run      Runs an app's scenarios from a JSON config, alternating their order across runs,
-           with RUNE_FRAME_LOG set (build the app with rune/frame-profile). `--sample` adds one
+           with HOBEL_FRAME_LOG set (build the app with hobel/frame-profile). `--sample` adds one
            extra run per scenario under macOS `sample`, kept apart from the timed runs.
   summary  Reads a run directory: per scenario and window, frame CPU p50/p95/p99/max and frames
            over the 120 Hz budget (median across runs, warmup left out), phase means, memory,
@@ -69,7 +69,7 @@ def command(cfg, name, sc, out, log):
     env = dict(os.environ)
     env.update({k: resolve(cfg, v, out) for k, v in {**cfg.get("env", {}), **sc.get("env", {})}.items()})
     if log:
-        env["RUNE_FRAME_LOG"] = str(log)
+        env["HOBEL_FRAME_LOG"] = str(log)
     cwd = resolve(cfg, sc.get("cwd", cfg.get("cwd", ".")), out)
     return args, env, cwd
 
@@ -106,7 +106,7 @@ def run(args):
                 if log.exists():
                     log.rename(log.with_suffix(".failed"))
                 continue
-            launch = next((json.loads(l.split(" ", 1)[1]) for l in text.splitlines() if l.startswith("rune-first-pixels ")), None)
+            launch = next((json.loads(l.split(" ", 1)[1]) for l in text.splitlines() if l.startswith("hobel-first-pixels ")), None)
             with log.open("a") as f:
                 f.write(json.dumps({"run": n, "warmup": n == 0, "process_wall_s": wall, "launch": launch}) + "\n")
             print(f"{name} run {n}: {wall:.2f} s", flush=True)
@@ -118,8 +118,8 @@ def run(args):
             # A still of the last frame, to check the scenario did what it says.
             if "--snap" not in cmd:
                 cmd += ["--snap", str(out / f"{name}.check.png"), "--at", f"{(sc.get('frames', 600) - 1) / cfg.get('fps', 120):.3f}"]
-            # The run holds before it starts (RUNE_HEADLESS_WAIT) so `sample` is attached for launch.
-            env["RUNE_HEADLESS_WAIT"] = str(args.sample_hold)
+            # The run holds before it starts (HOBEL_HEADLESS_WAIT) so `sample` is attached for launch.
+            env["HOBEL_HEADLESS_WAIT"] = str(args.sample_hold)
             p = subprocess.Popen(cmd, env=env, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             dump = out / f"{name}.sample.txt"
             subprocess.run(["/usr/bin/sample", str(p.pid), str(args.sample_secs), "1", "-mayDie", "-file", str(dump)],
@@ -266,22 +266,22 @@ def table(report):
 BUCKETS = [
     ("waiting (GPU, locks, sleep)", r"^(__semwait_signal|__psynch_cvwait|__psynch_mutexwait|mach_msg2_trap|mach_msg_trap|__workq_kernreturn|__ulock_wait|semaphore_wait_trap|nanosleep|kevent)"),
     ("allocation", r"^(_?malloc|_?free|_?realloc|_?calloc|szone_|tiny_|small_|nanov2_|_nanov2|mvm_|_malloc|_free|__rust_(alloc|dealloc|realloc)|alloc::alloc::|procwatch::alloc|<procwatch::alloc|xzm_|_xzm|malloc_|free_)"),
-    ("motion", r"^(rune_motion::|<rune_motion::|rune::runtime::(motion|flights|transition|anim)|rune::motion|rune::anim)"),
+    ("motion", r"^(hobel_motion::|<hobel_motion::|hobel::runtime::(motion|flights|transition|anim)|hobel::motion|hobel::anim)"),
     ("taffy", r"^(taffy::|<taffy::)"),
     # Walking laid-out glyphs, mostly from the paint walk's glyph emission rather than line breaking.
     ("glyph iteration (parley)", r"^<parley::layout::(run::Glyphs|line::GlyphRunIter|line::GlyphRun)\b"),
     ("text shaping (parley/harfrust/fontique)", r"^(parley::shape|<parley::shape|harfrust::|<harfrust::|harfruzz::|rustybuzz::|fontique::|<fontique::|skrifa::|<skrifa::|read_fonts::|<read_fonts::|swash::shape|parley::resolve|parley::builder|parley::context|parley::analysis|<parley::analysis|icu_|<icu_)"),
     ("text breaking/layout (parley)", r"^(parley::|<parley::)"),
-    ("glyph raster/atlas", r"^(swash::|<swash::|zeno::|<zeno::|rune::text::(atlas|raster|glyph)|rune::glyph|etagere::|<etagere::|guillotiere::)"),
-    ("rune text", r"^(rune::text|<rune::text|rune_kit::markdown|<rune_kit::markdown|pulldown_cmark|<pulldown_cmark|rune_kit::(code|syntax|highlight)|syntect|tree_sitter)"),
-    ("flatten/diff/commit", r"^(rune::runtime::(flatten|commit|diff|reconcile|mount|keys|bands)|<rune::runtime::(flatten|commit)|rune::tree|rune::diff|rune::reconcile)"),
-    ("rune layout (non-taffy)", r"^(rune::(runtime::)?(layout|measure)|<rune::(runtime::)?layout)"),
-    ("rune render/encode", r"^(rune::(render|paint|renderer|batch|instances|gpu|scene|draw|shape|offscreen|record|surface)|<rune::(render|paint))"),
+    ("glyph raster/atlas", r"^(swash::|<swash::|zeno::|<zeno::|hobel::text::(atlas|raster|glyph)|hobel::glyph|etagere::|<etagere::|guillotiere::)"),
+    ("hobel text", r"^(hobel::text|<hobel::text|hobel_kit::markdown|<hobel_kit::markdown|pulldown_cmark|<pulldown_cmark|hobel_kit::(code|syntax|highlight)|syntect|tree_sitter)"),
+    ("flatten/diff/commit", r"^(hobel::runtime::(flatten|commit|diff|reconcile|mount|keys|bands)|<hobel::runtime::(flatten|commit)|hobel::tree|hobel::diff|hobel::reconcile)"),
+    ("hobel layout (non-taffy)", r"^(hobel::(runtime::)?(layout|measure)|<hobel::(runtime::)?layout)"),
+    ("hobel render/encode", r"^(hobel::(render|paint|renderer|batch|instances|gpu|scene|draw|shape|offscreen|record|surface)|<hobel::(render|paint))"),
     ("wgpu/naga", r"^(wgpu|<wgpu|naga|<naga|metal::|<metal::|objc2_metal)"),
     ("driver/OS", r"^(objc_|_objc|-\[|\+\[|AGX|IOGPU|IOKit|IOConnect|mach_|__|_dispatch|dispatch_|CF|CA|MTL|_MTL|os_unfair|pthread_|_pthread|semaphore_|kevent|_platform_|swift_|AGXMetal|libsystem|dyld)"),
     # `Runtime::build` is the per-frame draw-list walk (Phase::Paint), not the view.
-    ("rune paint walk", r"^(<rune::runtime::Runtime<.*>>::(build|glyphs_into|draw_text)\b|rune::runtime::paint)"),
-    ("rune view/build", r"^(rune::|<rune::|rune_kit::|<rune_kit::|rune_theme|rune_fx|<rune_fx)"),
+    ("hobel paint walk", r"^(<hobel::runtime::Runtime<.*>>::(build|glyphs_into|draw_text)\b|hobel::runtime::paint)"),
+    ("hobel view/build", r"^(hobel::|<hobel::|hobel_kit::|<hobel_kit::|hobel_theme|hobel_fx|<hobel_fx)"),
     ("hashing/containers (std)", r"^(hashbrown|<hashbrown|core::hash|<core::hash|std::collections|<std::collections|alloc::collections|<alloc::collections|rustc_hash|<rustc_hash|ahash|<ahash)"),
 ]
 GENERIC = re.compile(r"^(<?(core|alloc|std|hashbrown|smallvec|<smallvec|rustc_hash|ahash)::|_platform_mem|DYLD-STUB|<&|<\[|<\(|<\*)")
@@ -348,7 +348,7 @@ def bucket_of(sym, lib, app_libs):
 
 def self_times(rows):
     """(self count, symbol, owner symbol, lib, addr, source line) for each node of one thread's tree,
-    leaving out the sampled run's RUNE_HEADLESS_WAIT hold."""
+    leaving out the sampled run's HOBEL_HEADLESS_WAIT hold."""
     children = [0] * len(rows)
     parents, stack = [None] * len(rows), []
     for i, (depth, count, *_rest) in enumerate(rows):

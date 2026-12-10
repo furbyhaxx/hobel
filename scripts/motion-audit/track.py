@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prints one element's per-frame state from a Rune trace: frame, t, rect, opacity, flags,
+"""Prints one element's per-frame state from a Hobel trace: frame, t, rect, opacity, flags,
 visible rect, and the tracks sampled for it.
 
 Usage: scripts/motion-audit/track.py TRACE.jsonl NAME-SUBSTRING [FROM [TO]] [--all-names]

@@ -1,10 +1,10 @@
-// Diagnostic adapter only: keep Rune's admission/render path unchanged while swapping
-// its CV callback source for an NSView CADisplayLink. Not linked into shipping Rune.
+// Diagnostic adapter only: keep Hobel's admission/render path unchanged while swapping
+// its CV callback source for an NSView CADisplayLink. Not linked into shipping Hobel.
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <CoreVideo/CoreVideo.h>
 
-@interface RuneClockProbe : NSObject
+@interface HobelClockProbe : NSObject
 @property(nonatomic) CVDisplayLinkRef cv;
 @property(nonatomic) CVDisplayLinkOutputCallback callback;
 @property(nonatomic) void *context;
@@ -13,7 +13,7 @@
 @property(nonatomic) double first;
 @property(nonatomic) double last;
 @end
-@implementation RuneClockProbe
+@implementation HobelClockProbe
 - (void)tick:(CADisplayLink *)link {
     double now = CACurrentMediaTime();
     CVTimeStamp at = {0}, target = {0};
@@ -29,10 +29,10 @@
 }
 @end
 
-static NSMutableDictionary<NSValue *, RuneClockProbe *> *clocks;
+static NSMutableDictionary<NSValue *, HobelClockProbe *> *clocks;
 static CVReturn counted(CVDisplayLinkRef link, const CVTimeStamp *now, const CVTimeStamp *target,
                        CVOptionFlags in, CVOptionFlags *out, void *context) {
-    RuneClockProbe *probe = (__bridge RuneClockProbe *)context;
+    HobelClockProbe *probe = (__bridge HobelClockProbe *)context;
     double at = CACurrentMediaTime();
     if (!probe.count++) probe.first = at;
     probe.last = at;
@@ -41,13 +41,13 @@ static CVReturn counted(CVDisplayLinkRef link, const CVTimeStamp *now, const CVT
 static CVReturn probeSet(CVDisplayLinkRef link, CVDisplayLinkOutputCallback callback, void *context) {
     if (!getenv("STEADY_CLOCK")) return CVDisplayLinkSetOutputCallback(link, callback, context);
     if (!clocks) clocks = [NSMutableDictionary new];
-    RuneClockProbe *probe = [RuneClockProbe new];
+    HobelClockProbe *probe = [HobelClockProbe new];
     probe.cv = link; probe.callback = callback; probe.context = context;
     clocks[[NSValue valueWithPointer:link]] = probe;
     return CVDisplayLinkSetOutputCallback(link, counted, (__bridge void *)probe);
 }
 static CVReturn probeStart(CVDisplayLinkRef link) {
-    RuneClockProbe *probe = clocks[[NSValue valueWithPointer:link]];
+    HobelClockProbe *probe = clocks[[NSValue valueWithPointer:link]];
     if (!getenv("STEADY_CA") || !probe) return CVDisplayLinkStart(link);
     if (@available(macOS 14.0, *)) {
         NSView *view = nil;
@@ -62,7 +62,7 @@ static CVReturn probeStart(CVDisplayLinkRef link) {
     return kCVReturnError;
 }
 static CVReturn probeStop(CVDisplayLinkRef link) {
-    RuneClockProbe *probe = clocks[[NSValue valueWithPointer:link]];
+    HobelClockProbe *probe = clocks[[NSValue valueWithPointer:link]];
     CVReturn status = kCVReturnSuccess;
     if (probe.ca) { [probe.ca invalidate]; probe.ca = nil; }
     else status = CVDisplayLinkStop(link);

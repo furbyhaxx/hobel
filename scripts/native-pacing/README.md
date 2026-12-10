@@ -5,7 +5,7 @@ positive Metal `presentedTime`, using the overlay team's steady-state endpoint.
 Three batches per mode, two-second warmup, then three three-second intervals;
 the summary is the median of nine interval medians.
 
-Build with `cargo build --profile perf -j 2 -p rune --features tooling --example pacing_overlay --example pacing`
+Build with `cargo build --profile perf -j 2 -p hobel --features tooling --example pacing_overlay --example pacing`
 on the Mac that runs the probe, and run jobs one at a time. Pass the
 `target/perf/examples/` executable path; the runners refuse binaries from any
 other profile.
@@ -17,10 +17,10 @@ python3 scripts/native-pacing/run.py <out> <pacing_overlay> \
 
 The runner checks it is on the expected GUI host, holds a GUI lock file, bounds
 app lifetimes, and removes its instrumentation dylib. `--modes native` selects only
-the continuous Rune workload; the default tests injected redraws and native
+the continuous Hobel workload; the default tests injected redraws and native
 animation. The reference app is optional and its order alternates between batches.
 
-Rune uses a 680×160-point overlay. Native mode animates opacity continuously;
+Hobel uses a 680×160-point overlay. Native mode animates opacity continuously;
 injected mode uses a static view with an AppKit 60-Hz redraw timer. The reference
 app runs on a different-sized surface.
 Results include executable hashes, raw callback logs, drawable waits, interval
@@ -44,11 +44,11 @@ python3 scripts/native-pacing/run.py <out-unsynced> <pacing_overlay> --modes nat
 ```
 
 `clock-probe.m` interposes CV callback registration/start/stop. Its default mode
-counts real CV callbacks. CA mode supplies the same Rune callback from an NSView
+counts real CV callbacks. CA mode supplies the same Hobel callback from an NSView
 `CADisplayLink` with `CAFrameRateRangeMake(80, 120, 120)` on macOS 14+. This adapter
 selects the fixture's visible panel and supports this single-surface workload;
-it is not a general replacement for Rune's native display-link implementation.
-Layer overrides affect Rune only. An optional reference app keeps its settings.
+it is not a general replacement for Hobel's native display-link implementation.
+Layer overrides affect Hobel only. An optional reference app keeps its settings.
 
 For the admission-guard comparison, apply `admission-probe.patch` in a disposable
 checkout, generate a new source manifest, and rebuild the example. Run `--guard production` then `--guard no-half` on that same executable.
@@ -81,4 +81,4 @@ backpressure, not callback rate.
 
 `refresh-probe.m` then found the cause of the 60-Hz cap: Low Power Mode holds a
 ProMotion panel at 60 Hz while both display links and `NSScreen` still report
-120 Hz. `crates/rune/src/platform/display_link.rs` paces submissions at that cap.
+120 Hz. `crates/hobel/src/platform/display_link.rs` paces submissions at that cap.

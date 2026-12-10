@@ -9,12 +9,12 @@ import subprocess
 import sys
 
 native = importlib.import_module("check-native-menu-macos")
-native.SESSION = "rune-dock-menu"
+native.SESSION = "hobel-dock-menu"
 
 
 def check(binary, order):
     process = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, env=dict(os.environ, RUNE_MENU_ORDER=order))
+                               stderr=subprocess.STDOUT, env=dict(os.environ, HOBEL_MENU_ORDER=order))
     reader = native.Reader(process)
     def command(text):
         process.stdin.write((text + "\n").encode())
@@ -32,7 +32,7 @@ def check(binary, order):
         native.call("start_session")
         windows = native.call("list_windows", pid=process.pid)
         window = next(w for w in windows["windows"] if w["pid"] == process.pid
-                      and w.get("title") == "Rune Dock menu probe" and w.get("is_on_screen"))
+                      and w.get("title") == "Hobel Dock menu probe" and w.get("is_on_screen"))
         target = dict(pid=process.pid, window_id=window["window_id"])
         status(order == "before")
         if order == "after":

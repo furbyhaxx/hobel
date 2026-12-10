@@ -1,4 +1,4 @@
-// Prints the layout rects (points) of a story's slotted elements, for matching Rune layouts.
+// Prints the layout rects (points) of a story's slotted elements, for matching Hobel layouts.
 // usage: node scripts/kit/rects.mjs <story-id> [light|dark] [click-selector]
 import { openStory, playwright, serve } from "./storybook.mjs"
 

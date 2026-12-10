@@ -5,7 +5,7 @@
 :root{color-scheme:dark;font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:#181818;color:#f4f4f4}body{margin:0 auto;padding:24px;max-width:2200px}a{color:#8ddcc9}h1{font-size:28px;margin:0}h2{font-size:20px;margin:32px 0 8px}p{margin:6px 0}nav{display:flex;gap:6px 18px;flex-wrap:wrap;margin:16px 0}figure{margin:0;min-width:0}section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}figcaption{color:#c6c6c6;margin-bottom:6px}img{width:100%;height:auto;display:block}#compact img{max-width:330px}.extra{display:flex;flex-wrap:wrap;gap:16px}html{scroll-behavior:auto}
 </style>
 <h1>Field Notes implementation review</h1>
-<p>Each pair shows the approved design on the left and the Rune gallery on the right, captured at the same logical size and scale. Select either image to inspect it at full resolution.</p>
+<p>Each pair shows the approved design on the left and the Hobel gallery on the right, captured at the same logical size and scale. Select either image to inspect it at full resolution.</p>
 <p><a href="../controls/review.md">Windows control walkthrough and focused-field measurements</a></p>
 <nav aria-label="Review states"><a href="#overview">Two-column Overview</a>
 <a href="#hover">Recent note hover</a>
@@ -19,43 +19,43 @@
 <a href="#compact">Compact Overview</a></nav>
 <section id="overview"><h2>Two-column Overview</h2><div>
 <figure><figcaption>Approved target</figcaption><a href="../targets/overview.png"><img loading="lazy" alt="Two-column Overview design" src="../targets/overview.png"></a></figure>
-<figure><figcaption>Windows app · <a href="overview.png">offscreen render</a></figcaption><a href="windows-overview.png"><img loading="lazy" alt="Two-column Overview running in Rune" src="windows-overview.png"></a></figure>
+<figure><figcaption>Windows app · <a href="overview.png">offscreen render</a></figcaption><a href="windows-overview.png"><img loading="lazy" alt="Two-column Overview running in Hobel" src="windows-overview.png"></a></figure>
 </div></section>
 <section id="hover"><h2>Recent note hover</h2><div>
 <figure><figcaption>Approved target</figcaption><a href="../targets/hover.png"><img loading="lazy" alt="Recent note hover design" src="../targets/hover.png"></a></figure>
-<figure><figcaption>Rune gallery · GPU render</figcaption><a href="hover.png"><img loading="lazy" alt="Recent note hover running in Rune" src="hover.png"></a></figure>
+<figure><figcaption>Hobel gallery · GPU render</figcaption><a href="hover.png"><img loading="lazy" alt="Recent note hover running in Hobel" src="hover.png"></a></figure>
 </div></section>
 <section id="notebook"><h2>Notebook</h2><div>
 <figure><figcaption>Approved target</figcaption><a href="../targets/notebook.png"><img loading="lazy" alt="Notebook design" src="../targets/notebook.png"></a></figure>
-<figure><figcaption>Windows app · <a href="notebook.png">offscreen render</a></figcaption><a href="windows-notebook.png"><img loading="lazy" alt="Notebook running in Rune" src="windows-notebook.png"></a></figure>
+<figure><figcaption>Windows app · <a href="notebook.png">offscreen render</a></figcaption><a href="windows-notebook.png"><img loading="lazy" alt="Notebook running in Hobel" src="windows-notebook.png"></a></figure>
 </div></section>
 <section id="detail"><h2>Note detail</h2><div>
 <figure><figcaption>Approved target</figcaption><a href="../targets/detail.png"><img loading="lazy" alt="Note detail design" src="../targets/detail.png"></a></figure>
-<figure><figcaption>Windows app · <a href="detail.png">offscreen render</a></figcaption><a href="windows-detail.png"><img loading="lazy" alt="Note detail running in Rune" src="windows-detail.png"></a></figure>
+<figure><figcaption>Windows app · <a href="detail.png">offscreen render</a></figcaption><a href="windows-detail.png"><img loading="lazy" alt="Note detail running in Hobel" src="windows-detail.png"></a></figure>
 </div></section>
 <section id="preferences"><h2>Expanded preferences</h2><div>
 <figure><figcaption>Approved target</figcaption><a href="../targets/preferences.png"><img loading="lazy" alt="Expanded preferences design" src="../targets/preferences.png"></a></figure>
-<figure><figcaption>Windows app · <a href="preferences.png">offscreen render</a></figcaption><a href="windows-preferences.png"><img loading="lazy" alt="Expanded preferences running in Rune" src="windows-preferences.png"></a></figure>
+<figure><figcaption>Windows app · <a href="preferences.png">offscreen render</a></figcaption><a href="windows-preferences.png"><img loading="lazy" alt="Expanded preferences running in Hobel" src="windows-preferences.png"></a></figure>
 </div></section>
 <section id="search"><h2>Title-bar search</h2><div>
 <figure><figcaption>Approved target</figcaption><a href="../targets/search.png"><img loading="lazy" alt="Title-bar search design" src="../targets/search.png"></a></figure>
-<figure><figcaption>Windows app · <a href="search.png">offscreen render</a></figcaption><a href="windows-search.png"><img loading="lazy" alt="Title-bar search running in Rune" src="windows-search.png"></a></figure>
+<figure><figcaption>Windows app · <a href="search.png">offscreen render</a></figcaption><a href="windows-search.png"><img loading="lazy" alt="Title-bar search running in Hobel" src="windows-search.png"></a></figure>
 </div></section>
 <section id="archive"><h2>Archive</h2><div>
 <figure><figcaption>Approved target</figcaption><a href="../targets/archive.png"><img loading="lazy" alt="Archive design" src="../targets/archive.png"></a></figure>
-<figure><figcaption>Rune gallery · GPU render</figcaption><a href="archive.png"><img loading="lazy" alt="Archive running in Rune" src="archive.png"></a></figure>
+<figure><figcaption>Hobel gallery · GPU render</figcaption><a href="archive.png"><img loading="lazy" alt="Archive running in Hobel" src="archive.png"></a></figure>
 </div></section>
 <section id="components"><h2>Component gallery</h2><div>
 <figure><figcaption>Approved target</figcaption><a href="../targets/components.png"><img loading="lazy" alt="Component gallery design" src="../targets/components.png"></a></figure>
-<figure><figcaption>Rune gallery · GPU render</figcaption><a href="components.png"><img loading="lazy" alt="Component gallery running in Rune" src="components.png"></a></figure>
+<figure><figcaption>Hobel gallery · GPU render</figcaption><a href="components.png"><img loading="lazy" alt="Component gallery running in Hobel" src="components.png"></a></figure>
 </div></section>
 <section id="light"><h2>Light preferences</h2><div>
 <figure><figcaption>Approved target</figcaption><a href="../targets/light.png"><img loading="lazy" alt="Light preferences design" src="../targets/light.png"></a></figure>
-<figure><figcaption>Rune gallery · GPU render</figcaption><a href="light.png"><img loading="lazy" alt="Light preferences running in Rune" src="light.png"></a></figure>
+<figure><figcaption>Hobel gallery · GPU render</figcaption><a href="light.png"><img loading="lazy" alt="Light preferences running in Hobel" src="light.png"></a></figure>
 </div></section>
 <section id="compact"><h2>Compact Overview</h2><div>
 <figure><figcaption>Approved target</figcaption><a href="../targets/compact.png"><img loading="lazy" alt="Compact Overview design" src="../targets/compact.png"></a></figure>
-<figure><figcaption>Rune gallery · GPU render</figcaption><a href="compact.png"><img loading="lazy" alt="Compact Overview running in Rune" src="compact.png"></a></figure>
+<figure><figcaption>Hobel gallery · GPU render</figcaption><a href="compact.png"><img loading="lazy" alt="Compact Overview running in Hobel" src="compact.png"></a></figure>
 </div></section>
 <h2>Additional display checks</h2><p class="extra"><a href="search-empty.png">Empty search results</a><a href="compact-long-title.png">Long title in the compact editor</a><a href="rail.png">800-point navigation rail</a><a href="contrast.png">Desert contrast palette</a><a href="windows-compact-search.png">Native search after resizing to 330 points</a></p>
 </html>

@@ -3,22 +3,22 @@
 # requires-python = ">=3.11"
 # dependencies = ["pillow>=10", "numpy>=1.26"]
 # ///
-"""Diffs rune-kit's gallery against @opencode/ui's Storybook, story by story.
+"""Diffs hobel-kit's gallery against @opencode/ui's Storybook, story by story.
 
 usage:
   OPENCODE=<opencode checkout> scripts/kit-diff.py [--out perf/kit-diff] [--only button,switch]
                                                    [--schemes light,dark] [--no-build]
 
 Needs: `bun install` and `bun run --cwd packages/storybook build` in the OpenCode checkout
-(Playwright's Chromium comes from that checkout), and a GPU or lavapipe for Rune
+(Playwright's Chromium comes from that checkout), and a GPU or lavapipe for Hobel
 (VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json on a headless Linux box).
 
 For every story in STORIES and each scheme it renders the web story in headless Chromium at
 2x (viewport fitted to the story), renders the gallery scene of the same id at the same size,
-and writes web.png, rune.png, diff.png (amplified |web - rune|) and side.png (web | rune |
+and writes web.png, hobel.png, diff.png (amplified |web - hobel|) and side.png (web | hobel |
 diff) per story, plus report.json and report.md with two numbers per story:
 
-  similarity  100 * (1 - mean |web - rune| / 255) over RGB; 100 is identical
+  similarity  100 * (1 - mean |web - hobel| / 255) over RGB; 100 is identical
   off         % of pixels whose largest channel differs by more than 24/255 (visible)
 """
 
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Every gallery scene is diffed against the Storybook story of the same id. Per-story options:
 # width (viewport points, default 720) and actions run before the web shot (click/hover/focus a
-# selector) to reach the state the Rune scene starts in.
+# selector) to reach the state the Hobel scene starts in.
 MENU = {"actions": [{"click": "#storybook-root button"}]}
 OPTIONS: dict[str, dict] = {
     "ui-dialog--basic": {"height": 480},
@@ -64,8 +64,8 @@ def load(p: Path) -> np.ndarray:
     return np.asarray(Image.open(p).convert("RGB")).astype(np.int16)
 
 
-def compare(web: Path, rune: Path, out: Path) -> dict:
-    a, b = load(web), load(rune)
+def compare(web: Path, hobel: Path, out: Path) -> dict:
+    a, b = load(web), load(hobel)
     h, w = min(a.shape[0], b.shape[0]), min(a.shape[1], b.shape[1])
     a, b = a[:h, :w], b[:h, :w]
     d = np.abs(a - b)
@@ -128,9 +128,9 @@ def main():
         for sc in schemes:
             d = out / i / sc
             w, h = sizes[(i, sc)]
-            subprocess.run([gallery, "--scene", i, "--snap", d / "rune.png", "--theme", sc, "--size", f"{w}x{h}",
+            subprocess.run([gallery, "--scene", i, "--snap", d / "hobel.png", "--theme", sc, "--size", f"{w}x{h}",
                             "--scale", str(args.scale)], check=True, env=env, capture_output=True)
-            r = {"id": i, "scheme": sc, "size": [w, h], **compare(d / "web.png", d / "rune.png", d)}
+            r = {"id": i, "scheme": sc, "size": [w, h], **compare(d / "web.png", d / "hobel.png", d)}
             report.append(r)
             print(f"{i:52} {sc:5}  similarity {r['similarity']:7.3f}  off {r['off']:6.2f}%")
 

@@ -12,16 +12,16 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P2"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-DateField and DatePicker already render a calendar. Kit provides a civil-date grid, segmented time entry and an HSV picker. A field popup and a standalone calendar serve different layouts. Field Notes exposes TimeField and ColorPicker with a spectrum, swatches and hex entry. See `crates/rune-kit/src/controls/time_field/mod.rs:60`.
+DateField and DatePicker already render a calendar. Kit provides a civil-date grid, segmented time entry and an HSV picker. A field popup and a standalone calendar serve different layouts. Field Notes exposes TimeField and ColorPicker with a spectrum, swatches and hex entry. See `crates/hobel-kit/src/controls/time_field/mod.rs:60`.
 
 ## Work
 

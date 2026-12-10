@@ -34,9 +34,9 @@ for name, cmd in cases.items():
             elapsed = (time.perf_counter() - start) * 1000
             _, stderr = proc.communicate(timeout=30)
             (a.out / f'{name}-{i}.log').write_bytes(line.encode() + stderr)
-            if proc.returncode or not line.startswith('rune-first-pixels '):
+            if proc.returncode or not line.startswith('hobel-first-pixels '):
                 raise RuntimeError(f'{name}: {line}\n{stderr.decode()}')
-            row = json.loads(line.removeprefix('rune-first-pixels '))
+            row = json.loads(line.removeprefix('hobel-first-pixels '))
             row['process_ms'] = elapsed
             if i:
                 runs.append(row)

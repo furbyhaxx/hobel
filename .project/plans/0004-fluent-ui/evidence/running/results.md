@@ -10,7 +10,7 @@ The [current control review](../controls/review.md) shows the focused-field meas
 | --- | --- | --- |
 | Desktop search | Centered at x751, 480 × 34 | x511, y7, 480 × 34. The suggestion surface starts at x511, y41, also 480 wide. |
 | Overview body | Left edge x397, width 1000, two columns with an 8-point gutter | Same body edge and width. The first note row measures 545.6 × 66. The first card starts at y208, one pixel above the target. |
-| Surfaces | Canvas `#202020`, card `#2B2B2B` | Both solid colors match in the Windows capture. The native controls, navigation indicator and focused search field follow the Windows accent. Headless renders use Rune’s headless accent. |
+| Surfaces | Canvas `#202020`, card `#2B2B2B` | Both solid colors match in the Windows capture. The native controls, navigation indicator and focused search field follow the Windows accent. Headless renders use Hobel’s headless accent. |
 | Selected navigation | 268 × 36 | 260 × 36. The native gallery keeps 16-point padding on both sides of the pane. |
 | Compact search | Separate band below the title, 302 points wide | x14, y48, 302 × 34. Menu and the app title fit beside Windows caption controls. The open result list follows its field during resize. |
 
@@ -23,11 +23,11 @@ The first visual pass exposed a truncated title at 330 points and an oversized w
 - The [native walkthrough](../native-walkthrough.json) navigated through Notebook, its first note and Preferences, then entered “river”. The matched note appeared over the still-visible Preferences page. Windows UI Automation reported a named ComboBox, List and ListItem.
 - With `--mica`, DWM returned system backdrop type 2 (main window). An idle three-second sample on this host recorded zero additional process CPU time at the Windows accounting resolution.
 - Offscreen checks also exercised the 800-point rail, Desert contrast and a 1280 × 800 logical viewport at 150% scale. At 150% the search field remained centered at x640.
-- Nine Fluent component tests and seven gallery interaction tests passed. They cover left/right caption reservations, RTL, dropdown geometry, input focus through resize, committed IME text, keyboard and pointer suggestion selection, clearing and dismissal, note creation, editing, archiving, restoring, disclosure and reset. The focused Rune suites passed 48 title-bar tests and 108 tests matching “anchor”.
+- Nine Fluent component tests and seven gallery interaction tests passed. They cover left/right caption reservations, RTL, dropdown geometry, input focus through resize, committed IME text, keyboard and pointer suggestion selection, clearing and dismissal, note creation, editing, archiving, restoring, disclosure and reset. The focused Hobel suites passed 48 title-bar tests and 108 tests matching “anchor”.
 - Manual Narrator speech, the visible Snap flyout, cross-monitor DPI transitions, other desktop operating systems and a release-profile transition benchmark remain unverified. Windows UI Automation and native hit testing cover the programmatic parts of those interactions.
 
 ## Reproduce
 
-Run `cargo run -p rune-fluent --example gallery -- --theme dark --window-script .project/plans/0004-fluent-ui/evidence/native-walkthrough.json` for the native sequence. The script prints a mark for each settled review state. Set the client area to 1502 × 950 logical points for the desktop comparison.
+Run `cargo run -p hobel-fluent --example gallery -- --theme dark --window-script .project/plans/0004-fluent-ui/evidence/native-walkthrough.json` for the native sequence. The script prints a mark for each settled review state. Set the client area to 1502 × 950 logical points for the desktop comparison.
 
-For the deterministic search image, run `cargo run -p rune-fluent --example gallery -- --scene preferences --size 1502x950 --scale 1 --theme dark --settle --script .project/plans/0004-fluent-ui/evidence/search-repro.json --frames 50 --snap search.png`.
+For the deterministic search image, run `cargo run -p hobel-fluent --example gallery -- --scene preferences --size 1502x950 --scale 1 --theme dark --settle --script .project/plans/0004-fluent-ui/evidence/search-repro.json --frames 50 --snap search.png`.

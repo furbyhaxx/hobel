@@ -36,9 +36,9 @@ for path in sorted((ROOT / 'demo/kit').glob('side-*.png')):
     image = Image.open(path).convert('RGB')
     width, height = (image.width - 16) // 3, image.height
     image.crop((0, 0, width, height)).save(directory / 'web.png')
-    snap('kit-gallery', directory / 'rune.png', '--scene', story, '--theme', scheme,
+    snap('kit-gallery', directory / 'hobel.png', '--scene', story, '--theme', scheme,
          '--size', f'{width // 2}x{height // 2}', '--scale', '2')
-    result = {'story': story, 'scheme': scheme, **kit.compare(directory / 'web.png', directory / 'rune.png', directory)}
+    result = {'story': story, 'scheme': scheme, **kit.compare(directory / 'web.png', directory / 'hobel.png', directory)}
     report.append(result)
     shutil.copyfile(directory / 'side.png', path)
 for scheme in ('light', 'dark'):

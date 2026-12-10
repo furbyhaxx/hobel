@@ -56,7 +56,7 @@ jobs:
       CARGO_BUILD_JOBS: 3
       CARGO_INCREMENTAL: 0
       # Tests panic on a paint-reuse self-check mismatch; running apps only log it.
-      RUNE_PAINT_KEEP_STRICT: 1
+      HOBEL_PAINT_KEEP_STRICT: 1
       CARGO_PROFILE_TEST_DEBUG: 0
       CARGO_PROFILE_TEST_STRIP: debuginfo
     steps:
@@ -67,10 +67,10 @@ jobs:
       # Keep the shader freshness, pipeline, rendering, font and menu tests enabled.
       # Timestamp query tests self-skip when the virtual Metal adapter lacks TIMESTAMP_QUERY.
       - run: >-
-          cargo test -p rune -p rune-core -p rune-edit -p rune-gpu -p rune-image -p rune-media -p rune-spell -p rune-text -p rune-mermaid -p rune-kit
-          --features rune/test-gpu-counters,rune-gpu/test-gpu-counters,rune-kit/markdown,rune-kit/mermaid --no-fail-fast
-      # Kept outside the main invocation above so rune-ref (`libm/force-soft-floats`, `serde/derive`)
-      # and rune-i18n (`icu_provider/sync`) do not alter the core feature set.
-      - run: cargo test -p rune-ref
-      - run: cargo test -p rune-i18n
-      - run: cargo test -p rune-cli --all-targets --no-fail-fast
+          cargo test -p hobel -p hobel-core -p hobel-edit -p hobel-gpu -p hobel-image -p hobel-media -p hobel-spell -p hobel-text -p hobel-mermaid -p hobel-kit
+          --features hobel/test-gpu-counters,hobel-gpu/test-gpu-counters,hobel-kit/markdown,hobel-kit/mermaid --no-fail-fast
+      # Kept outside the main invocation above so hobel-ref (`libm/force-soft-floats`, `serde/derive`)
+      # and hobel-i18n (`icu_provider/sync`) do not alter the core feature set.
+      - run: cargo test -p hobel-ref
+      - run: cargo test -p hobel-i18n
+      - run: cargo test -p hobel-cli --all-targets --no-fail-fast

@@ -12,16 +12,16 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P1"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-The gallery mounts Kit Tooltip, context Menu and Dialog on the root overlay layer. Kit also has Popover and mobile BottomSheet. Tooltip visibility is still wired per trigger. See `crates/rune-fluent/examples/gallery/catalog.rs:260`.
+The gallery mounts Kit Tooltip, context Menu and Dialog on the root overlay layer. Kit also has Popover and mobile BottomSheet. Tooltip visibility is still wired per trigger. See `crates/hobel-fluent/examples/gallery/catalog.rs:260`.
 
 ## Work
 

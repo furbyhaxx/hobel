@@ -1,4 +1,4 @@
-"""Build, atomically install and check a Rune app before discarding its old bundle."""
+"""Build, atomically install and check a Hobel app before discarding its old bundle."""
 import argparse
 import ctypes
 import json
@@ -84,7 +84,7 @@ def launch(live, exe, bundle_id, args, ready_root, require_ready=True):
     # A unique directory per launch excludes stale receipts, even after PID reuse.
     with tempfile.TemporaryDirectory(prefix="install-", dir=ready_root) as tmp:
         directory = Path(tmp)
-        command("open", "-n", "--env", f"RUNE_READY_DIR={directory}", str(live), "--args", *args)
+        command("open", "-n", "--env", f"HOBEL_READY_DIR={directory}", str(live), "--args", *args)
         deadline = time.monotonic() + 15
         while True:
             for pid in running(exe):
@@ -153,7 +153,7 @@ def main():
     for name in ("icon", "scheme", "mic"):
         parser.add_argument(f"--{name}")
     parser.add_argument("--wait-idle", type=float)
-    parser.add_argument("--no-rune-ready", action="store_true", help="for binaries predating Rune readiness")
+    parser.add_argument("--no-hobel-ready", action="store_true", help="for binaries predating Hobel readiness")
     parser.add_argument("--only-relaunch", action="store_true", help="do not open an app that was not running")
     parser.add_argument("--stamp", type=Path)
     parser.add_argument("--revision")
@@ -171,7 +171,7 @@ def main():
     home = Path.home()
     live = home / "Applications" / f"{args.name}.app"
     exe = live / "Contents/MacOS" / args.exe
-    ready_root = home / ".local/state/rune/ready"
+    ready_root = home / ".local/state/hobel/ready"
     ready_root.mkdir(parents=True, exist_ok=True)
     with Bundle(live) as bundle:
         build(bundle.stage, args)
@@ -195,7 +195,7 @@ def main():
                 command("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
                         "-f", str(live), check=False)
             launch(live, exe, args.id, launch_args, ready_root,
-                   require_ready=not (rollback or args.no_rune_ready))
+                   require_ready=not (rollback or args.no_hobel_ready))
 
         if args.only_relaunch and not old:
             bundle.publish()

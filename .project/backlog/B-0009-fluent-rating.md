@@ -12,16 +12,16 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P2"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-Kit owns radio group selection and the range slider. Fluent supplies radio, checkbox, switch and slider skins. There is no reusable star rating in rune-fluent. See `crates/rune-kit/src/controls/radio.rs:19`.
+Kit owns radio group selection and the range slider. Fluent supplies radio, checkbox, switch and slider skins. There is no reusable star rating in hobel-fluent. See `crates/hobel-kit/src/controls/radio.rs:19`.
 
 ## Work
 

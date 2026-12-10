@@ -1,46 +1,46 @@
 # Android
 
-Rune runs natively on Android without `winit`'s event loop at runtime: a small Kotlin host (`dev.rune.RuneActivity` and `dev.rune.RuneView`) owns an Android `SurfaceView` and `Choreographer`, and drives Rune's `LayerHost` directly over an `ANativeWindow` via JNI.
+Hobel runs natively on Android without `winit`'s event loop at runtime: a small Kotlin host (`dev.hobel.HobelActivity` and `dev.hobel.HobelView`) owns an Android `SurfaceView` and `Choreographer`, and drives Hobel's `LayerHost` directly over an `ANativeWindow` via JNI.
 
 ## Architecture (S1)
 
-- **Rust host (`crates/rune/src/platform/android/`)**:
+- **Rust host (`crates/hobel/src/platform/android/`)**:
   - `machine.rs`: pure lifecycle state machine covering surface creation, resize/rotation, `surfaceDestroyed`/`surfaceCreated` trips, `onPause`/`onResume`, Choreographer scheduling deduplication, insets, dark mode, and Back navigation.
   - `host.rs`: JNI bridge bound in `JNI_OnLoad` via `RegisterNatives`, type-erasing `App<S>` into `LayerHost<S>` when `App::try_run` runs.
-  - `logcat.rs`: forwards `stdout`, `stderr`, and Rust panics to Android logcat under tag `Rune`.
-- **Embedded surface (`rune::embed::LayerHost`)**:
+  - `logcat.rs`: forwards `stdout`, `stderr`, and Rust panics to Android logcat under tag `Hobel`.
+- **Embedded surface (`hobel::embed::LayerHost`)**:
   - Accepts an `ANativeWindow *` via `LayerHost::from_native_window`.
   - Supports `LayerHost::detach_surface` and `LayerHost::attach_native_window` so the `Runtime<S>`, app state, and GPU device survive across Home/return surface destruction.
   - Uses `wgpu::Limits::downlevel_defaults()` automatically on adapters with 16 KiB uniform buffer limits (Android GLES) while supporting Vulkan and GLES.
-- **Kotlin host (`crates/rune/android/src/main/java/dev/rune/`)**:
-  - `RuneActivity`: full-screen edge-to-edge `Activity` requesting `Window.FEATURE_NO_TITLE` and `SOFT_INPUT_ADJUST_NOTHING`, reading the shared library name from manifest meta-data `dev.rune.lib_name`, and launching Storage Access Framework document pickers for `RuneView`. Its transparent status and navigation bars draw dark icons in light mode and light icons in dark mode, whatever the manifest theme.
-  - `RuneView`: `SurfaceView` + `Choreographer.FrameCallback` forwarding surface lifecycle, display density, system bars/display cutout, soft keyboard inset, dark mode, Back presses, `Intent.ACTION_VIEW` link launches, and Storage Access Framework document picks (`onDocumentPick`, `onDocumentPickActivityResult`, `deliverDocumentPick`, `openDocumentFd`).
-  - `RuneClipboard` / `RuneClipboardProvider`: wraps Android's `ClipboardManager` for plain text, HTML, sensitive secrets (`ClipDescription.EXTRA_IS_SENSITIVE`), change revisions (`OnPrimaryClipChangedListener`), image paste via `ContentResolver`, and image copy via an unexported `ContentProvider`.
+- **Kotlin host (`crates/hobel/android/src/main/java/dev/hobel/`)**:
+  - `HobelActivity`: full-screen edge-to-edge `Activity` requesting `Window.FEATURE_NO_TITLE` and `SOFT_INPUT_ADJUST_NOTHING`, reading the shared library name from manifest meta-data `dev.hobel.lib_name`, and launching Storage Access Framework document pickers for `HobelView`. Its transparent status and navigation bars draw dark icons in light mode and light icons in dark mode, whatever the manifest theme.
+  - `HobelView`: `SurfaceView` + `Choreographer.FrameCallback` forwarding surface lifecycle, display density, system bars/display cutout, soft keyboard inset, dark mode, Back presses, `Intent.ACTION_VIEW` link launches, and Storage Access Framework document picks (`onDocumentPick`, `onDocumentPickActivityResult`, `deliverDocumentPick`, `openDocumentFd`).
+  - `HobelClipboard` / `HobelClipboardProvider`: wraps Android's `ClipboardManager` for plain text, HTML, sensitive secrets (`ClipDescription.EXTRA_IS_SENSITIVE`), change revisions (`OnPrimaryClipChangedListener`), image paste via `ContentResolver`, and image copy via an unexported `ContentProvider`.
 - **Document and photo pickers (`Tx::pick_file`, `Tx::pick_files`, `Tx::pick_photos`, `Tx::pick_save_file`)**:
   - Handle-based dialogs launch `ACTION_PICK_IMAGES` for a single image MIME filter on Android 13+, `ACTION_OPEN_DOCUMENT` for other open requests, and `ACTION_CREATE_DOCUMENT` for saves.
   - Picked `content://` URIs are wrapped in `FileHandle::from_provider` backed by `ContentResolver.openFileDescriptor(..).detachFd()`, streaming directly through `std::fs::File` without copying into app cache.
-  - Path-based dialogs (`open_file`, `open_files`, `save_file`, `open_folder`) are refused with a `FileDialogError`. Embedding hosts with their own `Activity` set `RuneView.onDocumentPick` and hand the result back via `onDocumentPickActivityResult` or `deliverDocumentPick`.
+  - Path-based dialogs (`open_file`, `open_files`, `save_file`, `open_folder`) are refused with a `FileDialogError`. Embedding hosts with their own `Activity` set `HobelView.onDocumentPick` and hand the result back via `onDocumentPickActivityResult` or `deliverDocumentPick`.
 - **Insets**:
   - Hardware system bars and display cutouts map to `Cx::safe_area()` (`[top, right, bottom, left]` in dp).
   - Soft keyboard overlap is separate from the hardware safe area, so it does not widen `El::on_edge_drag` bands.
 
 ## Build and run an APK
 
-From a Rune checkout, build and run the gallery on a connected Android device or emulator:
+From a Hobel checkout, build and run the gallery on a connected Android device or emulator:
 
 ```sh
 scripts/android-app examples/android-gallery --install --launch
 ```
 
-The gallery opens on a page that shows what Android reports to Rune (app data folder,
+The gallery opens on a page that shows what Android reports to Hobel (app data folder,
 languages, text size, reduced motion, insets, the last link) and a button for each demo:
 the component gallery, a keyboard dialog, a native message dialog, notifications, and media.
 
-Or use the installed [Rune CLI](crates/rune-cli/README.md) in your own app:
+Or use the installed [Hobel CLI](crates/hobel-cli/README.md) in your own app:
 
 ```sh
-rune doctor --android
-rune android run --manifest-path my-app/Cargo.toml
+hobel doctor --android
+hobel android run --manifest-path my-app/Cargo.toml
 ```
 
 Builds need a Linux or macOS host, Python 3.10+, JDK 17+, the Kotlin command-line compiler, and the Android SDK and NDK. Set `ANDROID_HOME` to the SDK directory. Install the SDK packages and the Rust targets for the ABIs you want to build:
@@ -50,12 +50,12 @@ sdkmanager 'platforms;android-35' 'build-tools;36.0.0' 'ndk;28.2.13676358' platf
 rustup target add aarch64-linux-android x86_64-linux-android
 ```
 
-Use `rune android devices` to get a serial and pass `-s SERIAL` or set `ANDROID_SERIAL` if more than one device is connected. `rune android logcat -s SERIAL` streams the `Rune` tag; add `-- -d -s Rune` to print existing messages and exit. The legacy `scripts/android-run.sh` still defaults to building, installing, and launching `examples/android-hello` for `x86_64`; use `--build-only` to skip the device.
+Use `hobel android devices` to get a serial and pass `-s SERIAL` or set `ANDROID_SERIAL` if more than one device is connected. `hobel android logcat -s SERIAL` streams the `Hobel` tag; add `-- -d -s Hobel` to print existing messages and exit. The legacy `scripts/android-run.sh` still defaults to building, installing, and launching `examples/android-hello` for `x86_64`; use `--build-only` to skip the device.
 
 ## Build for distribution
 
 ```sh
-rune android build --manifest-path my-app/Cargo.toml --abi all --release \
+hobel android build --manifest-path my-app/Cargo.toml --abi all --release \
   --app-id com.example.myapp --name 'My App' --version-code 2 --version-name 1.0.1 \
   --icon path/to/icon.png
 ```
@@ -63,18 +63,18 @@ rune android build --manifest-path my-app/Cargo.toml --abi all --release \
 - `--abi all` packages `arm64-v8a` and `x86_64` in one APK. `armeabi-v7a` is not supported. With neither `--abi` nor a device action, the default is `arm64-v8a`; with a device action, the packager chooses a supported ABI from the device.
 - Artifacts go under Cargo's target directory in `android/<package>/<abi>/`, with release artifacts in `release/`. Pass `--out` to change the directory. Release packaging strips the copied Rust library and checks its JNI entry point and native dependencies before signing.
 - Upgrades need the same signing key. Local builds reuse `~/.android/debug.keystore`; even a `--release` build uses that debug key unless you provide a distribution key. If an old APK used a different key, reinstalling it with the same package name requires removing the old app and its data first.
-- For distribution, set `RUNE_ANDROID_KS`, `RUNE_ANDROID_KS_ALIAS`, and `RUNE_ANDROID_KS_PASS` in your shell or CI secret store. You can also supply `--ks`, `--ks-alias`, and `--ks-pass`, but use the environment for passwords to keep them out of shell history. Set `RUNE_ANDROID_KEY_PASS` if the private key has a different password.
+- For distribution, set `HOBEL_ANDROID_KS`, `HOBEL_ANDROID_KS_ALIAS`, and `HOBEL_ANDROID_KS_PASS` in your shell or CI secret store. You can also supply `--ks`, `--ks-alias`, and `--ks-pass`, but use the environment for passwords to keep them out of shell history. Set `HOBEL_ANDROID_KEY_PASS` if the private key has a different password.
 - Add `--aab` for a signed Android App Bundle alongside the APK. Install `bundletool` on `PATH` or set `BUNDLETOOL_JAR` to the [standalone JAR](https://github.com/google/bundletool/releases). Use the APK for `adb install`; the bundle is for an app store or `bundletool build-apks`.
 - `--icon` creates launcher images for six Android densities. Supply your own adaptive icon layers in `res/` and reference them from your manifest if you need an adaptive icon.
 
-Run `rune android build --help` or `scripts/android-app --help` for every flag.
+Run `hobel android build --help` or `scripts/android-app --help` for every flag.
 
-## Writing an Android Rune app
+## Writing an Android Hobel app
 
-`rune new my-app --android` creates a desktop and Android starter, including the manifest. For an existing crate, add `[lib]` with `crate-type = ["cdylib", "rlib"]` in `Cargo.toml` and export the entry point with `rune::android_main!`:
+`hobel new my-app --android` creates a desktop and Android starter, including the manifest. For an existing crate, add `[lib]` with `crate-type = ["cdylib", "rlib"]` in `Cargo.toml` and export the entry point with `hobel::android_main!`:
 
 ```rust,ignore
-use rune::{App, AppSpec, Cx, El, col, text};
+use hobel::{App, AppSpec, Cx, El, col, text};
 
 fn view(_: &(), cx: &mut Cx<()>) -> El {
     let [top, right, bottom, left] = cx.safe_area();
@@ -86,18 +86,18 @@ pub fn start() {
     App::new(AppSpec::new("Hello", (360.0, 800.0), || (), view)).run();
 }
 
-rune::android_main!(start);
+hobel::android_main!(start);
 ```
 
-Rune keeps app content above the soft keyboard by default, including a bottom composer outside a scroll view.
+Hobel keeps app content above the soft keyboard by default, including a bottom composer outside a scroll view.
 For manual placement, read `cx.keyboard_inset()` in your view to opt out.
 Use `bottom.max(cx.keyboard_inset())` as above to avoid adding the keyboard and safe-area insets together.
 
-**Return from the Android entry function.** `App::try_run`, `App::run`, and the `run_windows` family register the app or window factory and return immediately on Android. `Ok(())` means registration succeeded, not that your app closed or the first frame rendered. Android's Activity drives Rune from its event loop. Do not wait after the call, start a competing event loop, or call `std::process::exit`.
+**Return from the Android entry function.** `App::try_run`, `App::run`, and the `run_windows` family register the app or window factory and return immediately on Android. `Ok(())` means registration succeeded, not that your app closed or the first frame rendered. Android's Activity drives Hobel from its event loop. Do not wait after the call, start a competing event loop, or call `std::process::exit`.
 
-If there is no `AndroidManifest.xml` next to `Cargo.toml`, the packager creates one with the Rune launcher activity, shared library name, and clipboard provider. Keep a custom manifest there or pass `--android-manifest`; the script compiles a `res/` directory beside it. `--scheme my-app` adds a browsable intent filter for `my-app:` links to `RuneActivity` and sets `singleTask` so an existing Activity can receive the intent. `--permission RECORD_AUDIO` adds a manifest declaration; permissions that Android grants at runtime still need an in-app request. `--media-playback` adds `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, and the `dev.rune.RuneMediaService` declaration (`android:foregroundServiceType="mediaPlayback"`) for background audio apps using `rune::MediaControls`.
+If there is no `AndroidManifest.xml` next to `Cargo.toml`, the packager creates one with the Hobel launcher activity, shared library name, and clipboard provider. Keep a custom manifest there or pass `--android-manifest`; the script compiles a `res/` directory beside it. `--scheme my-app` adds a browsable intent filter for `my-app:` links to `HobelActivity` and sets `singleTask` so an existing Activity can receive the intent. `--permission RECORD_AUDIO` adds a manifest declaration; permissions that Android grants at runtime still need an in-app request. `--media-playback` adds `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, and the `dev.hobel.HobelMediaService` declaration (`android:foregroundServiceType="mediaPlayback"`) for background audio apps using `hobel::MediaControls`.
 
-For a custom manifest, declare `dev.rune.RuneActivity` with `android:theme="@android:style/Theme.DeviceDefault.NoActionBar"` and `android:windowSoftInputMode="adjustNothing"`. Set `dev.rune.lib_name` on the Activity to your Cargo library name without `lib` or `.so` (the packager sets this automatically on `RuneActivity`).
+For a custom manifest, declare `dev.hobel.HobelActivity` with `android:theme="@android:style/Theme.DeviceDefault.NoActionBar"` and `android:windowSoftInputMode="adjustNothing"`. Set `dev.hobel.lib_name` on the Activity to your Cargo library name without `lib` or `.so` (the packager sets this automatically on `HobelActivity`).
 
 Use this Activity attribute to keep the Rust app alive across rotation, split-screen resizing, and changes to locale, density, text size, and dark mode:
 
@@ -107,13 +107,13 @@ android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestSc
 
 ### System preferences and lifecycle
 
-Scale your type ramp with `Cx::system_text_scale()`, or pass it to `Cx::zoom()` if the whole interface should grow. `Cx::system_dark()`, `Cx::system_reduced_motion()`, `Cx::system_increased_contrast()`, and `Cx::accent()` also update while the app is running. Rune treats the Android animator duration setting of zero as reduced motion. Accent colors come from the device's dynamic palette on Android 12 and later, or the Activity theme's `colorAccent` on older versions.
+Scale your type ramp with `Cx::system_text_scale()`, or pass it to `Cx::zoom()` if the whole interface should grow. `Cx::system_dark()`, `Cx::system_reduced_motion()`, `Cx::system_increased_contrast()`, and `Cx::accent()` also update while the app is running. Hobel treats the Android animator duration setting of zero as reduced motion. Accent colors come from the device's dynamic palette on Android 12 and later, or the Activity theme's `colorAccent` on older versions.
 
-Use `App::on_visibility` to start or stop work when the Activity appears or goes into the background, and `App::on_focus` to react to window focus. `App::on_rest` lets an app reclaim memory when it goes into the background; `App::on_memory_warning` also runs on memory pressure. Rune releases disposable render caches without dropping app state.
+Use `App::on_visibility` to start or stop work when the Activity appears or goes into the background, and `App::on_focus` to react to window focus. `App::on_rest` lets an app reclaim memory when it goes into the background; `App::on_memory_warning` also runs on memory pressure. Hobel releases disposable render caches without dropping app state.
 
-If you host `RuneView` in your own Activity, forward `onStart`, `onResume`, `onPause`, `onStop`, `onDestroy`, `onTrimMemory`, and `onConfigurationChanged` (as `onHostConfigurationChanged`) to the view. Forward `onLowMemory` as `onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)`. The view handles window focus itself.
+If you host `HobelView` in your own Activity, forward `onStart`, `onResume`, `onPause`, `onStop`, `onDestroy`, `onTrimMemory`, and `onConfigurationChanged` (as `onHostConfigurationChanged`) to the view. Forward `onLowMemory` as `onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)`. The view handles window focus itself.
 
-On Android 11 and later, Rune reads the keyboard inset directly. On Android 8–10 the view uses the bottom window inset to detect overlap when it extends beyond the stable navigation bar inset.
+On Android 11 and later, Hobel reads the keyboard inset directly. On Android 8–10 the view uses the bottom window inset to detect overlap when it extends beyond the stable navigation bar inset.
 
 ### Mouse, pen, and window resizing
 
@@ -121,7 +121,7 @@ A mouse hovers and clicks like it does on desktop. A secondary click opens an el
 menu, and the wheel scrolls the content under the pointer with Android's scroll distance.
 Text selected with a mouse gets the text toolbar without touch handles; the next tap brings
 the handles back. Finger and pen contact still use touch gestures, including the touch-and-hold
-delay. A hovering pen can highlight controls and show tooltips. Rune's touch API does not expose
+delay. A hovering pen can highlight controls and show tooltips. Hobel's touch API does not expose
 pen pressure or tilt.
 With touch exploration enabled, TalkBack receives accessibility hover instead.
 
@@ -134,23 +134,23 @@ landscape, split-screen, and freeform windows.
 Set `android:enableOnBackInvokedCallback="true"` on `<application>` in a custom manifest.
 The generated manifest already opts in.
 
-On Android 14 and later, Rune claims Back when it can dismiss a modal or popover, leave a
+On Android 14 and later, Hobel claims Back when it can dismiss a modal or popover, leave a
 stacked page, or clear text focus. A cancelled swipe leaves the page untouched. At the root,
-with no Rune Back target, Android owns the gesture and plays the system navigation animation.
-If the soft keyboard is open, Android can dismiss it before Rune handles Back. An open text
+with no Hobel Back target, Android owns the gesture and plays the system navigation animation.
+If the soft keyboard is open, Android can dismiss it before Hobel handles Back. An open text
 toolbar (Cut, Copy, Paste) closes first, before the keyboard, and the selection collapses to a
 caret at its moving end (selected static text is deselected), as in Android's own text fields.
 
-Rune routes a committed Back through `Key::Escape`. It cannot know whether an arbitrary
+Hobel routes a committed Back through `Key::Escape`. It cannot know whether an arbitrary
 `on_key`, `on_key_capture`, or other key handler will consume Escape without running it.
-When such a handler could take Escape, Rune registers for Back and calls the handler only
+When such a handler could take Escape, Hobel registers for Back and calls the handler only
 on commit. If it declines and nothing else handles Back, the Activity goes back without
 the predictive system animation. Prefer a mounted `El::on_escape` for dismissible panels.
 Android 13 uses a discrete callback; Android 8–12 use the legacy Back press.
 
 ### App directories and preferred languages
 
-`rune::dirs::AppDirs::new("com.example.notes")` and `Prefs` use the Android app sandbox as soon as your Rust entry point runs. No `HOME` setup is needed.
+`hobel::dirs::AppDirs::new("com.example.notes")` and `Prefs` use the Android app sandbox as soon as your Rust entry point runs. No `HOME` setup is needed.
 
 | `AppDirs` method | Android path |
 | --- | --- |
@@ -162,10 +162,10 @@ Android 13 uses a discrete callback; Android 8–12 use the legacy Back press.
 | `home()` | `filesDir` |
 | `downloads()` | App-scoped external Downloads, or `None` if unavailable |
 
-`RUNE_DIRS_ROOT` still overrides every writable path, but leaves `home()` in the sandbox.
-An Android command-line program without a `RuneView` falls back to XDG and `HOME`.
+`HOBEL_DIRS_ROOT` still overrides every writable path, but leaves `home()` in the sandbox.
+An Android command-line program without a `HobelView` falls back to XDG and `HOME`.
 
-`rune_i18n::system_languages()` returns the app's Android `LocaleList` in preference order (for example `["en-US", "de-DE"]`). `RuneActivity` refreshes it on configuration changes. A custom activity that handles locale changes itself should forward them with `runeView.onLocalesChanged(newConfig.locales)`. Include `locale|layoutDirection` in the activity's `android:configChanges` if you want those changes delivered without recreating the activity.
+`hobel_i18n::system_languages()` returns the app's Android `LocaleList` in preference order (for example `["en-US", "de-DE"]`). `HobelActivity` refreshes it on configuration changes. A custom activity that handles locale changes itself should forward them with `hobelView.onLocalesChanged(newConfig.locales)`. Include `locale|layoutDirection` in the activity's `android:configChanges` if you want those changes delivered without recreating the activity.
 
 ### Receive a deep link or App Link
 
@@ -173,15 +173,15 @@ Add a filter to your activity in `AndroidManifest.xml`. The gallery uses this on
 
 ```xml
 <activity
-    android:name="dev.rune.RuneActivity"
+    android:name="dev.hobel.HobelActivity"
     android:exported="true"
     android:launchMode="singleTask">
-    <meta-data android:name="dev.rune.lib_name" android:value="android_gallery" />
+    <meta-data android:name="dev.hobel.lib_name" android:value="android_gallery" />
     <intent-filter>
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="rune-gallery" />
+        <data android:scheme="hobel-gallery" />
     </intent-filter>
 </activity>
 ```
@@ -189,19 +189,19 @@ Add a filter to your activity in `AndroidManifest.xml`. The gallery uses this on
 Register `App::on_open_url` to parse and route the link. For example, to send a URL to an installed gallery:
 
 ```sh
-adb shell am start -a android.intent.action.VIEW -d 'rune-gallery://test?from=adb'
+adb shell am start -a android.intent.action.VIEW -d 'hobel-gallery://test?from=adb'
 ```
 
 The first running page with the hook receives the URL in a UI-thread transaction. This works on a cold launch and while the app is running: `singleTask` delivers later links to the existing activity's `onNewIntent`.
 
 For HTTPS [Android App Links](https://developer.android.com/training/app-links), define a separate filter with `android:autoVerify="true"`, declare your `https` scheme and host, and serve the matching Digital Asset Links file at `/.well-known/assetlinks.json` on that host. Custom schemes do not use `autoVerify`. Treat incoming URLs as untrusted input and validate the scheme, route, and arguments in your hook.
 
-Custom hosts can forward `ACTION_VIEW` URLs from `onCreate` and `onNewIntent` to `RuneView.handleOpenUrl(url)`, or from Rust with `rune::android::handle_open_url(url)`.
+Custom hosts can forward `ACTION_VIEW` URLs from `onCreate` and `onNewIntent` to `HobelView.handleOpenUrl(url)`, or from Rust with `hobel::android::handle_open_url(url)`.
 
 ### Accessibility
 
-With Rune's default `accessibility` feature, TalkBack and UI Automator can read the current
-Rune widget tree on their first query. Give controls accessible names with `El::label` when
+With Hobel's default `accessibility` feature, TalkBack and UI Automator can read the current
+Hobel widget tree on their first query. Give controls accessible names with `El::label` when
 their visible text does not already provide one.
 
 Use `tx.announce("Saved", LiveRegion::Polite)` in a handler to report a change without moving
@@ -210,32 +210,32 @@ focus. Use `LiveRegion::Assertive` for messages that need immediate attention.
 ### Dialogs and the soft keyboard
 
 In `examples/android-gallery`, tap **Keyboard dialog**, then **Open keyboard dialog**, and tap the text field.
-Rune-kit dialogs, anchored menus and popovers, and toast regions stay inside the
+Hobel-kit dialogs, anchored menus and popovers, and toast regions stay inside the
 visible area. Use `Dialog::footer` for actions that should stay visible while the
 body scrolls, or `Dialog::bottom_aligned` for a sheet. On Android 11 and later,
 overlays follow the system keyboard animation.
 
 ### Notifications
 
-To ask for permission and post notifications with [`rune-notify`](crates/rune-notify), target
+To ask for permission and post notifications with [`hobel-notify`](crates/hobel-notify), target
 Android API 33 or later and add this outside `<application>` in `AndroidManifest.xml`:
 
 ```xml
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 ```
 
-Install `rune_notify::on_click` at app launch. Call `rune_notify::request_permission` in response
+Install `hobel_notify::on_click` at app launch. Call `hobel_notify::request_permission` in response
 to a user action, then post when the callback reports `permission.is_allowed()`. Android 8–12 have
 no prompt; the same call reports the current setting. Posting by itself never prompts.
 
 ```rust,ignore
-rune_notify::on_click(|click| {
+hobel_notify::on_click(|click| {
     println!("Opened {} via {:?}", click.id, click.action());
 });
 // From a button or other user action:
-rune_notify::request_permission(|permission| {
+hobel_notify::request_permission(|permission| {
     if permission.is_allowed() {
-        rune_notify::post(&rune_notify::Notification::new("ready", "Export ready")
+        hobel_notify::post(&hobel_notify::Notification::new("ready", "Export ready")
             .body("Tap to return to the app.")
             .action("open", "Open"));
     }
@@ -245,57 +245,57 @@ rune_notify::request_permission(|permission| {
 In `examples/android-gallery`, tap **Notifications**, then **Request permission** and **Post notification**. Open the
 notification shade and tap **Open demo** to see the action id returned to the gallery.
 
-`RuneActivity` delivers a tap on the notification or one of its buttons whether the app is
+`HobelActivity` delivers a tap on the notification or one of its buttons whether the app is
 already running or Android needs to start it. Treat click data as untrusted input because the
 launcher activity is exported. Keep incoming deep links on the separate `ACTION_VIEW` path.
 
 Notifications are silent by default and `sound(true)` uses a separate channel with the system
-sound. The channels use the app label unless `rune_notify::register` supplies a name. Users can
+sound. The channels use the app label unless `hobel_notify::register` supplies a name. Users can
 change their settings for each channel.
 
 The launcher icon is used as the small notification icon by default. Supply a monochrome icon
 by putting this inside `<application>`:
 
 ```xml
-<meta-data android:name="dev.rune.notification_icon" android:resource="@drawable/ic_stat_notification" />
+<meta-data android:name="dev.hobel.notification_icon" android:resource="@drawable/ic_stat_notification" />
 ```
 
-Custom host activities should pass an Activity context to `RuneView`, forward `onCreate`
-(after constructing the view) and `onNewIntent` to `RuneNotify.deliver`, and call
-`RuneNotify.detach` in `onDestroy`. The permission prompt goes through `RunePermissions`, so
+Custom host activities should pass an Activity context to `HobelView`, forward `onCreate`
+(after constructing the view) and `onNewIntent` to `HobelNotify.deliver`, and call
+`HobelNotify.detach` in `onDestroy`. The permission prompt goes through `HobelPermissions`, so
 also wire that helper as described under runtime permissions.
 
-### Clipboard image copy (`RuneClipboardProvider`)
+### Clipboard image copy (`HobelClipboardProvider`)
 
-Plain text, HTML, sensitive secret copy, and image paste work out of the box. To also allow `Tx::copy_image` and rich image copies on Android, declare `dev.rune.RuneClipboardProvider` inside `<application>` in your `AndroidManifest.xml` (unexported, with temporary URI grants enabled so only the pasting app can read the image):
+Plain text, HTML, sensitive secret copy, and image paste work out of the box. To also allow `Tx::copy_image` and rich image copies on Android, declare `dev.hobel.HobelClipboardProvider` inside `<application>` in your `AndroidManifest.xml` (unexported, with temporary URI grants enabled so only the pasting app can read the image):
 
 ```xml
 <provider
-    android:name="dev.rune.RuneClipboardProvider"
-    android:authorities="${applicationId}.rune.clipboard"
+    android:name="dev.hobel.HobelClipboardProvider"
+    android:authorities="${applicationId}.hobel.clipboard"
     android:exported="false"
     android:grantUriPermissions="true" />
 ```
 
-The Rune packager replaces `${applicationId}` with the final application ID. If you invoke `aapt2` yourself, substitute the ID before linking. Without this provider, image copy returns `CopyImageError::Failed` without modifying the clipboard.
+The Hobel packager replaces `${applicationId}` with the final application ID. If you invoke `aapt2` yourself, substitute the ID before linking. Without this provider, image copy returns `CopyImageError::Failed` without modifying the clipboard.
 
-## Use `dev.rune` in a Gradle app
+## Use `dev.hobel` in a Gradle app
 
 Build the Kotlin host as an Android library archive (AAR) with Gradle 8.13, JDK 17+, Android SDK platform 36, and Build Tools 36.0.0:
 
 ```sh
-gradle -p crates/rune/android assembleRelease
-# Output: crates/rune/android/build/outputs/aar/rune-android-release.aar
+gradle -p crates/hobel/android assembleRelease
+# Output: crates/hobel/android/build/outputs/aar/hobel-android-release.aar
 ```
 
-The AAR includes the Kotlin host, clipboard provider, and rules that keep JNI names intact when shrinking. It does not include your app's Rust library. Copy the AAR to your Android app module's `libs/` and add `implementation(files("libs/rune-android-release.aar"))` and `implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.21")` in the `dependencies` block. A local AAR does not carry Maven dependency metadata.
+The AAR includes the Kotlin host, clipboard provider, and rules that keep JNI names intact when shrinking. It does not include your app's Rust library. Copy the AAR to your Android app module's `libs/` and add `implementation(files("libs/hobel-android-release.aar"))` and `implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.21")` in the `dependencies` block. A local AAR does not carry Maven dependency metadata.
 
-Add your Cargo-built `lib<name>.so` files under `src/main/jniLibs/<abi>/` and register `RuneActivity` and its `dev.rune.lib_name` meta-data in your app manifest as shown above. Build the AAR from the same Rune revision your Rust crate uses.
+Add your Cargo-built `lib<name>.so` files under `src/main/jniLibs/<abi>/` and register `HobelActivity` and its `dev.hobel.lib_name` meta-data in your app manifest as shown above. Build the AAR from the same Hobel revision your Rust crate uses.
 
 ### Native message dialogs
 
 ```rust,ignore
-rune::MessageDialog::warning("Discard the draft?")
+hobel::MessageDialog::warning("Discard the draft?")
     .title("Unsaved changes")
     .ok_cancel("Discard", "Keep editing")
     .show_then(|result| {
@@ -305,7 +305,7 @@ rune::MessageDialog::warning("Discard the draft?")
     });
 ```
 
-Call `show_then` on the Rune UI thread. It returns immediately, then delivers the result on that
+Call `show_then` on the Hobel UI thread. It returns immediately, then delivers the result on that
 thread after the native Android dialog closes. The dialog follows system light and dark mode.
 Back and outside taps select the cancel button, or return `MessageResult::Dismissed` if none is set.
 
@@ -316,15 +316,15 @@ The Android gallery's first page has a **Native message dialog** button.
 
 ### GPU selection
 
-Rune uses Vulkan first and only opens the GLES backend if Vulkan cannot create a compatible device.
+Hobel uses Vulkan first and only opens the GLES backend if Vulkan cannot create a compatible device.
 
 ### Translucent surfaces
 
-Pass `WindowOptions { transparent: true, ..Default::default() }` via `App::window_options` or `WindowSpec::options` (and leave the root element without an opaque fill) to composite per-pixel alpha over what sits behind the `RuneView`:
+Pass `WindowOptions { transparent: true, ..Default::default() }` via `App::window_options` or `WindowSpec::options` (and leave the root element without an opaque fill) to composite per-pixel alpha over what sits behind the `HobelView`:
 
-- `RuneView` automatically switches its `SurfaceHolder` format to `PixelFormat.TRANSLUCENT` (`setSurfaceTranslucent(true)`).
-- Rune clears the surface to transparent black (`[0, 0, 0, 0]`) and configures a translucent swapchain composite alpha mode (`PreMultiplied`, `PostMultiplied` with straight-alpha conversion, or `Inherit` on Vulkan; premultiplied EGL buffer compositing on GLES).
-- The hosting Android `Window` must also allow translucency for content behind it to show through: for an overlay window (such as `TYPE_ACCESSIBILITY_OVERLAY`) set `WindowManager.LayoutParams.format = PixelFormat.TRANSLUCENT` and a transparent window background; for an `Activity`, use a translucent theme (`android:windowIsTranslucent="true"`, `android:windowBackground="@android:color/transparent"`). When compositing `RuneView` over sibling Android `View`s inside the same window, call `setZOrderOnTop(true)` (or `setZOrderMediaOverlay(true)` over another `SurfaceView`) on `RuneView`.
+- `HobelView` automatically switches its `SurfaceHolder` format to `PixelFormat.TRANSLUCENT` (`setSurfaceTranslucent(true)`).
+- Hobel clears the surface to transparent black (`[0, 0, 0, 0]`) and configures a translucent swapchain composite alpha mode (`PreMultiplied`, `PostMultiplied` with straight-alpha conversion, or `Inherit` on Vulkan; premultiplied EGL buffer compositing on GLES).
+- The hosting Android `Window` must also allow translucency for content behind it to show through: for an overlay window (such as `TYPE_ACCESSIBILITY_OVERLAY`) set `WindowManager.LayoutParams.format = PixelFormat.TRANSLUCENT` and a transparent window background; for an `Activity`, use a translucent theme (`android:windowIsTranslucent="true"`, `android:windowBackground="@android:color/transparent"`). When compositing `HobelView` over sibling Android `View`s inside the same window, call `setZOrderOnTop(true)` (or `setZOrderMediaOverlay(true)` over another `SurfaceView`) on `HobelView`.
 - `View.alpha` multiplies the whole surface layer uniformly and does not enable per-pixel surface transparency; leave `View.alpha` at `1.0` and use `WindowOptions::transparent` instead.
 
 ### Play audio and record the microphone
@@ -337,22 +337,22 @@ To use `Recorder`, add this line directly under `<manifest>` in `AndroidManifest
 <uses-permission android:name="android.permission.RECORD_AUDIO" />
 ```
 
-Call `Recorder::to_file(path).start()` in response to a user action. Rune requests access when needed and reports the result through `Recorder::state()`. Choose a writable app path ending in `.m4a` (AAC) or `.wav` (PCM).
+Call `Recorder::to_file(path).start()` in response to a user action. Hobel requests access when needed and reports the result through `Recorder::state()`. Choose a writable app path ending in `.m4a` (AAC) or `.wav` (PCM).
 
-Custom embedding activities using `RuneView` call `RunePermissions.attach(this)` before creating the view, forward `onRequestPermissionsResult` to `RunePermissions.deliver`, and call `RunePermissions.detach(this)` during destruction. `RuneActivity` does this for you.
+Custom embedding activities using `HobelView` call `HobelPermissions.attach(this)` before creating the view, forward `onRequestPermissionsResult` to `HobelPermissions.deliver`, and call `HobelPermissions.detach(this)` during destruction. `HobelActivity` does this for you.
 
 ### Play video and load thumbnails
 
 Use `Player::file(path)` for a local MP4, draw it with `.video(&player, SurfaceFit::Fit)`, and call `player.play()` to start. Videos start muted; call `player.set_muted(false)` if you want their audio. `Thumbnails::request(path).at(seconds).start()` extracts a still without playing the clip.
 
-Android uses the device's media codecs and uploads decoded frames through Rune's CPU-backed video surface. Remote HTTP(S) media needs `android.permission.INTERNET`; the Android NDK extractor does not support custom request headers.
+Android uses the device's media codecs and uploads decoded frames through Hobel's CPU-backed video surface. Remote HTTP(S) media needs `android.permission.INTERNET`; the Android NDK extractor does not support custom request headers.
 
 ### Take a photo, pick photos, or request location
 
 Call these methods from a user action:
 
 ```rust,no_run
-# use rune::{CaptureOptions, CaptureResult, FileHandlesResult, LocationRequest, Tx};
+# use hobel::{CaptureOptions, CaptureResult, FileHandlesResult, LocationRequest, Tx};
 # struct Notes;
 # fn capture(tx: &mut Tx) {
 tx.capture_photo(CaptureOptions::new(), |result| {
@@ -375,15 +375,15 @@ tx.request_location(LocationRequest::new(), |result| println!("{result:?}"));
 
 | API | Android | Web and desktop |
 | --- | --- | --- |
-| `capture_photo` | Opens the system camera. No `CAMERA` declaration is needed; if you already declare it, Rune requests it before opening the camera. The returned JPEG is temporary: read or copy it while a `FileHandle` clone is alive. | Web opens an image input with a camera hint. The browser may offer a file picker instead. Desktop, iOS, and headless return `Unsupported`. |
-| `pick_photos` | Opens Android 13+'s Photo Picker if available, or the image-filtered document picker otherwise. Needs no storage permissions. | Opens an image-filtered file chooser. Desktop requires Rune's `native-file-dialog` feature. The result is `Ok(None)` on cancellation. |
+| `capture_photo` | Opens the system camera. No `CAMERA` declaration is needed; if you already declare it, Hobel requests it before opening the camera. The returned JPEG is temporary: read or copy it while a `FileHandle` clone is alive. | Web opens an image input with a camera hint. The browser may offer a file picker instead. Desktop, iOS, and headless return `Unsupported`. |
+| `pick_photos` | Opens Android 13+'s Photo Picker if available, or the image-filtered document picker otherwise. Needs no storage permissions. | Opens an image-filtered file chooser. Desktop requires Hobel's `native-file-dialog` feature. The result is `Ok(None)` on cancellation. |
 | `request_location` | Uses Android's foreground location service, not Play Services. Defaults to approximate access; Android can also grant approximate access when the app requests `Fine`. | Web uses geolocation in a secure context (HTTPS or localhost). Desktop, iOS, and headless return `Unsupported`. |
 
 Build with `scripts/android-app my-app --location` to declare both foreground location permissions. For a coarse-only app, use `--permission ACCESS_COARSE_LOCATION` instead. In a Gradle app, add `<uses-permission>` entries for those permissions outside `<application>`. The timeout applies while waiting for a fix, not while the person considers the permission prompt.
 
-The packager and AAR both include the unexported capture provider. If you link the Kotlin sources and manifest yourself, register `dev.rune.RuneCaptureProvider` inside `<application>` at `${applicationId}.rune.capture` with `android:exported="false"` and `android:grantUriPermissions="true"`.
+The packager and AAR both include the unexported capture provider. If you link the Kotlin sources and manifest yourself, register `dev.hobel.HobelCaptureProvider` inside `<application>` at `${applicationId}.hobel.capture` with `android:exported="false"` and `android:grantUriPermissions="true"`.
 
-If you embed `RuneView` without subclassing `RuneActivity`, attach `RunePermissions`, `RuneCapture`, and `RuneLocation` before constructing the view. Forward permission results to `RunePermissions.deliver` and camera activity results to `RuneCapture.deliver`. Detach all three from `onDestroy`, before destroying the view.
+If you embed `HobelView` without subclassing `HobelActivity`, attach `HobelPermissions`, `HobelCapture`, and `HobelLocation` before constructing the view. Forward permission results to `HobelPermissions.deliver` and camera activity results to `HobelCapture.deliver`. Detach all three from `onDestroy`, before destroying the view.
 
 ### Watch connectivity and authenticate the device user
 
@@ -394,10 +394,10 @@ Build with `scripts/android-app my-app --connectivity --biometrics`, or add the 
 <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 ```
 
-Read `rune::connectivity::current()` for the default connection and hold a `rune::connectivity::subscribe` handle for as long as you want change notifications. Without `ACCESS_NETWORK_STATE`, the transport stays `Unknown` and `online()` is `true`, so the app can still try requests. An online result does not guarantee that any specific server is reachable.
+Read `hobel::connectivity::current()` for the default connection and hold a `hobel::connectivity::subscribe` handle for as long as you want change notifications. Without `ACCESS_NETWORK_STATE`, the transport stays `Unknown` and `online()` is `true`, so the app can still try requests. An online result does not guarantee that any specific server is reachable.
 
 ```rust,no_run
-# use rune::{BiometricPromptSpec, Tx};
+# use hobel::{BiometricPromptSpec, Tx};
 # fn unlock(tx: &mut Tx) {
 tx.authenticate_biometrics(
     BiometricPromptSpec::new().title("Unlock notes").allow_device_credential(true),
@@ -406,25 +406,25 @@ tx.authenticate_biometrics(
 # }
 ```
 
-Authentication uses the system prompt on Android 9 and later. Android 10 and later can also accept the device's PIN, pattern, or password when you opt in. Check `rune::biometrics::availability()` for biometrics alone, or call `spec.availability()` to check the methods that the prompt allows. Rune never receives biometric data.
+Authentication uses the system prompt on Android 9 and later. Android 10 and later can also accept the device's PIN, pattern, or password when you opt in. Check `hobel::biometrics::availability()` for biometrics alone, or call `spec.availability()` to check the methods that the prompt allows. Hobel never receives biometric data.
 
 ### Open app settings or control the display
 
 - Call `tx.open_app_settings()` after a denied permission to give the person a way to change it. It returns `false` if Android couldn't open the settings page.
 - Set `App::keep_awake(true)` to keep the screen on while that page is visible, or toggle it with `tx.set_keep_awake(on)`.
-- Call `tx.set_screen_orientation(rune::ScreenOrientation::Landscape)` to request landscape; reset with `Auto`. Use `tx.set_system_bars(rune::SystemBarsMode::Immersive)` to hide the bars until the user swipes; reset with `Normal`.
+- Call `tx.set_screen_orientation(hobel::ScreenOrientation::Landscape)` to request landscape; reset with `Auto`. Use `tx.set_system_bars(hobel::SystemBarsMode::Immersive)` to hide the bars until the user swipes; reset with `Normal`.
 
 ### Credentials, runtime permissions, and sharing
 
-- **Credentials (`rune::credentials::Credentials::system()`):** Backed by `dev.rune.RuneCredentials` using Android Keystore (`AES/GCM/NoPadding`, 256-bit key alias `dev.rune.credentials.v1`) and app-private `SharedPreferences` (`dev.rune.credentials`), with no AndroidX dependency. Call off the UI thread as on desktop.
-- **Runtime permissions (`rune::android::permissions`):** `query(permission)` inspects the current `PermissionStatus` without prompting; `request(permission, reply)` queues a runtime prompt on `RunePermissions`'s FIFO queue shared with `Recorder` and `rune-notify`. Declare every requested permission in `AndroidManifest.xml` (for example with `--permission`).
-- **App-local Kotlin helpers (`android/src`, `--kotlin-src`):** Place `.kt` files under `<crate>/android/src/` (or pass `--kotlin-src <dir>` to `rune android build` / `scripts/android-app`) to compile custom Android services or Activity helpers alongside `dev.rune.*` in the same Gradle-free `kotlinc` + `d8` build.
+- **Credentials (`hobel::credentials::Credentials::system()`):** Backed by `dev.hobel.HobelCredentials` using Android Keystore (`AES/GCM/NoPadding`, 256-bit key alias `dev.hobel.credentials.v1`) and app-private `SharedPreferences` (`dev.hobel.credentials`), with no AndroidX dependency. Call off the UI thread as on desktop.
+- **Runtime permissions (`hobel::android::permissions`):** `query(permission)` inspects the current `PermissionStatus` without prompting; `request(permission, reply)` queues a runtime prompt on `HobelPermissions`'s FIFO queue shared with `Recorder` and `hobel-notify`. Declare every requested permission in `AndroidManifest.xml` (for example with `--permission`).
+- **App-local Kotlin helpers (`android/src`, `--kotlin-src`):** Place `.kt` files under `<crate>/android/src/` (or pass `--kotlin-src <dir>` to `hobel android build` / `scripts/android-app`) to compile custom Android services or Activity helpers alongside `dev.hobel.*` in the same Gradle-free `kotlinc` + `d8` build.
 
 ### Send or receive a share
 
 ```rust
-# fn share(tx: &mut rune::Tx, png: Vec<u8>) {
-use rune::{ShareFile, ShareRequest};
+# fn share(tx: &mut hobel::Tx, png: Vec<u8>) {
+use hobel::{ShareFile, ShareRequest};
 tx.share(ShareRequest::text("Sketch").file(ShareFile::from_bytes("sketch.png", "image/png", png)));
 # }
 ```
@@ -433,15 +433,15 @@ Use `Tx::share_then` if you need the result. Android opens its chooser with read
 
 Run `scripts/android-app my-app --share-target` to appear in the Android chooser for `text/plain` and `image/*`. Repeat `--share-target application/pdf` to add another type. Handle the launch share and later shares with `App::on_receive_share(|state, content, tx| ...)`. Read `content.files()` on a worker or with `FileHandle::read`; copy the contents if you need to keep them after the URI grant expires.
 
-In a custom activity, forward send intents to the default `RuneActivity` or use its share intent filters with the default host. AAR builds already declare `RuneCaptureProvider`, which also serves outgoing attachments.
+In a custom activity, forward send intents to the default `HobelActivity` or use its share intent filters with the default host. AAR builds already declare `HobelCaptureProvider`, which also serves outgoing attachments.
 
 ### Open a sign-in browser
 
 Build with `--scheme com.example.notes`, then open the provider's authorization URL from a press handler:
 
 ```rust
-# fn sign_in(tx: &mut rune::Tx, authorization_url: String) {
-use rune::{AuthSessionRequest, AuthSessionResult};
+# fn sign_in(tx: &mut hobel::Tx, authorization_url: String) {
+use hobel::{AuthSessionRequest, AuthSessionResult};
 tx.open_auth_session(AuthSessionRequest::new(authorization_url, "com.example.notes"), |result| {
     if let AuthSessionResult::CallbackUrl(url) = result {
         // Verify the expected redirect and OAuth state before using the code.
@@ -453,7 +453,7 @@ tx.open_auth_session(AuthSessionRequest::new(authorization_url, "com.example.not
 
 Android opens a Custom Tab where available, or the default browser. A matching redirect goes to the session instead of `on_open_url`; returning without a redirect cancels. An app manages its own OAuth state, PKCE, and code exchange. Desktop (including macOS) and headless hosts return `Unsupported`.
 
-On web, use `https` as the callback scheme for an HTTPS app. Your same-origin redirect page can call `window.opener.postMessage({ type: "rune-auth", url: location.href }, location.origin)`. It can instead write the callback URL to `localStorage` at `rune-auth:<state>`, with the same OAuth `state` in both URLs. Keep the popup open until the reply is sent; Rune closes it on success. A blocked popup returns `Unsupported`. Avoid a `Cross-Origin-Opener-Policy` that separates the opener and popup: the browser can report the separated popup as closed.
+On web, use `https` as the callback scheme for an HTTPS app. Your same-origin redirect page can call `window.opener.postMessage({ type: "hobel-auth", url: location.href }, location.origin)`. It can instead write the callback URL to `localStorage` at `hobel-auth:<state>`, with the same OAuth `state` in both URLs. Keep the popup open until the reply is sent; Hobel closes it on success. A blocked popup returns `Unsupported`. Avoid a `Cross-Origin-Opener-Policy` that separates the opener and popup: the browser can report the separated popup as closed.
 
 ### Pick a folder
 
@@ -461,6 +461,6 @@ Call `tx.pick_folder(options, |state, folder, tx| ...)`. `None` means it was can
 
 ### Run periodic background work
 
-Build with `--background-jobs` and register `rune::background::on_run(handle_job)` in the function passed to `rune::android_main!`, before starting the UI. The system can start that entry function without a window to install the callback; do not rely on an activity there. A later activity startup invokes the entry again. The callback receives the job ID on a worker thread; do the work before returning.
+Build with `--background-jobs` and register `hobel::background::on_run(handle_job)` in the function passed to `hobel::android_main!`, before starting the UI. The system can start that entry function without a window to install the callback; do not rely on an activity there. A later activity startup invokes the entry again. The callback receives the job ID on a worker thread; do the work before returning.
 
-Use `background::schedule(BackgroundTask { ... })` to add or replace a job. Set `interval_mins` to at least 15; Android can defer runs. Use `background::cancel(id)` to stop future runs. For a custom Gradle manifest, declare `dev.rune.RuneJobService` with `android:exported="true"` and `android:permission="android.permission.BIND_JOB_SERVICE"`, set its `dev.rune.lib_name` metadata to your shared library name, and declare `ACCESS_NETWORK_STATE` for network constraints or `RECEIVE_BOOT_COMPLETED` for persisted jobs.
+Use `background::schedule(BackgroundTask { ... })` to add or replace a job. Set `interval_mins` to at least 15; Android can defer runs. Use `background::cancel(id)` to stop future runs. For a custom Gradle manifest, declare `dev.hobel.HobelJobService` with `android:exported="true"` and `android:permission="android.permission.BIND_JOB_SERVICE"`, set its `dev.hobel.lib_name` metadata to your shared library name, and declare `ACCESS_NETWORK_STATE` for network constraints or `RECEIVE_BOOT_COMPLETED` for persisted jobs.

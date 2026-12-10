@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Motion audit of Rune traces (`--trace out.jsonl --trace-all`).
+"""Motion audit of Hobel traces (`--trace out.jsonl --trace-all`).
 
 Reads each element's presented rect, opacity and clipped rect per frame, the tracks the
 motion store sampled (`tk`) and why the frame was animating (`quality.why`), and lists what

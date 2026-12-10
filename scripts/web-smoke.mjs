@@ -204,7 +204,7 @@ async function main() {
         page.on('console', message => { if (message.type() === 'error') { errors.push(message.text()); console.log(message.text()); } });
         await page.addInitScript((forceGpuFirst) => {
             // Headless Linux runs SwiftShader WebGPU, which CpuFirst::Auto now rejects in favor of CpuCanvas.
-            if (forceGpuFirst) window.RUNE_CPU_FIRST = 'off';
+            if (forceGpuFirst) window.HOBEL_CPU_FIRST = 'off';
             // Chromium's device emulation leaves devicePixelContentBoxSize at the host DPR.
             // Exercise winit's Safari fallback (CSS content box × emulated DPR) instead.
             delete ResizeObserverEntry.prototype.devicePixelContentBoxSize;
@@ -316,7 +316,7 @@ async function main() {
         }
         await page.setViewportSize({ width: 390, height: 760 });
         await inputSmoke(page, url);
-        // JPEG bytes go to the browser's codecs, PNG bytes to Rune's.
+        // JPEG bytes go to the browser's codecs, PNG bytes to Hobel's.
         await page.goto(`${url}/?image-proof`);
         await page.waitForFunction(() => window.__imageProof?.jpeg && window.__imageProof?.png);
         assert.deepEqual(await page.evaluate(() => window.__imageProof), { jpeg: { width: 12, height: 6 }, png: { width: 12, height: 6 } });

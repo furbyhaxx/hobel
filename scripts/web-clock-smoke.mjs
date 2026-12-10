@@ -1,4 +1,4 @@
-// A page's fake clock drives Rune's frames, even one installed after the app started
+// A page's fake clock drives Hobel's frames, even one installed after the app started
 // (Playwright's `clock.install`): with the clock paused, a touch fling's momentum waits for
 // `runFor` instead of finishing in real time. Chromium only (touch comes from CDP).
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ export async function clockSmoke(browser, url) {
     const page = await context.newPage();
     try {
         await page.addInitScript((forceGpuFirst) => {
-            if (forceGpuFirst) window.RUNE_CPU_FIRST = 'off';
+            if (forceGpuFirst) window.HOBEL_CPU_FIRST = 'off';
             window.__submits = 0;
             const submit = GPUQueue.prototype.submit;
             GPUQueue.prototype.submit = function (...args) { window.__submits++; return submit.apply(this, args); };

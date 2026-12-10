@@ -1,6 +1,6 @@
 #!/bin/sh
 # Records a motion trace of every element (--trace-all) for each scenario below, at 120 fps on
-# the virtual clock, plus the final element tree and what rune::motion_gate finds (<name>.gate.txt).
+# the virtual clock, plus the final element tree and what hobel::motion_gate finds (<name>.gate.txt).
 # Then scripts/motion-audit/analyze.py reads them.
 # Run from the repo root: scripts/motion-audit/run.sh [out-dir] (default target/motion-audit).
 set -e
@@ -10,8 +10,8 @@ MOTION_GATE_OUT="$O/live-tail.gate.txt" sh scripts/motion-audit/scenarios/live-t
 MOTION_GATE_OUT="$O/matched-offset.gate.txt" sh scripts/motion-audit/scenarios/matched-offset.sh
 MOTION_GATE_OUT="$O/matched-rotation.gate.txt" sh scripts/motion-audit/scenarios/matched-rotation.sh
 cargo build --release -p todo -p settings -p kit-gallery -p odometer -p matched -p playground
-cargo build --release -p rune-kit --features rune/tooling --example shell --example tab_strip
-cargo build --release -p rune --features tooling --example growth_reorder --example keep_stuck --example sticky --example scroll_keys --example scroll_anchor --example text_glide --example one_snap --example matched_zoom --example hold_layout
+cargo build --release -p hobel-kit --features hobel/tooling --example shell --example tab_strip
+cargo build --release -p hobel --features tooling --example growth_reorder --example keep_stuck --example sticky --example scroll_keys --example scroll_anchor --example text_glide --example one_snap --example matched_zoom --example hold_layout
 B=${CARGO_TARGET_DIR:-target}/release
 SH=$B/examples/shell
 GR=$B/examples/growth_reorder
@@ -24,7 +24,7 @@ run() {
   name=$1; secs=$2; shift 2
   frames=$(python3 -c "print(int($secs * $FPS))")
   echo "== $name ($frames frames)"
-  RUNE_MOTION_GATE="$O/$name.gate.txt" "$@" --fps $FPS --frames "$frames" --trace-all --trace "$O/$name.jsonl" --tree "$O/$name-end.json"
+  HOBEL_MOTION_GATE="$O/$name.gate.txt" "$@" --fps $FPS --frames "$frames" --trace-all --trace "$O/$name.jsonl" --tree "$O/$name-end.json"
 }
 
 run todo-add-remove   4.4 $B/todo --script $S/todo-add-remove.json
@@ -32,15 +32,15 @@ run settings-toggle-retarget 1.5 $B/settings --script examples/settings/scripts/
 run settings-segmented-retarget 1.5 $B/settings --script examples/settings/scripts/segmented-retarget.json
 run settings-slider   3.0 $B/settings --script examples/settings/scripts/slider.json
 run settings-hover    3.0 $B/settings --script examples/settings/scripts/hover.json
-run gallery-combobox  3.0 $B/kit-gallery --scene rune-combobox--searchable --script examples/kit-gallery/scripts/combobox.json
-run gallery-combobox-animated 3.0 $B/kit-gallery --scene rune-combobox--animated-filter --script examples/kit-gallery/scripts/combobox-animated-filter.json
-run gallery-scroll-bar 4.0 $B/kit-gallery --scene rune-scroll-bar--basic --script $S/gallery-scroll-bar.json
-run gallery-scroll-bar-hover 3.2 $B/kit-gallery --scene rune-scroll-bar--basic --script $S/gallery-scroll-bar-hover.json
-run gallery-scroll-bar-grow 2.4 $B/kit-gallery --scene rune-scroll-bar--grow --scroll-bars always --script $S/gallery-scroll-bar-grow.json
+run gallery-combobox  3.0 $B/kit-gallery --scene hobel-combobox--searchable --script examples/kit-gallery/scripts/combobox.json
+run gallery-combobox-animated 3.0 $B/kit-gallery --scene hobel-combobox--animated-filter --script examples/kit-gallery/scripts/combobox-animated-filter.json
+run gallery-scroll-bar 4.0 $B/kit-gallery --scene hobel-scroll-bar--basic --script $S/gallery-scroll-bar.json
+run gallery-scroll-bar-hover 3.2 $B/kit-gallery --scene hobel-scroll-bar--basic --script $S/gallery-scroll-bar-hover.json
+run gallery-scroll-bar-grow 2.4 $B/kit-gallery --scene hobel-scroll-bar--grow --scroll-bars always --script $S/gallery-scroll-bar-grow.json
 run gallery-modal     5.5 $B/kit-gallery --scene motion-focus-modal --script examples/kit-gallery/scripts/motion-focus-modal.json
 run gallery-stagger-list 3.0 $B/kit-gallery --scene motion-stagger-list --script examples/kit-gallery/scripts/motion-stagger-list.json
-run gallery-mermaid-stream 4.5 $B/kit-gallery --scene rune-markdown--mermaid-streaming --size 1100x1400 --script $S/gallery-mermaid-stream.json
-run gallery-markdown-stream-tail 3.0 $B/kit-gallery --scene rune-markdown--stream-tail --script $S/gallery-markdown-stream-tail.json
+run gallery-mermaid-stream 4.5 $B/kit-gallery --scene hobel-markdown--mermaid-streaming --size 1100x1400 --script $S/gallery-mermaid-stream.json
+run gallery-markdown-stream-tail 3.0 $B/kit-gallery --scene hobel-markdown--stream-tail --script $S/gallery-markdown-stream-tail.json
 run odometer          5.4 $B/odometer --script $S/odometer.json
 run shell-idle        2.0 $SH
 run shell-toggle      3.0 $SH --script $S/shell-toggle.json
@@ -58,7 +58,7 @@ run keep-stuck        3.2 $KS --script $S/keep-stuck.json
 run growth-reorder-grow 3.5 $GR steer --script $S/growth-reorder-grow.json
 run growth-reorder-gap 4.7 $GR steer --script $S/growth-reorder-gap.json
 run growth-reorder-flight 2.6 $GR steer --script $S/growth-reorder-flight.json
-run sticky-scroll     1.6 $B/examples/sticky --script crates/rune/examples/sticky.json
+run sticky-scroll     1.6 $B/examples/sticky --script crates/hobel/examples/sticky.json
 run scroll-keys       3.2 $B/examples/scroll_keys --script $S/scroll-keys.json
 run wheel-distance    1.2 $B/examples/scroll_keys --script $S/wheel-distance.json
 run scroll-anchor     3.4 $B/examples/scroll_anchor --script $S/scroll-anchor.json

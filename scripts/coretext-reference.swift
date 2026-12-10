@@ -1,7 +1,7 @@
-// CoreText references for `rune::text::pixel_compare`.
+// CoreText references for `hobel::text::pixel_compare`.
 // usage: swift scripts/coretext-reference.swift cases-2x.json OUT_DIR
 //
-// Draws each case's glyphs (Rune's glyph ids at its unquantised pen positions and whole-pixel
+// Draws each case's glyphs (Hobel's glyph ids at its unquantised pen positions and whole-pixel
 // baselines) with CTFontDrawGlyphs into an opaque sRGB bitmap, one sheet per entry of "sheets":
 // antialiasing, subpixel positioning and subpixel quantisation on, as macOS draws window text,
 // with font smoothing on or off. Inter comes from its files; "system" cases use CoreText's own
@@ -31,11 +31,11 @@ func fileFont(_ path: String, _ size: CGFloat) -> CTFont {
 
 func systemFont(_ size: CGFloat, weight: Double, opsz: Double) -> CTFont {
     let base = CTFontCreateUIFontForLanguage(.system, size, nil)!
-    // Rune shapes the same file at the same instance; anything else would draw other glyphs.
+    // Hobel shapes the same file at the same instance; anything else would draw other glyphs.
     let url = CTFontCopyAttribute(base, kCTFontURLAttribute) as! URL
-    let rune = paths["system"] as? String ?? ""
-    precondition(url.resolvingSymlinksInPath().path == URL(fileURLWithPath: rune).resolvingSymlinksInPath().path,
-        "CoreText's system font is \(url.path), Rune loaded \(rune)")
+    let hobel = paths["system"] as? String ?? ""
+    precondition(url.resolvingSymlinksInPath().path == URL(fileURLWithPath: hobel).resolvingSymlinksInPath().path,
+        "CoreText's system font is \(url.path), Hobel loaded \(hobel)")
     let axes = [NSNumber(value: 0x7767_6874): weight, NSNumber(value: 0x6f70_737a): opsz] as [NSNumber: Double]
     let desc = CTFontDescriptorCreateWithAttributes([kCTFontVariationAttribute: axes] as CFDictionary)
     return CTFontCreateCopyWithAttributes(base, size, nil, desc)
@@ -45,7 +45,7 @@ func monoFont(_ size: CGFloat, weight: Double) -> CTFont {
     let named: [(Double, NSFont.Weight)] = [(100, .ultraLight), (200, .thin), (300, .light), (400, .regular), (500, .medium), (600, .semibold), (700, .bold), (800, .heavy), (900, .black)]
     let w = named.min { abs($0.0 - weight) < abs($1.0 - weight) }!.1
     let font = NSFont.monospacedSystemFont(ofSize: size, weight: w) as CTFont
-    // Rune shapes SFNSMono's glyph ids; the system's monospaced font must be that file.
+    // Hobel shapes SFNSMono's glyph ids; the system's monospaced font must be that file.
     let file = (CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: paths["mono"] as! String) as CFURL) as! [CTFontDescriptor])[0]
     precondition(CTFontGetGlyphCount(font) == CTFontGetGlyphCount(CTFontCreateWithFontDescriptor(file, size, nil)),
         "AppKit's monospaced system font isn't \(paths["mono"] as! String)")

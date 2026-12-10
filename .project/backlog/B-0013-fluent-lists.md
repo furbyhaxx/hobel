@@ -12,16 +12,16 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P1"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-Kit supplies List, SortableList, virtual rows and Tree. The gallery renders an expandable file tree with single selection. Its selection is independent of any checkbox state. See `crates/rune-kit/src/sortable/list.rs:113`.
+Kit supplies List, SortableList, virtual rows and Tree. The gallery renders an expandable file tree with single selection. Its selection is independent of any checkbox state. See `crates/hobel-kit/src/sortable/list.rs:113`.
 
 ## Work
 

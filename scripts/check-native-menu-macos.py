@@ -10,7 +10,7 @@ import sys
 import time
 
 CUA = "/Applications/CuaDriver.app/Contents/MacOS/cua-driver"
-SESSION = "rune-native-menu"
+SESSION = "hobel-native-menu"
 
 
 def call(tool, **arguments):
@@ -76,7 +76,7 @@ def main():
             call("start_session")
             windows = call("list_windows", pid=process.pid)
             records = windows.get("windows", windows) if isinstance(windows, dict) else windows
-            window = next(w for w in records if w["pid"] == process.pid and w.get("title") == "Rune menu probe" and w.get("is_on_screen"))
+            window = next(w for w in records if w["pid"] == process.pid and w.get("title") == "Hobel menu probe" and w.get("is_on_screen"))
             target = dict(pid=process.pid, window_id=window["window_id"])
             command("status")
             status = reader.until("STATUS")
@@ -87,7 +87,7 @@ def main():
             reader.until("FIRED 1")
             call("press_key", **target, key="k", modifiers=["cmd", "alt", "shift"], delivery_mode="foreground")
             reader.until("FIRED 2")
-            call("invoke_menu", **target, path=["Rune Tools", "Named Quick Panel"])
+            call("invoke_menu", **target, path=["Hobel Tools", "Named Quick Panel"])
             reader.until("FIRED 3")
             command("disable"); command("status")
             status = reader.until("STATUS")

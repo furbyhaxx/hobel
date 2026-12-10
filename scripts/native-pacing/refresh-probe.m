@@ -1,4 +1,4 @@
-// Minimal native CAMetalLayer presenter, independent of Rune and wgpu. Prints the display's
+// Minimal native CAMetalLayer presenter, independent of Hobel and wgpu. Prints the display's
 // power and refresh state, then measures positive presentedTime cadence and the screen's
 // framebuffer-update cadence for one presentation variant.
 //   refresh-probe <present|transaction|minduration|unsynced> <sub|backing> <drawables> <seconds>

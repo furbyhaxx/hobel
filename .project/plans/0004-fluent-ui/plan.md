@@ -2,8 +2,8 @@
 document:
   type: "plan"
   id: "PLAN-0004"
-  title: "Build a Windows Fluent showcase for Rune"
-  description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Rune Fluent controls."
+  title: "Build a Windows Fluent showcase for Hobel"
+  description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
   revision: 7
   created_at: "2026-12-09T13:33:50+01:00"
@@ -16,19 +16,19 @@ document:
       changes: ["Added interaction acceptance and linked the component-family backlog"]
 ---
 
-# Build a Windows Fluent showcase for Rune
+# Build a Windows Fluent showcase for Hobel
 
 ## Outcome
 
-Field Notes demonstrates how to build an original Windows desktop app with Fluent 2 in Rune. At a glance, the window reads as one coherent desktop shell: app identity and search in the title bar, navigation that stays oriented across pages, dense but readable content, subtle surfaces, and controls whose affordances match their actions. The app retains real note creation, editing, search, archive, restore, and preferences. Demo data stays in session. The crate exposes the reusable pieces and Rune owns native window behavior.
+Field Notes demonstrates how to build an original Windows desktop app with Fluent 2 in Hobel. At a glance, the window reads as one coherent desktop shell: app identity and search in the title bar, navigation that stays oriented across pages, dense but readable content, subtle surfaces, and controls whose affordances match their actions. The app retains real note creation, editing, search, archive, restore, and preferences. Demo data stays in session. The crate exposes the reusable pieces and Hobel owns native window behavior.
 
-Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six supplied Settings images are the primary visual references. Microsoft Learn and the community Flutter package support specific behavior and API decisions. Field Notes keeps its own information architecture, content, artwork, and visual identity. All captures or fixtures committed to Rune use synthetic data and Rune-owned visuals.
+Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six supplied Settings images are the primary visual references. Microsoft Learn and the community Flutter package support specific behavior and API decisions. Field Notes keeps its own information architecture, content, artwork, and visual identity. All captures or fixtures committed to Hobel use synthetic data and Hobel-owned visuals.
 
 ## Progress
 
 - **Delivered** — Field Notes implements the approved Overview, Notebook, Archive, note editor, Preferences and Components pages. The Fluent shell uses the live window caption reservations and the search field keeps its editing identity when the layout changes.
-- **Design review** — [Compare ten target and implementation states at their original sizes](evidence/running/index.html). Five desktop comparisons use captures of the actual Windows client area. The other states use the same gallery with Rune’s offscreen GPU renderer.
-- **Verification** — [Read the measured geometry, interaction results and remaining platform coverage](evidence/running/results.md). The native replay can be repeated with `cargo run -p rune-fluent --example gallery -- --window-script .project/plans/0004-fluent-ui/evidence/native-walkthrough.json`.
+- **Design review** — [Compare ten target and implementation states at their original sizes](evidence/running/index.html). Five desktop comparisons use captures of the actual Windows client area. The other states use the same gallery with Hobel’s offscreen GPU renderer.
+- **Verification** — [Read the measured geometry, interaction results and remaining platform coverage](evidence/running/results.md). The native replay can be repeated with `cargo run -p hobel-fluent --example gallery -- --window-script .project/plans/0004-fluent-ui/evidence/native-walkthrough.json`.
 
 ## Control gallery and Windows accent
 
@@ -41,7 +41,7 @@ The [control review](evidence/controls/review.md) records the Windows captures, 
 
 ## Component coverage
 
-The [crate inventory](../../../crates/rune-fluent/README.md) lists the public components and gallery entry points. [B-0006 through B-0018](../../../BACKLOG.md) cover remaining variants and component families. Each entry identifies the existing Rune or Rune Kit implementation, proposed ownership, Microsoft guidance and a concrete acceptance scenario.
+The [crate inventory](../../../crates/hobel-fluent/README.md) lists the public components and gallery entry points. [B-0006 through B-0018](../../../BACKLOG.md) cover remaining variants and component families. Each entry identifies the existing Hobel or Hobel Kit implementation, proposed ownership, Microsoft guidance and a concrete acceptance scenario.
 
 For each family, exercise a real task in the gallery using pointer and keyboard. Inspect accessible names, values and focus order. Compare the light, dark and Windows contrast states, including focus and disabled states, with the relevant platform guidance. Capture the state transitions a developer needs to reproduce. [Fluent component catalog](https://fluent2.microsoft.design/components/web/react/) · [Accessibility](https://fluent2.microsoft.design/accessibility) · [Design handoffs](https://fluent2.microsoft.design/handoffs)
 
@@ -49,10 +49,10 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 
 | Area | Current entry points and behavior |
 | --- | --- |
-| Shell | `crates/rune-fluent/examples/gallery/main.rs`, `view` and `navigation` build a 208-point rail and an icon strip below 720 points. The shell owns an app focus flag for the opt-in Mica path. `crates/rune-fluent/src/title_bar.rs` lays out leading, center, and trailing slots inside caption reservations, with flexible gutters. |
-| Pages and controls | `crates/rune-fluent/examples/gallery/workspace.rs` builds all pages. Overview uses a large gradient hero and narrow utility cards. Preferences has two switches inside one panel. The editor uses a generic heading and a separate Back button. The app has real note data and stable note IDs in `state.rs`. `crates/rune-fluent/src/{theme,navigation,panel,button,switch}.rs` cover basic appearances. |
-| Search | `workspace.rs::page` replaces the route's body whenever the query is nonempty. `crates/rune-fluent/src/search_box.rs` provides text editing, Escape and clear. `crates/rune-kit/src/overlays/{combobox,popover}.rs` and `crates/rune-kit/src/headless/popover.rs` are the first places to look for positioning, keyboard or focus behavior to share. |
-| Host | Rune's `crates/rune/src/runtime/cx/window.rs`, `runtime/input/titlebar.rs`, `window/titlebar.rs`, `window/titlebar/caption.rs` and `platform/win32/frame.rs` own geometry, caption controls and non-client input. Focus enters through `runtime/frame/wakes.rs`. `Cx::window_backdrop()` reports host acceptance. An accepted backdrop may still be visually unavailable while inactive. |
+| Shell | `crates/hobel-fluent/examples/gallery/main.rs`, `view` and `navigation` build a 208-point rail and an icon strip below 720 points. The shell owns an app focus flag for the opt-in Mica path. `crates/hobel-fluent/src/title_bar.rs` lays out leading, center, and trailing slots inside caption reservations, with flexible gutters. |
+| Pages and controls | `crates/hobel-fluent/examples/gallery/workspace.rs` builds all pages. Overview uses a large gradient hero and narrow utility cards. Preferences has two switches inside one panel. The editor uses a generic heading and a separate Back button. The app has real note data and stable note IDs in `state.rs`. `crates/hobel-fluent/src/{theme,navigation,panel,button,switch}.rs` cover basic appearances. |
+| Search | `workspace.rs::page` replaces the route's body whenever the query is nonempty. `crates/hobel-fluent/src/search_box.rs` provides text editing, Escape and clear. `crates/hobel-kit/src/overlays/{combobox,popover}.rs` and `crates/hobel-kit/src/headless/popover.rs` are the first places to look for positioning, keyboard or focus behavior to share. |
+| Host | Hobel's `crates/hobel/src/runtime/cx/window.rs`, `runtime/input/titlebar.rs`, `window/titlebar.rs`, `window/titlebar/caption.rs` and `platform/win32/frame.rs` own geometry, caption controls and non-client input. Focus enters through `runtime/frame/wakes.rs`. `Cx::window_backdrop()` reports host acceptance. An accepted backdrop may still be visually unavailable while inactive. |
 
 ## Slice 1 — Produce the target frames
 
@@ -70,16 +70,16 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 
 **Depends on Slice 1.** Implement the selected visual frames first on Overview and Preferences with the existing route bodies.
 
-- [x] Extend `src/theme.rs` and the relevant Rune Fluent skin files with the role tokens from Slice 1. Resolve forced colors from the actual platform palette. Use paired foreground/fill roles for active controls and preserve the app's existing sans slot. Keep palette values and layout metrics owned by the theme and shell, respectively.
-- [x] Move the duplicated composition and breakpoint logic out of gallery `main.rs` into a reusable shell in `rune-fluent`. Keep route transitions and selection in gallery `state.rs`. The shell consumes an app title, navigation and page content; it owns width decisions, the pane/viewport geometry and scroll boundary. Start with expanded at 1000+, compact rail at 720–999, and an accessible menu at 330–719 points. Let larger text collapse sooner if the required content no longer fits.
-- [x] Update `src/title_bar.rs` so a symmetric center position is attempted using the window midpoint, then clamped to the free area between title/commands and actual host caption reservations. Move the search field below the chrome at compact widths. Retain one live textbox across the layout change, or restore its focus and selection explicitly through Rune's existing focus and edit model when the old view unmounts. Keep the non-client hit test in Rune. Never infer the caption reservation from a fixed Windows button width.
+- [x] Extend `src/theme.rs` and the relevant Hobel Fluent skin files with the role tokens from Slice 1. Resolve forced colors from the actual platform palette. Use paired foreground/fill roles for active controls and preserve the app's existing sans slot. Keep palette values and layout metrics owned by the theme and shell, respectively.
+- [x] Move the duplicated composition and breakpoint logic out of gallery `main.rs` into a reusable shell in `hobel-fluent`. Keep route transitions and selection in gallery `state.rs`. The shell consumes an app title, navigation and page content; it owns width decisions, the pane/viewport geometry and scroll boundary. Start with expanded at 1000+, compact rail at 720–999, and an accessible menu at 330–719 points. Let larger text collapse sooner if the required content no longer fits.
+- [x] Update `src/title_bar.rs` so a symmetric center position is attempted using the window midpoint, then clamped to the free area between title/commands and actual host caption reservations. Move the search field below the chrome at compact widths. Retain one live textbox across the layout change, or restore its focus and selection explicitly through Hobel's existing focus and edit model when the old view unmounts. Keep the non-client hit test in Hobel. Never infer the caption reservation from a fixed Windows button width.
 - [x] Extend `tests/components.rs` for both sides' reservations, LTR/RTL, a long translated title, and the width boundaries (719/720 and 999/1000). Exercise keyboard tab order and drag hits over spaces between interactive slots. Verify that switching shell mode preserves the query, selected route and any focused text caret.
 
 **Done when:** desktop Overview and Preferences share body geometry, have one current navigation item, and visually match the selected shell frames. At 330 the window actions, menu, search and content remain operable without clipping or horizontal scrolling. At 1502 wide the shell passes the measurements in Slice 1 based on the rendered tree, and produces dark/light captures at the specified scale.
 
 ## Slice 3 — Compose the actual pages and settings controls
 
-- [x] Add a reusable settings row with label/supporting text/icon/action slots and a disclosure variant using `rune-kit/src/headless/disclosure.rs`. A row is either a full-row action or a container for separate controls. Use one keyboard stop for the former and native semantics for switch/disclosure state. Add wrapping and share the row layout across Notebook, Preferences and the component gallery.
+- [x] Add a reusable settings row with label/supporting text/icon/action slots and a disclosure variant using `hobel-kit/src/headless/disclosure.rs`. A row is either a full-row action or a container for separate controls. Use one keyboard stop for the former and native semantics for switch/disclosure state. Add wrapping and share the row layout across Notebook, Preferences and the component gallery.
 - [x] Replace the Overview gradient hero with a compact workspace header and useful grouped actions. Build the two-column desktop composition from existing notes, collections and preferences. Preserve a single column below the tested content-width breakpoint. Use original Field Notes treatments for icons and grouping. Dense list and detail pages show real notes, not decorative copies of system settings entries.
 - [x] Give Notebook and Edit note a shared page-header hierarchy. Edit note shows its section in a breadcrumb, retains the Notebook or Archive selection, and makes Back return to the originating collection and position. Preferences groups existing settings with a real disclosure path and uses descriptive off/on and disabled states only where the setting behavior warrants them.
 - [x] Add captures of hover, focus, selection and expanded states plus a compact long-title case. Re-run the existing note CRUD and preferences flows and verify one accessible invocation per control and no clipped descriptions.
@@ -95,23 +95,23 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 
 ## Slice 5 — Prove the Windows integration and promote the showcase
 
-- [ ] Verify focus and backdrop behavior against the real compositor. If application-only focus flags cannot correctly represent activation across windows, add a tracked activation read alongside `Cx::window_backdrop` through the existing host event, with inner-context and memo propagation tests. Request Mica only when supported and use an opaque solid canvas whenever the material is unavailable, inactive, contrast-forced, or reduced-transparency is active. Keep caption behavior in Rune. Only change the host implementation for a demonstrated gap, with a test at its owner.
+- [ ] Verify focus and backdrop behavior against the real compositor. If application-only focus flags cannot correctly represent activation across windows, add a tracked activation read alongside `Cx::window_backdrop` through the existing host event, with inner-context and memo propagation tests. Request Mica only when supported and use an opaque solid canvas whenever the material is unavailable, inactive, contrast-forced, or reduced-transparency is active. Keep caption behavior in Hobel. Only change the host implementation for a demonstrated gap, with a test at its owner.
 - [ ] At 100% and 150% DPI, check resize, maximize and restore, Snap Layouts via maximize hover and Win+Z, Alt+Space, drag and double-click on free title-band space, clicks through the search and menu slots, keyboard focus in the caption-adjacent controls, and inactive caption appearance. Check Narrator, a forced-colors theme, transparency off, and move the window between differently scaled displays if available. Capture evidence from the live window. On other desktop hosts verify caption avoidance and a usable opaque fallback before claiming support.
 - [x] Promote the verified Windows Overview to the crate README and link the ten-state comparison.
 - [ ] Track the headless first-transition outlier in a native `--profile perf` run and confirm idle redraws stop. Run `scripts/motion-audit` with a scenario if changing motion.
 
-**Done when:** Windows behaves like a native Rune desktop window and every visual result meets the annotated design frames and common workflow tests. Record any required native verification unavailable on the current host as pending; headless results alone do not close it.
+**Done when:** Windows behaves like a native Hobel desktop window and every visual result meets the annotated design frames and common workflow tests. Record any required native verification unavailable on the current host as pending; headless results alone do not close it.
 
 ## Run and record the gates
 
 ```powershell
-cargo fmt -p rune-fluent -- --check
-cargo clippy -p rune-fluent --all-targets --no-deps
-$env:RUNE_PAINT_KEEP_STRICT = '1'
-cargo test -p rune-fluent
-cargo test -p rune --lib titlebar
+cargo fmt -p hobel-fluent -- --check
+cargo clippy -p hobel-fluent --all-targets --no-deps
+$env:HOBEL_PAINT_KEEP_STRICT = '1'
+cargo test -p hobel-fluent
+cargo test -p hobel --lib titlebar
 $evidence = '.project/plans/0004-fluent-ui/evidence'
-cargo run -p rune-fluent --example gallery -- --scene overview --size 1502x950 --scale 1 --theme dark --snap "$evidence/after-overview-dark.png"
+cargo run -p hobel-fluent --example gallery -- --scene overview --size 1502x950 --scale 1 --theme dark --snap "$evidence/after-overview-dark.png"
 python -X utf8 scripts/check_artifacts.py .
 ```
 

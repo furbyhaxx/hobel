@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the script
-loader = importlib.machinery.SourceFileLoader("rune_dev", str(Path(__file__).with_name("rune-dev")))
+loader = importlib.machinery.SourceFileLoader("hobel_dev", str(Path(__file__).with_name("hobel-dev")))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 dev = importlib.util.module_from_spec(spec)
 loader.exec_module(dev)
@@ -218,10 +218,10 @@ class ArgumentTests(unittest.TestCase):
     def test_local_runs_take_the_flag_or_the_environment_but_not_desk(self):
         argv = ["--manifest-path", "app/Cargo.toml", "--patch", "src/view.rs"]
         with patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("RUNE_DEV_LOCAL", None)
+            os.environ.pop("HOBEL_DEV_LOCAL", None)
             self.assertFalse(dev.parse(argv).local)
             self.assertTrue(dev.parse([*argv, "--local"]).local)
-            os.environ["RUNE_DEV_LOCAL"] = "1"
+            os.environ["HOBEL_DEV_LOCAL"] = "1"
             self.assertTrue(dev.parse(argv).local)
         with self.assertRaises(SystemExit), patch("sys.stderr"):
             dev.parse([*argv, "--local", "--desk"])
@@ -229,24 +229,24 @@ class ArgumentTests(unittest.TestCase):
     def test_builds_leave_the_checkout_for_an_app_and_take_the_jobs_from_the_environment(self):
         app = dev.parse(["--manifest-path", "app/Cargo.toml", "--patch", "src/view.rs", "--local"])
         example = dev.parse(["settings", "--local"])
-        with tempfile.TemporaryDirectory() as temp, patch.object(dev, "ROOT", Path(temp) / "rune"), patch.dict(os.environ, {"XDG_CACHE_HOME": temp}, clear=False):
-            for name in ["RUNE_DEV_TARGET_DIR", "RUNE_DEV_JOBS", "CARGO_BUILD_JOBS"]:
+        with tempfile.TemporaryDirectory() as temp, patch.object(dev, "ROOT", Path(temp) / "hobel"), patch.dict(os.environ, {"XDG_CACHE_HOME": temp}, clear=False):
+            for name in ["HOBEL_DEV_TARGET_DIR", "HOBEL_DEV_JOBS", "CARGO_BUILD_JOBS"]:
                 os.environ.pop(name, None)
-            self.assertEqual(dev.build_env(example)["CARGO_TARGET_DIR"], str(Path(temp) / "rune/target/live-edit-build"))
-            self.assertEqual(Path(dev.build_env(app)["CARGO_TARGET_DIR"]).parent, Path(temp) / "rune-dev")
+            self.assertEqual(dev.build_env(example)["CARGO_TARGET_DIR"], str(Path(temp) / "hobel/target/live-edit-build"))
+            self.assertEqual(Path(dev.build_env(app)["CARGO_TARGET_DIR"]).parent, Path(temp) / "hobel-dev")
             self.assertEqual(dev.build_env(app)["CARGO_BUILD_JOBS"], "2")
-            os.environ.update(RUNE_DEV_TARGET_DIR=str(Path(temp) / "out"), CARGO_BUILD_JOBS="12")
+            os.environ.update(HOBEL_DEV_TARGET_DIR=str(Path(temp) / "out"), CARGO_BUILD_JOBS="12")
             env = dev.build_env(app)
             self.assertEqual((env["CARGO_TARGET_DIR"], env["CARGO_BUILD_JOBS"]), (str(Path(temp) / "out"), "12"))
-            os.environ["RUNE_DEV_JOBS"] = "6"
+            os.environ["HOBEL_DEV_JOBS"] = "6"
             self.assertEqual(dev.build_env(example)["CARGO_BUILD_JOBS"], "6")
 
     def test_a_local_run_rebuilds_after_a_restart_and_returns_the_apps_exit(self):
         with patch.dict(os.environ, {}, clear=False), patch.object(dev, "run", side_effect=[dev.Restart(), dev.Restart(), 3]) as run, patch("sys.stdout", io.StringIO()) as out:
-            os.environ.pop("RUNE_DEV_WRAP", None)
+            os.environ.pop("HOBEL_DEV_WRAP", None)
             self.assertEqual(dev.local(["--local"]), 3)
         self.assertEqual(run.call_count, 3)
-        self.assertEqual(out.getvalue().count("rune-dev: restarting with the new build"), 2)
+        self.assertEqual(out.getvalue().count("hobel-dev: restarting with the new build"), 2)
 
     def test_a_refused_edit_relaunches_a_local_run_but_a_syntax_error_waits(self):
         def guard(code):
@@ -259,21 +259,21 @@ class ArgumentTests(unittest.TestCase):
             self.assertFalse(dev.guarded("g", "a.rs", "b.rs", "src/view.rs", True))
         with guard(3), patch("sys.stdout", io.StringIO()) as out, self.assertRaises(dev.Restart):
             dev.guarded("g", "a.rs", "b.rs", "src/view.rs", True)
-        self.assertIn("rune-dev: restart needed (guard): src/view.rs", out.getvalue())
+        self.assertIn("hobel-dev: restart needed (guard): src/view.rs", out.getvalue())
         with guard(3), patch("sys.stdout", io.StringIO()) as out:
             self.assertFalse(dev.guarded("g", "a.rs", "b.rs", "src/view.rs", False))
-        self.assertIn("rerun rune-dev", out.getvalue())
+        self.assertIn("rerun hobel-dev", out.getvalue())
 
     def test_a_local_run_execs_itself_once_under_the_wrap_prefix(self):
-        with patch.dict(os.environ, {"RUNE_DEV_WRAP": "lease --kind build --"}, clear=False), patch.object(dev.os, "execvp") as execvp:
-            os.environ.pop("RUNE_DEV_WRAPPED", None)
+        with patch.dict(os.environ, {"HOBEL_DEV_WRAP": "lease --kind build --"}, clear=False), patch.object(dev.os, "execvp") as execvp:
+            os.environ.pop("HOBEL_DEV_WRAPPED", None)
             execvp.side_effect = SystemExit(0)
             with self.assertRaises(SystemExit):
                 dev.local(["--local", "--", "a"])
             command = execvp.call_args.args[1]
             self.assertEqual(command[:5], ["lease", "--kind", "build", "--", "python3"])
             self.assertEqual(command[-3:], ["--local", "--", "a"])
-            self.assertEqual(os.environ["RUNE_DEV_WRAPPED"], "1")
+            self.assertEqual(os.environ["HOBEL_DEV_WRAPPED"], "1")
 
     def test_remote_arguments_name_the_staged_crate_and_park_the_build_copy(self):
         opts = dev.parse(["--manifest-path", "/w/app/Cargo.toml", "--patch", "src/ui/**/*.rs", "--port", "9", "--", "--fixture", "f.json"])
@@ -287,8 +287,8 @@ class ArgumentTests(unittest.TestCase):
         self.assertEqual(command[command.index("--features") + 1], "hot,fixture")
         self.assertEqual(command[command.index("--bin") + 1], "app")
         cargo_args = next(a for a in command if a.startswith("--cargo-args="))
-        self.assertIn("--config 'profile.rune-hot.inherits=\"dev\"'", cargo_args)
-        self.assertFalse(any(a.startswith("--args") for a in command), "no app arguments: RUNE_HOT enables Rune")
+        self.assertIn("--config 'profile.hobel-hot.inherits=\"dev\"'", cargo_args)
+        self.assertFalse(any(a.startswith("--args") for a in command), "no app arguments: HOBEL_HOT enables Hobel")
         self.assertFalse(any(a.startswith("--cargo-args") for a in dev.dx_command("dx", 7, "app", "", None, [], ["--hot"])))
 
 
@@ -307,7 +307,7 @@ class ExternalTests(unittest.TestCase):
         self.write("work/Cargo.toml", '[workspace]\nmembers = ["app", "ui"]\n[workspace.dependencies]\nshared = { path = "../shared" }\n')
         self.write("work/Cargo.lock")
         self.write("work/.cargo/config.toml")
-        self.write("work/app/Cargo.toml", '[package]\nname = "app"\n[features]\nhot = ["rune/hot"]\n[dependencies]\nui = { path = "../ui" }\nshared.workspace = true\nrune = { git = "https://example.com/rune" }\n[lib]\npath = "src/lib.rs"\n')
+        self.write("work/app/Cargo.toml", '[package]\nname = "app"\n[features]\nhot = ["hobel/hot"]\n[dependencies]\nui = { path = "../ui" }\nshared.workspace = true\nhobel = { git = "https://example.com/hobel" }\n[lib]\npath = "src/lib.rs"\n')
         self.write("work/ui/Cargo.toml", '[package]\nname = "ui"\n[target.\'cfg(unix)\'.dev-dependencies]\nleaf = { path = "../../leaf" }\n')
         self.write("shared/Cargo.toml", '[package]\nname = "shared"\n')
         self.write("leaf/Cargo.toml", '[package]\nname = "leaf"\n')
@@ -317,7 +317,7 @@ class ExternalTests(unittest.TestCase):
         self.assertEqual(layout.dirs, ["leaf", "shared", "work/app", "work/ui"])
         self.assertEqual(sorted(layout.tops), ["work/.cargo/config.toml", "work/Cargo.lock", "work/Cargo.toml"])
         self.assertEqual(dev.crate_settings(self.root / "work/app", self.root), ("app", False))
-        self.write("work/Cargo.toml", '[workspace]\n[profile.rune-hot]\ninherits = "dev"\n')
+        self.write("work/Cargo.toml", '[workspace]\n[profile.hobel-hot]\ninherits = "dev"\n')
         self.assertEqual(dev.crate_settings(self.root / "work/app", self.root), ("app", True))
         self.write("work/ui/Cargo.toml", '[package]\nname = "ui"\n')
         with self.assertRaisesRegex(SystemExit, "hot"):
@@ -347,17 +347,17 @@ class ExternalTests(unittest.TestCase):
         with patch.object(dev, "EXTERNAL", layout):
             keys = dev.files()
             self.assertIn("external/src/ui/list.rs", keys)
-            self.assertIn("scripts/rune-dev", keys)
+            self.assertIn("scripts/hobel-dev", keys)
             self.assertFalse(any("target/" in k for k in keys))
             self.assertEqual(dev.source("external/src/ui/list.rs").read_text(), "fn view() {}")
-            self.assertEqual(dev.source("scripts/rune-dev"), dev.ROOT / "scripts/rune-dev")
+            self.assertEqual(dev.source("scripts/hobel-dev"), dev.ROOT / "scripts/hobel-dev")
             self.assertEqual(set(dev.inputs({})), {"external/Cargo.toml", "external/src/ui/list.rs"})
 
     def test_the_mirrored_workspace_lists_only_staged_members(self):
         manifest = ('[workspace]\nresolver = "2"\n# members below\nmembers = [\n  "app",  # the app\n  "crates/*",\n  "tools/[x]",\n]\n'
                     'default-members = ["app", "tools/cli"]\nexclude = ["crates/old"]\n\n[workspace.dependencies]\nui = { path = "crates/ui" }\n')
         self.write("ws/Cargo.toml", manifest)
-        self.write("ws/app/Cargo.toml", '[package]\nname = "app"\n[features]\nhot = ["rune/hot"]\n[dependencies]\nui.workspace = true\n')
+        self.write("ws/app/Cargo.toml", '[package]\nname = "app"\n[features]\nhot = ["hobel/hot"]\n[dependencies]\nui.workspace = true\n')
         self.write("ws/crates/ui/Cargo.toml", '[package]\nname = "ui"\n')
         self.write("ws/crates/old/Cargo.toml", '[package]\nname = "old"\n')
         self.write("ws/crates/other/Cargo.toml", '[package]\nname = "other"\n')
@@ -424,14 +424,14 @@ class ExternalTests(unittest.TestCase):
         self.assertTrue(allowed("external/work/app/src/views/a/b/c.rs"))
         for key in ["external/work/app/src/ui/nested/list.rs", "external/work/app/src/ui/icon.svg", "external/work/app/src/main.rs",
                     "external/work/app/Cargo.toml", "external/work/ui/src/ui/list.rs", "external/work/application/src/ui/list.rs",
-                    "external/rune/crates/rune/src/runtime.rs"]:
+                    "external/hobel/crates/hobel/src/runtime.rs"]:
             self.assertFalse(allowed(key), key)
 
     def test_glob_fallback_matches_full_match_before_python_3_13(self):
         globs = ["src/ui/*.rs", "src/views/**/*.rs", "src/**", "**", "**/*.rs", "*", "crates/*", "a?c", "[ab]*/x", "[!a]*",
                  "src/**/mod.rs", "x.rs", "[!]", "[!]a]", "[]]", "[]a]x", "**/**", "[!a]/x"]
         paths = ["src/ui/list.rs", "src/ui/nested/list.rs", "src/views/c.rs", "src/views/a/b/c.rs", "src", "src/a", "src/a/b",
-                 "main.rs", "crates/rune", "crates/rune/src", "abc", "a/c", "b/x", "c/x", "bin", "src/mod.rs", "src/a/mod.rs",
+                 "main.rs", "crates/hobel", "crates/hobel/src", "abc", "a/c", "b/x", "c/x", "bin", "src/mod.rs", "src/a/mod.rs",
                  "x.rs", "xyrs", "a/x.rs", "[!]", "!", "]", "a", "b", "]x", "ax", "."]
         has_full_match = hasattr(dev.PurePosixPath, "full_match")
         for glob in globs:
@@ -633,8 +633,8 @@ class DevStateHandoffTests(unittest.TestCase):
     def test_handoff_env_request_save_and_cleanup(self):
         with dev.DevStateHandoff(timeout=1.0) as handoff:
             env = handoff.env()
-            state_file = Path(env["RUNE_DEV_STATE_FILE"])
-            host, port = env["RUNE_DEV_STATE_CONTROL"].rsplit(":", 1)
+            state_file = Path(env["HOBEL_DEV_STATE_FILE"])
+            host, port = env["HOBEL_DEV_STATE_CONTROL"].rsplit(":", 1)
             self.assertEqual(host, "127.0.0.1")
             self.assertEqual(int(port), handoff.port)
             self.assertTrue(state_file.parent.is_dir())
@@ -711,8 +711,8 @@ class DevStateHandoffTests(unittest.TestCase):
                 raise dev.Restart()
             return 0
         with patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("RUNE_DEV_WRAP", None)
-            os.environ.pop("RUNE_DEV_STATE_FILE", None)
+            os.environ.pop("HOBEL_DEV_WRAP", None)
+            os.environ.pop("HOBEL_DEV_STATE_FILE", None)
             with patch.object(dev, "run", side_effect=fake_run):
                 code = dev.local(["settings"])
         self.assertEqual(code, 0)

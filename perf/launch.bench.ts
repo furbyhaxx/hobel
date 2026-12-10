@@ -1,4 +1,4 @@
-// Rune's floor under an app's launch: `examples/launch-floor` from the process's start to its first
+// Hobel's floor under an app's launch: `examples/launch-floor` from the process's start to its first
 // frame, on the bare window (`bare`) and on one shaped like a desktop app's first screen (`shell`).
 //
 //   strobe bench perf/launch.bench.ts --head . --check                          does it launch? each stage once
@@ -7,14 +7,14 @@
 //   strobe record --bench perf/launch.bench.ts#warm --head . --target shell     stacks: where the launch's time goes
 //   strobe query <rec> hotspots --thread main --sort total                      ... by function, file:line
 //
-// The app prints each of Rune's launch marks with the mark's own time (`launch-mark <name> <µs since
+// The app prints each of Hobel's launch marks with the mark's own time (`launch-mark <name> <µs since
 // the process started> at=<epoch ms>`), 300 ms after its first frame, so printing is never inside
 // what is timed. `LAUNCH_FLOOR_TRACE=<file>` in the environment keeps every launch's marks in µs.
 import { bench, native } from "@hona/strobe"
 
 const mark = (name: string) => ({ match: new RegExp(`launch-mark ${name.replace(/\./g, "\\.")} \\d+ at=(?<at>\\d{13})`), in: "output" as const })
 
-// Rune's stages in the order a launch reaches them.
+// Hobel's stages in the order a launch reaches them.
 const milestones = {
   main: mark("main.entered"),
   loop_built: mark("loop.built"),
@@ -33,11 +33,11 @@ const floors = ["bare", "shell"]
 
 export default bench({
   targets: {
-    bare: native("floor", { name: "Rune floor: one text, one rectangle", output: true }),
-    shell: native("floor-shell", { name: "Rune floor: a desktop app's first screen", output: true }),
+    bare: native("floor", { name: "Hobel floor: one text, one rectangle", output: true }),
+    shell: native("floor-shell", { name: "Hobel floor: a desktop app's first screen", output: true }),
     // The same screen, reporting once the GPU has taken the window over (Windows).
-    handover: native("floor-handover", { name: "Rune floor: to the GPU's first frame", output: true }),
-    "handover-serial": native("floor-handover-serial", { name: "Rune floor: to the GPU's first frame, its pipelines made one after the other", output: true }),
+    handover: native("floor-handover", { name: "Hobel floor: to the GPU's first frame", output: true }),
+    "handover-serial": native("floor-handover-serial", { name: "Hobel floor: to the GPU's first frame, its pipelines made one after the other", output: true }),
   },
   cases: {
     // A later launch: the exe in the file cache, the launch's home kept, the GPU's shader cache warm.

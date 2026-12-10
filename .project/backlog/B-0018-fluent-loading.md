@@ -12,16 +12,16 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P2"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-Kit provides Loader, Spinner, Progress and ProgressCircle. Fluent ProgressRing exposes both determinate progress and an indeterminate spinner. A skeleton layout and a shared loading-to-content example are missing. See `crates/rune-kit/src/feedback.rs:79`.
+Kit provides Loader, Spinner, Progress and ProgressCircle. Fluent ProgressRing exposes both determinate progress and an indeterminate spinner. A skeleton layout and a shared loading-to-content example are missing. See `crates/hobel-kit/src/feedback.rs:79`.
 
 ## Work
 

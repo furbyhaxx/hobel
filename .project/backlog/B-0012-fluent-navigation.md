@@ -12,16 +12,16 @@ document:
   updated_by: "codex"
   changelog:
     - revision: 1
-      reason: "Track the remaining Fluent component work and its shared Rune dependencies"
+      reason: "Track the remaining Fluent component work and its shared Hobel dependencies"
       changes: ["Recorded existing implementation, design references and acceptance criteria"]
   kind: "feature"
   priority: "P1"
-  scope: ["crates/rune-kit/**", "crates/rune-fluent/**"]
+  scope: ["crates/hobel-kit/**", "crates/hobel-fluent/**"]
 ---
 
 ## Current behavior
 
-PaneMode and NavigationItem support the gallery pane, icon rail and compact menu. BreadcrumbBar composes actionable ancestors and a current heading. Exhibit selectors are currently buttons. Kit owns TabStrip, TabNav and roving focus. See `crates/rune-fluent/src/shell.rs:1`.
+PaneMode and NavigationItem support the gallery pane, icon rail and compact menu. BreadcrumbBar composes actionable ancestors and a current heading. Exhibit selectors are currently buttons. Kit owns TabStrip, TabNav and roving focus. See `crates/hobel-fluent/src/shell.rs:1`.
 
 ## Work
 

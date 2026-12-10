@@ -66,10 +66,10 @@ drawn.
 `track.py` prints one element's frames (rect, opacity, flags, sampled tracks) to confirm a
 finding. Add scenarios as script JSON under `scenarios/` and a `run` line in `run.sh`.
 
-## An app's own motion gate (`rune::motion_gate`)
+## An app's own motion gate (`hobel::motion_gate`)
 
-The scenarios above are Rune's examples, recorded as traces and read by `analyze.py`. An app
-gates its own motion inside `cargo test`, on its real view and state, with `rune::motion_gate`:
+The scenarios above are Hobel's examples, recorded as traces and read by `analyze.py`. An app
+gates its own motion inside `cargo test`, on its real view and state, with `hobel::motion_gate`:
 
 - `Run` wraps the app's `Runtime`: `idle` settles it unrecorded, `step`, `play` and `act` record
   frames on the virtual clock (an `act` marks an input, so motion it retargets isn't held to one
@@ -97,11 +97,11 @@ gates its own motion inside `cargo test`, on its real view and state, with `rune
   cells it names (`"island-auto|island-click"`) and caps what it covers with `.max(n)`. A
   whole run lists rows that matched nothing, so stale ones come out. `gate(cells, ALLOW)` takes
   the older `(kind, element, cell, why)` tuples.
-- Headless `rune` records the same checks with `RUNE_MOTION_GATE=<path>` (`run.sh` writes
+- Headless `hobel` records the same checks with `HOBEL_MOTION_GATE=<path>` (`run.sh` writes
   `<name>.gate.txt` per scenario), and an app stepping its own runtime can use `Sampler`.
 
 The app keeps its scenarios, its circumstance matrix (cell names like `send/pinned/long/wide`)
-and its allowlist; Rune keeps the checker and the runner. The module docs show a whole test.
+and its allowlist; Hobel keeps the checker and the runner. The module docs show a whole test.
 `gate` runs one:
 
 ```sh
@@ -116,7 +116,7 @@ scripts/motion-audit/gate --sheet 'send/pinned/long/wide|134|composer' -- -p my-
 and each painted property);
 `--sheet` writes a PNG strip of the frames around one, every element outlined as strongly as
 its opacity and the named one in red. An empty cell part (`'|composer|120|160'`) matches any
-cell, and headless `rune` writes both beside its `RUNE_MOTION_GATE` report. Both are evidence
+cell, and headless `hobel` writes both beside its `HOBEL_MOTION_GATE` report. Both are evidence
 for reading a finding; the findings
 are the gate. `MOTION_GATE_OUT` names the report (default `$TMPDIR/motion-gate`), and
 `MOTION_GATE_WRAP` runs the test under a command prefix.

@@ -5,15 +5,15 @@ document:
   title: "Rebrand Rune to Hobel, logo identity, and Flutter-style CLI with Hobel.toml"
   description: "Full workspace rename from rune to hobel, Swiss-red Holzhobel logo assets, and verb-first hobel / cargo-hobel CLI driven by Hobel.toml."
   status: "published"
-  revision: 6
+  revision: 7
   created_at: "2026-12-10T11:12:36+01:00"
-  updated_at: "2026-12-10T13:18:00+01:00"
+  updated_at: "2026-12-10T13:26:00+01:00"
   created_by: "orchestrator"
   updated_by: "orchestrator"
   changelog:
-    - revision: 6
-      reason: "Complete Slice 5 (2B brand assets, site/, www/, demo/hobel-poster.png and demo/hobel.mp4)"
-      changes: ["Generated canonical 2B SVG/PNG/ICO/OG brand set, rebranded site/ and www/, and re-rendered demo/hobel.mp4 + demo/hobel-poster.png"]
+    - revision: 7
+      reason: "Complete Slice 6 (scripts, CI workflows, README, AGENTS.md, docs, backlog, changelog)"
+      changes: ["Updated all scripts, GitHub workflows, docs, AGENTS.md files, backlog items, and added unreleased changelog entry"]
 ---
 
 # PLAN-0005 — Hobel Rebrand, Logo Identity, and Flutter-Style CLI
@@ -33,9 +33,9 @@ document:
 
 ## Progress
 
-- **Done:** PLAN-0005 locked with logo 2B; `origin/feat/fluent-ui` rebased & merged onto `dev`; Slice 0 (`upstream` remote removed); Slice 1 (all 27 `crates/hobel*` + `tools/hobel-dev-guard`); Slice 2 (Android `dev.hobel.*` and iOS `ios/HobelView`); Slice 3 (`Hobel.toml` + `cargo metadata`); Slice 4 (`hobel` + `cargo-hobel` verb-first CLI); Slice 5 (`assets/brand/` 2B SVGs, `site/`, `www/`, `demo/hobel-poster.png`, and `demo/hobel.mp4` re-rendered and verified).
-- **Now:** Slice 6 (scripts, CI workflows, docs, `AGENTS.md`, backlog, and changelog entry).
-- **Next:** Slice 7 (full verification gate, live CLI smoke tests, and delete PLAN-0005 with trailers).
+- **Done:** PLAN-0005 locked with logo 2B; `origin/feat/fluent-ui` rebased & merged onto `dev`; Slices 0–6 complete (workspace crates, Android/iOS hosts, `Hobel.toml`, `hobel` + `cargo-hobel` CLI, 2B brand assets + site + showreel, scripts, CI, docs, `AGENTS.md`, backlog, changelog).
+- **Now:** Slice 7 (full verification gate, live CLI smoke tests, stray-`rune` audit, and retire PLAN-0005 with trailers).
+- **Next:** hand off final verification report.
 
 ## Current State Inventory
 

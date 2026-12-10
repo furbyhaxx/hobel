@@ -1,11 +1,11 @@
-# Installing a Rune app
+# Installing a Hobel app
 
 `scripts/mac-app --name Demo --id com.example.demo --exe demo --bin target/release/demo`
 stages and signs a bundle beside its destination, asks the running app to quit,
 atomically exchanges the bundles, then launches the replacement. `--icon`,
 `--scheme`, `--mic`, `--wait-idle SECONDS`, `MAC_APP_SIGN`, and arguments after `--`
 work as before. Launches are normal, not occluded: an occluded first frame can
-prevent Rune from reaching readiness.
+prevent Hobel from reaching readiness.
 
 Use `--bundle path/to/Demo.app` instead of `--bin` to install an already signed
 bundle. `--only-relaunch` updates a closed app without opening it. When no explicit
@@ -14,9 +14,9 @@ app arguments are supplied, running instances' exact arguments are preserved.
 only after success. These options also serve remote updaters; transfer each bundle
 to its own directory and invoke this installer on the destination machine.
 
-The replacement must write its Rune ready receipt within 15 seconds. Each launch
-gets a unique `RUNE_READY_DIR`; the receipt must identify its PID and bundle ID.
-`--no-rune-ready` is only for binaries built before Rune's readiness protocol.
+The replacement must write its Hobel ready receipt within 15 seconds. Each launch
+gets a unique `HOBEL_READY_DIR`; the receipt must identify its PID and bundle ID.
+`--no-hobel-ready` is only for binaries built before Hobel's readiness protocol.
 Failed launch or readiness restores the previous bundle with another atomic
 exchange and reopens it. If the failed app refuses Cocoa quit, the installed
 bundle is still restored, but no overlapping copy is opened. Desktop apps are
@@ -61,7 +61,7 @@ preserving symlinks without modifying `Info.plist` or re-signing it.
 
 ## Shared install protocol
 
-Rune and HiveMind land use the same protocol:
+Hobel and HiveMind land use the same protocol:
 
 1. Resolve the target path, then take an exclusive POSIX `flock` on the persistent
    sibling `.<bundle filename>.install.lock`. Never unlink the lock file.

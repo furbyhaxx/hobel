@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Regenerate crates/rune/assets/web/: the bundled Inter faces without TrueType hinting or glyph
+# Regenerate crates/hobel/assets/web/: the bundled Inter faces without TrueType hinting or glyph
 # names, for the web, whose rasterizer reads neither. Every glyph, mapping, layout table and name
 # stays. IBM Plex Mono ships as is: its licence reserves the name "Plex" for unmodified fonts.
 # web/first/ holds the same faces cut to Latin, Greek and Cyrillic text, which a web app embeds
 # for its first frame; it fetches the full faces after that. Needs HarfBuzz's hb-subset (brew
-# install harfbuzz). Check with `cargo test -p rune --lib default_fonts full_faces`.
+# install harfbuzz). Check with `cargo test -p hobel --lib default_fonts full_faces`.
 set -euo pipefail
-cd "$(dirname "$0")/../crates/rune/assets"
+cd "$(dirname "$0")/../crates/hobel/assets"
 mkdir -p web/first
 # Basic Latin, Latin-1, Latin Extended-A, Romanian's comma-below letters, spacing accents,
 # Greek, Cyrillic with Ukrainian's Ghe with upturn, general punctuation, the euro and trade mark

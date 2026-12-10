@@ -28,7 +28,7 @@ def analyze(root):
     results=[]
     for manifest in sorted(root.glob('[dl]*-?x.json')):
         m=json.loads(manifest.read_text()); name=manifest.stem
-        a=read(root/f'rune-{name}.png'); b=read(root/f'coretext-{name}.png')
+        a=read(root/f'hobel-{name}.png'); b=read(root/f'coretext-{name}.png')
         fg=m['fg']/255; bg=m['bg']/255
         ink_a=(a-bg)/(fg-bg); ink_b=(b-bg)/(fg-bg)
         rows=[]; glyphs=[]
@@ -49,7 +49,7 @@ def analyze(root):
                 l=int(g['x']); r=int(row['glyphs'][gi+1]['x']) if gi+1<len(row['glyphs']) else int(g['x']+g['advance']+3)
                 ca=ink_a[y0:y1,l:r]; cb=ink_b[y0:y1,l:r]
                 if cb.sum()>.1:
-                    glyphs.append({'row':ri,'glyph':g['id'],'x':g['x'],'coverage_rune':float(ca.sum()),
+                    glyphs.append({'row':ri,'glyph':g['id'],'x':g['x'],'coverage_hobel':float(ca.sum()),
                         'coverage_coretext':float(cb.sum()),'weight_error_pct':float(100*(ca.sum()/cb.sum()-1))})
         result={'name':name,'ssim':float(np.mean([r['ssim'] for r in rows])),
             'mean_abs_weight_error_pct':float(np.mean([abs(r['weight_error_pct']) for r in rows])),
@@ -58,9 +58,9 @@ def analyze(root):
         results.append(result)
         save(root/f'diff-{name}.png',np.abs(a-b)*4)
         sheet=Image.new('RGB',(a.shape[1]*2,a.shape[0]+24),'#777777')
-        sheet.paste(Image.open(root/f'rune-{name}.png'),(0,24))
+        sheet.paste(Image.open(root/f'hobel-{name}.png'),(0,24))
         sheet.paste(Image.open(root/f'coretext-{name}.png'),(a.shape[1],24))
-        draw=ImageDraw.Draw(sheet); draw.text((8,5),'Rune',fill='white'); draw.text((a.shape[1]+8,5),'CoreText matched glyph positions',fill='white')
+        draw=ImageDraw.Draw(sheet); draw.text((8,5),'Hobel',fill='white'); draw.text((a.shape[1]+8,5),'CoreText matched glyph positions',fill='white')
         sheet.save(root/f'compare-{name}.png')
         print(json.dumps({k:v for k,v in result.items() if k not in ('rows','glyphs')}))
     for scale in (1,2):

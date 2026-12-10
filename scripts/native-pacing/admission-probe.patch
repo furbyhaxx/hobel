@@ -1,7 +1,7 @@
-diff --git a/crates/rune/src/display_link.rs b/crates/rune/src/display_link.rs
+diff --git a/crates/hobel/src/display_link.rs b/crates/hobel/src/display_link.rs
 index fc25f6e..25823f9 100644
---- a/crates/rune/src/display_link.rs
-+++ b/crates/rune/src/display_link.rs
+--- a/crates/hobel/src/display_link.rs
++++ b/crates/hobel/src/display_link.rs
 @@ -25,6 +25,8 @@ pub(crate) struct DisplayLink {
      last_target: Option<Instant>,
      display: Option<u32>,

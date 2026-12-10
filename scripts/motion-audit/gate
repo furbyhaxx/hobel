@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs an app's motion gate (`rune::motion_gate::gate` in one of its tests) and prints one line per
+# Runs an app's motion gate (`hobel::motion_gate::gate` in one of its tests) and prints one line per
 # finding: kind, element, frame, detail and cell. Everything after `--` goes to `cargo test`, so it
 # names the app's package and test:
 #   scripts/motion-audit/gate [CELL-FILTER] -- -p my-app motion_gate

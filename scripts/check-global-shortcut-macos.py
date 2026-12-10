@@ -10,7 +10,7 @@ import sys
 import time
 
 CUA = "/Applications/CuaDriver.app/Contents/MacOS/cua-driver"
-SESSION = "rune-global-shortcut"
+SESSION = "hobel-global-shortcut"
 
 
 def call(tool, arguments):

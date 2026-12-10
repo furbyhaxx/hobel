@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crude checklist for the slow patterns Rune's "Fast apps" page (and its "Smooth scrolling" section)
+# Crude checklist for the slow patterns Hobel's "Fast apps" page (and its "Smooth scrolling" section)
 # describes, over a repo's Rust files.
 # Usage: scripts/app-audit [--strict] <repo>
 # Prints one line per finding (check, file:line, source) and a count. Exits 0, or 1 with --strict

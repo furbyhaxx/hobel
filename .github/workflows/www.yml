@@ -1,7 +1,7 @@
 name: www
 
-# The public page in www/ is the Rune app in www/app. CI builds it to wasm, has the native build write its static
-# HTML (`--html`), and deploys: dev to https://dev.anoma.ly/rune, production to https://anoma.ly/rune. Rune itself is
+# The public page in www/ is the Hobel app in www/app. CI builds it to wasm, has the native build write its static
+# HTML (`--html`), and deploys: dev to https://dev.anoma.ly/hobel, production to https://anoma.ly/hobel. Hobel itself is
 # the page, so a push that changes crates/ deploys it too. Pull requests build the dev page and deploy nothing, and
 # only for a change to the page's own files: a change to crates/ merges straight after its pull request, and the
 # push to dev builds it then, so building it twice told nothing. A newer push to dev replaces a dev deploy still
@@ -56,7 +56,7 @@ jobs:
         if: github.event_name == 'push'
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: arn:aws:iam::604439173067:role/github/rune-${{ github.ref_name == 'dev' && 'dev' || 'release' }}
+          role-to-assume: arn:aws:iam::604439173067:role/github/hobel-${{ github.ref_name == 'dev' && 'dev' || 'release' }}
           role-session-name: www-${{ github.run_id }}
           aws-region: us-east-1
       # rust-toolchain.toml picks the toolchain. rust-src is installed up front: otherwise rustup fetches it mid-build
@@ -115,9 +115,9 @@ jobs:
       - name: Test the page
         working-directory: .
         env:
-          RUNE_PAINT_KEEP_STRICT: "1"
+          HOBEL_PAINT_KEEP_STRICT: "1"
         run: |
-          cargo test -p rune-www
+          cargo test -p hobel-www
           cargo test -p kit-gallery explorer
       - name: Build
         run: bun run build --mode "$MODE"

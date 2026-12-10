@@ -6,7 +6,7 @@ Frame-CPU mode:
   python3 scripts/bench-ui.py --frame-cpu --out target/frame-cpu --runs 9
 
 Scroll frame-CPU mode (windowless; input through draw lists, no GPU submission):
-  cargo build --profile perf -p rune-kit --example scroll_bench --features markdown,frame-profile
+  cargo build --profile perf -p hobel-kit --example scroll_bench --features markdown,frame-profile
   python3 scripts/bench-ui.py --frame-cpu --scroll --out target/scroll --runs 9
 Save scroll_bench under saved/target/perf/examples/ to compare scroll workloads.
 
@@ -40,7 +40,7 @@ p.add_argument('--out', required=True, type=pathlib.Path)
 p.add_argument('--runs', type=int, default=7)
 p.add_argument('--only', default='')
 p.add_argument('--frame-cpu', action='store_true', help='include dense fixtures and phase/allocation metrics (build --features frame-profile)')
-p.add_argument('--scroll', action='store_true', help='windowless scroll workloads; build rune-kit example scroll_bench with markdown,frame-profile')
+p.add_argument('--scroll', action='store_true', help='windowless scroll workloads; build hobel-kit example scroll_bench with markdown,frame-profile')
 p.add_argument('--compare', type=pathlib.Path, help='alternate with saved baseline binaries in a target/perf directory')
 a = p.parse_args()
 if a.runs < 1:
@@ -91,7 +91,7 @@ for name, (binary, args) in workloads.items():
                                     raise TimeoutError('first pixels not ready after 30s')
                                 first = proc.stdout.readline()
                             process_ms = (time.perf_counter() - start) * 1000
-                            if not first.startswith('rune-first-pixels '):
+                            if not first.startswith('hobel-first-pixels '):
                                 raise RuntimeError(f'unexpected first-pixels marker: {first}')
                             stdout, _ = proc.communicate(timeout=30)
                             log.seek(0)
@@ -105,7 +105,7 @@ for name, (binary, args) in workloads.items():
                 r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=True, timeout=180)
                 log_path.write_text(r.stdout + r.stderr)
             if a.scroll:
-                profile = re.search(r'rune-scroll-profile (.+)', r.stdout)
+                profile = re.search(r'hobel-scroll-profile (.+)', r.stdout)
                 if not profile:
                     raise RuntimeError(r.stdout + r.stderr)
                 if i:
@@ -115,12 +115,12 @@ for name, (binary, args) in workloads.items():
             if not m:
                 raise RuntimeError(r.stderr)
             row = dict(zip(names, map(float, m.groups())))
-            phase = re.search(r'rune-frame-profile (.+)', r.stderr)
+            phase = re.search(r'hobel-frame-profile (.+)', r.stderr)
             if a.frame_cpu and not phase:
                 raise RuntimeError('rebuild with --features frame-profile')
             if phase:
                 row.update({k: v for k, v in json.loads(phase[1]).items() if v is not None})
-            pixels = re.search(r'rune-first-pixels (.+)', r.stdout)
+            pixels = re.search(r'hobel-first-pixels (.+)', r.stdout)
             if pixels:
                 row.update(json.loads(pixels[1]))
             if process_ms is not None:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Buckets the stacks `layout_text_cost --mode sample|heap` records by owner: Taffy, Parley
-and its font stack, Rune (split by runtime phase), the app's view code, and the allocator.
+and its font stack, Hobel (split by runtime phase), the app's view code, and the allocator.
 
   scripts/cost-attribution.py symbolize DUMP --exe BINARY > SYMS   # where BINARY was built
   scripts/cost-attribution.py report DUMP SYMS [--top 12]
@@ -19,7 +19,7 @@ TRANSPARENT = {"core", "alloc", "std", "hashbrown", "smallvec", "arrayvec", "mem
                "unicode_segmentation", "rustc_hash", "foldhash", "ahash", "bytemuck", "indexmap", "tinyvec", "slotmap",
                "usize", "isize", "u8", "u16", "u32", "u64", "u128", "i8", "i16", "i32", "i64", "i128", "f32", "f64",
                "bool", "char", "str", "deduplicated_symbol", "DYLD", "?"}
-OWNED = re.compile(r"\b(taffy|parley|parley_engine|fontique|swash|harfrust|skrifa|rune_kit|rune)::")
+OWNED = re.compile(r"\b(taffy|parley|parley_engine|fontique|swash|harfrust|skrifa|hobel_kit|hobel)::")
 ALLOCATOR = re.compile(r"^(_?malloc|_?free|_?realloc|_?calloc|_?posix_memalign|_malloc_zone|_?szone|_?nanov2|_?mfm|_xzm|xzm|_?tiny_|_?small_|_?medium_|_?large_|_?default_zone|_?malloc_)")
 MEMFN = re.compile(r"^_?(_platform_)?(memmove|memcpy|memset|bzero|memcmp|strlen|bcmp)")
 PARLEY_PARTS = [  # first match on the stack, in this order
@@ -31,7 +31,7 @@ PARLEY_PARTS = [  # first match on the stack, in this order
 PHASES = [  # innermost match wins
     ("layout", re.compile(r"text_layout::compute_layout")),
     ("flatten", re.compile(r"runtime::flatten::flatten")),
-    ("view", re.compile(r">::(build_tree|root_view)$|rune::memo::")),
+    ("view", re.compile(r">::(build_tree|root_view)$|hobel::memo::")),
     ("place", re.compile(r">::place$")),
     ("final text pass", re.compile(r">::measure_view$")),
     ("apply", re.compile(r"runtime::Runtime<.*>>::apply$")),
@@ -53,14 +53,14 @@ def owner_of_crate(crate, name):
         return "Swash raster"
     if crate.startswith("icu_") or crate in ("zerovec", "zerotrie", "yoke", "unicode_bidi", "unicode_script"):
         return "Parley"
-    if crate == "rune":
-        return "Instrumentation (frame-profile clock)" if "frame_profile" in name or "frame::profile" in name else "Rune"
-    if crate in ("rune_kit", "pulldown_cmark"):
+    if crate == "hobel":
+        return "Instrumentation (frame-profile clock)" if "frame_profile" in name or "frame::profile" in name else "Hobel"
+    if crate in ("hobel_kit", "pulldown_cmark"):
         return "Kit and Markdown"
     if crate == "layout_text_cost":
         return "App (bench views and data)"
-    if crate in ("rune_motion",):
-        return "Rune"
+    if crate in ("hobel_motion",):
+        return "Hobel"
     return "Other: " + crate
 
 
@@ -212,7 +212,7 @@ def report(dump, syms, top):
                 owner, phase, alloc_owner, inclusive, leaf = cls(sid)
                 by_owner[owner] += n
                 by_owner_b[owner] += b
-                by_phase[(owner if not owner.startswith("Rune") else "Rune", phase)] += n
+                by_phase[(owner if not owner.startswith("Hobel") else "Hobel", phase)] += n
                 if alloc_owner:
                     by_alloc[alloc_owner] += n
                 for o in inclusive:
@@ -227,7 +227,7 @@ def report(dump, syms, top):
                 print("  -- inclusive (any frame on the stack)")
                 for o, n in incl.most_common():
                     print(f"     {o:<31} {100 * n / total:5.1f}%")
-                print("  -- by runtime phase (Rune = Rune's own code)")
+                print("  -- by runtime phase (Hobel = Hobel's own code)")
                 for (o, ph), n in sorted(by_phase.items(), key=lambda kv: -kv[1])[:24]:
                     print(f"     {o:<31} {ph:<16} {100 * n / total:5.1f}%")
                 if by_alloc:

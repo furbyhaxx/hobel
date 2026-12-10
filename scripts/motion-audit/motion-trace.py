@@ -9,7 +9,7 @@ The trace is JSON lines the app writes (README.md, "Tracing the real app"):
   {"k":"key","ms":…,"key":"Enter"}                    a key, as the app's handler got it
   {"k":"span","ms":…,"name":"load","dur":…}           time spent in one step on the main thread
   {"k":"frame","ms":…,"update":…,"render":…,"rows":{"row-1":[y,h,opacity],…}}
-`ms` is wall time since launch at the start of the step. A frame's cost is Rune's update
+`ms` is wall time since launch at the start of the step. A frame's cost is Hobel's update
 (handlers, poll, view, layout) plus the compositor's render; over the budget, the display shows
 the previous frame again. `rows` holds whatever the app watches, by id, as numbers that change
 when it moves. Spans over 1 ms in the frame are listed beside it.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Stage, package, verify, and (optionally) publish Rune's 13-crate development build
-# (`rune-ui` plus twelve `rune-ui-*` internal crates) to crates.io without modifying any
+# Stage, package, verify, and (optionally) publish Hobel's 13-crate development build
+# (`hobel-ui` plus twelve `hobel-ui-*` internal crates) to crates.io without modifying any
 # committed manifest in the repository.
 #
 # Usage:
@@ -18,7 +18,7 @@ usage() {
 Usage: scripts/publish-crates.sh --version <semver> [options]
 
 Stages a clean git archive of <rev> outside the repository, rewrites only the
-staged manifests for the 13-crate core closure (rune-ui + twelve rune-ui-*
+staged manifests for the 13-crate core closure (hobel-ui + twelve hobel-ui-*
 internal crates), scans for public-repo hygiene and secrets, packages all 13
 .crate archives in dependency order, verifies an isolated unpacked consumer
 build, and publishes only when --publish is explicitly passed.
@@ -129,7 +129,7 @@ to_unix_path() {
 }
 
 if [ -z "$STAGE_DIR" ]; then
-  STAGE_DIR="$(mktemp -d -t rune-publish-XXXXXX)"
+  STAGE_DIR="$(mktemp -d -t hobel-publish-XXXXXX)"
   AUTO_STAGE_DIR=1
 else
   STAGE_DIR="$(to_unix_path "$STAGE_DIR")"
@@ -160,19 +160,19 @@ export CARGO_TARGET_DIR="$CARGO_TARGET_HOST"
 # 13-crate minimal core closure in topological publish order:
 #   folder|repo_package|published_name|lib_name|license
 CRATES=(
-  "crates/rune-motion|rune-motion|rune-ui-motion|rune_ui_motion|MIT"
-  "crates/rune-staging|rune-staging|rune-ui-staging|rune_ui_staging|MIT"
-  "crates/rune-taffy|rune-taffy|rune-ui-taffy|rune_ui_taffy|MIT"
-  "crates/procwatch|procwatch|rune-ui-procwatch|rune_ui_procwatch|MIT"
-  "vendor/tiny-skia-path|rune-tiny-skia-path|rune-ui-tiny-skia-path|rune_ui_tiny_skia_path|BSD-3-Clause"
-  "crates/rune-core|rune-core|rune-ui-core|rune_ui_core|MIT"
-  "crates/rune-gpu|rune-gpu|rune-ui-gpu|rune_ui_gpu|MIT"
-  "crates/rune-image|rune-image|rune-ui-image|rune_ui_image|MIT"
-  "crates/rune-spell|rune-spell|rune-ui-spell|rune_ui_spell|MIT"
-  "crates/rune-text|rune-text|rune-ui-text|rune_ui_text|MIT AND OFL-1.1"
-  "crates/rune-edit|rune-edit|rune-ui-edit|rune_ui_edit|MIT"
-  "crates/rune-media|rune-media|rune-ui-media|rune_ui_media|MIT"
-  "crates/rune|rune|rune-ui|rune|MIT"
+  "crates/hobel-motion|hobel-motion|hobel-ui-motion|hobel_ui_motion|MIT"
+  "crates/hobel-staging|hobel-staging|hobel-ui-staging|hobel_ui_staging|MIT"
+  "crates/hobel-taffy|hobel-taffy|hobel-ui-taffy|hobel_ui_taffy|MIT"
+  "crates/procwatch|procwatch|hobel-ui-procwatch|hobel_ui_procwatch|MIT"
+  "vendor/tiny-skia-path|rune-tiny-skia-path|hobel-ui-tiny-skia-path|hobel_ui_tiny_skia_path|BSD-3-Clause"
+  "crates/hobel-core|hobel-core|hobel-ui-core|hobel_ui_core|MIT"
+  "crates/hobel-gpu|hobel-gpu|hobel-ui-gpu|hobel_ui_gpu|MIT"
+  "crates/hobel-image|hobel-image|hobel-ui-image|hobel_ui_image|MIT"
+  "crates/hobel-spell|hobel-spell|hobel-ui-spell|hobel_ui_spell|MIT"
+  "crates/hobel-text|hobel-text|hobel-ui-text|hobel_ui_text|MIT AND OFL-1.1"
+  "crates/hobel-edit|hobel-edit|hobel-ui-edit|hobel_ui_edit|MIT"
+  "crates/hobel-media|hobel-media|hobel-ui-media|hobel_ui_media|MIT"
+  "crates/hobel|hobel|hobel-ui|hobel|MIT"
 )
 
 PATCHED_VENDOR_CRATES=(
@@ -192,7 +192,7 @@ VERIFY_DIR="$STAGE_DIR/verify"
 UNPACKED_DIR="$VERIFY_DIR/unpacked"
 CONSUMER_DIR="$VERIFY_DIR/consumer"
 
-printf '==> Staging Rune %s from %s (%s)\n' "$VERSION" "$REV" "$SHORT_SHA"
+printf '==> Staging Hobel %s from %s (%s)\n' "$VERSION" "$REV" "$SHORT_SHA"
 printf '    stage-dir:  %s\n' "$STAGE_DIR"
 printf '    target-dir: %s\n' "$TARGET_DIR"
 if [ "$DO_PUBLISH" -eq 1 ]; then
@@ -217,9 +217,9 @@ else
   exit 1
 fi
 
-# 2. Copy default fonts and OFL licenses into staged crates/rune-text/assets/
+# 2. Copy default fonts and OFL licenses into staged crates/hobel-text/assets/
 #    and rewrite include_bytes! paths in default_fonts.rs.
-echo "==> Copying default fonts into staged rune-ui-text"
+echo "==> Copying default fonts into staged hobel-ui-text"
 FONT_FILES=(
   "Inter-Regular.ttf"
   "Inter-Medium.ttf"
@@ -231,27 +231,27 @@ FONT_FILES=(
   "web/first/Inter-Medium.ttf"
   "web/first/Inter-SemiBold.ttf"
 )
-mkdir -p "$SRC/crates/rune-text/assets/web/first"
+mkdir -p "$SRC/crates/hobel-text/assets/web/first"
 for rel in "${FONT_FILES[@]}"; do
-  src_f="$SRC/crates/rune/assets/$rel"
-  dst_f="$SRC/crates/rune-text/assets/$rel"
+  src_f="$SRC/crates/hobel/assets/$rel"
+  dst_f="$SRC/crates/hobel-text/assets/$rel"
   [ -f "$src_f" ] || { printf 'error: expected font asset missing at %s: %s\n' "$SHORT_SHA" "$rel" >&2; exit 1; }
   cp "$src_f" "$dst_f"
 done
 
-DEFAULT_FONTS_RS="$SRC/crates/rune-text/src/fonts/default_fonts.rs"
-[ -f "$DEFAULT_FONTS_RS" ] || { echo "error: missing crates/rune-text/src/fonts/default_fonts.rs" >&2; exit 1; }
+DEFAULT_FONTS_RS="$SRC/crates/hobel-text/src/fonts/default_fonts.rs"
+[ -f "$DEFAULT_FONTS_RS" ] || { echo "error: missing crates/hobel-text/src/fonts/default_fonts.rs" >&2; exit 1; }
 awk '
   {
     sub(/\r$/, "")
-    gsub(/include_bytes!\("..\/..\/..\/rune\/assets\//, "include_bytes!(\"../../assets/")
+    gsub(/include_bytes!\("..\/..\/..\/hobel\/assets\//, "include_bytes!(\"../../assets/")
     print
   }
 ' "$DEFAULT_FONTS_RS" > "$DEFAULT_FONTS_RS.tmp"
 mv "$DEFAULT_FONTS_RS.tmp" "$DEFAULT_FONTS_RS"
 
-if grep -q '../../../rune/assets/' "$DEFAULT_FONTS_RS"; then
-  echo "error: leftover ../../../rune/assets/ path in staged default_fonts.rs" >&2
+if grep -q '../../../hobel/assets/' "$DEFAULT_FONTS_RS"; then
+  echo "error: leftover ../../../hobel/assets/ path in staged default_fonts.rs" >&2
   exit 1
 fi
 rewritten_count="$(grep -c 'include_bytes!("../../assets/' "$DEFAULT_FONTS_RS" || true)"
@@ -269,7 +269,7 @@ for entry in "${CRATES[@]}"; do
   fi
 done
 
-# Render crates.io README for rune-ui.
+# Render crates.io README for hobel-ui.
 awk -v ver="$VERSION" -v rev="$FULL_SHA" '
   {
     sub(/\r$/, "")
@@ -277,44 +277,44 @@ awk -v ver="$VERSION" -v rev="$FULL_SHA" '
     gsub(/[{][{]REV[}][}]/, rev)
     print
   }
-' "$README_TEMPLATE" > "$SRC/crates/rune/README.crates-io.md"
+' "$README_TEMPLATE" > "$SRC/crates/hobel/README.crates-io.md"
 
 # 3. Rewrite staged root Cargo.toml to include only the 13 staged members and map
-#    internal [workspace.dependencies] entries to their published rune-ui* names with exact =<ver>.
+#    internal [workspace.dependencies] entries to their published hobel-ui* names with exact =<ver>.
 echo "==> Rewriting staged manifests"
 awk -v ver="$VERSION" '
   BEGIN {
     in_members = 0
     in_default_members = 0
     in_ws_deps = 0
-    map["procwatch"] = "rune-ui-procwatch"
-    map["rune"] = "rune-ui"
-    map["rune-core"] = "rune-ui-core"
-    map["rune-edit"] = "rune-ui-edit"
-    map["rune-gpu"] = "rune-ui-gpu"
-    map["rune-image"] = "rune-ui-image"
-    map["rune-media"] = "rune-ui-media"
-    map["rune-motion"] = "rune-ui-motion"
-    map["rune-spell"] = "rune-ui-spell"
-    map["rune-staging"] = "rune-ui-staging"
-    map["rune-taffy"] = "rune-ui-taffy"
-    map["rune-text"] = "rune-ui-text"
+    map["procwatch"] = "hobel-ui-procwatch"
+    map["hobel"] = "hobel-ui"
+    map["hobel-core"] = "hobel-ui-core"
+    map["hobel-edit"] = "hobel-ui-edit"
+    map["hobel-gpu"] = "hobel-ui-gpu"
+    map["hobel-image"] = "hobel-ui-image"
+    map["hobel-media"] = "hobel-ui-media"
+    map["hobel-motion"] = "hobel-ui-motion"
+    map["hobel-spell"] = "hobel-ui-spell"
+    map["hobel-staging"] = "hobel-ui-staging"
+    map["hobel-taffy"] = "hobel-ui-taffy"
+    map["hobel-text"] = "hobel-ui-text"
   }
   function print_members(key) {
     print key " = ["
-    print "    \"crates/rune-motion\","
-    print "    \"crates/rune-staging\","
-    print "    \"crates/rune-taffy\","
+    print "    \"crates/hobel-motion\","
+    print "    \"crates/hobel-staging\","
+    print "    \"crates/hobel-taffy\","
     print "    \"crates/procwatch\","
     print "    \"vendor/tiny-skia-path\","
-    print "    \"crates/rune-core\","
-    print "    \"crates/rune-gpu\","
-    print "    \"crates/rune-image\","
-    print "    \"crates/rune-spell\","
-    print "    \"crates/rune-text\","
-    print "    \"crates/rune-edit\","
-    print "    \"crates/rune-media\","
-    print "    \"crates/rune\","
+    print "    \"crates/hobel-core\","
+    print "    \"crates/hobel-gpu\","
+    print "    \"crates/hobel-image\","
+    print "    \"crates/hobel-spell\","
+    print "    \"crates/hobel-text\","
+    print "    \"crates/hobel-edit\","
+    print "    \"crates/hobel-media\","
+    print "    \"crates/hobel\","
     print "]"
   }
   {
@@ -366,7 +366,7 @@ awk -v ver="$VERSION" '
   BEGIN { section = ""; added_homepage = 0 }
   function finish_pkg() {
     if (!added_homepage) {
-      print "homepage = \"https://anoma.ly/team/rune\""
+      print "homepage = \"https://anoma.ly/team/hobel\""
       added_homepage = 1
     }
   }
@@ -379,17 +379,17 @@ awk -v ver="$VERSION" '
       next
     }
     if (section == "[package]") {
-      if ($0 ~ /^name[ \t]*=/) { print "name = \"rune-ui-tiny-skia-path\""; next }
+      if ($0 ~ /^name[ \t]*=/) { print "name = \"hobel-ui-tiny-skia-path\""; next }
       if ($0 ~ /^version[ \t]*=/) { print "version = \"" ver "\""; next }
-      if ($0 ~ /^description[ \t]*=/) { print "description = \"Internal crate of rune-ui: tiny-skia-path fork with Skia conic splitting and stroker patches.\""; next }
+      if ($0 ~ /^description[ \t]*=/) { print "description = \"Internal crate of hobel-ui: tiny-skia-path fork with Skia conic splitting and stroker patches.\""; next }
       if ($0 ~ /^documentation[ \t]*=/) { next }
       if ($0 ~ /^readme[ \t]*=/) { print "readme = false"; next }
       if ($0 ~ /^license[ \t]*=/) { print "license = \"BSD-3-Clause\""; next }
-      if ($0 ~ /^repository[ \t]*=/) { print "repository = \"https://github.com/anomalyco/rune\""; next }
-      if ($0 ~ /^homepage[ \t]*=/) { print "homepage = \"https://anoma.ly/team/rune\""; added_homepage = 1; next }
+      if ($0 ~ /^repository[ \t]*=/) { print "repository = \"https://github.com/furbyhaxx/hobel\""; next }
+      if ($0 ~ /^homepage[ \t]*=/) { print "homepage = \"https://anoma.ly/team/hobel\""; added_homepage = 1; next }
     }
     if (section == "[lib]" && $0 ~ /^name[ \t]*=/) {
-      print "name = \"rune_ui_tiny_skia_path\""
+      print "name = \"hobel_ui_tiny_skia_path\""
       next
     }
     print
@@ -416,13 +416,13 @@ rewrite_crate_manifest() {
     function flush_pkg() {
       if (pkg_flushed) return
       pkg_flushed = 1
-      print "repository = \"https://github.com/anomalyco/rune\""
-      print "homepage = \"https://anoma.ly/team/rune\""
+      print "repository = \"https://github.com/furbyhaxx/hobel\""
+      print "homepage = \"https://anoma.ly/team/hobel\""
       print "autotests = false"
       print "autoexamples = false"
       print "autobenches = false"
-      if (pub_name == "rune-ui") {
-        print "documentation = \"https://anoma.ly/team/rune\""
+      if (pub_name == "hobel-ui") {
+        print "documentation = \"https://anoma.ly/team/hobel\""
         print "readme = \"README.crates-io.md\""
         print "keywords = [\"gui\", \"ui\", \"wgpu\", \"graphics\", \"framework\"]"
         print "categories = [\"gui\", \"graphics\"]"
@@ -432,7 +432,7 @@ rewrite_crate_manifest() {
         print "targets = [\"x86_64-unknown-linux-gnu\"]"
         print ""
         print "[lib]"
-        print "name = \"rune\""
+        print "name = \"hobel\""
       } else {
         print "readme = false"
         print "exclude = [\"tests/*\", \"examples/*\", \"benches/*\"]"
@@ -461,31 +461,31 @@ rewrite_crate_manifest() {
         if ($0 ~ /^publish[ \t]*=/) { next }
         if ($0 ~ /^(autotests|autoexamples|autobenches)[ \t]*=/) { next }
         if ($0 ~ /^repository[ \t]*=|^homepage[ \t]*=|^documentation[ \t]*=|^readme[ \t]*=|^exclude[ \t]*=/) { next }
-        if (pub_name == "rune-ui-text" && $0 ~ /^license(\.workspace)?[ \t]*=/) {
+        if (pub_name == "hobel-ui-text" && $0 ~ /^license(\.workspace)?[ \t]*=/) {
           print "license = \"" lic "\""
           next
         }
-        if (pub_name != "rune-ui" && $0 ~ /^description[ \t]*=[ \t]*"/) {
+        if (pub_name != "hobel-ui" && $0 ~ /^description[ \t]*=[ \t]*"/) {
           desc = $0
           sub(/^description[ \t]*=[ \t]*"/, "", desc)
           sub(/"[ \t]*$/, "", desc)
-          if (desc !~ /^Internal crate of rune-ui:/) {
-            desc = "Internal crate of rune-ui: " desc
+          if (desc !~ /^Internal crate of hobel-ui:/) {
+            desc = "Internal crate of hobel-ui: " desc
           }
           print "description = \"" desc "\""
           next
         }
       }
-      if (pub_name == "rune-ui-text" && $0 ~ /^tiny-skia-path[ \t]*=/) {
-        print "tiny-skia-path = { package = \"rune-ui-tiny-skia-path\", version = \"=" ver "\", path = \"../../vendor/tiny-skia-path\" }"
+      if (pub_name == "hobel-ui-text" && $0 ~ /^tiny-skia-path[ \t]*=/) {
+        print "tiny-skia-path = { package = \"hobel-ui-tiny-skia-path\", version = \"=" ver "\", path = \"../../vendor/tiny-skia-path\" }"
         next
       }
       # Upstream crates.io parley_engine 0.12.0 does not define the patch-only
       # `line-dictionaries` feature; Cargo rejects publishing a crate that requests an
       # unknown feature from crates.io. Dropping it in the staged manifest lets
-      # rune-ui-text publish cleanly while vendor/parley_engine still uses Windows icu.dll
+      # hobel-ui-text publish cleanly while vendor/parley_engine still uses Windows icu.dll
       # for word and SA line boundaries (and `segmenter-dictionaries` still opts into ICU4X).
-      if (pub_name == "rune-ui-text" && $0 ~ /^parley_engine[ \t]*=.*line-dictionaries/) {
+      if (pub_name == "hobel-ui-text" && $0 ~ /^parley_engine[ \t]*=.*line-dictionaries/) {
         print "parley_engine = { workspace = true }"
         next
       }
@@ -624,17 +624,17 @@ scan_tree "unpacked .crate archives" "$UNPACKED_DIR"
 {
   cat <<EOF
 [package]
-name = "rune-ui-consumer-smoke"
+name = "hobel-ui-consumer-smoke"
 version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["rune-ui/default"]
-webgl = ["rune-ui/webgl"]
-embedded-fonts = ["rune-ui/embedded-fonts"]
+default = ["hobel-ui/default"]
+webgl = ["hobel-ui/webgl"]
+embedded-fonts = ["hobel-ui/embedded-fonts"]
 
 [dependencies]
-rune-ui = { version = "=$VERSION", default-features = false }
+hobel-ui = { version = "=$VERSION", default-features = false }
 
 [patch.crates-io]
 EOF
@@ -648,8 +648,8 @@ EOF
 } > "$CONSUMER_DIR/Cargo.toml"
 
 cat > "$CONSUMER_DIR/src/main.rs" <<'EOF'
-use rune::render::cpu_boot::{CpuPainter, Scene, Target};
-use rune::{AppSpec, Color, Cx, El, Env, Runtime, col, text};
+use hobel::render::cpu_boot::{CpuPainter, Scene, Target};
+use hobel::{AppSpec, Color, Cx, El, Env, Runtime, col, text};
 
 fn view(_: &(), _: &mut Cx<()>) -> El {
     col()
@@ -657,7 +657,7 @@ fn view(_: &(), _: &mut Cx<()>) -> El {
         .h_full()
         .center()
         .fill(Color { r: 0.1, g: 0.12, b: 0.16, a: 1.0 })
-        .child(text("Hello, Rune").color(Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }))
+        .child(text("Hello, Hobel").color(Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }))
 }
 
 #[allow(dead_code)]
@@ -691,7 +691,7 @@ fn render_offscreen() -> usize {
 
 fn main() {
     let lit = render_offscreen();
-    println!("rune-ui consumer smoke ok: {lit} lit pixels");
+    println!("hobel-ui consumer smoke ok: {lit} lit pixels");
 }
 
 #[cfg(test)]
@@ -725,7 +725,7 @@ if [ -z "${CARGO_REGISTRY_TOKEN:-}" ]; then
   exit 1
 fi
 
-UA="rune-publish-crates (https://github.com/anomalyco/rune)"
+UA="hobel-publish-crates (https://github.com/furbyhaxx/hobel)"
 
 crate_already_published() {
   local pkg="$1"

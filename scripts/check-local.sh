@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast, opt-in local developer checks for Rune.
+# Fast, opt-in local developer checks for Hobel.
 # Usage: scripts/check-local.sh [--wasm] [--hot] [--features] [--all] [--tests] [--help]
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -8,7 +8,7 @@ usage() {
   cat <<'EOF'
 Usage: scripts/check-local.sh [options]
 
-Fast, opt-in local checks for Rune.
+Fast, opt-in local checks for Hobel.
 
 Default steps:
   1. scripts/file-size.sh (includes scripts/folder-shape.sh)
@@ -20,8 +20,8 @@ Default steps:
 Options:
   --wasm        Also run cargo check-wasm and cargo check-webgl (warnings warn)
   --strict      Run strict web lints (cargo lint-wasm and cargo lint-webgl, warnings denied)
-  --hot         Also run cargo check-hot (rune with --features hot)
-  --features    Also check optional/no-default feature sets (gpu counters, Linux noop, rune optional features, rune-kit --all-features)
+  --hot         Also run cargo check-hot (hobel with --features hot)
+  --features    Also check optional/no-default feature sets (gpu counters, Linux noop, hobel optional features, hobel-kit --all-features)
   --all         Check and lint --workspace --all-targets instead of default members (includes --hot and --features)
   --tests       Also run cargo test-fast
   -h, --help    Show this help message and exit
@@ -154,13 +154,13 @@ if [ "$run_features" -eq 1 ] || [ "$run_all" -eq 1 ]; then
   if [ "$(uname -s)" = "Linux" ]; then
     run_step "cargo check-linux-noop" cargo check-linux-noop
   fi
-  run_step "rune optional features" cargo check -p rune --features tooling,keys-overlay,frame-profile,native-file-dialog,baseline-taffy --tests
-  run_step "rune-kit --all-features" cargo check -p rune-kit --all-features --tests
-  run_step "no-default-features tests" cargo check --no-default-features -p rune -p rune-gpu -p rune-image -p rune-media -p rune-text -p rune-spell -p rune-kit --tests
+  run_step "hobel optional features" cargo check -p hobel --features tooling,keys-overlay,frame-profile,native-file-dialog,baseline-taffy --tests
+  run_step "hobel-kit --all-features" cargo check -p hobel-kit --all-features --tests
+  run_step "no-default-features tests" cargo check --no-default-features -p hobel -p hobel-gpu -p hobel-image -p hobel-media -p hobel-text -p hobel-spell -p hobel-kit --tests
 fi
 
 if [ "$run_tests" -eq 1 ]; then
-  run_step "cargo test-fast" env RUNE_PAINT_KEEP_STRICT=1 cargo test-fast
+  run_step "cargo test-fast" env HOBEL_PAINT_KEEP_STRICT=1 cargo test-fast
 fi
 
 total_elapsed=$((SECONDS - total_start))

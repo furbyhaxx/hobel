@@ -1,6 +1,6 @@
 name: site
 
-# Deploys the docs site in site/. dev deploys https://dev.anoma.ly/team/rune, production deploys https://anoma.ly/team/rune.
+# Deploys the docs site in site/. dev deploys https://dev.anoma.ly/team/hobel, production deploys https://anoma.ly/team/hobel.
 on:
   push:
     branches: [dev, production]
@@ -30,7 +30,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: arn:aws:iam::604439173067:role/github/rune-${{ github.ref_name == 'dev' && 'dev' || 'release' }}
+          role-to-assume: arn:aws:iam::604439173067:role/github/hobel-${{ github.ref_name == 'dev' && 'dev' || 'release' }}
           role-session-name: site-${{ github.run_id }}
           aws-region: us-east-1
       - uses: actions/setup-node@v5

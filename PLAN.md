@@ -1,19 +1,19 @@
-# Rune: plan
+# Hobel: plan
 
-*For how Rune works in code today, see [`ARCHITECTURE.md`](ARCHITECTURE.md). Research notes behind
+*For how Hobel works in code today, see [`ARCHITECTURE.md`](ARCHITECTURE.md). Research notes behind
 specific decisions live in [`research/`](research/). Items marked **Target** describe planned
 direction not yet built.*
 
 ## The short version
 
-Rune is a Rust GPU UI framework with its own renderer, text pipeline, layout store, state model,
+Hobel is a Rust GPU UI framework with its own renderer, text pipeline, layout store, state model,
 analytic springs, and native platform bridges, built for 120 Hz feel across macOS, Windows, Linux,
 web, iOS, and Android—and designed from day one to be written and verified headlessly by coding
 agents.
 
-**Direction:** Rune apps carry their own token-driven design language on every platform rather than
+**Direction:** Hobel apps carry their own token-driven design language on every platform rather than
 imitating per-OS controls, while keeping behaviour native (IME, accessibility, windowing,
-clipboard, scroll momentum). Rune itself ships no brand: `themes/opencode` and `rune-kit` are the
+clipboard, scroll momentum). Hobel itself ships no brand: `themes/opencode` and `hobel-kit` are the
 reference theme and component library, proven by recreating OpenCode Desktop natively across all
 three desktops.
 
@@ -22,15 +22,15 @@ three desktops.
 | Language | Rust (2024), thin `objc2`/JNI/Swift host shims where an OS API requires them | Zig, C++, Swift-only |
 | GPU | Native Apple Metal backend (`metal-backend`, `objc2-metal` via `wgpu::custom`) by default on macOS; `wgpu` on Windows, Linux, web, Android, and by default on iOS | Hand-written Vulkan/D3D12 |
 | Renderer | Single instanced 128-byte uber-quad SDF pass + R8 glyph atlas + GPU outline text (`Windfoil`, `Slug`, `Lcd`); inline soft-edge clips; `vello_gpu` sparse strips for complex vector art remain **Target** | Compute Vello, Skia |
-| Look | Brand-free semantic token core + `rune-kit` + external theme crates (`themes/opencode`); optional Apple `NSGlassEffectView` / Windows Mica / Wayland blur underlays | Framework-baked brand |
+| Look | Brand-free semantic token core + `hobel-kit` + external theme crates (`themes/opencode`); optional Apple `NSGlassEffectView` / Windows Mica / Wayland blur underlays | Framework-baked brand |
 | Text | Parley + HarfRust + skrifa + fontique with two-tier shape/rewrap cache; `FontSmoothing::On` (CoreGraphics pipeline port) on macOS/Mac web, `WindfoilChromium` elsewhere | CoreText-only, cosmic-text |
-| Text editing / IME | **Built:** `TextEdit` (`rune-edit`: rich marks, blocks, pills, multi-caret, undo) + native IME bridges (macOS, Windows, Wayland, Android, web `<textarea>`). **Target:** rope/`sum_tree` backing and iOS `UITextInput` | Unpatched `winit` IME, hidden native fields |
-| Layout | Taffy (flex, grid, block) over `rune-taffy::LayoutStore` plus `virtual_rows` virtualization | Custom flexbox solver, SwiftUI proposals |
-| State | Plain Rust `S`, keyed retained `El` tree, queued `&mut S` handlers, `Live<T>` bindings, explicit `rune::machine` state machines | Signals, `Rc<RefCell>` entities, immediate mode |
+| Text editing / IME | **Built:** `TextEdit` (`hobel-edit`: rich marks, blocks, pills, multi-caret, undo) + native IME bridges (macOS, Windows, Wayland, Android, web `<textarea>`). **Target:** rope/`sum_tree` backing and iOS `UITextInput` | Unpatched `winit` IME, hidden native fields |
+| Layout | Taffy (flex, grid, block) over `hobel-taffy::LayoutStore` plus `virtual_rows` virtualization | Custom flexbox solver, SwiftUI proposals |
+| State | Plain Rust `S`, keyed retained `El` tree, queued `&mut S` handlers, `Live<T>` bindings, explicit `hobel::machine` state machines | Signals, `Rc<RefCell>` entities, immediate mode |
 | Animation | Analytic spring tracks (`Spring::new(duration, bounce)`) sampled on the main thread today (`ARCHITECTURE.md`); dedicated display-link render thread over a command channel is **Target** | Animating by re-running views |
 | Accessibility | AccessKit (NSAccessibility, UI Automation, AT-SPI) + web DOM mirror, shared with headless agent `--tree` inspection | Custom per-OS a11y trees |
 | Shells | Vendored `winit` + native per-platform bridges (`platform/macos`, `win32`, `wayland`/`layer_shell`, `android`, Apple `LayerHost` `CAMetalLayer`, web `<canvas>`) | Unpatched `winit` alone, SDL3 |
-| Hot reload | **Built:** `rune dev` / `hot` feature via `subsecond::HotFn` on desktop, plus `rune-psychoscript`. **Target:** ≤ 100 ms live token/literal reload without recompile and iPhone split-process dev mode | View DSL interpreters |
+| Hot reload | **Built:** `hobel dev` / `hot` feature via `subsecond::HotFn` on desktop, plus `hobel-psychoscript`. **Target:** ≤ 100 ms live token/literal reload without recompile and iPhone split-process dev mode | View DSL interpreters |
 
 ---
 
@@ -65,11 +65,11 @@ UI stacks ([01](research/01-gpui-zed-warp.md), [02](research/02-rust-ui-ecosyste
 6. **Owned, not wrapped.** Depend on focused engines (Taffy, Parley, AccessKit), never on another
    UI framework.
 7. **Engineered for agent velocity and verification:**
-   - **Fast path + reference oracle:** scalar CPU reference rendering (`crates/rune-ref`) and
+   - **Fast path + reference oracle:** scalar CPU reference rendering (`crates/hobel-ref`) and
      CoreText/Storybook diffs validate GPU shaders and text pipelines ([24](research/24-reference-renderer.md)).
    - **Data-oriented runtime:** flat arenas, `#[repr(C)]` type-erased `RuntimeCore`, zero steady
      frame allocations enforced by counting-allocator tests, and precompiled shaders.
-   - **Explicit state machines:** modal and timed logic uses `rune::machine` enums and pure `step`
+   - **Explicit state machines:** modal and timed logic uses `hobel::machine` enums and pure `step`
      functions fenced by `Attempt` tokens.
 
 ## 3. Architecture
@@ -108,13 +108,13 @@ render thread over a serializable command channel remains **Target** ([06](resea
 
 - **4.1 Language:** Rust 2024 with `#![forbid(unsafe_code)]` in pure-Rust crates and isolated FFI
   leaf modules ([04](research/04-language-gpu-renderer.md)).
-- **4.2 GPU:** `crates/rune-gpu` runs Rune's native `objc2-metal` backend (`metal-backend`) via
+- **4.2 GPU:** `crates/hobel-gpu` runs Hobel's native `objc2-metal` backend (`metal-backend`) via
   `wgpu::custom` by default on macOS ([34](research/34-own-gpu-plan.md)), and `wgpu` on Windows
   (D3D12 + WARP fallback), Linux (Vulkan), web (WebGPU + optional WebGL2), Android, and iOS.
   Built-in shaders precompile to `.metallib` on Apple and DXBC on Windows.
 - **4.3 Renderer:** one 128-byte uber-quad pipeline (`Classic`, `Windfoil`, `Lcd`) plus passes for
-  isolated layers, dual-filter backdrop blur, custom `Compositor` effects (`rune-fx`,
-  `rune-light`), and zero-copy `NativeSurface` video. `vello_gpu` sparse strips and Display P3
+  isolated layers, dual-filter backdrop blur, custom `Compositor` effects (`hobel-fx`,
+  `hobel-light`), and zero-copy `NativeSurface` video. `vello_gpu` sparse strips and Display P3
   wide gamut remain **Target**.
 - **4.4 Native backdrop sync:** `El::system_material` syncs macOS `NSGlassEffectView` /
   `NSVisualEffectView` frames in the drawable's `CATransaction` ([26](research/26-system-material-sync.md)),
@@ -122,14 +122,14 @@ render thread over a serializable command channel remains **Target** ([06](resea
 - **4.5 Text:** Parley + HarfRust + skrifa + fontique ([05](research/05-text-ime-a11y-layout.md),
   [23](research/23-text-quality.md), [28](research/28-resize-rewrap.md), [32](research/32-engine-plan.md)).
   Scale-animating text renders straight from GPU outlines in Windfoil/Slug modes.
-- **4.6 Text editing & IME:** `crates/rune-edit` (`TextEdit`) owns rich inline `Mark`s, atomic
+- **4.6 Text editing & IME:** `crates/hobel-edit` (`TextEdit`) owns rich inline `Mark`s, atomic
   `Mark::Pill` objects, paragraph blocks, multi-caret, bounded undo, and HTML clipboard support,
   paired with native IME bridges on macOS, Windows, Wayland, Android, and web. Rope/`sum_tree`
   storage for multi-megabyte files ([27](research/27-long-note-editing.md)) and iOS `UITextInput`
   with native selection handles/loupe ([03](research/03-flutter-apple-rive-figma.md)) remain
   **Target**.
-- **4.7 Layout:** Taffy over `rune-taffy::LayoutStore` ([32](research/32-engine-plan.md),
-  [37](research/37-what-to-own-next.md)), `El::virtual_rows`, and `rune::memo` subtree reuse
+- **4.7 Layout:** Taffy over `hobel-taffy::LayoutStore` ([32](research/32-engine-plan.md),
+  [37](research/37-what-to-own-next.md)), `El::virtual_rows`, and `hobel::memo` subtree reuse
   ([38](research/38-view-rerun-and-commit-cost.md)).
 - **4.8 State:** app state is a plain Rust struct `S` owned by `Runtime<S>`:
 
@@ -149,10 +149,10 @@ fn pill(s: &Recorder, _: &mut Cx<Recorder>) -> El {
 
 ## 5. Hot reload
 
-- **Built today:** desktop Rust function-body hot-patching via `rune dev` (`crates/rune-cli`) and
-  `scripts/rune-dev` (`hot` feature, `subsecond::HotFn` in `crates/rune/src/hot.rs`; ~1 s in the
+- **Built today:** desktop Rust function-body hot-patching via `hobel dev` (`crates/hobel-cli`) and
+  `scripts/hobel-dev` (`hot` feature, `subsecond::HotFn` in `crates/hobel/src/hot.rs`; ~1 s in the
   minimal [08](research/08-spike-hot-patch.md) spike, ~8 s on larger apps), plus sandboxed
-  JavaScript hot reload in `crates/rune-psychoscript`.
+  JavaScript hot reload in `crates/hobel-psychoscript`.
 - **Target:** ≤ 50 ms live token file reload, ≤ 100 ms AST literal reload without recompiling,
   runtime shader reload, and **split-process iPhone dev mode** (app side hot-patched on Mac,
   driving the iOS `LayerHost` player over USB via the §3 command stream; [07](research/07-hot-reload.md)).
@@ -161,20 +161,20 @@ fn pill(s: &Recorder, _: &mut Cx<Recorder>) -> El {
 
 - **Built today:** headless `--snap`, `--tree`, `--script`, `--window-script`, `--trace`,
   `--strip`, `--video`, and `--html` on a deterministic virtual clock; `App::playground` story
-  galleries; `scripts/motion-audit` smoothness/snap/hitch checks; `crates/rune-ref` CPU reference
+  galleries; `scripts/motion-audit` smoothness/snap/hitch checks; `crates/hobel-ref` CPU reference
   differential tests ([12](research/12-research-rendering.md), [14](research/14-research-determinism-verification.md),
   [24](research/24-reference-renderer.md)); zero-cost idle windows; `CpuFirst` instant desktop/web
   startup ([13](research/13-research-latency-startup.md)); and opt-in GPU spring tracks
-  (`crates/rune-gpu/src/springs.rs`, [17](research/17-research-perf-architecture.md)).
+  (`crates/hobel-gpu/src/springs.rs`, [17](research/17-research-perf-architecture.md)).
 - **Target ([09](research/09-agent-native-and-perf-targets.md), [16](research/16-research-agent-generative-ui.md)):**
   live inspector socket over a running window, pixel-to-`file:line` provenance buffer in
-  `rune-ref`, deterministic session record/replay files, scene layout/locale fuzzing across window
+  `hobel-ref`, deterministic session record/replay files, scene layout/locale fuzzing across window
   sizes and scripts, composited contrast auditing, and reserved-hardware CI frame-budget gates.
 
 ## 7. The design language
 
-- **Framework-level theming, zero baked-in brand:** `rune-core` provides `Theme` and OKLab/OKLCH
-  colour math; `crates/rune-kit` defines the semantic `Kit` schema (`Palette`, `Elevation`,
+- **Framework-level theming, zero baked-in brand:** `hobel-core` provides `Theme` and OKLab/OKLCH
+  colour math; `crates/hobel-kit` defines the semantic `Kit` schema (`Palette`, `Elevation`,
   `Type`, `Radius`, `Motion`, `Glyphs`, `Metrics`) and `Kit::neutral`.
 - **Reference theme & parity:** `themes/opencode` maps `@opencode/ui`'s light and dark tokens onto
   `Kit`, and `scripts/kit-diff.py` diffs `examples/kit-gallery` scenes against Playwright
@@ -182,7 +182,7 @@ fn pill(s: &Recorder, _: &mut Cx<Recorder>) -> El {
 
 ## 8. Performance targets
 
-CI currently runs `scripts/file-size.sh` and `cargo check -p rune -p rune-kit` on PRs/pushes,
+CI currently runs `scripts/file-size.sh` and `cargo check -p hobel -p hobel-kit` on PRs/pushes,
 Android cross-checks/APK builds (`android.yml`), scheduled/manual macOS test suites
 (`macos-tests.yml`), and `site` / `www` deployments. Reserved-hardware wall-clock gates remain
 **Target**:
@@ -204,17 +204,17 @@ Android cross-checks/APK builds (`android.yml`), scheduled/manual macOS test sui
 2. **Large single-field documents:** editing a 50+ KB single `TextEdit` field reshapes the full
    buffer until per-paragraph composite layouts or rope backing land ([27](research/27-long-note-editing.md)).
 3. **Cross-platform driver variance:** mitigated by owning native Metal on macOS, `CpuFirst`
-   software-adapter fallbacks on Windows/Linux/web, and `rune-ref` differential tests.
+   software-adapter fallbacks on Windows/Linux/web, and `hobel-ref` differential tests.
 
 ## 10. Milestones
 
 | Milestone | Scope | Status |
 |---|---|---|
-| **M0–M1** Core, theming, gallery, site | `rune` core, Taffy layout, analytic springs, `rune-kit`, `themes/opencode`, headless `--snap`/`--tree`/`--trace`, `site/` and `www/` | **Built** |
+| **M0–M1** Core, theming, gallery, site | `hobel` core, Taffy layout, analytic springs, `hobel-kit`, `themes/opencode`, headless `--snap`/`--tree`/`--trace`, `site/` and `www/` | **Built** |
 | **M2** Desktop settings & shells | Native menus, trays, shortcuts, file dialogs, IME bridges, AccessKit, `metal-backend` on macOS | **Built** |
-| **M3** Flagship desktop apps | `rune-kit` app shell, streaming Markdown, 80-language syntax (`rune-highlights`), 17 Mermaid diagrams (`rune-mermaid`), virtualized Tree/Table/DiffView | **Built** |
+| **M3** Flagship desktop apps | `hobel-kit` app shell, streaming Markdown, 80-language syntax (`hobel-highlights`), 17 Mermaid diagrams (`hobel-mermaid`), virtualized Tree/Table/DiffView | **Built** |
 | **M4** Mac overlays & materials | Non-activating `NSPanel` / Wayland `wlr-layer-shell` / Win32 overlays, `NSGlassEffectView` transaction sync, zero-copy video | **Built** |
 | **M5** Web (`wasm32`) | WebGPU + WebGL2 canvas host, DOM a11y mirror, sliding `<textarea>` IME, `CpuFirst`, static `--html` export ([`WEB.md`](WEB.md)) | **Built** |
 | **M6** iOS | `LayerHost` `CAMetalLayer` embedding and precompiled iOS `.metallib` built; `UITextInput` + split-process dev mode **Target** | **In progress** |
-| **M7** Android | Native `RuneView` JNI host, touch/IME/clipboard, APK tooling and CI ([`ANDROID.md`](ANDROID.md)) | **Built** |
+| **M7** Android | Native `HobelView` JNI host, touch/IME/clipboard, APK tooling and CI ([`ANDROID.md`](ANDROID.md)) | **Built** |
 | **M8** Render thread & inspector | Dedicated render thread over serializable command channel (§3), live inspector socket, rope `TextEdit`, CI perf/fuzz gates | **Target** |

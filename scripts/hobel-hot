@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Hot reload for a Rune app, compiled and run on this machine: `scripts/rune-dev --local` under the
+# Hot reload for a Hobel app, compiled and run on this machine: `scripts/hobel-dev --local` under the
 # flags apps already pass. Saved edits to function bodies in the --patch files patch into the open
 # window; any other edit rebuilds and restarts the app, so apps should restore their own state
 # (tabs, route, drafts) at launch.
-#   scripts/rune-hot --manifest app/Cargo.toml --patch src/view.rs [--patch …] [--port 18745] \
+#   scripts/hobel-hot --manifest app/Cargo.toml --patch src/view.rs [--patch …] [--port 18745] \
 #     [-- APP ARGS]
-# Needs Dioxus CLI 0.7.10 as `dx` in Cargo's bin directory (RUNE_DX overrides the path).
-# RUNE_DEV_WRAP runs the build and the app under a command prefix (a build-queue lease, say);
+# Needs Dioxus CLI 0.7.10 as `dx` in Cargo's bin directory (HOBEL_DX overrides the path).
+# HOBEL_DEV_WRAP runs the build and the app under a command prefix (a build-queue lease, say);
 # without it they run under plain cargo.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -17,8 +17,8 @@ while [[ $# -gt 0 ]]; do
     --patch) patches+=(--patch "$2"); shift 2 ;;
     --port) port=$2; shift 2 ;;
     --) shift; break ;;
-    *) echo "rune-hot: unknown flag $1" >&2; exit 2 ;;
+    *) echo "hobel-hot: unknown flag $1" >&2; exit 2 ;;
   esac
 done
-[[ -n $manifest ]] || { echo "rune-hot: --manifest is required" >&2; exit 2; }
-exec python3 "$here/rune-dev" --local --manifest-path "$manifest" ${patches[@]+"${patches[@]}"} --port "$port" -- "$@"
+[[ -n $manifest ]] || { echo "hobel-hot: --manifest is required" >&2; exit 2; }
+exec python3 "$here/hobel-dev" --local --manifest-path "$manifest" ${patches[@]+"${patches[@]}"} --port "$port" -- "$@"

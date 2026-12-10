@@ -1,21 +1,21 @@
 # Third-Party Notices
 
-Rune incorporates the third-party assets and libraries listed below. Original copyright notices and license texts are preserved for attribution and redistribution compliance. Bundled fonts under `crates/rune/assets/`, `themes/`, and `www/public/fonts/` and vendored packages under `vendor/` and `crates/rune-highlights/vendor/` ship their own license files alongside those assets.
+Rune incorporates the third-party assets and libraries listed below. Original copyright notices and license texts are preserved for attribution and redistribution compliance. Bundled fonts under `crates/hobel/assets/`, `themes/`, and `www/public/fonts/` and vendored packages under `vendor/` and `crates/hobel-highlights/vendor/` ship their own license files alongside those assets.
 
 ---
 
-## 1. KaTeX Math Fonts (`crates/rune-kit/assets/math/katex-fonts.pack.deflate`, feature `rune-kit/math`)
+## 1. KaTeX Math Fonts (`crates/hobel-kit/assets/math/katex-fonts.pack.deflate`, feature `rune-kit/math`)
 
-Bundled from `ratex-katex-fonts 0.1.16` (origin: KaTeX, `https://github.com/KaTeX/KaTeX`). Verbatim notices and the full SIL Open Font License 1.1 text are shipped in `crates/rune-kit/assets/math/FONT_NOTICE.txt` and `crates/rune-kit/assets/math/OFL.txt`.
+Bundled from `ratex-katex-fonts 0.1.16` (origin: KaTeX, `https://github.com/KaTeX/KaTeX`). Verbatim notices and the full SIL Open Font License 1.1 text are shipped in `crates/hobel-kit/assets/math/FONT_NOTICE.txt` and `crates/hobel-kit/assets/math/OFL.txt`.
 
 - **KaTeX Fonts** (20 TrueType faces with Reserved Font Names `KaTeX_*`: `KaTeX_AMS-Regular`, `KaTeX_Caligraphic-Bold`, `KaTeX_Caligraphic-Regular`, `KaTeX_Fraktur-Bold`, `KaTeX_Fraktur-Regular`, `KaTeX_Main-Bold`, `KaTeX_Main-BoldItalic`, `KaTeX_Main-Italic`, `KaTeX_Main-Regular`, `KaTeX_Math-BoldItalic`, `KaTeX_Math-Italic`, `KaTeX_SansSerif-Bold`, `KaTeX_SansSerif-Italic`, `KaTeX_SansSerif-Regular`, `KaTeX_Script-Regular`, `KaTeX_Size1-Regular`, `KaTeX_Size2-Regular`, `KaTeX_Size3-Regular`, `KaTeX_Size4-Regular`, `KaTeX_Typewriter-Regular`)
-  - License: **SIL Open Font License, Version 1.1** (`crates/rune-kit/assets/math/OFL.txt`)
+  - License: **SIL Open Font License, Version 1.1** (`crates/hobel-kit/assets/math/OFL.txt`)
   - Copyright (c) 2009–2010 Design Science, Inc.
   - Copyright (c) 2014–2018 Khan Academy (KaTeX)
 
 ---
 
-## 2. Sandboxed LaTeX Display-Math Typesetter (`crates/rune-kit/assets/math/ratex-math.wasm.deflate`, feature `rune-kit/math`)
+## 2. Sandboxed LaTeX Display-Math Typesetter (`crates/hobel-kit/assets/math/ratex-math.wasm.deflate`, feature `rune-kit/math`)
 
 Built reproducibly from `tools/ratex-math-wasm/` (`scripts/build-math-wasm.sh`):
 
@@ -25,12 +25,12 @@ Built reproducibly from `tools/ratex-math-wasm/` (`scripts/build-math-wasm.sh`):
 
 ---
 
-## 3. Chromium Windows Cursor Bitmaps (`crates/rune/src/input/cursor/*.png`)
+## 3. Chromium Windows Cursor Bitmaps (`crates/hobel/src/input/cursor/*.png`)
 
-18 PNG cursor images derived from Chromium's Windows cursor resources (`ui/resources/cursors/*.cur` in `https://chromium.googlesource.com/chromium/src`, declared in `ui/resources/ui_unscaled_resources.grd`). Each 32×32 1-bit `.cur` bitmap was converted to a 64×64 RGBA PNG by doubling each pixel (2× nearest-neighbor) while preserving its original hot spot in `crates/rune/src/input/cursor.rs`:
+18 PNG cursor images derived from Chromium's Windows cursor resources (`ui/resources/cursors/*.cur` in `https://chromium.googlesource.com/chromium/src`, declared in `ui/resources/ui_unscaled_resources.grd`). Each 32×32 1-bit `.cur` bitmap was converted to a 64×64 RGBA PNG by doubling each pixel (2× nearest-neighbor) while preserving its original hot spot in `crates/hobel/src/input/cursor.rs`:
 
 - **`Cursor::Cell` (Windows)** — `cell.png` from `ui/resources/cursors/cell.cur`, hot spot `[7, 7]` (added in #582)
-- **Middle-click autoscroll pan cursors (Windows and Linux, `crates/rune/src/runtime/input/autoscroll.rs`)** — 11 files (`pan_east.png`, `pan_west.png`, `pan_north.png`, `pan_south.png`, `pan_north_east.png`, `pan_north_west.png`, `pan_south_east.png`, `pan_south_west.png`, `pan_middle.png`, `pan_middle_horizontal.png`, `pan_middle_vertical.png`) from `ui/resources/cursors/pan_*.cur`, hot spot `[16, 16]` (added in #874)
+- **Middle-click autoscroll pan cursors (Windows and Linux, `crates/hobel/src/runtime/input/autoscroll.rs`)** — 11 files (`pan_east.png`, `pan_west.png`, `pan_north.png`, `pan_south.png`, `pan_north_east.png`, `pan_north_west.png`, `pan_south_east.png`, `pan_south_west.png`, `pan_middle.png`, `pan_middle_horizontal.png`, `pan_middle_vertical.png`) from `ui/resources/cursors/pan_*.cur`, hot spot `[16, 16]` (added in #874)
 - **`Cursor::Grab`, `Cursor::Grabbing`, `Cursor::ZoomIn`, `Cursor::ZoomOut` (Windows)** — `grab.png` (`hand_grab.cur`, hot spot `[13, 13]`), `grabbing.png` (`hand_grabbing.cur`, hot spot `[13, 13]`), `zoom_in.png` (`zoom_in.cur`, hot spot `[6, 6]`), `zoom_out.png` (`zoom_out.cur`, hot spot `[6, 6]`) (added in #2123)
 - **`Cursor::Alias`, `Cursor::Copy` (Windows)** — `alias.png` (`aliasb.cur`, hot spot `[7, 4]`), `copy.png` (`copy.cur`, hot spot `[7, 4]`) (added in #2379)
 
@@ -68,9 +68,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-## 4. Lucide Icons (`crates/rune-icons/src/`)
+## 4. Lucide Icons (`crates/hobel-icons/src/`)
 
-196 curated SVG icon definitions in `crates/rune-icons` are sourced from **Lucide Icons v1.88.0** (`https://github.com/lucide-icons/lucide`).
+196 curated SVG icon definitions in `crates/hobel-icons` are sourced from **Lucide Icons v1.88.0** (`https://github.com/lucide-icons/lucide`).
 
 - **Lucide Icons** — **ISC License**
 
@@ -121,4 +121,4 @@ SOFTWARE.
 
 ## Fluent System Icons
 
-Rune Fluent includes Microsoft's Regular and Filled icon fonts and codepoint maps. Copyright © 2020 Microsoft Corporation. Distributed under the [MIT license](crates/rune-fluent/assets/icons/LICENSE). [Pinned upstream source](crates/rune-fluent/assets/icons/README.md).
+Rune Fluent includes Microsoft's Regular and Filled icon fonts and codepoint maps. Copyright © 2020 Microsoft Corporation. Distributed under the [MIT license](crates/hobel-fluent/assets/icons/LICENSE). [Pinned upstream source](crates/hobel-fluent/assets/icons/README.md).
