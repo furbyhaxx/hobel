@@ -7,6 +7,7 @@ Only what currently applies or is planned stays here. Agents act on whatever the
 | `plans/` | executable work; `NNNN-<slug>/plan.md` | its work is merged |
 | `backlog/` | open work items `B-NNNN-<slug>.md`; pointers in code-tree `BACKLOG.md` | fixed or dropped |
 | `handoff/` | resume briefs | consumed |
+| `research/` | project-specific third-party findings (`RES-<slug>.md`) | its decision is made and recorded in a spec or plan |
 
 - Same topic, new facts: overwrite in place, bump `revision`, replace the single changelog entry. No second file, no "superseded" sections.
 - No longer applies: delete it (with its `evidence/`) in the commit that makes it obsolete. Trailers: `Artifact-Deleted: <id>`, `Reason: <one line>`, optional `Superseded-By: <id>`. Fix every reference to its path or id in the same commit. No archived status, no archive dir.
