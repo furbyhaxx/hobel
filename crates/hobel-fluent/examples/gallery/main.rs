@@ -248,6 +248,11 @@ fn main() {
             }),
             ("preferences", |s: &mut State| s.open(Page::Preferences)),
             ("components", |s: &mut State| s.open(Page::Components)),
+            ("commands", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Commands;
+                s.catalog.open_command_exhibit();
+            }),
             ("ratings", |s: &mut State| {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Inputs;
@@ -292,6 +297,7 @@ fn main() {
     })
     .color_scheme(ColorScheme::System)
     .titlebar(TitleBar::chrome())
+    .on_key_capture(catalog::command_shortcut)
     .on_focus(|s, f, _| s.focused = f);
     if hobel::extra_args().iter().any(|a| a == "--mica") {
         app = app

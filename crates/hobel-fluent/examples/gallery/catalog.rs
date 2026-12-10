@@ -1,6 +1,6 @@
 //! Interactive exhibits built with the public Fluent and Hobel APIs.
 use super::{Page, State, workspace};
-use hobel::{El, Orientation, PointerPress, TextEdit, col, row, text};
+use hobel::{Cx, El, KeyEvent, Orientation, PointerPress, TextEdit, Tx, col, row, text};
 use hobel_fluent::icons::IconSet;
 use hobel_fluent::{
     Button, ButtonAppearance, DrawerViewport, FluentTheme, Panel, TabBar, TabItem, Tooltip,
@@ -10,6 +10,7 @@ use hobel_kit::Kit;
 
 mod choices;
 mod collections;
+mod command_surface;
 mod editors;
 mod fields;
 mod icons;
@@ -41,6 +42,7 @@ pub(super) struct Catalog {
     pub(super) exhibit: Exhibit,
     choices: choices::Choices,
     collections: collections::Collections,
+    commands: command_surface::Showcase,
     editors: editors::Editors,
     fields: fields::Fields,
     tree: TreeModel<FileNode<()>>,
@@ -73,6 +75,7 @@ impl Default for Catalog {
             exhibit: Exhibit::Basics,
             choices: choices::Choices::default(),
             collections: collections::Collections::default(),
+            commands: command_surface::Showcase::default(),
             editors: editors::Editors::default(),
             fields: fields::Fields::default(),
             tree,
@@ -132,6 +135,10 @@ impl Catalog {
         self.editors.promote = true;
     }
 
+    pub(super) fn open_command_exhibit(&mut self) {
+        self.commands.promote = true;
+    }
+
     pub(super) fn dismiss(&mut self) {
         self.surface = Surface::Closed;
         self.overlays.dismiss();
@@ -139,6 +146,7 @@ impl Catalog {
         self.choices.dismiss();
         self.editors.dismiss();
         self.collections.dismiss();
+        self.commands.dismiss();
         self.fields.dismiss();
         self.rating.dismiss();
         self.jump.close();
@@ -146,12 +154,18 @@ impl Catalog {
     }
 }
 
+pub(super) fn command_shortcut(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if s.page != Page::Components || s.catalog.exhibit != Exhibit::Commands {
+        return false;
+    }
+    command_surface::shortcut(s, event, tx)
+}
+
 pub(super) fn view(
     s: &State,
     t: &FluentTheme,
-    dark: bool,
     compact: bool,
-    viewport: DrawerViewport,
+    cx: &Cx<State>,
     layer: &mut Vec<El>,
 ) -> El {
     const TABS: [(Exhibit, &str, &str); 7] = [
@@ -167,7 +181,7 @@ pub(super) fn view(
         .iter()
         .position(|(exhibit, _, _)| *exhibit == s.catalog.exhibit)
         .unwrap_or(0);
-    let k = t.kit(dark);
+    let k = t.kit(cx.system_dark());
     let content = match s.catalog.exhibit {
         Exhibit::Basics => workspace::components(s, t),
         Exhibit::Inputs => col().w_full().gap(8.0)
@@ -183,13 +197,16 @@ pub(super) fn view(
         Exhibit::Library => library(s, t, &k, layer),
         Exhibit::Commands => {
             let commands = commands(s, t, &k, layer);
-            let overlays = overlays::view(s, t, &k, viewport, layer);
-            let (first, second) = if s.catalog.overlays.promote {
-                (overlays, commands)
+            let overlays = overlays::view(s, t, &k, DrawerViewport::from_context(cx), layer);
+            let command_surface = command_surface::view(s, cx, t, layer);
+            let sections = if s.catalog.commands.promote {
+                [command_surface, commands, overlays]
+            } else if s.catalog.overlays.promote {
+                [overlays, commands, command_surface]
             } else {
-                (commands, overlays)
+                [commands, command_surface, overlays]
             };
-            col().w_full().gap(8.0).child(first).child(second)
+            col().w_full().gap(8.0).children(sections)
         }
         Exhibit::Icons => icons::view(s, t),
     };

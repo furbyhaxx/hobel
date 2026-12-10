@@ -4,6 +4,7 @@ Generic, brand-free, themable UI component library above `hobel`. Components rea
 
 ## Layout
 - `src/controls/`: buttons, text input, number field, color picker, checkboxes, switches, tabs, selects, etc.
+- `src/commands.rs` owns shared commands, state and shortcut dispatch. `src/headless/menu_bar.rs` uses Kit menus for top-level and nested keyboard navigation.
 - `src/containers/`, `src/overlays/`: layout containers, `Dialog`, popovers, sheets, menus.
 - `src/markdown.rs`, `src/markdown/`, `src/mermaid.rs`, `src/math/`: Markdown renderer (`markdown`), Mermaid blocks (`mermaid`), math (`math`).
 - `src/code_editor/`, `src/diff/`, `src/file_picker/`, `src/chart/`, `src/image_zoom/`: rich widgets.
@@ -17,6 +18,7 @@ Generic, brand-free, themable UI component library above `hobel`. Components rea
 - Use `Tree::cascade_checks` for model-owned branch checks with a separate chevron action.
 - Use `FieldBinding` and editor `build_with` methods when a downstream crate supplies field chrome and visible labels.
 - Use `TimePickerState` to keep time picker drafts separate from the accepted `TimeFieldState`. `ColorFields` pairs with `ColorPickerState` to synchronize preview, hex and channel editors.
+- Call `CommandSet::handle_shortcut` once from the owning window's key handler.
 - Use `headless::Rating` for score bounds, pointer preview, keyboard input and the committed accessibility value.
 - Never hardcode brand colours, brand fonts, or app-specific copy inside `hobel-kit`; read tokens from `Kit` and labels from `hobel::labels`.
 - `headless::Drawer` handles inline and modal side panel layout. Use `headless::Popover::mount_at` to anchor to an existing control.

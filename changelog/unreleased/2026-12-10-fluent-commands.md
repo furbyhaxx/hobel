@@ -1,0 +1,1 @@
+- Add Fluent MenuBar, CommandBar, Toolbar and Ribbon with shared Hobel Kit commands, keyboard navigation, shortcut dispatch and adaptive overflow.

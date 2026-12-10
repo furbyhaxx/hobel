@@ -21,6 +21,7 @@
 mod budget;
 mod chart;
 pub mod code_editor;
+mod commands;
 mod containers;
 mod controls;
 pub mod diff;
@@ -55,6 +56,10 @@ pub use chart::BarChart;
 pub use chart::LineChart;
 pub use code_editor::CodeEditor;
 pub use code_editor::IndentStyle;
+pub use commands::Command;
+pub use commands::CommandSet;
+pub use commands::CommandState;
+pub use commands::command_prefix;
 pub use containers::accordion::Accordion;
 pub use containers::accordion::AccordionItem;
 pub use containers::badge::Badge;

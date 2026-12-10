@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 14
+  revision: 15
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T16:43:08+01:00"
+  updated_at: "2026-12-10T17:03:12+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 14
-      reason: "Record editable and read-only ratings"
-      changes: ["Documented the shared rating state, input paths, and gallery verification"]
+    - revision: 15
+      reason: "Record shared notebook command surfaces"
+      changes: ["Documented menu navigation, toolbar overflow, ribbon groups, and compact gallery verification"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -84,6 +84,12 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - Field Notes uses whole stars for personal ratings and a half-star group average. Flutter's Fluent UI package documents the same use of whole-star entry and fractional averages. [Flutter RatingControl](https://pub.dev/documentation/fluent_ui/latest/fluent_ui/RatingControl-class.html)
 - Tests drive hover, mouse and touch activation, keyboard stepping, clearing, RTL, and assistive value actions. The same contrast palette test activates a Fluent switch and a Kit radio group. [Switch](https://fluent2.microsoft.design/components/web/react/core/switch/usage) · [RadioGroup](https://fluent2.microsoft.design/components/web/react/core/radiogroup/usage)
 - Run `cargo run -p hobel-fluent --example gallery -- --scene ratings` to open **Route feedback**. [Rating captures](evidence/rating.png)
+
+## Notebook commands
+
+- Kit's `CommandSet` supplies identity, labels, icons, shortcuts and current state to each surface. One owning window handler consumes a held shortcut without firing its command again. Field Notes binds commands to note selection, preview details, sorting and archived note visibility. [Fluent Menu](https://fluent2.microsoft.design/components/web/react/core/menu/usage) · [Fluent Toolbar](https://fluent2.microsoft.design/components/web/react/core/toolbar/usage)
+- MenuBar uses Kit submenu placement and restores focus one level at a time with Escape. CommandBar moves trailing actions into its overflow at measured widths and reserves a place for secondary actions. The gallery combines a scope-specific Toolbar with named command groups on the Ribbon's Notebook and View tabs. [Windows menus](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/menus) · [Windows CommandBar](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/command-bar) · [Windows Ribbon commands](https://learn.microsoft.com/en-us/windows/win32/windowsribbon/windowsribbon-introduction) · [Flutter CommandBar](https://pub.dev/documentation/fluent_ui/latest/fluent_ui/CommandBar-class.html)
+- Run `cargo run -p hobel-fluent --example gallery -- --scene commands`. Automated interaction tests switch top-level menus, enter and leave a submenu, suppress repeated shortcuts, change Ribbon tabs and resize with overflow open. The 1280-point dark capture shows keyboard entry into Note visibility. The 330-point light capture and accessibility tree show the checked action and disabled Open selection after one shortcut press and a repeat. [Command captures](evidence/commands.png)
 
 ## Navigation and tabs
 

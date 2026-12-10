@@ -1,6 +1,5 @@
 - B-0003 feature P2 — Implement iOS native backends for hobel-media and hobel-notify → .project/backlog/B-0003-ios-media-and-notify.md
 - B-0004 feature P3 — Optional companion crates for specialized device APIs (Contacts, Calendar, Telephony, Health, NFC, BLE, Sensors) → .project/backlog/B-0004-specialized-device-apis.md
-- B-0011 feature P2 — MenuBar, CommandBar, Ribbon and Toolbar → .project/backlog/B-0011-fluent-commands.md
 - B-0014 feature P2 — InfoBar, MessageBar, actionable Toast and InfoBadge → .project/backlog/B-0014-fluent-notifications.md
 - B-0015 feature P2 — Accordion, cards and dividers → .project/backlog/B-0015-fluent-disclosure.md
 - B-0016 feature P2 — Avatar, Persona and AvatarGroup → .project/backlog/B-0016-fluent-identity.md

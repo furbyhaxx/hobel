@@ -11,5 +11,6 @@ Fluent 2-inspired app components above `hobel` and `hobel-kit`. Depends on Hobel
 - `src/popover.rs` and `src/drawer.rs` supply Fluent overlay chrome above Kit placement and Hobel focus handling.
 - `src/collections.rs` supplies Fluent row and file-drop surfaces. Sorting and tree interaction use Kit.
 - `src/calendar_view.rs`, `src/time_picker.rs`, and `src/color_picker.rs` compose Kit calendars, time drafts and color editors.
+- `src/menu_bar.rs`, `src/command_bar.rs`, and `src/ribbon.rs` present Kit commands with Fluent interaction states and overflow.
 - `src/rating.rs` supplies star paint and a visible score for Kit's headless rating.
 - `examples/gallery/`: Field Notes showcase and named headless scenes. Check with `cargo check -p hobel-fluent --all-targets` and `cargo test -p hobel-fluent`.

@@ -35,9 +35,8 @@ pub(super) fn page(
             super::catalog::view(
                 s,
                 t,
-                dark,
                 width < 880.0 * text_scale,
-                hobel_fluent::DrawerViewport::from_context(cx),
+                cx,
                 layer,
             ),
         ),
