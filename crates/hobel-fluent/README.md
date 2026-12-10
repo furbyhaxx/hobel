@@ -12,7 +12,7 @@ cargo run -p hobel-fluent --example gallery
 
 Create and edit a note, find it with **Search notes**, and use **Archive note** and **Restore note** to move it between collections. **Preferences** changes list density and the editor’s word count. **Components** includes a browsable icon catalog, selection and range inputs, a tree, a calendar, a context menu, a confirmation dialog, a tooltip and a separate editable scratchpad window. Open **Menus and windows** and right-click **Notebook** to use its commands. Demo data lives in memory for the session.
 
-Under **Components → Pickers and fields**, type `rdg` in **Habitat**, then use the arrow keys to choose one of the two Ridge trails. In **Field guide query**, press Enter to submit a suggestion or your own query. In **Observation tags**, add tags and remove them with their buttons or press Backspace in the empty field. Open this exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene choices`.
+Under **Components → Pickers**, type `rdg` in **Habitat**, then use the arrow keys to choose one of the two Ridge trails. In **Field guide query**, press Enter to submit a suggestion or your own query. In **Observation tags**, add tags and remove them with their buttons or press Backspace in the empty field. Open this exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene choices`.
 
 Run `cargo run -p hobel-fluent --example gallery -- --scene pickers` to start at the outing calendar, time pickers and marker color. Use the calendar’s arrow keys to cross from February 29 into March. Open **Departure time** for 15-minute steps in a 12-hour clock, or **Check-in time** for 5-minute steps in a 24-hour clock. Apply confirms the draft. Cancel, Escape and clicking outside discard it. In **Marker color**, choose RGB or HSV, edit a channel or hex code, and adjust the preview’s opacity.
 
@@ -25,6 +25,8 @@ Run `cargo run -p hobel-fluent --example gallery -- --scene notifications` to op
 Run `cargo run -p hobel-fluent --example gallery -- --scene surfaces` to open **Field notebook**. The river walk card opens its note. The collections card has separate Notebook and Archive buttons. In **Collection details**, open one section at a time. In **Display details**, keep both panels open while changing your notebook and editor settings.
 
 Run `cargo run -p hobel-fluent --example gallery -- --scene identity` to open **Notebook contributors**. Use the `+2` button to select a hidden contributor and view their role and presence. The survey team uses a picture, and its reviewers use presence markers next to their names.
+
+Run `cargo run -p hobel-fluent --example gallery -- --scene media` to open **Notebook covers**. Use the arrow buttons or keyboard arrows to browse the artwork, then follow a slide’s link to its note. Turn on **Right-to-left navigation** to reverse the controls. **Play slideshow** starts rotation, which pauses when focus or the pointer enters the carousel.
 
 Under **Components → Form editors**, try the field info button, password reveal, keyboard steppers, and wrapping export notes. Clear **Workspace name** and select **Check name** to see inline validation. Open the exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene fields`.
 
@@ -95,6 +97,8 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `Popover`, `Flyout` | Anchored content with light dismissal. Flyout takes focus and can host nested flyouts. |
 | `TeachingTip` | Supplemental guidance anchored to an existing control, with dismiss and an optional action |
 | `Drawer` | Inline or modal side panel with a scrollable body, fixed header, and optional footer |
+| `Carousel`, `CarouselSlide`, `CarouselState` | Keyboard and pointer slide navigation, position announcements and optional pausable rotation |
+| `Image`, `Icon`, `Text`, `Link` | Alternate text and image fallback, named or decorative symbols, typography roles and wrapped navigation links |
 | `Avatar`, `Persona`, `AvatarGroup`, `Presence` | Pictures or initials, identifying text, labeled presence and a keyboard-accessible contributor overflow menu |
 | `Expander`, `Accordion`, `AccordionItem`, `AccordionState` | Settings-style disclosure and single-open or multi-open sections with lazy panel content |
 | `Card`, `Divider` | Preview, header, body and footer slots, plus horizontal or vertical separators with optional inset |

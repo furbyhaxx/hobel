@@ -299,9 +299,9 @@ fn gallery_tabs_keep_selection_and_focus_after_switching_to_vertical() {
     press(&mut app, Key::Down);
     assert!(app.state.catalog.exhibit == catalog::Exhibit::Library);
     press(&mut app, Key::End);
-    assert!(app.state.catalog.exhibit == catalog::Exhibit::Notifications);
+    assert!(app.state.catalog.exhibit == catalog::Exhibit::Media);
     press(&mut app, Key::Up);
-    assert!(app.state.catalog.exhibit == catalog::Exhibit::Fields);
+    assert!(app.state.catalog.exhibit == catalog::Exhibit::Notifications);
     press(&mut app, Key::Home);
     assert!(app.state.catalog.exhibit == catalog::Exhibit::Basics);
     press(&mut app, Key::Tab);

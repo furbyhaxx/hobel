@@ -15,5 +15,6 @@ Fluent 2-inspired app components above `hobel` and `hobel-kit`. Depends on Hobel
 - `src/notice.rs`, `src/info_badge.rs`, and `src/toast.rs` style inline notifications and badges and render Kit's window notification queue.
 - `src/accordion.rs` binds settings rows to Kit disclosure. `src/card.rs` and `src/divider.rs` compose cards and semantic or decorative rules.
 - `src/avatar.rs`, `src/persona.rs`, and `src/avatar_group.rs` style Kit identity and provide named presence and contributor overflow.
+- `src/media.rs` supplies media and typography treatments. `src/carousel.rs` binds Kit's slide selection and rotation to accessible controls.
 - `src/rating.rs` supplies star paint and a visible score for Kit's headless rating.
 - `examples/gallery/`: Field Notes showcase and named headless scenes. Check with `cargo check -p hobel-fluent --all-targets` and `cargo test -p hobel-fluent`.

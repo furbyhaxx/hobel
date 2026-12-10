@@ -10,6 +10,7 @@
 //! visual-state helpers).
 
 mod accordion;
+mod carousel;
 mod controls;
 mod disclosure;
 mod dismiss;
@@ -27,6 +28,7 @@ pub use crate::Grip;
 pub use crate::list_nav;
 pub use crate::overlays::combobox::rank_suggestions;
 pub use accordion::AccordionState;
+pub use carousel::CarouselState;
 pub use controls::Button;
 pub use controls::Checkbox;
 pub use controls::Switch;

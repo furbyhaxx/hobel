@@ -125,6 +125,7 @@ pub struct Tx {
     pub(crate) assistive: bool,
     /// Not `Tx::window_visible`, so a `Tx` no runtime made reads as visible.
     pub(crate) window_hidden: bool,
+    pub(crate) system_reduced_motion: bool,
     /// Confirmed maximized state of the host window (`Tx::window_maximized`).
     pub(crate) window_maximized: bool,
     /// Platform-applied programmatic pointer mode (`Tx::pointer_mode`).

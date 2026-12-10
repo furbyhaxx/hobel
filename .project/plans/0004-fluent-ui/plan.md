@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 18
+  revision: 19
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T17:41:37+01:00"
+  updated_at: "2026-12-10T17:49:56+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 18
-      reason: "Record contributor identity and presence"
-      changes: ["Documented image fallback, accessible persona labels, and keyboard overflow"]
+    - revision: 19
+      reason: "Record media treatments and controlled slide rotation"
+      changes: ["Documented image fallback, wrapped links, accessible carousel navigation and reduced motion"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -109,6 +109,12 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - Kit's Avatar keeps a fallback visible until the shared image handle has pixels. Initials use the first grapheme of the first and last words, including combining marks. The Fluent avatar can use a team shape and an optional presence marker. [Fluent Avatar](https://fluent2.microsoft.design/components/web/react/core/avatar/usage) · [Windows Person Picture](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/person-picture)
 - Persona exposes one name and a description with supporting text and the localized presence label. The presence-only layout keeps the glyph and status text. The focused overflow trigger in AvatarGroup names the exact number of hidden people and anchors a Kit menu; picking a person restores focus to that trigger. [Fluent Persona](https://fluent2.microsoft.design/components/web/react/core/persona/usage) · [Fluent AvatarGroup](https://fluent2.microsoft.design/components/web/react/core/avatargroup/usage)
 - Run `cargo run -p hobel-fluent --example gallery -- --scene identity`. The desktop screenshot shows the overflow menu using the keyboard. The compact Desert contrast screenshot shows the selected contributor, distinct presence glyphs and focus returned to the trigger. Tests cover a pending photo, failed decoding, single-word and non-Latin names, grapheme-safe initials and spoken names in the accessibility tree. [Identity captures](evidence/identity.png)
+
+## Notebook covers and media
+
+- Image uses Hobel's cache and fit modes in a stable frame. An app can replace the placeholder and supply alternate text when it conveys information. Decorative icons are hidden, while icon-only commands have names. Text exposes named typography roles and optional heading levels. Link uses Hobel's glyph hit and focus geometry across wrapped lines. [Fluent Image](https://fluent2.microsoft.design/components/web/react/core/image/usage) · [Fluent Icon](https://fluent2.microsoft.design/components/web/react/core/icon/usage) · [Fluent Text](https://fluent2.microsoft.design/components/web/react/core/text/usage) · [Fluent Link](https://fluent2.microsoft.design/components/web/react/core/link/usage)
+- Carousel mounts one slide at a time. Manual navigation announces the title and position. Optional rotation begins on request and pauses on navigation, hover, focus entry, a hidden window or reduced motion. Kit schedules only its next deadline. Hobel provides the same live reduced-motion setting to handlers and polls. [Fluent Carousel](https://fluent2.microsoft.design/components/web/react/core/carousel/usage) · [WAI-ARIA carousel pattern](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/)
+- Run `cargo run -p hobel-fluent --example gallery -- --scene media`. The desktop replay uses a physical Right arrow in RTL to wrap to the unavailable archival preview. The compact light replay focuses a two-line link to the river walk note. Runtime tests also exercise the link's activation geometry and pause rotation under changed system settings. [Media captures](evidence/media.png)
 
 ## Navigation and tabs
 

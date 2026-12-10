@@ -4,6 +4,11 @@
 use crate::Tx;
 
 impl Tx {
+    /// The host's reduced-motion preference as this handler or poll runs.
+    pub fn system_reduced_motion(&self) -> bool {
+        self.system_reduced_motion
+    }
+
     /// Switch this window between linear and sRGB (gamma-space) blending from the next frame,
     /// as if it had launched with `App::srgb_blend(enabled)`: a canvas can follow the document
     /// it shows. The window reconfigures its surface and rebuilds its renderer's pipelines once,

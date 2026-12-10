@@ -15,6 +15,7 @@ mod editors;
 mod fields;
 mod icons;
 mod identity;
+mod media;
 mod notifications;
 mod overlays;
 mod rating;
@@ -32,6 +33,7 @@ pub(super) enum Exhibit {
     Commands,
     Icons,
     Notifications,
+    Media,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -62,6 +64,7 @@ pub(super) struct Catalog {
     picked: String,
     identity: identity::Showcase,
     jump: ComboboxState,
+    media: media::Showcase,
     notifications: notifications::Showcase,
     progress_format_open: bool,
     rating: rating::Showcase,
@@ -99,6 +102,7 @@ impl Default for Catalog {
             picked: String::new(),
             identity: identity::Showcase::default(),
             jump: ComboboxState::default(),
+            media: media::Showcase::default(),
             notifications: notifications::Showcase::default(),
             progress_format_open: false,
             rating: rating::Showcase::default(),
@@ -126,6 +130,10 @@ impl Catalog {
     #[cfg(test)]
     pub(super) fn guide_check_state(&self, id: &str) -> Option<hobel_fluent::TreeCheckState> {
         self.tree.check_state(id)
+    }
+
+    pub(super) fn prepare_media(&mut self, cache: &hobel::ImageCache) {
+        self.media.prepare(cache);
     }
 
     pub(super) fn open_collections_exhibit(&mut self) {
@@ -177,6 +185,7 @@ impl Catalog {
         self.commands.dismiss();
         self.fields.dismiss();
         self.identity.dismiss();
+        self.media.dismiss();
         self.rating.dismiss();
         self.jump.close();
         self.progress_format_open = false;
@@ -191,7 +200,8 @@ pub(super) fn command_shortcut(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> 
 }
 
 pub(super) fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
-    s.catalog.notifications.queue.poll(now, tx)
+    let changed = s.catalog.notifications.queue.poll(now, tx);
+    s.catalog.media.poll(now, tx) || changed
 }
 
 pub(super) fn toaster(s: &State, theme: &FluentTheme, cx: &Cx<State>) -> El {
@@ -205,15 +215,16 @@ pub(super) fn view(
     cx: &Cx<State>,
     layer: &mut Vec<El>,
 ) -> El {
-    const TABS: [(Exhibit, &str, &str); 8] = [
+    const TABS: [(Exhibit, &str, &str); 9] = [
         (Exhibit::Basics, "basics", "Basic controls"),
         (Exhibit::Inputs, "inputs", "Selection"),
         (Exhibit::Library, "library", "Trees and dates"),
         (Exhibit::Commands, "commands", "Menus and windows"),
-        (Exhibit::Editors, "editors", "Pickers and fields"),
-        (Exhibit::Icons, "icons", "Icon catalog"),
+        (Exhibit::Editors, "editors", "Pickers"),
+        (Exhibit::Icons, "icons", "Icons"),
         (Exhibit::Fields, "fields", "Form editors"),
         (Exhibit::Notifications, "notifications", "Notifications"),
+        (Exhibit::Media, "media", "Media"),
     ];
     let selected = TABS
         .iter()
@@ -258,6 +269,7 @@ pub(super) fn view(
         }
         Exhibit::Icons => icons::view(s, t),
         Exhibit::Notifications => notifications::view(s, t, cx),
+        Exhibit::Media => media::view(s, cx, t),
     };
     let mut content = Some(content);
     let tabs = TABS.into_iter().map(|(exhibit, id, title)| {

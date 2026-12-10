@@ -234,6 +234,7 @@ fn main() {
         min_size: Some((330.0, 320.0)),
         setup: Some(|s: &mut State, waker| {
             let cache = ImageCache::new(waker);
+            s.catalog.prepare_media(&cache);
             s.covers = Some([
                 cache.load(&include_bytes!("art/river.png")[..]),
                 cache.load(&include_bytes!("art/ridge.png")[..]),
@@ -256,6 +257,10 @@ fn main() {
             ("surfaces", |s: &mut State| {
                 s.open(Page::Components);
                 s.catalog.open_surfaces_exhibit();
+            }),
+            ("media", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Media;
             }),
             ("notifications", |s: &mut State| {
                 s.open(Page::Components);
