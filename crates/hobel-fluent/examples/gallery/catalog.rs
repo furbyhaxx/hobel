@@ -5,6 +5,7 @@ use hobel_fluent::icons::IconSet;
 use hobel_fluent::{Button, ButtonAppearance, FluentTheme, Panel, TabBar, TabItem, controls::*};
 use hobel_kit::Kit;
 
+mod choices;
 mod editors;
 mod icons;
 mod scratchpad;
@@ -30,6 +31,7 @@ enum Surface {
 
 pub(super) struct Catalog {
     pub(super) exhibit: Exhibit,
+    choices: choices::Choices,
     editors: editors::Editors,
     tree: TreeModel<FileNode<()>>,
     picked: String,
@@ -59,6 +61,7 @@ impl Default for Catalog {
         tree.expand_all();
         Self {
             exhibit: Exhibit::Basics,
+            choices: choices::Choices::default(),
             editors: editors::Editors::default(),
             tree,
             picked: String::new(),
@@ -85,6 +88,7 @@ impl Catalog {
         self.tip_hover = false;
         self.tip_focus = false;
         self.date.close_picker();
+        self.choices.dismiss();
         self.jump.close();
         self.progress_format_open = false;
     }
@@ -113,7 +117,11 @@ pub(super) fn view(
     let content = match s.catalog.exhibit {
         Exhibit::Basics => workspace::components(s, t),
         Exhibit::Inputs => inputs(s, t, &k, layer),
-        Exhibit::Editors => editors::view(s, t, &k),
+        Exhibit::Editors => col()
+            .w_full()
+            .gap(8.0)
+            .child(choices::view(s, t, layer))
+            .child(editors::view(s, t, &k)),
         Exhibit::Library => library(s, t, &k, layer),
         Exhibit::Commands => commands(s, t, &k, layer),
         Exhibit::Icons => icons::view(s, t),

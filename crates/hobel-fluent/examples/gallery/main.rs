@@ -251,10 +251,14 @@ fn main() {
             }),
             ("preferences", |s: &mut State| s.open(Page::Preferences)),
             ("components", |s: &mut State| s.open(Page::Components)),
+            ("choices", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Editors;
+            }),
             ("search", |s: &mut State| {
                 s.open(Page::Preferences);
                 s.query.insert("river");
-                s.suggestions = search::Suggestions::Open { active: 0 };
+                s.suggestions = search::Suggestions::Open { highlight: None };
             }),
         ],
         ..AppSpec::new("Field Notes", (1280.0, 800.0), State::default, view)

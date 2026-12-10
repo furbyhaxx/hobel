@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 8
+  revision: 9
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T14:48:00+01:00"
+  updated_at: "2026-12-10T15:03:04+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 8
-      reason: "Complete navigation, tabs and breadcrumb overflow"
-      changes: ["Recorded the reusable navigation controls and gallery verification"]
+    - revision: 9
+      reason: "Complete editable choice controls"
+      changes: ["Recorded the shared suggestion controller and gallery verification"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -44,6 +44,12 @@ The [control review](evidence/controls/review.md) records the Windows captures, 
 The [crate inventory](../../../crates/hobel-fluent/README.md) lists the public components and gallery entry points. The [component backlog](../../../BACKLOG.md) covers remaining variants and component families. Each entry identifies the existing Hobel or Hobel Kit implementation, proposed ownership, Microsoft guidance and a concrete acceptance scenario.
 
 For each family, exercise a real task in the gallery using pointer and keyboard. Inspect accessible names, values and focus order. Compare the light, dark and Windows contrast states, including focus and disabled states, with the relevant platform guidance. Capture the state transitions a developer needs to reproduce. [Fluent component catalog](https://fluent2.microsoft.design/components/web/react/) · [Accessibility](https://fluent2.microsoft.design/accessibility) · [Design handoffs](https://fluent2.microsoft.design/handoffs)
+
+## Editable choices
+
+- `EditableChoice` uses a Hobel text editor and Kit’s suggestion state for ComboBox, AutoSuggestBox and TagPicker. The app supplies a name, option IDs, and display labels. Enter commits the active option, Escape restores the committed text, and IME confirmation takes precedence over selection. [Combobox](https://fluent2.microsoft.design/components/web/react/core/combobox/usage) · [AutoSuggestBox](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/auto-suggest-box)
+- **Pickers and fields** in Field Notes demonstrates fuzzy habitat lookup, free-text queries and individually removable observation tags. TagPicker filters out chosen IDs and Backspace removes the last tag when the input is empty. The title-bar search uses the same suggestion state with its own note results. [TagPicker](https://fluent2.microsoft.design/components/web/react/core/tagpicker/usage)
+- The runtime tests cover duplicate labels, disabled options, no results, pointer dismissal, keyboard selection, virtualized scrolling, IME and tag removal. The accessible input controls the named listbox and identifies its active option. [Gallery captures](evidence/editable-choices.png)
 
 ## Navigation and tabs
 

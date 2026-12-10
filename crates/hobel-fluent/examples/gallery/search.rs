@@ -1,39 +1,12 @@
 //! Title-bar suggestions keep the active route and text editor mounted.
 use super::state::{Page, State};
-use hobel::machine::Effects;
 use hobel::{El, HasPopup, Key, KeyEvent, Tx, col, el, icon, row, text};
 use hobel_fluent::{FluentTheme, SearchBox};
 use hobel_icons as glyph;
+use hobel_kit::headless::{SuggestionEffect, SuggestionEvent};
 
-#[derive(Clone, Copy, Default)]
-pub(super) enum Suggestions {
-    #[default]
-    Closed,
-    Open {
-        active: usize,
-    },
-}
-enum Event {
-    Edit(bool),
-    Highlight(usize),
-    Dismiss,
-    Choose(usize),
-}
-fn step(phase: &mut Suggestions, event: Event) -> Effects<usize> {
-    match event {
-        Event::Edit(true) => *phase = Suggestions::Open { active: 0 },
-        Event::Highlight(i) if matches!(phase, Suggestions::Open { .. }) => {
-            *phase = Suggestions::Open { active: i }
-        }
-        Event::Choose(index) if matches!(phase, Suggestions::Open { .. }) => {
-            *phase = Suggestions::Closed;
-            return Effects::one(index);
-        }
-        Event::Edit(false) | Event::Dismiss => *phase = Suggestions::Closed,
-        _ => {}
-    }
-    Effects::none()
-}
+pub(super) use hobel_kit::headless::SuggestionState as Suggestions;
+
 fn matches(s: &State) -> Vec<usize> {
     let needle = s.query.text.trim().to_lowercase();
     if needle.is_empty() {
@@ -50,64 +23,57 @@ fn matches(s: &State) -> Vec<usize> {
         .take(8)
         .collect()
 }
-fn choose(s: &mut State, index: usize, tx: &mut Tx) {
-    for i in step(&mut s.suggestions, Event::Choose(index)) {
-        s.go(Page::Note(i), tx);
+fn open_note(s: &mut State, id: &str, tx: &mut Tx) {
+    if let Ok(index) = id.parse() {
+        s.go(Page::Note(index), tx);
         tx.focus("note-title", true);
     }
 }
+
+fn edit(s: &mut State, show: bool) {
+    s.suggestions.step(SuggestionEvent::Edit { show }, &[]);
+}
+
 fn key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if ev.key == Key::Tab && !ev.mods.ctrl && !ev.mods.alt && !ev.mods.cmd {
-        step(&mut s.suggestions, Event::Dismiss);
+        s.suggestions.step(SuggestionEvent::Dismiss, &[]);
         return false;
     }
-    if s.query.preedit().is_some() || ev.mods != Default::default() {
+    if !s.suggestions.is_open() || s.query.text.trim().is_empty() {
         return false;
     }
-    let Suggestions::Open { active } = s.suggestions else {
+    let Some(action) = Suggestions::key_action(&s.query, ev, 5) else {
         return false;
     };
-    match ev.key {
-        Key::Escape => {
-            s.query.clear();
-            step(&mut s.suggestions, Event::Dismiss);
+    let ids: Vec<_> = matches(s).into_iter().map(|id| id.to_string()).collect();
+    let enabled: Vec<_> = ids.iter().map(String::as_str).collect();
+    let (handled, effects) = s.suggestions.step(
+        SuggestionEvent::Key {
+            action,
+            repeat: tx.key_repeat(),
+        },
+        &enabled,
+    );
+    for effect in effects {
+        match effect {
+            SuggestionEffect::Reveal(id) => tx.scroll_into_view(format!("match-{id}")),
+            SuggestionEffect::Choose(id) => open_note(s, id, tx),
+            SuggestionEffect::Dismissed => s.query.clear(),
+            SuggestionEffect::SubmitDraft => {}
         }
-        Key::Up | Key::Down | Key::Enter => {
-            let items = matches(s);
-            if !items.is_empty() {
-                let i = active.min(items.len() - 1);
-                if ev.key == Key::Enter {
-                    if !tx.key_repeat() {
-                        choose(s, items[i], tx);
-                    }
-                } else {
-                    let next = if ev.key == Key::Down {
-                        (i + 1) % items.len()
-                    } else {
-                        (i + items.len() - 1) % items.len()
-                    };
-                    step(&mut s.suggestions, Event::Highlight(next));
-                    tx.scroll_into_view(format!("match-{}", items[next]));
-                }
-            }
-        }
-        _ => return false,
     }
-    true
+    handled
 }
 
 pub(super) fn build(s: &State, t: &FluentTheme) -> (El, Option<El>) {
-    let active = match s.suggestions {
-        Suggestions::Open { active } if !s.query.text.trim().is_empty() => Some(active),
-        _ => None,
-    };
-    let items = if active.is_some() {
-        matches(s)
-    } else {
-        Vec::new()
-    };
-    let current = active.and_then(|i| items.get(i).copied());
-    let open = active.is_some();
+    let open = s.suggestions.is_open() && !s.query.text.trim().is_empty();
+    let items = if open { matches(s) } else { Vec::new() };
+    let ids: Vec<_> = items.iter().map(usize::to_string).collect();
+    let enabled: Vec<_> = ids.iter().map(String::as_str).collect();
+    let current = s
+        .suggestions
+        .active(&enabled)
+        .and_then(|id| id.parse::<usize>().ok());
     let mut field = SearchBox::with_input(
         "search",
         "Search notes",
@@ -121,21 +87,11 @@ pub(super) fn build(s: &State, t: &FluentTheme) -> (El, Option<El>) {
                 .has_popup(HasPopup::Listbox)
                 .expanded(open)
                 .on_input_change(|s: &mut State, _| {
-                    step(
-                        &mut s.suggestions,
-                        Event::Edit(!s.query.text.trim().is_empty()),
-                    );
+                    edit(s, !s.query.text.trim().is_empty());
                 })
                 .on_input_key(key)
                 .on_focus_change(|s: &mut State, focused, _| {
-                    step(
-                        &mut s.suggestions,
-                        if focused {
-                            Event::Edit(!s.query.text.trim().is_empty())
-                        } else {
-                            Event::Dismiss
-                        },
-                    );
+                    edit(s, focused && !s.query.text.trim().is_empty());
                 });
             if open {
                 input = input.controls("suggestions");
@@ -151,7 +107,7 @@ pub(super) fn build(s: &State, t: &FluentTheme) -> (El, Option<El>) {
         field = field.fill(t.canvas());
         field = field.corners([14.0, 14.0, 0.0, 0.0]);
     }
-    let popup = active.map(|_| {
+    let popup = open.then(|| {
         let mut list = col()
             .key("suggestions")
             .role("listbox")
@@ -170,7 +126,9 @@ pub(super) fn build(s: &State, t: &FluentTheme) -> (El, Option<El>) {
                     .color(t.secondary_text()),
             );
         }
-        for (position, id) in items.into_iter().enumerate() {
+        for id in items {
+            let option = id.to_string();
+            let hovered = option.clone();
             let n = &s.notes[id];
             let selected = current == Some(id);
             let ink = if selected {
@@ -223,9 +181,18 @@ pub(super) fn build(s: &State, t: &FluentTheme) -> (El, Option<El>) {
                         ),
                 )
                 .on_hover(move |s: &mut State| {
-                    step(&mut s.suggestions, Event::Highlight(position));
+                    s.suggestions
+                        .step(SuggestionEvent::Highlight(&hovered), &[&hovered]);
                 })
-                .on_press_tx(move |s: &mut State, tx| choose(s, id, tx));
+                .on_press_tx(move |s: &mut State, tx| {
+                    if s.query.preedit().is_none()
+                        && s.suggestions
+                            .step(SuggestionEvent::Choose(&option), &[&option])
+                            .0
+                    {
+                        open_note(s, &option, tx);
+                    }
+                });
             list = list.child(item);
         }
         let footer = text("Enter to open  ·  Esc to close")

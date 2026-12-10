@@ -1,6 +1,5 @@
 - B-0003 feature P2 — Implement iOS native backends for hobel-media and hobel-notify → .project/backlog/B-0003-ios-media-and-notify.md
 - B-0004 feature P3 — Optional companion crates for specialized device APIs (Contacts, Calendar, Telephony, Health, NFC, BLE, Sensors) → .project/backlog/B-0004-specialized-device-apis.md
-- B-0006 feature P1 — Editable ComboBox, AutoSuggestBox and TagPicker → .project/backlog/B-0006-fluent-editable-choice.md
 - B-0007 feature P1 — Fields, PasswordBox, NumberBox and text editing → .project/backlog/B-0007-fluent-fields.md
 - B-0008 feature P2 — CalendarView and time and color pickers → .project/backlog/B-0008-fluent-pickers.md
 - B-0009 feature P2 — RatingControl and selection feedback → .project/backlog/B-0009-fluent-rating.md

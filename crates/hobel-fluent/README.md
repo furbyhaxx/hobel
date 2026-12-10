@@ -12,6 +12,8 @@ cargo run -p hobel-fluent --example gallery
 
 Create and edit a note, find it with **Search notes**, and use **Archive note** and **Restore note** to move it between collections. **Preferences** changes list density and the editor’s word count. **Components** includes a browsable icon catalog, selection and range inputs, a tree, a calendar, a context menu, a confirmation dialog, a tooltip and a separate editable scratchpad window. Open **Menus and windows** and right-click **Notebook** to use its commands. Demo data lives in memory for the session.
 
+Under **Components → Pickers and fields**, type `rdg` in **Habitat**, then use the arrow keys to choose one of the two Ridge trails. In **Field guide query**, press Enter to submit a suggestion or your own query. In **Observation tags**, add tags and remove them with their buttons or press Backspace in the empty field. Open this exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene choices`.
+
 At desktop widths the app places search in the custom title bar and uses a side navigation pane. Below 1000 points the pane becomes a rail. Below 720 points a labeled Menu opens the destinations and the same search field moves below the title bar. Typing searches active and archived notes over the current page. Up and Down select a suggestion, Enter opens it, and Escape dismisses it. Tab moves between controls. Enter or Space activates buttons and switches. On Windows, the window uses Hobel’s system-integrated caption controls.
 
 In **Components**, Tab enters the selected tab, the arrow keys move between categories, and Home and End reach the first and last tabs. The tabs stack vertically when space is limited. In a narrow note editor, **More locations** opens the hidden Notebook or Archive ancestor. Escape returns focus to the overflow button.
@@ -58,6 +60,7 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `TabBar`, `TabItem`, `TabActivation` | Accent-marked tabs with automatic or manual activation, roving focus and an associated panel |
 | `controls::Checkbox`, `RadioGroup`, `RadioItem`, `Slider` | Accent-filled checked and mixed states, exclusive selection and keyboard-adjustable ranges |
 | `controls::Select`, `Combobox` | A dropdown for fixed choices and a fuzzy-search picker with a committed option. Try **Progress units** or **Open a note**. |
+| `EditableChoice`, `EditableChoiceState` | Editable ComboBox, AutoSuggestBox and TagPicker for app-owned values and suggestions |
 | `controls::ColorPicker`, `NumberField`, `TimeField` | HSV, swatches and hex input, a bounded number with steppers, and segmented time entry in **Pickers and fields** |
 | `controls::DateField`, `DatePicker` | Segmented date entry and a calendar grid for choosing a day |
 | `controls::Tree`, `TreeItem`, `FileTree` | Expandable, keyboard-navigable hierarchy and a file-tree model |
@@ -74,7 +77,7 @@ These public Kit components can also use the Fluent kit palette today. Their spe
 
 | Family | Available in Hobel or Hobel Kit | Open Fluent work |
 | --- | --- | --- |
-| Text and selection | `Field`, `TextField`, `TextArea`, Hobel Edit masking, `ComboboxState` | Password reveal, field validation, free-text commit, removable tags |
+| Text and selection | `Field`, `TextField`, `TextArea`, Hobel Edit masking, `ComboboxState` | Password reveal, field validation and dedicated number and text field skins |
 | Dates and values | `CalendarMonth`, `MonthGrid`, `TimeField`, `DateTimeField`, `NumberField`, `ColorPicker` | Inline calendar, time flyout, channel editors |
 | Commands | `Toolbar`, `Menu` | MenuBar, CommandBar and ribbon |
 | Collections | `List`, `ListItem`, `SortableList`, `SortableGroup`, `TreeModel` | Fluent reorder indicators, drop previews and mixed-state tree checkboxes |

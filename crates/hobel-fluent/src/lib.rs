@@ -4,6 +4,7 @@
 mod breadcrumb;
 mod button;
 pub mod controls;
+mod editable_choice;
 pub mod icons;
 mod navigation;
 mod panel;
@@ -23,6 +24,10 @@ pub use breadcrumb::BreadcrumbOverflow;
 pub use breadcrumb::breadcrumb_link;
 pub use button::Button;
 pub use button::ButtonAppearance;
+pub use editable_choice::ChoiceOption;
+pub use editable_choice::ChoiceValue;
+pub use editable_choice::EditableChoice;
+pub use editable_choice::EditableChoiceState;
 pub use navigation::NavigationItem;
 pub use panel::Panel;
 pub use progress_ring::ProgressRing;
