@@ -5,11 +5,11 @@ use super::{
 };
 use hobel::{Align, Cx, El, GrowthSpec, Icon, TextStyle, Tx, col, el, icon, row, text, text_input};
 use hobel_fluent::{
-    BreadcrumbBar, BreadcrumbItem, BreadcrumbOverflow, Button, ButtonAppearance, FluentTheme,
-    Panel, SettingsRow, Switch,
+    BreadcrumbBar, BreadcrumbItem, BreadcrumbOverflow, Button, ButtonAppearance, Divider, Expander,
+    FluentTheme, Panel, SettingsRow, Switch,
 };
 use hobel_icons as g;
-use hobel_kit::headless::{self, Disclosure};
+use hobel_kit::headless;
 use std::rc::Rc;
 
 pub(super) fn page(
@@ -127,7 +127,7 @@ fn card(t: &FluentTheme) -> El {
     Panel::surface(t).w_full().clip_rounded(8.0)
 }
 fn rule(t: &FluentTheme) -> El {
-    el().h(1.0).w_full().fill(Panel::separator_color(t))
+    Divider::horizontal().decorative().build(t)
 }
 fn section(name: &str, content: El, t: &FluentTheme) -> El {
     col()
@@ -605,51 +605,34 @@ fn reset(s: &State, t: &FluentTheme) -> El {
 }
 fn preferences(s: &State, t: &FluentTheme, dark: bool) -> El {
     let open = s.details.is_open();
-    let disclosure = Disclosure::new("session", open)
-        .label("Session details")
-        .trigger(
-            SettingsRow::new(
-                &g::INFO,
-                "Session details",
-                "View this workspace’s storage and note counts.",
-            )
-            .content(
-                t,
-                icon(
-                    if open {
-                        &g::CHEVRON_UP
-                    } else {
-                        &g::CHEVRON_DOWN
-                    },
-                    14.0,
-                )
-                .color(t.text()),
-            )
-            .hover_fill(t.hover())
-            .focus_ring(2.0, -2.0, t.focus()),
-        )
-        .content_with(|| {
-            let n = s.notes.iter().filter(|n| !n.archived).count();
-            let mut info = col().w_full().px(24.0).py(12.0).gap(8.0);
-            for (key, value) in [
-                ("Storage", "In memory".to_string()),
-                ("Active notes", n.to_string()),
-                ("Archived notes", (s.notes.len() - n).to_string()),
-            ] {
-                info = info.child(
-                    row()
-                        .w_full()
-                        .justify_between()
-                        .child(label(key, t))
-                        .child(label(value, t)),
-                );
-            }
-            info
-        })
-        .on_toggle(|s: &mut State| {
-            s.details.toggle();
-        })
-        .build();
+    let disclosure = Expander::new("session", "Session details")
+        .icon(&g::INFO)
+        .description("View this workspace’s storage and note counts.")
+        .build(
+            open,
+            t,
+            || {
+                let n = s.notes.iter().filter(|n| !n.archived).count();
+                let mut info = col().w_full().px(24.0).py(12.0).gap(8.0);
+                for (key, value) in [
+                    ("Storage", "In memory".to_string()),
+                    ("Active notes", n.to_string()),
+                    ("Archived notes", (s.notes.len() - n).to_string()),
+                ] {
+                    info = info.child(
+                        row()
+                            .w_full()
+                            .justify_between()
+                            .child(label(key, t))
+                            .child(label(value, t)),
+                    );
+                }
+                info
+            },
+            |s: &mut State, _| {
+                s.details.toggle();
+            },
+        );
     col()
         .w_full()
         .gap(30.0)

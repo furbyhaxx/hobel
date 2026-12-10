@@ -13,5 +13,6 @@ Fluent 2-inspired app components above `hobel` and `hobel-kit`. Depends on Hobel
 - `src/calendar_view.rs`, `src/time_picker.rs`, and `src/color_picker.rs` compose Kit calendars, time drafts and color editors.
 - `src/menu_bar.rs`, `src/command_bar.rs`, and `src/ribbon.rs` present Kit commands with Fluent interaction states and overflow.
 - `src/notice.rs`, `src/info_badge.rs`, and `src/toast.rs` style inline notifications and badges and render Kit's window notification queue.
+- `src/accordion.rs` binds settings rows to Kit disclosure. `src/card.rs` and `src/divider.rs` compose cards and semantic or decorative rules.
 - `src/rating.rs` supplies star paint and a visible score for Kit's headless rating.
 - `examples/gallery/`: Field Notes showcase and named headless scenes. Check with `cargo check -p hobel-fluent --all-targets` and `cargo test -p hobel-fluent`.

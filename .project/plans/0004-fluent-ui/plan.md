@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 16
+  revision: 17
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T17:18:32+01:00"
+  updated_at: "2026-12-10T17:31:41+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 16
-      reason: "Record inline and transient workspace notifications"
-      changes: ["Documented notice severity, timed and actionable notifications, badge descriptions, and gallery verification"]
+    - revision: 17
+      reason: "Record settings disclosure and card components"
+      changes: ["Documented keyed expansion, card activation, accessible dividers, and gallery verification"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -97,6 +97,12 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - The Fluent Toaster renders Kit's window notification queue. An actionless toast lasts seven seconds by default. Actions stay available until invoked or dismissed unless given a timeout. Timed entries pause while either the pointer or keyboard focus stays in the region. The queue consumes an action before calling it and routes each announcement through the window's live region. [Fluent Toast](https://fluent2.microsoft.design/components/web/react/core/toast/usage)
 - The dot, count and icon InfoBadge variants describe their named destination. Counts above 99 show `99+` by default. The Observation inbox exposes the actual count of 127 to assistive technology. [Fluent Badge](https://fluent2.microsoft.design/components/web/react/core/badge/usage) · [Windows InfoBadge](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/info-badge)
 - Run `cargo run -p hobel-fluent --example gallery -- --scene notifications`. In a dark desktop frame the action sits beside its message. The compact light replay shows reflow and keyboard focus on Undo. The Desert contrast replay restores the river walk note, announces the result and returns focus to Refresh preview. [Notification captures](evidence/notifications.png)
+
+## Settings disclosure and cards
+
+- Preferences uses the reusable Fluent Expander for **Session details**. Accordion wraps each trigger in a heading, exposes its expanded state and associates it with the named region while open. Kit's expansion state uses stable section IDs. The collection exhibit opens one section at a time, while the display exhibit opens both independently. [Fluent Accordion](https://fluent2.microsoft.design/components/web/react/core/accordion/usage) · [WAI-ARIA accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/) · [Windows Expander](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/expander) · [Flutter Expander](https://pub.dev/documentation/fluent_ui/latest/fluent_ui/Expander-class.html)
+- Card accepts preview, header, body and footer slots. The river walk card is one button that opens the note. The collections card is a named group that contains separate Notebook and Archive buttons. An oriented Divider can announce a horizontal or vertical boundary, and a decorative rule stays out of the accessibility tree. [Fluent Card](https://fluent2.microsoft.design/components/web/react/core/card/usage) · [Fluent Divider](https://fluent2.microsoft.design/components/web/react/core/divider/usage)
+- Run `cargo run -p hobel-fluent --example gallery -- --scene surfaces`. The light desktop replay opens one collection panel and two display panels with the keyboard. The compact Desert contrast replay shows stacked cards and both separator orientations. Tests cover Enter, Space, header and panel associations, tab order, single activation, and the pointer over the noninteractive card body. [Surface captures](evidence/surfaces.png)
 
 ## Navigation and tabs
 

@@ -18,6 +18,7 @@ mod notifications;
 mod overlays;
 mod rating;
 mod scratchpad;
+mod surfaces;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Exhibit {
@@ -53,6 +54,7 @@ pub(super) struct Catalog {
     notifications: notifications::Showcase,
     progress_format_open: bool,
     rating: rating::Showcase,
+    surfaces: surfaces::Showcase,
     percent: bool,
     date: DateFieldState,
     surface: Surface,
@@ -87,6 +89,7 @@ impl Default for Catalog {
             notifications: notifications::Showcase::default(),
             progress_format_open: false,
             rating: rating::Showcase::default(),
+            surfaces: surfaces::Showcase::default(),
             percent: true,
             date: DateFieldState::new(DateValue::new(2026, 12, 10)),
             surface: Surface::Closed,
@@ -137,6 +140,10 @@ impl Catalog {
 
     pub(super) fn open_picker_exhibit(&mut self) {
         self.editors.promote = true;
+    }
+
+    pub(super) fn open_surfaces_exhibit(&mut self) {
+        self.surfaces.promote = true;
     }
 
     pub(super) fn open_command_exhibit(&mut self) {
@@ -196,7 +203,12 @@ pub(super) fn view(
         .unwrap_or(0);
     let k = t.kit(cx.system_dark());
     let content = match s.catalog.exhibit {
-        Exhibit::Basics => workspace::components(s, t),
+        Exhibit::Basics => {
+            let widgets = workspace::components(s, t);
+            let surfaces = surfaces::view(s, t, compact);
+            let sections = if s.catalog.surfaces.promote { [surfaces, widgets] } else { [widgets, surfaces] };
+            col().w_full().gap(24.0).children(sections)
+        }
         Exhibit::Inputs => col().w_full().gap(8.0)
             .child(rating::view(s, t))
             .child(inputs(s, t, &k, layer)),

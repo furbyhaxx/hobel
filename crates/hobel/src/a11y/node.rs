@@ -53,6 +53,7 @@ impl RuntimeCore {
             labelled: n.label.as_deref().is_some_and(|l| !l.trim().is_empty()),
             keyed: n.key.is_some(),
             has_text: text.is_some_and(|t| !super::text::spoken_text(t).trim().is_empty() || t.redacted),
+            oriented: n.a11y.more.as_deref().is_some_and(|m| m.orientation.is_some()),
             image: n.vis.pixels.is_some() || n.vis.surface.is_some(),
         };
         // A control the keyboard reaches (or that declares custom accessibility actions) is always

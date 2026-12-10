@@ -4,7 +4,7 @@ use super::*;
 
 fn cx() -> RoleCtx {
     RoleCtx { pressable: false, focusable: false, input: false, multiline: false, secure: false, scrolls: false, modal: false,
-        default_button: false, labelled: false, keyed: false, has_text: false, image: false }
+        default_button: false, labelled: false, keyed: false, has_text: false, oriented: false, image: false }
 }
 
 #[test]
@@ -16,6 +16,8 @@ fn maps_aria_roles_and_hobel_component_roles() {
     assert_eq!(map("progressbar", &cx()), Some(Role::ProgressIndicator));
     assert_eq!(map("segmented", &cx()), Some(Role::RadioGroup));
     assert_eq!(map("none", &RoleCtx { pressable: true, ..cx() }), None);
+    assert_eq!(map("separator", &cx()), None);
+    assert_eq!(map("separator", &RoleCtx { oriented: true, ..cx() }), Some(Role::Splitter));
     assert_eq!(map("scrollbar", &cx()), Some(Role::ScrollBar));
     assert_eq!(map("scrollbar", &RoleCtx { pressable: true, focusable: true, ..cx() }), Some(Role::ScrollBar));
 }

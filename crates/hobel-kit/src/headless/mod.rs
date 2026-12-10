@@ -9,6 +9,7 @@
 //! [`crate::list_nav`], [`crate::Grip`], [`crate::ButtonSkin`], [`crate::Acts`], and [`crate::Kit`]
 //! visual-state helpers).
 
+mod accordion;
 mod controls;
 mod disclosure;
 mod dismiss;
@@ -25,6 +26,7 @@ mod tabs;
 pub use crate::Grip;
 pub use crate::list_nav;
 pub use crate::overlays::combobox::rank_suggestions;
+pub use accordion::AccordionState;
 pub use controls::Button;
 pub use controls::Checkbox;
 pub use controls::Switch;

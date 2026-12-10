@@ -1,13 +1,16 @@
 //! Components for Hobel apps using the Fluent 2 design language.
 #![forbid(unsafe_code)]
 
+mod accordion;
 mod breadcrumb;
 mod button;
 mod calendar_view;
+mod card;
 mod collections;
 mod color_picker;
 mod command_bar;
 pub mod controls;
+mod divider;
 mod drawer;
 mod editable_choice;
 mod field;
@@ -33,6 +36,9 @@ mod title_bar;
 mod toast;
 mod tooltip;
 
+pub use accordion::Accordion;
+pub use accordion::AccordionItem;
+pub use accordion::Expander;
 pub use breadcrumb::BreadcrumbBar;
 pub use breadcrumb::BreadcrumbItem;
 pub use breadcrumb::BreadcrumbOverflow;
@@ -40,11 +46,13 @@ pub use breadcrumb::breadcrumb_link;
 pub use button::Button;
 pub use button::ButtonAppearance;
 pub use calendar_view::CalendarView;
+pub use card::Card;
 pub use collections::FileDropZone;
 pub use collections::ListRow;
 pub use color_picker::ColorPicker;
 pub use command_bar::CommandBar;
 pub use command_bar::Toolbar;
+pub use divider::Divider;
 pub use drawer::Drawer;
 pub use drawer::DrawerEdge;
 pub use drawer::DrawerViewport;
@@ -68,6 +76,7 @@ pub use hobel_kit::ToastNotice;
 pub use hobel_kit::ToastQueue;
 pub use hobel_kit::Tree as TreeView;
 pub use hobel_kit::TreeCheckState;
+pub use hobel_kit::headless::AccordionState;
 pub use info_badge::InfoBadge;
 pub use menu_bar::CommandMenuItem;
 pub use menu_bar::MenuBar;
