@@ -4,6 +4,7 @@ Generic, brand-free, themable UI component library above `hobel`. Components rea
 
 ## Layout
 - `src/controls/`: buttons, text input, number field, color picker, checkboxes, switches, tabs, selects, etc.
+- `src/overlays/toast/queue.rs` shares the toast stack's expiry logic and consumes actions before dispatch. Call its poll from the deadline-owning window.
 - `src/commands.rs` owns shared commands, state and shortcut dispatch. `src/headless/menu_bar.rs` uses Kit menus for top-level and nested keyboard navigation.
 - `src/containers/`, `src/overlays/`: layout containers, `Dialog`, popovers, sheets, menus.
 - `src/markdown.rs`, `src/markdown/`, `src/mermaid.rs`, `src/math/`: Markdown renderer (`markdown`), Mermaid blocks (`mermaid`), math (`math`).

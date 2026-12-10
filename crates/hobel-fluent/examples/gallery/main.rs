@@ -104,7 +104,8 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
             }),
         )
         .children(popup)
-        .children(layer);
+        .children(layer)
+        .child(catalog::toaster(s, &theme, cx));
     if mode == PaneMode::Menu && s.menu.is_open() {
         let dismiss = |s: &mut State, tx: &mut hobel::Tx| {
             s.menu.step(DisclosureEvent::OutsidePress);
@@ -248,6 +249,10 @@ fn main() {
             }),
             ("preferences", |s: &mut State| s.open(Page::Preferences)),
             ("components", |s: &mut State| s.open(Page::Components)),
+            ("notifications", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Notifications;
+            }),
             ("commands", |s: &mut State| {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Commands;
@@ -286,6 +291,7 @@ fn main() {
                 s.suggestions = search::Suggestions::Open { highlight: None };
             }),
         ],
+        poll: Some(catalog::poll),
         ..AppSpec::new("Field Notes", (1280.0, 800.0), State::default, view)
     })
     .settle_ready(std::time::Duration::from_secs(4), |s| {

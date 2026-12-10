@@ -1,0 +1,1 @@
+- Add Fluent InfoBar, MessageBar, InfoBadge and Toaster. Hobel Kit shares a window notification queue with timed dismissal, announcements and one-shot actions.

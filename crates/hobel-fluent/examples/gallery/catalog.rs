@@ -14,6 +14,7 @@ mod command_surface;
 mod editors;
 mod fields;
 mod icons;
+mod notifications;
 mod overlays;
 mod rating;
 mod scratchpad;
@@ -28,6 +29,7 @@ pub(super) enum Exhibit {
     Fields,
     Commands,
     Icons,
+    Notifications,
 }
 
 #[derive(Default)]
@@ -48,6 +50,7 @@ pub(super) struct Catalog {
     tree: TreeModel<FileNode<()>>,
     picked: String,
     jump: ComboboxState,
+    notifications: notifications::Showcase,
     progress_format_open: bool,
     rating: rating::Showcase,
     percent: bool,
@@ -81,6 +84,7 @@ impl Default for Catalog {
             tree,
             picked: String::new(),
             jump: ComboboxState::default(),
+            notifications: notifications::Showcase::default(),
             progress_format_open: false,
             rating: rating::Showcase::default(),
             percent: true,
@@ -161,6 +165,14 @@ pub(super) fn command_shortcut(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> 
     command_surface::shortcut(s, event, tx)
 }
 
+pub(super) fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
+    s.catalog.notifications.queue.poll(now, tx)
+}
+
+pub(super) fn toaster(s: &State, theme: &FluentTheme, cx: &Cx<State>) -> El {
+    notifications::toaster(s, theme, cx)
+}
+
 pub(super) fn view(
     s: &State,
     t: &FluentTheme,
@@ -168,14 +180,15 @@ pub(super) fn view(
     cx: &Cx<State>,
     layer: &mut Vec<El>,
 ) -> El {
-    const TABS: [(Exhibit, &str, &str); 7] = [
+    const TABS: [(Exhibit, &str, &str); 8] = [
         (Exhibit::Basics, "basics", "Basic controls"),
-        (Exhibit::Inputs, "inputs", "Selection and range"),
+        (Exhibit::Inputs, "inputs", "Selection"),
         (Exhibit::Library, "library", "Trees and dates"),
         (Exhibit::Commands, "commands", "Menus and windows"),
         (Exhibit::Editors, "editors", "Pickers and fields"),
         (Exhibit::Icons, "icons", "Icon catalog"),
         (Exhibit::Fields, "fields", "Form editors"),
+        (Exhibit::Notifications, "notifications", "Notifications"),
     ];
     let selected = TABS
         .iter()
@@ -209,6 +222,7 @@ pub(super) fn view(
             col().w_full().gap(8.0).children(sections)
         }
         Exhibit::Icons => icons::view(s, t),
+        Exhibit::Notifications => notifications::view(s, t, cx),
     };
     let mut content = Some(content);
     let tabs = TABS.into_iter().map(|(exhibit, id, title)| {

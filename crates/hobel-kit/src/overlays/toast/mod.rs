@@ -1,5 +1,6 @@
 //! Toast and ToastRegion (`@opencode/ui` feedback/toast).
 
+pub mod queue;
 pub mod stack;
 
 use hobel::{col, el, icon, row, text, Edge, El, Icon, TextStyle, Transition, Tx};
@@ -119,28 +120,44 @@ impl Toast {
 /// bottom, 12 apart). Mount it with `crate::root` as an overlay.
 pub struct ToastRegion {
     toasts: Vec<El>,
+    label: String,
+    inset: [f32; 4],
+    gap: f32,
 }
 
 impl ToastRegion {
     pub fn new() -> ToastRegion {
-        ToastRegion { toasts: Vec::new() }
+        ToastRegion { toasts: Vec::new(), label: "Notifications".into(), inset: [0.0, 32.0, 48.0, 0.0], gap: 12.0 }
     }
     pub fn toast(mut self, t: El) -> Self {
         self.toasts.push(t);
         self
     }
-    pub fn build(self, _k: &Kit) -> El {
-        col().absolute(0.0, 0.0).w_full().h_full().window_inset_padding([0.0, 32.0, 48.0, 0.0]).justify_end().child(
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = label.into();
+        self
+    }
+    pub fn spacing(mut self, inset: [f32; 4], gap: f32) -> Self {
+        self.inset = inset;
+        self.gap = gap;
+        self
+    }
+    pub fn build(self, k: &Kit) -> El {
+        self.build_with(k, |stack| stack)
+    }
+    /// Styles or binds interaction on the stack itself. The window-size wrapper stays passive.
+    pub fn build_with(self, _k: &Kit, configure: impl FnOnce(El) -> El) -> El {
+        col().absolute(0.0, 0.0).w_full().h_full().window_inset_padding(self.inset).justify_end().child(
             row().w_full().shrink().min_h(0.0).justify_end().child(
-                col()
+                configure(col()
                     .key("toast-region")
                     .role("region")
-                    .label("Notifications")
+                    .label(self.label)
                     .shrink()
                     .min_w(0.0)
                     .min_h(0.0)
-                    .gap(12.0)
-                    .children(self.toasts.into_iter().map(|toast| toast.max_w_frac(1.0))),
+                    .gap(self.gap)
+                    .children(self.toasts.into_iter().map(|toast| toast.max_w_frac(1.0)))),
             ),
         )
     }

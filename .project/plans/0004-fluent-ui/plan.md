@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 15
+  revision: 16
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T17:03:12+01:00"
+  updated_at: "2026-12-10T17:18:32+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 15
-      reason: "Record shared notebook command surfaces"
-      changes: ["Documented menu navigation, toolbar overflow, ribbon groups, and compact gallery verification"]
+    - revision: 16
+      reason: "Record inline and transient workspace notifications"
+      changes: ["Documented notice severity, timed and actionable notifications, badge descriptions, and gallery verification"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -90,6 +90,13 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - Kit's `CommandSet` supplies identity, labels, icons, shortcuts and current state to each surface. One owning window handler consumes a held shortcut without firing its command again. Field Notes binds commands to note selection, preview details, sorting and archived note visibility. [Fluent Menu](https://fluent2.microsoft.design/components/web/react/core/menu/usage) · [Fluent Toolbar](https://fluent2.microsoft.design/components/web/react/core/toolbar/usage)
 - MenuBar uses Kit submenu placement and restores focus one level at a time with Escape. CommandBar moves trailing actions into its overflow at measured widths and reserves a place for secondary actions. The gallery combines a scope-specific Toolbar with named command groups on the Ribbon's Notebook and View tabs. [Windows menus](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/menus) · [Windows CommandBar](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/command-bar) · [Windows Ribbon commands](https://learn.microsoft.com/en-us/windows/win32/windowsribbon/windowsribbon-introduction) · [Flutter CommandBar](https://pub.dev/documentation/fluent_ui/latest/fluent_ui/CommandBar-class.html)
 - Run `cargo run -p hobel-fluent --example gallery -- --scene commands`. Automated interaction tests switch top-level menus, enter and leave a submenu, suppress repeated shortcuts, change Ribbon tabs and resize with overflow open. The 1280-point dark capture shows keyboard entry into Note visibility. The 330-point light capture and accessibility tree show the checked action and disabled Open selection after one shortcut press and a repeat. [Command captures](evidence/commands.png)
+
+## Workspace notifications
+
+- InfoBar and MessageBar use the same inline surface for informational, success, warning and error messages. Distinct icons accompany every severity, including in contrast themes. Informational and success messages are polite live regions. Warnings and errors are assertive. At narrow widths, actions sit below the wrapping message. [Fluent Message bar](https://fluent2.microsoft.design/components/web/react/core/messagebar/usage) · [Windows InfoBar](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/infobar) · [Flutter InfoBar](https://pub.dev/documentation/fluent_ui/latest/fluent_ui/InfoBar-class.html)
+- The Fluent Toaster renders Kit's window notification queue. An actionless toast lasts seven seconds by default. Actions stay available until invoked or dismissed unless given a timeout. Timed entries pause while either the pointer or keyboard focus stays in the region. The queue consumes an action before calling it and routes each announcement through the window's live region. [Fluent Toast](https://fluent2.microsoft.design/components/web/react/core/toast/usage)
+- The dot, count and icon InfoBadge variants describe their named destination. Counts above 99 show `99+` by default. The Observation inbox exposes the actual count of 127 to assistive technology. [Fluent Badge](https://fluent2.microsoft.design/components/web/react/core/badge/usage) · [Windows InfoBadge](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/info-badge)
+- Run `cargo run -p hobel-fluent --example gallery -- --scene notifications`. In a dark desktop frame the action sits beside its message. The compact light replay shows reflow and keyboard focus on Undo. The Desert contrast replay restores the river walk note, announces the result and returns focus to Refresh preview. [Notification captures](evidence/notifications.png)
 
 ## Navigation and tabs
 

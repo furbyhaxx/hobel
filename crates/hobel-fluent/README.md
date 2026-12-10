@@ -20,6 +20,8 @@ Run `cargo run -p hobel-fluent --example gallery -- --scene ratings` to open **R
 
 Run `cargo run -p hobel-fluent --example gallery -- --scene commands` to open **Notebook commands**. Open **View → Note visibility** with the arrow keys and press Escape to go back one menu. Toggle **Include archived** with the platform shortcut shown in the menu. Narrow the window and open **More commands** to find the same action there.
 
+Run `cargo run -p hobel-fluent --example gallery -- --scene notifications` to open **Export preview**. Select a note and refresh the preview for a timed notification. Archive the river walk note and use **Undo** to return it to the notebook. **Workspace activity** shows dot, icon and count badges.
+
 Under **Components → Form editors**, try the field info button, password reveal, keyboard steppers, and wrapping export notes. Clear **Workspace name** and select **Check name** to see inline validation. Open the exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene fields`.
 
 Under **Components → Trees and dates**, use the Field guide checkboxes to select an export subtree. Use Space on the focused row to check it or the arrow keys to expand and collapse it. The **Outing queue** supports dragging and keyboard reordering between groups. Press Space to lift a note, use the arrow keys to move it, then press Enter to drop or Escape to cancel. **Source files** lists the names of accepted Markdown and text files from a desktop drop. Run `cargo run -p hobel-fluent --example gallery -- --scene collections` to start at the queue.
@@ -89,9 +91,14 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `Popover`, `Flyout` | Anchored content with light dismissal. Flyout takes focus and can host nested flyouts. |
 | `TeachingTip` | Supplemental guidance anchored to an existing control, with dismiss and an optional action |
 | `Drawer` | Inline or modal side panel with a scrollable body, fixed header, and optional footer |
+| `InfoBar`, `MessageBar`, `NoticeIntent` | Inline informational, success, warning and error messages with optional action and close button |
+| `Toaster`, `ToastQueue`, `ToastNotice` | Window notification stack with optional action, dismissal and expiry paused by hover or focus |
+| `InfoBadge` | Dot, icon and count indicators that describe a named destination |
 | `MenuBar`, `CommandBar`, `Toolbar`, `Ribbon` | Application menus, adaptive commands, scoped tools and tabbed command groups backed by one Kit `CommandSet` |
 | `controls::Menu`, `MenuItem`, `context_menu`, `Dialog` | Commands and modal confirmation. Mount the overlay layer at the window root. |
 | `icons::IconSet` | Look up a size-specific name such as `home_20` in Regular or Filled and render it with `symbol`. Add `icons::ICON_FONTS` to `AppSpec::fonts`. |
+
+Put the `Toaster` in the window’s overlay layer and call `ToastQueue::poll` from `AppSpec::poll`. An action makes a toast persistent by default. Set `duration` after `action` to give it a timeout, or keep it dismissible so it can be closed without using the action.
 
 Build Kit-backed controls with `theme.kit(dark)`. Use `FluentTheme::for_window(cx)` to apply a pointing hand to the window’s enabled press targets. The showcase also demonstrates title-bar autosuggestions, an adaptive icon rail and a second native window. The [component backlog](../../BACKLOG.md) covers extracting those compositions and the remaining specialized controls.
 
@@ -126,7 +133,7 @@ These public Kit components can also use the Fluent kit palette today. Their spe
 
 | Family | Available in Hobel or Hobel Kit | Open Fluent work |
 | --- | --- | --- |
-| Surfaces and feedback | `ToastStack`, `Accordion`, `Card`, `Avatar`, `Loader` | Actionable notices, disclosure and content cards, Persona, AvatarGroup and loading states |
+| Surfaces and feedback | `Accordion`, `Card`, `Avatar`, `Loader` | Disclosure and content cards, Persona, AvatarGroup and loading states |
 
 [See the Windows control walkthrough and screenshots](../../.project/plans/0004-fluent-ui/evidence/controls/review.md).
 

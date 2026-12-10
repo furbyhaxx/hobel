@@ -45,6 +45,7 @@ pub struct ToastStack<O> {
     entries: Vec<ToastEntry<O>>,
     stack: ToastStackState,
     page: ToastPage,
+    interaction_hold: bool,
 }
 
 /// One toast: its id, the key that coalesces copies (its title, description, variant and
@@ -146,7 +147,7 @@ pub struct ToastPlacement {
 }
 
 impl<O> Default for ToastStack<O> {
-    fn default() -> Self { Self { issued: 0, entries: Vec::new(), stack: ToastStackState::Collapsed, page: ToastPage::Shown } }
+    fn default() -> Self { Self { issued: 0, entries: Vec::new(), stack: ToastStackState::Collapsed, page: ToastPage::Shown, interaction_hold: false } }
 }
 
 impl<O> ToastStack<O> {
@@ -183,8 +184,16 @@ impl<O> ToastStack<O> {
     /// Whether the window shows.
     pub fn page(&self) -> ToastPage { self.page }
 
-    /// No toast's time runs: the stack is expanded or held, or the window is hidden.
-    fn paused(&self) -> bool { self.stack.expanded() || self.page == ToastPage::Hidden }
+    /// Holds expiry independently of the visual stack, for focus and pointer interaction.
+    pub(super) fn hold(&mut self, held: bool, now: f64) {
+        let was = self.paused();
+        self.interaction_hold = held;
+        self.retime(was, now);
+    }
+
+    fn paused(&self) -> bool {
+        self.interaction_hold || self.stack.expanded() || self.page == ToastPage::Hidden
+    }
 
     pub fn step(&mut self, event: ToastEvent<O>) -> Effects<ToastEffect> {
         let (was, before) = (self.paused(), self.entries.len());
