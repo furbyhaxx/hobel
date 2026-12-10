@@ -25,6 +25,7 @@ pub struct ShaderSpec {
     source: Arc<str>,
     entry_point: Arc<str>,
     hash: u64,
+    uses_time: bool,
 }
 
 impl ShaderSpec {
@@ -40,7 +41,19 @@ impl ShaderSpec {
         let source: Arc<str> = source.into();
         let entry_point: Arc<str> = entry_point.into();
         let hash = hash_shader_spec(&source, &entry_point);
-        Self { source, entry_point, hash }
+        Self {
+            source,
+            entry_point,
+            hash,
+            uses_time: false,
+        }
+    }
+
+    /// Requests animation frames while an element using this shader is visible.
+    /// The shader can read elapsed seconds from `u_hobel.time`.
+    pub fn uses_time(mut self, enabled: bool) -> Self {
+        self.uses_time = enabled;
+        self
     }
 
     /// WGSL fragment shader source supplied by the caller (appended after Hobel's prelude).
@@ -65,6 +78,7 @@ impl ShaderSpec {
 impl PartialEq for ShaderSpec {
     fn eq(&self, other: &Self) -> bool {
         self.hash == other.hash
+            && self.uses_time == other.uses_time
             && (Arc::ptr_eq(&self.entry_point, &other.entry_point)
                 || self.entry_point == other.entry_point)
             && (Arc::ptr_eq(&self.source, &other.source) || self.source == other.source)
@@ -475,7 +489,7 @@ impl ElementShader {
     /// Whether this shader opted into the runtime clock (`u_hobel.time`).
     #[inline]
     pub const fn uses_clock(&self) -> bool {
-        self.clock
+        self.clock || self.spec.uses_time
     }
 
     /// Whether any uniform parameter is backed by a [`Live`] value.

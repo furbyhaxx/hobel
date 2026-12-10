@@ -5,15 +5,15 @@ document:
   title: "Checked user-authored WGSL effects and grouped backdrop blur capture"
   description: "Upgrade El::shader with build-time WGSL validation, checked Rust-to-GPU uniform layouts, explicit filter reach for partial damage, and idle-stop; add BackdropGroup to coalesce sibling backdrop blur captures."
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T14:52:18+01:00"
+  updated_at: "2026-12-10T15:29:14+01:00"
   created_by: "nukii"
-  updated_by: "nukii"
+  updated_by: "Hobel"
   changelog:
-    - revision: 1
-      reason: "Initial plan derived from RES-ui-framework-landscape-2026 (Zgui shader!/ShaderParams, Flutter BackdropGroup)"
-      changes: ["Created PLAN-0010 covering checked WGSL effect contracts and grouped backdrop capture"]
+    - revision: 2
+      reason: "Record the shader clock builder and the remaining implementation boundaries"
+      changes: ["Added the visibility-gated time builder; identified dependencies of the unfinished slices"]
 ---
 
 # Checked user-authored WGSL effects and grouped backdrop blur capture
@@ -24,9 +24,9 @@ App and component authors can attach custom WGSL effects (`El::shader`) with com
 
 ## Progress
 
-- **Done** — `crates/hobel/src/render/element_shader.rs` (`El::shader`, `HobelShaderUniforms`, 64-entry pipeline LRU), `crates/hobel/src/render/shader_check.rs`, `crates/hobel/src/render/damaged.rs`, `crates/hobel/src/shaders/backdrop_blur.wgsl`.
-- **Now** — Slice 1: typed `ShaderParams` contract, Naga validation, filter-reach damage expansion, and visibility-gated time ticks.
-- **Next** — Slice 2: `BackdropGroup` shared backdrop capture and identical-blur coalescing.
+- **Done** — Existing shader pipeline, damage and backdrop blur infrastructure; `ShaderSpec::uses_time` uses the existing visibility-gated shader clock.
+- **Now** — Slice 1: typed `ShaderParams` contract, Naga validation, filter-reach damage expansion, and clock visibility validation. Naga must be a runtime dependency, not only a build and development dependency. Cargo checks are blocked when the worktree is outside Kache's approved source roots.
+- **Next** — Slice 2: `BackdropGroup` shared backdrop capture and identical-blur coalescing. Capture and pyramid execution live in `crates/hobel/src/render/backdrop_blur.rs`, which must first be split below the file-size cap before extending it.
 - **Later** — Slice 3: `hobel-ref` CPU fallback/diagnostics and WebGL2/Metal capability reporting.
 
 ## Current behavior and entry points

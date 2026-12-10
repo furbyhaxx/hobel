@@ -1,10 +1,10 @@
 use super::*;
 use crate::color::srgb_decode;
 use crate::render::cpu_boot::{CpuPainter, Scene as CpuScene, Target as CpuTarget};
-use crate::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+use crate::render::{Gpu, Offscreen, Renderer, OFFSCREEN_FORMAT};
 use crate::runtime::AnimSource;
 use crate::window::damage::{Damage, GlyphAtlas, Plan};
-use crate::{Color, Cx, El, ElementShader, Env, Live, Runtime, ShaderSpec, ShaderUniforms, el};
+use crate::{el, Color, Cx, El, ElementShader, Env, Live, Runtime, ShaderSpec, ShaderUniforms};
 
 const INVERT_WGSL: &str = r#"
 @fragment
@@ -34,7 +34,12 @@ fn fs_main(_in: HobelShaderIn) -> @location(0) vec4<f32> {
 "#;
 
 fn srgb_color(r: f32, g: f32, b: f32) -> Color {
-    Color { r: srgb_decode(r), g: srgb_decode(g), b: srgb_decode(b), a: 1.0 }
+    Color {
+        r: srgb_decode(r),
+        g: srgb_decode(g),
+        b: srgb_decode(b),
+        a: 1.0,
+    }
 }
 
 fn pixel_at(rgba: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
@@ -75,7 +80,12 @@ fn shader_uniforms_packing_bytes_and_capacity() {
         .f32(1.5)
         .vec2([2.0, 3.0])
         .vec4([4.0, 5.0, 6.0, 7.0])
-        .color(Color { r: 0.1, g: 0.2, b: 0.3, a: 0.9 })
+        .color(Color {
+            r: 0.1,
+            g: 0.2,
+            b: 0.3,
+            a: 0.9,
+        })
         .bytes(&raw);
     assert_eq!(u.len(), 13);
     assert!(!u.is_empty());
@@ -123,7 +133,10 @@ fn live_uniforms_update_without_view_rebuild() {
     };
     let mut rt = Runtime::new(state, view, (64.0, 64.0), Env::new(true, 1.0));
     rt.check_live_only(false);
-    assert!(!rt.frame(0.0), "static shader with Live values rests when unchanged");
+    assert!(
+        !rt.frame(0.0),
+        "static shader with Live values rests when unchanged"
+    );
     let commits = rt.stats.commits;
     assert_eq!(rt.core().element_shaders().len(), 1);
     let d0 = rt.core().element_shaders()[0].clone();
@@ -136,7 +149,10 @@ fn live_uniforms_update_without_view_rebuild() {
     rt.pointer_down(10.0, 10.0);
     rt.pointer_up(10.0, 10.0);
     rt.frame(1.0 / 60.0);
-    assert_eq!(rt.stats.commits, commits, "Live shader uniform update must not rebuild view");
+    assert_eq!(
+        rt.stats.commits, commits,
+        "Live shader uniform update must not rebuild view"
+    );
     let d1 = rt.core().element_shaders()[0].clone();
     assert_eq!(d1.params[0], [0.8, 0.2, 0.6, 0.9]);
     assert_eq!(d1.params[1][0], 1.0);
@@ -150,19 +166,35 @@ fn live_uniforms_update_without_view_rebuild() {
 #[test]
 fn clock_is_opt_in_and_sleeps_when_static_or_hidden() {
     fn view_static(_: &(), _: &mut Cx<()>) -> El {
-        el().size(32.0, 32.0).fill(Color::WHITE).shader(ElementShader::new(INVERT_WGSL))
+        el().size(32.0, 32.0)
+            .fill(Color::WHITE)
+            .shader(ElementShader::new(INVERT_WGSL))
     }
     let mut rt_static = Runtime::new((), view_static, (64.0, 64.0), Env::new(true, 1.0));
-    assert!(!rt_static.frame(0.1), "static shader must let the window go idle");
+    assert!(
+        !rt_static.frame(0.1),
+        "static shader must let the window go idle"
+    );
     assert_eq!(rt_static.core().element_shaders()[0].time, 0.0);
-    assert_eq!(rt_static.core().motion.anim_sources() & AnimSource::SHADER_CLOCK, 0);
+    assert_eq!(
+        rt_static.core().motion.anim_sources() & AnimSource::SHADER_CLOCK,
+        0
+    );
 
     fn view_clock(_: &(), _: &mut Cx<()>) -> El {
-        el().size(32.0, 32.0).fill(Color::WHITE).shader(ElementShader::new(CLOCK_RED_WGSL).with_clock())
+        el().size(32.0, 32.0)
+            .fill(Color::WHITE)
+            .shader(ElementShader::new(CLOCK_RED_WGSL).with_clock())
     }
     let mut rt_clock = Runtime::new((), view_clock, (64.0, 64.0), Env::new(true, 1.0));
-    assert!(rt_clock.frame(0.25), "opt-in clock shader keeps animating while visible");
-    assert_ne!(rt_clock.core().motion.anim_sources() & AnimSource::SHADER_CLOCK, 0);
+    assert!(
+        rt_clock.frame(0.25),
+        "opt-in clock shader keeps animating while visible"
+    );
+    assert_ne!(
+        rt_clock.core().motion.anim_sources() & AnimSource::SHADER_CLOCK,
+        0
+    );
     let t0 = rt_clock.core().element_shaders()[0].time;
     assert!((t0 - 0.25).abs() < 1e-4, "expected time ~0.25, got {t0}");
     assert!(rt_clock.frame(0.5));
@@ -170,20 +202,71 @@ fn clock_is_opt_in_and_sleeps_when_static_or_hidden() {
     assert!((t1 - 0.75).abs() < 1e-4, "expected time ~0.75, got {t1}");
 
     fn view_hidden(_: &(), _: &mut Cx<()>) -> El {
-        el().size(32.0, 32.0).fill(Color::WHITE).opacity(0.0).shader(ElementShader::new(CLOCK_RED_WGSL).with_clock())
+        el().size(32.0, 32.0)
+            .fill(Color::WHITE)
+            .opacity(0.0)
+            .shader(ElementShader::new(CLOCK_RED_WGSL).with_clock())
     }
     let mut rt_hidden = Runtime::new((), view_hidden, (64.0, 64.0), Env::new(true, 1.0));
-    assert!(!rt_hidden.frame(0.25), "zero-opacity clocked shader must sleep");
+    assert!(
+        !rt_hidden.frame(0.25),
+        "zero-opacity clocked shader must sleep"
+    );
     assert!(rt_hidden.core().element_shaders().is_empty());
+}
+
+#[test]
+fn spec_clock_runs_only_while_visible() {
+    fn view(position: &f32, _: &mut Cx<f32>) -> El {
+        el().size(64.0, 64.0).clip_soft(0.0).child(
+            el().absolute(*position, 0.0)
+                .size(24.0, 24.0)
+                .fill(Color::WHITE)
+                .shader(ElementShader::new(
+                    ShaderSpec::new(CLOCK_RED_WGSL).uses_time(true),
+                )),
+        )
+    }
+    let mut rt = Runtime::new(100.0, view, (64.0, 64.0), Env::new(true, 1.0));
+    assert!(
+        !rt.frame(0.25),
+        "a clipped-out shader must not request frames"
+    );
+    assert_eq!(
+        rt.core().motion.anim_sources() & AnimSource::SHADER_CLOCK,
+        0
+    );
+    rt.update(|position, tx| {
+        *position = 0.0;
+        tx.instant();
+    });
+    assert!(rt.frame(0.25), "a visible shader requests frames");
+    assert_ne!(
+        rt.core().motion.anim_sources() & AnimSource::SHADER_CLOCK,
+        0
+    );
+    rt.update(|position, tx| {
+        *position = 100.0;
+        tx.instant();
+    });
+    rt.frame(0.25);
+    assert!(
+        !rt.frame(0.25),
+        "a shader moved outside its clip returns to idle"
+    );
+    assert_eq!(
+        rt.core().motion.anim_sources() & AnimSource::SHADER_CLOCK,
+        0
+    );
 }
 
 #[test]
 fn damage_plan_tracks_shader_uniform_changes_within_bounds() {
     fn view(amount: &Live<f32>, _: &mut Cx<Live<f32>>) -> El {
         let shader = ElementShader::new(LIVE_TINT_WGSL).live_f32(amount);
-        el().size(200.0, 200.0).padding(10.0).child(
-            el().size(20.0, 20.0).fill(Color::WHITE).shader(shader),
-        )
+        el().size(200.0, 200.0)
+            .padding(10.0)
+            .child(el().size(20.0, 20.0).fill(Color::WHITE).shader(shader))
     }
     let mut rt = Runtime::new(Live::new(0.0), view, (200.0, 200.0), Env::new(true, 1.0));
     let mut damage = Damage::default();
@@ -199,7 +282,10 @@ fn damage_plan_tracks_shader_uniform_changes_within_bounds() {
     let atlas = GlyphAtlas::of(&rt.text.atlas);
     assert_eq!(
         damage.plan_with(&rt.instances, size, clear, 1, atlas, true, false),
-        Plan::Part { draw: vec![[0, 0, 1, 1]], present: vec![[0, 0, 1, 1]] }
+        Plan::Part {
+            draw: vec![[0, 0, 1, 1]],
+            present: vec![[0, 0, 1, 1]]
+        }
     );
 
     // Mutating Live uniform -> partial damage covering the 20x20 shaded rect at (10, 10).
@@ -209,7 +295,11 @@ fn damage_plan_tracks_shader_uniform_changes_within_bounds() {
     match damage.plan_with(&rt.instances, size, clear, 1, atlas, true, false) {
         Plan::Part { draw, .. } => {
             // Damage::plan pads instance bounds by 2 px for antialiasing.
-            assert_eq!(draw, vec![[8, 8, 24, 24]], "expected partial damage on shaded element only");
+            assert_eq!(
+                draw,
+                vec![[8, 8, 24, 24]],
+                "expected partial damage on shaded element only"
+            );
         }
         other => panic!("expected partial damage for Live shader uniform update, got {other:?}"),
     }
@@ -228,19 +318,37 @@ fn cpu_painter_falls_back_to_unshaded_element() {
     rt.frame(0.0);
     let mut painter = CpuPainter::new(1);
     let mut bgra = vec![0u8; 64 * 64 * 4];
-    let scene = CpuScene::new(&rt.instances, &rt.text.atlas, &rt.images, (64, 64), [0.0, 0.0, 0.0, 1.0]);
+    let scene = CpuScene::new(
+        &rt.instances,
+        &rt.text.atlas,
+        &rt.images,
+        (64, 64),
+        [0.0, 0.0, 0.0, 1.0],
+    );
     let mut target = CpuTarget::new(&mut bgra, 64, 64);
-    painter.paint(&scene, &mut target).expect("CpuPainter paints shaded element unshaded");
+    painter
+        .paint(&scene, &mut target)
+        .expect("CpuPainter paints shaded element unshaded");
     // CpuPainter outputs BGRA: inside [8..40, 8..40] must be unshaded red (B=0, G=0, R=255, A=255).
     let inside = pixel_at(&bgra, 64, 20, 20);
-    assert_eq!(inside, [0, 0, 255, 255], "CpuPainter must render shaded element unshaded");
+    assert_eq!(
+        inside,
+        [0, 0, 255, 255],
+        "CpuPainter must render shaded element unshaded"
+    );
     let outside = pixel_at(&bgra, 64, 2, 2);
-    assert_eq!(outside, [0, 0, 0, 255], "background outside element must stay clear black");
+    assert_eq!(
+        outside,
+        [0, 0, 0, 255],
+        "background outside element must stay clear black"
+    );
 }
 
 #[test]
 fn gpu_custom_wgsl_invert_shader_transforms_exact_pixels() {
-    let Some(gpu) = Gpu::test_headless() else { return };
+    let Some(gpu) = Gpu::test_headless() else {
+        return;
+    };
     fn view(_: &(), _: &mut Cx<()>) -> El {
         el().size(64.0, 64.0).padding(8.0).child(
             el().size(32.0, 32.0)
@@ -257,34 +365,58 @@ fn gpu_custom_wgsl_invert_shader_transforms_exact_pixels() {
     renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &target, &mut rt);
     let rgba = target.read(&gpu.device);
 
-    assert_eq!(renderer.layer_stats().extra_passes, 2, "1 isolated subtree pass + 1 shader pass");
+    assert_eq!(
+        renderer.layer_stats().extra_passes,
+        2,
+        "1 isolated subtree pass + 1 shader pass"
+    );
     // sRGB(0.2, 0.4, 0.8) inverted -> sRGB(0.8, 0.6, 0.2) -> (204, 153, 51, 255).
-    assert_rgba_near(pixel_at(&rgba, 64, 24, 24), [204, 153, 51, 255], 3, "inverted interior (srgb_blend)");
-    assert_rgba_near(pixel_at(&rgba, 64, 2, 2), [0, 0, 0, 0], 0, "transparent outside");
+    assert_rgba_near(
+        pixel_at(&rgba, 64, 24, 24),
+        [204, 153, 51, 255],
+        3,
+        "inverted interior (srgb_blend)",
+    );
+    assert_rgba_near(
+        pixel_at(&rgba, 64, 2, 2),
+        [0, 0, 0, 0],
+        0,
+        "transparent outside",
+    );
 
     // Linear-light mode produces the exact same visual output through hobel_sample_srgb / hobel_from_srgb.
     rt.set_srgb_blend(false);
     let mut linear_renderer = Renderer::new(&gpu.device, crate::render::OFFSCREEN_FORMAT_LINEAR);
     linear_renderer.set_srgb_blend(false);
-    let linear_target = Offscreen::with_format(&gpu.device, 64, 64, crate::render::OFFSCREEN_FORMAT_LINEAR);
+    let linear_target =
+        Offscreen::with_format(&gpu.device, 64, 64, crate::render::OFFSCREEN_FORMAT_LINEAR);
     rt.frame(0.0);
     linear_renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &linear_target, &mut rt);
     let linear_rgba = linear_target.read(&gpu.device);
-    assert_rgba_near(pixel_at(&linear_rgba, 64, 24, 24), [204, 153, 51, 255], 3, "inverted interior (linear)");
+    assert_rgba_near(
+        pixel_at(&linear_rgba, 64, 24, 24),
+        [204, 153, 51, 255],
+        3,
+        "inverted interior (linear)",
+    );
 }
 
 #[test]
 fn gpu_live_uniform_tint_shader_updates_pixels_without_view_rebuild() {
-    let Some(gpu) = Gpu::test_headless() else { return };
+    let Some(gpu) = Gpu::test_headless() else {
+        return;
+    };
     struct State {
         amount: Live<f32>,
         tint: Live<[f32; 4]>,
     }
     fn view(s: &State, _: &mut Cx<State>) -> El {
         el().size(64.0, 64.0).padding(8.0).child(
-            el().size(32.0, 32.0)
-                .fill(Color::WHITE)
-                .shader(ElementShader::new(LIVE_TINT_WGSL).live_f32(&s.amount).live_vec4(&s.tint)),
+            el().size(32.0, 32.0).fill(Color::WHITE).shader(
+                ElementShader::new(LIVE_TINT_WGSL)
+                    .live_f32(&s.amount)
+                    .live_vec4(&s.tint),
+            ),
         )
     }
     let state = State {
@@ -301,23 +433,39 @@ fn gpu_live_uniform_tint_shader_updates_pixels_without_view_rebuild() {
     let commits = rt.stats.commits;
     renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &target, &mut rt);
     let rgba1 = target.read(&gpu.device);
-    assert_rgba_near(pixel_at(&rgba1, 64, 24, 24), [255, 255, 255, 255], 2, "frame 1 white");
+    assert_rgba_near(
+        pixel_at(&rgba1, 64, 24, 24),
+        [255, 255, 255, 255],
+        2,
+        "frame 1 white",
+    );
 
     // Frame 2: update Live values -> pure green with ZERO view rebuilds.
     rt.state.amount.set(1.0);
     rt.frame(1.0 / 60.0);
-    assert_eq!(rt.stats.commits, commits, "Live uniform update must skip view rebuild");
+    assert_eq!(
+        rt.stats.commits, commits,
+        "Live uniform update must skip view rebuild"
+    );
     renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &target, &mut rt);
     let rgba2 = target.read(&gpu.device);
-    assert_rgba_near(pixel_at(&rgba2, 64, 24, 24), [0, 255, 0, 255], 2, "frame 2 green");
+    assert_rgba_near(
+        pixel_at(&rgba2, 64, 24, 24),
+        [0, 255, 0, 255],
+        2,
+        "frame 2 green",
+    );
 }
 
 #[test]
 fn gpu_clocked_shader_advances_output_with_time() {
-    let Some(gpu) = Gpu::test_headless() else { return };
+    let Some(gpu) = Gpu::test_headless() else {
+        return;
+    };
     fn view(_: &(), _: &mut Cx<()>) -> El {
         // Empty element (no fill) still renders synthetic shader output within its bounds.
-        el().size(32.0, 32.0).shader(ElementShader::new(CLOCK_RED_WGSL).with_clock())
+        el().size(32.0, 32.0)
+            .shader(ElementShader::new(CLOCK_RED_WGSL).with_clock())
     }
     let mut rt = Runtime::new((), view, (32.0, 32.0), Env::new(true, 1.0));
     rt.transparent = true;
@@ -332,12 +480,19 @@ fn gpu_clocked_shader_advances_output_with_time() {
     assert!(rt.frame(0.5));
     renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &target, &mut rt);
     let rgba2 = target.read(&gpu.device);
-    assert_rgba_near(pixel_at(&rgba2, 32, 16, 16), [191, 0, 0, 255], 3, "t = 0.75");
+    assert_rgba_near(
+        pixel_at(&rgba2, 32, 16, 16),
+        [191, 0, 0, 255],
+        3,
+        "t = 0.75",
+    );
 }
 
 #[test]
 fn gpu_shader_respects_clip_and_opacity() {
-    let Some(gpu) = Gpu::test_headless() else { return };
+    let Some(gpu) = Gpu::test_headless() else {
+        return;
+    };
     fn view(_: &(), _: &mut Cx<()>) -> El {
         el().size(64.0, 64.0).child(
             el().size(24.0, 24.0).clip_soft(0.0).child(
@@ -359,7 +514,12 @@ fn gpu_shader_respects_clip_and_opacity() {
 
     // Red inverted -> cyan (0, 255, 255), composited at opacity 0.5 -> premultiplied (0, 128, 128, 128).
     let inside = pixel_at(&rgba, 64, 12, 12);
-    assert_rgba_near(inside, [0, 128, 128, 128], 4, "clipped shaded interior at 0.5 opacity");
+    assert_rgba_near(
+        inside,
+        [0, 128, 128, 128],
+        4,
+        "clipped shaded interior at 0.5 opacity",
+    );
     // Outside the 24x24 clip must remain transparent.
     let clipped = pixel_at(&rgba, 64, 36, 36);
     assert_rgba_near(clipped, [0, 0, 0, 0], 0, "outside parent clip");
@@ -367,7 +527,9 @@ fn gpu_shader_respects_clip_and_opacity() {
 
 #[test]
 fn gpu_invalid_wgsl_falls_back_gracefully_to_unshaded() {
-    let Some(gpu) = Gpu::test_headless() else { return };
+    let Some(gpu) = Gpu::test_headless() else {
+        return;
+    };
     let bad_sources = [
         "this is not valid wgsl !!!",
         "@fragment fn fs_main(in: HobelShaderIn) -> @location(0) vec4<f32> { return missing_ident; }",
@@ -401,9 +563,17 @@ fn gpu_invalid_wgsl_falls_back_gracefully_to_unshaded() {
             2,
             "invalid WGSL must fall back to unshaded blue",
         );
-        assert_eq!(renderer.layer_stats().extra_passes, 0, "broken shader falls back inline");
+        assert_eq!(
+            renderer.layer_stats().extra_passes,
+            0,
+            "broken shader falls back inline"
+        );
         assert!(
-            renderer.layers.element_shaders.as_ref().is_some_and(|c| c.is_broken(hash)),
+            renderer
+                .layers
+                .element_shaders
+                .as_ref()
+                .is_some_and(|c| c.is_broken(hash)),
             "invalid shader must be cached as Broken"
         );
     }
@@ -411,13 +581,19 @@ fn gpu_invalid_wgsl_falls_back_gracefully_to_unshaded() {
 
 #[test]
 fn gpu_pipeline_cache_reuses_content_hash_and_bounds_entries() {
-    let Some(gpu) = Gpu::test_headless() else { return };
+    let Some(gpu) = Gpu::test_headless() else {
+        return;
+    };
     let mut cache = Cache::new(&gpu.device);
     let a = ShaderSpec::new(INVERT_WGSL);
     let b = ShaderSpec::new(INVERT_WGSL.to_string());
     assert!(cache.prepare_pipeline(&gpu.device, &a).is_some());
     assert!(cache.prepare_pipeline(&gpu.device, &b).is_some());
-    assert_eq!(cache.len(), 1, "identical WGSL source shares one pipeline entry");
+    assert_eq!(
+        cache.len(),
+        1,
+        "identical WGSL source shares one pipeline entry"
+    );
 
     for i in 0..(MAX_SHADER_PIPELINES + 8) {
         let src = format!(
@@ -426,5 +602,9 @@ fn gpu_pipeline_cache_reuses_content_hash_and_bounds_entries() {
         let spec = ShaderSpec::new(src);
         assert!(cache.prepare_pipeline(&gpu.device, &spec).is_some());
     }
-    assert_eq!(cache.len(), MAX_SHADER_PIPELINES, "pipeline cache stays bounded");
+    assert_eq!(
+        cache.len(),
+        MAX_SHADER_PIPELINES,
+        "pipeline cache stays bounded"
+    );
 }
