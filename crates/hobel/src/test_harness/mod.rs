@@ -7,8 +7,12 @@
 mod a11y;
 #[cfg(not(target_arch = "wasm32"))]
 mod golden;
+mod query;
+#[cfg(test)]
+mod query_tests;
 
 pub use a11y::{A11yIssue, A11yIssueKind, A11yPolicy};
+pub use query::{By, Query, SettleTimeout};
 
 use crate::app::App;
 use crate::edit::{Key, KeyEvent, Mods};

@@ -1,0 +1,247 @@
+//! Element queries for the headless test harness.
+
+use crate::runtime::ElementInfo;
+use std::time::Duration;
+
+use super::{rect_center, TestApp, STEP_DT};
+
+/// Diagnostic information when a test app does not settle within the allotted virtual time.
+#[derive(Debug)]
+pub struct SettleTimeout {
+    /// Number of frames pumped.
+    pub frames: usize,
+    /// Moving elements and the next scheduled wake, when available.
+    pub reasons: Vec<String>,
+}
+
+impl std::fmt::Display for SettleTimeout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "app did not settle after {} frames: {}",
+            self.frames,
+            self.reasons.join(", ")
+        )
+    }
+}
+
+impl std::error::Error for SettleTimeout {}
+
+/// A selector over elements in the last committed frame.
+pub struct By<'a> {
+    matches: Box<dyn Fn(&ElementInfo) -> bool + 'a>,
+    description: String,
+    parent: Option<String>,
+    include_hidden: bool,
+}
+
+impl<'a> By<'a> {
+    /// Selects an element by key, test identifier, or path.
+    pub fn key(key: &'a str) -> Self {
+        Self::new(format!("key {key:?}"), move |e| {
+            e.key.as_deref() == Some(key) || e.test_id.as_deref() == Some(key) || e.path == key
+        })
+    }
+
+    /// Selects elements with the given element role.
+    pub fn role(role: &'a str) -> Self {
+        Self::new(format!("role {role:?}"), move |e| e.role == role)
+    }
+
+    /// Selects elements with the given role and explicit label or text.
+    pub fn role_and_name(role: &'a str, name: &'a str) -> Self {
+        Self::new(format!("role {role:?}, name {name:?}"), move |e| {
+            e.role == role && (e.label.as_deref() == Some(name) || e.text.as_deref() == Some(name))
+        })
+    }
+
+    /// Selects elements with exactly matching text or label.
+    pub fn text(text: &'a str) -> Self {
+        Self::new(format!("text {text:?}"), move |e| {
+            e.text.as_deref() == Some(text) || e.label.as_deref() == Some(text)
+        })
+    }
+
+    /// Selects elements accepted by a caller-supplied predicate.
+    pub fn predicate(predicate: impl Fn(&ElementInfo) -> bool + 'a) -> Self {
+        Self::new("predicate".into(), predicate)
+    }
+
+    fn new(description: String, matches: impl Fn(&ElementInfo) -> bool + 'a) -> Self {
+        Self {
+            matches: Box::new(matches),
+            description,
+            parent: None,
+            include_hidden: false,
+        }
+    }
+
+    /// Restricts this selector to descendants of `parent` (not the parent itself).
+    pub fn within(mut self, parent: &ElementInfo) -> Self {
+        self.parent = Some(parent.path.clone());
+        self
+    }
+
+    /// Also includes fully clipped or transparent elements. Exiting elements remain excluded.
+    pub fn include_hidden(mut self) -> Self {
+        self.include_hidden = true;
+        self
+    }
+}
+
+/// A selector evaluated against a snapshot of the last committed element tree.
+pub struct Query<'a> {
+    selector: By<'a>,
+    elements: Vec<ElementInfo>,
+    tree: Vec<(String, Option<usize>)>,
+}
+
+impl<'a> Query<'a> {
+    fn matching(&self) -> Vec<ElementInfo> {
+        let parent = self.selector.parent.as_ref().and_then(|path| {
+            self.tree
+                .iter()
+                .position(|(node_path, _)| node_path == path)
+        });
+        self.elements
+            .iter()
+            .filter(|element| {
+                if element.exiting
+                    || (!self.selector.include_hidden
+                        && (element.opacity <= 0.0
+                            || element.layer_opacity <= 0.0
+                            || element.visible[2] <= 0.0
+                            || element.visible[3] <= 0.0))
+                {
+                    return false;
+                }
+                if self.selector.parent.is_some() {
+                    let Some(parent) = parent else { return false };
+                    let mut ancestor = element.parent;
+                    let mut found = false;
+                    while let Some(index) = ancestor {
+                        if index == parent {
+                            found = true;
+                            break;
+                        }
+                        ancestor = self.tree.get(index).and_then(|(_, parent)| *parent);
+                    }
+                    if !found {
+                        return false;
+                    }
+                }
+                (self.selector.matches)(element)
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// Returns the unique match, panicking with candidates if there is not exactly one.
+    pub fn one(&self) -> ElementInfo {
+        let matches = self.matching();
+        if matches.len() != 1 {
+            panic!(
+                "expected one element matching {}, found {}; candidates: {:#?}",
+                self.selector.description,
+                matches.len(),
+                self.elements
+            );
+        }
+        matches.into_iter().next().unwrap()
+    }
+
+    /// Returns the first matching element, if any.
+    pub fn first(&self) -> Option<ElementInfo> {
+        self.matching().into_iter().next()
+    }
+
+    /// Returns every matching element in tree order.
+    pub fn all(&self) -> Vec<ElementInfo> {
+        self.matching()
+    }
+
+    /// Returns the number of matching elements.
+    pub fn count(&self) -> usize {
+        self.matching().len()
+    }
+
+    /// Returns whether no elements match.
+    pub fn absent(&self) -> bool {
+        self.first().is_none()
+    }
+}
+
+impl<S: 'static> TestApp<S> {
+    /// Pumps frames on the virtual clock until motion and scheduled wakes finish.
+    /// A timeout reports moving elements and the earliest scheduled wake.
+    pub fn pump_and_settle(&mut self, max_duration: Duration) -> Result<usize, SettleTimeout> {
+        let limit = max_duration.as_secs_f64();
+        let mut elapsed = 0.0;
+        let mut frames = 0;
+        let mut needs_frame = true;
+        while elapsed < limit {
+            let dt = STEP_DT.min(limit - elapsed);
+            self.clock += dt;
+            elapsed += dt;
+            needs_frame = self.rt.frame(dt);
+            frames += 1;
+            if !needs_frame && self.rt.wake_deadline().is_none() {
+                return Ok(frames);
+            }
+        }
+        let mut reasons: Vec<_> = self
+            .elements()
+            .into_iter()
+            .filter(|element| element.moving || element.revealing || element.scrolling)
+            .map(|element| format!("motion at {}", element.path))
+            .collect();
+        if let Some(deadline) = self.rt.wake_deadline() {
+            reasons.push(format!("scheduled wake at {deadline:.3}s"));
+        }
+        if reasons.is_empty() && needs_frame {
+            reasons.push("runtime requests another frame".into());
+        }
+        Err(SettleTimeout { frames, reasons })
+    }
+
+    /// Evaluates a selector against the last committed element tree.
+    pub fn query<'a>(&self, selector: By<'a>) -> Query<'a> {
+        Query {
+            selector,
+            elements: self.elements(),
+            tree: self
+                .rt
+                .tree
+                .nodes
+                .iter()
+                .map(|node| (node.path.clone(), node.parent))
+                .collect(),
+        }
+    }
+
+    /// Taps the visible center of the uniquely matching element.
+    pub fn click_by(&mut self, selector: By<'_>) {
+        let element = self.query(selector).one();
+        let (x, y) = rect_center(element.visible);
+        self.tap_point(x, y);
+    }
+
+    /// Queues an accessibility action for the uniquely matching keyed element.
+    /// Returns false if the element has no key or does not support the action.
+    pub fn invoke_a11y_action(
+        &mut self,
+        selector: By<'_>,
+        action: accesskit::Action,
+        data: Option<accesskit::ActionData>,
+    ) -> bool {
+        let element = self.query(selector).one();
+        let accepted = element
+            .key
+            .as_deref()
+            .is_some_and(|key| self.rt.accessibility_action(key, action, data));
+        if accepted {
+            self.tick();
+        }
+        accepted
+    }
+}

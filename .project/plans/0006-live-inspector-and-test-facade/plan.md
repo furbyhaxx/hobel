@@ -5,15 +5,15 @@ document:
   title: "Live idle-safe inspector, frame timeline, and semantic TestApp ergonomics"
   description: "Add a local-only live inspector socket with click-to-pick, box/style/a11y/reuse inspection, bounded frame timeline, and extend TestApp with semantic role/name queries and diagnostic settling."
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T14:52:18+01:00"
+  updated_at: "2026-12-10T15:30:25+01:00"
   created_by: "nukii"
   updated_by: "nukii"
   changelog:
-    - revision: 1
-      reason: "Initial plan derived from RES-ui-framework-landscape-2026 (Floem, Freya, Flutter, Zgui)"
-      changes: ["Created PLAN-0006 covering live inspector protocol, UI, frame timeline, and semantic TestApp queries"]
+    - revision: 2
+      reason: "Record partial test harness work and remaining integration"
+      changes: ["Added element selectors and preliminary settle diagnostics; inspector and full semantic integration remain open"]
 ---
 
 # Live idle-safe inspector, frame timeline, and semantic TestApp ergonomics
@@ -27,6 +27,7 @@ Out of the box: zero runtime cost when no inspector is attached, **idle-safe sam
 ## Progress
 
 - **Done** — Headless `--tree`, `--snap`, `--trace`, `--script`, `crates/hobel/src/tooling/perf_warn/`, `crates/hobel/src/tooling/interaction/`, and `crates/hobel/src/test_harness/mod.rs` (`TestApp`).
+- **Partial** — Element selectors, scoped queries, visibility filtering, interaction helpers and preliminary settle diagnostics in `crates/hobel/src/test_harness/query.rs`. They need build validation, AccessKit-derived names, complete motion/timer diagnostics and contract tests before Slice 2 is done.
 - **Now** — Slice 1: local-only inspector server protocol and idle-safe snapshot/pick hooks.
 - **Next** — Slice 2: semantic `TestApp` query/assertion facade and diagnostic `pump_and_settle`.
 - **Later** — Slice 3: inspector UI window / CLI client with screenshot correlation and frame timeline; Slice 4: live non-destructive property tweaking and source-location provenance.
