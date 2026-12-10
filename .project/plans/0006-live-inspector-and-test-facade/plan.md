@@ -5,15 +5,15 @@ document:
   title: "Live idle-safe inspector, frame timeline, and semantic TestApp ergonomics"
   description: "Add a local-only live inspector socket with click-to-pick, box/style/a11y/reuse inspection, bounded frame timeline, and extend TestApp with semantic role/name queries and diagnostic settling."
   status: "draft"
-  revision: 3
+  revision: 4
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T15:35:40+01:00"
+  updated_at: "2026-12-10T19:17:39+01:00"
   created_by: "nukii"
   updated_by: "nukii"
   changelog:
-    - revision: 3
-      reason: "Record additional test harness diagnostics and semantic name work"
-      changes: ["Added accessible names for uniquely keyed nodes and active track and timer diagnostics; inspector and full semantic integration remain open"]
+    - revision: 4
+      reason: "Record test harness contract coverage and inspector registration location"
+      changes: ["Added test harness contracts and active-loop diagnostics; live inspection and full semantic queries remain open"]
 ---
 
 # Live idle-safe inspector, frame timeline, and semantic TestApp ergonomics
@@ -27,7 +27,7 @@ Out of the box: zero runtime cost when no inspector is attached, **idle-safe sam
 ## Progress
 
 - **Done** — Headless `--tree`, `--snap`, `--trace`, `--script`, `crates/hobel/src/tooling/perf_warn/`, `crates/hobel/src/tooling/interaction/`, and `crates/hobel/src/test_harness/mod.rs` (`TestApp`).
-- **Partial** — Element selectors, scoped queries, visibility filtering, interaction helpers, accessible names for uniquely keyed nodes, and active track and timer diagnostics in `crates/hobel/src/test_harness/query.rs`. They need build validation, semantic identity for unkeyed and duplicate-key nodes, complete loop diagnostics and contract tests before Slice 2 is done.
+- **Partial** — Element selectors, scoped queries, visibility filtering, interaction helpers, accessible names for uniquely keyed nodes, and active loop, track and timer diagnostics in `crates/hobel/src/test_harness/query.rs`. Contract tests cover modal focus, layered hits, clipping, capture transfer and drag cancellation. They need build validation, semantic identity for unkeyed and duplicate-key nodes and correct rotated-clip filtering before Slice 2 is done.
 - **Now** — Slice 1: local-only inspector server protocol and idle-safe snapshot/pick hooks.
 - **Next** — Slice 2: semantic `TestApp` query/assertion facade and diagnostic `pump_and_settle`.
 - **Later** — Slice 3: inspector UI window / CLI client with screenshot correlation and frame timeline; Slice 4: live non-destructive property tweaking and source-location provenance.
@@ -46,7 +46,7 @@ Out of the box: zero runtime cost when no inspector is attached, **idle-safe sam
 
 **Goal:** expose a versioned, opt-in local inspector server (Unix domain socket on Unix, localhost loopback TCP with per-process random bearer token on Windows/fallback) that reports snapshots and frame events without keeping the app awake.
 
-- [ ] Add `crates/hobel/src/tooling/inspector/` (`protocol.rs`, `server.rs`, `probe.rs`, `tests.rs`), gated on debug builds or the `tooling` feature.
+- [ ] Add `crates/hobel/src/inspector/` (`protocol.rs`, `server.rs`, `probe.rs`, `tests.rs`), gated on debug builds or the `tooling` feature. Register it from `runtime.rs` without extending the over-cap library entry point.
 - [ ] Define versioned JSON messages:
   - Requests: `Snapshot`, `PickAt { x, y }`, `Highlight { key: Option<Key> }`, `Hover { key: Option<Key> }`, `SetMotionScale { scale: f32 }`, `RecordFrames { enabled: bool, max_frames: usize }`, `GetFrame { index: usize }`.
   - Responses/Events: `TreeSnapshot` (key, parent/children, bounds, clip, Taffy box model margin/border/padding/content, computed style summary, AccessKit role/name/states, paint-reuse kept/rebuilt reason, active springs), `PickedNode`, `FrameRecord` (timestamp, cause: input/timer/spring/live/poll, stage timings, rebuilt/laid-out/repainted counts).
@@ -58,7 +58,7 @@ Out of the box: zero runtime cost when no inspector is attached, **idle-safe sam
 - [ ] Add `hobel inspect` subcommand in `crates/hobel-cli/` that connects to a running app and prints/streams JSON (for agents) or launches the inspector UI (Slice 3).
 
 **Tests:**
-- Unit tests in `tooling/inspector/tests.rs`: idle window stays at 0 ticks/submits while inspector is connected; ring buffer respects frame and byte caps; `PickAt` resolves layered hit order; disconnect clears highlight overlay.
+- Unit tests in `inspector/tests.rs`: idle window stays at 0 ticks/submits while inspector is connected; ring buffer respects frame and byte caps; `PickAt` resolves layered hit order; disconnect clears highlight overlay.
 
 **Done when:** an agent or CLI can attach to a running Hobel example, query `Snapshot` and `PickAt`, record a bounded animation burst, and observe 0 idle redraws once motion settles.
 

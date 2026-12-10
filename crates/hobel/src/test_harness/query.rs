@@ -205,6 +205,7 @@ impl<S: 'static> TestApp<S> {
             .filter(|element| element.moving || element.revealing || element.scrolling)
             .map(|element| format!("motion at {}", element.path))
             .collect();
+        reasons.extend(self.rt.active_loop_diagnostics());
         for (id, property) in self.rt.scene.store().active() {
             let path = self.rt.tree.nodes.iter().find(|node| node.id == id)
                 .map_or_else(|| format!("{id:?}"), |node| node.path.clone());

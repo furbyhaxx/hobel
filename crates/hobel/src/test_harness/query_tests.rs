@@ -136,3 +136,216 @@ fn settle_timeout_lists_each_timer() {
         "{error}"
     );
 }
+
+#[test]
+fn settle_timeout_identifies_active_loop() {
+    fn spinning(_: &(), _: &mut Cx<()>) -> El {
+        el().key("spinner")
+            .size(30.0, 30.0)
+            .fill(crate::Color::WHITE)
+            .looping(crate::LoopSpec::rotation(1.0))
+    }
+    let mut app = TestApp::new((100.0, 100.0), (), spinning);
+    let error = app
+        .pump_and_settle(std::time::Duration::from_millis(30))
+        .unwrap_err();
+    assert!(
+        error
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("active loop") && reason.contains("spinner")),
+        "{error}"
+    );
+}
+
+#[test]
+fn overlapping_targets_send_pointer_to_topmost_element() {
+    fn layers(_: &Vec<&'static str>, _: &mut Cx<Vec<&'static str>>) -> El {
+        el().size(100.0, 100.0)
+            .child(
+                el().key("bottom")
+                    .size(80.0, 80.0)
+                    .on_press(|events: &mut Vec<&'static str>| events.push("bottom")),
+            )
+            .child(
+                el().key("top")
+                    .absolute(0.0, 0.0)
+                    .size(80.0, 80.0)
+                    .on_press(|events: &mut Vec<&'static str>| events.push("top")),
+            )
+    }
+    let mut app = TestApp::new((100.0, 100.0), Vec::new(), layers);
+    app.tap_point(20.0, 20.0);
+    assert_eq!(app.state().as_slice(), &["top"]);
+}
+
+#[test]
+fn second_primary_press_transfers_capture_to_the_new_target() {
+    #[derive(Default)]
+    struct State {
+        first: usize,
+        second: usize,
+    }
+    fn buttons(_: &State, _: &mut Cx<State>) -> El {
+        crate::row()
+            .size(200.0, 40.0)
+            .child(
+                el().key("first")
+                    .size(100.0, 40.0)
+                    .on_press(|s: &mut State| s.first += 1),
+            )
+            .child(
+                el().key("second")
+                    .size(100.0, 40.0)
+                    .on_press(|s: &mut State| s.second += 1),
+            )
+    }
+    let mut app = TestApp::new((200.0, 40.0), State::default(), buttons);
+    app.runtime_mut().pointer_move(20.0, 20.0);
+    app.runtime_mut().pointer_down(20.0, 20.0);
+    app.runtime_mut().pointer_move(150.0, 20.0);
+    app.runtime_mut().pointer_down(150.0, 20.0);
+    app.runtime_mut().pointer_up(150.0, 20.0);
+    app.tick();
+    assert_eq!((app.state().first, app.state().second), (0, 1));
+}
+
+#[test]
+fn modal_traps_keyboard_focus_and_blocks_background_pointer() {
+    #[derive(Default)]
+    struct State {
+        open: bool,
+        presses: usize,
+    }
+    fn view(state: &State, _: &mut Cx<State>) -> El {
+        let mut root = col().child(
+            el().key("opener")
+                .role("button")
+                .label("Open")
+                .focusable(true)
+                .size(80.0, 30.0)
+                .on_press(|s: &mut State| {
+                    s.presses += 1;
+                    s.open = true;
+                }),
+        );
+        if state.open {
+            root = root.child(
+                col()
+                    .key("modal")
+                    .absolute(100.0, 0.0)
+                    .size(100.0, 100.0)
+                    .modal_trap()
+                    .child(
+                        el().key("first")
+                            .role("button")
+                            .label("First")
+                            .focusable(true)
+                            .size(80.0, 30.0),
+                    )
+                    .child(
+                        el().key("second")
+                            .role("button")
+                            .label("Second")
+                            .focusable(true)
+                            .size(80.0, 30.0),
+                    ),
+            );
+        }
+        root
+    }
+    let mut app = TestApp::new((300.0, 200.0), State::default(), view);
+    app.runtime_mut().set_full_keyboard_access(true);
+    app.click_by(By::key("opener"));
+    assert_eq!(app.state().presses, 1);
+    for _ in 0..4 {
+        app.press_key(crate::Key::Tab);
+        let focused = app.elements().into_iter().find(|e| e.focused).unwrap();
+        assert!(matches!(focused.key.as_deref(), Some("first" | "second")));
+    }
+    let opener = app.query(By::key("opener")).one();
+    app.tap_point(opener.rect[0] + 10.0, opener.rect[1] + 10.0);
+    assert_eq!(app.state().presses, 1);
+}
+
+#[test]
+fn unmounted_drag_target_receives_one_cancelled_release() {
+    struct State {
+        show: bool,
+        releases: Vec<bool>,
+    }
+    fn view(state: &State, _: &mut Cx<State>) -> El {
+        let page = state.show.then(|| {
+            col().key("page").size(300.0, 300.0).on_edge_drag(
+                crate::SwipeEdge::Left,
+                20.0,
+                |state: &mut State, drag: &mut crate::Drag, _| {
+                    if drag.phase == crate::Phase::Up {
+                        state.releases.push(drag.cancelled());
+                    }
+                },
+            )
+        });
+        el().w_full().h_full().children(page)
+    }
+    let mut app = TestApp::new(
+        (300.0, 300.0),
+        State {
+            show: true,
+            releases: Vec::new(),
+        },
+        view,
+    );
+    app.runtime_mut()
+        .touch(1, crate::TouchPhase::Started, 5.0, 100.0, 0.0);
+    app.runtime_mut()
+        .touch(1, crate::TouchPhase::Moved, 40.0, 100.0, 0.02);
+    app.tick();
+    app.runtime_mut().update(|state, _| state.show = false);
+    app.tick();
+    app.tick();
+    assert_eq!(app.state().releases, [true]);
+    app.runtime_mut()
+        .touch(1, crate::TouchPhase::Ended, 40.0, 100.0, 0.05);
+    app.tick();
+    assert_eq!(app.state().releases, [true]);
+
+    let mut app = TestApp::new(
+        (300.0, 300.0),
+        State {
+            show: true,
+            releases: Vec::new(),
+        },
+        view,
+    );
+    app.runtime_mut()
+        .touch(2, crate::TouchPhase::Started, 5.0, 100.0, 0.0);
+    app.runtime_mut()
+        .touch(2, crate::TouchPhase::Moved, 40.0, 100.0, 0.02);
+    app.tick();
+    app.runtime_mut().cancel_pointer();
+    app.tick();
+    assert_eq!(app.state().releases, [true]);
+    app.runtime_mut()
+        .touch(2, crate::TouchPhase::Ended, 40.0, 100.0, 0.05);
+    app.tick();
+    assert_eq!(app.state().releases, [true]);
+}
+
+#[test]
+fn clipped_out_elements_require_include_hidden() {
+    fn clipped(_: &(), _: &mut Cx<()>) -> El {
+        el().size(200.0, 200.0).child(
+            el().size(40.0, 40.0)
+                .clip_rounded(0.0)
+                .child(el().key("outside").absolute(80.0, 0.0).size(20.0, 20.0)),
+        )
+    }
+    let app = TestApp::new((200.0, 200.0), (), clipped);
+    assert!(
+        app.query(By::key("outside")).absent(),
+        "{:#?}",
+        app.elements()
+    );
+    assert_eq!(app.query(By::key("outside").include_hidden()).count(), 1);
+}

@@ -51,80 +51,136 @@ impl<S: 'static> Runtime<S> {
     }
 
     #[inline(always)]
-    pub(crate) fn keys_lost(&mut self) { self.core_mut().keys_lost(); }
+    pub(crate) fn keys_lost(&mut self) {
+        self.core_mut().keys_lost();
+    }
 
     #[inline(always)]
-    pub(crate) fn keys_queued(&self) -> bool { self.core().keys_queued() }
+    pub(crate) fn keys_queued(&self) -> bool {
+        self.core().keys_queued()
+    }
 
     #[inline(always)]
-    pub(crate) fn needs_commit(&self) -> bool { self.core().needs_commit() }
+    pub(crate) fn needs_commit(&self) -> bool {
+        self.core().needs_commit()
+    }
 
     #[inline(always)]
-    pub(crate) fn stale(&self) -> bool { self.core().stale() }
+    pub(crate) fn stale(&self) -> bool {
+        self.core().stale()
+    }
 
     #[inline(always)]
-    pub(crate) fn patch_pending(&self) -> bool { self.core().patch_pending() }
+    pub(crate) fn patch_pending(&self) -> bool {
+        self.core().patch_pending()
+    }
 
     /// Details of the active panic when this window is currently rendering its panic-recovery
     /// fallback UI (`None` while healthy or when panic recovery is disabled).
     #[inline(always)]
-    pub fn panic_report(&self) -> Option<&crate::PanicReport> { self.core().panic_report() }
+    pub fn panic_report(&self) -> Option<&crate::PanicReport> {
+        self.core().panic_report()
+    }
 
     /// Clears this window's panicked state so the next frame rebuilds its normal view from a
     /// fresh memo cache (same as [`Tx::recover_panic`]).
     #[inline(always)]
-    pub fn recover_panic(&mut self) { self.core_mut().recover_panic(); }
+    pub fn recover_panic(&mut self) {
+        self.core_mut().recover_panic();
+    }
 
     /// Custom element shaders emitted for the current frame's `instances`.
     #[inline(always)]
-    pub(crate) fn element_shaders(&self) -> &[crate::render::ElementShaderDraw] { self.core().element_shaders() }
+    pub(crate) fn element_shaders(&self) -> &[crate::render::ElementShaderDraw] {
+        self.core().element_shaders()
+    }
 
     /// Marks app state changed outside a handler (the next frame re-runs the view).
     #[inline(always)]
-    pub fn invalidate(&mut self) { self.core_mut().invalidate(); }
+    pub fn invalidate(&mut self) {
+        self.core_mut().invalidate();
+    }
 
     /// Lands every track before the next frame: growth, reveals and follow-the-end.
     #[inline(always)]
-    pub fn settle_all(&mut self) { self.core_mut().settle_all(); }
+    pub fn settle_all(&mut self) {
+        self.core_mut().settle_all();
+    }
 
     #[cfg(test)]
     #[inline(always)]
-    pub(crate) fn settle_reveal(&mut self) { self.core_mut().settle_reveal(); }
+    pub(crate) fn settle_reveal(&mut self) {
+        self.core_mut().settle_reveal();
+    }
 
     #[inline(always)]
-    pub(crate) fn ignore_minimize(&mut self, what: &str) { self.core_mut().ignore_minimize(what); }
+    pub(crate) fn ignore_minimize(&mut self, what: &str) {
+        self.core_mut().ignore_minimize(what);
+    }
 
     #[inline(always)]
-    pub(crate) fn take_user_close_request(&mut self) -> bool { self.core_mut().take_user_close_request() }
+    pub(crate) fn take_user_close_request(&mut self) -> bool {
+        self.core_mut().take_user_close_request()
+    }
 
     #[inline(always)]
-    pub(crate) fn minimize_step(&mut self, event: crate::window::MinimizeEvent) -> bool { self.core_mut().minimize_step(event) }
+    pub(crate) fn minimize_step(&mut self, event: crate::window::MinimizeEvent) -> bool {
+        self.core_mut().minimize_step(event)
+    }
 
     #[inline(always)]
-    pub(crate) fn schedule_pending_wakes(&mut self) { self.core_mut().schedule_pending_wakes(); }
+    pub(crate) fn schedule_pending_wakes(&mut self) {
+        self.core_mut().schedule_pending_wakes();
+    }
 
     /// Next requested wake on the unscaled app clock. None lets the shell sleep indefinitely.
     #[inline(always)]
-    pub fn wake_deadline(&self) -> Option<f64> { self.core().wake_deadline() }
+    pub fn wake_deadline(&self) -> Option<f64> {
+        self.core().wake_deadline()
+    }
+
+    pub(crate) fn active_loop_diagnostics(&self) -> Vec<String> {
+        let core = self.core();
+        core.tree
+            .nodes
+            .iter()
+            .filter_map(|node| {
+                let track = core.motion.loop_track(node.id)?;
+                let now = core.scene.store().node_time(node.id);
+                (track.active(now) && (!core.reduced_motion || track.is_finite()))
+                    .then(|| format!("active loop {:?} at {}", track.spec().kind, node.path))
+            })
+            .collect()
+    }
 
     /// The native window or overlay's frame counts; `None` headless.
     #[inline(always)]
-    pub fn surface_stats(&self) -> Option<crate::SurfaceStats> { self.core().surface_stats() }
+    pub fn surface_stats(&self) -> Option<crate::SurfaceStats> {
+        self.core().surface_stats()
+    }
 
     #[cfg(any(test, feature = "frame-profile"))]
     #[inline(always)]
-    pub(crate) fn polled_at(&self) -> f64 { self.core().polled_at() }
+    pub(crate) fn polled_at(&self) -> f64 {
+        self.core().polled_at()
+    }
 
     #[cfg(feature = "frame-profile")]
     #[inline(always)]
-    pub(crate) fn poll_wake_deadline(&self) -> Option<f64> { self.core().poll_wake_deadline() }
+    pub(crate) fn poll_wake_deadline(&self) -> Option<f64> {
+        self.core().poll_wake_deadline()
+    }
 
     #[cfg(feature = "frame-profile")]
     #[inline(always)]
-    pub(crate) fn motion_wake_deadline(&self) -> Option<f64> { self.core().motion_wake_deadline() }
+    pub(crate) fn motion_wake_deadline(&self) -> Option<f64> {
+        self.core().motion_wake_deadline()
+    }
 
     #[inline(always)]
-    pub fn tracing(&self) -> bool { self.core().tracing() }
+    pub fn tracing(&self) -> bool {
+        self.core().tracing()
+    }
 
     /// A scalar from the actual draw path (e.g. `shell.width`).
     #[inline(always)]
@@ -140,11 +196,15 @@ impl<S: 'static> Runtime<S> {
 
     #[cfg(feature = "frame-profile")]
     #[inline(always)]
-    pub(crate) fn fp_loops(&self) -> Vec<String> { self.core().fp_loops() }
+    pub(crate) fn fp_loops(&self) -> Vec<String> {
+        self.core().fp_loops()
+    }
 
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     #[inline(always)]
-    pub(crate) fn loops_shown(&self) -> bool { self.core().loops_shown() }
+    pub(crate) fn loops_shown(&self) -> bool {
+        self.core().loops_shown()
+    }
 
     /// The window's size in its points and its scale.
     #[inline(always)]
@@ -159,23 +219,33 @@ impl<S: 'static> Runtime<S> {
 
     /// The view's UI zoom from the last commit (`Cx::zoom`), 1 when unzoomed.
     #[inline(always)]
-    pub fn zoom(&self) -> f32 { self.core().host.zoom() }
+    pub fn zoom(&self) -> f32 {
+        self.core().host.zoom()
+    }
 
     /// The window's size in its own points, before the view's zoom.
     #[inline(always)]
-    pub fn window_viewport(&self) -> (f32, f32) { self.core().host.window_viewport() }
+    pub fn window_viewport(&self) -> (f32, f32) {
+        self.core().host.window_viewport()
+    }
 
     /// The window's scale, before the view's zoom.
     #[inline(always)]
-    pub fn window_scale(&self) -> f32 { self.core().host.window_scale() }
+    pub fn window_scale(&self) -> f32 {
+        self.core().host.window_scale()
+    }
 
     /// Physical pixels per view point: what a host divides physical pointer coordinates by.
     #[inline(always)]
-    pub fn input_scale(&self) -> f32 { self.core().input_scale() }
+    pub fn input_scale(&self) -> f32 {
+        self.core().input_scale()
+    }
 
     /// A rect `[x, y, w, h]` from view points to window points.
     #[inline(always)]
-    pub fn to_window(&self, r: [f32; 4]) -> [f32; 4] { self.core().host.to_window(r) }
+    pub fn to_window(&self, r: [f32; 4]) -> [f32; 4] {
+        self.core().host.to_window(r)
+    }
 
     /// The root's natural height at the current width, in window points.
     #[inline(always)]
