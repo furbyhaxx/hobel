@@ -1,5 +1,5 @@
 # Next free number per id prefix. Deleted ids stay reserved: never lower a value.
 SPEC = 1
 DESIGN = 1
-PLAN = 5
+PLAN = 6
 B = 6
