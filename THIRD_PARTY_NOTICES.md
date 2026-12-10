@@ -117,3 +117,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+
+## Fluent System Icons
+
+Rune Fluent includes Microsoft's Regular and Filled icon fonts and codepoint maps. Copyright © 2020 Microsoft Corporation. Distributed under the [MIT license](crates/rune-fluent/assets/icons/LICENSE). [Pinned upstream source](crates/rune-fluent/assets/icons/README.md).

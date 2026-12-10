@@ -257,7 +257,16 @@ mod win {
             }
             Ok(())
         });
-        if settings.TextScaleFactorChanged(&handler).is_ok() {
+        let scale_subscription = settings.TextScaleFactorChanged(&handler);
+        let colors = TypedEventHandler::<UISettings, IInspectable>::new(|sender, _| {
+            if let Some(settings) = sender.as_ref()
+                && crate::platform::accent::windows_accent::refresh(settings)
+            { redraw_windows(); }
+            Ok(())
+        });
+        let color_subscription = settings.ColorValuesChanged(&colors);
+        if crate::platform::accent::windows_accent::refresh(&settings) { redraw_windows(); }
+        if scale_subscription.is_ok() || color_subscription.is_ok() {
             UI_SETTINGS.set(settings).ok();
         }
     }

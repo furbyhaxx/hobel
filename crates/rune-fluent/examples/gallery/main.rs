@@ -1,4 +1,5 @@
 //! Field Notes, a session workspace built with Rune Fluent.
+mod catalog;
 mod search;
 mod state;
 #[cfg(test)]
@@ -28,10 +29,8 @@ fn shade(rgb: u32) -> Color {
 fn view(s: &State, cx: &mut Cx<State>) -> El {
     let dark = cx.system_dark();
     let forced = cx.system_contrast().is_some();
-    let theme = FluentTheme::from_context(cx).with_accent(
-        shade(if dark { 0x79d7c1 } else { 0x006c59 }),
-        shade(if dark { 0x102d28 } else { 0xffffff }),
-    );
+    let theme = FluentTheme::from_context(cx);
+    theme.apply_caption(cx, s.focused);
     let canvas = if s.focused
         && cx.window_backdrop() == WindowBackdrop::Mica
         && !forced
@@ -80,7 +79,8 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         .slot_below(mode == PaneMode::Menu)
         .build(cx, &theme);
     let offset = s.offset.clone();
-    let page = workspace::page(s, &theme, width - mode.width(), dark, forced);
+    let mut layer = Vec::new();
+    let page = workspace::page(s, &theme, width - mode.width(), dark, forced, &mut layer);
     let mut root = col()
         .key("field-notes")
         .w_full()
@@ -94,7 +94,8 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                 })
             }),
         )
-        .children(popup);
+        .children(popup)
+        .children(layer);
     if mode == PaneMode::Menu && s.menu.is_open() {
         let dismiss = |s: &mut State, tx: &mut rune::Tx| {
             s.menu.step(DisclosureEvent::OutsidePress);
@@ -158,12 +159,13 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
         .gap(4.0)
         .child(identity)
         .child(el().h(12.0));
-    for (page, key, label, glyph, tint) in [
+    for (page, key, label, glyph, symbol, tint) in [
         (
             Page::Overview,
             "overview",
             "Overview",
             &glyph::HOME,
+            "home_20",
             0xe0b575,
         ),
         (
@@ -171,6 +173,7 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
             "notebook",
             "Notebook",
             &glyph::NOTEBOOK,
+            "notebook_20",
             0x83bfab,
         ),
         (
@@ -178,6 +181,7 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
             "archive",
             "Archive",
             &glyph::ARCHIVE,
+            "archive_20",
             0xc6a4df,
         ),
         (
@@ -185,6 +189,7 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
             "preferences",
             "Preferences",
             &glyph::SETTINGS,
+            "settings_20",
             0x89b6d4,
         ),
         (
@@ -192,6 +197,7 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
             "components",
             "Components",
             &glyph::LAYOUT_GRID,
+            "grid_20",
             0xdbac92,
         ),
     ] {
@@ -200,6 +206,14 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
         }
         pane = pane.child(
             NavigationItem::new(key, label, glyph)
+                .fluent_icon(
+                    if s.section() == page {
+                        rune_fluent::icons::IconSet::Filled
+                    } else {
+                        rune_fluent::icons::IconSet::Regular
+                    },
+                    symbol,
+                )
                 .current(s.section() == page)
                 .compact(rail)
                 .icon_color(shade(tint))
@@ -211,6 +225,7 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
 
 fn main() {
     let mut app = App::new(AppSpec {
+        fonts: rune_fluent::icons::ICON_FONTS,
         families: ("Segoe UI Variable Text, Segoe UI, Inter", "ui-monospace"),
         min_size: Some((330.0, 320.0)),
         setup: Some(|s: &mut State, waker| {

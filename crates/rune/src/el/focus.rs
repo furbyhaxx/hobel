@@ -42,6 +42,7 @@ pub(crate) struct FocusSpec {
     /// `focus_within_flat`: no outer or inset shadows and no hover fill while focus is on this
     /// element or inside it.
     pub flat_within: bool,
+    pub(crate) underline: bool,
     /// `focus_visible_within_ring`: the within ring shows only while the keyboard put focus there.
     pub within_keyboard: bool,
     /// [`crate::El::focus_ring_for`]: `ring` shows while the keyboard has the element with this key focused.
@@ -101,6 +102,7 @@ impl crate::cold::Empty for FocusSpec {
         within: false,
         ring_off: false,
         flat_within: false,
+        underline: false,
         within_keyboard: false,
         ring_for: None,
         default: false,
@@ -550,7 +552,7 @@ impl El {
     }
     /// A non-momentum wheel event on this layer (a non-modal overlay's outside-press scrim) runs
     /// its [`El::on_press`] / [`El::on_press_tx`] callback and, once this layer unmounts,
-    /// forwards the wheel event to what lies beneath — matching [`El::modal_wheel_outside`] for
+    /// forwards the wheel event to what lies beneath â€” matching [`El::modal_wheel_outside`] for
     /// non-modal popovers and popup lists without trapping focus or making the background inert.
     ///
     /// Off by default. Ignored on elements without a press handler, on zero-delta or momentum
@@ -570,6 +572,7 @@ impl El {
     /// Keyboard-only ring, on this element or a visual child of the focused control. A
     /// control with no ring of its own draws the default one (see [`El::no_focus_ring`]).
     pub fn focus_ring(mut self, width: f32, offset: f32, color: Color) -> Self {
+        self.cold_mut().focus.underline = false;
         self.cold_mut().focus.ring = Some(Outline { width, offset, color });
         self.cold_mut().focus.within = false;
         self.cold_mut().focus.within_keyboard = false;
@@ -606,11 +609,18 @@ impl El {
     /// `focus_within_ring(1.0, -1.0, c)` for `outline: 1px solid; outline-offset: -1px`, a ring
     /// just inside the border box. It isn't a Tab stop by itself.
     pub fn focus_within_ring(mut self, width: f32, offset: f32, color: Color) -> Self {
+        self.cold_mut().focus.underline = false;
         self.cold_mut().focus.ring = Some(Outline { width, offset, color });
         self.cold_mut().focus.within = true;
         self.cold_mut().focus.within_keyboard = false;
         self.cold_mut().focus.ring_off = false;
         self.cold_mut().focus.ring_for = None;
+        self
+    }
+    /// Draw only the lower edge of the field while it or a descendant has input focus.
+    pub fn focus_within_underline(mut self, width: f32, color: Color) -> Self {
+        self = self.focus_within_ring(width, -width, color);
+        self.cold_mut().focus.underline = true;
         self
     }
     /// [`El::focus_within_ring`] that shows only while the keyboard put focus on this element or
@@ -652,6 +662,7 @@ impl El {
     /// `listbox`, `list`, `tree` or `grid` group draw none, as in AppKit: their caret,
     /// highlight or selection shows focus.
     pub fn no_focus_ring(mut self) -> Self {
+        self.cold_mut().focus.underline = false;
         self.cold_mut().focus.ring = None;
         self.cold_mut().focus.within = false;
         self.cold_mut().focus.ring_off = true;
@@ -666,8 +677,8 @@ impl El {
     /// state and hide everything outside them from assistive technology. An anchored modal whose
     /// role is a popup role (`menu`, `listbox`, `tree`, `grid`, or `treegrid`) omits the
     /// `modal` state and keeps its anchor trigger (and any enclosing outer modal holding that
-    /// trigger) in the accessibility tree and web mirror—readable with its `expanded`,
-    /// `has_popup`, and `controls` states, and inert to assistive actions—while pointer and
+    /// trigger) in the accessibility tree and web mirrorâ€”readable with its `expanded`,
+    /// `has_popup`, and `controls` states, and inert to assistive actionsâ€”while pointer and
     /// keyboard input stay blocked outside the modal.
     pub fn modal<S: 'static>(mut self, click_outside: bool, dismiss: impl Fn(&mut S) + 'static) -> Self {
         self.handlers.modal = Some(ModalSpec { outside: click_outside, wheel_outside: false, secondary_repost: None, scope: None,

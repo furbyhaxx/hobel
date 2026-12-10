@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Rune"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Rune Fluent controls."
   status: "published"
-  revision: 5
+  revision: 6
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T08:55:14+01:00"
+  updated_at: "2026-12-10T09:24:00+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 5
-      reason: "Implement the approved two-column workspace and check its running window"
-      changes: ["Responsive native shell and controls", "Caption-aware geometry and dropdown sizing in Rune", "Running-app comparison and input checks"]
+    - revision: 6
+      reason: "Match Windows field focus, follow system accents and expand the interactive catalog"
+      changes: ["Windows accent subscription and bottom-edge focus rendering", "Shared control skins and Fluent icon fonts", "Native control walkthrough and reference comparison"]
 ---
 
 # Build a Windows Fluent showcase for Rune
@@ -29,6 +29,15 @@ Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six su
 - **Delivered** — Field Notes implements the approved Overview, Notebook, Archive, note editor, Preferences and Components pages. The Fluent shell uses the live window caption reservations and the search field keeps its editing identity when the layout changes.
 - **Design review** — [Compare ten target and implementation states at their original sizes](evidence/running/index.html). Five desktop comparisons use captures of the actual Windows client area. The other states use the same gallery with Rune’s offscreen GPU renderer.
 - **Verification** — [Read the measured geometry, interaction results and remaining platform coverage](evidence/running/results.md). The native replay can be repeated with `cargo run -p rune-fluent --example gallery -- --window-script .project/plans/0004-fluent-ui/evidence/native-walkthrough.json`.
+
+## Control gallery and Windows accent
+
+- [x] Resolve the Windows accent for each appearance on the settings worker. Verify that a mounted primary button responds to a changed palette. Use the accent on selection, input focus and active caption glyphs.
+- [x] Match the focused list filter in the Windows Fonts reference. Use a 32-point field, subtle border, trailing search glyph and two-point lower focus stroke. Give breadcrumb ancestors distinct pointer, pressed and keyboard states.
+- [x] Exercise the controls from the Components page. Select a tree row and calendar day, invoke a context command, confirm or dismiss a modal, open a tooltip and launch a second editable native window. Search and page through both Microsoft icon faces. Bind the selection and range samples to visible results.
+- [ ] Verify a system-wide accent switch on Windows with a second contrast theme and check Narrator's spoken announcements for the new controls.
+
+The [control review](evidence/controls/review.md) records the Windows captures, reference links and reproduction steps.
 
 ## Starting point before the redesign
 

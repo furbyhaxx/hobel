@@ -15,6 +15,9 @@ pub struct FluentTheme {
     pub(crate) button_active_text: Color,
     pub(crate) secondary_text: Color,
     pub(crate) stroke: Color,
+    pub(crate) field_fill: Color,
+    pub(crate) field_stroke: Color,
+    field_hint: Color,
     pub(crate) hover: Color,
     pub(crate) pressed: Color,
     pub(crate) accent: Color,
@@ -39,8 +42,26 @@ impl FluentTheme {
     pub fn from_context<S>(cx: &Cx<S>) -> Self {
         match cx.system_contrast() {
             Some(colors) => Self::system_contrast(colors),
-            None => Self::standard(cx.system_dark(), cx.system_increased_contrast()),
+            None => {
+                let accent = cx.accent();
+                let ink = if accent.luminance() > 0.179 {
+                    Color::BLACK
+                } else {
+                    Color::WHITE
+                };
+                Self::standard(cx.system_dark(), cx.system_increased_contrast())
+                    .with_accent(accent, ink)
+            }
         }
+    }
+
+    /// Tint the host caption glyphs. The host owns their hit targets and close-button states.
+    pub fn apply_caption<S>(&self, cx: &mut Cx<S>, active: bool) {
+        cx.caption_color(if self.forced_colors || !active {
+            self.secondary_text
+        } else {
+            self.accent
+        });
     }
 
     /// The main window's solid background.
@@ -93,10 +114,25 @@ impl FluentTheme {
             self.accent = accent;
             self.accent_hover = accent.mix(ink, 0.06);
             self.accent_pressed = accent.mix(ink, 0.12);
+            self.selected = self.selected.mix(accent, 0.012);
+            self.hover = self.hover.mix(accent, 0.016);
+            self.pressed = self.pressed.mix(accent, 0.022);
             self.on_accent = ink;
             self.on_active_accent = ink;
         }
         self
+    }
+
+    /// Placeholder text and the trailing filter glyph on a text-field surface.
+    pub fn field_hint(self) -> Color {
+        self.field_hint
+    }
+
+    /// Active and inactive selection brushes and their paired text colors.
+    pub fn text_selection(self) -> rune::SelectionStyle {
+        rune::SelectionStyle::new(self.accent)
+            .ink(self.on_accent)
+            .inactive(self.selected, Some(self.selected_text()))
     }
 
     pub fn control(self) -> Color {
@@ -125,6 +161,9 @@ impl FluentTheme {
             button_active_text: colors.highlight_text,
             secondary_text: colors.text,
             stroke: colors.button_text,
+            field_fill: colors.window,
+            field_stroke: colors.button_text,
+            field_hint: colors.text,
             hover: colors.highlight,
             pressed: colors.highlight,
             accent: colors.highlight,
@@ -172,6 +211,17 @@ impl FluentTheme {
                 text
             } else {
                 pick(0x8a8a8a, 0x777777)
+            },
+            field_fill: pick(0xffffff, 0x1f1f1f),
+            field_hint: if increased_contrast {
+                text
+            } else {
+                pick(0x646464, 0x969696)
+            },
+            field_stroke: if increased_contrast {
+                text
+            } else {
+                pick(0xcfcfcf, 0x303030)
             },
             hover: pick(0xf6f6f6, 0x333333),
             pressed: pick(0xededed, 0x292929),

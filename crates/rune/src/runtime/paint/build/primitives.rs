@@ -517,6 +517,9 @@ impl RuntimeCore {
                 _ => radii.map(|v| if v != 0.0 { v + g.copysign(v) } else { 0.0 }),
             };
             if c.a > 0.0 && ol.width > 0.0 {
+                let clip = if focus_ring.is_some() && n.focus.underline {
+                    intersect(clip, [r[0], r[3] - ow, r[2], r[3]])
+                } else { clip };
                 self.instances.push(Instance {
                     rect: [r[0] - g, r[1] - g, w + 2.0 * g, h + 2.0 * g],
                     radii: ring_radii,

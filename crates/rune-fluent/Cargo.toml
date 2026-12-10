@@ -10,6 +10,9 @@ rune = { workspace = true }
 rune-icons = { workspace = true }
 rune-kit = { workspace = true }
 
+[build-dependencies]
+serde_json.workspace = true
+
 [dev-dependencies]
 rune = { workspace = true, default-features = true }
 

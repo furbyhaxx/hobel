@@ -149,14 +149,7 @@ pub(super) fn build(s: &State, t: &FluentTheme) -> (El, Option<El>) {
     .key("search-field");
     if open {
         field = field.fill(t.canvas());
-        if !t.forced_colors() {
-            field = field.no_focus_ring();
-        }
-        field = field.corners([14.0, 14.0, 0.0, 0.0]).child(
-            el().pin(Some(0.0), None, Some(0.0), Some(0.0))
-                .h(2.0)
-                .fill(t.accent()),
-        );
+        field = field.corners([14.0, 14.0, 0.0, 0.0]);
     }
     let popup = active.map(|_| {
         let mut list = col()

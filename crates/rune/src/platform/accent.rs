@@ -54,6 +54,7 @@ impl Default for SystemAccent {
 /// (`NSColor.controlAccentColor` and `keyboardFocusIndicatorColor`), read on the main thread
 /// and kept up to date while a window is open; on iOS, the active view's UIKit `tintColor`
 /// resolved for light and dark appearances; on Android, Material You or the Activity theme.
+/// Windows follows the light and dark accent brushes supplied by UISettings.
 /// Elsewhere, returns [`SystemAccent::DEFAULT`].
 pub fn system_accent() -> SystemAccent {
     #[cfg(target_os = "macos")]
@@ -62,9 +63,14 @@ pub fn system_accent() -> SystemAccent {
     return ios::current();
     #[cfg(target_os = "android")]
     return super::android::preferences::current().1.accent;
-    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
+    #[cfg(target_os = "windows")]
+    return windows_accent::current();
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android", target_os = "windows")))]
     SystemAccent::DEFAULT
 }
+
+#[cfg(target_os = "windows")]
+pub(super) mod windows_accent;
 
 #[cfg(target_os = "ios")]
 pub(crate) fn set_ios_accent(accent: SystemAccent) {

@@ -144,6 +144,26 @@ fn zero_area_images_emit_nothing_and_paint_nothing() {
 }
 
 #[test]
+fn focus_within_underline_clips_the_ring_to_the_field_bottom_at_each_scale() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        col().padding(10.0).child(
+            col().size(100.0, 32.0).radius(4.0)
+                .focus_within_underline(2.0, crate::Color::WHITE)
+                .child(el().key("inside").size(40.0, 20.0).focusable(true).no_focus_ring()),
+        )
+    }
+    for scale in [1.0, 1.5, 2.0] {
+        let mut rt = Runtime::new((), view, (180.0, 70.0), Env::new(true, scale));
+        rt.frame(0.0);
+        assert!(rt.instances.iter().all(|i| i.border[3] == 0.0));
+        rt.update(|_, tx| tx.focus("inside", false));
+        rt.frame(0.0);
+        let ring = rt.instances.iter().find(|i| i.border[3] > 0.0).expect("focus stroke");
+        assert_eq!(ring.clip, [10.0 * scale, 40.0 * scale, 110.0 * scale, 42.0 * scale]);
+    }
+}
+
+#[test]
 fn focus_ring_radius_overrides_explicit_default_and_within_rings_without_touching_outline() {
     use crate::render::KIND_RECT;
 

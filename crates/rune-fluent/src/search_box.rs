@@ -82,7 +82,7 @@ impl SearchBox {
             .radius(17.0)
             .fill(theme.surface())
             .outline(1.0, -1.0, super::Panel::separator_color(theme))
-            .focus_within_ring(2.0, -1.0, theme.accent())
+            .focus_within_underline(2.0, theme.accent())
             .child(
                 icon(&rune_icons::SEARCH, 15.0)
                     .color(theme.secondary_text())
@@ -94,6 +94,7 @@ impl SearchBox {
                     .label(placeholder)
                     .placeholder(placeholder, theme.secondary_text())
                     .color(theme.text())
+                    .selection_style(theme.text_selection())
                     .caret_color(theme.text())
                     .no_focus_ring()
                     .grow(1.0)

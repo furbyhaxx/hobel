@@ -4370,6 +4370,7 @@ dependencies = [
  "rune",
  "rune-icons",
  "rune-kit",
+ "serde_json",
 ]
 
 [[package]]

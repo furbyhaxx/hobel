@@ -9,7 +9,14 @@ use rune_icons as g;
 use rune_kit::headless::{self, Disclosure};
 use std::rc::Rc;
 
-pub(super) fn page(s: &State, t: &FluentTheme, available: f32, dark: bool, forced: bool) -> El {
+pub(super) fn page(
+    s: &State,
+    t: &FluentTheme,
+    available: f32,
+    dark: bool,
+    forced: bool,
+    layer: &mut Vec<El>,
+) -> El {
     let tight = available < 460.0;
     let gutter = if tight { 14.0 } else { 32.0 };
     let width = (available - 2.0 * gutter).clamp(1.0, 1000.0);
@@ -18,7 +25,7 @@ pub(super) fn page(s: &State, t: &FluentTheme, available: f32, dark: bool, force
         Page::Notebook => ("Notebook", notebook(s, t, false)),
         Page::Archive => ("Archive", notebook(s, t, true)),
         Page::Preferences => ("Preferences", preferences(s, t, dark)),
-        Page::Components => ("Components", components(s, t)),
+        Page::Components => ("Components", super::catalog::view(s, t, dark, layer)),
         Page::Note(i) => ("Edit note", editor(s, t, i, tight)),
     };
     let heading = if let Page::Note(i) = s.page {
@@ -32,22 +39,14 @@ pub(super) fn page(s: &State, t: &FluentTheme, available: f32, dark: bool, force
         } else {
             "Notebook"
         };
-        let crumb = headless::Button::new(
-            text(from)
-                .key("parent-collection")
-                .font(FluentTheme::TITLE)
-                .color(t.secondary_text())
-                .focus_ring(2.0, 0.0, t.focus()),
-        )
-        .label(from)
-        .on_press_tx(move |s: &mut State, tx| {
-            if s.history.last().is_some_and(|(page, _)| *page == parent) {
-                s.back(tx);
-            } else {
-                s.go(parent, tx);
-            }
-        })
-        .build();
+        let crumb =
+            rune_fluent::breadcrumb_link("parent-collection", from, t, move |s: &mut State, tx| {
+                if s.history.last().is_some_and(|(page, _)| *page == parent) {
+                    s.back(tx);
+                } else {
+                    s.go(parent, tx);
+                }
+            });
         row()
             .w_full()
             .center_y()
@@ -467,31 +466,21 @@ fn editor(s: &State, t: &FluentTheme, i: usize, tight: bool) -> El {
             tx,
         );
     });
-    let style = |field: El| {
-        field
-            .w_full()
-            .px(12.0)
-            .radius(4.0)
-            .fill(t.canvas())
-            .outline(1.0, -1.0, t.secondary_text())
-            .focus_ring(2.0, -1.0, t.focus())
-            .color(t.text())
-            .caret_color(t.text())
-    };
+    let style = |field: El| rune_fluent::TextBox::style(field.w_full(), t);
     let title = style(text_input(&n.title, FluentTheme::BODY))
         .key("note-title")
         .h(38.0)
         .align_y(Align::Center)
         .single_line()
         .label("Title")
-        .placeholder("Untitled note", t.secondary_text())
+        .placeholder("Untitled note", t.field_hint())
         .on_edit(move |s: &mut State| &mut s.notes[i].title);
     let body = style(text_input(&n.body, FluentTheme::BODY))
         .key("note-body")
         .min_h(120.0)
         .py(8.0)
         .label("Note text")
-        .placeholder("Write an observation", t.secondary_text())
+        .placeholder("Write an observation", t.field_hint())
         .on_edit(move |s: &mut State| &mut s.notes[i].body)
         .on_submit(move |s: &mut State, _| s.notes[i].body.insert("\n"));
     let form = card(t)
@@ -666,7 +655,7 @@ fn preferences(s: &State, t: &FluentTheme, dark: bool) -> El {
             t,
         ))
 }
-fn components(s: &State, t: &FluentTheme) -> El {
+pub(super) fn components(s: &State, t: &FluentTheme) -> El {
     let buttons = col()
         .w_full()
         .gap(6.0)

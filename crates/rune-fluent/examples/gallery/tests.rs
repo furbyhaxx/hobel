@@ -142,3 +142,90 @@ fn compact_navigation_and_contextual_commands_work_from_the_window() {
     assert_eq!(app.state.page, Page::Notebook);
     assert!(!app.state.notes[4].archived);
 }
+
+#[test]
+fn catalog_menu_and_modal_perform_real_notebook_actions() {
+    let mut app = gallery();
+    click(&mut app, "components");
+    click(&mut app, "show-commands");
+    for _ in 0..45 {
+        app.frame(0.016);
+    }
+    let [x, y, w, h] = rect(&app, "notebook-actions");
+    let (x, y) = (x + w / 2.0, y + h / 2.0);
+    app.pointer_move(x, y);
+    app.secondary_down(x, y);
+    app.frame(0.016);
+    app.secondary_up(x, y);
+    app.frame(0.016);
+    click(&mut app, "action-open");
+    assert_eq!(app.state.page, Page::Notebook);
+    click(&mut app, "components");
+    click(&mut app, "confirm-create");
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.role == "dialog" && !e.exiting)
+    );
+    press(&mut app, Key::Escape);
+    assert!(
+        !app.elements()
+            .iter()
+            .any(|e| e.role == "dialog" && !e.exiting)
+    );
+    click(&mut app, "confirm-create");
+    click(&mut app, "accept-create");
+    assert_eq!(app.state.page, Page::Note(4));
+    press(&mut app, Key::Text("From the dialog".into()));
+    assert_eq!(app.state.notes[4].name(), "From the dialog");
+}
+
+#[test]
+fn catalog_calendar_and_icon_search_are_interactive() {
+    let mut app = gallery();
+    click(&mut app, "components");
+    click(&mut app, "show-library");
+    assert!(app.elements().iter().any(|e| e.role == "tree"));
+    let leaf = "Field guide/Habitats/Riverbank";
+    click(&mut app, leaf);
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some(leaf))
+    );
+    click(&mut app, "outing-date-picker");
+    click(&mut app, "outing-date-calendar-day-2026-12-21");
+    assert!(
+        !app.elements()
+            .iter()
+            .any(|e| e.key.as_deref() == Some("outing-date-popover") && !e.exiting)
+    );
+    click(&mut app, "outing-date-picker");
+    assert!(app.elements().iter().any(|e| e.key.as_deref()
+        == Some("outing-date-calendar-day-2026-12-21")
+        && e.item_selected
+        && !e.exiting));
+    press(&mut app, Key::Escape);
+    click(&mut app, "show-icons");
+    click(&mut app, "icons-next");
+    assert!(app.elements().iter().any(|e| {
+        e.text
+            .as_deref()
+            .is_some_and(|t| t.starts_with("13–24 of "))
+    }));
+    click(&mut app, "face-Filled");
+    click(&mut app, "icon-search");
+    press(&mut app, Key::Text("leaf".into()));
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some("leaf_20")
+                || e.text.as_deref().is_some_and(|t| t.starts_with("leaf_")))
+    );
+    press(&mut app, Key::Text("zzzz".into()));
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some("No matching icons"))
+    );
+}

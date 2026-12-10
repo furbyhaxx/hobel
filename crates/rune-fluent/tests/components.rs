@@ -229,3 +229,58 @@ fn a_dropdown_tracks_its_anchor_and_caps_it_to_the_viewport() {
         assert_eq!(popup.rect[1], 34.0);
     }
 }
+
+#[test]
+fn accent_changes_reach_the_same_mounted_button() {
+    fn view(_: &(), cx: &mut Cx<()>) -> El {
+        Button::new("pick", "Select")
+            .appearance(ButtonAppearance::Primary)
+            .build(&FluentTheme::from_context(cx), |_: &mut (), _| {})
+    }
+    let mut runtime = Runtime::new((), view, (200.0, 80.0), Env::new(true, 1.0));
+    for dark in [rune::Color::WHITE, rune::Color::BLACK] {
+        runtime.set_system_accent(rune::SystemAccent::new(rune::Color::TRANSPARENT, dark));
+        runtime.frame(1.0);
+        assert_eq!(
+            runtime
+                .elements()
+                .into_iter()
+                .find(|e| e.key.as_deref() == Some("pick"))
+                .unwrap()
+                .fill,
+            dark
+        );
+    }
+    let contrast = rune::SystemContrast {
+        window: rune::Color::BLACK,
+        text: rune::Color::WHITE,
+        highlight: rune::Color::WHITE,
+        highlight_text: rune::Color::BLACK,
+        disabled: rune::Color::WHITE,
+        button: rune::Color::BLACK,
+        button_text: rune::Color::WHITE,
+        link: rune::Color::WHITE,
+    };
+    runtime.set_system_contrast(Some(contrast));
+    runtime.frame(1.0);
+    assert_eq!(
+        runtime
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some("pick"))
+            .unwrap()
+            .fill,
+        contrast.highlight
+    );
+}
+
+#[test]
+fn icon_names_cover_both_weights_and_localized_variants() {
+    use rune_fluent::icons::IconSet;
+    for face in [IconSet::Regular, IconSet::Filled] {
+        assert!(face.glyph("home_20").is_some());
+        assert!(face.glyph("text_underline_20_bg").is_some());
+        assert!(face.glyph("unknown icon").is_none());
+        assert!(face.entries().windows(2).all(|pair| pair[0].0 < pair[1].0));
+    }
+}

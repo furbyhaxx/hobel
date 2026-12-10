@@ -13,6 +13,7 @@ pub struct NavigationItem {
     current: bool,
     compact: bool,
     tint: Option<Color>,
+    symbol: Option<(crate::icons::IconSet, char)>,
 }
 
 impl NavigationItem {
@@ -24,6 +25,7 @@ impl NavigationItem {
             current: false,
             compact: false,
             tint: None,
+            symbol: None,
         }
     }
 
@@ -35,6 +37,12 @@ impl NavigationItem {
     /// Use an icon-only layout while retaining the accessible name and tooltip.
     pub fn compact(mut self, compact: bool) -> Self {
         self.compact = compact;
+        self
+    }
+
+    /// Use a named Fluent System Icon when available. Register ICON_FONTS in the app.
+    pub fn fluent_icon(mut self, set: crate::icons::IconSet, name: &str) -> Self {
+        self.symbol = set.glyph(name).map(|glyph| (set, glyph));
         self
     }
 
@@ -92,8 +100,11 @@ impl NavigationItem {
             .press_color(theme.button_active_text)
             .child(indicator)
             .child(
-                icon(self.icon, 18.0)
-                    .color(glyph_color)
+                self.symbol
+                    .map_or_else(
+                        || icon(self.icon, 18.0).color(glyph_color),
+                        |(set, glyph)| set.symbol(glyph, 18.0, glyph_color),
+                    )
                     .group_color(theme.button_active_text)
                     .a11y_hidden(),
             );

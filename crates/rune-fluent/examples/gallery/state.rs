@@ -40,6 +40,7 @@ impl Note {
 }
 
 pub(super) struct State {
+    pub(super) catalog: super::catalog::Catalog,
     pub(super) page: Page,
     pub(super) query: TextEdit,
     pub(super) notes: Vec<Note>,
@@ -58,6 +59,7 @@ pub(super) struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
+            catalog: Default::default(),
             page: Page::Overview,
             query: TextEdit::new(""),
             notes: vec![
@@ -116,6 +118,7 @@ impl State {
             }
             self.history.push((self.page, self.offset.get()));
         }
+        self.catalog.dismiss();
         self.page = page;
         self.menu.close();
         self.suggestions = Suggestions::default();
@@ -128,6 +131,7 @@ impl State {
     }
     pub(super) fn back(&mut self, tx: &mut Tx) {
         if let Some((page, y)) = self.history.pop() {
+            self.catalog.dismiss();
             self.page = page;
             self.menu.close();
             self.suggestions = Suggestions::default();

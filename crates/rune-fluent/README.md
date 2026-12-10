@@ -10,7 +10,7 @@ cargo run -p rune-fluent --example gallery
 
 [Compare the running app with the approved designs](../../.project/plans/0004-fluent-ui/evidence/running/index.html).
 
-Create and edit a note, find it with **Search notes**, and use **Archive note** and **Restore note** to move it between collections. **Preferences** changes list density and the editor’s word count. **Components** demonstrates buttons and switches with actions on the same workspace. Demo data lives in memory for the session.
+Create and edit a note, find it with **Search notes**, and use **Archive note** and **Restore note** to move it between collections. **Preferences** changes list density and the editor’s word count. **Components** includes a browsable icon catalog, selection and range inputs, a tree, a calendar, a context menu, a confirmation dialog, a tooltip and a separate editable scratchpad window. Open **Menus and windows** and right-click **Notebook** to use its commands. Demo data lives in memory for the session.
 
 At desktop widths the app places search in the custom title bar and uses a side navigation pane. Below 1000 points the pane becomes a rail. Below 720 points a labeled Menu opens the destinations and the same search field moves below the title bar. Typing searches active and archived notes over the current page. Up and Down select a suggestion, Enter opens it, and Escape dismisses it. Tab moves between controls. Enter or Space activates buttons and switches. On Windows, the window uses Rune’s system-integrated caption controls.
 
@@ -41,7 +41,7 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
     .run();
 ```
 
-`FluentTheme::from_context` follows the current window's light, dark, and contrast appearance. Use the resolved theme in the version of any memo that captures it. Applications can set a brand color and its paired text color with `with_accent`. A system contrast palette takes precedence. The type ramp uses Rune’s app sans slot, so a host app can supply its preferred typeface for the entire workspace.
+`FluentTheme::from_context` follows the current window's light, dark, accent and contrast settings. Windows supplies light- and dark-theme accent brushes through `UISettings`. Call `theme.apply_caption(cx, active)` to tint the caption glyphs and their hover and pressed states. Field Notes uses the window's activation callback to dim inactive captions. Use the resolved theme in the version of any memo that captures it. Applications can set a brand color and its paired text color with `with_accent`. A system contrast palette takes precedence. The type ramp uses Rune’s app sans slot, so a host app can supply its preferred typeface for the entire workspace.
 
 | Component | Use |
 | --- | --- |
@@ -52,6 +52,12 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `Panel` | A themed surface for related content |
 | `SearchBox` | Window or page search using a Rune text model |
 | `Button` and `Switch` | Actions and two-state preferences with keyboard and accessibility behavior |
+| `TextBox::style`, `TextBox::search` | Editable fields with a lower accent edge on focus and a trailing search glyph for filters |
+| `breadcrumb_link` | Actionable ancestor with pointer, press and keyboard-focus feedback |
+| `controls` | Build the tree, segmented date field, calendar, checkbox, radio group, slider, progress bar, menu, tooltip and modal dialog with `theme.kit(dark)`. Mount overlay children on the window root. |
+| `icons::IconSet` | Look up a size-specific name such as `home_20` in Regular or Filled and render it with `symbol`. Add `icons::ICON_FONTS` to `AppSpec::fonts`. |
+
+[See the Windows control walkthrough and screenshots](../../.project/plans/0004-fluent-ui/evidence/controls/review.md).
 
 Keep title-bar actions compact and provide an in-content location for wider groups on narrow windows. Use `TitleBar::direction` with the app's layout direction and `rune::labels::set_direction` for the window caption direction. Where the platform keeps a native title bar, the component appears as an in-app header. To see the contrast palette without changing your OS settings, launch the example with `RUNE_CONTRAST=desert` or `RUNE_CONTRAST=night-sky`.
 
