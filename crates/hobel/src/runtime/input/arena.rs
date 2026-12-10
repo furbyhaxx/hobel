@@ -48,21 +48,58 @@ pub(super) enum ArenaClosePolicy {
 pub(super) enum ArenaState {
     #[default]
     Idle,
-    Open { pointer: u64, members: Vec<Member> },
-    Closed { pointer: u64, members: Vec<Member> },
-    Resolved { pointer: u64, members: Vec<Member>, winner: RecognizerId },
+    Open {
+        pointer: u64,
+        members: Vec<Member>,
+    },
+    Closed {
+        pointer: u64,
+        members: Vec<Member>,
+        policy: ArenaClosePolicy,
+    },
+    Resolved {
+        pointer: u64,
+        members: Vec<Member>,
+        winner: RecognizerId,
+    },
     Cancelled,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum ArenaEvent {
-    Down { pointer: u64 },
-    Add { pointer: u64, id: RecognizerId, node: NodeId, kind: RecognizerKind },
-    Close { pointer: u64, policy: ArenaClosePolicy },
-    Accept { pointer: u64, id: RecognizerId },
-    Reject { pointer: u64, id: RecognizerId },
-    Hold { pointer: u64, id: RecognizerId, attempt: Attempt, due: f64 },
-    Release { pointer: u64, id: RecognizerId, attempt: Attempt, now: f64 },
+    Down {
+        pointer: u64,
+    },
+    Add {
+        pointer: u64,
+        id: RecognizerId,
+        node: NodeId,
+        kind: RecognizerKind,
+    },
+    Close {
+        pointer: u64,
+        policy: ArenaClosePolicy,
+    },
+    Accept {
+        pointer: u64,
+        id: RecognizerId,
+    },
+    Reject {
+        pointer: u64,
+        id: RecognizerId,
+    },
+    Hold {
+        pointer: u64,
+        id: RecognizerId,
+        attempt: Attempt,
+        due: f64,
+    },
+    Release {
+        pointer: u64,
+        id: RecognizerId,
+        attempt: Attempt,
+        now: f64,
+    },
     NodeUnmounted(NodeId),
     FocusLost,
     PointerCancel(u64),
@@ -70,6 +107,9 @@ pub(super) enum ArenaEvent {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Reason {
+    Candidate,
+    TimerHeld,
+    TimerReleased,
     Accepted,
     LastStanding,
     Rejected,
@@ -94,16 +134,35 @@ pub(super) enum ArenaEffect {
 }
 
 fn live(disposition: MemberDisposition) -> bool {
-    matches!(disposition, MemberDisposition::Pending | MemberDisposition::Held { .. })
+    matches!(
+        disposition,
+        MemberDisposition::Pending | MemberDisposition::Held { .. }
+    )
 }
 
-fn record(effects: &mut Effects<ArenaEffect>, tracing: bool, pointer: u64, id: RecognizerId, reason: Reason) {
+fn record(
+    effects: &mut Effects<ArenaEffect>,
+    tracing: bool,
+    pointer: u64,
+    id: RecognizerId,
+    reason: Reason,
+) {
     if tracing {
-        effects.push(ArenaEffect::Trace(ArenaTrace { pointer, id, reason }));
+        effects.push(ArenaEffect::Trace(ArenaTrace {
+            pointer,
+            id,
+            reason,
+        }));
     }
 }
 
-fn win(pointer: u64, members: &mut [Member], winner: RecognizerId, reason: Reason, tracing: bool) -> Effects<ArenaEffect> {
+fn win(
+    pointer: u64,
+    members: &mut [Member],
+    winner: RecognizerId,
+    reason: Reason,
+    tracing: bool,
+) -> Effects<ArenaEffect> {
     let mut effects = Effects::none();
     for member in members {
         if member.id == winner {
@@ -119,7 +178,11 @@ fn win(pointer: u64, members: &mut [Member], winner: RecognizerId, reason: Reaso
     effects
 }
 
-fn sweep(pointer: u64, members: &mut [Member], tracing: bool) -> (Option<RecognizerId>, Effects<ArenaEffect>) {
+fn sweep(
+    pointer: u64,
+    members: &mut [Member],
+    tracing: bool,
+) -> (Option<RecognizerId>, Effects<ArenaEffect>) {
     let mut pending = members.iter().filter(|m| live(m.disposition));
     let first = pending.next();
     if let Some(member) = first
@@ -127,37 +190,61 @@ fn sweep(pointer: u64, members: &mut [Member], tracing: bool) -> (Option<Recogni
         && member.disposition == MemberDisposition::Pending
     {
         let id = member.id;
-        return (Some(id), win(pointer, members, id, Reason::LastStanding, tracing));
+        return (
+            Some(id),
+            win(pointer, members, id, Reason::LastStanding, tracing),
+        );
     }
     (None, Effects::none())
 }
 
-pub(super) fn step(state: &mut ArenaState, event: ArenaEvent, tracing: bool) -> Effects<ArenaEffect> {
+pub(super) fn step(
+    state: &mut ArenaState,
+    event: ArenaEvent,
+    tracing: bool,
+) -> Effects<ArenaEffect> {
     if let ArenaEvent::Down { pointer } = event {
         if matches!(state, ArenaState::Idle | ArenaState::Cancelled) {
-            *state = ArenaState::Open { pointer, members: Vec::new() };
+            *state = ArenaState::Open {
+                pointer,
+                members: Vec::new(),
+            };
         }
         return Effects::none();
     }
-    let (pointer, members, closed, winner) = match state {
-        ArenaState::Open { pointer, members } => (*pointer, members, false, None),
-        ArenaState::Closed { pointer, members } => (*pointer, members, true, None),
-        ArenaState::Resolved { pointer, members, winner } => (*pointer, members, true, Some(*winner)),
+    let (pointer, members, policy, winner) = match state {
+        ArenaState::Open { pointer, members } => (*pointer, members, None, None),
+        ArenaState::Closed {
+            pointer,
+            members,
+            policy,
+        } => (*pointer, members, Some(*policy), None),
+        ArenaState::Resolved {
+            pointer,
+            members,
+            winner,
+        } => (
+            *pointer,
+            members,
+            Some(ArenaClosePolicy::Sweep),
+            Some(*winner),
+        ),
         ArenaState::Idle | ArenaState::Cancelled => return Effects::none(),
     };
     let mut effects = Effects::none();
-    let mut close = closed;
+    let mut close = policy;
     let mut resolved = winner;
     let mut cancel_all = false;
     match event {
-        ArenaEvent::Add { pointer: p, id, node, kind } if p == pointer && !closed => {
+        ArenaEvent::Add { pointer: p, id, node, kind } if p == pointer && policy.is_none() => {
             if !members.iter().any(|m| m.id == id) {
                 members.push(Member { id, node, kind, disposition: MemberDisposition::Pending });
+                record(&mut effects, tracing, pointer, id, Reason::Candidate);
             }
         }
-        ArenaEvent::Close { pointer: p, policy } if p == pointer && winner.is_none() => {
-            close = true;
-            if policy == ArenaClosePolicy::Sweep {
+        ArenaEvent::Close { pointer: p, policy: next } if p == pointer && winner.is_none() => {
+            close = Some(next);
+            if next == ArenaClosePolicy::Sweep {
                 (resolved, effects) = sweep(pointer, members, tracing);
             }
         }
@@ -171,7 +258,7 @@ pub(super) fn step(state: &mut ArenaState, event: ArenaEvent, tracing: bool) -> 
             if let Some(member) = members.iter_mut().find(|m| m.id == id && live(m.disposition)) {
                 member.disposition = MemberDisposition::Rejected;
                 record(&mut effects, tracing, pointer, id, Reason::Rejected);
-                if closed {
+                if policy == Some(ArenaClosePolicy::Sweep) {
                     let (w, more) = sweep(pointer, members, tracing);
                     resolved = w;
                     effects.extend(more);
@@ -182,13 +269,17 @@ pub(super) fn step(state: &mut ArenaState, event: ArenaEvent, tracing: bool) -> 
             if let Some(member) = members.iter_mut().find(|m| m.id == id && live(m.disposition)) {
                 member.disposition = MemberDisposition::Held { attempt, due };
                 effects.push(ArenaEffect::WakeAt { attempt, due });
+                record(&mut effects, tracing, pointer, id, Reason::TimerHeld);
             }
         }
         ArenaEvent::Release { pointer: p, id, attempt, now } if p == pointer && winner.is_none() => {
             if let Some(member) = members.iter_mut().find(|m| m.id == id && matches!(m.disposition, MemberDisposition::Held { attempt: a, due } if a == attempt && now >= due)) {
                 member.disposition = MemberDisposition::Pending;
-                if closed {
-                    (resolved, effects) = sweep(pointer, members, tracing);
+                record(&mut effects, tracing, pointer, id, Reason::TimerReleased);
+                if policy == Some(ArenaClosePolicy::Sweep) {
+                    let (w, more) = sweep(pointer, members, tracing);
+                    resolved = w;
+                    effects.extend(more);
                 }
             }
         }
@@ -199,7 +290,7 @@ pub(super) fn step(state: &mut ArenaState, event: ArenaEvent, tracing: bool) -> 
                 record(&mut effects, tracing, pointer, member.id, Reason::Unmounted);
                 if winner == Some(member.id) { cancel_all = true; }
             }
-            if closed && winner.is_none() {
+            if policy == Some(ArenaClosePolicy::Sweep) && winner.is_none() {
                 let (w, more) = sweep(pointer, members, tracing);
                 resolved = w;
                 effects.extend(more);
@@ -220,10 +311,18 @@ pub(super) fn step(state: &mut ArenaState, event: ArenaEvent, tracing: bool) -> 
         *state = ArenaState::Cancelled;
     } else if let Some(id) = resolved {
         let members = std::mem::take(members);
-        *state = ArenaState::Resolved { pointer, members, winner: id };
-    } else if close && !closed {
+        *state = ArenaState::Resolved {
+            pointer,
+            members,
+            winner: id,
+        };
+    } else if let Some(policy) = close {
         let members = std::mem::take(members);
-        *state = ArenaState::Closed { pointer, members };
+        *state = ArenaState::Closed {
+            pointer,
+            members,
+            policy,
+        };
     }
     effects
 }

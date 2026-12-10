@@ -719,11 +719,6 @@ impl RuntimeCore {
 }
 
 #[cfg(test)]
-#[allow(dead_code)]
-#[path = "arena.rs"]
-mod arena;
-
-#[cfg(test)]
 #[path = "touch_tests.rs"]
 mod tests;
 

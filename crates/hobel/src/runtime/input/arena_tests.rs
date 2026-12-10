@@ -38,27 +38,31 @@ fn first_accept_wins_and_cancels_others() {
             ArenaEffect::Won(RecognizerId(2)),
         ]
     );
-    assert!(effects(
-        &mut state,
-        ArenaEvent::Accept {
-            pointer: 7,
-            id: RecognizerId(1)
-        }
-    )
-    .is_empty());
+    assert!(
+        effects(
+            &mut state,
+            ArenaEvent::Accept {
+                pointer: 7,
+                id: RecognizerId(1)
+            }
+        )
+        .is_empty()
+    );
 }
 
 #[test]
 fn last_standing_wins_only_after_close() {
     let mut state = arena();
-    assert!(effects(
-        &mut state,
-        ArenaEvent::Reject {
-            pointer: 7,
-            id: RecognizerId(1)
-        }
-    )
-    .is_empty());
+    assert!(
+        effects(
+            &mut state,
+            ArenaEvent::Reject {
+                pointer: 7,
+                id: RecognizerId(1)
+            }
+        )
+        .is_empty()
+    );
     assert_eq!(
         effects(
             &mut state,
@@ -96,24 +100,28 @@ fn timer_holds_last_standing_until_expiry() {
             due: 3.0
         }]
     );
-    assert!(effects(
-        &mut state,
-        ArenaEvent::Close {
-            pointer: 7,
-            policy: ArenaClosePolicy::Sweep
-        }
-    )
-    .is_empty());
-    assert!(effects(
-        &mut state,
-        ArenaEvent::Release {
-            pointer: 7,
-            id: RecognizerId(2),
-            attempt: Attempt(5),
-            now: 2.9
-        }
-    )
-    .is_empty());
+    assert!(
+        effects(
+            &mut state,
+            ArenaEvent::Close {
+                pointer: 7,
+                policy: ArenaClosePolicy::Sweep
+            }
+        )
+        .is_empty()
+    );
+    assert!(
+        effects(
+            &mut state,
+            ArenaEvent::Release {
+                pointer: 7,
+                id: RecognizerId(2),
+                attempt: Attempt(5),
+                now: 2.9
+            }
+        )
+        .is_empty()
+    );
     assert_eq!(
         effects(
             &mut state,
@@ -163,16 +171,18 @@ fn stale_timer_does_not_release_replaced_hold() {
             policy: ArenaClosePolicy::Sweep,
         },
     );
-    assert!(effects(
-        &mut state,
-        ArenaEvent::Release {
-            pointer: 7,
-            id: RecognizerId(2),
-            attempt: Attempt(1),
-            now: 3.0
-        }
-    )
-    .is_empty());
+    assert!(
+        effects(
+            &mut state,
+            ArenaEvent::Release {
+                pointer: 7,
+                id: RecognizerId(2),
+                attempt: Attempt(1),
+                now: 3.0
+            }
+        )
+        .is_empty()
+    );
     assert_eq!(
         effects(
             &mut state,
@@ -223,4 +233,112 @@ fn system_cancel_cancels_all_and_ignores_other_pointer() {
         ]
     );
     assert!(matches!(state, ArenaState::Cancelled));
+}
+
+#[test]
+fn held_close_waits_for_explicit_sweep_after_rejection() {
+    let mut state = arena();
+    effects(
+        &mut state,
+        ArenaEvent::Close {
+            pointer: 7,
+            policy: ArenaClosePolicy::Hold,
+        },
+    );
+    assert!(
+        effects(
+            &mut state,
+            ArenaEvent::Reject {
+                pointer: 7,
+                id: RecognizerId(1)
+            }
+        )
+        .is_empty()
+    );
+    assert_eq!(
+        effects(
+            &mut state,
+            ArenaEvent::Close {
+                pointer: 7,
+                policy: ArenaClosePolicy::Sweep
+            }
+        ),
+        [ArenaEffect::Won(RecognizerId(2))]
+    );
+}
+
+#[test]
+fn tracing_records_candidate_timer_and_winner() {
+    let mut state = ArenaState::default();
+    step(&mut state, ArenaEvent::Down { pointer: 7 }, true);
+    let trace = |id, reason| {
+        ArenaEffect::Trace(ArenaTrace {
+            pointer: 7,
+            id: RecognizerId(id),
+            reason,
+        })
+    };
+    assert_eq!(
+        step(
+            &mut state,
+            ArenaEvent::Add {
+                pointer: 7,
+                id: RecognizerId(1),
+                node: NodeId(1),
+                kind: RecognizerKind::DoubleTap
+            },
+            true
+        )
+        .into_iter()
+        .collect::<Vec<_>>(),
+        [trace(1, Reason::Candidate)]
+    );
+    assert_eq!(
+        step(
+            &mut state,
+            ArenaEvent::Hold {
+                pointer: 7,
+                id: RecognizerId(1),
+                attempt: Attempt(1),
+                due: 1.0
+            },
+            true
+        )
+        .into_iter()
+        .collect::<Vec<_>>(),
+        [
+            ArenaEffect::WakeAt {
+                attempt: Attempt(1),
+                due: 1.0
+            },
+            trace(1, Reason::TimerHeld)
+        ]
+    );
+    step(
+        &mut state,
+        ArenaEvent::Close {
+            pointer: 7,
+            policy: ArenaClosePolicy::Sweep,
+        },
+        true,
+    );
+    assert_eq!(
+        step(
+            &mut state,
+            ArenaEvent::Release {
+                pointer: 7,
+                id: RecognizerId(1),
+                attempt: Attempt(1),
+                now: 1.0
+            },
+            true
+        )
+        .into_iter()
+        .collect::<Vec<_>>(),
+        [
+            trace(1, Reason::TimerReleased),
+            ArenaEffect::Won(RecognizerId(1)),
+            trace(1, Reason::LastStanding)
+        ]
+    );
 }
