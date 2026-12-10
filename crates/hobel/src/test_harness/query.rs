@@ -1,6 +1,7 @@
 //! Element queries for the headless test harness.
 
 use crate::runtime::ElementInfo;
+use std::collections::HashMap;
 use std::time::Duration;
 
 use super::{rect_center, TestApp, STEP_DT};
@@ -10,7 +11,7 @@ use super::{rect_center, TestApp, STEP_DT};
 pub struct SettleTimeout {
     /// Number of frames pumped.
     pub frames: usize,
-    /// Moving elements and the next scheduled wake, when available.
+    /// Moving elements, active tracks and scheduled wakes, when available.
     pub reasons: Vec<String>,
 }
 
@@ -31,6 +32,7 @@ impl std::error::Error for SettleTimeout {}
 pub struct By<'a> {
     matches: Box<dyn Fn(&ElementInfo) -> bool + 'a>,
     description: String,
+    name: Option<&'a str>,
     parent: Option<String>,
     include_hidden: bool,
 }
@@ -48,11 +50,12 @@ impl<'a> By<'a> {
         Self::new(format!("role {role:?}"), move |e| e.role == role)
     }
 
-    /// Selects elements with the given role and explicit label or text.
+    /// Selects elements with the given role and accessible name.
     pub fn role_and_name(role: &'a str, name: &'a str) -> Self {
-        Self::new(format!("role {role:?}, name {name:?}"), move |e| {
-            e.role == role && (e.label.as_deref() == Some(name) || e.text.as_deref() == Some(name))
-        })
+        let mut selector = Self::role(role);
+        selector.description = format!("role {role:?}, name {name:?}");
+        selector.name = Some(name);
+        selector
     }
 
     /// Selects elements with exactly matching text or label.
@@ -71,6 +74,7 @@ impl<'a> By<'a> {
         Self {
             matches: Box::new(matches),
             description,
+            name: None,
             parent: None,
             include_hidden: false,
         }
@@ -94,6 +98,7 @@ pub struct Query<'a> {
     selector: By<'a>,
     elements: Vec<ElementInfo>,
     tree: Vec<(String, Option<usize>)>,
+    names: HashMap<String, String>,
 }
 
 impl<'a> Query<'a> {
@@ -131,6 +136,11 @@ impl<'a> Query<'a> {
                     }
                 }
                 (self.selector.matches)(element)
+                    && self.selector.name.is_none_or(|name| {
+                        self.names.get(&element.path).map(String::as_str)
+                            .or(element.label.as_deref())
+                            .or(element.text.as_deref()) == Some(name)
+                    })
             })
             .cloned()
             .collect()
@@ -173,7 +183,7 @@ impl<'a> Query<'a> {
 
 impl<S: 'static> TestApp<S> {
     /// Pumps frames on the virtual clock until motion and scheduled wakes finish.
-    /// A timeout reports moving elements and the earliest scheduled wake.
+    /// A timeout reports moving elements, active tracks and scheduled wakes.
     pub fn pump_and_settle(&mut self, max_duration: Duration) -> Result<usize, SettleTimeout> {
         let limit = max_duration.as_secs_f64();
         let mut elapsed = 0.0;
@@ -195,6 +205,14 @@ impl<S: 'static> TestApp<S> {
             .filter(|element| element.moving || element.revealing || element.scrolling)
             .map(|element| format!("motion at {}", element.path))
             .collect();
+        for (id, property) in self.rt.scene.store().active() {
+            let path = self.rt.tree.nodes.iter().find(|node| node.id == id)
+                .map_or_else(|| format!("{id:?}"), |node| node.path.clone());
+            reasons.push(format!("active track {property:?} at {path}"));
+        }
+        for deadline in self.rt.frame.wake_deadlines() {
+            reasons.push(format!("timer at {deadline:.3}s"));
+        }
         if let Some(deadline) = self.rt.wake_deadline() {
             reasons.push(format!("scheduled wake at {deadline:.3}s"));
         }
@@ -206,6 +224,22 @@ impl<S: 'static> TestApp<S> {
 
     /// Evaluates a selector against the last committed element tree.
     pub fn query<'a>(&self, selector: By<'a>) -> Query<'a> {
+        let mut names = HashMap::new();
+        if selector.name.is_some() {
+            let update = self.rt.accessibility_tree();
+            let nodes: HashMap<_, _> = update.nodes.iter().map(|(id, node)| (*id, node)).collect();
+            for element in self.rt.tree.nodes.iter() {
+                let Some(key) = element.key.as_deref() else { continue };
+                if self.rt.tree.nodes.iter().filter(|node| node.key.as_deref() == Some(key)).count() != 1 {
+                    continue;
+                }
+                let mut matches = update.nodes.iter().filter(|(_, node)| node.author_id() == Some(key));
+                if let Some((_, node)) = matches.next() && matches.next().is_none()
+                    && let Some(name) = accessible_name(node, &nodes, 0) {
+                    names.insert(element.path.clone(), name);
+                }
+            }
+        }
         Query {
             selector,
             elements: self.elements(),
@@ -216,6 +250,7 @@ impl<S: 'static> TestApp<S> {
                 .iter()
                 .map(|node| (node.path.clone(), node.parent))
                 .collect(),
+            names,
         }
     }
 
@@ -244,4 +279,18 @@ impl<S: 'static> TestApp<S> {
         }
         accepted
     }
+}
+
+fn accessible_name(node: &accesskit::Node, nodes: &HashMap<accesskit::NodeId, &accesskit::Node>, depth: usize) -> Option<String> {
+    if depth > 32 || node.is_hidden() { return None; }
+    if let Some(name) = node.label().filter(|name| !name.trim().is_empty()) {
+        return Some(name.to_owned());
+    }
+    if node.role() == accesskit::Role::Label
+        && let Some(name) = node.value().filter(|name| !name.trim().is_empty()) {
+        return Some(name.to_owned());
+    }
+    let words: Vec<_> = node.children().iter().filter_map(|id| nodes.get(id))
+        .filter_map(|child| accessible_name(child, nodes, depth + 1)).collect();
+    (!words.is_empty()).then(|| words.join(" "))
 }

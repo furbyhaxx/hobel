@@ -96,7 +96,9 @@ impl FrameState {
     }
 
     pub(crate) fn merge_scene_setup(&mut self, setup: crate::SceneSetup) {
-        if setup.is_empty() { return; }
+        if setup.is_empty() {
+            return;
+        }
         match &mut self.scene_setup {
             Some(existing) => existing.merge(setup),
             None => self.scene_setup = Some(Box::new(setup)),
@@ -177,11 +179,18 @@ impl FrameState {
         #[cfg(target_arch = "wasm32")]
         let _ = enabled;
         #[cfg(not(target_arch = "wasm32"))]
-        { self.trace_channels = enabled.then(Default::default); }
+        {
+            self.trace_channels = enabled.then(Default::default);
+        }
     }
 
     #[inline]
-    pub(in crate::runtime) fn record_trace_channel(&mut self, name: &'static str, kind: &'static str, value: f32) {
+    pub(in crate::runtime) fn record_trace_channel(
+        &mut self,
+        name: &'static str,
+        kind: &'static str,
+        value: f32,
+    ) {
         #[cfg(target_arch = "wasm32")]
         let _ = (name, kind, value);
         #[cfg(not(target_arch = "wasm32"))]
@@ -238,7 +247,9 @@ impl FrameState {
 
     #[cfg(debug_assertions)]
     #[inline]
-    pub(in crate::runtime) fn take_live_check(&mut self) -> Option<(String, live_check::ViewPrint)> {
+    pub(in crate::runtime) fn take_live_check(
+        &mut self,
+    ) -> Option<(String, live_check::ViewPrint)> {
         self.live_check.take()
     }
 
@@ -260,8 +271,13 @@ impl FrameState {
     }
 
     #[cfg(test)]
-    pub(in crate::runtime) fn live_subscription(&self, source_id: u64) -> Option<Arc<crate::live::Subscription>> {
-        self.live_subscriptions.get(&live_latch::SourceKey(source_id)).cloned()
+    pub(in crate::runtime) fn live_subscription(
+        &self,
+        source_id: u64,
+    ) -> Option<Arc<crate::live::Subscription>> {
+        self.live_subscriptions
+            .get(&live_latch::SourceKey(source_id))
+            .cloned()
     }
 
     #[inline]
@@ -280,10 +296,17 @@ impl FrameState {
     }
 
     #[inline]
-    pub(in crate::runtime) fn schedule_wakes_from(&mut self, now: f64, wakes: impl IntoIterator<Item = std::time::Duration>) {
+    pub(in crate::runtime) fn schedule_wakes_from(
+        &mut self,
+        now: f64,
+        wakes: impl IntoIterator<Item = std::time::Duration>,
+    ) {
         for delay in wakes {
             let deadline = now + delay.as_secs_f64();
-            if let Err(index) = self.wake_deadlines.binary_search_by(|t| t.total_cmp(&deadline)) {
+            if let Err(index) = self
+                .wake_deadlines
+                .binary_search_by(|t| t.total_cmp(&deadline))
+            {
                 self.wake_deadlines.insert(index, deadline);
             }
         }
@@ -300,7 +323,9 @@ impl FrameState {
             let polled = self.timer_wake.frame_polled(false);
             return (polled, 0);
         }
-        let polled = self.timer_wake.frame_polled(self.wake_deadlines.first().is_some_and(|t| *t <= clock));
+        let polled = self
+            .timer_wake
+            .frame_polled(self.wake_deadlines.first().is_some_and(|t| *t <= clock));
         let due = self.wake_deadlines.partition_point(|t| *t <= clock);
         (polled, due)
     }
@@ -330,9 +355,8 @@ impl FrameState {
         self.timer_wake.polled_at().unwrap_or(fallback)
     }
 
-    #[cfg(test)]
     #[inline]
-    pub(in crate::runtime) fn wake_deadlines(&self) -> &[f64] {
+    pub(crate) fn wake_deadlines(&self) -> &[f64] {
         &self.wake_deadlines
     }
 
@@ -408,7 +432,9 @@ impl TimerWake {
         }
     }
 
-    fn asked(&self) -> bool { matches!(self, TimerWake::Asked { .. }) }
+    fn asked(&self) -> bool {
+        matches!(self, TimerWake::Asked { .. })
+    }
 }
 
 impl RuntimeCore {
@@ -421,7 +447,9 @@ impl RuntimeCore {
     /// its drawable: its timers count from it, and nothing polls again unless another came due.
     pub(crate) fn poll_hidden(&mut self, app: &mut dyn AppDriver) -> bool {
         let now = self.now_clock();
-        if self.frame.timer_wake.asked() && self.frame.wake_deadlines.first().is_none_or(|t| *t > now) {
+        if self.frame.timer_wake.asked()
+            && self.frame.wake_deadlines.first().is_none_or(|t| *t > now)
+        {
             self.cancel_timer_frame();
             return self.needs_commit();
         }
@@ -436,9 +464,14 @@ impl RuntimeCore {
     /// `(stale, true)`. Otherwise schedules the poll's wakes and reports `(stale, false)`.
     pub(crate) fn poll_hidden_or_arm_follow_up(&mut self, app: &mut dyn AppDriver) -> (bool, bool) {
         let now = self.now_clock();
-        if self.frame.timer_wake.asked() && self.frame.wake_deadlines.first().is_none_or(|t| *t > now) {
+        if self.frame.timer_wake.asked()
+            && self.frame.wake_deadlines.first().is_none_or(|t| *t > now)
+        {
             self.cancel_timer_frame();
-            return (self.needs_commit(), self.has_pending_input() || self.drag_ends_pending());
+            return (
+                self.needs_commit(),
+                self.has_pending_input() || self.drag_ends_pending(),
+            );
         }
         let stale = self.poll_alone(app);
         if self.has_pending_input() || self.drag_ends_pending() {
@@ -454,20 +487,27 @@ impl RuntimeCore {
     /// `poll_hidden`, leaving the poll's `wake_after`s in `pending`.
     fn poll_alone(&mut self, app: &mut dyn AppDriver) -> bool {
         self.frame.timer_wake = self.frame.timer_wake.step(TimerWakeEvent::PollAlone).0;
-        if let Some(clock) = self.wall_clock() { self.clock = clock; }
+        if let Some(clock) = self.wall_clock() {
+            self.clock = clock;
+        }
         // An `update`'s `wake_after` counts from now; no frame may come to schedule it.
         let wakes = std::mem::take(&mut self.frame.pending.wakes);
         self.schedule_wakes(wakes);
         // Due timers are spent with or without a poll, as a frame spends them; one left due
         // would wake the host again every frame interval.
-        let due = self.frame.wake_deadlines.partition_point(|t| *t <= self.clock);
+        let due = self
+            .frame
+            .wake_deadlines
+            .partition_point(|t| *t <= self.clock);
         self.frame.wake_deadlines.drain(..due);
         // A glyph mask cache write that came due while nothing draws (`mask_cache`).
         let _ = self.text.mask_cache_frame(false);
         let patched = self.patch_pending();
         let has_poll = app.has_poll() && !self.is_panicked();
         let has_playground = app.playground().is_some_and(|p| p.polls());
-        if !has_poll && !has_playground { return patched; }
+        if !has_poll && !has_playground {
+            return patched;
+        }
         let queued = self.frame.queue.len();
         let mut one = self.transaction(app);
         let mut changed = if has_poll {
@@ -496,9 +536,17 @@ impl RuntimeCore {
             self.drop_images();
         }
         self.frame.pending.polled_change |= changed;
-        let asks_frame = one.cold().is_some_and(|cold| cold.srgb_blend.is_some_and(|b| b != self.paint.srgb_blend()) || cold.font_smoothing.is_some_and(|m| m != self.text.smoothing)) || self.changes_families(&one) || (one.blur && self.kbd.focus.path().is_some());
+        let asks_frame = one.cold().is_some_and(|cold| {
+            cold.srgb_blend
+                .is_some_and(|b| b != self.paint.srgb_blend())
+                || cold
+                    .font_smoothing
+                    .is_some_and(|m| m != self.text.smoothing)
+        }) || self.changes_families(&one)
+            || (one.blur && self.kbd.focus.path().is_some());
         self.latch_requests(app, &mut one);
-        let stale = changed || one.frame_work() || patched || asks_frame || self.frame.queue.len() > queued;
+        let stale =
+            changed || one.frame_work() || patched || asks_frame || self.frame.queue.len() > queued;
         if std::mem::take(&mut one.request_poll) {
             one.wakes.push(std::time::Duration::ZERO);
         }
@@ -514,18 +562,30 @@ impl RuntimeCore {
     /// hover or tooltip delay, a loop, a live value, `SurfaceDraw` content, or a poll stepping
     /// every frame.
     pub(crate) fn resting_wake(&mut self, app: &mut dyn AppDriver) -> Option<bool> {
-        if !self.rests() { return None; }
+        if !self.rests() {
+            return None;
+        }
         let stale = self.poll_alone(app);
         let steps = self.frame.pending.wakes.iter().any(|d| d.is_zero());
         // A starved fill's wake draws the frame that resumes it; the poll alone never does.
-        Some(stale || self.host.window_frame.is_some() || steps || self.commit.virtual_fill.resuming(self.clock) || self.commit.virtual_items.fill_resuming(self.clock))
+        Some(
+            stale
+                || self.host.window_frame.is_some()
+                || steps
+                || self.commit.virtual_fill.resuming(self.clock)
+                || self.commit.virtual_items.fill_resuming(self.clock),
+        )
     }
 
     /// Whether the host asked for a frame after `resting_wake`. That frame doesn't poll again
     /// and its timers count from it; without one they count from the poll.
     pub(crate) fn resting_wake_frame(&mut self, frame: bool) {
         if frame {
-            self.frame.timer_wake = self.frame.timer_wake.step(TimerWakeEvent::Asked { at: self.clock }).0;
+            self.frame.timer_wake = self
+                .frame
+                .timer_wake
+                .step(TimerWakeEvent::Asked { at: self.clock })
+                .0;
         } else {
             let wakes = std::mem::take(&mut self.frame.pending.wakes);
             self.schedule_wakes(wakes);
@@ -568,24 +628,46 @@ impl RuntimeCore {
     /// What waits for a frame besides motion, if anything (`rests_but_motion`).
     pub(in crate::runtime) fn waiting_work(&self) -> Option<&'static str> {
         #[cfg(feature = "hot")]
-        if self.frame.has_hot() { return Some("live edit"); }
-        if self.stale() { Some("a commit or input") }
-        else if self.commit.is_settling() || self.host.window_frame.is_some() { Some("a settle or window frame") }
-        else if self.pointer.hover_delays.waiting() || self.tooltip_waiting() || self.press_repeat_waiting() || self.drag_ends_pending() || self.pointer.drag_out_request.is_some() { Some("pointer work") }
-        else if self.files_held() { Some("files") }
-        else if self.live_pending() { Some("a live value") }
-        else if self.text.async_fallbacks_ready() { Some("async system font fallbacks") }
-        else if !self.surfaces.is_empty() { Some("a native surface") }
-        else if self.steps_frames() { Some("a poll that steps every frame") }
-        else if self.reveal_fps() > 0.0 && self.time_scale > 0.0 && self.motion.has_fading_reveals(&self.scene) { Some("a reveal") }
-        else { None }
+        if self.frame.has_hot() {
+            return Some("live edit");
+        }
+        if self.stale() {
+            Some("a commit or input")
+        } else if self.commit.is_settling() || self.host.window_frame.is_some() {
+            Some("a settle or window frame")
+        } else if self.pointer.hover_delays.waiting()
+            || self.tooltip_waiting()
+            || self.press_repeat_waiting()
+            || self.drag_ends_pending()
+            || self.pointer.drag_out_request.is_some()
+        {
+            Some("pointer work")
+        } else if self.files_held() {
+            Some("files")
+        } else if self.live_pending() {
+            Some("a live value")
+        } else if self.text.async_fallbacks_ready() {
+            Some("async system font fallbacks")
+        } else if !self.surfaces.is_empty() {
+            Some("a native surface")
+        } else if self.steps_frames() {
+            Some("a poll that steps every frame")
+        } else if self.reveal_fps() > 0.0
+            && self.time_scale > 0.0
+            && self.motion.has_fading_reveals(&self.scene)
+        {
+            Some("a reveal")
+        } else {
+            None
+        }
     }
 
     /// The last poll asked for the next frame (`wake_after(ZERO)`, due at once): it steps
     /// something every frame.
     fn steps_frames(&self) -> bool {
-        self.frame.wake_deadlines.first().is_some_and(|t| *t <= self.clock)
+        self.frame
+            .wake_deadlines
+            .first()
+            .is_some_and(|t| *t <= self.clock)
     }
 }
-
-

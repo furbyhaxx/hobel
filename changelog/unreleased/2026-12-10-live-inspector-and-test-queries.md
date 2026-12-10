@@ -1,0 +1,1 @@
+- Add `TestApp` element selectors and virtual-clock settling diagnostics, including accessible names for uniquely keyed elements and pending timer deadlines.
