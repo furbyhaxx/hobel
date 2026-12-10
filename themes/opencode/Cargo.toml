@@ -1,6 +1,6 @@
 [package]
 name = "hobel-theme-opencode"
-version = "0.0.3"
+version = "0.0.4"
 edition.workspace = true
 license.workspace = true
 description = "OpenCode's design language (@opencode/ui tokens, fonts, icons) as a hobel-kit theme."

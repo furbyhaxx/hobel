@@ -145,7 +145,7 @@ dependencies = [
 
 [[package]]
 name = "android-gallery"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-i18n",
@@ -156,7 +156,7 @@ dependencies = [
 
 [[package]]
 name = "android-hello"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -484,7 +484,7 @@ dependencies = [
 
 [[package]]
 name = "background"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -978,7 +978,7 @@ dependencies = [
 
 [[package]]
 name = "cursed-settings"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "bytemuck",
  "hobel",
@@ -1179,14 +1179,14 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "drag-out"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
 
 [[package]]
 name = "drop-files"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -1340,7 +1340,7 @@ dependencies = [
 
 [[package]]
 name = "fetch"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "js-sys",
@@ -1478,7 +1478,7 @@ dependencies = [
 
 [[package]]
 name = "frosted-bar"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -1641,14 +1641,14 @@ dependencies = [
 
 [[package]]
 name = "glass-card"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
 
 [[package]]
 name = "glass-panel"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -1690,7 +1690,7 @@ dependencies = [
 
 [[package]]
 name = "gpu-compute"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "bytemuck",
  "hobel",
@@ -1804,14 +1804,14 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "hello"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
 
 [[package]]
 name = "hello-floor"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "windows",
@@ -1831,7 +1831,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hobel"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "accesskit",
  "accesskit_android",
@@ -1914,7 +1914,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-cli"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "blake3",
  "libc",
@@ -1926,7 +1926,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-core"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel-motion",
  "js-sys",
@@ -1944,7 +1944,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-edit"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel-core",
  "hobel-text",
@@ -1957,7 +1957,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-fluent"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-icons",
@@ -1967,7 +1967,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-fx"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "ab_glyph",
  "bytemuck",
@@ -1980,7 +1980,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-gpu"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "blake3",
  "bytemuck",
@@ -2007,7 +2007,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-highlights"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "unicode-ident",
  "wasmparser 0.245.1",
@@ -2015,7 +2015,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-i18n"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "fixed_decimal",
  "icu_decimal",
@@ -2034,14 +2034,14 @@ dependencies = [
 
 [[package]]
 name = "hobel-icons"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "hobel-text",
 ]
 
 [[package]]
 name = "hobel-image"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "avif-parse",
  "blake3",
@@ -2063,7 +2063,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-kit"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-highlights",
@@ -2087,7 +2087,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-knobs"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-knobs",
@@ -2095,7 +2095,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-light"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "bytemuck",
  "hobel",
@@ -2108,7 +2108,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-mac"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel-notify",
  "objc2 0.6.5",
@@ -2116,7 +2116,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-media"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "ash",
  "async-channel",
@@ -2157,21 +2157,21 @@ dependencies = [
 
 [[package]]
 name = "hobel-mermaid"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
 
 [[package]]
 name = "hobel-motion"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "hobel-notify"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-channel",
  "async-io",
@@ -2191,7 +2191,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-perf"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "procwatch",
  "serde_json",
@@ -2200,7 +2200,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-psychoscript"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "notify",
@@ -2212,7 +2212,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-ref"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "blake3",
  "gungraun",
@@ -2228,14 +2228,14 @@ dependencies = [
 
 [[package]]
 name = "hobel-register"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "linkme",
 ]
 
 [[package]]
 name = "hobel-spell"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel-core",
  "js-sys",
@@ -2253,7 +2253,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-staging"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "wgpu",
  "windows",
@@ -2261,7 +2261,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-taffy"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "stacker",
  "taffy",
@@ -2269,7 +2269,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-text"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "bytemuck",
  "fontique",
@@ -2299,7 +2299,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-theme-opencode"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-kit",
@@ -2308,7 +2308,7 @@ dependencies = [
 
 [[package]]
 name = "hobel-www"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-kit",
@@ -2641,7 +2641,7 @@ dependencies = [
 
 [[package]]
 name = "ios-hello"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -2775,7 +2775,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kit-gallery"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-kit",
@@ -2786,7 +2786,7 @@ dependencies = [
 
 [[package]]
 name = "knobs"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-knobs",
@@ -2840,7 +2840,7 @@ dependencies = [
 
 [[package]]
 name = "lab"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "bytemuck",
  "hobel",
@@ -2855,14 +2855,14 @@ dependencies = [
 
 [[package]]
 name = "launch-floor"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
 
 [[package]]
 name = "launcher"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -2965,7 +2965,7 @@ checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
 
 [[package]]
 name = "live-values"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -2993,7 +2993,7 @@ checksum = "b3bd0dd2cd90571056fdb71f6275fada10131182f84899f4b2a916e565d81d86"
 
 [[package]]
 name = "matched"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -3065,7 +3065,7 @@ dependencies = [
 
 [[package]]
 name = "motion-bento"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-kit",
@@ -3074,7 +3074,7 @@ dependencies = [
 
 [[package]]
 name = "motion-bento-chaos"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "libc",
  "procwatch",
@@ -3664,7 +3664,7 @@ dependencies = [
 
 [[package]]
 name = "odometer"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-kit",
@@ -3723,14 +3723,14 @@ dependencies = [
 
 [[package]]
 name = "overlay"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
 
 [[package]]
 name = "overlay-lab"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -4068,7 +4068,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "perf-lighthouse"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-kit",
@@ -4186,7 +4186,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "playground"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -4320,7 +4320,7 @@ dependencies = [
 
 [[package]]
 name = "procwatch"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "libc",
  "serde_json",
@@ -4393,7 +4393,7 @@ dependencies = [
 
 [[package]]
 name = "psychoscript-panel"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-psychoscript",
@@ -4690,7 +4690,7 @@ dependencies = [
 
 [[package]]
 name = "rich-clipboard"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -4954,7 +4954,7 @@ dependencies = [
 
 [[package]]
 name = "settings"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-kit",
@@ -4974,7 +4974,7 @@ dependencies = [
 
 [[package]]
 name = "shapes"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -4987,7 +4987,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "showreel"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-fx",
@@ -5044,7 +5044,7 @@ checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 
 [[package]]
 name = "site-scenes"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "hobel-fx",
@@ -5054,7 +5054,7 @@ dependencies = [
 
 [[package]]
 name = "sketch"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -5602,7 +5602,7 @@ checksum = "c7c4ceeeca15c8384bbc3e011dbd8fccb7f068a440b752b7d9b32ceb0ca0e2e8"
 
 [[package]]
 name = "todo"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
@@ -5915,14 +5915,14 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "video-player"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
 ]
 
 [[package]]
 name = "video-tiles"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "serde_json",
@@ -6208,7 +6208,7 @@ dependencies = [
 
 [[package]]
 name = "web-hello"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "wasm-bindgen",
@@ -6216,7 +6216,7 @@ dependencies = [
 
 [[package]]
 name = "web-showcase"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "hobel",
  "wasm-bindgen",
