@@ -10,7 +10,7 @@ import { Frame, type NavGroup, type NavItem } from "./system/Frame"
 
 function Brand() {
   return (
-    <a className="brand" href={withBase("/")} aria-label="Rune, overview">
+    <a className="brand" href={withBase("/")} aria-label="Hobel, overview">
       <Wordmark />
     </a>
   )
@@ -28,10 +28,10 @@ function navGroups(pathname: string): NavGroup[] {
 
   return [
     {
-      label: "Rune",
+      label: "Hobel",
       items: [
         page("/", "Overview", [
-          spy("app", "A Rune app"),
+          spy("app", "A Hobel app"),
           spy("frame", "From code to screen"),
           spy("how", "How do I…"),
           spy("build", "What you can build"),
@@ -96,7 +96,7 @@ function navGroups(pathname: string): NavGroup[] {
     {
       label: "Source",
       items: [
-        { href: "https://anoma.ly/rune/components/", label: "Component gallery" },
+        { href: "https://anoma.ly/hobel/components/", label: "Component gallery" },
         { href: REPO, label: "GitHub" },
         { href: `${REPO}/blob/dev/PLAN.md`, label: "Plan" },
         { href: `${REPO}/tree/dev/research`, label: "Research notes" },

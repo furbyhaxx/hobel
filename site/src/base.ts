@@ -1,7 +1,7 @@
-// The site lives under /team/rune on anoma.ly (production) and dev.anoma.ly (dev).
+// The site lives under /team/hobel on anoma.ly (production) and dev.anoma.ly (dev).
 // Pages and files keep root-relative paths internally ("/principles"); these helpers add and
 // remove the prefix at the edges.
-export const BASE_PATH = "/team/rune"
+export const BASE_PATH = "/team/hobel"
 
 // The build mode (`--mode dev`) picks the environment; every other mode builds production.
 export function hostForMode(mode: string | undefined): string {

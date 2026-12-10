@@ -22,7 +22,7 @@ export default {
       return Response.redirect(url.toString(), 301)
     }
 
-    // The route also matches paths like /team/runes, which are not ours.
+    // The route also matches paths like /team/hobels, which are not ours.
     const path = stripBase(url.pathname)
     if (path === undefined) return new Response("Not found", { status: 404 })
 

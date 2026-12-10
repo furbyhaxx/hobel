@@ -1,31 +1,29 @@
-//! ᚱUNE on Anomaly's pixel grid: letters 11 pixels tall, 2-pixel stems, notched corners, fitted one
-//! clear pixel apart. The R is the hobel ᚱ (raidō), so the name is spelled with a real hobel and
-//! still reads as HOBEL. Drawn as one shape, so the static page gets it as an inline SVG.
-//!
-//! A light runs down the ᚱ's strokes on hover (and every 5 to 9 s in the masthead while it's on
-//! screen): each cell warms in 40 ms and cools with a 180 ms time constant.
+//! HOBEL on the 11-row pixel grid: 2-pixel stems, notched corners, fitted one clear pixel apart.
+//! Drawn as one shape, so the static page gets it as an inline SVG.
 
 use hobel::{El, Shape, canvas};
 
 use crate::tokens::{glint, ink};
 
-const HOBEL: [&str; 11] = [
-    "###....", "####...", "##.##..", "##..##.", "##..##.", "##.##..", "####...", "##.##..", "##..##.", "##...##", "##...##",
+const H: [&str; 11] = [
+    "##...##", "##...##", "##...##", "##...##", "#######", "#######", "##...##", "##...##", "##...##", "##...##", "##...##",
 ];
-const U: [&str; 11] = [
-    "##...##", "##...##", "##...##", "##...##", "##...##", "##...##", "##...##", "##...##", "##...##", "#######", ".#####.",
+const O: [&str; 11] = [
+    ".#####.", "#######", "##...##", "##...##", "##...##", "##...##", "##...##", "##...##", "##...##", "#######", ".#####.",
 ];
-const N: [&str; 11] = [
-    "###...##", "####..##", "####..##", "####..##", "##.##.##", "##.##.##", "##.##.##", "##..####", "##..####", "##..####",
-    "##...###",
+const B: [&str; 11] = [
+    "######.", "#######", "##...##", "##...##", "######.", "######.", "##...##", "##...##", "##...##", "#######", "######.",
 ];
 const E: [&str; 11] = [
     "######", "######", "##....", "##....", "#####.", "#####.", "##....", "##....", "##....", "######", "######",
 ];
+const L: [&str; 11] = [
+    "##....", "##....", "##....", "##....", "##....", "##....", "##....", "##....", "##....", "######", "######",
+];
 
 pub const CAP: usize = 11;
 
-/// The glint's travel along the ᚱ, its rise and its cooling time constant, in seconds.
+/// The glint's travel along the H, its rise and its cooling time constant, in seconds.
 const TRAVEL: f64 = 0.7;
 const RISE: f64 = 0.04;
 const TAU: f64 = 0.18;
@@ -50,20 +48,20 @@ pub struct Glyphs {
     /// Each glyph's rows and where it starts.
     pub glyphs: Vec<(&'static [&'static str], i32)>,
     pub width: usize,
-    /// The ᚱ's cells with their place along its carve path, 0 to 1.
+    /// The H's cells with their place along its carve path, 0 to 1.
     pub carve: Vec<(i32, i32, f32)>,
 }
 
 impl Glyphs {
     pub fn new() -> Glyphs {
         let mut glyphs: Vec<(&'static [&'static str], i32)> = Vec::new();
-        for rows in [&HOBEL[..], &U[..], &N[..], &E[..]] {
+        for rows in [&H[..], &O[..], &B[..], &E[..], &L[..]] {
             let x = glyphs.last().map_or(0, |&(prev, at)| fit(prev, at, rows));
             glyphs.push((rows, x));
         }
         let &(last, at) = glyphs.last().unwrap();
         let width = at as usize + last[0].len();
-        Glyphs { glyphs, width, carve: carve_order(&HOBEL) }
+        Glyphs { glyphs, width, carve: carve_order(&H) }
     }
 }
 
@@ -91,7 +89,7 @@ fn rect(r: [f32; 4]) -> Vec<[f32; 2]> {
     vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
 }
 
-/// ᚱ's carve order: the stave top to bottom, then the bowl out and back, then the leg. Each
+/// H's carve order: the stave top to bottom, then the bowl out and back, then the leg. Each
 /// cell gets the arc length (0 to 1) of its nearest point on that path.
 fn carve_order(rows: &[&str]) -> Vec<(i32, i32, f32)> {
     let path: [[[f32; 2]; 2]; 4] =
@@ -148,7 +146,7 @@ pub fn heat(order: f32, t: f64) -> f32 {
 /// How long a glint runs before every cell has cooled.
 pub const GLINT_SECONDS: f64 = TRAVEL + RISE + TAU * 6.0;
 
-/// How the ᚱ is lit.
+/// How the H is lit.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Glow {
     /// At rest.
@@ -332,7 +330,7 @@ mod tests {
         let starts: Vec<i32> = g.glyphs.iter().map(|&(_, x)| x).collect();
         assert_eq!(starts[0], 0);
         assert!(starts.windows(2).all(|w| w[1] > w[0]), "{starts:?}");
-        assert_eq!(g.carve.len(), ink_cells(&HOBEL).len());
+        assert_eq!(g.carve.len(), ink_cells(&H).len());
         assert!(g.carve.iter().all(|&(_, _, o)| (0.0..=1.0).contains(&o)));
     }
 

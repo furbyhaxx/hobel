@@ -1,8 +1,7 @@
-/* Rune on the Anomaly docs system (system/tokens.css, system/primitives.css): the accent, the wordmark, the home
-   page, the diagrams and the page parts the system doesn't have yet. */
+/* Hobel on the Anomaly docs system (system/tokens.css, system/primitives.css): Swiss red accent (#ff2a2a),
+   the 2B Holzhobel + HOBEL wordmark, the home page, the diagrams and the page parts. */
 :root {
-  /* Rune's accent replaces the system's red ink; everything else is the shared system as is. */
-  --ink: oklch(0.74 0.14 245);
+  --ink: #ff2a2a;
 }
 
 .sr-only {
@@ -16,7 +15,7 @@
   white-space: nowrap;
 }
 
-/* Wordmark, ᚱUNE (src/brand): pixel letters, drawn at whole pixels a cell, 2 in the sidebar and 12 on the home page. */
+/* Wordmark, HOBEL (src/brand): pixel letters, drawn at whole pixels a cell, 2 in the sidebar and 12 on the home page. */
 .wordmark {
   position: relative;
   display: block;
@@ -29,8 +28,8 @@
   height: 100%;
   fill: currentColor;
 }
-.wordmark-glint { fill: oklch(0.97 0.035 245); }
-.wordmark-rune.is-lit { fill: oklch(0.97 0.035 245); }
+.wordmark-glint { fill: oklch(0.94 0.06 29); }
+.wordmark-hobel.is-lit { fill: oklch(0.94 0.06 29); }
 /* The lockup row stands as tall as the system's, whose search button sets it, so the nav starts on the same line. */
 .brand {
   display: flex;
@@ -149,7 +148,7 @@
   color: var(--fg-3);
 }
 
-/* Code, cut from Rune's source and highlighted at build time (scripts/snippets.ts); the token colours are the
+/* Code, cut from Hobel's source and highlighted at build time (scripts/snippets.ts); the token colours are the
    system's. */
 .code-block {
   max-width: 52rem;

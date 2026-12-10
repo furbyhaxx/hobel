@@ -14,7 +14,7 @@ export const principles: Entry[] = [
     body: (
       <>
         <p>
-          Rune is judged first on how it feels in the hand: 120&nbsp;Hz, springs that can be interrupted at any point, and
+          Hobel is judged first on how it feels in the hand: 120&nbsp;Hz, springs that can be interrupted at any point, and
           nothing that pops, jumps or is cut off by a hard edge. The bar is SwiftUI on a ProMotion iPhone.
         </p>
       </>
@@ -24,7 +24,7 @@ export const principles: Entry[] = [
       { label: "Target", values: ["event → frame p50 ≤ 8.3 ms"], mono: true },
     ],
     code: [
-      at("crates/rune-motion/src/spring.rs", "closed-form springs"),
+      at("crates/hobel-motion/src/spring.rs", "closed-form springs"),
       at("examples/settings/src/main.rs", "the smoke test"),
     ],
   },
@@ -49,8 +49,8 @@ export const principles: Entry[] = [
       { label: "Default", values: ["bounce 0"], mono: true },
     ],
     code: [
-      at("crates/rune-motion/src/tokens.rs", "the motion palette"),
-      at("crates/rune-motion/src/transition.rs", "exits before unmount"),
+      at("crates/hobel-motion/src/tokens.rs", "the motion palette"),
+      at("crates/hobel-motion/src/transition.rs", "exits before unmount"),
     ],
   },
   {
@@ -58,7 +58,7 @@ export const principles: Entry[] = [
     title: "Animation never runs through app code",
     body: (
       <p>
-        Views state targets and Rune's spring tracks animate toward them. Today one main thread runs every frame step
+        Views state targets and Hobel's spring tracks animate toward them. Today one main thread runs every frame step
         (only plain macOS wgpu overlays present on a worker), while still skipping view, layout and diff while values
         animate. Moving animation and present onto a dedicated render thread over a command channel is Target, so a slow
         handler won't stall an animation that's already moving.
@@ -66,8 +66,8 @@ export const principles: Entry[] = [
     ),
     spec: [{ label: "Target", values: ["app work per animated frame: 0"], mono: true }],
     code: [
-      at("crates/rune-motion/src/scene.rs", "spring tracks"),
-      at("crates/rune/tests/integration/live.rs", "no view, layout or shaping"),
+      at("crates/hobel-motion/src/scene.rs", "spring tracks"),
+      at("crates/hobel/tests/integration/live.rs", "no view, layout or shaping"),
     ],
   },
   {
@@ -88,9 +88,9 @@ export const principles: Entry[] = [
       { label: "Themed", values: ["controls, type, motion, materials"] },
     ],
     code: [
-      at("crates/rune-edit/src/lib.rs", "text input and IME"),
-      at("crates/rune/src/a11y/tree.rs", "the accessibility tree (AccessKit)"),
-      at("crates/rune-core/src/theme.rs", "themes as data"),
+      at("crates/hobel-edit/src/lib.rs", "text input and IME"),
+      at("crates/hobel/src/a11y/tree.rs", "the accessibility tree (AccessKit)"),
+      at("crates/hobel-core/src/theme.rs", "themes as data"),
       at("themes/opencode", "OpenCode's theme"),
     ],
   },
@@ -100,7 +100,7 @@ export const principles: Entry[] = [
     body: (
       <>
         <p>
-          Agents write most of Rune and most Rune apps, so they need to see and test their own work without a person.
+          Agents write most of Hobel and most Hobel apps, so they need to see and test their own work without a person.
           Every component has named scenes, every scene renders headless and deterministically, and CLI flags
           (<code>--tree</code>, <code>--trace</code>, <code>--snap</code>, <code>--script</code>,{" "}
           <code>--hot-control</code>) inspect and drive apps today (a live JSON inspector socket is Target).
@@ -113,7 +113,7 @@ export const principles: Entry[] = [
     ),
     spec: [{ label: "Render", values: [<code>--snap out.png --at 0.25</code>], mono: true }],
     code: [
-      at("crates/rune/src/tooling.rs", "--snap, --scene, --script, --trace"),
+      at("crates/hobel/src/tooling.rs", "--snap, --scene, --script, --trace"),
     ],
   },
   {
@@ -126,22 +126,22 @@ export const principles: Entry[] = [
         <code>Text has no key inside a dynamic list; add .key(id)</code>.
       </p>
     ),
-    code: [at("crates/rune/src/el.rs", "the whole view API")],
+    code: [at("crates/hobel/src/el.rs", "the whole view API")],
   },
   {
     slug: "fast-and-reference",
     title: "A fast path and a reference path",
     body: (
       <p>
-        The renderer has <code>crates/rune-ref</code>, springs are checked against ODE integration, and{" "}
-        <code>rune-taffy</code> compares against upstream <code>TaffyTree</code> (run locally and on scheduled macOS
+        The renderer has <code>crates/hobel-ref</code>, springs are checked against ODE integration, and{" "}
+        <code>hobel-taffy</code> compares against upstream <code>TaffyTree</code> (run locally and on scheduled macOS
         CI). A full per-change differential reference suite across all four subsystems remains Target.
       </p>
     ),
     spec: [{ label: "Reference", values: ["CPU renderer, no GPU tricks"] }],
     code: [
-      at("crates/rune-ref/src/shader.rs", "the CPU renderer"),
-      at("crates/rune-ref/tests/differential.rs", "GPU against CPU"),
+      at("crates/hobel-ref/src/shader.rs", "the CPU renderer"),
+      at("crates/hobel-ref/tests/differential.rs", "GPU against CPU"),
     ],
   },
   {
@@ -156,8 +156,8 @@ export const principles: Entry[] = [
       </p>
     ),
     code: [
-      at("crates/rune-motion/src/trace.rs", "motion traces"),
-      at("crates/rune/src/tooling.rs", "--tree, --trace"),
+      at("crates/hobel-motion/src/trace.rs", "motion traces"),
+      at("crates/hobel/src/tooling.rs", "--tree, --trace"),
     ],
   },
   {
@@ -166,8 +166,8 @@ export const principles: Entry[] = [
     body: (
       <>
         <p>
-          Today structural Rust edits hot-patch on macOS via <code>rune/hot</code> (~8&nbsp;s median for Settings;
-          ~1&nbsp;s in the S1 minimal spike, goal 300&nbsp;ms) and <code>rune-psychoscript</code> reloads JavaScript scripts. Live
+          Today structural Rust edits hot-patch on macOS via <code>hobel/hot</code> (~8&nbsp;s median for Settings;
+          ~1&nbsp;s in the S1 minimal spike, goal 300&nbsp;ms) and <code>hobel-psychoscript</code> reloads JavaScript scripts. Live
           token and literal reload without rebuilding remains Target.
         </p>
         <p>
@@ -183,7 +183,7 @@ export const principles: Entry[] = [
         mono: true,
       },
     ],
-    code: [at("crates/rune/src/hot.rs", "live Rust hot-patching"), at("research/08-spike-hot-patch.md", "989 ms median")],
+    code: [at("crates/hobel/src/hot.rs", "live Rust hot-patching"), at("research/08-spike-hot-patch.md", "989 ms median")],
   },
   {
     slug: "budgets",
@@ -199,21 +199,21 @@ export const principles: Entry[] = [
       { label: "At rest", values: ["0 ticks, 0 GPU submissions"], mono: true },
       { label: "Per frame", values: ["0 allocations"], mono: true },
     ],
-    code: [at("crates/rune/tests/alloc.rs", "0 allocations a frame"), at("crates/rune-motion/tests/alloc.rs")],
+    code: [at("crates/hobel/tests/alloc.rs", "0 allocations a frame"), at("crates/hobel-motion/tests/alloc.rs")],
   },
   {
     slug: "owned",
     title: "Owned, not wrapped",
     body: (
       <p>
-        Rune depends on foundational crates and never on another UI framework. <code>TextEdit</code> ({" "}
-        <code>rune-edit</code>) owns rich marks, paragraph blocks, inline pills, multi-caret editing and undo, paired
+        Hobel depends on foundational crates and never on another UI framework. <code>TextEdit</code> ({" "}
+        <code>hobel-edit</code>) owns rich marks, paragraph blocks, inline pills, multi-caret editing and undo, paired
         with native desktop IME bridges and a sliding-window hidden <code>&lt;textarea&gt;</code> on the web; rope
         storage for huge files and iOS <code>UITextInput</code> remain Target.
       </p>
     ),
     spec: [{ label: "Uses", values: ["wgpu, Taffy, Parley, AccessKit"] }],
-    code: [at("crates/rune/Cargo.toml", "dependencies")],
+    code: [at("crates/hobel/Cargo.toml", "dependencies")],
   },
 ]
 
@@ -230,7 +230,7 @@ export const layers: Entry[] = [
         </p>
         <p>
           The toggle below, from the settings example, states where the knob should be and animates nothing itself.
-          The <code>.motion(motion::SNAPPY)</code> token tells Rune's spring tracks how to get there (on the main thread
+          The <code>.motion(motion::SNAPPY)</code> token tells Hobel's spring tracks how to get there (on the main thread
           today; dedicated render thread is Target).
         </p>
       </>
@@ -239,15 +239,15 @@ export const layers: Entry[] = [
       { label: "Uses", values: ["keyed retained tree, one plain Rust state value"] },
       { label: "Not", values: ["signals, GPUI entities, immediate mode"] },
     ],
-    code: [at("crates/rune/src/el.rs", "El, keys, handlers"), at("crates/rune/src/runtime.rs", "queue, view, diff")],
+    code: [at("crates/hobel/src/el.rs", "El, keys, handlers"), at("crates/hobel/src/runtime.rs", "queue, view, diff")],
   },
   {
     slug: "layout",
     title: "Layout",
     body: (
       <p>
-        Taffy's solver runs over <code>rune_taffy::LayoutStore</code> beside Rune's node tree (one unified tree is
-        Target). Layout runs once, at the target state; moving between layouts is driven by Rune's spring tracks (on the
+        Taffy's solver runs over <code>hobel_taffy::LayoutStore</code> beside Hobel's node tree (one unified tree is
+        Target). Layout runs once, at the target state; moving between layouts is driven by Hobel's spring tracks (on the
         main thread today; dedicated render thread is Target). Long lists build only the visible rows plus overscan and
         keep the rest as estimated heights.
       </p>
@@ -257,8 +257,8 @@ export const layers: Entry[] = [
       { label: "Not", values: ["own engine, SwiftUI-style proposals"] },
     ],
     code: [
-      at("crates/rune/src/runtime.rs", "Taffy via LayoutStore"),
-      at("crates/rune/src/el/virtual_list.rs", "visible rows only"),
+      at("crates/hobel/src/runtime.rs", "Taffy via LayoutStore"),
+      at("crates/hobel/src/el/virtual_list.rs", "visible rows only"),
     ],
   },
   {
@@ -279,7 +279,7 @@ export const layers: Entry[] = [
       { label: "Not", values: ["CoreText only, cosmic-text"] },
     ],
     code: [
-      at("crates/rune-text/src/lib.rs", "Parley, swash, the atlas"),
+      at("crates/hobel-text/src/lib.rs", "Parley, swash, the atlas"),
       at("research/23-text-quality.md", "against CoreText"),
     ],
   },
@@ -306,9 +306,9 @@ export const layers: Entry[] = [
       { label: "Snap", values: ["both edges to 1/64 px"], mono: true },
     ],
     code: [
-      at("crates/rune-motion/src/spring.rs"),
-      at("crates/rune-motion/src/scene.rs", "today on the main thread"),
-      at("crates/rune-motion/src/transition.rs", "presence"),
+      at("crates/hobel-motion/src/spring.rs"),
+      at("crates/hobel-motion/src/scene.rs", "today on the main thread"),
+      at("crates/hobel-motion/src/transition.rs", "presence"),
     ],
   },
   {
@@ -334,9 +334,9 @@ export const layers: Entry[] = [
       { label: "Not", values: ["Skia, compute Vello, hand-written Vulkan/D3D12"] },
     ],
     code: [
-      at("crates/rune/src/render.rs"),
-      at("crates/rune/src/shaders/shader.wgsl", "one uber-quad pipeline"),
-      at("crates/rune-core/src/shape.rs", "strokes and fills"),
+      at("crates/hobel/src/render.rs"),
+      at("crates/hobel/src/shaders/shader.wgsl", "one uber-quad pipeline"),
+      at("crates/hobel-core/src/shape.rs", "strokes and fills"),
     ],
   },
   {
@@ -345,7 +345,7 @@ export const layers: Entry[] = [
     body: (
       <p>
         A shell owns windows and panels, menus, trays, clipboard, drag and drop, IME bridges, the accessibility adapter
-        and the app lifecycle. Rune pairs vendored winit windowing with native per-platform bridges on macOS, Windows,
+        and the app lifecycle. Hobel pairs vendored winit windowing with native per-platform bridges on macOS, Windows,
         Wayland/X11, Android, iOS (<code>LayerHost</code>) and the web; iOS <code>UITextInput</code> remains Target.
       </p>
     ),
@@ -354,11 +354,11 @@ export const layers: Entry[] = [
       { label: "Not", values: ["SDL3, another UI framework"] },
     ],
     code: [
-      at("crates/rune/src/window/mod.rs", "window host"),
-      at("crates/rune/src/platform/macos.rs"),
-      at("crates/rune/src/platform/win32.rs", "overlays"),
-      at("crates/rune/src/platform/layer_shell.rs", "Wayland overlays"),
-      at("crates/rune/src/a11y/mod.rs", "UI Automation, NSAccessibility and AT-SPI adapters"),
+      at("crates/hobel/src/window/mod.rs", "window host"),
+      at("crates/hobel/src/platform/macos.rs"),
+      at("crates/hobel/src/platform/win32.rs", "overlays"),
+      at("crates/hobel/src/platform/layer_shell.rs", "Wayland overlays"),
+      at("crates/hobel/src/a11y/mod.rs", "UI Automation, NSAccessibility and AT-SPI adapters"),
     ],
   },
   {
@@ -367,9 +367,9 @@ export const layers: Entry[] = [
     body: (
       <p>
         Liquid Glass samples what's behind the window, so only the window server can draw it. For Mac surfaces that want
-        it, the Apple shell places system glass views behind transparent regions of Rune's layer and updates their masks
+        it, the Apple shell places system glass views behind transparent regions of Hobel's layer and updates their masks
         in the same transaction as the frame (on the main thread today; render thread is Target). This is optional;
-        every platform gets Rune's own blur and materials.
+        every platform gets Hobel's own blur and materials.
       </p>
     ),
     spec: [{ label: "Uses", values: ["NSGlassEffectView, CATransaction"] }],
@@ -386,8 +386,8 @@ export const layers: Entry[] = [
       </p>
     ),
     code: [
-      at("crates/rune/src/tooling.rs", "scenes and flags"),
-      at("crates/rune-motion/src/trace.rs", "motion traces"),
+      at("crates/hobel/src/tooling.rs", "scenes and flags"),
+      at("crates/hobel-motion/src/trace.rs", "motion traces"),
     ],
   },
   {
@@ -402,7 +402,7 @@ export const layers: Entry[] = [
         timed steps running on the logical clock, the same every time.
       </p>
     ),
-    code: [at("crates/rune/src/playground.rs", "stories, triggers and replay")],
+    code: [at("crates/hobel/src/playground.rs", "stories, triggers and replay")],
   },
 ]
 
@@ -419,7 +419,7 @@ export const decisions: Decision[] = [
     area: "GPU",
     chose: "Native Metal on macOS, wgpu elsewhere",
     rejected: "Hand-written Vulkan and D3D12",
-    why: "Rune's native Metal backend is the default on macOS (plugged into wgpu's API); wgpu ships Windows, Linux, web and by default iOS.",
+    why: "Hobel's native Metal backend is the default on macOS (plugged into wgpu's API); wgpu ships Windows, Linux, web and by default iOS.",
   },
   {
     area: "Renderer",
@@ -441,9 +441,9 @@ export const decisions: Decision[] = [
   },
   {
     area: "Layout",
-    chose: "Taffy via rune_taffy::LayoutStore",
+    chose: "Taffy via hobel_taffy::LayoutStore",
     rejected: "An own engine, SwiftUI-style proposals",
-    why: "Agents already know flexbox; LayoutStore sits beside Rune's node tree today (one unified tree is Target).",
+    why: "Agents already know flexbox; LayoutStore sits beside Hobel's node tree today (one unified tree is Target).",
   },
   {
     area: "State",
@@ -465,9 +465,9 @@ export const decisions: Decision[] = [
   },
   {
     area: "Hot reload",
-    chose: "Subsecond patches on macOS + rune-psychoscript (Target: live values, split iPhone)",
+    chose: "Subsecond patches on macOS + hobel-psychoscript (Target: live values, split iPhone)",
     rejected: "Mandatory view DSL, loading code on iOS devices",
-    why: "Core views stay plain Rust with opt-in rune/hot (~8 s Settings) and optional rune-psychoscript; live token/literal reload and split iPhone dev mode are Target.",
+    why: "Core views stay plain Rust with opt-in hobel/hot (~8 s Settings) and optional hobel-psychoscript; live token/literal reload and split iPhone dev mode are Target.",
   },
 ]
 
@@ -554,7 +554,7 @@ export const milestones: Milestone[] = [
     status: "later",
     body: (
       <p>
-        An iOS shell with <code>UITextInput</code>, a view for embedding Rune in SwiftUI, and the split-process dev mode.
+        An iOS shell with <code>UITextInput</code>, a view for embedding Hobel in SwiftUI, and the split-process dev mode.
         The first surface ships inside OpenCode iOS. Android follows.
       </p>
     ),
@@ -568,7 +568,7 @@ export const risks: Entry[] = [
     body: (
       <p>
         Input methods on three desktops, then iOS selection, autocorrect and dictation, are where custom-rendered
-        frameworks most visibly fail. Rune implements each platform's protocol directly and gates text rendering on a
+        frameworks most visibly fail. Hobel implements each platform's protocol directly and gates text rendering on a
         pixel diff against CoreText.
       </p>
     ),
@@ -579,7 +579,7 @@ export const risks: Entry[] = [
     body: (
       <p>
         The bar is a Chromium-rendered app. Each component is diffed against its <code>@opencode/ui</code> story,
-        rendered by headless Chromium beside Rune's headless renderer.
+        rendered by headless Chromium beside Hobel's headless renderer.
       </p>
     ),
   },
@@ -589,7 +589,7 @@ export const risks: Entry[] = [
     body: (
       <p>
         A renderer, text, input methods, accessibility, six shells and tooling is years of work for a human team. Agents
-        write it inside a verification harness that was built first, and Rune ships one real surface at a time.
+        write it inside a verification harness that was built first, and Hobel ships one real surface at a time.
       </p>
     ),
   },

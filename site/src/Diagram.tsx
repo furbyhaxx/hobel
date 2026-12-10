@@ -58,7 +58,7 @@ export function ArchitectureDiagram() {
           <div data-optional>
             <p className="arch-kicker">Apple, optional</p>
             <h3>Native layers</h3>
-            <p className="arch-line">System glass and video behind Rune's layer, masked in sync with the frame</p>
+            <p className="arch-line">System glass and video behind Hobel's layer, masked in sync with the frame</p>
           </div>
         </section>
       </div>
@@ -80,10 +80,10 @@ const everyFrameBefore: Step[] = [
 const onChange: Step[] = [
   { name: "View", does: "The view function returns a keyed El tree, matched to the last one by key.", at: "fn view(&S, &mut Cx<S>) -> El" },
   { name: "Layout", does: "Taffy lays the tree out at its target state; Parley shapes the text.", at: "Taffy, Parley" },
-  { name: "Targets", does: "Each changed rect, colour or opacity retargets its spring.", at: "rune-motion Scene" },
+  { name: "Targets", does: "Each changed rect, colour or opacity retargets its spring.", at: "hobel-motion Scene" },
 ]
 const everyFrameAfter: Step[] = [
-  { name: "Springs", does: "Every track is sampled at the frame's time; scroll and reveals step too.", at: "rune-motion" },
+  { name: "Springs", does: "Every track is sampled at the frame's time; scroll and reveals step too.", at: "hobel-motion" },
   { name: "Draw", does: "Rects, shadows and glyphs become instances in the uber-quad pipeline (native Metal on macOS, wgpu elsewhere).", at: "render.rs" },
 ]
 
@@ -142,7 +142,7 @@ export function ThreadDiagram() {
               <p><code>Live&lt;T&gt;::set</code> writes an atomic and wakes the window, without re-running the view</p>
             </div>
             <div className="dg-box dg-small">
-              <h3>rune-images</h3>
+              <h3>hobel-images</h3>
               <p>Decodes images, then wakes the window</p>
             </div>
           </div>
@@ -188,15 +188,15 @@ const crateRows: { label: string; crates: Crate[] }[] = [
   {
     label: "Components",
     crates: [
-      { name: "rune-kit", does: "Button, Switch, Select, Menu, TextField…, reading only semantic tokens" },
-      { name: "themes/opencode", does: "OpenCode's tokens, fonts and icons as a rune-kit theme" },
+      { name: "hobel-kit", does: "Button, Switch, Select, Menu, TextField…, reading only semantic tokens" },
+      { name: "themes/opencode", does: "OpenCode's tokens, fonts and icons as a hobel-kit theme" },
     ],
   },
   {
     label: "Framework",
     crates: [
       {
-        name: "rune",
+        name: "hobel",
         does: "El tree, runtime, renderer, windows, overlays and headless tooling; re-exports the crates below",
       },
     ],
@@ -204,27 +204,27 @@ const crateRows: { label: string; crates: Crate[] }[] = [
   {
     label: "Subsystems",
     crates: [
-      { name: "rune-text", does: "Parley shaping and layout, font discovery, glyph atlas, icons" },
-      { name: "rune-media", does: "Video and audio playback, zero-copy native surfaces, recording" },
-      { name: "rune-image", does: "Content-addressed image decoding, linear-light mips, SVG/AVIF, app icons" },
-      { name: "rune-spell", does: "Platform spellchecking (Windows, macOS, Linux and web Hunspell)" },
+      { name: "hobel-text", does: "Parley shaping and layout, font discovery, glyph atlas, icons" },
+      { name: "hobel-media", does: "Video and audio playback, zero-copy native surfaces, recording" },
+      { name: "hobel-image", does: "Content-addressed image decoding, linear-light mips, SVG/AVIF, app icons" },
+      { name: "hobel-spell", does: "Platform spellchecking (Windows, macOS, Linux and web Hunspell)" },
     ],
   },
   {
     label: "Foundations",
     crates: [
-      { name: "rune-core", does: "Colour, tokens, themes, shapes, state machines, tasks, live values" },
-      { name: "rune-gpu", does: "Adapter selection, backend dispatch, native Metal backend, GPU springs" },
-      { name: "rune-motion · rune-staging · rune-taffy", does: "Springs and presence, GPU staging, compact layout store" },
+      { name: "hobel-core", does: "Colour, tokens, themes, shapes, state machines, tasks, live values" },
+      { name: "hobel-gpu", does: "Adapter selection, backend dispatch, native Metal backend, GPU springs" },
+      { name: "hobel-motion · hobel-staging · hobel-taffy", does: "Springs and presence, GPU staging, compact layout store" },
       { name: "wgpu · winit · Taffy · Parley", does: "GPU, windows, layout, text" },
     ],
   },
 ]
 
 const crateSide: Crate[] = [
-  { name: "rune-ref", does: "CPU reference renderer and golden hashes" },
-  { name: "rune-fx", does: "Effect layers: glow, fire, motion blur" },
-  { name: "rune-light", does: "Lighting: soft shadows, god rays, GI" },
+  { name: "hobel-ref", does: "CPU reference renderer and golden hashes" },
+  { name: "hobel-fx", does: "Effect layers: glow, fire, motion blur" },
+  { name: "hobel-light", does: "Lighting: soft shadows, god rays, GI" },
 ]
 
 /** The workspace: each row builds on the rows below it; the side column is optional. */
@@ -258,7 +258,7 @@ export function CrateMap() {
         </aside>
       </div>
       <figcaption id="crates-caption">
-        Apps depend on <code>rune</code>, which re-exports the subsystem and foundation crates below it. The crates
+        Apps depend on <code>hobel</code>, which re-exports the subsystem and foundation crates below it. The crates
         beside the core are optional.
       </figcaption>
     </figure>
@@ -344,7 +344,7 @@ export function PipelineDiagram() {
       back="A tap runs a handler, the state changes, and the view runs again"
       caption={
         <>
-          Your code runs in the first two boxes. Rune does the rest, and while something animates it repeats only the
+          Your code runs in the first two boxes. Hobel does the rest, and while something animates it repeats only the
           last two, so your view isn't called again until the state changes.
         </>
       }

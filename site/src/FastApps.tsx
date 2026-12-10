@@ -106,7 +106,7 @@ const hoverBefore = `// Before: every row the pointer crosses commits the view.
 row().on_hover_change(move |s: &mut Inbox, inside, _| s.hovered = inside.then_some(id))
     .fill(if s.hovered == Some(id) { theme.hover } else { theme.row })`
 
-const hoverAfter = `// After: Rune paints the hover; no state, no commit.
+const hoverAfter = `// After: Hobel paints the hover; no state, no commit.
 row().fill(theme.row).hover(theme.hover)`
 
 const glideBefore = `// Before: the app steps its own glide, one commit a frame.
@@ -118,7 +118,7 @@ fn poll(s: &mut Reader, _: f64, tx: &mut Tx) -> bool {
     true
 }`
 
-const glideAfter = `// After: one request; Rune glides on its own clock.
+const glideAfter = `// After: one request; Hobel glides on its own clock.
 tx.scroll_to_with("page", 0.0, target, Spring::smooth(0.35, 0.0));`
 
 const anchorBefore = `// Before: older messages load above and push the one being read down.
@@ -141,14 +141,14 @@ export function FastAppsView() {
     <>
       <PageHead eyebrow={<span>Fast apps</span>} title="Fast apps">
         <p>
-          A Rune app feels fast when its main thread is free, its first frame is small, its lists build only what is on
+          A Hobel app feels fast when its main thread is free, its first frame is small, its lists build only what is on
           screen and an idle window draws nothing. Each rule below is one way a slow app breaks it, with a before and
-          after. Where Rune can see the mistake, debug builds print a warning once per call site on stderr;{" "}
-          <code>RUNE_PERF_WARN=0</code> silences them, and release builds contain none of it.
+          after. Where Hobel can see the mistake, debug builds print a warning once per call site on stderr;{" "}
+          <code>HOBEL_PERF_WARN=0</code> silences them, and release builds contain none of it.
         </p>
         <p>
           Getting the first window up fast is its own page: <a href={withBase("/launch-fast")}>Launch fast</a>, which
-          has <code>rune::prewarm_gpu()</code> and the measured numbers.
+          has <code>hobel::prewarm_gpu()</code> and the measured numbers.
         </p>
       </PageHead>
 
@@ -164,7 +164,7 @@ export function FastAppsView() {
             Debug builds warn when a handler, <code>poll</code> or <code>init</code> spends over 8 ms waiting rather
             than computing: "blocked on the main thread". Do the work on a thread and bring the answer back through{" "}
             <code>poll</code>. For a search box or any request where only the newest answer matters, use{" "}
-            <code>rune::Latest</code>: it supersedes older requests, debounces, and wakes the window once per answer.
+            <code>hobel::Latest</code>: it supersedes older requests, debounces, and wakes the window once per answer.
           </p>
         </div>
         <Pair before={blockingBefore} after={blockingAfter} />
@@ -181,7 +181,7 @@ export function FastAppsView() {
         <div className="prose">
           <p>
             Debug builds warn when setup in <code>main</code> before <code>run</code>, <code>init</code> and the first{" "}
-            <code>view</code> take over 100 ms between them before the first frame, and name the slowest. Rune's own
+            <code>view</code> take over 100 ms between them before the first frame, and name the slowest. Hobel's own
             window and GPU time doesn't count toward it.
           </p>
         </div>
@@ -219,7 +219,7 @@ export function FastAppsView() {
             The version is hashed every frame, so keep it small: an id plus an edit counter that the edit bumps. Never
             key a memo by a large value such as a Markdown source. Hashing or comparing it costs what the memo saves.
             Anything the closure reads that can change belongs in the version, except <code>Cx::layout</code> reads,
-            which Rune tracks.
+            which Hobel tracks.
           </p>
         </div>
         <Pair before={memoBefore} after={memoAfter} />
@@ -282,7 +282,7 @@ export function FastAppsView() {
       <section className="doc-section">
         <SectionHead id="scrolling" title="Smooth scrolling">
           <p>
-            A scroll costs Rune no commit: it moves the content, mounts <code>virtual_rows</code> and paints{" "}
+            A scroll costs Hobel no commit: it moves the content, mounts <code>virtual_rows</code> and paints{" "}
             <code>El::hover</code> styles without running <code>view</code>. A frame that commits while a viewport
             scrolls is the app's, and on a long page one commit can take more than the 8 ms a 120 Hz frame has.
           </p>
@@ -323,7 +323,7 @@ export function FastAppsView() {
             instant scroll on 8 committing frames in a row, and when one hover handler commits for 8 different elements.
           </p>
           <p>
-            <code>RUNE_COMMIT_BUDGET_MS=8</code> prints a line for each commit over 8 ms, in any build, release
+            <code>HOBEL_COMMIT_BUDGET_MS=8</code> prints a line for each commit over 8 ms, in any build, release
             included, with where its time went (view, layout, text, apply) and what made the frame commit, at most
             once a second.
           </p>

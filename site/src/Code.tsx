@@ -1,7 +1,7 @@
 import snippets from "virtual:snippets"
 import { REPO } from "./routes"
 
-/** A code example cut from Rune's source at build time (scripts/snippets.ts), with a link to the lines it came from. */
+/** A code example cut from Hobel's source at build time (scripts/snippets.ts), with a link to the lines it came from. */
 export function Code({ id }: { id: string }) {
   const s = snippets[id]
   if (!s) throw new Error(`Unknown snippet "${id}"; add it to scripts/snippets.ts`)

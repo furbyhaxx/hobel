@@ -25,8 +25,8 @@ use tokens::*;
 use wordmark::{Glints, Glyphs, Which};
 
 pub const TITLE: &str = "Hobel · A Rust UI framework with its own GPU renderer";
-pub const REPO: &str = "https://github.com/anomalyco/hobel";
-pub const DOCS: &str = "https://github.com/anomalyco/hobel/blob/dev/crates/hobel/README.md";
+pub const REPO: &str = "https://github.com/furbyhaxx/hobel";
+pub const DOCS: &str = "https://github.com/furbyhaxx/hobel/blob/dev/crates/hobel/README.md";
 /// The home page, relative to the site's host.
 pub const BRAND: &str = "/hobel/";
 /// The live interactive component gallery, relative to the site's host.

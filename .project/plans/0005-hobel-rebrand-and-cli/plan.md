@@ -5,15 +5,15 @@ document:
   title: "Rebrand Rune to Hobel, logo identity, and Flutter-style CLI with Hobel.toml"
   description: "Full workspace rename from rune to hobel, Swiss-red Holzhobel logo assets, and verb-first hobel / cargo-hobel CLI driven by Hobel.toml."
   status: "published"
-  revision: 5
+  revision: 6
   created_at: "2026-12-10T11:12:36+01:00"
-  updated_at: "2026-12-10T13:05:00+01:00"
+  updated_at: "2026-12-10T13:18:00+01:00"
   created_by: "orchestrator"
   updated_by: "orchestrator"
   changelog:
-    - revision: 5
-      reason: "Complete Slice 3 (Hobel.toml + cargo metadata) and Slice 4 (verb-first hobel / cargo-hobel CLI)"
-      changes: ["Implemented Hobel.toml schema, cargo metadata engine, cargo-hobel binary, built-in web dev server, and all 14 verb-first commands"]
+    - revision: 6
+      reason: "Complete Slice 5 (2B brand assets, site/, www/, demo/hobel-poster.png and demo/hobel.mp4)"
+      changes: ["Generated canonical 2B SVG/PNG/ICO/OG brand set, rebranded site/ and www/, and re-rendered demo/hobel.mp4 + demo/hobel-poster.png"]
 ---
 
 # PLAN-0005 — Hobel Rebrand, Logo Identity, and Flutter-Style CLI
@@ -33,9 +33,9 @@ document:
 
 ## Progress
 
-- **Done:** PLAN-0005 locked with logo 2B; `origin/feat/fluent-ui` rebased & merged onto `dev`; Slice 0 (`upstream` remote removed, rename audit complete); Slice 1 (all 27 `crates/hobel*` + `tools/hobel-dev-guard` + workspace `Cargo.toml` + `.cargo/config.toml` renamed); Slice 2 (Android `dev.hobel.*` and iOS `ios/HobelView`); Slice 3 (`Hobel.toml` schema + `cargo metadata` engine); Slice 4 (`hobel` + `cargo-hobel` verb-first CLI with 14 commands, built-in web HTTP server, binstall metadata, and 54 passing tests).
-- **Now:** Slice 5 (final 2B logo & brand assets, `site/`, `www/`, and `demo/`).
-- **Next:** Slice 6 (scripts, CI workflows, docs, `AGENTS.md`, backlog, changelog) and Slice 7 (full verification gate & plan closeout).
+- **Done:** PLAN-0005 locked with logo 2B; `origin/feat/fluent-ui` rebased & merged onto `dev`; Slice 0 (`upstream` remote removed); Slice 1 (all 27 `crates/hobel*` + `tools/hobel-dev-guard`); Slice 2 (Android `dev.hobel.*` and iOS `ios/HobelView`); Slice 3 (`Hobel.toml` + `cargo metadata`); Slice 4 (`hobel` + `cargo-hobel` verb-first CLI); Slice 5 (`assets/brand/` 2B SVGs, `site/`, `www/`, `demo/hobel-poster.png`, and `demo/hobel.mp4` re-rendered and verified).
+- **Now:** Slice 6 (scripts, CI workflows, docs, `AGENTS.md`, backlog, and changelog entry).
+- **Next:** Slice 7 (full verification gate, live CLI smoke tests, and delete PLAN-0005 with trailers).
 
 ## Current State Inventory
 

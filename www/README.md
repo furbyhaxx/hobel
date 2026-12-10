@@ -78,7 +78,7 @@ uses the same files.
 
 ## Motion
 
-Nothing moves on first paint, and an idle page draws no frames. The wordmark's ᚱ catches a light on hover, and now and
+Nothing moves on first paint, and an idle page draws no frames. The wordmark's H catches a light on hover, and now and
 then in the masthead while it's on screen. The hero card's switch and puck, and the spring demo, run `hobel-motion`'s
 springs, so a retarget keeps the current velocity and a held puck follows the finger without animation. The frame
 diagram runs once when it comes into view and again on a click. Under reduced motion, travel becomes a short fade and

@@ -1,4 +1,4 @@
-/** Code examples on the site, cut from Rune's own source at build time and highlighted there.
+/** Code examples on the site, cut from Hobel's own source at build time and highlighted there.
  *
  *  Each snippet names files in this repo and where to cut. A piece starts at the first line beginning with `from`
  *  (attributes above it come along) and ends at `to`, just before `until`, after `lines` lines, or at the closing
@@ -22,7 +22,7 @@ const specs: Record<string, Spec> = {
   hello: {
     lang: "rust",
     label: "Rust",
-    pieces: [{ file: HELLO, from: "use rune::", until: "#[cfg(test)]" }],
+    pieces: [{ file: HELLO, from: "use hobel::", until: "#[cfg(test)]" }],
   },
   "hello-test": {
     lang: "rust",
@@ -42,7 +42,7 @@ const specs: Record<string, Spec> = {
   "overlay-windows": {
     lang: "rust",
     label: "Rust",
-    pieces: [{ file: "examples/overlay/src/main.rs", from: "    rune::run_windows(", to: "    });" }],
+    pieces: [{ file: "examples/overlay/src/main.rs", from: "    hobel::run_windows(", to: "    });" }],
   },
   "app-cargo": {
     lang: "toml",
@@ -75,8 +75,8 @@ const specs: Record<string, Spec> = {
     lang: "rust",
     label: "Rust",
     pieces: [
-      { file: "crates/rune-motion/src/tokens.rs", from: "/// Small controls", lines: 3 },
-      { file: "crates/rune-motion/src/tokens.rs", from: "pub const SNAPPY", lines: 1 },
+      { file: "crates/hobel-motion/src/tokens.rs", from: "/// Small controls", lines: 3 },
+      { file: "crates/hobel-motion/src/tokens.rs", from: "pub const SNAPPY", lines: 1 },
     ],
   },
   retarget: {
@@ -84,7 +84,7 @@ const specs: Record<string, Spec> = {
     label: "Rust",
     pieces: [
       {
-        file: "crates/rune-motion/tests/integration/spring.rs",
+        file: "crates/hobel-motion/tests/integration/spring.rs",
         from: "fn animated_value_retargets_keeping_velocity",
         to: "    assert!((a.sample(5.0) + 50.0)",
       },
@@ -94,16 +94,16 @@ const specs: Record<string, Spec> = {
     lang: "rust",
     label: "Rust",
     pieces: [
-      { file: "crates/rune/tests/integration/live.rs", from: "fn view(" },
-      { file: "crates/rune/tests/integration/live.rs", from: "fn properties_change_without_view", to: "    assert_eq!(rt.stats.shaped, 0);" },
+      { file: "crates/hobel/tests/integration/live.rs", from: "fn view(" },
+      { file: "crates/hobel/tests/integration/live.rs", from: "fn properties_change_without_view", to: "    assert_eq!(rt.stats.shaped, 0);" },
     ],
   },
   "test-segmented": {
     lang: "rust",
     label: "Rust",
     pieces: [
-      { file: "crates/rune-kit/tests/integration/segmented.rs", from: "fn fitted(" },
-      { file: "crates/rune-kit/tests/integration/segmented.rs", from: "fn fitted_segments_share" },
+      { file: "crates/hobel-kit/tests/integration/segmented.rs", from: "fn fitted(" },
+      { file: "crates/hobel-kit/tests/integration/segmented.rs", from: "fn fitted_segments_share" },
     ],
   },
   "snap-commands": {
@@ -119,12 +119,12 @@ const specs: Record<string, Spec> = {
   "golden-hashes": {
     lang: "rust",
     label: "Rust",
-    pieces: [{ file: "crates/rune-ref/tests/reference.rs", from: "fn canonical_hashes" }],
+    pieces: [{ file: "crates/hobel-ref/tests/reference.rs", from: "fn canonical_hashes" }],
   },
-  "rune-deps": {
+  "hobel-deps": {
     lang: "toml",
     label: "TOML",
-    pieces: [{ file: "crates/rune/Cargo.toml", from: "rune-core = ", to: "parley = " }],
+    pieces: [{ file: "crates/hobel/Cargo.toml", from: "hobel-core = ", to: "parley = " }],
   },
 }
 
@@ -199,7 +199,7 @@ const ID = "virtual:snippets"
 export function snippets(root: string): Plugin {
   const files = new Set(Object.values(specs).flatMap(s => s.pieces.map(p => resolve(root, p.file))))
   return {
-    name: "rune-snippets",
+    name: "hobel-snippets",
     resolveId: id => (id === ID ? `\0${ID}` : undefined),
     load(id) {
       if (id !== `\0${ID}`) return

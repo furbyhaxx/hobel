@@ -1,17 +1,18 @@
-//! ᚱUNE, the wordmark from the site's pixel grid, built from liquid-metal tiles that spring in
+//! HOBEL, the wordmark from the site's pixel grid, built from liquid-metal tiles that spring in
 //! along the letters and then flow as one surface. `card` adds the repository line under it.
 
-use hobel::{Cx, El, el};
+use hobel::{el, Cx, El};
 
 use crate::gfx::CHROME;
 use crate::kit::*;
 use crate::State;
 
-const GLYPHS: [&str; 4] = [
-    "###....|####...|##.##..|##..##.|##..##.|##.##..|####...|##.##..|##..##.|##...##|##...##",
-    "##...##|##...##|##...##|##...##|##...##|##...##|##...##|##...##|##...##|#######|.#####.",
-    "###...##|####..##|####..##|####..##|##.##.##|##.##.##|##.##.##|##..####|##..####|##..####|##...###",
+const GLYPHS: [&str; 5] = [
+    "##...##|##...##|##...##|##...##|#######|#######|##...##|##...##|##...##|##...##|##...##",
+    ".#####.|#######|##...##|##...##|##...##|##...##|##...##|##...##|##...##|#######|.#####.",
+    "######.|#######|##...##|##...##|######.|######.|##...##|##...##|##...##|#######|######.",
     "######|######|##....|##....|#####.|#####.|##....|##....|##....|######|######",
+    "##....|##....|##....|##....|##....|##....|##....|##....|##....|######|######",
 ];
 
 fn ink(rows: &[&str], dx: i32) -> Vec<(i32, i32)> {
@@ -37,7 +38,10 @@ pub fn cells() -> (Vec<(i32, i32, usize)>, i32) {
         let b = ink(&rows, 0);
         if let Some(a) = &prev {
             let mut x = at + 1;
-            while a.iter().any(|(ax, ay)| b.iter().any(|(bx, by)| (bx + x - ax).abs() <= 1 && (by - ay).abs() <= 1)) {
+            while a.iter().any(|(ax, ay)| {
+                b.iter()
+                    .any(|(bx, by)| (bx + x - ax).abs() <= 1 && (by - ay).abs() <= 1)
+            }) {
                 x += 1;
             }
             at = x;
@@ -58,9 +62,17 @@ pub fn view(s: &State, _: &mut Cx<State>, card: bool) -> El {
     let total_w = width as f32 * cell;
     let total_h = 11.0 * cell;
     // A slow push in, about the frame's centre.
-    let zoom = if card { 1.0 } else { 1.0 + 0.05 * ease(t, 0.0, 4.0) };
+    let zoom = if card {
+        1.0
+    } else {
+        1.0 + 0.05 * ease(t, 0.0, 4.0)
+    };
     let ox = (W - total_w * zoom) / 2.0;
-    let oy = if card { 168.0 } else { (H - total_h * zoom) / 2.0 };
+    let oy = if card {
+        168.0
+    } else {
+        (H - total_h * zoom) / 2.0
+    };
     let mut root = el().w(W).h(H).fill(c(0x000000));
     for &(x, y, g) in &cells {
         // A wave left to right, each letter a beat behind the last, rows rippling down.
@@ -83,10 +95,22 @@ pub fn view(s: &State, _: &mut Cx<State>, card: bool) -> El {
     if card {
         let a = ease(t, 0.9, 0.6);
         root = root.child(
-            el().absolute(0.0, oy + total_h + 46.0 - 8.0 * a)
+            el().absolute(0.0, oy + total_h + 38.0 - 8.0 * a)
                 .w(W)
                 .center()
-                .child(mono_a("github.com/anomalyco/hobel", 22.0, 0xb8bcc6, a)),
+                .child(ta(
+                    "Native, GPU-rendered UI in Rust",
+                    20.0,
+                    500.0,
+                    0xe8ebf0,
+                    a,
+                )),
+        );
+        root = root.child(
+            el().absolute(0.0, oy + total_h + 74.0 - 8.0 * a)
+                .w(W)
+                .center()
+                .child(mono_a("github.com/furbyhaxx/hobel", 17.0, 0x8b92a0, a)),
         );
     }
     root

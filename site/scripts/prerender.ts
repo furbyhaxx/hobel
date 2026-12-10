@@ -44,7 +44,7 @@ const page = (route: Route) =>
     .replace("<!--app-->", ssr.render(route.path))
 
 // The Worker serves this for any missing path under the base, with a 404.
-const notFound = page({ path: "/404", label: "Not found", title: "Not found · Rune", description: "There's no page here." })
+const notFound = page({ path: "/404", label: "Not found", title: "Not found · Hobel", description: "There's no page here." })
 writeFileSync(join(distDir, "404.html"), notFound.replace(/\s*<link rel="canonical"[^>]*>/, ""))
 
 // Every link into the repo names a file or folder that exists, so code references can't drift.
@@ -77,7 +77,7 @@ const home = ssr.routes.find(r => r.path === "/")!
 writeFileSync(
   join(distDir, "llms.txt"),
   [
-    "# Rune",
+    "# Hobel",
     "",
     `> ${home.description}`,
     "",
@@ -87,7 +87,7 @@ writeFileSync(
     "",
     "## Source",
     "",
-    `- [anomalyco/rune](${REPO}): the code`,
+    `- [anomalyco/hobel](${REPO}): the code`,
     `- [PLAN.md](${REPO}/blob/dev/PLAN.md): the full plan, the source of truth for this site`,
     "",
   ].join("\n"),

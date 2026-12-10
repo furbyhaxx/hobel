@@ -2,7 +2,7 @@
 //! Hobel's blue ink as the only accent. One sans (Geist) and one mono (Geist Mono), line heights
 //! on the 4 pt grid.
 
-use hobel::{Color, TextStyle, oklch};
+use hobel::{oklch, Color, TextStyle};
 
 pub const BG: Color = Color::BLACK;
 
@@ -31,10 +31,10 @@ pub fn line2() -> Color {
     Color::WHITE.alpha(0.16)
 }
 pub fn ink() -> Color {
-    oklch(0.74, 0.14, 245.0)
+    hobel::color::hex("#ff2a2a").unwrap_or_else(|| oklch(0.63, 0.25, 29.0))
 }
 pub fn glint() -> Color {
-    oklch(0.97, 0.035, 245.0)
+    oklch(0.94, 0.06, 29.0)
 }
 pub fn code_keyword() -> Color {
     oklch(0.74, 0.12, 25.0)
@@ -75,7 +75,12 @@ impl Bp {
     pub const STEPS: [u16; 6] = [0, 400, 560, 760, 860, 1000];
 
     pub fn of(width: f32) -> Bp {
-        let at = Self::STEPS.iter().rev().copied().find(|&s| width >= f32::from(s)).unwrap_or(0);
+        let at = Self::STEPS
+            .iter()
+            .rev()
+            .copied()
+            .find(|&s| width >= f32::from(s))
+            .unwrap_or(0);
         Bp { at }
     }
     /// Under 400: 16 pt gutters.
@@ -99,15 +104,31 @@ impl Bp {
         self.at < 1000
     }
     pub fn gutter(self) -> f32 {
-        if self.narrow() { 16.0 } else { 24.0 }
+        if self.narrow() {
+            16.0
+        } else {
+            24.0
+        }
     }
     pub fn h1(self) -> TextStyle {
-        if self.phone() { TextStyle::new(36.0, 500.0).lh(44.0).tracking(-0.9) } else { TextStyle::new(40.0, 500.0).lh(48.0).tracking(-1.0) }
+        if self.phone() {
+            TextStyle::new(36.0, 500.0).lh(44.0).tracking(-0.9)
+        } else {
+            TextStyle::new(40.0, 500.0).lh(48.0).tracking(-1.0)
+        }
     }
     pub fn h2(self) -> TextStyle {
-        if self.phone() { TextStyle::new(24.0, 500.0).lh(32.0).tracking(-0.48) } else { TextStyle::new(28.0, 500.0).lh(36.0).tracking(-0.56) }
+        if self.phone() {
+            TextStyle::new(24.0, 500.0).lh(32.0).tracking(-0.48)
+        } else {
+            TextStyle::new(28.0, 500.0).lh(36.0).tracking(-0.56)
+        }
     }
     pub fn lede(self) -> TextStyle {
-        if self.phone() { TEXT_16 } else { TextStyle::new(18.0, 400.0).lh(28.0) }
+        if self.phone() {
+            TEXT_16
+        } else {
+            TextStyle::new(18.0, 400.0).lh(28.0)
+        }
     }
 }

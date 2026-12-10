@@ -102,13 +102,13 @@ const STATUS: Record<Status, { label: string; dot: Milestone["status"] }> = {
   planned: { label: "Planned", dot: "later" },
 }
 
-/** What Rune can build today, checked against the code; each row names where to see it. */
+/** What Hobel can build today, checked against the code; each row names where to see it. */
 const buildable: { title: string; text: ReactNode; status: Status; meta: string; href?: string }[] = [
   {
     title: "Desktop apps on macOS",
     text: (
       <>
-        Windows drawn entirely by Rune through winit and wgpu. The Settings window and a gallery of OpenCode's
+        Windows drawn entirely by Hobel through winit and wgpu. The Settings window and a gallery of OpenCode's
         components run today.
       </>
     ),
@@ -153,7 +153,7 @@ const buildable: { title: string; text: ReactNode; status: Status; meta: string;
     title: "Video",
     text: (
       <>
-        Decoded frames drawn as ordinary Rune nodes: NV12 IOSurfaces on macOS, uploaded planes elsewhere, fed by a
+        Decoded frames drawn as ordinary Hobel nodes: NV12 IOSurfaces on macOS, uploaded planes elsewhere, fed by a
         background producer. The example uses synthetic frames.
       </>
     ),
@@ -169,14 +169,14 @@ const buildable: { title: string; text: ReactNode; status: Status; meta: string;
       </>
     ),
     status: "works",
-    meta: "crates/rune-ref",
+    meta: "crates/hobel-ref",
   },
   {
     title: "Effects and lighting",
     text: (
       <>
-        Glow, fire, electricity, distortion and motion blur (<code>rune-fx</code>), and soft shadows and highlights from
-        a light you place (<code>rune-light</code>), drawn through the compositor hook.
+        Glow, fire, electricity, distortion and motion blur (<code>hobel-fx</code>), and soft shadows and highlights from
+        a light you place (<code>hobel-light</code>), drawn through the compositor hook.
       </>
     ),
     status: "works",
@@ -198,7 +198,7 @@ const buildable: { title: string; text: ReactNode; status: Status; meta: string;
     title: "iOS, then Android",
     text: (
       <>
-        An iOS shell with native text input and a view for embedding Rune in SwiftUI. Nothing runs on a phone yet.
+        An iOS shell with native text input and a view for embedding Hobel in SwiftUI. Nothing runs on a phone yet.
       </>
     ),
     status: "planned",
@@ -212,12 +212,12 @@ export function HomeView() {
     <>
       <header id="home-hero" className="home-hero">
         <h1 className="masthead">
-          <span className="sr-only">Rune</span>
+          <span className="sr-only">Hobel</span>
           <Wordmark periodic />
         </h1>
         <p className="home-lede">
           <strong>
-            Rune is a Rust UI framework with its own GPU renderer, text, layout, spring animation and thin shells for
+            Hobel is a Rust UI framework with its own GPU renderer, text, layout, spring animation and thin shells for
             each platform.
           </strong>{" "}
           It aims to feel like SwiftUI on a 120&nbsp;Hz iPhone on every platform, and to be written and checked by coding
@@ -226,7 +226,7 @@ export function HomeView() {
       </header>
 
       <section className="home-section">
-        <SectionHead id="app" title="A Rune app">
+        <SectionHead id="app" title="A Hobel app">
           <p>
             State is a plain struct, the view is a function of it, and a handler changes it. This is{" "}
             <code>examples/hello</code> apart from its test, which is further down. The switch never animates itself: the view says where the knob is, and{" "}
@@ -256,7 +256,7 @@ export function HomeView() {
 
       <section className="home-section">
         <SectionHead id="how" title="How do I…">
-          <p>Each of these is cut from a Rune example or test when the site builds, so it compiles and runs.</p>
+          <p>Each of these is cut from a Hobel example or test when the site builds, so it compiles and runs.</p>
         </SectionHead>
         <div className="howto-list">
           <article className="howto">
@@ -315,7 +315,7 @@ export function HomeView() {
       <section className="home-section">
         <SectionHead id="build" title="What you can build" aside="October 2026">
           <p>
-            Native apps first, and anything that needs Rune's pixels without a window, since headless runs use the same
+            Native apps first, and anything that needs Hobel's pixels without a window, since headless runs use the same
             code. The web build is experimental, and phones are planned.
           </p>
         </SectionHead>
@@ -348,7 +348,7 @@ export function HomeView() {
       <section className="home-section">
         <SectionHead id="next" title="Next">
           <p>
-            The first real screen is Hex's Settings on Mac, Windows and Linux, which brings Rune's own platform shells
+            The first real screen is Hex's Settings on Mac, Windows and Linux, which brings Hobel's own platform shells
             and native text input. After that come OpenCode Desktop's main screens. That's the flagship test: it should
             look like the current app side by side and feel clearly better.
           </p>
@@ -363,14 +363,14 @@ export function HomeView() {
 export function HowItWorksView() {
   return (
     <>
-      <PageHead eyebrow={<span>How it works</span>} title="How Rune works">
+      <PageHead eyebrow={<span>How it works</span>} title="How Hobel works">
         <p>
-          You write a function from your app's state to a keyed tree of elements. Rune lays the tree out, animates
+          You write a function from your app's state to a keyed tree of elements. Hobel lays the tree out, animates
           every change on springs and draws the frame with wgpu.
         </p>
         <p>
           This page follows one frame through the code, then shows the code you write. Every example is cut from
-          Rune's source when the site builds and links to the lines it came from.
+          Hobel's source when the site builds and links to the lines it came from.
         </p>
       </PageHead>
 
@@ -387,7 +387,7 @@ export function HowItWorksView() {
       <section className="doc-section">
         <SectionHead id="app" title="A window and a view">
           <p>
-            An app is a state type, a view function and an <code>AppSpec</code>. <code>rune::run</code> opens the
+            An app is a state type, a view function and an <code>AppSpec</code>. <code>hobel::run</code> opens the
             window, or renders headless when given a flag like <code>--snap</code>. Scenes are named starting states
             for those renders. This is the <a href={withBase("/")}>Settings window</a> from the overview.
           </p>
@@ -463,7 +463,7 @@ export function HowItWorksView() {
         </div>
         <div className="prose prose-after">
           <p>
-            The renderer is checked against a reference. <code>rune-ref</code> draws the same instances on the CPU
+            The renderer is checked against a reference. <code>hobel-ref</code> draws the same instances on the CPU
             with strict float rules, and a hash of each generated scene is pinned in <code>goldens.json</code>. A
             differential test then holds the GPU to within 2 levels per channel of the CPU image.
           </p>
@@ -474,12 +474,12 @@ export function HowItWorksView() {
       <section className="doc-section">
         <SectionHead id="crates" title="Where the code lives">
           <p>
-            The workspace is layered by responsibility. <code>rune</code> brings together the view tree, runtime,
-            renderer, windows and tooling, and re-exports the crates below it so apps depend on <code>rune</code> alone.
+            The workspace is layered by responsibility. <code>hobel</code> brings together the view tree, runtime,
+            renderer, windows and tooling, and re-exports the crates below it so apps depend on <code>hobel</code> alone.
           </p>
         </SectionHead>
         <CrateMap />
-        <Code id="rune-deps" />
+        <Code id="hobel-deps" />
       </section>
 
       <Pager prev={["/", "Overview"]} next={["/launch-fast", "Launch fast"]} />
@@ -533,7 +533,7 @@ export function LaunchFastView() {
     <>
       <PageHead eyebrow={<span>Launch fast</span>} title="Launch fast">
         <p>
-          A Rune app can put its first window, with its content drawn, on screen about 300 ms after{" "}
+          A Hobel app can put its first window, with its content drawn, on screen about 300 ms after{" "}
           <code>open</code> on an Apple silicon Mac, including the first launch after an install or update. Four
           things get it there: start the GPU on a thread, ship the shader precompiled, keep the main thread free until
           the first frame, and reuse a window instead of rebuilding it.
@@ -548,34 +548,34 @@ export function LaunchFastView() {
       <section className="doc-section">
         <SectionHead id="prewarm" title="Call prewarm_gpu first in main">
           <p>
-            A first frame needs a GPU adapter, a device and Rune's render pipeline, and making them is most of a cold
-            launch. <code>rune::prewarm_gpu()</code> starts that work on a thread.
+            A first frame needs a GPU adapter, a device and Hobel's render pipeline, and making them is most of a cold
+            launch. <code>hobel::prewarm_gpu()</code> starts that work on a thread.
           </p>
         </SectionHead>
         <Sample>{`fn main() {
-    rune::prewarm_gpu();
+    hobel::prewarm_gpu();
     // ... build the App and run it
 }`}</Sample>
         <div className="prose prose-after">
           <p>
             On macOS the thread makes the instance, adapter and device, then builds the uber pipeline, loading the
             precompiled shader described below. The first window or overlay opened at launch takes the result, and
-            waits if the thread is still working. Rune's run functions call it too, but only once they start the event
+            waits if the thread is still working. Hobel's run functions call it too, but only once they start the event
             loop, so calling it yourself in the first line of <code>main</code> gains the time your own setup takes
             before that.
           </p>
           <ul>
             <li>Calling it twice does nothing the second time.</li>
             <li>
-              It starts on the backend a Mac app draws with by default: Rune's own Metal backend, from the{" "}
+              It starts on the backend a Mac app draws with by default: Hobel's own Metal backend, from the{" "}
               <code>metal-backend</code> feature, which is on by default. An app built with{" "}
               <code>default-features = false</code> draws with wgpu unless it adds the feature.
             </li>
             <li>
               An app that opts out with <code>App::gpu_backend(GpuBackend::Wgpu)</code> calls{" "}
-              <code>rune::prewarm_gpu_on(GpuBackend::Wgpu)</code> instead. It chooses the backend, then starts the
+              <code>hobel::prewarm_gpu_on(GpuBackend::Wgpu)</code> instead. It chooses the backend, then starts the
               thread, so the work doesn't start on the native backend and start over when{" "}
-              <code>App::gpu_backend</code> runs; that call afterwards changes nothing. <code>RUNE_GPU_BACKEND=wgpu</code>{" "}
+              <code>App::gpu_backend</code> runs; that call afterwards changes nothing. <code>HOBEL_GPU_BACKEND=wgpu</code>{" "}
               or <code>=metal</code> overrides both without a rebuild.
             </li>
             <li>
@@ -595,23 +595,23 @@ export function LaunchFastView() {
       <section className="doc-section">
         <SectionHead id="metallib" title="Precompiled Metal shaders">
           <p>
-            Without help, a launch translates the uber shader's WGSL to Metal source and has Metal compile it. Rune
-            commits the compiled library instead, as <code>crates/rune/src/shaders/uber.metallib</code> (about 33 KB), and on
+            Without help, a launch translates the uber shader's WGSL to Metal source and has Metal compile it. Hobel
+            commits the compiled library instead, as <code>crates/hobel/src/shaders/uber.metallib</code> (about 33 KB), and on
             macOS loads it through wgpu's passthrough shader support. This skips WGSL parsing, validation, translation
             and Metal's compile on every launch. <code>Renderer::new</code> on a cold shader cache goes from 232 ms to
-            85 ms, and from 3.4 ms to 0.6 ms on a warm one. Rune's own Metal backend loads{" "}
+            85 ms, and from 3.4 ms to 0.6 ms on a warm one. Hobel's own Metal backend loads{" "}
             <code>uber_native.metallib</code> the same way, the Metal its translation emits, so it skips the same work.
           </p>
         </SectionHead>
         <div className="prose">
           <p>
-            Apps need nothing and don't need Xcode: the library is a file in the crate. Rune falls back to the WGSL
+            Apps need nothing and don't need Xcode: the library is a file in the crate. Hobel falls back to the WGSL
             path, which is slower but identical on screen, when:
           </p>
           <ul>
             <li>the adapter lacks <code>PASSTHROUGH_SHADERS</code>;</li>
             <li>
-              <code>RUNE_DISABLE_METALLIB=1</code> is set, which is also how to compare the two paths;
+              <code>HOBEL_DISABLE_METALLIB=1</code> is set, which is also how to compare the two paths;
             </li>
             <li>the committed library's fingerprint doesn't match the shader the build generates;</li>
             <li>Metal rejects the library or the pipeline made from it.</li>
@@ -619,7 +619,7 @@ export function LaunchFastView() {
           <h3>Changing the shader</h3>
           <p>
             Edit <code>clip.wgsl</code> or <code>shader.wgsl</code>, then run{" "}
-            <code>cargo test -p rune --lib --features metal-backend precompiled_uber_metallib_is_fresh</code> on a Mac.
+            <code>cargo test -p hobel --lib --features metal-backend precompiled_uber_metallib_is_fresh</code> on a Mac.
             The test compares the
             library and the shader's fingerprints, and its failure message says what to do:
           </p>
@@ -628,7 +628,7 @@ export function LaunchFastView() {
               <strong>"MSL is byte-identical; no Xcode or metallib regeneration needed"</strong> means only the
               fingerprint changed, for example after a comment edit or a descriptor change that generates the same
               Metal. Paste the three <code>pub(super) const</code> lines it prints into{" "}
-              <code>crates/rune/src/render/uber/metallib_hash.rs</code>.
+              <code>crates/hobel/src/render/uber/metallib_hash.rs</code>.
             </li>
             <li>
               <strong>"generated MSL or Metal compile flags changed"</strong> or{" "}
@@ -695,16 +695,16 @@ export function LaunchFastView() {
         <Sample>{launchSetup}</Sample>
         <div className="prose prose-after">
           <p>
-            Rune has no separate "after first frame" hook for state today; this is how to do it. Updates run inside the
+            Hobel has no separate "after first frame" hook for state today; this is how to do it. Updates run inside the
             event loop even while no window shows, so an update may do main-thread native work such as creating a
             status item. For work that doesn't need the main thread, spawn a thread from the update and report back
             with <code>AppHandle::update</code> or <code>AppHandle::wake</code> and <code>AppSpec::poll</code>.
           </p>
           <p>
-            A launcher can wait for readiness. With <code>RUNE_READY_DIR</code> set, the process writes{" "}
-            <code>$RUNE_READY_DIR/&lt;bundle id&gt;.&lt;pid&gt;</code> right after its first <code>on_ready</code>{" "}
+            A launcher can wait for readiness. With <code>HOBEL_READY_DIR</code> set, the process writes{" "}
+            <code>$HOBEL_READY_DIR/&lt;bundle id&gt;.&lt;pid&gt;</code> right after its first <code>on_ready</code>{" "}
             returns: one line of JSON with <code>pid</code>, <code>bundle_id</code>, <code>ready_ms</code> (since the
-            process started) and <code>rune</code> (its version). It removes the file when it exits normally; a
+            process started) and <code>hobel</code> (its version). It removes the file when it exits normally; a
             process killed outright leaves it, so treat one whose PID isn't running as stale.
           </p>
         </div>
@@ -713,7 +713,7 @@ export function LaunchFastView() {
       <section className="doc-section">
         <SectionHead id="still" title="Keep the first second still">
           <p>
-            Rune animates nothing in the first second after content shows, so every frame drawn then is the app's.
+            Hobel animates nothing in the first second after content shows, so every frame drawn then is the app's.
             The usual cause is state that arrives a few milliseconds after launch, such as a system setting or a
             first network answer, and animates in.
           </p>
@@ -727,7 +727,7 @@ export function LaunchFastView() {
           <p>
             It costs memory too. A window that draws back to back while it comes on screen makes macOS allocate an
             extra window-sized drawable and keep it; that row cost 14 MB of settled footprint (91 MB instead of 77).
-            Rune now holds a new window to two drawables until it first rests, or for its first second, so launch
+            Hobel now holds a new window to two drawables until it first rests, or for its first second, so launch
             frames that wait on the window server or a shader compile no longer cause it.
           </p>
         </div>
@@ -736,7 +736,7 @@ export function LaunchFastView() {
       <section className="doc-section">
         <SectionHead id="idle" title="Draw nothing when idle">
           <p>
-            A window at rest should present no frames. Rune stops its display link when nothing moves, so what keeps
+            A window at rest should present no frames. Hobel stops its display link when nothing moves, so what keeps
             an idle window drawing is almost always the app's own timers, polls or compositor.
           </p>
         </SectionHead>
@@ -853,7 +853,7 @@ export function LaunchFastView() {
             In the repo, <code>--native --trace run.jsonl</code> writes wall-clock submission timestamps per frame for a
             real window, <code>surface_stats</code> reports presents and failed drawable acquisitions, and the{" "}
             <code>frame-profile</code> feature times view, layout, text and paint phases in headless runs. Run the app
-            with <code>RUNE_DISABLE_METALLIB=1</code> to see what the precompiled library saves on your machine.
+            with <code>HOBEL_DISABLE_METALLIB=1</code> to see what the precompiled library saves on your machine.
           </p>
         </div>
       </section>
@@ -909,7 +909,7 @@ export function PrinciplesView() {
     <>
       <PageHead eyebrow={<><span>Principles</span><span>{principles.length}</span></>} title="Principles">
         <p>
-          What Rune optimises for, most important first. Where it can, the framework enforces each one so that apps get
+          What Hobel optimises for, most important first. Where it can, the framework enforces each one so that apps get
           it by default.
         </p>
       </PageHead>
@@ -926,9 +926,9 @@ export function PrinciplesView() {
 export function ArchitectureView() {
   return (
     <>
-      <PageHead eyebrow={<span>Architecture</span>} title="How Rune is built">
+      <PageHead eyebrow={<span>Architecture</span>} title="How Hobel is built">
         <p>
-          The target design splits a Rune app across two threads: the app side turns state into a keyed tree and lays it
+          The target design splits a Hobel app across two threads: the app side turns state into a keyed tree and lays it
           out at its target state, while a render thread owns what's on screen and animates toward those targets over
           one command channel.
         </p>
@@ -983,7 +983,7 @@ export function ArchitectureView() {
       <div id="choices">
       <section className="doc-section">
         <SectionHead id="decisions" title="Decisions">
-          <p>What Rune chose for each layer, what it turned down, and why.</p>
+          <p>What Hobel chose for each layer, what it turned down, and why.</p>
         </SectionHead>
         <div className="table-wrap">
           <table className="decisions">
@@ -1019,7 +1019,7 @@ export function ArchitectureView() {
             they're the reasons Kit's apps kept leaving it for Apple frameworks.
           </p>
           <p>
-            So Rune starts fresh rather than forking GPUI. Today text fields hold a plain <code>String</code> with
+            So Hobel starts fresh rather than forking GPUI. Today text fields hold a plain <code>String</code> with
             winit IME on desktops and a sliding-window hidden <code>&lt;textarea&gt;</code> on the web; adopting GPUI's
             rope/sum tree and direct macOS/iOS text input code under its Apache-2.0 licence remains Target.
           </p>
@@ -1045,7 +1045,7 @@ export function RoadmapView() {
     <>
       <PageHead eyebrow={<span>Roadmap</span>} title="Roadmap">
         <p>
-          Rune ships one real surface at a time, and each one replaces the code it was built for. The order puts the
+          Hobel ships one real surface at a time, and each one replaces the code it was built for. The order puts the
           three desktops together first, because one wgpu backend covers them.
         </p>
       </PageHead>
