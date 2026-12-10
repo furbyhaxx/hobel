@@ -12,6 +12,7 @@
 mod controls;
 mod disclosure;
 mod dismiss;
+mod drawer;
 mod floating;
 mod listbox;
 mod popover;
@@ -38,6 +39,9 @@ pub use dismiss::modal_dismiss;
 pub use dismiss::modal_dismiss_tx;
 pub use dismiss::outside_dismiss;
 pub use dismiss::outside_dismiss_tx;
+pub use drawer::Drawer;
+pub use drawer::DrawerEdge;
+pub use drawer::DrawerViewport;
 pub use floating::DEFAULT_MARGIN;
 pub use floating::FloatingPlacement;
 pub use floating::FloatingRect;

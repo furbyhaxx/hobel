@@ -3,7 +3,7 @@ use super::{Page, State, workspace};
 use hobel::{El, Orientation, PointerPress, TextEdit, col, row, text};
 use hobel_fluent::icons::IconSet;
 use hobel_fluent::{
-    Button, ButtonAppearance, FluentTheme, Panel, TabBar, TabItem, Tooltip, controls::*,
+    Button, ButtonAppearance, DrawerViewport, FluentTheme, Panel, TabBar, TabItem, Tooltip, controls::*,
 };
 use hobel_kit::Kit;
 
@@ -11,6 +11,7 @@ mod choices;
 mod editors;
 mod fields;
 mod icons;
+mod overlays;
 mod scratchpad;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -45,6 +46,7 @@ pub(super) struct Catalog {
     percent: bool,
     date: DateFieldState,
     surface: Surface,
+    overlays: overlays::Overlays,
     filter: TextEdit,
     face: IconSet,
     offset: usize,
@@ -74,6 +76,7 @@ impl Default for Catalog {
             percent: true,
             date: DateFieldState::new(DateValue::new(2026, 12, 10)),
             surface: Surface::Closed,
+            overlays: overlays::Overlays::default(),
             filter: TextEdit::new(""),
             face: IconSet::Regular,
             offset: 0,
@@ -85,8 +88,13 @@ impl Default for Catalog {
 }
 
 impl Catalog {
+    pub(super) fn open_overlay_exhibit(&mut self) {
+        self.overlays.promote = true;
+    }
+
     pub(super) fn dismiss(&mut self) {
         self.surface = Surface::Closed;
+        self.overlays.dismiss();
         self.date.close_picker();
         self.choices.dismiss();
         self.fields.dismiss();
@@ -100,6 +108,7 @@ pub(super) fn view(
     t: &FluentTheme,
     dark: bool,
     compact: bool,
+    viewport: DrawerViewport,
     layer: &mut Vec<El>,
 ) -> El {
     const TABS: [(Exhibit, &str, &str); 7] = [
@@ -126,7 +135,16 @@ pub(super) fn view(
             .child(editors::view(s, t, &k)),
         Exhibit::Fields => fields::view(s, t, &k, layer),
         Exhibit::Library => library(s, t, &k, layer),
-        Exhibit::Commands => commands(s, t, &k, layer),
+        Exhibit::Commands => {
+            let commands = commands(s, t, &k, layer);
+            let overlays = overlays::view(s, t, &k, viewport, layer);
+            let (first, second) = if s.catalog.overlays.promote {
+                (overlays, commands)
+            } else {
+                (commands, overlays)
+            };
+            col().w_full().gap(8.0).child(first).child(second)
+        }
         Exhibit::Icons => icons::view(s, t),
     };
     let mut content = Some(content);

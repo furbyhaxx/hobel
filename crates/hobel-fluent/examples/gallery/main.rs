@@ -29,7 +29,6 @@ fn shade(rgb: u32) -> Color {
 }
 
 fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let dark = cx.system_dark();
     let forced = cx.system_contrast().is_some();
     let theme = FluentTheme::for_window(cx);
     theme.apply_caption(cx, s.focused);
@@ -88,9 +87,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         s,
         &theme,
         width - mode.width(),
-        text_scale,
-        dark,
-        forced,
+        cx,
         &mut layer,
     );
     let mut root = col()
@@ -254,6 +251,11 @@ fn main() {
             ("choices", |s: &mut State| {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Editors;
+            }),
+            ("overlays", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Commands;
+                s.catalog.open_overlay_exhibit();
             }),
             ("fields", |s: &mut State| {
                 s.open(Page::Components);

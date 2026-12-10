@@ -351,3 +351,104 @@ fn breadcrumb_overflow_keeps_focus_on_dismiss_and_navigates_with_keys() {
     press(&mut app, Key::Enter);
     assert_eq!(app.state.page, Page::Notebook);
 }
+
+fn overlay_gallery() -> Runtime<State> {
+    let mut app = gallery();
+    app.update(|s, _| {
+        s.open(Page::Components);
+        s.catalog.exhibit = catalog::Exhibit::Commands;
+        s.catalog.open_overlay_exhibit();
+    });
+    app.frame(0.016);
+    app
+}
+
+fn shown(app: &Runtime<State>, key: &str) -> bool {
+    app.elements()
+        .iter()
+        .any(|e| !e.exiting && e.key.as_deref() == Some(key))
+}
+
+fn overlay_focus(app: &Runtime<State>, key: &str) -> bool {
+    app.elements()
+        .iter()
+        .any(|e| e.focused && e.key.as_deref() == Some(key))
+}
+
+#[test]
+fn nested_flyouts_unwind_one_surface_at_a_time() {
+    let mut app = overlay_gallery();
+    click(&mut app, "export-flyout-open");
+    click(&mut app, "export-formats-open");
+    assert!(shown(&app, "export-flyout-content"));
+    assert!(shown(&app, "export-formats-content"));
+    press(&mut app, Key::Escape);
+    assert!(!shown(&app, "export-formats-content"));
+    assert!(shown(&app, "export-flyout-content"));
+    assert!(overlay_focus(&app, "export-formats-open"));
+    press(&mut app, Key::Escape);
+    assert!(!shown(&app, "export-flyout-content"));
+    assert!(overlay_focus(&app, "export-flyout-open"));
+
+    click(&mut app, "export-flyout-open");
+    click(&mut app, "export-formats-open");
+    click(&mut app, "export-select-markdown");
+    assert!(shown(&app, "export-flyout-content"));
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some("Markdown without source references"))
+    );
+}
+
+#[test]
+fn nonmodal_popover_and_teaching_tip_leave_the_target_usable() {
+    let mut app = overlay_gallery();
+    app.update(|_, tx| tx.focus("export-details-open", true));
+    press(&mut app, Key::Enter);
+    assert!(shown(&app, "export-details-content"));
+    assert!(overlay_focus(&app, "export-details-done"));
+    press(&mut app, Key::Escape);
+    assert!(overlay_focus(&app, "export-details-open"));
+
+    click(&mut app, "export-tip-open");
+    assert!(shown(&app, "export-tip-content"));
+    click(&mut app, "export-tip-dismiss");
+    assert!(!shown(&app, "export-tip-content"));
+    click(&mut app, "export-inline-open");
+    assert!(shown(&app, "export-inline"));
+}
+
+#[test]
+fn drawer_tab_scope_depends_on_modality_and_escape_restores_focus() {
+    let mut app = overlay_gallery();
+    click(&mut app, "export-drawer-open");
+    for _ in 0..100 {
+        app.frame(0.016);
+    }
+    for _ in 0..7 {
+        press(&mut app, Key::Tab);
+        let elements = app.elements();
+        let focused = elements.iter().find(|e| e.focused).expect("modal focus");
+        assert!(focused.path.contains("/export-drawer/"), "{}", focused.path);
+    }
+    press(&mut app, Key::Escape);
+    assert!(!shown(&app, "export-drawer"));
+    assert!(overlay_focus(&app, "export-drawer-open"));
+
+    click(&mut app, "export-inline-open");
+    app.update(|_, tx| tx.focus("export-references", true));
+    let mut left = false;
+    for _ in 0..7 {
+        press(&mut app, Key::Tab);
+        left |= app
+            .elements()
+            .iter()
+            .any(|e| e.focused && !e.path.contains("/export-inline/"));
+    }
+    assert!(left);
+    app.update(|_, tx| tx.focus("export-inline-close", true));
+    press(&mut app, Key::Escape);
+    assert!(!shown(&app, "export-inline"));
+    assert!(overlay_focus(&app, "export-inline-open"));
+}

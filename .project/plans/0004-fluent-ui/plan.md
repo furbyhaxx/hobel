@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 10
+  revision: 11
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T15:33:00+01:00"
+  updated_at: "2026-12-10T15:52:00+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 10
-      reason: "Record form editors and shared input behavior"
-      changes: ["Documented field bindings, secure reveal, multiline Return and gallery coverage"]
+    - revision: 11
+      reason: "Record anchored overlays and side drawers"
+      changes: ["Documented shared placement and focus behavior and the export preview walkthrough"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -56,6 +56,13 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - Fluent `Field` composes a persistent label, helper text and validation. Kit's `FieldBinding` applies the accessible name, description and required and invalid states to the editor. `InfoLabel` opens a Kit popover for supplemental help. [Field](https://fluent2.microsoft.design/components/web/react/core/field/usage) · [InfoLabel](https://fluent2.microsoft.design/components/web/react/core/infolabel/usage)
 - `TextBox`, `TextArea`, `PasswordBox`, `NumberBox` and `SpinButton` use Kit editors and Fluent surface paint. Hobel and Kit provide opt-in paragraph breaks on Enter for multiline fields. Password reveal reuses Hobel Edit's secure model, returns focus and conceals on blur. Paste stays available in the password editor. IME composition is available in the standard editors and remains disabled in secure fields. [Input](https://fluent2.microsoft.design/components/web/react/core/input/usage) · [TextArea](https://fluent2.microsoft.design/components/web/react/core/textarea/usage) · [SpinButton](https://fluent2.microsoft.design/components/web/react/core/spin/usage)
 - **Form editors** exercises an export form in Field Notes. The tests drive the info popover, field associations, numeric bounds, secure reveal, paste, IME and multiline scrolling. [Gallery captures](evidence/form-editors.png)
+
+## Overlays
+
+- Popover uses Kit's anchored layout and light dismissal, with keyboard access to supplemental controls. Flyout uses the same layout with a focus trap. Nested flyouts mount above their parent and Escape closes one surface at a time, restoring focus to its trigger. Tests cover the four window edges and tracking an anchor while its viewport scrolls. [Fluent Popover](https://fluent2.microsoft.design/components/web/react/core/popover/usage) · [Windows Flyout](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/dialogs-and-flyouts/flyouts)
+- TeachingTip adds a heading, explanatory text, dismissal and an optional action. Kit can anchor it to an existing element so the target keeps its own action and accessibility role. Fluent Tooltip uses Hobel's shared hover and focus timing for plain-text help. [TeachingTip](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/dialogs-and-flyouts/teaching-tip) · [Tooltip](https://fluent2.microsoft.design/components/web/react/core/tooltip/usage)
+- Kit's headless drawer provides inline layout or modal focus trapping and reserves the caption band, safe area and keyboard inset. The Fluent drawer supplies the header, body and footer. The gallery changes an actual export format and reference setting, with separate inline and modal layouts. [Fluent Drawer](https://fluent2.microsoft.design/components/web/react/core/drawer/usage)
+- Run `cargo run -p hobel-fluent --example gallery -- --scene overlays` to open **Export preview**. [Overlay captures](evidence/overlays.png) · [Tooltip capture](evidence/overlay-tooltip.png)
 
 ## Navigation and tabs
 

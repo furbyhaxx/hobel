@@ -3,7 +3,7 @@ use super::{
     shade,
     state::{Note, Page, State},
 };
-use hobel::{Align, El, GrowthSpec, Icon, TextStyle, Tx, col, el, icon, row, text, text_input};
+use hobel::{Align, Cx, El, GrowthSpec, Icon, TextStyle, Tx, col, el, icon, row, text, text_input};
 use hobel_fluent::{
     BreadcrumbBar, BreadcrumbItem, BreadcrumbOverflow, Button, ButtonAppearance, FluentTheme,
     Panel, SettingsRow, Switch,
@@ -16,11 +16,12 @@ pub(super) fn page(
     s: &State,
     t: &FluentTheme,
     available: f32,
-    text_scale: f32,
-    dark: bool,
-    forced: bool,
+    cx: &Cx<State>,
     layer: &mut Vec<El>,
 ) -> El {
+    let text_scale = cx.system_text_scale().max(1.0);
+    let dark = cx.system_dark();
+    let forced = cx.system_contrast().is_some();
     let tight = available < 460.0;
     let gutter = if tight { 14.0 } else { 32.0 };
     let width = (available - 2.0 * gutter).clamp(1.0, 1000.0);
@@ -31,7 +32,14 @@ pub(super) fn page(
         Page::Preferences => ("Preferences", preferences(s, t, dark)),
         Page::Components => (
             "Components",
-            super::catalog::view(s, t, dark, width < 880.0 * text_scale, layer),
+            super::catalog::view(
+                s,
+                t,
+                dark,
+                width < 880.0 * text_scale,
+                hobel_fluent::DrawerViewport::from_context(cx),
+                layer,
+            ),
         ),
         Page::Note(i) => ("Edit note", editor(s, t, i, tight)),
     };

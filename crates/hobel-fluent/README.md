@@ -16,6 +16,8 @@ Under **Components → Pickers and fields**, type `rdg` in **Habitat**, then use
 
 Under **Components → Form editors**, try the field info button, password reveal, keyboard steppers, and wrapping export notes. Clear **Workspace name** and select **Check name** to see inline validation. Open the exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene fields`.
 
+Open **Components → Menus and windows** and scroll to **Export preview** to try anchored help, nested flyouts, a teaching tip, and inline and modal export settings. Open this exhibit directly with `cargo run -p hobel-fluent --example gallery -- --scene overlays`.
+
 At desktop widths the app places search in the custom title bar and uses a side navigation pane. Below 1000 points the pane becomes a rail. Below 720 points a labeled Menu opens the destinations and the same search field moves below the title bar. Typing searches active and archived notes over the current page. Up and Down select a suggestion, Enter opens it, and Escape dismisses it. Tab moves between controls. Enter or Space activates buttons and switches. On Windows, the window uses Hobel’s system-integrated caption controls.
 
 In **Components**, Tab enters the selected tab, the arrow keys move between categories, and Home and End reach the first and last tabs. The tabs stack vertically when space is limited. In a narrow note editor, **More locations** opens the hidden Notebook or Archive ancestor. Escape returns focus to the overflow button.
@@ -71,6 +73,9 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `controls::Progress`, `ProgressRing` | Linear progress, a determinate circular arc, or a spinning ring for an unknown duration |
 | `controls::Badge`, `Divider` | Neutral, accent and subtle status labels, and horizontal or vertical separators |
 | `Tooltip` | Plain-text help on pointer hover and keyboard focus. Build it around the target. |
+| `Popover`, `Flyout` | Anchored content with light dismissal. Flyout takes focus and can host nested flyouts. |
+| `TeachingTip` | Supplemental guidance anchored to an existing control, with dismiss and an optional action |
+| `Drawer` | Inline or modal side panel with a scrollable body, fixed header, and optional footer |
 | `controls::Menu`, `MenuItem`, `context_menu`, `Dialog` | Commands and modal confirmation. Mount the overlay layer at the window root. |
 | `icons::IconSet` | Look up a size-specific name such as `home_20` in Regular or Filled and render it with `symbol`. Add `icons::ICON_FONTS` to `AppSpec::fonts`. |
 

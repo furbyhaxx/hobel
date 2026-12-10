@@ -178,13 +178,13 @@ impl Popover {
 
     /// Returns the keyed trigger wrapper and, when open, pushes the anchored floating surface (and
     /// any dismiss scrim) into `layer`.
-    pub fn build(self, layer: &mut Vec<El>) -> El {
+    pub fn build(mut self, layer: &mut Vec<El>) -> El {
         let anchor_key = trigger_key(&self.key);
         let panel_key = content_key(&self.key);
         let open = self.open;
         let has_popup = self.has_popup;
 
-        let trigger = self.trigger.map(|mut t| {
+        let trigger = self.trigger.take().map(|mut t| {
             t = t.expanded(open);
             if let Some(p) = has_popup {
                 t = t.has_popup(p);
@@ -195,10 +195,17 @@ impl Popover {
             t
         });
         let anchor = row().key(anchor_key.clone()).children(trigger);
-        if !open {
-            return anchor;
-        }
+        self.mount_at(&anchor_key, layer);
+        anchor
+    }
 
+    /// Mounts a surface beside an existing keyed element. Use this for contextual overlays
+    /// whose anchor is independently interactive. The anchor keeps its existing semantics.
+    pub fn mount_at(self, anchor_key: &str, layer: &mut Vec<El>) {
+        if !self.open {
+            return;
+        }
+        let panel_key = content_key(&self.key);
         let mut surface = self.content.unwrap_or_else(hobel::el).key(panel_key).role(self.role);
         if let Some(label) = self.label {
             surface = surface.label(label);
@@ -207,7 +214,7 @@ impl Popover {
             surface = surface.description(desc);
         }
         if self.focus_return {
-            surface = surface.focus_return(&anchor_key);
+            surface = surface.focus_return(anchor_key);
         }
 
         let dismiss = self.dismiss.or_else(|| {
@@ -220,7 +227,6 @@ impl Popover {
             surface = d.modal_wheel_outside(self.modal_wheel_outside).mount(surface, layer);
         }
 
-        layer.push(self.floating.apply(surface, &anchor_key));
-        anchor
+        layer.push(self.floating.apply(surface, anchor_key));
     }
 }

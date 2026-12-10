@@ -61,6 +61,7 @@ impl FluentTheme {
         cx.press_cursor(hobel::Cursor::Pointer);
         let theme = Self::from_context(cx);
         cx.help_look(crate::tooltip::look(theme));
+        cx.focus_into_popovers();
         theme
     }
 
