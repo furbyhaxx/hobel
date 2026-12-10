@@ -322,7 +322,7 @@ impl Slider {
             .size(w, bar_h)
             .absolute(0.0, (hit_h - bar_h) * 0.5)
             .radius(bar_h * 0.5)
-            .fill(c.layer_03)
+            .fill(k.metrics.slider_colors.map_or(c.layer_03, |skin| skin.track))
             .a11y_hidden();
         let fill = el()
             .key("fill")
@@ -337,8 +337,14 @@ impl Slider {
             .absolute(frac * travel, (hit_h - knob_d) * 0.5)
             .radius(knob_d * 0.5)
             .border(1.0, c.border_base);
-        let knob = k.surface_state(knob, self.state, c.knob, c.hover, c.pressed, !disabled);
-        let knob = k.elevate(knob, &k.elevation.knob);
+        let knob = if let Some(skin) = k.metrics.slider_colors {
+            let d = knob_d * 0.60;
+            k.surface_state(knob.center(), self.state, skin.thumb, c.hover, c.pressed, !disabled)
+                .child(el().size(d, d).radius(d * 0.5).fill(skin.center))
+        } else {
+            let knob = k.surface_state(knob, self.state, c.knob, c.hover, c.pressed, !disabled);
+            k.elevate(knob, &k.elevation.knob)
+        };
         let knob = k.focus_ring_state(knob, 2.0, 2.0, self.state == State::Focus).a11y_hidden();
 
         let mut control = el()

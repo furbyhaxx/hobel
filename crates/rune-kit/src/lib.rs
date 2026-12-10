@@ -325,6 +325,7 @@ pub use tokens::metrics::PopupRowMetrics;
 pub use tokens::metrics::ProgressMetrics;
 pub use tokens::metrics::SegmentedMetrics;
 pub use tokens::metrics::SelectMetrics;
+pub use tokens::metrics::SliderColors;
 pub use tokens::metrics::StandardSwitchMetrics;
 pub use tokens::metrics::SwitchLook;
 pub use tokens::metrics::SwitchMetrics;

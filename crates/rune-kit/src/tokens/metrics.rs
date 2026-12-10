@@ -244,6 +244,14 @@ impl TextAreaMetrics {
     }
 }
 
+/// Flat two-tone slider thumb and unfilled rail.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SliderColors {
+    pub track: Color,
+    pub thumb: Color,
+    pub center: Color,
+}
+
 /// A checked or mixed [`Checkbox`](crate::Checkbox)'s colours at rest and focused.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CheckboxColors {
@@ -465,6 +473,12 @@ pub struct Metrics {
     pub text_area: Option<TextAreaMetrics>,
     /// Checked [`Checkbox`](crate::Checkbox) colours; else [`CheckboxColors::kit`].
     pub checkbox: Option<CheckboxColors>,
+
+    /// Use a flat radio indicator with an inset one-point border and this center diameter.
+    /// The indicator keeps its outer diameter when selection changes.
+    pub radio_dot_diameter: Option<f32>,
+    /// Flat slider rail, thumb surface and inset disk colors. The regular skin uses elevation.
+    pub slider_colors: Option<SliderColors>,
 
     // Controls and containers (#2362).
     /// [`SegmentedControl`](crate::SegmentedControl) height, side padding and corner radius; else

@@ -190,14 +190,21 @@ impl Progress {
 
 /// A small ring that fills clockwise (`ProgressCircle`): `value` in 0..=1.
 pub struct ProgressCircle {
+    color: Option<Color>,
     value: f32,
     size: f32,
     label: Option<String>,
 }
 
 impl ProgressCircle {
+    /// Set the foreground for both the completed arc and its subdued track.
+    pub fn color(mut self, color: Color) -> Self {
+        self.color = Some(color);
+        self
+    }
+
     pub fn new(value: f32) -> ProgressCircle {
-        ProgressCircle { value, size: 16.0, label: None }
+        ProgressCircle { value, size: 16.0, label: None, color: None }
     }
     pub fn size(mut self, s: f32) -> Self {
         self.size = s;
@@ -209,7 +216,7 @@ impl ProgressCircle {
         self
     }
     pub fn build(self, k: &Kit) -> El {
-        let ink = k.c.icon_muted;
+        let ink = self.color.unwrap_or(k.c.icon_muted);
         let e = report(el().role("progressbar"), Some(self.value));
         let e = match self.label {
             Some(l) => e.label(l),

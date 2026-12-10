@@ -8,6 +8,14 @@ The focused filter in the supplied Windows 11 Settings Fonts page measures about
 
 The [approved two-column Overview](../targets/overview.png) and [current Windows Overview](../running/windows-overview.png) use the same page structure and centered title-bar search. The updated window uses the accent for selection indicators and switches. Navigation changes from Regular to Filled for the current page. The maximize glyph in the inactive Overview capture samples neutral `#C6C6C6`. The active scratchpad’s maximize glyph samples `#40BDFF`.
 
+## Selection controls and button hover
+
+The [selection page](selection.png) and [picker fields](picker-fields.png) were captured from the Windows gallery at 1502 × 950 and 96 DPI. The [two button crops](button-hover.png) show the same secondary button before and after moving the pointer over its label. Its interior changed from `#383838` to `#45494D`. The two full-window frames differed only within that button’s 120 × 32 rectangle.
+
+On this system the checkbox background, selected radio face and slider center each sampled `#40BDFF`. The radio uses a 16-point circle in both states, a five-point center on selection and a one-point inset outline at rest. The effective accent comes from the window. The tests exercise the hand cursor over a labeled control, select a progress unit from the dropdown, enter a fuzzy query and open the matching note with Enter.
+
+Replay these three captures with `cargo run -p rune-fluent --example gallery -- --theme dark --window-script .project/plans/0004-fluent-ui/evidence/controls/selection-walkthrough.json`.
+
 ## What to try
 
 | In Components | Interaction and running Windows capture |

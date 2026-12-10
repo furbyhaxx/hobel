@@ -29,7 +29,7 @@ fn shade(rgb: u32) -> Color {
 fn view(s: &State, cx: &mut Cx<State>) -> El {
     let dark = cx.system_dark();
     let forced = cx.system_contrast().is_some();
-    let theme = FluentTheme::from_context(cx);
+    let theme = FluentTheme::for_window(cx);
     theme.apply_caption(cx, s.focused);
     let canvas = if s.focused
         && cx.window_backdrop() == WindowBackdrop::Mica

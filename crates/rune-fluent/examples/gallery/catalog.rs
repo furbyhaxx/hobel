@@ -5,6 +5,7 @@ use rune_fluent::icons::IconSet;
 use rune_fluent::{Button, ButtonAppearance, FluentTheme, Panel, controls::*};
 use rune_kit::Kit;
 
+mod editors;
 mod icons;
 mod scratchpad;
 
@@ -14,6 +15,7 @@ pub(super) enum Exhibit {
     Basics,
     Inputs,
     Library,
+    Editors,
     Commands,
     Icons,
 }
@@ -28,8 +30,12 @@ enum Surface {
 
 pub(super) struct Catalog {
     pub(super) exhibit: Exhibit,
+    editors: editors::Editors,
     tree: TreeModel<FileNode<()>>,
     picked: String,
+    jump: ComboboxState,
+    progress_format_open: bool,
+    percent: bool,
     date: DateFieldState,
     surface: Surface,
     tip_hover: bool,
@@ -53,8 +59,12 @@ impl Default for Catalog {
         tree.expand_all();
         Self {
             exhibit: Exhibit::Basics,
+            editors: editors::Editors::default(),
             tree,
             picked: String::new(),
+            jump: ComboboxState::default(),
+            progress_format_open: false,
+            percent: true,
             date: DateFieldState::new(DateValue::new(2026, 12, 10)),
             surface: Surface::Closed,
             tip_hover: false,
@@ -75,6 +85,8 @@ impl Catalog {
         self.tip_hover = false;
         self.tip_focus = false;
         self.date.close_picker();
+        self.jump.close();
+        self.progress_format_open = false;
     }
 }
 
@@ -85,6 +97,7 @@ pub(super) fn view(s: &State, t: &FluentTheme, dark: bool, layer: &mut Vec<El>) 
         (Exhibit::Inputs, "inputs", "Selection and range"),
         (Exhibit::Library, "library", "Trees and dates"),
         (Exhibit::Commands, "commands", "Menus and windows"),
+        (Exhibit::Editors, "editors", "Pickers and fields"),
         (Exhibit::Icons, "icons", "Icon catalog"),
     ] {
         let active = s.catalog.exhibit == exhibit;
@@ -107,7 +120,8 @@ pub(super) fn view(s: &State, t: &FluentTheme, dark: bool, layer: &mut Vec<El>) 
     let k = t.kit(dark);
     let content = match s.catalog.exhibit {
         Exhibit::Basics => workspace::components(s, t),
-        Exhibit::Inputs => inputs(s, t, &k),
+        Exhibit::Inputs => inputs(s, t, &k, layer),
+        Exhibit::Editors => editors::view(s, t, &k),
         Exhibit::Library => library(s, t, &k, layer),
         Exhibit::Commands => commands(s, t, &k, layer),
         Exhibit::Icons => icons::view(s, t),
@@ -124,7 +138,7 @@ fn card(title: &str, t: &FluentTheme) -> El {
     )
 }
 
-fn inputs(s: &State, t: &FluentTheme, k: &Kit) -> El {
+fn inputs(s: &State, t: &FluentTheme, k: &Kit, layer: &mut Vec<El>) -> El {
     let check = Checkbox::new(s.catalog.include_archived)
         .label("Include archived notes")
         .on_toggle(|s: &mut State| s.catalog.include_archived = !s.catalog.include_archived)
@@ -149,11 +163,34 @@ fn inputs(s: &State, t: &FluentTheme, k: &Kit) -> El {
         .into_iter()
         .map(|note| text(note.name()).color(t.secondary_text()));
     let fraction = s.catalog.progress;
+    let formats = ["Percent", "Steps"];
+    let readout = if s.catalog.percent {
+        format!("{:.0}%", fraction * 100.0)
+    } else {
+        format!("{} of 20 steps", (fraction * 20.0).round() as u32)
+    };
+    let format = Select::new("progress-format", &formats)
+        .width(140.0)
+        .appearance(rune_kit::SelectAppearance::Field)
+        .label("Progress units")
+        .current(Some(if s.catalog.percent {
+            formats[0]
+        } else {
+            formats[1]
+        }))
+        .open(s.catalog.progress_format_open)
+        .on_toggle(|s: &mut State| s.catalog.progress_format_open = !s.catalog.progress_format_open)
+        .on_close(|s: &mut State| s.catalog.progress_format_open = false)
+        .on_choose(|s: &mut State, value, _| {
+            s.catalog.percent = value == "Percent";
+            s.catalog.progress_format_open = false;
+        })
+        .build(k, layer);
     let slider = Slider::new("outing-progress", fraction)
         .range(0.0..=1.0)
         .step(0.05)
         .label("Trip progress")
-        .value_text(format!("{:.0}%", fraction * 100.0))
+        .value_text(readout.clone())
         .on_change(|s: &mut State, value, _| s.catalog.progress = value)
         .build(k);
     col()
@@ -166,16 +203,47 @@ fn inputs(s: &State, t: &FluentTheme, k: &Kit) -> El {
                 .children(preview),
         )
         .child(
-            card("Trip progress", t).child(slider).child(
-                Progress::new(Some(fraction))
-                    .label("Completed")
-                    .show_value()
-                    .build(k),
-            ),
+            card("Trip progress", t)
+                .child(
+                    row()
+                        .center_y()
+                        .gap(12.0)
+                        .child(format)
+                        .child(text(readout).color(t.text())),
+                )
+                .child(row().center_y().gap(12.0).child(slider).child(
+                    rune_fluent::ProgressRing::build("Trip completion", Some(fraction), 24.0, k),
+                ))
+                .child(
+                    Progress::new(Some(fraction))
+                        .label("Completed")
+                        .show_value()
+                        .build(k),
+                ),
         )
 }
 
 fn library(s: &State, t: &FluentTheme, k: &Kit, layer: &mut Vec<El>) -> El {
+    let options: Vec<_> = s
+        .notes
+        .iter()
+        .enumerate()
+        .map(|(id, note)| ComboboxOption::new(id.to_string(), note.name()))
+        .collect();
+    let jump = Combobox::new("jump-note", &s.catalog.jump, &options, |s: &mut State| {
+        &mut s.catalog.jump
+    })
+    .label("Open a note")
+    .placeholder("Choose a note")
+    .search_placeholder("Find a note")
+    .search_label("Filter notes")
+    .empty_message("No matching notes")
+    .on_choose(|s, id, tx| {
+        if let Ok(index) = id.parse::<usize>() {
+            s.go(Page::Note(index), tx);
+        }
+    })
+    .build(k, layer);
     let tree = Tree::new(
         |s: &State| &s.catalog.tree,
         |s: &mut State| &mut s.catalog.tree,
@@ -199,6 +267,7 @@ fn library(s: &State, t: &FluentTheme, k: &Kit, layer: &mut Vec<El>) -> El {
         .gap(8.0)
         .child(explorer)
         .child(card("Next outing", t).child(date))
+        .child(card("Open a note", t).child(jump.self_start()))
 }
 
 fn commands(s: &State, t: &FluentTheme, k: &Kit, layer: &mut Vec<El>) -> El {

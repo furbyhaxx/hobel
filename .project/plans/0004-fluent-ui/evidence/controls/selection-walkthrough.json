@@ -1,0 +1,54 @@
+{
+  "events": [
+    {
+      "t": 5,
+      "type": "tap",
+      "key": "components"
+    },
+    {
+      "t": 7,
+      "type": "tap",
+      "key": "show-inputs"
+    },
+    {
+      "t": 9,
+      "type": "tap",
+      "key": "include-archived"
+    },
+    {
+      "t": 11,
+      "type": "move",
+      "key": "page-title"
+    },
+    {
+      "t": 13,
+      "type": "mark",
+      "name": "selection"
+    },
+    {
+      "t": 17,
+      "type": "move",
+      "key": "show-library"
+    },
+    {
+      "t": 19,
+      "type": "mark",
+      "name": "button-hover"
+    },
+    {
+      "t": 23,
+      "type": "tap",
+      "key": "show-editors"
+    },
+    {
+      "t": 25,
+      "type": "mark",
+      "name": "pickers"
+    },
+    {
+      "t": 30,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

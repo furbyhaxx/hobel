@@ -61,6 +61,7 @@ impl SearchBox {
                 .size(24.0, 24.0)
                 .center()
                 .radius(5.0)
+                .cursor(rune::Cursor::Pointer)
                 .hover(theme.text().alpha(0.10))
                 .focus_ring(2.0, -1.0, theme.focus)
                 .child(icon(&rune_icons::X, 13.0).color(theme.text()).a11y_hidden());

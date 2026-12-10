@@ -284,3 +284,63 @@ fn icon_names_cover_both_weights_and_localized_variants() {
         assert!(face.entries().windows(2).all(|pair| pair[0].0 < pair[1].0));
     }
 }
+
+#[test]
+fn selection_skins_keep_radio_bounds_and_use_the_window_accent() {
+    use rune_fluent::controls::{Checkbox, RadioItem};
+    fn view(checked: &bool, cx: &mut Cx<bool>) -> El {
+        let theme = FluentTheme::for_window(cx);
+        let kit = theme.kit(cx.system_dark());
+        col()
+            .items_start()
+            .child(
+                RadioItem::new("Select", *checked)
+                    .on_select(|s: &mut bool| *s = !*s)
+                    .build(&kit)
+                    .key("radio"),
+            )
+            .child(
+                Checkbox::new(*checked)
+                    .label("Include")
+                    .on_toggle(|s: &mut bool| *s = !*s)
+                    .build(&kit),
+            )
+    }
+    for dark in [true, false] {
+        let mut rt = Runtime::new(false, view, (240.0, 120.0), Env::new(dark, 1.0));
+        let accent = rune::Color {
+            r: 0.2,
+            g: 0.6,
+            b: 0.4,
+            a: 1.0,
+        };
+        rt.set_system_accent(rune::SystemAccent::new(accent, accent));
+        rt.frame(0.0);
+        let faces = |rt: &Runtime<bool>| {
+            rt.elements()
+                .into_iter()
+                .filter(|e| e.key.as_deref() == Some("control"))
+                .collect::<Vec<_>>()
+        };
+        let before = faces(&rt);
+        let [x, y, w, h] = before[0].rect;
+        rt.pointer_move(x + w / 2.0, y + h / 2.0);
+        assert_eq!(rt.cursor(), rune::Cursor::Pointer);
+        rt.pointer_down(x + w / 2.0, y + h / 2.0);
+        rt.pointer_up(x + w / 2.0, y + h / 2.0);
+        for _ in 0..60 {
+            rt.frame(0.016);
+        }
+        assert!(rt.state);
+        let after = faces(&rt);
+        assert_eq!(before[0].rect, after[0].rect);
+        assert_eq!(&after[0].rect[2..], &[16.0, 16.0]);
+        assert_eq!(after[1].fill, accent);
+        let dot = rt
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some("dot"))
+            .unwrap();
+        assert_eq!(&dot.rect[2..], &[5.0, 5.0]);
+    }
+}

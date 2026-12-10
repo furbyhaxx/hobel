@@ -67,6 +67,11 @@ impl Switch {
             .radius(7.0)
             .focus_ring(2.0, 0.0, theme.focus)
             .child(visual);
+        let root = if self.disabled {
+            root
+        } else {
+            root.cursor(rune::Cursor::Pointer)
+        };
         let next = !self.on;
         headless::Switch::new(self.on, root)
             .label(self.label)

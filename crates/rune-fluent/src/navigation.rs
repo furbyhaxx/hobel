@@ -93,6 +93,7 @@ impl NavigationItem {
             .px(2.0)
             .radius(6.0)
             .fill(base)
+            .cursor(rune::Cursor::Pointer)
             .hover_fill(theme.hover)
             .press_fill(theme.pressed)
             .focus_ring(2.0, 0.0, theme.focus)

@@ -76,33 +76,29 @@ impl RadioItem {
         };
         let overlay = if self.checked { k.on(c.contrast_hover, c.bg_accent) } else { c.hover };
         let ring = if self.invalid && !self.checked { c.danger.fg } else { c.border_strong };
-        let mut control = k.hover_surface(
-            el().key("control")
-                .size(16.0, 16.0)
-                .absolute(0.0, 2.0)
-                .radius(8.0)
-                .gradient(sheen, k.light(0.0))
+        let face = el().key("control").size(16.0, 16.0).absolute(0.0, 2.0).radius(8.0);
+        let flat = k.metrics.radio_dot_diameter;
+        let face = if flat.is_some() {
+            face.outline(1.0, -1.0, if self.checked { base } else { ring }).center()
+        } else {
+            face.gradient(sheen, k.light(0.0))
                 .box_shadow(Shadow { spread: 0.5, color: ring, inset: true, ..Shadow::default() })
-                .token_motion(k.motion.control),
-            base,
-            overlay,
-            hover,
-            self.state == State::Rest && !self.checked,
-        );
+                .token_motion(k.motion.control)
+        };
+        let mut control = k.hover_surface(face, base, overlay, hover, self.state == State::Rest && (flat.is_some() || !self.checked));
         control = k.focus_ring_state(control, 2.0, 2.0, self.state == State::Focus);
         if self.checked {
-            // The dot: the depth gradient over its grey, a ring in the contrast icon colour and
-            // the small elements' drop (radio.css, `radio-v2-item-indicator`).
+            let d = flat.unwrap_or(6.0).clamp(0.0, 16.0);
             let dot = c.knob_on;
-            let indicator = el()
-                .key("dot")
-                .size(6.0, 6.0)
-                .absolute(5.0, 5.0)
-                .radius(3.0)
-                .fill(dot)
-                .gradient(k.on(c.depth_top, dot), k.on(c.depth_bottom, dot))
-                .box_shadow(Shadow { spread: 0.5, color: c.icon_contrast, inset: true, ..Shadow::default() });
-            control = control.child(k.elevate(indicator, &k.elevation.elements));
+            let indicator = el().key("dot").size(d, d).radius(d * 0.5).fill(dot);
+            control = control.child(if flat.is_some() {
+                indicator
+            } else {
+                let indicator = indicator.absolute(5.0, 5.0)
+                    .gradient(k.on(c.depth_top, dot), k.on(c.depth_bottom, dot))
+                    .box_shadow(Shadow { spread: 0.5, color: c.icon_contrast, inset: true, ..Shadow::default() });
+                k.elevate(indicator, &k.elevation.elements)
+            });
         }
         control = k.disabled_dim(control, disabled);
         // Checked follows `focus_selected`; the label and description say what the words do.

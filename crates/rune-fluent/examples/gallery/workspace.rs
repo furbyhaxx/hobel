@@ -47,26 +47,19 @@ pub(super) fn page(
                     s.go(parent, tx);
                 }
             });
-        row()
-            .w_full()
-            .center_y()
-            .gap(12.0)
-            .child(crumb)
-            .child(icon(&g::CHEVRON_RIGHT, 17.0).color(t.secondary_text()))
-            .child(
-                text(s.notes[i].name())
-                    .key("page-title")
-                    .role("heading")
-                    .font(if tight {
-                        FluentTheme::SUBTITLE
-                    } else {
-                        FluentTheme::TITLE
-                    })
-                    .color(t.text())
-                    .min_w(0.0)
-                    .shrink()
-                    .truncate(),
-            )
+        rune_fluent::BreadcrumbBar::build(
+            "Page path",
+            [crumb],
+            text(s.notes[i].name())
+                .key("page-title")
+                .font(if tight {
+                    FluentTheme::SUBTITLE
+                } else {
+                    FluentTheme::TITLE
+                })
+                .color(t.text()),
+            t,
+        )
     } else {
         text(name)
             .key("page-title")

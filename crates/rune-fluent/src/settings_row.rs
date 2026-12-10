@@ -96,6 +96,11 @@ impl<'a> SettingsRow<'a> {
             .hover_fill(theme.hover)
             .press_fill(theme.pressed)
             .focus_ring(2.0, -2.0, theme.focus);
+        let visual = if self.unavailable {
+            visual
+        } else {
+            visual.cursor(rune::Cursor::Pointer)
+        };
         headless::Button::new(visual)
             .label(self.label)
             .disabled(self.unavailable)

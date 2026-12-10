@@ -35,7 +35,7 @@ impl FluentTheme {
     pub const CAPTION: TextStyle = TextStyle::new(12.0, 400.0).lh(16.0);
     pub const SUBTITLE: TextStyle = TextStyle::new(20.0, 600.0).lh(28.0);
     pub const TITLE: TextStyle = TextStyle::new(28.0, 600.0).lh(36.0);
-    pub(crate) const BUTTON: TextStyle = TextStyle::new(14.0, 600.0).lh(20.0);
+    pub(crate) const BUTTON: TextStyle = Self::BODY;
 
     /// Resolves the current light, dark, or system contrast palette. Pass the resolved
     /// theme as part of the version of any memo that captures it.
@@ -53,6 +53,13 @@ impl FluentTheme {
                     .with_accent(accent, ink)
             }
         }
+    }
+
+    /// Resolve the window theme and use a pointing hand for enabled press targets.
+    /// Rune keeps explicit cursors and text editing cursors on their respective targets.
+    pub fn for_window<S>(cx: &mut Cx<S>) -> Self {
+        cx.press_cursor(rune::Cursor::Pointer);
+        Self::from_context(cx)
     }
 
     /// Tint the host caption glyphs. The host owns their hit targets and close-button states.
@@ -112,8 +119,8 @@ impl FluentTheme {
     pub fn with_accent(mut self, accent: Color, ink: Color) -> Self {
         if !self.forced_colors {
             self.accent = accent;
-            self.accent_hover = accent.mix(ink, 0.06);
-            self.accent_pressed = accent.mix(ink, 0.12);
+            self.accent_hover = accent.mix(ink, 0.15);
+            self.accent_pressed = accent.mix(ink, 0.25);
             self.selected = self.selected.mix(accent, 0.012);
             self.hover = self.hover.mix(accent, 0.016);
             self.pressed = self.pressed.mix(accent, 0.022);
@@ -223,7 +230,7 @@ impl FluentTheme {
             } else {
                 pick(0xcfcfcf, 0x303030)
             },
-            hover: pick(0xf6f6f6, 0x333333),
+            hover: pick(0xececec, 0x454545),
             pressed: pick(0xededed, 0x292929),
             accent: pick(0x0f6cbd, 0x61c5fa),
             accent_hover: pick(0x115ea3, 0x7acffb),

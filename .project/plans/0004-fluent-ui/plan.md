@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Rune"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Rune Fluent controls."
   status: "published"
-  revision: 6
+  revision: 7
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T09:24:00+01:00"
+  updated_at: "2026-12-10T11:00:00+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 6
-      reason: "Match Windows field focus, follow system accents and expand the interactive catalog"
-      changes: ["Windows accent subscription and bottom-edge focus rendering", "Shared control skins and Fluent icon fonts", "Native control walkthrough and reference comparison"]
+    - revision: 7
+      reason: "Apply selection-control feedback and map component coverage to follow-up work"
+      changes: ["Added interaction acceptance and linked the component-family backlog"]
 ---
 
 # Build a Windows Fluent showcase for Rune
@@ -38,6 +38,12 @@ Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six su
 - [ ] Verify a system-wide accent switch on Windows with a second contrast theme and check Narrator's spoken announcements for the new controls.
 
 The [control review](evidence/controls/review.md) records the Windows captures, reference links and reproduction steps.
+
+## Component coverage
+
+The [crate inventory](../../../crates/rune-fluent/README.md) lists the public components and gallery entry points. [B-0006 through B-0018](../../../BACKLOG.md) cover remaining variants and component families. Each entry identifies the existing Rune or Rune Kit implementation, proposed ownership, Microsoft guidance and a concrete acceptance scenario.
+
+For each family, exercise a real task in the gallery using pointer and keyboard. Inspect accessible names, values and focus order. Compare the light, dark and Windows contrast states, including focus and disabled states, with the relevant platform guidance. Capture the state transitions a developer needs to reproduce. [Fluent component catalog](https://fluent2.microsoft.design/components/web/react/) · [Accessibility](https://fluent2.microsoft.design/accessibility) · [Design handoffs](https://fluent2.microsoft.design/handoffs)
 
 ## Starting point before the redesign
 

@@ -229,3 +229,46 @@ fn catalog_calendar_and_icon_search_are_interactive() {
             .any(|e| e.text.as_deref() == Some("No matching icons"))
     );
 }
+
+#[test]
+fn choosing_units_and_fuzzy_note_search_use_the_live_controls() {
+    let mut app = gallery();
+    click(&mut app, "components");
+    click(&mut app, "show-inputs");
+    let [x, y, w, h] = rect(&app, "include-archived");
+    app.pointer_move(x + w / 2.0, y + h / 2.0);
+    assert_eq!(app.cursor(), rune::Cursor::Pointer);
+    click(&mut app, "progress-format-trigger");
+    click(&mut app, "option1");
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some("8 of 20 steps"))
+    );
+    click(&mut app, "show-library");
+    for _ in 0..45 {
+        app.frame(0.016);
+    }
+    click(&mut app, "jump-note-value-trigger");
+    for _ in 0..45 {
+        app.frame(0.016);
+    }
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.key.as_deref() == Some("jump-note-content") && !e.exiting),
+        "popup closed: {:?}",
+        rect(&app, "jump-note-trigger")
+    );
+    press(&mut app, Key::Text("rvwlk".into()));
+    for _ in 0..3 {
+        app.frame(0.016);
+    }
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.key.as_deref() == Some("jump-note-option-0") && !e.exiting)
+    );
+    press(&mut app, Key::Enter);
+    assert_eq!(app.state.page, Page::Note(0));
+}

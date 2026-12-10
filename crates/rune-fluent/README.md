@@ -25,7 +25,7 @@ use rune::{App, AppSpec, ColorScheme, Cx, El, col, text};
 use rune_fluent::{Button, ButtonAppearance, FluentTheme, TitleBar};
 
 fn view(count: &u32, cx: &mut Cx<u32>) -> El {
-    let theme = FluentTheme::from_context(cx);
+    let theme = FluentTheme::for_window(cx);
     let add = Button::new("add", "Add")
         .appearance(ButtonAppearance::Primary)
         .build(&theme, |count: &mut u32, _| *count += 1);
@@ -53,9 +53,30 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `SearchBox` | Window or page search using a Rune text model |
 | `Button` and `Switch` | Actions and two-state preferences with keyboard and accessibility behavior |
 | `TextBox::style`, `TextBox::search` | Editable fields with a lower accent edge on focus and a trailing search glyph for filters |
-| `breadcrumb_link` | Actionable ancestor with pointer, press and keyboard-focus feedback |
-| `controls` | Build the tree, segmented date field, calendar, checkbox, radio group, slider, progress bar, menu, tooltip and modal dialog with `theme.kit(dark)`. Mount overlay children on the window root. |
+| `BreadcrumbBar`, `breadcrumb_link` | A named path, actionable ancestors, directional separators and a current heading |
+| `controls::Checkbox`, `RadioGroup`, `RadioItem`, `Slider` | Accent-filled checked and mixed states, exclusive selection and keyboard-adjustable ranges |
+| `controls::Select`, `Combobox` | A dropdown for fixed choices and a fuzzy-search picker with a committed option. Try **Progress units** or **Open a note**. |
+| `controls::ColorPicker`, `NumberField`, `TimeField` | HSV, swatches and hex input, a bounded number with steppers, and segmented time entry in **Pickers and fields** |
+| `controls::DateField`, `DatePicker` | Segmented date entry and a calendar grid for choosing a day |
+| `controls::Tree`, `TreeItem`, `FileTree` | Expandable, keyboard-navigable hierarchy and a file-tree model |
+| `controls::Progress`, `ProgressRing` | Linear progress, a determinate circular arc, or a spinning ring for an unknown duration |
+| `controls::Badge`, `Divider` | Neutral, accent and subtle status labels, and horizontal or vertical separators |
+| `controls::Menu`, `MenuItem`, `context_menu`, `Tooltip`, `Dialog` | Commands, contextual help and modal confirmation. Mount the overlay layer at the window root. |
 | `icons::IconSet` | Look up a size-specific name such as `home_20` in Regular or Filled and render it with `symbol`. Add `icons::ICON_FONTS` to `AppSpec::fonts`. |
+
+Build Kit-backed controls with `theme.kit(dark)`. Use `FluentTheme::for_window(cx)` to apply a pointing hand to the window’s enabled press targets. The showcase also demonstrates title-bar autosuggestions, an adaptive icon rail and a second native window. The [component backlog](../../BACKLOG.md) covers extracting those compositions and the remaining specialized controls.
+
+### Existing Rune Kit building blocks
+
+These public Kit components can also use the Fluent kit palette today. Their specialized Fluent variants and showcase coverage are tracked in the backlog.
+
+| Family | Available in Rune or Rune Kit | Open Fluent work |
+| --- | --- | --- |
+| Text and selection | `Field`, `TextField`, `TextArea`, Rune Edit masking, `ComboboxState` | Password reveal, field validation, free-text commit, removable tags |
+| Dates and values | `CalendarMonth`, `MonthGrid`, `TimeField`, `DateTimeField`, `NumberField`, `ColorPicker` | Inline calendar, time flyout, channel editors |
+| Navigation and commands | `TabStrip`, `TabNav`, `Toolbar`, `Menu` | NavigationView, breadcrumb overflow, TabBar, MenuBar and ribbon |
+| Collections | `List`, `ListItem`, `SortableList`, `SortableGroup`, `TreeModel` | Fluent reorder indicators, drop previews and mixed-state tree checkboxes |
+| Surfaces and feedback | `Popover`, `HoverCard`, `BottomSheet`, `ToastStack`, `Accordion`, `Card`, `Avatar`, `Loader` | TeachingTip, desktop Drawer, actionable notices, Persona and AvatarGroup |
 
 [See the Windows control walkthrough and screenshots](../../.project/plans/0004-fluent-ui/evidence/controls/review.md).
 

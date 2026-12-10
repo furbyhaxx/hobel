@@ -27,7 +27,7 @@ pub(super) fn open() {
 }
 
 fn view(s: &Scratchpad, cx: &mut Cx<Scratchpad>) -> El {
-    let theme = FluentTheme::from_context(cx);
+    let theme = FluentTheme::for_window(cx);
     theme.apply_caption(cx, s.active);
     let input = text_input(&s.edit, FluentTheme::BODY)
         .w_full()

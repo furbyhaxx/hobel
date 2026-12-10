@@ -1,2 +1,15 @@
 - B-0003 feature P2 — Implement iOS native backends for rune-media and rune-notify → .project/backlog/B-0003-ios-media-and-notify.md
 - B-0004 feature P3 — Optional companion crates for specialized device APIs (Contacts, Calendar, Telephony, Health, NFC, BLE, Sensors) → .project/backlog/B-0004-specialized-device-apis.md
+- B-0006 feature P1 — Editable ComboBox, AutoSuggestBox and TagPicker → .project/backlog/B-0006-fluent-editable-choice.md
+- B-0007 feature P1 — Fields, PasswordBox, NumberBox and text editing → .project/backlog/B-0007-fluent-fields.md
+- B-0008 feature P2 — CalendarView and time and color pickers → .project/backlog/B-0008-fluent-pickers.md
+- B-0009 feature P2 — RatingControl and selection feedback → .project/backlog/B-0009-fluent-rating.md
+- B-0010 feature P1 — Flyouts, TeachingTip, Tooltip, Popover and Drawer → .project/backlog/B-0010-fluent-overlays.md
+- B-0011 feature P2 — MenuBar, CommandBar, Ribbon and Toolbar → .project/backlog/B-0011-fluent-commands.md
+- B-0012 feature P1 — NavigationView, NavigationRail, tabs and breadcrumb overflow → .project/backlog/B-0012-fluent-navigation.md
+- B-0013 feature P1 — List, draggable items, drag and drop, and checked TreeView → .project/backlog/B-0013-fluent-lists.md
+- B-0014 feature P2 — InfoBar, MessageBar, actionable Toast and InfoBadge → .project/backlog/B-0014-fluent-notifications.md
+- B-0015 feature P2 — Accordion, cards and dividers → .project/backlog/B-0015-fluent-disclosure.md
+- B-0016 feature P2 — Avatar, Persona and AvatarGroup → .project/backlog/B-0016-fluent-identity.md
+- B-0017 feature P2 — Carousel, Image, Icon, Text and Link → .project/backlog/B-0017-fluent-media.md
+- B-0018 feature P2 — Skeleton and loading-state transitions → .project/backlog/B-0018-fluent-loading.md

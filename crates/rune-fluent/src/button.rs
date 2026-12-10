@@ -116,6 +116,7 @@ impl Button {
                 theme.button_active_text
             };
             visual = visual
+                .cursor(rune::Cursor::Pointer)
                 .hover_group_pointer()
                 .hover_fill(hover)
                 .press_fill(pressed)

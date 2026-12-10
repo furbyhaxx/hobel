@@ -3,9 +3,10 @@
 use crate::FluentTheme;
 use rune_kit::Kit;
 pub use rune_kit::{
-    Checkbox, DateField, DateFieldState, DatePicker, DatePickerState, DateValue, Dialog, FileNode,
-    FileTree, Menu, MenuItem, Progress, RadioGroup, RadioItem, Slider, Tooltip, Tree, TreeItem,
-    TreeModel, context_menu,
+    Badge, BadgeVariant, Checkbox, ColorPicker, Combobox, ComboboxOption, ComboboxState, DateField,
+    DateFieldState, DatePicker, DatePickerState, DateValue, Dialog, Divider, FileNode, FileTree,
+    Hsv, Menu, MenuItem, NumberField, NumberFieldState, Progress, RadioGroup, RadioItem, Select,
+    Slider, TimeField, TimeFieldState, TimeValue, Tooltip, Tree, TreeItem, TreeModel, context_menu,
 };
 
 impl FluentTheme {
@@ -15,6 +16,23 @@ impl FluentTheme {
         kit.ty.ui = Self::BODY;
         kit.ty.ui_compact = Self::BODY;
         kit.ty.ui_medium = Self::BUTTON;
+        kit.ty.text_small = Self::BODY;
+        kit.metrics.checkbox = Some(rune_kit::CheckboxColors {
+            fill: self.accent,
+            border: self.accent,
+            mark: self.on_accent,
+        });
+        kit.metrics.select = Some(rune_kit::SelectMetrics {
+            chevron: 12.0,
+            chevron_box: 16.0,
+        });
+        kit.metrics.divider_thickness = Some(1.0);
+        kit.metrics.radio_dot_diameter = Some(5.0);
+        kit.metrics.slider_colors = Some(rune_kit::SliderColors {
+            track: self.stroke,
+            thumb: self.button_fill,
+            center: self.accent,
+        });
         kit.ty.small = Self::CAPTION;
         kit.ty.small_medium = rune::TextStyle::new(12.0, 600.0).lh(16.0);
         kit.metrics.popup_row = Some(rune_kit::PopupRowMetrics {
@@ -40,7 +58,7 @@ impl FluentTheme {
         c.surface_raised_base = self.surface;
         c.surface_hover = self.hover;
         c.surface_raised_hover = self.hover;
-        c.hover = self.hover;
+        c.hover = self.text.alpha(0.09);
         c.pressed = self.pressed;
         c.bg_accent = self.accent;
         c.bg_contrast = self.accent;
@@ -51,6 +69,8 @@ impl FluentTheme {
         c.contrast_pressed = self.on_accent.alpha(0.12);
         c.std_icon_invert = self.on_accent;
         c.std_icon_strong = self.accent;
+        c.std_text = self.text;
+        c.border_strong = self.secondary_text;
         c.std_icon = self.text;
         c.std_border = self.stroke;
         c.border_muted = self.field_stroke;
