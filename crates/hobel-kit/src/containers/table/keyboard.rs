@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use hobel::{El, KeyEvent, Tx};
+use hobel::{El, Key, KeyEvent, Tx};
 
 use super::super::{KeyOutcome, TableColumn};
 use super::TableHandlers;
@@ -19,6 +19,13 @@ impl<S: 'static> TableHandlers<S> {
         root.on_key(move |s: &mut S, ev: &KeyEvent, tx: &mut Tx| {
             let n = len(s);
             if let Some(columns) = &grid_columns {
+                if ev.key == Key::Escape && ev.mods == Default::default() {
+                    let state = get_mut(s);
+                    if state.selected_len() > 0 {
+                        state.clear_selection();
+                        return true;
+                    }
+                }
                 let mut state = std::mem::take(get_mut(s));
                 let handled = state.step_cell(ev, columns, n, &|i| row_id(s, i), tx);
                 *get_mut(s) = state;

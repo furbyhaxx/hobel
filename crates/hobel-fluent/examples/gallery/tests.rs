@@ -51,8 +51,16 @@ fn archive_presents_a_summary_and_opens_the_selected_grid_row() {
         app.state.archive_grid.sort(),
         Some(("words", hobel_kit::SortDir::Ascending))
     );
+    click(&mut app, "words");
+    assert_eq!(
+        app.state.archive_grid.sort(),
+        Some(("words", hobel_kit::SortDir::Descending))
+    );
     click(&mut app, "note-3");
     assert_eq!(app.state.archive_grid.selected_len(), 1);
+    press(&mut app, Key::Escape);
+    assert_eq!(app.state.archive_grid.selected_len(), 0);
+    assert!(overlay_focus(&app, "archive-grid"));
     press(&mut app, Key::Right);
     assert!(
         app.accessibility_json()
@@ -81,6 +89,38 @@ fn empty_archive_exposes_its_summary_and_skips_the_grid_in_tab_order() {
         app.elements()
             .iter()
             .all(|el| { el.exiting || el.key.as_deref() != Some("archive-grid") })
+    );
+}
+
+#[test]
+fn archive_grid_reveals_the_active_cell_inside_its_narrow_viewport() {
+    let mut app = Runtime::new(
+        State::default(),
+        |s, cx| {
+            let theme = FluentTheme::for_window(cx);
+            archive::view(s, &theme, cx.system_dark())
+        },
+        (230.0, 550.0),
+        Env::new(true, 1.0),
+    );
+    app.frame(0.0);
+    let [left, _, width, _] = rect(&app, "archive-grid");
+    let cell = "cell-6-note-3words";
+    let [x, _, w, _] = rect(&app, cell);
+    assert!(x + w > left + width + 1.0);
+    press(&mut app, Key::Tab);
+    assert!(overlay_focus(&app, "archive-grid"));
+    press(&mut app, Key::Right);
+    press(&mut app, Key::Right);
+    for _ in 0..30 {
+        app.frame(0.016);
+    }
+    let [x, _, w, _] = rect(&app, cell);
+    assert!(
+        x >= left - 0.05 && x + w <= left + width + 0.05,
+        "active cell [{x}, {}] should be visible inside [{left}, {}]",
+        x + w,
+        left + width
     );
 }
 

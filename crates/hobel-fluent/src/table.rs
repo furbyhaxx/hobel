@@ -38,8 +38,8 @@ fn build<S: 'static>(table: KitTable<S>, state: &S, theme: &FluentTheme, dark: b
     let style = TableStyle {
         row_height: theme.scaled_height(36.0),
         header_height: theme.scaled_height(36.0),
-        font: FluentTheme::BODY,
-        header_font: FluentTheme::BUTTON,
+        font: theme.scaled_text(FluentTheme::BODY),
+        header_font: theme.scaled_text(FluentTheme::BUTTON),
         text: theme.text(),
         muted: theme.secondary_text(),
         header_text: theme.text(),
