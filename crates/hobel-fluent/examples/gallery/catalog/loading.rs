@@ -1,8 +1,8 @@
 //! A timed sample report with a stable result region and measurable notebook progress.
 
 use hobel::machine::{Attempt, Effects, Seq};
-use hobel::{Cx, El, LiveRegion, MotionIntent, Transition, Tx, col, el, row};
-use hobel_fluent::{Button, FluentTheme, Icon, ProgressRing, Skeleton, Spinner, Text, TextRole};
+use hobel::{Cx, El, LiveRegion, MotionIntent, Tx, col, el, row};
+use hobel_fluent::{Button, FluentTheme, FluentTransition, Icon, ProgressRing, Skeleton, Spinner, Text, TextRole};
 use hobel_icons as glyphs;
 
 use super::{State, card};
@@ -241,9 +241,14 @@ pub(super) fn view(s: &State, cx: &Cx<State>, theme: &FluentTheme) -> El {
             el().size(24.0, 24.0)
                 .center()
                 .children(progress.map(|indicator| {
+                    let indicator = if theme.immediate_presence() {
+                        indicator.instant_entrances()
+                    } else {
+                        indicator
+                    };
                     indicator
                         .key("summary-progress")
-                        .transition(Transition::opacity())
+                        .transition(theme.transition(FluentTransition::Disclosure))
                 })),
         )
         .child(
@@ -289,8 +294,8 @@ pub(super) fn view(s: &State, cx: &Cx<State>, theme: &FluentTheme) -> El {
         .child(
             el().key(body_key)
                 .pin(Some(12.0), Some(12.0), Some(12.0), Some(12.0))
-                .transition(Transition::opacity())
-                .child(body),
+                .transition(theme.transition(FluentTransition::Disclosure))
+                .child(body.instant_entrances()),
         );
     card("Route summary", theme)
         .child(

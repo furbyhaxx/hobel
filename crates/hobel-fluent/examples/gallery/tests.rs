@@ -1247,6 +1247,18 @@ fn reduced_motion_holds_the_placeholder_and_a_retry_cancels_the_old_result() {
     app.set_system_reduced_motion(true);
     app.frame(0.016);
     focus_loading_command(&mut app, "route-summary-unavailable");
+    let elements = app.elements();
+    let result = elements
+        .iter()
+        .find(|element| element.key.as_deref() == Some("summary-result"))
+        .expect("result region");
+    let placeholder = elements
+        .iter()
+        .find(|element| element.key.as_deref() == Some("summary-placeholder-block"))
+        .expect("mounted placeholder after starting the request");
+    assert!(result.opacity > 0.0);
+    assert_eq!(placeholder.opacity, result.opacity);
+    assert!(!elements.iter().any(|element| element.key.as_deref() == Some("summary-empty")));
     let spinner_phases = |app: &Runtime<State>| {
         app.elements()
             .into_iter()

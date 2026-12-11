@@ -1,0 +1,1 @@
+- Field Notes uses the Fluent motion preference for progress and result transitions. Reduced motion shows the loading state immediately, and normal motion fades each result as a single surface.
