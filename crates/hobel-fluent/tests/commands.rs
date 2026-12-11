@@ -1,13 +1,15 @@
 //! Exercise shared commands through each Fluent surface and the window key route.
 
 use hobel::accesskit::{Action, Role, Toggled};
-use hobel::{Chord, ChordKey, ChordMod, Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
+use hobel::{Chord, ChordKey, ChordMod, Cx, Direction, El, Env, Key, KeyEvent, Mods, Runtime, col};
 use hobel_fluent::{
-    Command, CommandBar, CommandMenuItem, CommandSet, CommandState, FluentTheme, MenuBar,
-    MenuBarState, MenuGroup, Ribbon, RibbonGroup, RibbonTab, Toolbar,
+    BreadcrumbBar, BreadcrumbItem, BreadcrumbOverflow, Command, CommandBar, CommandMenuItem,
+    CommandSet, CommandState, FluentTheme, MenuBar, MenuBarState, MenuGroup, Ribbon, RibbonGroup,
+    RibbonTab, Toolbar,
 };
 
 struct State {
+    direction: Direction,
     commands: CommandSet<State>,
     menu: MenuBarState,
     open: bool,
@@ -53,6 +55,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         .tab(RibbonTab::new("view", "View").group(RibbonGroup::new("Locations", &["archive"])))
         .build(s, &theme, |s, index, _, _| s.tab = index);
     col()
+        .dir(s.direction)
         .w_full()
         .h_full()
         .child(
@@ -70,6 +73,10 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 fn mount() -> Runtime<State> {
+    mount_in(Direction::Ltr)
+}
+
+fn mount_in(direction: Direction) -> Runtime<State> {
     let commands = CommandSet::new([
         Command::new("new", "New", |_: &mut State, _| {}).icon(&hobel_icons::PLUS),
         Command::new("archive", "Archive", |_: &mut State, _| {}).icon(&hobel_icons::ARCHIVE),
@@ -90,6 +97,7 @@ fn mount() -> Runtime<State> {
     ]);
     let mut rt = Runtime::new(
         State {
+            direction,
             commands,
             menu: MenuBarState::Closed,
             open: false,
@@ -260,4 +268,110 @@ fn one_window_accelerator_uses_the_shared_command_and_consumes_key_repeat() {
     click(&mut rt, "tools-toggle");
     assert_eq!(rt.state.changes, 2);
     assert!(!rt.state.checked);
+}
+
+#[test]
+fn command_overflow_stays_stable_when_crossing_exact_fit_in_rtl() {
+    let mut rt = mount_in(Direction::Rtl);
+    let has_more = |rt: &Runtime<State>| {
+        rt.elements()
+            .iter()
+            .any(|el| !el.exiting && el.key.as_deref() == Some("bar-more"))
+    };
+    // Six 34-point controls and five 4-point gaps, plus 12 points of padding on each side.
+    for width in [248.0, 247.0, 248.0, 247.0, 248.0] {
+        rt.set_viewport((width, 460.0), 1.0);
+        for _ in 0..12 {
+            rt.frame(0.016);
+        }
+        let overflow = width == 247.0;
+        for _ in 0..8 {
+            rt.frame(0.016);
+            assert_eq!(has_more(&rt), overflow, "viewport width {width}");
+        }
+        assert!(rect(&rt, "bar-new")[0] > rect(&rt, "bar-archive")[0]);
+        if overflow {
+            click(&mut rt, "bar-more");
+            let tree = rt.accessibility_tree();
+            assert!(tree.nodes.iter().any(|(_, node)| {
+                node.author_id() == Some("bar-overflow-disabled")
+                    && node.label() == Some("Open note")
+            }));
+        } else {
+            assert!(!rt.state.open);
+        }
+    }
+}
+
+#[test]
+fn a_deep_breadcrumb_preserves_full_ancestor_names_in_overflow() {
+    const LONG: &str = "Observation notebooks from the northern watershed";
+    struct Trail {
+        disclosure: hobel_kit::headless::DisclosureState,
+        destination: Option<usize>,
+    }
+    let mut rt = Runtime::new(
+        Trail {
+            disclosure: Default::default(),
+            destination: None,
+        },
+        |state, cx| {
+            let theme = FluentTheme::for_window(cx);
+            let mut layer = Vec::new();
+            let ancestors = ["Overview", LONG, "Wetlands", "December"]
+                .into_iter()
+                .enumerate()
+                .map(|(index, label)| {
+                    BreadcrumbItem::new(
+                        format!("location-{index}"),
+                        label,
+                        move |s: &mut Trail, _| {
+                            s.destination = Some(index);
+                        },
+                    )
+                })
+                .collect();
+            let fitted = BreadcrumbOverflow::new(
+                "trail",
+                "More locations",
+                state.disclosure,
+                |s: &mut Trail| &mut s.disclosure,
+            )
+            .build_with_width(
+                ancestors,
+                34.0,
+                1.0,
+                &theme,
+                &theme.kit(true),
+                &mut layer,
+            );
+            col()
+                .child(BreadcrumbBar::build(
+                    "Page path",
+                    fitted,
+                    hobel::text("Field note"),
+                    &theme,
+                ))
+                .children(layer)
+        },
+        (220.0, 350.0),
+        Env::new(true, 1.0),
+    );
+    rt.frame(0.0);
+    assert!(rt.accessibility_action("trail-button", Action::Click, None));
+    rt.frame(0.016);
+    let tree = rt.accessibility_tree();
+    for (index, label) in ["Overview", LONG, "Wetlands", "December"]
+        .into_iter()
+        .enumerate()
+    {
+        let key = format!("location-{index}");
+        assert!(tree.nodes.iter().any(|(_, node)| {
+            node.author_id() == Some(key.as_str()) && node.label() == Some(label)
+        }));
+    }
+    assert!(rt.accessibility_action("location-1", Action::Click, None));
+    rt.frame(0.016);
+    assert_eq!(rt.state.destination, Some(1));
+    assert!(!rt.state.disclosure.is_open());
 }
