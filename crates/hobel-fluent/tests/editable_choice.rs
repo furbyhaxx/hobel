@@ -229,6 +229,10 @@ fn tag_picker_excludes_chosen_ids_and_supports_pointer_and_backspace_removal() {
     type_text(&mut app, "birds");
     key(&mut app, Key::Enter);
     assert_eq!(app.state.tags.tags().len(), 3);
+    type_text(&mut app, "x");
+    key(&mut app, Key::Backspace);
+    assert_eq!(app.state.tags.draft().text, "");
+    assert_eq!(app.state.tags.tags().len(), 3);
     key(&mut app, Key::Backspace);
     assert_eq!(app.state.tags.tags().len(), 2);
     click(&mut app, "tags-tag-option-east-remove");

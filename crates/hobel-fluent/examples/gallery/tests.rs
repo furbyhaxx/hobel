@@ -298,17 +298,20 @@ fn compound_button_wraps_with_one_accessible_label_and_description() {
 fn tag_group_keyboard_removal_moves_to_the_next_tag_then_the_fallback() {
     use hobel_fluent::{Tag, TagGroup};
 
-    struct Filters([bool; 2]);
+    const LABEL: &str = "Ridge observations from the northern trail";
+    struct Filters([bool; 2], bool);
     let mut app = Runtime::new(
-        Filters([true, true]),
+        Filters([true, true], false),
         |s, cx| {
             let theme = FluentTheme::for_window(cx);
-            let tags = (0..2)
+            let order = if s.1 { [1, 0] } else { [0, 1] };
+            let tags = order
+                .into_iter()
                 .filter(|&i| s.0[i])
                 .map(|i| {
-                    Tag::new(format!("filter-{i}"), "Ridge").dismissible(
-                        format!("Remove ridge {i}"),
-                        None,
+                    Tag::new(format!("filter-{i}"), LABEL).dismissible(
+                        format!("Remove {LABEL} {i}"),
+                        Some(format!("Removed ridge {i}")),
                         move |s: &mut Filters, _| s.0[i] = false,
                     )
                 })
@@ -336,6 +339,10 @@ fn tag_group_keyboard_removal_moves_to_the_next_tag_then_the_fallback() {
     );
     press(&mut app, Key::Delete);
     assert_eq!(app.state.0, [false, true]);
+    assert!(app.accessibility_tree().nodes.iter().any(|(_, node)| {
+        node.label() == Some("Removed ridge 0")
+            && node.live() == Some(hobel::accesskit::Live::Polite)
+    }));
     assert!(
         app.elements()
             .iter()
@@ -348,6 +355,23 @@ fn tag_group_keyboard_removal_moves_to_the_next_tag_then_the_fallback() {
             .iter()
             .any(|el| el.key.as_deref() == Some("fallback") && el.focused)
     );
+    press(&mut app, Key::Enter);
+    app.update(|_, tx| tx.focus("filter-0-remove", true));
+    app.frame(0.016);
+    let focused_node_id = |app: &Runtime<Filters>| {
+        let tree = app.accessibility_tree();
+        let (id, node) = tree.nodes.iter().find(|(id, _)| *id == tree.focus).unwrap();
+        assert_eq!(node.author_id(), Some("filter-0-remove"));
+        assert_eq!(node.label(), Some(format!("Remove {LABEL} 0").as_str()));
+        *id
+    };
+    let id = focused_node_id(&app);
+    app.update(|s, _| s.1 = true);
+    app.frame(0.016);
+    assert_eq!(focused_node_id(&app), id);
+    click(&mut app, "filter-0-remove");
+    assert_eq!(app.state.0, [false, true]);
+    assert!(overlay_focus(&app, "filter-1-remove"));
 }
 #[test]
 fn tag_group_wraps_in_rtl_at_large_text_and_skips_disabled_tags() {

@@ -31,6 +31,10 @@ cargo run -p hobel-fluent --example gallery -- --theme dark --window-script .pro
 
 The Menus and windows page uses shared notebook commands for the Locations menu, the New note split action and the compound Open archive action. The [gallery tests](../../../../crates/hobel-fluent/examples/gallery/tests.rs) verify separate accessible split targets, the menu trigger's expanded state while the menu is open, single dispatch, independent disabled states, and dismissal by Escape and outside press. They also exercise a long compound label and description at 200% text size under light, dark and forced colors. The [command tests](../../../../crates/hobel-fluent/tests/commands.rs) verify checked and disabled menu entries. Spoken Windows verification is tracked in the accessibility matrix.
 
+## Tags
+
+Pickers shows a passive Field guide label, removable Flora and Fauna filters with a result summary, and the independent Observation tags picker. The gallery tests verify pointer and keyboard removal, stable focus and accessibility identity after reordering, next and previous fallback, duplicate display names, full accessible removal names for truncated labels, and disabled controls in an RTL wrapped group at 200% text. Removal updates the polite status node. All 29 gallery tests and all four editable-choice tests passed, including Backspace editing a nonempty draft while selected tags stay mounted. Spoken output remains on the host verification matrix.
+
 ## Accessibility matrix
 
 The runtime tests inspect names, roles, values and focus from the same view code the desktop uses. Record spoken Windows results separately from the accessibility tree.

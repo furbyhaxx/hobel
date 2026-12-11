@@ -4,6 +4,5 @@
 - B-0020 feature P2 — Expose Fluent Table and DataGrid over Kit Table → .project/backlog/B-0020-fluent-data-grid.md
 - B-0022 feature P2 — Share priority overflow across Fluent command surfaces → .project/backlog/B-0022-fluent-priority-overflow.md
 - B-0023 feature P2 — Extract reusable Fluent title-bar search → .project/backlog/B-0023-fluent-title-bar-search.md
-- B-0024 feature P3 — Add standalone Fluent Tag and TagGroup → .project/backlog/B-0024-fluent-tag-group.md
 - B-0025 feature P3 — Apply a shared Fluent motion policy → .project/backlog/B-0025-fluent-motion-policy.md
 - B-0026 chore P2 — Verify Fluent accessibility across controls and layouts → .project/backlog/B-0026-fluent-accessibility-verification.md

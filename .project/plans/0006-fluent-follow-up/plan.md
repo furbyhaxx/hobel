@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 8
+  revision: 9
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T10:09:05+01:00"
+  updated_at: "2026-12-11T10:11:22+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 8
-      reason: "Close the button variants backlog item"
-      changes: ["Linked the passing component acceptance checks"]
+    - revision: 9
+      reason: "Close standalone tag and TagPicker acceptance"
+      changes: ["Linked pointer, keyboard, reordering and accessibility evidence"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -38,7 +38,7 @@ The pickers exhibit also has standalone removable filters. TagPicker uses the sa
 | 3 | [B-0022](../../backlog/B-0022-fluent-priority-overflow.md) | Existing overflow behavior recorded | Shared Kit width fitting with CommandBar and breadcrumb adoption |
 | 4 | [B-0023](../../backlog/B-0023-fluent-title-bar-search.md) | Integrated search replay recorded | Reusable search and migrated gallery. Title-bar command overflow depends on B-0022. |
 | 5 | [B-0019](../../backlog/B-0019-fluent-theme-provider.md) | Default theme captures recorded | Local token provider and overlay inheritance |
-| 6 | [B-0024](../../backlog/B-0024-fluent-tag-group.md) | TagPicker behavior recorded | Standalone Tag and TagGroup and shared picker rendering |
+| 6 | [Verified](evidence/verification.md#tags) | TagPicker behavior recorded | Standalone Tag and TagGroup and shared picker rendering |
 | 7 | [B-0025](../../backlog/B-0025-fluent-motion-policy.md) | B-0019 ships | Shared motion policy for themed components |
 | 8 | [B-0026](../../backlog/B-0026-fluent-accessibility-verification.md) | Slices 1–7 have completed their focused checks | Resolve regressions, rerun the full matrix and document host coverage |
 
