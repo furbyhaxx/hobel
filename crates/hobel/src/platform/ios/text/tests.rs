@@ -88,7 +88,7 @@ fn doc_delete_backward_removes_emoji_cluster_whole() {
 
 #[test]
 fn doc_marked_text_composition_and_unmark() {
-    let mut doc = plain_doc("Hobel ", 5..5, false);
+    let mut doc = plain_doc("Hobel ", 6..6, false);
     let e1 = doc.set_marked_text("にほん", (3, 0));
     assert_eq!(
         e1,
@@ -98,8 +98,8 @@ fn doc_marked_text_composition_and_unmark() {
             Vec::new()
         ))]
     );
-    assert_eq!(doc.marked_range_utf16(), Some((5, 8)));
-    assert_eq!(doc.selected_range_utf16(), (8, 8));
+    assert_eq!(doc.marked_range_utf16(), Some((6, 9)));
+    assert_eq!(doc.selected_range_utf16(), (9, 9));
     assert_eq!(doc.text_in_range(0, doc.utf16_len()), "Hobel にほん");
 
     // Convert to kanji in place.
@@ -112,14 +112,14 @@ fn doc_marked_text_composition_and_unmark() {
             Vec::new()
         ))]
     );
-    assert_eq!(doc.marked_range_utf16(), Some((5, 7)));
+    assert_eq!(doc.marked_range_utf16(), Some((6, 8)));
     assert_eq!(doc.text_in_range(0, doc.utf16_len()), "Hobel 日本");
 
     // Unmark commits without resetting the session.
     let e3 = doc.unmark_text();
     assert_eq!(e3, vec![KeyboardEdit::FinishComposition]);
     assert_eq!(doc.marked_range_utf16(), None);
-    assert_eq!(doc.selected_range_utf16(), (7, 7));
+    assert_eq!(doc.selected_range_utf16(), (8, 8));
 
     // Delete backward removes '本'.
     let _ = doc.delete_backward();
