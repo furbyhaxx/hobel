@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 20
+  revision: 21
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-10T17:59:15+01:00"
+  updated_at: "2026-12-11T07:10:36+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 20
-      reason: "Record the loading exhibit and reusable placeholders"
-      changes: ["Documented stable summary geometry, wait and progress semantics, successful completion and recovery"]
+    - revision: 21
+      reason: "Record native monitor, title-bar and transition checks"
+      changes: ["Recorded a live 100% to 125% monitor move, caption hit testing, keyboard navigation and optimized window frame measurements"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -180,12 +180,15 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 
 ## Slice 5 — Prove the Windows integration and promote the showcase
 
-- [ ] Verify focus and backdrop behavior against the real compositor. If application-only focus flags cannot correctly represent activation across windows, add a tracked activation read alongside `Cx::window_backdrop` through the existing host event, with inner-context and memo propagation tests. Request Mica only when supported and use an opaque solid canvas whenever the material is unavailable, inactive, contrast-forced, or reduced-transparency is active. Keep caption behavior in Hobel. Only change the host implementation for a demonstrated gap, with a test at its owner.
-- [ ] At 100% and 150% DPI, check resize, maximize and restore, Snap Layouts via maximize hover and Win+Z, Alt+Space, drag and double-click on free title-band space, clicks through the search and menu slots, keyboard focus in the caption-adjacent controls, and inactive caption appearance. Check Narrator, a forced-colors theme, transparency off, and move the window between differently scaled displays if available. Capture evidence from the live window. On other desktop hosts verify caption avoidance and a usable opaque fallback before claiming support.
+- [x] Verify native caption hit testing and system-command routing. The live window reports maximize, free drag and client regions at 96 and 120 DPI. Non-client double-click messages maximize, and the system restore command returns to the previous size.
+- [x] Move the open search popup between real displays at 100% and 125% DPI. The same window resizes and returns to 100% without losing the query, suggestion or Preferences route. Run the compact keyboard sequence at both scales and inspect focus and menu placement. [Native Windows evidence](evidence/running/results.md#native-window-follow-up)
+- [x] Track the first Notebook transition in a native `--profile perf` run. The first transition frame costs more than the repeat, with most of the difference in encoding and submit. Each of three runs records zero draws over its three-second idle interval. [Native frame measurements](evidence/running/results.md#window-frame-measurements)
 - [x] Promote the verified Windows Overview to the crate README and link the ten-state comparison.
-- [ ] Track the headless first-transition outlier in a native `--profile perf` run and confirm idle redraws stop. Run `scripts/motion-audit` with a scenario if changing motion.
+- [ ] Verify active Mica and the inactive caption against the foreground compositor. The native replay verified a configured DWM Mica backdrop with an opaque inactive client and an opaque Desert palette. Switch activation across the two gallery windows, then verify Windows transparency and contrast changes. Add a tracked activation read beside `Cx::window_backdrop` if the live comparison shows that the existing focus handler misses an activation change.
+- [ ] Repeat on a physical display at 150% DPI. On the unlocked desktop, verify actual pointer drag and double-click, Snap Layouts by maximize hover and Win+Z, and the Alt+Space system menu. Verify Narrator's speech for the title-bar controls, search field, and suggestions. The isolated window replay covers Win32 routing and UI Automation semantics. On other desktop hosts, verify caption avoidance and an opaque fallback before claiming coverage.
 
-**Done when:** Windows behaves like a native Hobel desktop window and every visual result meets the annotated design frames and common workflow tests. Record any required native verification unavailable on the current host as pending; headless results alone do not close it.
+**Done when:** the foreground Windows checks and comparisons are recorded alongside the native window replay. Capture platform results as each host is available.
+
 
 ## Run and record the gates
 

@@ -24,7 +24,44 @@ The first visual pass exposed a truncated title at 330 points and an oversized w
 - With `--mica`, DWM returned system backdrop type 2 (main window). An idle three-second sample on this host recorded zero additional process CPU time at the Windows accounting resolution.
 - Offscreen checks also exercised the 800-point rail, Desert contrast and a 1280 × 800 logical viewport at 150% scale. At 150% the search field remained centered at x640.
 - Nine Fluent component tests and seven gallery interaction tests passed. They cover left/right caption reservations, RTL, dropdown geometry, input focus through resize, committed IME text, keyboard and pointer suggestion selection, clearing and dismissal, note creation, editing, archiving, restoring, disclosure and reset. The focused Hobel suites passed 48 title-bar tests and 108 tests matching “anchor”.
-- Manual Narrator speech, the visible Snap flyout, cross-monitor DPI transitions, other desktop operating systems and a release-profile transition benchmark remain unverified. Windows UI Automation and native hit testing cover the programmatic parts of those interactions.
+## Native window follow-up
+
+The Windows 11 host exposed displays at 96 and 120 DPI. The replay moved and resized one Field Notes window from 1240 × 800 at 96 DPI to 450 × 800 at 120 DPI, then returned to 360 × 640 at 96 DPI. The compact client is 360 × 640 logical points at both scales. UI Automation exposed `river` as the ComboBox value and retained the matching List and ListItem throughout the move.
+
+| State | Measured client and DPI | Checks | Capture |
+| --- | --- | --- | --- |
+| Search moved to the second display | 450 × 800 at 120 DPI | The popup follows the field and Preferences remains behind it. Search and Menu hit as client controls. | [Inspected](windows-dpi.png) |
+| Search returned to the first display | 360 × 640 at 96 DPI | Query, result and focused input appearance persist. Menu, search and host caption controls fit without overlap. | [Inspected](windows-dpi.png) |
+| Search with the gallery’s Desert override | 450 × 800 at 120 DPI | The opaque palette keeps the search underline, selected result and outlines visible. | [Inspected](windows-dpi.png) |
+| Menu and search by keyboard | 360 × 640 at 96 DPI and 450 × 800 at 120 DPI | Tab focuses Menu. Enter opens navigation, Escape closes it, Tab moves to search, and Down and Enter open the matched note. | [Inspected](windows-titlebar-keyboard.png) |
+
+Win32 returned `HTMAXBUTTON` for maximize, `HTCAPTION` for the free title band and `HTCLIENT` for search. The compact Menu also returned `HTCLIENT`. At both DPIs, a non-client double-click message to the free band maximized the window and `SC_RESTORE` restored it. A Mica request set DWM's backdrop to main window (2). Client captures on the isolated desktop showed solid dark and light canvases and neutral caption glyphs. [Snap Layouts hit-test requirements](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu)
+
+The signed-in desktop was locked. Foreground pointer drag and double-click, the Snap flyout, Alt+Space, Narrator speech, activation across two foreground windows, and live changes to Windows transparency and contrast were blocked there. No display was configured at 150%. The [Narrator Speech Recap shortcut](https://support.microsoft.com/en-gb/accessibility/windows/narrator/appendix-b-narrator-keyboard-commands-and-touch-gestures) can capture spoken focus and suggestion changes during the foreground run.
+
+### Window frame measurements
+
+Three native `--profile perf` processes each opened Notebook, returned to Overview and opened Notebook again. The values below are medians of the three runs. The range includes all three maximums and the table measures from draw entry through the present call.
+
+| Operation | Median frame wall time | Peak frame wall time across runs | Median frame CPU |
+| --- | --- | --- | --- |
+| First Notebook transition | 1.54 ms | 7.34–8.10 ms | 1.53 ms |
+| Repeat Notebook transition | 1.51 ms | 2.93–3.40 ms | 1.48 ms |
+
+The slowest first-transition frame in each run followed the click at about 0.89 seconds. Encoding and submit together accounted for 4.78–5.59 ms on those frames. A three-second idle interval recorded zero drawn frames in all three runs. These timings measure submission on an isolated Windows desktop with a real swapchain. Physical display scanout requires a foreground measurement.
+
+Replay the same actions and close the window after `idle-end` so the buffered frame log flushes.
+
+```powershell
+$env:HOBEL_FRAME_LOG = 'target/field-notes-frames.jsonl'
+cargo run --profile perf -p hobel-fluent --features hobel/tooling,hobel/frame-profile --example gallery -- --theme dark --window-script .project/plans/0004-fluent-ui/evidence/running/first-transition.json
+```
+
+Replay the compact keyboard states at a 360 × 640 logical client size.
+
+```powershell
+cargo run --profile perf -p hobel-fluent --features hobel/tooling,hobel/frame-profile --example gallery -- --theme dark --size 360x640 --window-script .project/plans/0004-fluent-ui/evidence/running/compact-keys.json
+```
 
 ## Reproduce
 
