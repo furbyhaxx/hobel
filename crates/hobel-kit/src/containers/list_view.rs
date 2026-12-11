@@ -12,6 +12,7 @@ use hobel::{col, El, GrowthSpec, ScrollSpec};
 /// Scrollable, virtualized-by-default vertical list builder.
 ///
 /// ```
+/// # use std::borrow::Cow;
 /// # use hobel::{El, text};
 /// # use hobel_kit::ListView;
 /// # struct App { items: Vec<String> }
