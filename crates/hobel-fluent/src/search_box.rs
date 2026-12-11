@@ -68,7 +68,7 @@ impl SearchBox {
             headless::Button::new(visual)
                 .label(clear_label)
                 .on_press_tx(move |state: &mut S, tx| {
-                    *access(state) = TextEdit::new("");
+                    access(state).clear();
                     tx.focus(&input, true);
                 })
                 .build()
@@ -111,7 +111,7 @@ impl SearchBox {
                             && edit.preedit().is_none()
                             && !edit.text.is_empty()
                         {
-                            *edit = TextEdit::new("");
+                            edit.clear();
                             return true;
                         }
                         false

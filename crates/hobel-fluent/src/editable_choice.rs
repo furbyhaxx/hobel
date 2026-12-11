@@ -10,7 +10,7 @@ use hobel_kit::headless::{
     self, SuggestionEffect, SuggestionEvent, SuggestionState, rank_suggestions,
 };
 
-use crate::{FluentTheme, Panel, TextBox};
+use crate::{FluentTheme, Panel, Tag, TextBox};
 
 pub use hobel_kit::ComboboxOption as ChoiceOption;
 
@@ -259,46 +259,13 @@ impl<'a, S: 'static> EditableChoice<'a, S> {
                 ChoiceValue::Text(text) => format!("text-{text}"),
             };
             let tag = tag.clone();
-            let remove = icon_button(
-                format!("{}-tag-{id}-remove", self.key),
-                &(self.remove_label)(&tag),
-                &hobel_icons::X,
-                theme,
-                {
-                    let key = self.key.to_owned();
-                    let tag = tag.clone();
-                    move |s: &mut S, tx| {
-                        access(s).tags.retain(|item| item != &tag);
-                        tx.focus(&key, true);
-                    }
-                },
-            );
-            row()
-                .max_w(208.0)
-                .center_y()
-                .gap(4.0)
-                .pl(8.0)
-                .pr(2.0)
-                .radius(4.0)
-                .fill(theme.control())
-                .outline(
-                    1.0,
-                    -1.0,
-                    if theme.forced_colors() {
-                        theme.stroke
-                    } else {
-                        theme.control()
-                    },
-                )
-                .child(
-                    text(tag.label())
-                        .font(FluentTheme::BODY)
-                        .color(theme.text())
-                        .min_w(0.0)
-                        .shrink()
-                        .truncate(),
-                )
-                .child(remove)
+            let key = self.key.to_owned();
+            Tag::new(format!("{key}-tag-{id}"), tag.label())
+                .dismissible((self.remove_label)(&tag), None, move |s: &mut S, tx| {
+                    access(s).tags.retain(|item| item != &tag);
+                    tx.focus(&key, true);
+                })
+                .build(theme)
         });
         col()
             .w_full()

@@ -42,7 +42,7 @@ pub(super) fn view(s: &State, theme: &FluentTheme, dark: bool) -> El {
             |s: &State| &s.archive_grid,
             |s: &mut State| &mut s.archive_grid,
             move |_| count,
-            move |_, row| keys[row].to_string().into(),
+            move |_, row| format!("note-{}", keys[row]).into(),
         )
         .name("Archived notes")
         .column(
@@ -87,9 +87,8 @@ pub(super) fn view(s: &State, theme: &FluentTheme, dark: bool) -> El {
 }
 
 fn open_note(s: &mut State, id: &str, tx: &mut Tx) {
-    if let Some(index) = id
-        .parse::<usize>()
-        .ok()
+    if let Some(index) = id.strip_prefix("note-")
+        .and_then(|index| index.parse::<usize>().ok())
         .filter(|&i| s.notes.get(i).is_some_and(|note| note.archived))
     {
         s.go(Page::Note(index), tx);

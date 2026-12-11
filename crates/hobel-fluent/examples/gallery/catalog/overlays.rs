@@ -1,9 +1,9 @@
 //! Contextual surfaces and export settings in the Field Notes showcase.
 
-use hobel::{El, col, row, text};
+use hobel::{Color, El, col, memo, row, text};
 use hobel_fluent::{
-    Button, ButtonAppearance, Drawer, DrawerViewport, FluentTheme, Flyout, Popover, Switch,
-    TeachingTip,
+    Button, ButtonAppearance, Drawer, DrawerViewport, FluentDensity, FluentElevation, FluentScope,
+    FluentTheme, Flyout, Popover, Switch, TeachingTip,
 };
 use hobel_kit::Kit;
 
@@ -14,6 +14,7 @@ enum Surface {
     #[default]
     Closed,
     Popover,
+    Scoped,
     Flyout {
         formats: bool,
     },
@@ -27,6 +28,7 @@ pub(super) struct Overlays {
     surface: Surface,
     markdown: bool,
     references: bool,
+    alternate_theme: bool,
     pub(super) promote: bool,
 }
 
@@ -174,7 +176,8 @@ pub(super) fn view(
                 format!("{format} without source references")
             },
             t,
-        ));
+        ))
+        .child(scoped_appearance(state, t, k.dark, layer));
 
     let settings = || {
         col()
@@ -219,4 +222,50 @@ pub(super) fn view(
 fn choose(s: &mut State, markdown: bool) {
     s.catalog.overlays.markdown = markdown;
     s.catalog.overlays.surface = Surface::Flyout { formats: false };
+}
+
+fn scoped_appearance(state: &Overlays, theme: &FluentTheme, dark: bool, layer: &mut Vec<El>) -> El {
+    let root = FluentScope::new(*theme, dark);
+    let accent = if state.alternate_theme {
+        super::super::shade(0x8144ad)
+    } else {
+        super::super::shade(0x006a62)
+    };
+    let scoped = root
+        .accent(accent, Color::WHITE)
+        .surface(super::super::shade(0x17332e), Color::WHITE)
+        .density(FluentDensity::Compact)
+        .elevation(FluentElevation::Flat);
+    let trigger = memo("scope-trigger-memo", scoped, || {
+        Button::new("scope-open", "Preview export accent")
+            .appearance(ButtonAppearance::Primary)
+            .build(scoped.theme(), |s: &mut State, _| {
+                s.catalog.overlays.surface = Surface::Scoped
+            })
+    });
+    let popup = Popover::new("scope-preview", "Export accent", trigger)
+        .open(state.surface == Surface::Scoped)
+        .content(
+            col()
+                .gap(8.0)
+                .child(words(
+                    "The export preview uses a local accent and density.",
+                    scoped.theme(),
+                ))
+                .child(
+                    Button::new("scope-change-accent", "Change accent")
+                        .appearance(ButtonAppearance::Primary)
+                        .build(scoped.theme(), |s: &mut State, _| {
+                            s.catalog.overlays.alternate_theme =
+                                !s.catalog.overlays.alternate_theme;
+                        }),
+                ),
+        )
+        .build_scoped(&scoped, layer, close);
+    card("Export appearance", root.theme())
+        .child(words(
+            "The notebook follows your window theme.",
+            root.theme(),
+        ))
+        .child(popup)
 }

@@ -5,7 +5,7 @@ use std::rc::Rc;
 use hobel::{El, Tx, col, row, text};
 use hobel_kit::{Kit, Placement, headless, popover};
 
-use crate::{Button, ButtonAppearance, FluentTheme};
+use crate::{Button, ButtonAppearance, FluentScope, FluentTheme};
 
 /// An anchored surface for supplemental content and related actions.
 pub struct Popover {
@@ -70,6 +70,16 @@ impl Popover {
             .on_close_tx(dismiss)
             .content_with(|| surface(col().children(self.content), self.width, theme, kit))
             .build(layer)
+    }
+
+    /// Use the invoking subtree's palette and elevation when mounting the popup.
+    pub fn build_scoped<S: 'static>(
+        self,
+        scope: &FluentScope,
+        layer: &mut Vec<El>,
+        dismiss: impl Fn(&mut S, &mut Tx) + 'static,
+    ) -> El {
+        self.build(scope.theme(), &scope.kit(), layer, dismiss)
     }
 }
 
@@ -191,7 +201,7 @@ pub(crate) fn surface(body: El, width: f32, theme: &FluentTheme, kit: &Kit) -> E
         .w(width)
         .min_w(0.0)
         .min_h(0.0)
-        .child(popover::fit_scroll(body.w_full().padding(12.0)));
+        .child(popover::fit_scroll(body.w_full().padding(theme.surface_padding())));
     popover::raised(kit, chrome, 8.0)
         .fill(theme.surface())
         .border(1.0, theme.stroke)

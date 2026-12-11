@@ -21,6 +21,7 @@
 mod budget;
 mod chart;
 pub mod code_editor;
+mod command_overflow;
 mod commands;
 mod containers;
 mod controls;
@@ -59,6 +60,8 @@ pub use code_editor::IndentStyle;
 pub use commands::Command;
 pub use commands::CommandSet;
 pub use commands::CommandState;
+pub use command_overflow::OverflowGroup;
+pub use command_overflow::fit_overflow;
 pub use commands::command_prefix;
 pub use containers::accordion::Accordion;
 pub use containers::accordion::AccordionItem;

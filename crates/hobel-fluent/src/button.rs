@@ -21,6 +21,7 @@ pub struct Button {
     appearance: ButtonAppearance,
     disabled: bool,
     icon: Option<&'static Icon>,
+    icon_only: bool,
     key: String,
     label: String,
 }
@@ -32,6 +33,7 @@ impl Button {
             appearance: ButtonAppearance::Secondary,
             disabled: false,
             icon: None,
+            icon_only: false,
             key: key.into(),
             label: label.into(),
         }
@@ -49,6 +51,12 @@ impl Button {
 
     pub fn icon(mut self, icon: &'static Icon) -> Self {
         self.icon = Some(icon);
+        self
+    }
+
+    pub(crate) fn icon_only(mut self, icon: &'static Icon) -> Self {
+        self.icon = Some(icon);
+        self.icon_only = true;
         self
     }
 
@@ -102,7 +110,7 @@ impl Button {
         };
         let mut visual = row()
             .key(self.key)
-            .min_h(32.0)
+            .min_h(theme.control_height())
             .px(12.0)
             .py(4.0)
             .gap(6.0)
@@ -112,7 +120,7 @@ impl Button {
             .outline(1.0, -1.0, stroke)
             .focus_ring(2.0, 2.0, theme.focus);
         let mut label = text(self.label.clone())
-            .font(FluentTheme::BUTTON)
+            .font(theme.body_style())
             .color(ink)
             .a11y_hidden();
         let mut support_label = support.as_ref().map(|support| {
@@ -152,6 +160,8 @@ impl Button {
                 .justify_start()
                 .children(glyph)
                 .child(col().min_w(0.0).shrink().child(label).child(support_label));
+        } else if self.icon_only {
+            visual = visual.px(8.0).children(glyph);
         } else {
             visual = visual.children(glyph).child(label);
         }

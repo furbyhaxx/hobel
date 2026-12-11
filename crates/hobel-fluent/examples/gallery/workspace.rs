@@ -71,9 +71,10 @@ pub(super) fn page(
             s.breadcrumb,
             |s: &mut State| &mut s.breadcrumb,
         )
-        .build(
+        .build_with_width(
             ancestors,
-            width < 460.0 * text_scale,
+            (width * 0.5).min(320.0),
+            text_scale,
             t,
             &t.kit(dark),
             layer,

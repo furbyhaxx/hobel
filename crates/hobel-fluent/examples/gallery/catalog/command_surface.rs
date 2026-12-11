@@ -3,7 +3,8 @@
 use hobel::{Chord, ChordKey, ChordMod, Cx, El, KeyEvent, Tx, col};
 use hobel_fluent::{
     Button, Command, CommandBar, CommandMenuItem, CommandSet, CommandState, CompoundButton,
-    FluentTheme, MenuBar, MenuBarState, MenuGroup, Ribbon, RibbonGroup, RibbonTab, Toolbar,
+    FluentTheme, MenuBar, MenuBarState, MenuButton, MenuGroup, Ribbon, RibbonGroup, RibbonTab,
+    SplitButton, Toolbar,
 };
 use hobel_icons as glyphs;
 
@@ -26,6 +27,8 @@ pub(super) struct Showcase {
     menu: MenuBarState,
     bar_open: bool,
     tools_open: bool,
+    locations_open: bool,
+    creation_open: bool,
     tab: usize,
     show_details: bool,
     selected: Option<usize>,
@@ -39,6 +42,8 @@ impl Default for Showcase {
             menu: MenuBarState::Closed,
             bar_open: false,
             tools_open: false,
+            locations_open: false,
+            creation_open: false,
             tab: 0,
             show_details: false,
             selected: None,
@@ -52,6 +57,8 @@ impl Showcase {
         self.menu.close();
         self.bar_open = false;
         self.tools_open = false;
+        self.locations_open = false;
+        self.creation_open = false;
     }
 }
 
@@ -220,6 +227,38 @@ pub(super) fn view(s: &State, cx: &Cx<State>, theme: &FluentTheme, layer: &mut V
             command.invoke(s, tx);
         })
     });
+    let locations = MenuButton::new(
+        "preview-locations",
+        "Locations",
+        commands,
+        &["notebook", "archive", "preferences"],
+    )
+    .open(demo.locations_open)
+    .build(s, cx, theme, layer, |s, open, _| {
+        s.catalog.commands.locations_open = open;
+    });
+    let creation = commands.get("new-note").cloned().map(|command| {
+        SplitButton::new(
+            Button::new("preview-new-note", command.label()).icon(&glyphs::PLUS),
+            MenuButton::new(
+                "preview-creation",
+                "More ways to start",
+                commands,
+                &["scratchpad"],
+            )
+            .open(demo.creation_open),
+        )
+        .build(
+            s,
+            cx,
+            theme,
+            layer,
+            move |s, tx| {
+                command.invoke(s, tx);
+            },
+            |s, open, _| s.catalog.commands.creation_open = open,
+        )
+    });
     col()
         .w_full()
         .gap(8.0)
@@ -232,6 +271,8 @@ pub(super) fn view(s: &State, cx: &Cx<State>, theme: &FluentTheme, layer: &mut V
         .child(
             card("Note preview", theme)
                 .children(archive_action)
+                .child(locations)
+                .children(creation)
                 .child(tools)
                 .child(preview(s, theme, &theme.kit(cx.system_dark()))),
         )

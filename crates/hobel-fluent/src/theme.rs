@@ -5,6 +5,8 @@ use hobel::{Color, Cx, SystemContrast, TextStyle};
 /// The Fluent palette resolved for the current window's appearance.
 #[derive(Clone, Copy, Debug, PartialEq, Hash)]
 pub struct FluentTheme {
+    pub(crate) density: FluentDensity,
+    pub(crate) overlay_elevation: FluentElevation,
     pub(crate) forced_colors: bool,
     pub(crate) canvas: Color,
     pub(crate) surface: Color,
@@ -25,10 +27,26 @@ pub struct FluentTheme {
     pub(crate) accent_pressed: Color,
     pub(crate) on_accent: Color,
     pub(crate) on_active_accent: Color,
-    caption_hover: Color,
+    pub(crate) caption_hover: Color,
     pub(crate) focus: Color,
     pub(crate) disabled_fill: Color,
     pub(crate) disabled_text: Color,
+}
+
+/// Density of Fluent controls and their supporting content.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum FluentDensity {
+    #[default]
+    Standard,
+    Compact,
+}
+
+/// Shadow treatment for elevated Fluent surfaces.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum FluentElevation {
+    #[default]
+    Standard,
+    Flat,
 }
 
 impl FluentTheme {
@@ -37,6 +55,27 @@ impl FluentTheme {
     pub const SUBTITLE: TextStyle = TextStyle::new(20.0, 600.0).lh(28.0);
     pub const TITLE: TextStyle = TextStyle::new(28.0, 600.0).lh(36.0);
     pub(crate) const BUTTON: TextStyle = Self::BODY;
+
+    pub fn body_style(self) -> TextStyle {
+        match self.density {
+            FluentDensity::Standard => Self::BODY,
+            FluentDensity::Compact => Self::CAPTION,
+        }
+    }
+
+    pub fn control_height(self) -> f32 {
+        match self.density {
+            FluentDensity::Standard => 32.0,
+            FluentDensity::Compact => 28.0,
+        }
+    }
+
+    pub fn surface_padding(self) -> f32 {
+        match self.density {
+            FluentDensity::Standard => 12.0,
+            FluentDensity::Compact => 8.0,
+        }
+    }
 
     /// Resolves the current light, dark, or system contrast palette. Pass the resolved
     /// theme as part of the version of any memo that captures it.
@@ -168,6 +207,8 @@ impl FluentTheme {
     /// The user-selected colors from a forced-colors or contrast theme.
     pub fn system_contrast(colors: SystemContrast) -> Self {
         Self {
+            density: FluentDensity::Standard,
+            overlay_elevation: FluentElevation::Standard,
             forced_colors: true,
             canvas: colors.window,
             surface: colors.window,
@@ -212,6 +253,8 @@ impl FluentTheme {
         let surface = pick(0xfdfdfd, 0x2b2b2b);
         let on_accent = pick(0xffffff, 0x102535);
         Self {
+            density: FluentDensity::Standard,
+            overlay_elevation: FluentElevation::Standard,
             forced_colors: false,
             canvas: pick(0xf3f3f3, 0x202020),
             surface,

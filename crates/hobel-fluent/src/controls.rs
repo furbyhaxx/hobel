@@ -1,6 +1,6 @@
 //! Stateful widgets sharing Hobel Kit's input, overlay placement and accessibility behavior.
 //! Build them with [`FluentTheme::kit`] and attach their overlay layer at the window root.
-use crate::FluentTheme;
+use crate::{FluentElevation, FluentTheme};
 use hobel_kit::Kit;
 pub use hobel_kit::{
     Badge, BadgeVariant, Checkbox, ColorPicker, Combobox, ComboboxOption, ComboboxState, DateField,
@@ -15,10 +15,14 @@ impl FluentTheme {
     /// Resolve the shared widget skins against the same palette as the Fluent shell.
     pub fn kit(&self, dark: bool) -> Kit {
         let mut kit = Kit::neutral(dark);
-        kit.ty.ui = Self::BODY;
+        kit.ty.ui = self.body_style();
         kit.ty.ui_compact = Self::BODY;
         kit.ty.ui_medium = Self::BUTTON;
         kit.ty.text_small = Self::BODY;
+        if self.overlay_elevation == FluentElevation::Flat && !self.forced_colors() {
+            kit.elevation.md.clear();
+            kit.elevation.overlay.clear();
+        }
         kit.metrics.checkbox = Some(hobel_kit::CheckboxColors {
             fill: self.accent,
             border: self.accent,

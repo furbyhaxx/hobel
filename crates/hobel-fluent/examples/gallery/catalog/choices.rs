@@ -2,13 +2,16 @@
 
 use super::{State, card};
 use hobel::{El, col, text};
-use hobel_fluent::{ChoiceOption, EditableChoice, EditableChoiceState, FluentTheme};
+use hobel_fluent::{
+    Button, ChoiceOption, EditableChoice, EditableChoiceState, FluentTheme, Tag, TagGroup,
+};
 
 #[derive(Default)]
 pub(super) struct Choices {
     pub(super) habitat: EditableChoiceState,
     pub(super) query: EditableChoiceState,
     pub(super) tags: EditableChoiceState,
+    hidden_filters: u8,
 }
 
 impl Choices {
@@ -128,4 +131,49 @@ pub(super) fn view(s: &State, theme: &FluentTheme, layer: &mut Vec<El>) -> El {
                 ),
         )
         .child(col().gap(5.0).child(label("Observation tags")).child(tags))
+        .child(filters(choices, theme))
+}
+
+fn filters(choices: &Choices, theme: &FluentTheme) -> El {
+    let categories = [
+        ("flora", "Flora", "Wildflower survey"),
+        ("fauna", "Fauna", "Birdsong record"),
+    ];
+    let mut tags = Vec::new();
+    let mut visible = Vec::new();
+    for (index, (id, label, note)) in categories.into_iter().enumerate() {
+        let bit = 1 << index;
+        if choices.hidden_filters & bit == 0 {
+            tags.push(Tag::new(format!("filter-{id}"), label).dismissible(
+                format!("Remove {label} filter"),
+                Some(format!("Removed {label} filter")),
+                move |s: &mut State, _| s.catalog.choices.hidden_filters |= bit,
+            ));
+            visible.push(note);
+        }
+    }
+    let summary = if visible.is_empty() {
+        "No matching field notes".to_owned()
+    } else {
+        visible.join(" · ")
+    };
+    col()
+        .gap(6.0)
+        .child(Tag::<State>::new("filter-category", "Field guide").build(theme))
+        .child(
+            TagGroup::new("active-filters", "Active filters")
+                .focus_fallback("reset-filters")
+                .build(tags, theme),
+        )
+        .child(
+            text(summary)
+                .font(FluentTheme::CAPTION)
+                .color(theme.secondary_text())
+                .wrap(),
+        )
+        .child(
+            Button::new("reset-filters", "Reset filters").build(theme, |s: &mut State, _| {
+                s.catalog.choices.hidden_filters = 0;
+            }),
+        )
 }

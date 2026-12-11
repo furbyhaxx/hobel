@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use hobel::{Anim, Cursor, Cx, El, Tx, icon, row, text};
-use hobel_kit::{Command, CommandSet, Menu, command_prefix, headless};
+use hobel_kit::{Command, CommandSet, Menu, OverflowGroup, fit_overflow, headless};
 
 use crate::{FluentTheme, Tooltip};
 
@@ -79,13 +79,16 @@ impl<'a, S: 'static> CommandBar<'a, S> {
         let available = cx
             .layout_size(&self.key)
             .map_or(cx.window_size().0, |size| size[0]);
-        let visible = command_prefix(
-            &widths,
-            available,
-            GAP,
-            BUTTON_HEIGHT,
-            !secondary.is_empty(),
-        );
+        let groups: Vec<_> = widths
+            .iter()
+            .map(|&width| OverflowGroup {
+                width,
+                priority: 0,
+                pinned: false,
+            })
+            .collect();
+        let has_secondary = !secondary.is_empty();
+        let visible = fit_overflow(&groups, available, GAP, BUTTON_HEIGHT, has_secondary);
         let mut bar = row()
             .key(self.key.clone())
             .label(self.label)
@@ -95,7 +98,12 @@ impl<'a, S: 'static> CommandBar<'a, S> {
             .min_w(0.0)
             .gap(GAP)
             .items_center();
-        for (command, &width) in primary[..visible].iter().zip(&widths) {
+        for ((command, &width), _) in primary
+            .iter()
+            .zip(&widths)
+            .zip(&visible)
+            .filter(|(_, show)| **show)
+        {
             bar = bar.child(command_button(
                 format!("{}-{}", self.key, command.id()),
                 command,
@@ -105,29 +113,39 @@ impl<'a, S: 'static> CommandBar<'a, S> {
             ));
         }
         let toggle = Rc::new(toggle);
-        if self.open && secondary.is_empty() {
-            let close = Rc::clone(&toggle);
-            let fallback = primary
-                .iter()
-                .find(|command| command.status(state).enabled)
-                .map(|command| format!("{}-{}", self.key, command.id()));
-            bar = bar.on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
-                if command_prefix(&widths, width, GAP, BUTTON_HEIGHT, false) == widths.len() {
-                    close(s, false, tx);
-                    if let Some(key) = &fallback {
-                        tx.return_focus(key.clone(), tx.focus_visible());
-                    }
-                } else {
-                    tx.live_only();
+        let close = Rc::clone(&toggle);
+        let keys: Vec<_> = primary
+            .iter()
+            .map(|command| format!("{}-{}", self.key, command.id()))
+            .collect();
+        let fallback = primary
+            .iter()
+            .position(|command| command.status(state).enabled)
+            .map(|index| keys[index].clone());
+        let open = self.open;
+        let more_key = format!("{}-more", self.key);
+        let overflow_focus = more_key.clone();
+        bar = bar.on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
+            let next = fit_overflow(&groups, width, GAP, BUTTON_HEIGHT, has_secondary);
+            if open && !has_secondary && next.iter().all(|show| *show) {
+                close(s, false, tx);
+                if let Some(key) = &fallback {
+                    tx.return_focus(key.clone(), tx.focus_visible());
                 }
-            });
-        }
-        if visible == primary.len() && secondary.is_empty() {
+            } else if keys
+                .iter()
+                .zip(next)
+                .any(|(key, show)| !show && tx.focused() == Some(key.as_str()))
+            {
+                tx.return_focus(overflow_focus.clone(), tx.focus_visible());
+            } else {
+                tx.live_only();
+            }
+        });
+        if visible.iter().all(|show| *show) && !has_secondary && !open {
             return bar;
         }
         let change = Rc::clone(&toggle);
-        let open = self.open;
-        let more_key = format!("{}-more", self.key);
         let more = headless::Button::new(
             tile(more_key.clone(), theme, false, open)
                 .w(BUTTON_HEIGHT)
@@ -154,7 +172,11 @@ impl<'a, S: 'static> CommandBar<'a, S> {
             .padding(4.0)
             .on_close_tx(dismiss);
         if open {
-            for command in primary[visible..].iter().chain(&secondary) {
+            let hidden = primary
+                .iter()
+                .zip(&visible)
+                .filter_map(|(command, show)| (!show).then_some(command));
+            for command in hidden.chain(&secondary) {
                 menu = menu.item(command.menu_item(
                     state,
                     format!("{}-overflow-{}", self.key, command.id()),

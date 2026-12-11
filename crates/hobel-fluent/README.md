@@ -16,6 +16,8 @@ Under **Components → Pickers**, type `rdg` in **Habitat**, then use the arrow 
 
 Open **Archive** for a read-only note count and a sortable grid. Select a note and press Enter to open it. The [gallery archive source](examples/gallery/archive.rs) shows how to give both views columns, stable row IDs, and cell content.
 
+Open **Export appearance** under **Components → Menus and windows** to change a local accent while its popover stays open. The [scope example](examples/gallery/catalog/overlays.rs) uses one resolved scope for the trigger, popup and its Kit styling.
+
 Run `cargo run -p hobel-fluent --example gallery -- --scene pickers` to start at the outing calendar, time pickers and marker color. Use the calendar’s arrow keys to cross from February 29 into March. Open **Departure time** for 15-minute steps in a 12-hour clock, or **Check-in time** for 5-minute steps in a 24-hour clock. Apply confirms the draft. Cancel, Escape and clicking outside discard it. In **Marker color**, choose RGB or HSV, edit a channel or hex code, and adjust the preview’s opacity.
 
 Run `cargo run -p hobel-fluent --example gallery -- --scene ratings` to open **Route feedback**. Hover over a star to preview the score, then click or tap to save it. Use the arrow keys to adjust the focused rating and press Delete or select the same star again to clear it. The exhibit also shows a read-only average and a disabled rating. Enable **Right-to-left ratings** to try the mirrored input order.
@@ -94,6 +96,9 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `TreeView`, `controls::TreeItem`, `FileTree` | Expandable, virtualized hierarchy. Use `cascade_checks()` for checked, mixed, and unchecked subtrees. |
 | `ListRow`, `controls::List`, `ListItem` | Fluent row content with Kit list layout and stable item identity |
 | `Table`, `DataGrid` | Read-only tabular data and interactive grids over Kit's virtualized table |
+| `MenuButton`, `SplitButton`, `CompoundButton` | Command menu, default action with alternatives, and action with supporting text |
+| `FluentScope` | Inherited accent, surface, density and elevation for a subtree and its overlays |
+| `Tag`, `TagGroup` | Informational labels, selectable tags and removable filters with predictable focus |
 | `controls::SortableList`, `SortableGroup`, `SortableItem` | Pointer and keyboard reorder with insertion feedback and edge scrolling |
 | `FileDropZone` | Desktop file drops with an explicit operation and a declared set of file extensions |
 | `controls::Progress`, `ProgressRing` | Linear progress, a determinate circular arc, or a spinning ring for an unknown duration |

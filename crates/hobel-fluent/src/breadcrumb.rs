@@ -1,6 +1,6 @@
 use crate::FluentTheme;
 use hobel::{Cursor, El, TextStyle, Tx, el, icon, row, text};
-use hobel_kit::{Kit, Menu, MenuItem, headless};
+use hobel_kit::{Kit, Menu, MenuItem, OverflowGroup, fit_overflow, headless};
 
 type Navigate<S> = Box<dyn Fn(&mut S, &mut Tx)>;
 
@@ -114,17 +114,64 @@ impl<S: 'static> BreadcrumbOverflow<S> {
         kit: &Kit,
         layer: &mut Vec<El>,
     ) -> Vec<El> {
-        if ancestors.len() < 2 || !(collapse || self.state.is_open()) {
+        let mut visible = vec![true; ancestors.len()];
+        if ancestors.len() >= 2 && (collapse || self.state.is_open()) {
+            visible[1..].fill(false);
+        }
+        self.build_fitted(ancestors, visible, theme, kit, layer)
+    }
+
+    /// Fit ancestor labels in the available width after reserving the current heading.
+    pub fn build_with_width(
+        self,
+        ancestors: Vec<BreadcrumbItem<S>>,
+        available: f32,
+        text_scale: f32,
+        theme: &FluentTheme,
+        kit: &Kit,
+        layer: &mut Vec<El>,
+    ) -> Vec<El> {
+        let groups: Vec<_> = ancestors
+            .iter()
+            .enumerate()
+            .map(|(index, item)| OverflowGroup {
+                width: hobel::text::measure(&item.label, &[], FluentTheme::TITLE, None).0
+                    * text_scale.max(1.0)
+                    + 24.0,
+                priority: 0,
+                pinned: index == 0,
+            })
+            .collect();
+        let mut visible = fit_overflow(&groups, available, 4.0, 32.0, self.state.is_open());
+        if self.state.is_open() && visible.iter().all(|show| *show) {
+            if let Some(last) = visible.last_mut() {
+                *last = false;
+            }
+        }
+        self.build_fitted(ancestors, visible, theme, kit, layer)
+    }
+
+    fn build_fitted(
+        self,
+        ancestors: Vec<BreadcrumbItem<S>>,
+        visible_mask: Vec<bool>,
+        theme: &FluentTheme,
+        kit: &Kit,
+        layer: &mut Vec<El>,
+    ) -> Vec<El> {
+        if visible_mask.iter().all(|show| *show) {
             return ancestors
                 .into_iter()
                 .map(|item| item.link(theme, FluentTheme::TITLE))
                 .collect();
         }
-        let mut ancestors = ancestors.into_iter();
-        let mut visible: Vec<_> = ancestors
-            .next()
-            .map(|item| item.link(theme, FluentTheme::BODY))
+        let (shown, hidden): (Vec<_>, Vec<_>) = ancestors
             .into_iter()
+            .zip(visible_mask)
+            .partition(|(_, show)| *show);
+        let mut visible: Vec<_> = shown
+            .into_iter()
+            .map(|(item, _)| item.link(theme, FluentTheme::BODY))
             .collect();
         let access = self.access;
         let trigger_key = format!("{}-button", self.key);
@@ -157,7 +204,7 @@ impl<S: 'static> BreadcrumbOverflow<S> {
                 access(s).close();
                 tx.focus(&trigger_key, true);
             });
-        for item in ancestors {
+        for (item, _) in hidden {
             menu = menu.item(MenuItem::new(item.label).key(item.key).on_select_tx(
                 move |s: &mut S, tx| {
                     access(s).close();

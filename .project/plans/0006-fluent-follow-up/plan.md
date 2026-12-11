@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 2
+  revision: 5
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T08:36:06+01:00"
+  updated_at: "2026-12-11T08:55:13+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 2
-      reason: "Record initial implementation and the Windows baseline run"
-      changes: ["Added archive grid and compound button progress with verification still open"]
+    - revision: 5
+      reason: "Record shared tag controls and the gallery regression run"
+      changes: ["Added standalone filters using TagGroup and verified the existing gallery suite"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -24,7 +24,11 @@ Use [Microsoft's Fluent 2 React catalog](https://fluent2.microsoft.design/compon
 
 ## Progress and dependencies
 
-The [verification log](evidence/verification.md) records the native baseline and archive replay. Field Notes now has a read-only archive summary and a sortable grid. Cell-by-cell navigation and spoken Windows checks remain open for the grid. CompoundButton is in the command gallery, with MenuButton and SplitButton still to implement. Each slice can ship once its acceptance and focused verification are complete.
+The [verification log](evidence/verification.md) records the native baseline and archive replay. Field Notes now has a read-only archive summary, a sortable grid, all three button variants, and width-based command and breadcrumb overflow. It uses the reusable suggestion control in the title bar. Grid cell navigation, mounted command and search checks, and spoken Windows checks remain open. Each slice can ship once its acceptance and focused verification are complete.
+
+The export appearance preview uses a nested theme for buttons and its open popover. The window theme remains available to its sibling controls. The contrast and density tests validate the resolved tokens; the open-overlay re-theme still needs a runtime check.
+
+The pickers exhibit also has standalone removable filters. TagPicker uses the same tag renderer, and an independent group has a keyboard focus recovery test. The existing gallery suite passed after correcting archive keyboard activation and preserving the editor's history when clearing search.
 
 | Slice | Open item | Start condition | Deliverable |
 | --- | --- | --- | --- |

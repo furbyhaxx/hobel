@@ -12,21 +12,21 @@ fn gallery() -> Runtime<State> {
     app.frame(0.0);
     app
 }
-fn rect(app: &Runtime<State>, key: &str) -> [f32; 4] {
+fn rect<S: 'static>(app: &Runtime<S>, key: &str) -> [f32; 4] {
     app.elements()
         .into_iter()
         .find(|el| el.key.as_deref() == Some(key))
         .unwrap_or_else(|| panic!("missing {key}"))
         .rect
 }
-fn click(app: &mut Runtime<State>, key: &str) {
+fn click<S: 'static>(app: &mut Runtime<S>, key: &str) {
     let [x, y, w, h] = rect(app, key);
     app.pointer_move(x + w / 2.0, y + h / 2.0);
     app.pointer_down(x + w / 2.0, y + h / 2.0);
     app.pointer_up(x + w / 2.0, y + h / 2.0);
     app.frame(0.016);
 }
-fn press(app: &mut Runtime<State>, key: Key) {
+fn press<S: 'static>(app: &mut Runtime<S>, key: Key) {
     app.key(KeyEvent {
         key,
         mods: Default::default(),
@@ -40,16 +40,147 @@ fn archive_presents_a_summary_and_opens_the_selected_grid_row() {
     click(&mut app, "archive");
     assert_eq!(app.state.page, Page::Archive);
     for (key, role) in [("archive-summary", "table"), ("archive-grid", "grid")] {
-        assert!(app.elements().iter().any(|el| {
-            el.key.as_deref() == Some(key) && el.role == role
-        }));
+        assert!(
+            app.elements()
+                .iter()
+                .any(|el| { el.key.as_deref() == Some(key) && el.role == role })
+        );
     }
     click(&mut app, "words");
-    assert_eq!(app.state.archive_grid.sort(), Some(("words", hobel_kit::SortDir::Ascending)));
-    click(&mut app, "3");
+    assert_eq!(
+        app.state.archive_grid.sort(),
+        Some(("words", hobel_kit::SortDir::Ascending))
+    );
+    click(&mut app, "note-3");
     assert_eq!(app.state.archive_grid.selected_len(), 1);
     press(&mut app, Key::Enter);
     assert_eq!(app.state.page, Page::Note(3));
+}
+
+#[test]
+fn split_button_dispatches_the_primary_or_menu_action_once() {
+    use hobel_fluent::{Command, CommandSet, MenuButton, SplitButton};
+
+    struct Counter {
+        primary: usize,
+        alternate: usize,
+        open: bool,
+        commands: CommandSet<Counter>,
+    }
+
+    let commands = CommandSet::new([Command::new(
+        "alternate",
+        "Alternate",
+        |s: &mut Counter, _| {
+            s.alternate += 1;
+        },
+    )]);
+    let mut app = Runtime::new(
+        Counter {
+            primary: 0,
+            alternate: 0,
+            open: false,
+            commands,
+        },
+        |s, cx| {
+            let theme = FluentTheme::for_window(cx);
+            let mut layer = Vec::new();
+            let split = SplitButton::new(
+                Button::new("primary", "Primary"),
+                MenuButton::new(
+                    "alternate-actions",
+                    "More actions",
+                    &s.commands,
+                    &["alternate"],
+                )
+                .open(s.open),
+            )
+            .build(
+                s,
+                cx,
+                &theme,
+                &mut layer,
+                |s, _| s.primary += 1,
+                |s, open, _| s.open = open,
+            );
+            col().child(split).children(layer)
+        },
+        (500.0, 300.0),
+        Env::new(true, 1.0),
+    );
+    app.frame(0.0);
+    click(&mut app, "primary");
+    assert_eq!(app.state.primary, 1);
+    click(&mut app, "alternate-actions-button");
+    assert!(app.state.open);
+    press(&mut app, Key::Escape);
+    assert!(!app.state.open);
+    assert!(
+        app.elements()
+            .iter()
+            .any(|el| { el.key.as_deref() == Some("alternate-actions-button") && el.focused })
+    );
+    press(&mut app, Key::Enter);
+    assert!(app.state.open);
+    click(&mut app, "alternate-actions-command-alternate");
+    assert_eq!((app.state.primary, app.state.alternate), (1, 1));
+    assert!(!app.state.open);
+}
+
+#[test]
+fn tag_group_keyboard_removal_moves_to_the_next_tag_then_the_fallback() {
+    use hobel_fluent::{Tag, TagGroup};
+
+    struct Filters([bool; 2]);
+    let mut app = Runtime::new(
+        Filters([true, true]),
+        |s, cx| {
+            let theme = FluentTheme::for_window(cx);
+            let tags = (0..2)
+                .filter(|&i| s.0[i])
+                .map(|i| {
+                    Tag::new(format!("filter-{i}"), "Ridge").dismissible(
+                        format!("Remove ridge {i}"),
+                        None,
+                        move |s: &mut Filters, _| s.0[i] = false,
+                    )
+                })
+                .collect();
+            col()
+                .child(
+                    TagGroup::new("filters", "Filters")
+                        .focus_fallback("fallback")
+                        .build(tags, &theme),
+                )
+                .child(
+                    Button::new("fallback", "Reset")
+                        .build(&theme, |s: &mut Filters, _| s.0 = [true; 2]),
+                )
+        },
+        (400.0, 240.0),
+        Env::new(true, 1.0),
+    );
+    app.frame(0.0);
+    press(&mut app, Key::Tab);
+    assert!(
+        app.elements()
+            .iter()
+            .any(|el| el.key.as_deref() == Some("filter-0-remove") && el.focused)
+    );
+    press(&mut app, Key::Delete);
+    assert_eq!(app.state.0, [false, true]);
+    assert!(
+        app.elements()
+            .iter()
+            .any(|el| el.key.as_deref() == Some("filter-1-remove") && el.focused)
+    );
+    press(&mut app, Key::Backspace);
+    assert_eq!(app.state.0, [false, false]);
+    assert!(
+        app.elements()
+            .iter()
+            .any(|el| el.key.as_deref() == Some("fallback") && el.focused)
+    );
 }
 #[test]
 fn typing_and_resizing_preserve_the_page_and_edit_focus() {
@@ -87,10 +218,13 @@ fn suggestion_click_and_escape_keep_their_distinct_actions() {
             .any(|e| e.text.as_deref() == Some("No matching notes"))
     );
     press(&mut app, Key::Escape);
+    assert_eq!(app.state.query.text, "nonexistent");
+    assert!(matches!(app.state.suggestions, search::Suggestions::Closed));
+    press(&mut app, Key::Escape);
     assert!(app.state.query.text.is_empty());
     assert_eq!(app.state.page, Page::Preferences);
     press(&mut app, Key::Text("trail".into()));
-    click(&mut app, "match-1");
+    click(&mut app, "search-match-1");
     assert_eq!(app.state.page, Page::Note(1));
 }
 #[test]
@@ -160,6 +294,7 @@ fn compact_navigation_and_contextual_commands_work_from_the_window() {
     click(&mut app, "archive-note");
     assert_eq!(app.state.page, Page::Archive);
     click(&mut app, "note-4");
+    press(&mut app, Key::Enter);
     click(&mut app, "archive-note");
     assert_eq!(app.state.page, Page::Notebook);
     assert!(!app.state.notes[4].archived);
@@ -620,16 +755,34 @@ fn route_summary_reports_progress_once_and_settles_at_the_same_geometry() {
     let before = rect(&app, "summary-result");
     focus_loading_command(&mut app, "route-summary-start");
     let tree = app.accessibility_tree();
-    let (_, region) = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("summary-result")).expect("summary region");
+    let (_, region) = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.author_id() == Some("summary-result"))
+        .expect("summary region");
     assert!(region.is_busy());
-    assert_eq!(tree.nodes.iter().filter(|(_, n)| n.label() == Some("Finding notes for the route summary")).count(), 1);
-    let (_, ring) = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("summary-progress")).expect("spinner");
+    assert_eq!(
+        tree.nodes
+            .iter()
+            .filter(|(_, n)| n.label() == Some("Finding notes for the route summary"))
+            .count(),
+        1
+    );
+    let (_, ring) = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.author_id() == Some("summary-progress"))
+        .expect("spinner");
     assert_eq!(ring.numeric_value(), None);
     assert!(shown(&app, "summary-placeholder-block"));
     assert_eq!(rect(&app, "summary-result"), before);
     advance_loading(&mut app, 79);
     let tree = app.accessibility_tree();
-    let (_, progress) = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("summary-progress")).expect("determinate progress");
+    let (_, progress) = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.author_id() == Some("summary-progress"))
+        .expect("determinate progress");
     assert!(progress.numeric_value().is_some());
     assert!(overlay_focus(&app, "route-summary-start"));
     advance_loading(&mut app, 160);
@@ -637,12 +790,22 @@ fn route_summary_reports_progress_once_and_settles_at_the_same_geometry() {
     assert!(!shown(&app, "summary-placeholder-block"));
     assert!(overlay_focus(&app, "route-summary-start"));
     let tree = app.accessibility_tree();
-    let (_, region) = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("summary-result")).expect("summary region");
+    let (_, region) = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.author_id() == Some("summary-result"))
+        .expect("summary region");
     assert!(!region.is_busy());
-    assert!(tree.nodes.iter().any(|(_, n)| n.live() == Some(hobel::accesskit::Live::Polite)
-        && n.label().is_some_and(|label| label.starts_with("Route summary ready"))));
+    assert!(tree.nodes.iter().any(|(_, n)| {
+        n.live() == Some(hobel::accesskit::Live::Polite)
+            && n.label()
+                .is_some_and(|label| label.starts_with("Route summary ready"))
+    }));
     assert!(app.wake_deadline().is_none());
-    assert!(!app.frame(0.25), "a settled gallery must not draw another frame");
+    assert!(
+        !app.frame(0.25),
+        "a settled gallery must not draw another frame"
+    );
 }
 
 #[test]
@@ -652,7 +815,8 @@ fn reduced_motion_holds_the_placeholder_and_a_retry_cancels_the_old_result() {
     app.frame(0.016);
     focus_loading_command(&mut app, "route-summary-unavailable");
     let spinner_phases = |app: &Runtime<State>| {
-        app.elements().into_iter()
+        app.elements()
+            .into_iter()
             .filter(|element| element.path.contains("/summary-progress/"))
             .map(|element| element.loop_phase)
             .collect::<Vec<_>>()
@@ -661,16 +825,25 @@ fn reduced_motion_holds_the_placeholder_and_a_retry_cancels_the_old_result() {
     assert!(!phases.is_empty());
     advance_loading(&mut app, 20);
     assert_eq!(spinner_phases(&app), phases);
-    let placeholder = app.elements().into_iter().find(|e| e.key.as_deref() == Some("summary-placeholder-block")).expect("still placeholder");
+    let placeholder = app
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("summary-placeholder-block"))
+        .expect("still placeholder");
     assert!(placeholder.loop_phase.is_none());
     focus_loading_command(&mut app, "route-summary-start");
     advance_loading(&mut app, 210);
-    assert!(app.elements().iter().any(|e| e.text.as_deref() == Some("3 active notes in this summary")));
+    assert!(
+        app.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some("3 active notes in this summary"))
+    );
     focus_loading_command(&mut app, "route-summary-unavailable");
     advance_loading(&mut app, 85);
     assert!(app.accessibility_tree().nodes.iter().any(|(_, n)| {
         n.live() == Some(hobel::accesskit::Live::Assertive)
-            && n.label().is_some_and(|label| label.starts_with("Notebook unavailable"))
+            && n.label()
+                .is_some_and(|label| label.starts_with("Notebook unavailable"))
     }));
     assert!(overlay_focus(&app, "route-summary-unavailable"));
     assert!(app.wake_deadline().is_none());
