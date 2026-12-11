@@ -288,13 +288,24 @@ fn shift_extends_and_cmd_a_selects_all_in_a_multi_select_table() {
 }
 
 #[test]
-fn a_selection_follows_its_row_through_a_sort() {
-    let mut rt = runtime(App::new(50, false));
+fn a_selection_follows_its_row_through_a_sort_and_virtual_remount() {
+    let mut rt = runtime(App::new(10_000, false));
     rt.update(|s, tx| s.table.reveal("f7", tx));
-    rt.frame(0.0);
+    settle(&mut rt, 1.0 / 60.0, 80);
+    let row_height = find(&rt, |e| e.role == "row" && e.item_selected)[0].rect[3];
     let r = header(&rt, "size").rect;
     click(&mut rt, r[0] + 20.0, r[1] + r[3] * 0.5);
+    rt.update(|_, tx| tx.scroll_to_instant("table/viewport", 0.0, 0.0));
+    settle(&mut rt, 1.0 / 60.0, 80);
+    assert!(find(&rt, |e| e.key.as_deref() == Some("f7") && e.role == "row").is_empty());
     assert_eq!(rt.state.table.selected().collect::<Vec<_>>(), ["f7"]);
+
+    let row_index = rt.state.files.iter().position(|file| file.id == "f7").expect("sorted row");
+    rt.update(|_, tx| tx.scroll_to_instant("table/viewport", 0.0, row_index as f32 * row_height));
+    settle(&mut rt, 1.0 / 60.0, 80);
+    let selected = find(&rt, |e| e.role == "row" && e.item_selected);
+    assert_eq!(selected.len(), 1);
+    assert_eq!(selected[0].key.as_deref(), Some("f7"));
 }
 
 #[test]
