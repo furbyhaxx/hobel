@@ -36,6 +36,9 @@ use crate::{
     util::*,
 };
 
+#[path = "node/table.rs"]
+mod table;
+
 const RUNTIME_ID_SIZE: usize = 5;
 
 fn runtime_id_from_node_id(id: FullNodeId) -> [i32; RUNTIME_ID_SIZE] {
@@ -851,7 +854,9 @@ fn enqueue_property_change(
     IExpandCollapseProvider,
     IWindowProvider,
     IGridItemProvider,
-    IGridProvider
+    IGridProvider,
+    ITableItemProvider,
+    ITableProvider
 )]
 pub(crate) struct PlatformNode {
     pub(crate) context: Weak<Context>,
@@ -1491,9 +1496,31 @@ impl NodeWrapper<'_> {
     fn grid_column_count(&self) -> i32 {
         as_i32(self.node.data().column_count().unwrap_or(0))
     }
+
+    fn row_or_column_major(&self) -> RowOrColumnMajor {
+        RowOrColumnMajor_Indeterminate
+    }
 }
 
 patterns! {
+    (UIA_TableItemPatternId, ITableItemProvider, ITableItemProvider_Impl, is_grid_item_pattern_supported, (), (
+        fn GetRowHeaderItems(&self) -> Result<*mut SAFEARRAY> {
+            self.resolve_with_context(|node, context| table::item_headers(&node, context, Role::RowHeader))
+        },
+        fn GetColumnHeaderItems(&self) -> Result<*mut SAFEARRAY> {
+            self.resolve_with_context(|node, context| table::item_headers(&node, context, Role::ColumnHeader))
+        }
+    )),
+    (UIA_TablePatternId, ITableProvider, ITableProvider_Impl, is_grid_pattern_supported, (
+        (UIA_TableRowOrColumnMajorPropertyId, RowOrColumnMajor, row_or_column_major, RowOrColumnMajor)
+    ), (
+        fn GetRowHeaders(&self) -> Result<*mut SAFEARRAY> {
+            self.resolve_with_context(|node, context| table::all_headers(&node, context, Role::RowHeader))
+        },
+        fn GetColumnHeaders(&self) -> Result<*mut SAFEARRAY> {
+            self.resolve_with_context(|node, context| table::all_headers(&node, context, Role::ColumnHeader))
+        }
+    )),
     (UIA_GridItemPatternId, IGridItemProvider, IGridItemProvider_Impl, is_grid_item_pattern_supported, (
         (UIA_GridItemRowPropertyId, Row, grid_row, i32),
         (UIA_GridItemColumnPropertyId, Column, grid_column, i32),

@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 13
+  revision: 14
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T13:17:33+01:00"
+  updated_at: "2026-12-11T13:36:33+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 13
-      reason: "Plan resolution from the implemented state and current verification results"
-      changes: ["Linked detailed remaining backlog items, ordered the work and specified host and test gates"]
+    - revision: 14
+      reason: "Record the Windows table header provider"
+      changes: ["Updated grid progress and remaining spoken verification"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -46,10 +46,9 @@ Read `crates/hobel-fluent/src/theme_scope.rs`, `theme.rs`, their tests and the g
 
 ## 2. Table and DataGrid (B-0020)
 
-Read `crates/hobel-fluent/src/table.rs`, `crates/hobel-kit/src/containers/table.rs`, its integration tests and the Windows accessibility adapter. Existing native UIA exposes coordinates, selection and header sort properties, but this does not establish that cell-to-header relationships or spoken announcements work.
+Read `crates/hobel-fluent/src/table.rs`, `crates/hobel-kit/src/containers/table.rs`, its integration tests and the Windows accessibility adapter. Native UIA now exposes coordinates, selection, header sort properties and cell-to-header relationships in the gallery. The spoken announcements remain unverified.
 
-- Query actual Table/TableItem and Grid/GridItem relationships for the running static table and interactive grid. Compare with Microsoft's platform contract; test only supported semantics and do not infer a speech result from an ARIA property.
-- If a relationship is missing, implement it in the generic owner and test logical coordinates, headers, virtualization and sorting without associating another table's nodes.
+- The Windows adapter exposes Table and TableItem relationships. Its native provider test covers static and interactive cells, and the gallery probe verifies each actual cell maps to its visible header. Keep the span, nested-table and remounted-row tests with this change. Do not infer speech from provider properties.
 - Use Narrator Speech Recap for header, selection, clear and both sort directions. Exercise empty and narrow grids and selection through remount.
 - Gate: Kit table integration tests including the 10,000-row fixture, Fluent/gallery tests and recorded native provider and spoken results.
 

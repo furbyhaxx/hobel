@@ -168,7 +168,8 @@ parley_engine = { path = "vendor/parley_engine" }
 # containers; `State::Placeholder` caches its `unspecified_root` COM provider in `Context`, and
 # `Adapter::drop` detaches the HWND (`UiaReturnRawElementProvider(hwnd, 0, 0, None)`) and
 # disconnects all cached UIA COM providers on window teardown; and table cells and tables have
-# UIA's GridItem and Grid patterns (a merged cell's span). Re-made by
+# UIA's GridItem and Grid patterns (a merged cell's span) and TableItem and Table patterns
+# (mounted row and column header relationships). Re-made by
 # `scripts/vendor-accesskit-windows.sh <version>` when AccessKit is bumped; apps that build Hobel
 # patch it too.
 accesskit_windows = { path = "vendor/accesskit_windows" }

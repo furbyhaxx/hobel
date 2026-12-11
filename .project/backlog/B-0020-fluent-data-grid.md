@@ -5,15 +5,15 @@ document:
   title: "Expose Fluent Table and DataGrid over Kit Table"
   description: "Give Fluent apps reusable read-only tables and interactive virtualized grids."
   status: "open"
-  revision: 2
+  revision: 3
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T13:17:33+01:00"
+  updated_at: "2026-12-11T13:36:33+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 2
-      reason: "Update the remaining work after implementation and verification"
-      changes: ["Recorded current behavior, outstanding checks and a concrete resolution"]
+    - revision: 3
+      reason: "Record native table header provider support"
+      changes: ["Updated the implementation and separated provider evidence from spoken verification"]
   kind: "feature"
   priority: "P2"
   scope: ["crates/hobel-fluent/**","crates/hobel-kit/**","crates/hobel/**","vendor/accesskit_windows/**"]
@@ -27,13 +27,12 @@ document:
 
 `crates/hobel-fluent/src/table.rs` wraps Kit `Table` for read-only tables and interactive grids. The gallery archive exercises sorting, row selection and cell navigation. Kit tests cover 10,000 rows, bounded construction and selection across sorting, unmount and remount. Native UI Automation exposes GridItem coordinates, grid Selection and row SelectionItem; the Words header exposes its columnheader ARIA role and ascending/descending sort properties. See the [verification log](../plans/0006-fluent-follow-up/evidence/verification.md).
 
-Narrator's actual cell-header, sorting and selection announcements have not been captured. The Windows adapter implements Grid and GridItem but contains no Table or TableItem provider implementation. Microsoft specifies that the Table pattern exposes column or row headers and its cells implement TableItem. The effect on actual Narrator speech has not yet been established.
+Narrator's actual cell-header, sorting and selection announcements have not been captured. The Windows adapter now exposes Table and TableItem providers and associates mounted cells with indexed row and column headers. Native UI Automation verified the gallery summary and archive cell-to-header names; adapter tests also cover spans, nested tables and reordered, remounted rows. The effect on actual Narrator speech has not yet been established.
 
 ## Resolution
 
-1. Probe the running native grid and read the platform accessibility contract to determine how a cell exposes its associated headers and whether the current UIA patterns suffice. Check both the read-only table and interactive grid, including virtualized cells, logical indices and sorted headers.
-2. If the relationship is missing or incorrect, fix the generic accessibility bridge or Kit semantics at the owning layer. Add meaningful regression coverage for header association, including virtualized and reordered rows, without inventing associations for a different table or unmounted node.
-3. In a foreground Windows session, record Narrator Speech Recap for focus entering cells, both sort directions, row selection and clearing. Check the empty and narrow grid and focus after sort and remount. Fix and rerun any failing behavior.
+1. The Windows adapter and native UIA test now cover the table and cell header relationships for both read-only and interactive examples. Preserve the regression tests and check actual sort and selection changes when running the spoken verification.
+2. In a foreground Windows session, record Narrator Speech Recap for focus entering cells, both sort directions, row selection and clearing. Check the empty and narrow grid and focus after sort and remount. Fix and rerun any failing behavior.
 
 ## Acceptance
 
