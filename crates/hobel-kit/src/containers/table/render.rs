@@ -4,7 +4,7 @@ use hobel::{Align, Color, Cursor, El, el, icon, row, text};
 
 use super::view::{Layout, RowSpec, TableBind};
 use super::window::{self, ColumnItem, ColumnPlan};
-use super::{Cell, CellContent, SortDir, TableColumn, TableState, TableStyle, Width};
+use super::{Cell, CellContent, SortDir, TableColumn, TableState, TableStyle, Width, cell_key};
 use crate::Kit;
 
 pub(super) fn build_row_el(
@@ -45,7 +45,7 @@ pub(super) fn build_row_el(
         }
         Color { a: 1.0, ..spec.bg }
     };
-    if !spec.read_only && spec.cursor_outline && st.multi && st.cursor.as_deref() == Some(id) {
+    if !spec.read_only && !spec.cell_navigation && spec.cursor_outline && st.multi && st.cursor.as_deref() == Some(id) {
         r = r.outline(1.0, -1.0, spec.focus);
     }
     for item in &spec.plan.items {
@@ -59,8 +59,14 @@ pub(super) fn build_row_el(
                 if spec.read_only {
                     el = el.role("cell");
                 }
+                if spec.cell_navigation {
+                    el = el.key(cell_key(id, &c.id));
+                    if st.cursor() == Some(id) && st.active_column(&spec.cols) == Some(c.id.as_str()) {
+                        el = el.outline(1.0, -1.0, spec.focus);
+                    }
+                }
                 if spec.plan.grid_coords {
-                    el = el.column_index(j + 1);
+                    el = el.row_index(i + 1).column_index(j + 1);
                 }
                 if let Some(inset) = sticky_left {
                     el = el.sticky_left(inset).fill(frozen_fill);

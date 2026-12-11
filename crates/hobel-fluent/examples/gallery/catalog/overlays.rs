@@ -236,7 +236,7 @@ fn scoped_appearance(state: &Overlays, theme: &FluentTheme, dark: bool, layer: &
         .surface(super::super::shade(0x17332e), Color::WHITE)
         .density(FluentDensity::Compact)
         .elevation(FluentElevation::Flat);
-    let trigger = memo("scope-trigger-memo", scoped, || {
+    let trigger = memo("scope-open", scoped, || {
         Button::new("scope-open", "Preview export accent")
             .appearance(ButtonAppearance::Primary)
             .build(scoped.theme(), |s: &mut State, _| {

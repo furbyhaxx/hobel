@@ -40,6 +40,7 @@ impl Note {
 }
 
 pub(super) struct State {
+    pub(super) audit_reduce_motion: bool,
     pub(super) archive_grid: hobel_kit::TableState,
     pub(super) archive_summary: hobel_kit::TableState,
     pub(super) catalog: super::catalog::Catalog,
@@ -62,6 +63,7 @@ pub(super) struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
+            audit_reduce_motion: false,
             archive_grid: hobel_kit::TableState::new().key("archive-grid").multi_select(true),
             archive_summary: hobel_kit::TableState::new().key("archive-summary"),
             catalog: Default::default(),

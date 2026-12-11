@@ -1,4 +1,4 @@
-use crate::FluentTheme;
+use crate::{FluentTheme, FluentTransition};
 use hobel::{Cursor, El, TextStyle, Tx, el, icon, row, text};
 use hobel_kit::{Kit, Menu, MenuItem, OverflowGroup, fit_overflow, headless};
 
@@ -197,6 +197,7 @@ impl<S: 'static> BreadcrumbOverflow<S> {
         })
         .build();
         let mut menu = Menu::new(self.key)
+            .presence(Some(theme.transition(FluentTransition::Overlay)))
             .label(self.label)
             .trigger(trigger)
             .open(self.state.is_open())

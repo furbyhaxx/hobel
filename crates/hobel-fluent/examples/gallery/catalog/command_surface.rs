@@ -192,6 +192,8 @@ pub(super) fn view(s: &State, cx: &Cx<State>, theme: &FluentTheme, layer: &mut V
         });
     let bar = CommandBar::new("notebook-bar", "Notebook commands", commands)
         .primary(PRIMARY)
+        .pinned(&["new-note"])
+        .priorities(&[("open-selection", 1)])
         .secondary(&["scratchpad"])
         .open(demo.bar_open)
         .build(s, cx, theme, layer, |s, open, _| {
@@ -214,6 +216,7 @@ pub(super) fn view(s: &State, cx: &Cx<State>, theme: &FluentTheme, layer: &mut V
         .build(s, theme, |s, index, _, _| s.catalog.commands.tab = index);
     let tools = Toolbar::new("preview-tools", "Note preview toolbar", commands)
         .items(&["details", "sort-title", "include-archived"])
+        .pinned(&["details"])
         .open(demo.tools_open)
         .build(s, cx, theme, layer, |s, open, _| {
             s.catalog.commands.tools_open = open

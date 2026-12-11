@@ -5,7 +5,7 @@ use std::rc::Rc;
 use hobel::{El, Tx, col, row, text};
 use hobel_kit::{Kit, Placement, headless, popover};
 
-use crate::{Button, ButtonAppearance, FluentScope, FluentTheme};
+use crate::{Button, ButtonAppearance, FluentScope, FluentTheme, FluentTransition};
 
 /// An anchored surface for supplemental content and related actions.
 pub struct Popover {
@@ -205,4 +205,6 @@ pub(crate) fn surface(body: El, width: f32, theme: &FluentTheme, kit: &Kit) -> E
     popover::raised(kit, chrome, 8.0)
         .fill(theme.surface())
         .border(1.0, theme.stroke)
+        .transition(theme.transition(FluentTransition::Overlay))
+        .token_motion(kit.motion.overlay)
 }

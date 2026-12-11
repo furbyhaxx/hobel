@@ -25,7 +25,7 @@ pub struct DataGrid<S>(KitTable<S>);
 impl<S: 'static> DataGrid<S> {
     /// Use the columns, stable row IDs, cell content and callbacks from a Kit table.
     pub fn new(table: KitTable<S>) -> Self {
-        Self(table)
+        Self(table.cell_navigation())
     }
 
     pub fn build(self, state: &S, theme: &FluentTheme, dark: bool) -> El {
@@ -36,8 +36,8 @@ impl<S: 'static> DataGrid<S> {
 fn build<S: 'static>(table: KitTable<S>, state: &S, theme: &FluentTheme, dark: bool) -> El {
     let kit = theme.kit(dark);
     let style = TableStyle {
-        row_height: 36.0,
-        header_height: 36.0,
+        row_height: theme.scaled_height(36.0),
+        header_height: theme.scaled_height(36.0),
         font: FluentTheme::BODY,
         header_font: FluentTheme::BUTTON,
         text: theme.text(),

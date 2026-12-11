@@ -5,7 +5,7 @@ use std::rc::Rc;
 use hobel::{Cx, El, Tx, row};
 use hobel_kit::{CommandSet, Menu};
 
-use crate::{Button, ButtonAppearance, FluentTheme};
+use crate::{Button, ButtonAppearance, FluentTheme, FluentTransition};
 
 /// Opens a menu of shared application commands.
 pub struct MenuButton<'a, S> {
@@ -86,6 +86,7 @@ impl<'a, S: 'static> MenuButton<'a, S> {
             tx.return_focus(trigger_key.clone(), tx.by_keys());
         };
         let mut menu = Menu::new(&self.key)
+            .presence(Some(theme.transition(FluentTransition::Overlay)))
             .label(self.label)
             .trigger(trigger)
             .open(open)

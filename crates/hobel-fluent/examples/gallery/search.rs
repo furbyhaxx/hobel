@@ -6,8 +6,8 @@ use hobel_icons as glyph;
 
 pub(super) use hobel_fluent::SearchSuggestions as Suggestions;
 
-fn matches(s: &State) -> Vec<usize> {
-    let needle = s.query.text.trim().to_lowercase();
+fn matches(s: &State, query: &str) -> Vec<usize> {
+    let needle = query.trim().to_lowercase();
     if needle.is_empty() {
         return Vec::new();
     }
@@ -22,16 +22,16 @@ fn matches(s: &State) -> Vec<usize> {
         .take(8)
         .collect()
 }
-fn open_note(s: &mut State, id: &str, tx: &mut Tx) {
+pub(super) fn open_note(s: &mut State, id: &str, tx: &mut Tx) {
     if let Ok(index) = id.parse() {
         s.go(Page::Note(index), tx);
         tx.focus("note-title", true);
     }
 }
 
-fn results(s: &State) -> SearchResults {
+pub(super) fn results_for(s: &State, query: &str) -> SearchResults {
     SearchResults::Ready(
-        matches(s)
+        matches(s, query)
             .into_iter()
             .map(|id| {
                 let note = &s.notes[id];
@@ -68,8 +68,9 @@ pub(super) fn build(s: &State, t: &FluentTheme) -> (El, Option<El>) {
         SearchBinding {
             edit: |s| &mut s.query,
             suggestions: |s| &mut s.suggestions,
-            results,
+            results: |s| results_for(s, &s.query.text),
             choose: open_note,
+            on_query_change: None,
         },
         t,
     )

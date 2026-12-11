@@ -1,9 +1,10 @@
 //! The field guide's habitat, query and tag inputs.
 
 use super::{State, card};
-use hobel::{El, col, text};
+use hobel::{El, TextEdit, col, text};
 use hobel_fluent::{
-    Button, ChoiceOption, EditableChoice, EditableChoiceState, FluentTheme, Tag, TagGroup,
+    Button, ChoiceOption, EditableChoice, EditableChoiceState, FluentTheme, SearchBinding,
+    SearchSuggestions, SuggestingSearchBox, Tag, TagGroup,
 };
 
 #[derive(Default)]
@@ -12,6 +13,8 @@ pub(super) struct Choices {
     pub(super) query: EditableChoiceState,
     pub(super) tags: EditableChoiceState,
     hidden_filters: u8,
+    note_search: TextEdit,
+    note_suggestions: SearchSuggestions,
 }
 
 impl Choices {
@@ -19,6 +22,7 @@ impl Choices {
         self.habitat.dismiss();
         self.query.dismiss();
         self.tags.dismiss();
+        self.note_suggestions = SearchSuggestions::default();
     }
 }
 
@@ -108,9 +112,32 @@ pub(super) fn view(s: &State, theme: &FluentTheme, layer: &mut Vec<El>) -> El {
             format!("Selected {} ({detail})", value.label())
         })
     });
+    let (notes, popup) = SuggestingSearchBox {
+        key: "guide-search",
+        placeholder: "Search field notes",
+        clear_label: "Clear field notes search",
+        results_label: "Matching field notes",
+        empty_label: "No matching notes",
+        footer: None,
+    }
+    .build(
+        s,
+        &choices.note_search,
+        &choices.note_suggestions,
+        SearchBinding {
+            edit: |s: &mut State| &mut s.catalog.choices.note_search,
+            suggestions: |s: &mut State| &mut s.catalog.choices.note_suggestions,
+            results: |s| super::super::search::results_for(s, &s.catalog.choices.note_search.text),
+            choose: super::super::search::open_note,
+            on_query_change: None,
+        },
+        theme,
+    );
+    layer.extend(popup);
     card("Field guide inputs", theme)
         .max_w(528.0)
         .self_start()
+        .child(notes)
         .child(
             col()
                 .gap(5.0)

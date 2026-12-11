@@ -5,7 +5,7 @@ use std::rc::Rc;
 use hobel::{Anim, Cursor, El, Icon, Tx, col, icon};
 use hobel_kit::headless::Disclosure;
 
-use crate::{AccordionState, Divider, FluentTheme, Panel, SettingsRow};
+use crate::{AccordionState, Divider, FluentTheme, FluentTransition, Panel, SettingsRow};
 
 /// A setting with an always-visible heading and optional content immediately below it.
 pub struct Expander<'a> {
@@ -97,6 +97,7 @@ impl<'a> Expander<'a> {
             .content_with(content)
             .on_toggle_tx(toggle)
             .build_parts();
+        let body = body.map(|body| body.transition(theme.transition(FluentTransition::Disclosure)));
         let heading = match self.heading_level {
             Some(level) => col().w_full().role("heading").level(level).child(trigger),
             None => trigger,

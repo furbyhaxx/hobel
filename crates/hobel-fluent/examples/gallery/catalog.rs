@@ -502,6 +502,7 @@ fn commands(s: &State, t: &FluentTheme, k: &Kit, layer: &mut Vec<El>) -> El {
             tx.focus("note-title", true);
         });
     Dialog::new("create-dialog", "Create a note?")
+        .presence(Some(t.transition(hobel_fluent::FluentTransition::Overlay)))
         .open(matches!(s.catalog.surface, Surface::Dialog))
         .description("A blank note will open in your notebook.")
         .fit()

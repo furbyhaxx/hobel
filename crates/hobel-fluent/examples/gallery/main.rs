@@ -30,6 +30,9 @@ fn shade(rgb: u32) -> Color {
 }
 
 fn view(s: &State, cx: &mut Cx<State>) -> El {
+    if s.audit_reduce_motion {
+        cx.reduced_motion(true);
+    }
     let forced = cx.system_contrast().is_some();
     let theme = FluentTheme::for_window(cx);
     theme.apply_caption(cx, s.focused);
@@ -299,6 +302,12 @@ fn main() {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Commands;
                 s.catalog.open_overlay_exhibit();
+            }),
+            ("overlays-reduced-motion", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Commands;
+                s.catalog.open_overlay_exhibit();
+                s.audit_reduce_motion = true;
             }),
             ("fields", |s: &mut State| {
                 s.open(Page::Components);

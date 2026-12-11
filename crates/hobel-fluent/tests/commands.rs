@@ -196,14 +196,20 @@ fn resizing_moves_commands_to_overflow_with_their_live_state() {
             .iter()
             .all(|el| el.key.as_deref() != Some("bar-more"))
     );
-    rt.set_viewport((188.0, 460.0), 1.0);
+    rt.update(|_, tx| tx.focus("bar-toggle", true));
     rt.frame(0.016);
+    assert!(has_focus(&rt, "bar-toggle"));
+    rt.set_viewport((188.0, 460.0), 1.0);
+    for _ in 0..3 {
+        rt.frame(0.016);
+    }
     assert!(
         rt.elements()
             .iter()
             .all(|el| el.key.as_deref() != Some("bar-toggle") || el.exiting)
     );
-    click(&mut rt, "bar-more");
+    assert!(has_focus(&rt, "bar-more"));
+    key(&mut rt, Key::Enter);
     let tree = rt.accessibility_tree();
     let (_, toggle) = tree
         .nodes

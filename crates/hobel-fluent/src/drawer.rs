@@ -2,10 +2,10 @@
 
 use std::rc::Rc;
 
-use hobel::{Edge, El, Transition, Tx, col, el, row, text};
+use hobel::{Edge, El, Tx, col, el, row, text};
 use hobel_kit::{Kit, headless, popover};
 
-use crate::{Button, ButtonAppearance, FluentTheme};
+use crate::{Button, ButtonAppearance, FluentTheme, FluentTransition};
 
 pub use hobel_kit::headless::{DrawerEdge, DrawerViewport};
 
@@ -88,20 +88,10 @@ impl Drawer {
         let panel = self.panel(theme, Rc::clone(&close));
         let panel = kit.elevate(panel, &kit.elevation.floating);
         let scrim = el().fill(kit.c.scrim);
-        let (panel, scrim) = if theme.forced_colors() {
-            (panel, scrim)
-        } else {
-            // Fade only at the edge so the drawer keeps the covered content occluded.
-            let mut slide = Transition::move_edge(direction).fade_last(0.02);
-            slide.insertion.opacity = 0.0;
-            slide.insertion.opacity_window = (0.0, 0.20);
-            (
-                panel.transition(slide).token_motion(kit.motion.overlay),
-                scrim
-                    .transition(Transition::opacity())
-                    .token_motion(kit.motion.overlay),
-            )
-        };
+        let panel = panel.transition(theme.transition(FluentTransition::Drawer(direction)))
+            .token_motion(kit.motion.overlay);
+        let scrim = scrim.transition(theme.transition(FluentTransition::Overlay))
+            .token_motion(kit.motion.overlay);
         drawer.modal(panel, scrim, viewport, trigger, layer, move |s, tx| {
             close(s, tx)
         });

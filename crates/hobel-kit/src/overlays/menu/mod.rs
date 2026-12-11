@@ -16,7 +16,7 @@ mod tests;
 
 pub use item::MenuItem;
 
-use hobel::{Color, El, Key, KeyEvent, PointerPress, Tx, col, el, row, text};
+use hobel::{Color, El, Key, KeyEvent, PointerPress, Transition, Tx, col, el, row, text};
 
 use super::overlay::{Modal, Placement, anchor_trigger, dismissal_tx, push_anchored_modal, scrim_key, trigger_key};
 use super::popover::fit_scroll_bar;
@@ -130,6 +130,7 @@ struct RowHover {
 
 /// A dropdown menu: `Menu::new("file").trigger(button).item(..).open(s.open).build(&kit, &mut layer)`.
 pub struct Menu {
+    transition: Option<Transition>,
     key: String,
     label: Option<String>,
     trigger: Option<El>,
@@ -178,6 +179,7 @@ struct MenuStyle {
 impl Menu {
     pub fn new(key: impl Into<String>) -> Menu {
         Menu {
+            transition: None,
             key: key.into(),
             label: None,
             trigger: None,
@@ -213,6 +215,11 @@ impl Menu {
     }
     pub fn trigger(mut self, t: El) -> Self {
         self.trigger = Some(t);
+        self
+    }
+    /// Set the presence transition for the mounted menu surface.
+    pub fn presence(mut self, transition: Option<Transition>) -> Self {
+        self.transition = transition;
         self
     }
     pub fn item(mut self, i: MenuItem) -> Self {
@@ -579,7 +586,11 @@ impl Menu {
         let return_to = self.focus_return.take().unwrap_or_else(|| anchor.to_owned());
         let wheel_outside = self.modal_wheel_outside;
         let handler = self.surface_key_handler.take();
+        let transition = self.transition.take();
         let mut surface = self.surface(k, &tree, &mut subs).focus_return(return_to);
+        if let Some(transition) = transition {
+            surface = surface.transition(transition).token_motion(k.motion.overlay);
+        }
         if let Some(handler) = handler {
             surface = handler(surface);
         }

@@ -44,12 +44,14 @@ use crate::Kit;
 use crate::grip::Grip;
 use crate::list_nav::{NavAction, NavPolicy, page_size};
 
+mod cells;
 mod order;
 mod render;
 mod view;
 mod window;
 
 pub use view::Table;
+use cells::cell_key;
 
 /// Which way a column sorts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -350,6 +352,7 @@ pub struct TableState {
     resize: Grip<ColumnDrag>,
     selected: HashSet<String>,
     cursor: Option<String>,
+    active_column: Option<String>,
     /// Where the cursor's row was last seen, to find it again without a scan.
     cursor_hint: std::cell::Cell<usize>,
     anchor: Option<String>,
@@ -382,6 +385,7 @@ impl TableState {
             resize: Grip::Idle,
             selected: HashSet::new(),
             cursor: None,
+            active_column: None,
             cursor_hint: std::cell::Cell::new(0),
             anchor: None,
             anchor_hint: std::cell::Cell::new(0),

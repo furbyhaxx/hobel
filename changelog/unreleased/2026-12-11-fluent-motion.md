@@ -1,0 +1,1 @@
+- Use shared Fluent presence transitions for overlays, drawers and disclosures, with immediate changes under reduced motion and system contrast.

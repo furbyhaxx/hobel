@@ -5,7 +5,7 @@ use std::rc::Rc;
 use hobel::{Anim, Cursor, Cx, El, Tx, icon, row, text};
 use hobel_kit::{Command, CommandSet, Menu, OverflowGroup, fit_overflow, headless};
 
-use crate::{FluentTheme, Tooltip};
+use crate::{FluentTheme, FluentTransition, Tooltip};
 
 const BUTTON_HEIGHT: f32 = 34.0;
 const GAP: f32 = 4.0;
@@ -17,6 +17,8 @@ pub struct CommandBar<'a, S> {
     commands: &'a CommandSet<S>,
     primary: &'a [&'a str],
     secondary: &'a [&'a str],
+    priorities: &'a [(&'a str, i32)],
+    pinned: &'a [&'a str],
     open: bool,
 }
 
@@ -32,6 +34,8 @@ impl<'a, S: 'static> CommandBar<'a, S> {
             commands,
             primary: &[],
             secondary: &[],
+            priorities: &[],
+            pinned: &[],
             open: false,
         }
     }
@@ -43,6 +47,18 @@ impl<'a, S: 'static> CommandBar<'a, S> {
 
     pub fn secondary(mut self, ids: &'a [&'a str]) -> Self {
         self.secondary = ids;
+        self
+    }
+
+    /// Prefer higher-priority commands when there is insufficient room for every command.
+    pub fn priorities(mut self, priorities: &'a [(&'a str, i32)]) -> Self {
+        self.priorities = priorities;
+        self
+    }
+
+    /// Reserve space for these primary commands before fitting other commands.
+    pub fn pinned(mut self, ids: &'a [&'a str]) -> Self {
+        self.pinned = ids;
         self
     }
 
@@ -81,10 +97,15 @@ impl<'a, S: 'static> CommandBar<'a, S> {
             .map_or(cx.window_size().0, |size| size[0]);
         let groups: Vec<_> = widths
             .iter()
-            .map(|&width| OverflowGroup {
+            .zip(&primary)
+            .map(|(&width, command)| OverflowGroup {
                 width,
-                priority: 0,
-                pinned: false,
+                priority: self
+                    .priorities
+                    .iter()
+                    .find_map(|&(id, priority)| (id == command.id()).then_some(priority))
+                    .unwrap_or(0),
+                pinned: self.pinned.contains(&command.id()),
             })
             .collect();
         let has_secondary = !secondary.is_empty();
@@ -165,6 +186,7 @@ impl<'a, S: 'static> CommandBar<'a, S> {
         };
         let dismiss = close.clone();
         let mut menu = Menu::new(&self.key)
+            .presence(Some(theme.transition(FluentTransition::Overlay)))
             .trigger(more)
             .open(open)
             .label("More commands")
@@ -202,6 +224,16 @@ impl<'a, S: 'static> Toolbar<'a, S> {
 
     pub fn items(mut self, ids: &'a [&'a str]) -> Self {
         self.0 = self.0.primary(ids);
+        self
+    }
+
+    pub fn priorities(mut self, priorities: &'a [(&'a str, i32)]) -> Self {
+        self.0 = self.0.priorities(priorities);
+        self
+    }
+
+    pub fn pinned(mut self, ids: &'a [&'a str]) -> Self {
+        self.0 = self.0.pinned(ids);
         self
     }
 

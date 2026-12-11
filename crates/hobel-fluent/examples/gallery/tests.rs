@@ -53,8 +53,51 @@ fn archive_presents_a_summary_and_opens_the_selected_grid_row() {
     );
     click(&mut app, "note-3");
     assert_eq!(app.state.archive_grid.selected_len(), 1);
+    press(&mut app, Key::Right);
+    assert!(
+        app.accessibility_json()
+            .to_string()
+            .contains(r#""activeDescendant":"cell-6-note-3words""#)
+    );
     press(&mut app, Key::Enter);
     assert_eq!(app.state.page, Page::Note(3));
+}
+
+#[test]
+fn archive_grid_wraps_keyboard_navigation_in_rtl_without_extra_tab_stops() {
+    let mut app = Runtime::new(
+        State::default(),
+        |s, cx| {
+            let theme = FluentTheme::for_window(cx);
+            col()
+                .dir(hobel::Direction::Rtl)
+                .w_full()
+                .child(archive::view(s, &theme, cx.system_dark()))
+                .child(
+                    Button::new("after-archive", "Return to notebook")
+                        .build(&theme, |_: &mut State, _| {}),
+                )
+        },
+        (230.0, 550.0),
+        Env::new(true, 1.0),
+    );
+    app.frame(0.0);
+    press(&mut app, Key::Tab);
+    assert!(overlay_focus(&app, "archive-grid"));
+    press(&mut app, Key::Left);
+    assert!(
+        app.accessibility_json()
+            .to_string()
+            .contains(r#""activeDescendant":"cell-6-note-3title""#)
+    );
+    press(&mut app, Key::Left);
+    assert!(
+        app.accessibility_json()
+            .to_string()
+            .contains(r#""activeDescendant":"cell-6-note-3words""#)
+    );
+    press(&mut app, Key::Tab);
+    assert!(overlay_focus(&app, "after-archive"));
 }
 
 #[test]
@@ -198,6 +241,25 @@ fn typing_and_resizing_preserve_the_page_and_edit_focus() {
     press(&mut app, Key::Text("er".into()));
     assert_eq!(app.state.query.text, "river");
     assert_eq!(rect(&app, "search-popup")[2], rect(&app, "search-field")[2]);
+    press(&mut app, Key::Enter);
+    assert_eq!(app.state.page, Page::Note(0));
+}
+
+#[test]
+fn titlebar_search_moves_below_caption_band_at_large_text_without_remounting() {
+    let mut app = gallery();
+    click(&mut app, "search");
+    press(&mut app, Key::Text("riv".into()));
+    app.set_system_text_scale(2.0);
+    for _ in 0..30 {
+        app.frame(0.016);
+    }
+    let [_, top, _, height] = rect(&app, "search-field");
+    assert!(top >= 48.0, "search field top {top}, height {height}");
+    assert_eq!(height, 68.0);
+    assert!(overlay_focus(&app, "search"));
+    press(&mut app, Key::Text("er".into()));
+    assert_eq!(app.state.query.text, "river");
     press(&mut app, Key::Enter);
     assert_eq!(app.state.page, Page::Note(0));
 }
@@ -528,6 +590,48 @@ fn overlay_focus(app: &Runtime<State>, key: &str) -> bool {
     app.elements()
         .iter()
         .any(|e| e.focused && e.key.as_deref() == Some(key))
+}
+
+#[test]
+fn scoped_popover_stays_mounted_when_its_accent_changes() {
+    let mut app = overlay_gallery();
+    app.set_viewport((1502.0, 1100.0), 1.0);
+    app.frame(0.016);
+    click(&mut app, "scope-open");
+    assert!(shown(&app, "scope-preview-content"));
+    let before = rect(&app, "scope-preview-content");
+    click(&mut app, "scope-change-accent");
+    assert!(shown(&app, "scope-preview-content"));
+    assert_eq!(rect(&app, "scope-preview-content"), before);
+}
+
+#[test]
+fn in_content_search_at_large_text_keeps_its_own_query_and_opens_a_note() {
+    let mut app = gallery();
+    app.update(|s, _| {
+        s.open(Page::Components);
+        s.catalog.exhibit = catalog::Exhibit::Editors;
+        s.catalog.open_picker_exhibit();
+    });
+    app.set_viewport((390.0, 870.0), 1.0);
+    app.set_system_text_scale(2.0);
+    app.frame(0.016);
+    app.update(|_, tx| {
+        tx.instant();
+        tx.scroll_into_view("guide-search-field");
+    });
+    for _ in 0..4 {
+        app.frame(0.016);
+    }
+    assert_eq!(rect(&app, "guide-search-field")[3], 68.0);
+    click(&mut app, "guide-search");
+    assert!(overlay_focus(&app, "guide-search"));
+    press(&mut app, Key::Text("river".into()));
+    assert!(shown(&app, "guide-search-match-0"));
+    assert!(app.state.query.text.is_empty());
+    press(&mut app, Key::Down);
+    press(&mut app, Key::Enter);
+    assert_eq!(app.state.page, Page::Note(0));
 }
 
 #[test]

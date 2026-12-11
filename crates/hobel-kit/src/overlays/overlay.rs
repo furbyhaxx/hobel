@@ -161,6 +161,7 @@ pub fn scrim_tx<S: 'static>(key: impl Into<String>, close: impl Fn(&mut S, &mut 
     let close = Rc::new(close);
     let secondary = close.clone();
     el().key(key)
+        .transition(hobel::Transition::none())
         .role("none")
         .absolute(0.0, 0.0)
         .w_full()

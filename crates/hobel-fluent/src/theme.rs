@@ -7,6 +7,8 @@ use hobel::{Color, Cx, SystemContrast, TextStyle};
 pub struct FluentTheme {
     pub(crate) density: FluentDensity,
     pub(crate) overlay_elevation: FluentElevation,
+    pub(crate) reduced_motion: bool,
+    text_scale_percent: u16,
     pub(crate) forced_colors: bool,
     pub(crate) canvas: Color,
     pub(crate) surface: Color,
@@ -77,10 +79,15 @@ impl FluentTheme {
         }
     }
 
+    /// Expand fixed-height text surfaces along with the window's text scale.
+    pub fn scaled_height(self, height: f32) -> f32 {
+        height * f32::from(self.text_scale_percent) / 100.0
+    }
+
     /// Resolves the current light, dark, or system contrast palette. Pass the resolved
     /// theme as part of the version of any memo that captures it.
     pub fn from_context<S>(cx: &Cx<S>) -> Self {
-        match cx.system_contrast() {
+        let mut theme = match cx.system_contrast() {
             Some(colors) => Self::system_contrast(colors),
             None => {
                 let accent = cx.accent();
@@ -94,7 +101,10 @@ impl FluentTheme {
                 theme.caption_hover = Self::caption_fill(cx.accent_for_appearance(false).mix(accent, 0.13));
                 theme
             }
-        }
+        };
+        theme.reduced_motion = cx.is_reduced_motion();
+        theme.text_scale_percent = (cx.system_text_scale().max(1.0) * 100.0).round() as u16;
+        theme
     }
 
     /// Resolve the window theme, style help tooltips and use a pointing hand for enabled press
@@ -209,6 +219,8 @@ impl FluentTheme {
         Self {
             density: FluentDensity::Standard,
             overlay_elevation: FluentElevation::Standard,
+            reduced_motion: false,
+            text_scale_percent: 100,
             forced_colors: true,
             canvas: colors.window,
             surface: colors.window,
@@ -255,6 +267,8 @@ impl FluentTheme {
         Self {
             density: FluentDensity::Standard,
             overlay_elevation: FluentElevation::Standard,
+            reduced_motion: false,
+            text_scale_percent: 100,
             forced_colors: false,
             canvas: pick(0xf3f3f3, 0x202020),
             surface,

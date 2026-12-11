@@ -82,7 +82,7 @@ pub(super) fn view(s: &State, theme: &FluentTheme, dark: bool) -> El {
     col()
         .w_full()
         .gap(16.0)
-        .child(Table::new(summary).build(s, theme, dark).h(72.0))
+        .child(Table::new(summary).build(s, theme, dark).h(theme.scaled_height(72.0)))
         .child(viewport)
 }
 

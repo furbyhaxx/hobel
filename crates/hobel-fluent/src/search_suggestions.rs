@@ -66,6 +66,8 @@ pub struct SearchBinding<S> {
     pub suggestions: fn(&mut S) -> &mut SearchSuggestions,
     pub results: fn(&S) -> SearchResults,
     pub choose: fn(&mut S, &str, &mut Tx),
+    /// Start or cancel an app-owned request after committed edits and explicit clearing.
+    pub on_query_change: Option<fn(&mut S, &mut Tx)>,
 }
 
 /// Chrome and localized labels for an editor with an anchored suggestion surface.
@@ -107,10 +109,11 @@ impl SuggestingSearchBox<'_> {
             edit: access,
             suggestions,
             choose,
+            on_query_change,
             ..
         } = binding;
         let input_key = key.clone();
-        let mut field = SearchBox::with_input(
+        let mut field = SearchBox::with_clear_changed(
             &key,
             self.placeholder,
             self.clear_label,
@@ -122,9 +125,12 @@ impl SuggestingSearchBox<'_> {
                     .role("combobox")
                     .has_popup(HasPopup::Listbox)
                     .expanded(open)
-                    .on_input_change(move |s: &mut S, _| {
+                    .on_input_change(move |s: &mut S, tx| {
                         let show = !access(s).text.trim().is_empty();
                         suggestions(s).step(SuggestionEvent::Edit { show }, &[]);
+                        if let Some(changed) = on_query_change {
+                            changed(s, tx);
+                        }
                     })
                     .on_focus_change(move |s: &mut S, focused, _| {
                         let show = focused && !access(s).text.trim().is_empty();
@@ -141,6 +147,7 @@ impl SuggestingSearchBox<'_> {
                 }
                 input
             },
+            on_query_change,
         )
         .key(&field_key)
         .no_window_drag();
@@ -274,6 +281,7 @@ fn search_key<S: 'static>(
         suggestions,
         results,
         choose,
+        on_query_change,
     } = *binding;
     if ev.key == Key::Tab && !ev.mods.ctrl && !ev.mods.alt && !ev.mods.cmd {
         suggestions(s).step(SuggestionEvent::Dismiss, &[]);
@@ -283,6 +291,9 @@ fn search_key<S: 'static>(
         let edit = access(s);
         if ev.key == Key::Escape && edit.preedit().is_none() && !edit.text.is_empty() {
             edit.clear();
+            if let Some(changed) = on_query_change {
+                changed(s, tx);
+            }
             return true;
         }
         return false;
