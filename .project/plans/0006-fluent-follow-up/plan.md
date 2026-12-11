@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 10
+  revision: 11
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T10:13:35+01:00"
+  updated_at: "2026-12-11T10:46:12+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 10
-      reason: "Close shared priority overflow acceptance"
-      changes: ["Linked exact-fit, resize, RTL and breadcrumb evidence"]
+    - revision: 11
+      reason: "Identify the foreground Windows and browser checks still outstanding"
+      changes: ["Recorded verified native provider and motion behavior and named the remaining host exercises"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -24,7 +24,7 @@ Use [Microsoft's Fluent 2 React catalog](https://fluent2.microsoft.design/compon
 
 ## Progress and dependencies
 
-The [verification log](evidence/verification.md) records the native archive replay and keyboard focus moving to command overflow. The WebAssembly gallery was exercised at a 320 CSS pixel viewport with no document overflow. Actual browser zoom and native spoken output remain to be checked. The reduced-motion replay passed. Normal motion still has a reproducible first-open hitch.
+The [verification log](evidence/verification.md) records native archive grid selection and clearing, title-bar search across displays, and focus moving to command overflow. The WebAssembly gallery was exercised at a 320 CSS pixel viewport with no document overflow. Reduced-motion replay and the live policy-change tests passed. The native normal-motion replay improved after pipeline warmup, while cold headless rendering still reports a first-open hitch.
 
 The export appearance preview uses a nested theme for buttons and its open popover. A mounted test confirmed that changing the scoped accent keeps the open popover mounted and rethemes it. The contrast and density tests validate resolved tokens. The remaining host check is a live system accent change.
 
@@ -84,6 +84,15 @@ Define and resolve motion presets alongside the effective theme, using Hobel's e
 ## Slice 8 — Accessibility closure
 
 Re-run the baseline and complete the matrix for all slices. Treat focus traps, clipped controls, unreadable focus, stale selection announcements, and broken native window interactions as acceptance failures on supported hosts. Fix each in its owning layer and rerun the affected row. Document the host and limits of spoken results and distinguish native text scale, mixed-monitor DPI, narrow window stress and browser zoom.
+
+### Foreground Windows and browser follow-ups
+
+| Check | Reproduction | Current evidence |
+| --- | --- | --- |
+| Narrator speech | On a foreground Windows desktop, use Speech Recap after selecting a search match, selecting and clearing an archive row, and removing an active filter. Check the current control name, state and each explicit status utterance. | Windows UI Automation and runtime live-status checks passed. Narrator did not start on the isolated desktop. |
+| Physical drag and Snap Layouts | With title-bar search populated, drag from free space, open the maximize flyout, select a snap zone, then close the window with the native close button. Repeat the hit checks at 100% and 150% DPI. | Native hit testing and maximize/restore passed at the available DPI settings. The current desktop rejected pointer movement. |
+| System appearance while an overlay is open | Open Export appearance, change the Windows accent and contrast, verify both the scoped overlay and a sibling, then restore the original settings. | A mounted overlay, separate-window runtime and forced-color fixture were tested. The system Settings window was unavailable on the isolated desktop. |
+| Browser zoom | In a desktop browser with page zoom controls, zoom to 400% and exercise search, command overflow and horizontal grid navigation. | The in-app browser passed the 320 CSS px reflow check using the viewport override. It did not expose actual browser zoom. A standalone Chrome run with a disposable profile failed before loading the gallery because its GPU process could not start on this desktop. |
 
 ## Verification and closeout
 
