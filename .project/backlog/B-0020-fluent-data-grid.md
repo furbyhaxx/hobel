@@ -5,39 +5,39 @@ document:
   title: "Expose Fluent Table and DataGrid over Kit Table"
   description: "Give Fluent apps reusable read-only tables and interactive virtualized grids."
   status: "open"
-  revision: 1
+  revision: 2
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T08:09:02+01:00"
+  updated_at: "2026-12-11T13:17:33+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 1
-      reason: "Track a gap found in the Fluent 2 audit"
-      changes: ["Added implementation scope and acceptance criteria"]
+    - revision: 2
+      reason: "Update the remaining work after implementation and verification"
+      changes: ["Recorded current behavior, outstanding checks and a concrete resolution"]
   kind: "feature"
   priority: "P2"
-  scope: ["crates/hobel-fluent/**","crates/hobel-kit/**"]
+  scope: ["crates/hobel-fluent/**","crates/hobel-kit/**","crates/hobel/**","vendor/accesskit_windows/**"]
 ---
 
-# Expose Fluent Table and DataGrid over Kit Table
+# Complete Fluent Table and DataGrid accessibility
 
-See [PLAN-0006](../plans/0006-fluent-follow-up/plan.md#slice-1--table-and-datagrid) for sequence and verification.
+[PLAN-0006](../plans/0006-fluent-follow-up/plan.md#2-table-and-datagrid-b-0020) owns the execution sequence.
 
-## Current behavior
+## Current implementation and evidence
 
-Kit `Table` already owns row virtualization, a sticky header, sortable and resizable columns, selection and row-based keyboard movement. Fluent collections currently style rows and file-drop surfaces. [Kit table](../../crates/hobel-kit/src/containers/table.rs#L1) · [Fluent collections](../../crates/hobel-fluent/src/collections.rs#L1)
+`crates/hobel-fluent/src/table.rs` wraps Kit `Table` for read-only tables and interactive grids. The gallery archive exercises sorting, row selection and cell navigation. Kit tests cover 10,000 rows, bounded construction and selection across sorting, unmount and remount. Native UI Automation exposes GridItem coordinates, grid Selection and row SelectionItem; the Words header exposes its columnheader ARIA role and ascending/descending sort properties. See the [verification log](../plans/0006-fluent-follow-up/evidence/verification.md).
 
-## Target behavior
+Narrator's actual cell-header, sorting and selection announcements have not been captured. The Windows adapter implements Grid and GridItem but contains no Table or TableItem provider implementation. Microsoft specifies that the Table pattern exposes column or row headers and its cells implement TableItem. The effect on actual Narrator speech has not yet been established.
 
-- Build Fluent table styling on Kit's table layout and state. A read-only table presents header and cell relationships, with no grid navigation or selection. The DataGrid adds keyboard navigation, sorting and optional single or multiple row selection.
-- Use stable row and column IDs. Callers own the data and sort order. Use Kit's selection state and callbacks for app effects. Preserve the active item on a sort or reorder when its ID is present and choose a deterministic fallback when it is removed.
-- Map hover, focus, sort indicators and selected backgrounds to Fluent roles. Pin the header while scrolling vertically. At narrow widths allow horizontal scrolling within the table surface and retain keyboard access to every column.
-- Keep virtualization, stable focus and generic semantics in Kit or Hobel. Use existing Fluent theme conversion for the first release. Row editing and column reordering sit outside this slice.
+## Resolution
+
+1. Probe the running native grid and read the platform accessibility contract to determine how a cell exposes its associated headers and whether the current UIA patterns suffice. Check both the read-only table and interactive grid, including virtualized cells, logical indices and sorted headers.
+2. If the relationship is missing or incorrect, fix the generic accessibility bridge or Kit semantics at the owning layer. Add meaningful regression coverage for header association, including virtualized and reordered rows, without inventing associations for a different table or unmounted node.
+3. In a foreground Windows session, record Narrator Speech Recap for focus entering cells, both sort directions, row selection and clearing. Check the empty and narrow grid and focus after sort and remount. Fix and rerun any failing behavior.
 
 ## Acceptance
 
-- Show static table and interactive DataGrid in Field Notes. Walk sorting in both directions, selection and clearing, arrow navigation between cells, entering and leaving the grid with Tab, and revealing an offscreen active cell. Verify behavior with empty data and columns narrower than their labels.
-- Assert exposed table/grid and header/cell roles, sort direction, selected state and logical row/column indices for virtual rows. Confirm header, sort and selection announcements on Windows.
-- Use synthetic data with at least 10,000 rows. Assert that the number of built rows stays tied to viewport plus overscan and that a row retains identity through sorting and remounting. Reuse `crates/hobel-kit/tests/integration/table.rs`.
+- Static and interactive tables retain their distinct behavior; roles, logical coordinates, relevant header relationships, sorting and selection are available through the native provider and match the visible data.
+- Narrator announces the relevant header, sort and selection changes, and the 10,000-row virtualization and stable-identity tests remain green.
 
-Microsoft's React package presents Table primitives and a higher-level DataGrid with built-in interactive features. [Fluent Table and DataGrid](https://github.com/microsoft/fluentui/blob/master/packages/react-components/react-table/library/README.md)
+References: [Fluent Table and DataGrid](https://github.com/microsoft/fluentui/blob/master/packages/react-components/react-table/library/README.md), [UI Automation table patterns](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-implementingtable).

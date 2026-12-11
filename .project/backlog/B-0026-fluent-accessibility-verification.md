@@ -5,38 +5,39 @@ document:
   title: "Verify Fluent accessibility across controls and layouts"
   description: "Capture reproducible keyboard, assistive technology and reflow coverage and fix gaps in their owning layer."
   status: "open"
-  revision: 1
+  revision: 2
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T08:09:02+01:00"
+  updated_at: "2026-12-11T13:17:33+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 1
-      reason: "Track a gap found in the Fluent 2 audit"
-      changes: ["Added implementation scope and acceptance criteria"]
+    - revision: 2
+      reason: "Update the remaining work after implementation and verification"
+      changes: ["Recorded current behavior, outstanding checks and a concrete resolution"]
   kind: "chore"
   priority: "P2"
   scope: ["crates/hobel-fluent/**","crates/hobel-kit/**","crates/hobel/**"]
 ---
 
-# Verify Fluent accessibility across controls and layouts
+# Finish Fluent accessibility and layout verification
 
-See [PLAN-0006](../plans/0006-fluent-follow-up/plan.md#slice-8--accessibility-closure) for sequence and verification.
+[PLAN-0006](../plans/0006-fluent-follow-up/plan.md#5-accessibility-matrix-b-0026) owns the execution sequence. Component-specific failures belong to their owning backlog item or a new scoped item.
 
-## Current behavior
+## Current implementation and evidence
 
-Field Notes has a documented Windows replay and spot checks for Narrator, contrast theme, live accent and DPI transitions. Coverage still varies by control. The audit identified missing systematic evidence for text scaling, narrow reflow and component-by-component keyboard/announcement behavior. See [the running evidence](../plans/0004-fluent-ui/evidence/running/results.md#foreground-windows-verification).
+The [verification log](../plans/0006-fluent-follow-up/evidence/verification.md) records runtime keyboard and accessibility-tree checks, RTL and long-label fixtures, simulated 200% text, UIA grid selection, and browser interaction at a 320 CSS px viewport. Kit accessibility and Fluent/gallery suites passed. Prior Windows baseline captures cover several system settings, but do not prove all current surfaces. Viewport emulation is not actual 400% browser zoom, UIA properties are not Narrator speech, and simulated text scale is not Windows text scaling.
 
-## Target behavior
+## Resolution
 
-- Build a repeatable matrix from the existing replay with first-class keyboard, pointer and screen reader scenarios for grid, button menus, toolbar overflow, breadcrumb, title-bar search and tags. Include disabled, empty and loading states as relevant. Check accessibility roles, relationships and focus in automated tests and supplement them with spoken output from Narrator.
-- Verify light, dark, Windows contrast themes, a live accent change, reduced motion, left-to-right and right-to-left and a long-string locale fixture. Exercise a 100% to 150% mixed-display transition, 200% text scaling independently of DPI, and a compact window with keyboard-only use. Check a representative web harness at 400% zoom with a 320 CSS px effective viewport when supported.
-- Record the host, scale, theme, steps and result for every scenario. Fix issues with shared focus, roles or announcements in the owning Hobel/Kit layer. Keep Fluent styling and composed interaction changes in Fluent.
+1. Run keyboard and spoken checks for grid, split/menu buttons, command overflow, breadcrumbs, search, tags and progress/error announcements on a usable foreground Windows desktop. Record expected versus actual names, roles, states, focus order and Speech Recap; check dismissal and focus restoration.
+2. Separately exercise actual Windows 200% text scaling, real 100%/150% mixed-DPI window movement, light/dark and contrast, accent changes and reduced motion. Preserve and restore original settings. Compare current captures with the established reference and check clipped labels, focus indicators and hit targets.
+3. In a desktop browser that supports actual zoom, set 400%, confirm the effective viewport and exercise search, command overflow and grid navigation. Distinguish a wide table's local scrolling from page-wide overflow. Keep the 320 CSS px test as separate supporting evidence.
+4. Fix any regressions in the responsible framework or Fluent layer, add focused tests and rerun the relevant matrix row. Record host, settings, reproduction, expected and observed result, and capture or precise reason a check remains unavailable.
 
 ## Acceptance
 
-- A keyboard-only user can enter and exit each composite, follow visible focus, invoke a command and dismiss overlays. Focus returns to a mounted control. Narrator reports the expected name, role and change once for selection, expanded state and status.
-- At 200% text scale, labels, interaction and focus indicators remain usable. A narrow native window and a supported web harness reflow without page-wide two-axis scrolling. Wide tabular data can scroll locally.
-- Preserve the previous native caption and mixed-DPI replay and compare light/dark/contrast captures. If a host or device is unavailable, mark those rows as unverified with the reason and a named follow-up in the plan. Give evidence only for the platforms and tasks exercised.
+- Keyboard and screen-reader interaction, visual focus, roles and announcements are verified for the named scenarios; no focus trap, incorrect announcement or inaccessible control remains.
+- Actual 200% system text, current-build 100%/150% mixed DPI and 400% browser zoom meet the reflow and legibility checks; system settings are restored.
+- Each matrix row is passed with reproducible evidence or remains explicitly open with its host constraint and a named follow-up; an unavailable host is not reported as a passed spoken or physical check.
 
-Microsoft's guidance covers keyboard access, text resizing and reflow. Its handoff guidance calls for specifying states and accessibility behavior. [Accessibility](https://fluent2.microsoft.design/accessibility) · [Handoffs](https://fluent2.microsoft.design/handoffs)
+References: [Fluent accessibility](https://fluent2.microsoft.design/accessibility), [handoffs](https://fluent2.microsoft.design/handoffs).

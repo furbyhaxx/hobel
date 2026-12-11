@@ -5,38 +5,39 @@ document:
   title: "Apply a shared Fluent motion policy"
   description: "Use semantic transitions that honor the platform's reduced-motion preference."
   status: "open"
-  revision: 1
+  revision: 2
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T08:09:02+01:00"
+  updated_at: "2026-12-11T13:17:33+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 1
-      reason: "Track a gap found in the Fluent 2 audit"
-      changes: ["Added implementation scope and acceptance criteria"]
+    - revision: 2
+      reason: "Update the remaining work after implementation and verification"
+      changes: ["Recorded current behavior, outstanding checks and a concrete resolution"]
   kind: "feature"
   priority: "P3"
   scope: ["crates/hobel-fluent/**","crates/hobel/**","scripts/motion-audit/**"]
 ---
 
-# Apply a shared Fluent motion policy
+# Complete Fluent motion verification and resolve loading hitches
 
-See [PLAN-0006](../plans/0006-fluent-follow-up/plan.md#slice-7--motion) for sequence and verification.
+[PLAN-0006](../plans/0006-fluent-follow-up/plan.md#4-motion-b-0025) owns the execution sequence.
 
-## Current behavior
+## Current implementation and evidence
 
-Hobel supplies animation and a reduced-motion preference. Fluent controls and the gallery choose motion independently. Skeletons already suppress pulsing under reduced motion, and drawers specify their own transitions. [Skeleton](../../crates/hobel-fluent/src/loading.rs#L48) · [Drawer](../../crates/hobel-fluent/src/drawer.rs#L95)
+`crates/hobel-fluent/src/motion.rs` resolves overlay, drawer, disclosure, selection and page motion from the effective theme; reduced motion and forced colors use immediate presence. Gallery and motion tests cover changes during animation. Normal and reduced popover audits passed after opt-in isolation pipeline warmup; the drawer passed in a subsequent run. Loading traces vary: alternating paired runs had one over-budget first-input frame in one run of each binary, with other runs passing. The measured time is frame elapsed time and can include waiting. See the [verification log](../plans/0006-fluent-follow-up/evidence/verification.md).
 
-## Target behavior
+The loading outlier is intermittent, its rendering cause is unknown, and a visible native sequence still needs independent verification.
 
-- Define semantic presets for overlay entry/exit, disclosure, selection feedback and page changes. Resolve them through the effective Fluent theme and host motion preference. Use Hobel's existing animation tools and keep scheduling in the runtime.
-- Start with popovers, menus and dialogs, then migrate one disclosure or navigation example. Explicitly test interruption, reversal, and switching the platform motion preference while an animation is active. Keep existing reduced-motion loading behavior.
-- In reduced motion, skip decorative translation and scaling, use immediate transitions or brief opacity fades where appropriate, and allow no indefinite repaint for a static wait indicator. Preserve status text, focus and command effects throughout.
+## Resolution
+
+1. Reproduce on an idle host using the committed loading scenario and `--profile perf`; collect paired alternating runs and frame logs for the first and subsequent actions. Identify whether the timing is an app/runtime regression, first-use GPU work or host contention before changing the renderer or adding prewarming.
+2. If a reproducible actionable cause exists, fix it in its owning layer and compare equivalent runs without omitting outliers. If measurements cannot establish a regression, preserve the numbers and uncertainty; do not assert a performance improvement.
+3. Run normal/reduced popover, drawer and loading scenarios with the motion audit and inspect a visible native sequence. Exercise rapid reversal, a live motion preference change, completion/error status and idle settling.
 
 ## Acceptance
 
-- Compare before/after traces and captures for enter, exit and rapid reopen. Closing restores focus and names the correct target without waiting for decoration. Idle windows stop drawing when work finishes.
-- Verify regular and reduced motion at runtime. Both reveal async progress and success/failure states. Test existing loading samples for regressions.
-- Add or extend scenarios in `scripts/motion-audit` for representative transitions. Record commands, intervals measured and differences between trace evidence and live presentation.
+- Normal and reduced scenarios pass the applicable motion audit, or any remaining intermittent timing finding has an identified cause and a separately tracked, actionable resolution; no transition, interaction or indefinite-repaint failures remain.
+- Focus and status changes do not wait for decoration, reduced motion takes effect during an active transition, and native visual observations are recorded separately from headless timing.
 
-Fluent motion guidance connects the transition to the action. Wait UX uses progress and status to communicate useful information while work is pending. [Motion](https://fluent2.microsoft.design/motion) · [Wait UX](https://fluent2.microsoft.design/wait-ux)
+References: [Fluent motion](https://fluent2.microsoft.design/motion), [wait UX](https://fluent2.microsoft.design/wait-ux).
