@@ -44,16 +44,26 @@ Win32 returned `HTMAXBUTTON` for maximize, `HTCAPTION` for the free title band a
 | Compact search moved between displays | 540 × 960 at 144 DPI, then 360 × 640 at 96 DPI | The same active window kept the query, result list and selected suggestion. The real pointer focused search and the maximize target remained a non-client hit. | [Inspected](windows-150.png) |
 | Native Snap Layouts and caption controls | 1000 × 660 logical points at 96 and 144 DPI | Maximize hover opened Snap Layouts and Win+Z showed numbered zones at both scales. At 96 DPI the chosen left-half zone resized Field Notes to 1718 × 1391 client pixels. Drag, double-click, maximize and restore passed at both scales. | [Inspected](windows-snap-and-menu.png) |
 | Native system menu | 96 and 144 DPI | PowerToys Run received the global Alt+Space shortcut. With Alt+Space routed to Field Notes at 96 DPI, its Win32 system menu opened. At 144 DPI the native menu command opened the same menu. | [Inspected](windows-snap-and-menu.png) |
-| Active and inactive title bar, Windows appearance changes | 1100 × 720 at 96 DPI | Windows reported Mica as backdrop type 2. With effects enabled, switching to the other gallery window changed the maximize glyph from accent `#40BDFF` to neutral `#C6C6C6` and the canvas from the Mica sample `#1F2020` to solid `#202020`. Returning to Field Notes restored the active appearance. Turning Windows transparency off restored the solid canvas. Applying the Windows Desert theme produced a solid `#FFFAEF` canvas and charcoal caption glyphs. | [Inspected](windows-mica.png) |
+| Active and inactive title bar, Windows appearance changes | 1100 × 720 at 96 DPI | Windows reported Mica as backdrop type 2. With effects enabled, switching to the other gallery window changed the canvas from the Mica sample `#1F2020` to solid `#202020`. [Current caption interaction colors](#caption-button-states). Returning to Field Notes restored the active appearance. Turning Windows transparency off restored the solid canvas. Applying the Windows Desert theme produced a solid `#FFFAEF` canvas and charcoal caption glyphs. | [Inspected](windows-mica.png) |
 | Windows Narrator | 360 × 640 at 96 DPI | Speech Recap included Menu as a collapsed button, Search notes as a combo box with a popup, Suggestions available, and River walk observations as the selected item, 1 of 1. | [Inspected](windows-narrator.png) |
 
 The display was restored to 125%, contrast to None, transparency effects to Off, and Narrator to Off. Field Notes used its existing focus handler for the active, inactive and reactivated captures. [Snap Layouts requirements](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu) · [Narrator Speech Recap](https://support.microsoft.com/en-gb/accessibility/windows/narrator/appendix-b-narrator-keyboard-commands-and-touch-gestures)
 
 ### Live accent and gallery announcements
 
-Windows Settings switched from Navy blue to Yellow gold while Field Notes stayed open. The applied palette changed immediately while `UISettings` continued to return the blue brush. Hobel now reads the applied palette on its settings worker when Windows broadcasts an appearance change. The foreground New note button and caption glyphs repainted from `#40BDFF` to `#FFD52A` and back. The original accent mode and both stored color values matched after restoration. [Accent captures](windows-accent.png)
+Windows Settings switched from Navy blue to Yellow gold while Field Notes stayed open. The applied palette changed immediately while `UISettings` continued to return the blue brush. Hobel now reads the applied palette on its settings worker when Windows broadcasts an appearance change. The foreground New note button repainted from `#40BDFF` to `#FFD52A`. The hovered maximize background changed from blue to gold. The original accent mode and both stored color values matched after restoration. [Accent captures](windows-accent.png)
 
 The real Windows Night sky theme produced a black canvas with yellow outlines and lavender selection. With Narrator active, the Route summary exhibit spoke “Finding notes for the route summary” and “Route summary ready” once each. Explicit Hobel announcements now use a dedicated Windows UI Automation notification. The gallery checked the spoken result through Narrator Speech Recap after the native replay. [Night sky and speech capture](windows-loading-narrator.png) · [Windows notification API](https://learn.microsoft.com/en-us/windows/win32/api/uiautomationcoreapi/nf-uiautomationcoreapi-uiaraisenotificationevent)
+
+### Caption button states
+
+Hobel paints the Windows caption controls using state colors from the app theme. Field Notes uses neutral glyphs and a clear background at rest. Minimize, maximize and restore use the Windows accent on hover and a deeper fill while pressed. Close uses the Windows close red. Caption colors follow the selected system contrast palette when one is active. [Microsoft title-bar color guidance](https://learn.microsoft.com/windows/apps/develop/title-bar)
+
+| Appearance | Measured at 96 DPI | Capture |
+| --- | --- | --- |
+| Dark | Resting glyphs are neutral. Minimize, maximize and restore hover use `#136AB1` with white glyphs. Close hover uses `#C42B1C`. The pressed fill is darker, and an inactive window uses dimmer neutral glyphs. | [Inspected](windows-caption-states.png) |
+| Light | Resting glyphs are dark. Minimize and maximize hover use `#0055A1`, while close uses `#C42B1C`. | [Inspected](windows-caption-states.png) |
+| Desert contrast | Caption hover uses the contrast palette's highlight `#903909` with its paired foreground. | [Inspected](windows-caption-states.png) |
 
 ### Window frame measurements
 

@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 23
+  revision: 24
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-11T07:34:58+01:00"
+  updated_at: "2026-12-11T07:43:09+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 23
-      reason: "Verify live accent changes and gallery speech"
-      changes: ["Recorded the live accent refresh and dedicated Windows notification fixes, with Night sky and Narrator evidence"]
+    - revision: 24
+      reason: "Use native Fluent caption interaction colors"
+      changes: ["Documented neutral caption glyphs, accent hover and press fills, and Windows close red"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -32,12 +32,12 @@ Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six su
 
 ## Control gallery and Windows accent
 
-- [x] Resolve the Windows accent for each appearance on the settings worker. Verify that a mounted primary button responds to a changed palette. Use the accent on selection, input focus and active caption glyphs.
+- [x] Resolve the Windows accent for each appearance on the settings worker. Verify that a mounted primary button responds to a changed palette. Use the accent on selection, input focus and minimize and maximize hover fills.
 - [x] Match the focused list filter in the Windows Fonts reference. Use a 32-point field, subtle border, trailing search glyph and two-point lower focus stroke. Give breadcrumb ancestors distinct pointer, pressed and keyboard states.
 - [x] Exercise the controls from the Components page. Select a tree row and calendar day, invoke a context command, confirm or dismiss a modal, open a tooltip and launch a second editable native window. Search and page through both Microsoft icon faces. Bind the selection and range samples to visible results.
-- [x] Change the Windows accent while Field Notes stays open. The primary action and active caption glyphs follow the applied color. Verify the Route summary live announcements under the Windows Night sky contrast theme. [Accent and gallery speech results](evidence/running/results.md#live-accent-and-gallery-announcements)
+- [x] Change the Windows accent while Field Notes stays open. The primary action and caption hover fill follow the applied color. Verify the Route summary live announcements under the Windows Night sky contrast theme. [Accent and gallery speech results](evidence/running/results.md#live-accent-and-gallery-announcements)
 
-The [control review](evidence/controls/review.md) records the Windows captures, reference links and reproduction steps.
+The [control review](evidence/controls/review.md) records the Windows captures, reference links and reproduction steps. [Caption button states](evidence/running/results.md#caption-button-states)
 
 ## Component coverage
 

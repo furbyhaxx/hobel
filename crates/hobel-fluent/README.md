@@ -67,7 +67,7 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
     .run();
 ```
 
-`FluentTheme::from_context` follows the current window's light, dark, accent and contrast settings. Windows supplies light- and dark-theme accent brushes through `UISettings`. Call `theme.apply_caption(cx, active)` to tint the caption glyphs and their hover and pressed states. Field Notes uses the window's activation callback to dim inactive captions. Use the resolved theme in the version of any memo that captures it. Applications can set a brand color and its paired text color with `with_accent`. A system contrast palette takes precedence. The type ramp uses Hobel’s app sans slot, so a host app can supply its preferred typeface for the entire workspace.
+`FluentTheme::from_context` follows the current window's light, dark, accent and contrast settings. Hobel follows the applied Windows accent. Call `theme.apply_caption(cx, active)` for neutral caption glyphs and accent fills on minimize, maximize and restore hover or press. Close uses Windows red. Field Notes uses the window's activation callback to dim inactive captions. Use the resolved theme in the version of any memo that captures it. Applications can set a brand color and its paired text color with `with_accent`. A system contrast palette takes precedence. The type ramp uses Hobel’s app sans slot, so a host app can supply its preferred typeface for the entire workspace.
 
 | Component | Use |
 | --- | --- |

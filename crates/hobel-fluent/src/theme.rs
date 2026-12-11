@@ -25,6 +25,7 @@ pub struct FluentTheme {
     pub(crate) accent_pressed: Color,
     pub(crate) on_accent: Color,
     pub(crate) on_active_accent: Color,
+    caption_hover: Color,
     pub(crate) focus: Color,
     pub(crate) disabled_fill: Color,
     pub(crate) disabled_text: Color,
@@ -49,8 +50,10 @@ impl FluentTheme {
                 } else {
                     Color::WHITE
                 };
-                Self::standard(cx.system_dark(), cx.system_increased_contrast())
-                    .with_accent(accent, ink)
+                let mut theme = Self::standard(cx.system_dark(), cx.system_increased_contrast())
+                    .with_accent(accent, ink);
+                theme.caption_hover = Self::caption_fill(cx.accent_for_appearance(false).mix(accent, 0.13));
+                theme
             }
         }
     }
@@ -65,13 +68,16 @@ impl FluentTheme {
         theme
     }
 
-    /// Tint the host caption glyphs. The host owns their hit targets and close-button states.
+    /// Use neutral window glyphs and accent highlights for minimize and maximize/restore.
     pub fn apply_caption<S>(&self, cx: &mut Cx<S>, active: bool) {
-        cx.caption_color(if self.forced_colors || !active {
-            self.secondary_text
-        } else {
-            self.accent
-        });
+        cx.caption_color(if active { self.text } else { self.secondary_text });
+        cx.caption_highlight(self.caption_hover, self.caption_hover.mix(Color::BLACK, 0.18), Color::WHITE);
+    }
+
+    fn caption_fill(accent: Color) -> Color {
+        // A white glyph stays legible over bright system or brand accents.
+        let strength = 0.17 / accent.luminance().max(0.17);
+        Color::BLACK.mix(accent, strength)
     }
 
     /// The main window's solid background.
@@ -129,6 +135,7 @@ impl FluentTheme {
             self.pressed = self.pressed.mix(accent, 0.022);
             self.on_accent = ink;
             self.on_active_accent = ink;
+            self.caption_hover = Self::caption_fill(accent);
         }
         self
     }
@@ -181,6 +188,7 @@ impl FluentTheme {
             accent_pressed: colors.button,
             on_accent: colors.highlight_text,
             on_active_accent: colors.button_text,
+            caption_hover: colors.highlight,
             focus: colors.text,
             disabled_fill: colors.button,
             disabled_text: colors.disabled,
@@ -240,6 +248,7 @@ impl FluentTheme {
             accent_pressed: pick(0x0c3b66, 0x4aa5d9),
             on_accent,
             on_active_accent: on_accent,
+            caption_hover: pick(0x0f6cbd, 0x0f6cb5),
             focus: text,
             disabled_fill: pick(0xe0e0e0, 0x333333),
             disabled_text: pick(0x707070, 0x9e9e9e),

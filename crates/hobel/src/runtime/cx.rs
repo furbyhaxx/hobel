@@ -99,6 +99,7 @@ pub(crate) struct CxCore {
     pub(super) renderer_kind: crate::RendererKind,
     /// `Cx::caption_color`, read once the view returns.
     pub(super) caption_color: Option<Color>,
+    pub(super) caption_highlight: Option<crate::titlebar::CaptionHighlight>,
     /// `Cx::foreground` and `Cx::focus_ring`, read once the view returns.
     pub(super) defaults: ViewDefaults,
     /// `Cx::set_titlebar` and `Cx::titlebar_height`, read once the view returns.
@@ -151,6 +152,7 @@ impl Clone for CxCore {
             window_backdrop_supported: self.window_backdrop_supported,
             renderer_kind: self.renderer_kind,
             caption_color: self.caption_color,
+            caption_highlight: self.caption_highlight,
             defaults: self.defaults.clone(),
             titlebar: self.titlebar,
             system_accent: self.system_accent,
@@ -328,6 +330,9 @@ impl CxCore {
     }
     pub(crate) fn accent(&self) -> Color {
         self.system_accent.accent(self.env.system_dark)
+    }
+    pub(crate) fn accent_for_appearance(&self, dark: bool) -> Color {
+        self.system_accent.accent(dark)
     }
     pub(crate) fn focus_color(&self) -> Color {
         self.system_accent.focus(self.env.system_dark)
