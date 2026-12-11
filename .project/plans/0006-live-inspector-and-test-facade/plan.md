@@ -5,15 +5,15 @@ document:
   title: "Live idle-safe inspector, frame timeline, and semantic TestApp ergonomics"
   description: "Add a local-only live inspector socket with click-to-pick, box/style/a11y/reuse inspection, bounded frame timeline, and extend TestApp with semantic role/name queries and diagnostic settling."
   status: "draft"
-  revision: 4
+  revision: 5
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T19:17:39+01:00"
+  updated_at: "2026-12-11T08:16:26+01:00"
   created_by: "nukii"
   updated_by: "nukii"
   changelog:
-    - revision: 4
-      reason: "Record test harness contract coverage and inspector registration location"
-      changes: ["Added test harness contracts and active-loop diagnostics; live inspection and full semantic queries remain open"]
+    - revision: 5
+      reason: "Record the Unix inspector client"
+      changes: ["Added a Unix CLI client for compatible local sockets; the Hobel server and non-Unix transport remain open"]
 ---
 
 # Live idle-safe inspector, frame timeline, and semantic TestApp ergonomics
@@ -27,7 +27,8 @@ Out of the box: zero runtime cost when no inspector is attached, **idle-safe sam
 ## Progress
 
 - **Done** — Headless `--tree`, `--snap`, `--trace`, `--script`, `crates/hobel/src/tooling/perf_warn/`, `crates/hobel/src/tooling/interaction/`, and `crates/hobel/src/test_harness/mod.rs` (`TestApp`).
-- **Partial** — Element selectors, scoped queries, visibility filtering, interaction helpers, accessible names for uniquely keyed nodes, and active loop, track and timer diagnostics in `crates/hobel/src/test_harness/query.rs`. Contract tests cover modal focus, layered hits, clipping, capture transfer and drag cancellation. They need build validation, semantic identity for unkeyed and duplicate-key nodes and correct rotated-clip filtering before Slice 2 is done.
+- **Partial** — A Unix CLI client can query compatible local sockets. The Hobel server, runtime lifecycle, overlay and non-Unix client remain open.
+- **Partial** — Element selectors, scoped queries, visibility filtering, interaction helpers, accessible names for uniquely keyed nodes, and active loop, track and timer diagnostics in `crates/hobel/src/test_harness/query.rs`. Contract tests cover modal focus, layered hits, clipping, capture transfer and drag cancellation and pass with an unoptimized diagnostic profile; optimized test builds timed out. Semantic identity for unkeyed and duplicate-key nodes and correct rotated-clip filtering remain open.
 - **Now** — Slice 1: local-only inspector server protocol and idle-safe snapshot/pick hooks.
 - **Next** — Slice 2: semantic `TestApp` query/assertion facade and diagnostic `pump_and_settle`.
 - **Later** — Slice 3: inspector UI window / CLI client with screenshot correlation and frame timeline; Slice 4: live non-destructive property tweaking and source-location provenance.

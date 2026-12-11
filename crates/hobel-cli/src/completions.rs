@@ -22,7 +22,7 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
     COMPREPLY=()
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
-    local cmds="create run build install devices emulators logs test check audit doctor clean screenshot completions help version"
+    local cmds="create run build install devices emulators logs test check audit doctor clean screenshot inspect completions help version"
     local offset=1
     if [[ "${COMP_WORDS[0]}" == *cargo* && "${COMP_WORDS[1]}" == "hobel" ]]; then
         offset=2
@@ -62,6 +62,9 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
         screenshot)
             COMPREPLY=( $(compgen -W "-o --out --scene --size --tree --script -p --package --bin --example -F --features --manifest-path --help" -- "$cur") )
             ;;
+        inspect)
+            COMPREPLY=( $(compgen -W "--socket --snapshot --pick --frames --help" -- "$cur") )
+            ;;
         *)
             COMPREPLY=( $(compgen -W "--help" -- "$cur") )
             ;;
@@ -89,6 +92,7 @@ _hobel() {
         'doctor:Diagnose Rust, dx, web, Android, and iOS toolchains'
         'clean:Clean Cargo and Hobel build staging directories'
         'screenshot:Render a headless PNG screenshot or dump the element tree'
+        'inspect:Query a compatible local inspector socket'
         'completions:Generate shell completion scripts'
         'help:Show help for a command'
         'version:Show version and pinned Hobel revision'
@@ -135,6 +139,9 @@ _hobel() {
                 '--flavor[Hobel.toml flavor]:flavor:' \
                 '*--define[Compile-time HOBEL_DEFINE_<KEY>]:kv:'
             ;;
+        inspect)
+            _arguments '--socket[Inspector socket]:path:_files' '--snapshot[Read tree]' '--pick[Pick point]:x,y:' '--frames[Read recorded frames]'
+            ;;
         completions)
             _describe 'shell' shells
             ;;
@@ -144,7 +151,7 @@ _hobel() {
 _hobel "$@"
 "#;
 
-const FISH_COMPLETIONS: &str = r#"set -l __hobel_cmds create run build install devices emulators logs test check audit doctor clean screenshot completions help version
+const FISH_COMPLETIONS: &str = r#"set -l __hobel_cmds create run build install devices emulators logs test check audit doctor clean screenshot inspect completions help version
 complete -c hobel -f
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "create" -d "Create a new Hobel project"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "run" -d "Run app on desktop, web, Android, or iOS"
@@ -159,15 +166,20 @@ complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "audit" 
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "doctor" -d "Diagnose local toolchains"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "clean" -d "Clean Cargo and Hobel build outputs"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "screenshot" -d "Render headless PNG or dump element tree"
+complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "inspect" -d "Query a compatible local inspector socket"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "completions" -d "Print shell completions"
 complete -c hobel -n "__fish_seen_subcommand_from build" -a "desktop web apk aab macos ios ipa"
 complete -c hobel -n "__fish_seen_subcommand_from completions" -a "bash zsh fish powershell"
 complete -c hobel -n "__fish_seen_subcommand_from run" -s d -l device -a "desktop web android ios"
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l socket -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l snapshot
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l pick -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l frames
 "#;
 
 const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandName hobel,cargo-hobel -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
-    $cmds = @('create','run','build','install','devices','emulators','logs','test','check','audit','doctor','clean','screenshot','completions','help','version')
+    $cmds = @('create','run','build','install','devices','emulators','logs','test','check','audit','doctor','clean','screenshot','inspect','completions','help','version')
     $tokens = $commandAst.CommandElements | ForEach-Object { $_.ToString() }
     $idx = if ($tokens.Count -gt 1 -and $tokens[1] -eq 'hobel') { 2 } else { 1 }
     if ($tokens.Count -le ($idx + 1)) {
@@ -182,6 +194,9 @@ const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandNam
         }
         'completions' {
             @('bash','zsh','fish','powershell') | Where-Object { $_ -like "$wordToComplete*" }
+        }
+        'inspect' {
+            @('--socket','--snapshot','--pick','--frames','--help') | Where-Object { $_ -like "$wordToComplete*" }
         }
     }
 }

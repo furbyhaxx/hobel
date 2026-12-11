@@ -323,6 +323,31 @@ pub struct WebArgs {
     pub defines: BTreeMap<String, String>,
 }
 
+/// Options for a local inspector query.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InspectArgs {
+    /// Explicit local socket path, or automatic discovery when absent.
+    pub socket: Option<PathBuf>,
+    /// The requested inspector operation.
+    pub query: InspectQuery,
+}
+
+/// One operation requested from a local inspector.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InspectQuery {
+    /// Return the current tree.
+    Snapshot,
+    /// Pick a point in logical window coordinates.
+    Pick {
+        /// Horizontal coordinate, in logical points.
+        x: String,
+        /// Vertical coordinate, in logical points.
+        y: String,
+    },
+    /// Return recorded frames.
+    Frames,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Create(CreateArgs),
@@ -338,6 +363,7 @@ pub enum Command {
     Doctor(DoctorArgs),
     Clean(CleanArgs),
     Screenshot(ScreenshotArgs),
+    Inspect(InspectArgs),
     Completions(ShellKind),
     Help(Option<String>),
     Version,
@@ -378,6 +404,7 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
         "doctor" => parse::parse_doctor(&slice[1..]),
         "clean" => parse::parse_clean(&slice[1..]),
         "screenshot" => parse::parse_screenshot(&slice[1..]),
+        "inspect" => inspect::parse(&slice[1..]),
         "completions" => parse::parse_completions(&slice[1..]),
         other => Err(CliError::usage(format!(
             "unknown command '{other}'. Run `hobel --help` to see available commands."
@@ -387,5 +414,6 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
 
 
 mod help;
+mod inspect;
 mod parse;
 pub use help::help_text;

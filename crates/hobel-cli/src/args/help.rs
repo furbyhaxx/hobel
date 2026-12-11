@@ -130,6 +130,11 @@ Usage:
 Usage:
   hobel screenshot [-o <out.png>] [--scene <name>] [--size <WxH>] [--tree] [--script <path>]
 ",
+        Some("inspect") => "Query a compatible local inspector socket (Unix only; the live server is not yet integrated).
+
+Usage:
+  hobel inspect [--socket <path>] [--snapshot | --pick <x,y> | --frames]
+",
         Some("completions") => "Print shell completion script for `hobel` and `cargo-hobel`.
 
 Usage:
@@ -155,6 +160,7 @@ Commands:
   doctor            Diagnose local Rust, `dx`, web, Android, and iOS toolchains
   clean             Clean Cargo and Hobel build staging directories
   screenshot        Render a headless PNG screenshot or dump the element tree
+  inspect           Query a compatible local inspector socket (Unix only)
   completions       Print shell completions (`bash`, `zsh`, `fish`, `powershell`)
   help [command]    Show help for a command
 

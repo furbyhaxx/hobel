@@ -33,7 +33,18 @@ Installing `hobel-cli` puts both `hobel` and `cargo-hobel` on `PATH`, so `hobel 
 | `hobel doctor [--android] [--web] [--ios]` | Diagnose `rustc`, `cargo`, platform libraries, `dx` 0.7.10, `wasm32`/`wasm-bindgen`, Android SDK/NDK, Xcode, and project pins. |
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus the hot-reload staging mirror. |
 | `hobel screenshot [-o out.png] [--tree]` | Run the app headlessly to render a PNG screenshot (`--scene`, `--size`, `--script`) or dump the element tree. |
+| `hobel inspect [--socket <path>] [--snapshot \| --pick <x,y> \| --frames]` | Query a compatible Unix inspector socket and print JSON. The live Hobel server is not yet integrated. |
 | `hobel completions <shell>` | Print shell completions for `bash`, `zsh`, `fish`, or `powershell`. |
+
+## Inspect a local socket
+
+```sh
+hobel inspect --pick 100,50
+```
+
+The Unix client speaks version 1 newline-delimited JSON to a compatible inspector server. Hobel's live server is not yet integrated. Omit `--socket` to discover a single socket in `XDG_RUNTIME_DIR`, or in `/tmp` when it is unset. If several exist, choose one with `--socket`.
+
+`--snapshot` is the default. `--frames` returns up to 240 retained frames, stopping when the server returns an `Error` with message `frame index out of range`. The client waits up to five seconds for each response and rejects responses over 16 MiB. Other platforms are not yet supported.
 
 ## `Hobel.toml`
 

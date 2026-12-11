@@ -1,1 +1,1 @@
-- Add `TestApp` element selectors and virtual-clock settling diagnostics, including accessible names for uniquely keyed elements, visibility filtering, active loops and pending timer deadlines.
+- Add `TestApp` element selectors and virtual-clock settling diagnostics, including accessible names for uniquely keyed elements, visibility filtering, active loops and pending timer deadlines; add a Unix inspector socket client for compatible servers (Hobel's live server is not yet integrated).
