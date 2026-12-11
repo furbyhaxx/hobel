@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 14
+  revision: 15
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T13:36:33+01:00"
+  updated_at: "2026-12-11T14:00:15+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 14
-      reason: "Record the Windows table header provider"
-      changes: ["Updated grid progress and remaining spoken verification"]
+    - revision: 15
+      reason: "Record the independent CPU and GPU image reference"
+      changes: ["Updated the renderer investigation and remaining full test gate"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -78,7 +78,7 @@ If an environment cannot run a scenario, leave the row and its backlog item open
 
 ## 6. Core renderer test gate (B-0027)
 
-Reproduce `render::cpu_boot::shade::tests::valid_image_matches_gpu_byte_for_byte` on the Windows test host and record backend, format and actual mismatches. Compare CPU and GPU shading, color conversion and quantization to identify the first divergence. Fix the implementation or fixture supported by evidence; change tolerance only when a documented independent precision bound justifies it. Re-run the focused test and the full Hobel suite.
+The original one-byte CPU/GPU cross-comparison fails on Intel DX12 while WARP passes. The replacement fixture compares both outputs independently to an f64 ideal with a one-byte per-channel bound, including alpha, rounded edges and fractional crops; the cross-renderer bound follows as two bytes. The standalone oracle passed on both adapters, but the focused Cargo test and complete Hobel suite must still run. Reproduce any remaining failures and preserve the independent reference and strict per-renderer bound.
 
 ## 7. Integration, evidence and closeout
 

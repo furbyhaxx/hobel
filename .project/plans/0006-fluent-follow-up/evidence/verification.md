@@ -76,6 +76,29 @@ The [sort replay](archive-grid-sort.json) ran in a native Windows window using t
 
 A separate optimized build was initially launched without the tooling feature. It opened the normal Overview screen and ignored the replay and scene arguments, so its missing script marks do not indicate a startup failure and do not provide archive verification. The debug build above included tooling through debug assertions.
 
+## CPU/GPU image reference
+
+On Windows, the former image test reproduced with Intel DX12: 1,020 of 6,144 pixels differed, no channel differed by more than two levels, and the maximum was two. With the precompiled shader disabled it produced the same result. WARP produced 40 different pixels with maximum one. A standalone probe using the same image fixture found all 32 two-level pixels in the translucent image; making that image opaque or replacing its texels with black and white removed those two-level differences. At pixel (33, 8), CPU red was 177 and GPU red was 179; the independent ideal rounds to 178.
+
+A separate f64 reference checked every pixel, including the rounded corners and fractional crop. Both the CPU and each GPU result stayed within one byte per channel of the reference on Intel and WARP. A mutation of the same channel in both outputs was rejected. This is a standalone probe using the public image draw path; the focused Cargo test using the current fixture remains to be run. The new test retains the per-renderer one-byte oracle and therefore allows an at-most-two-byte cross-renderer difference only when both outputs separately satisfy that bound. Direct3D's [conversion and blending precision specification](https://microsoft.github.io/DirectX-Specs/d3d/archive/D3D11_3_FunctionalSpec.htm) explains why sRGB decoding and fixed-point blending need not make identical rounding choices.
+
+To reproduce the current fixture on the default adapter and then WARP on Windows:
+
+```powershell
+$previousFluentGpuLog = $env:HOBEL_GPU_LOG
+$previousFluentAdapter = $env:WGPU_ADAPTER_NAME
+try {
+    $env:HOBEL_GPU_LOG = '1'
+    $env:WGPU_ADAPTER_NAME = $null
+    cargo test -p hobel --lib valid_image_matches_independent_reference -- --nocapture
+    $env:WGPU_ADAPTER_NAME = 'Microsoft Basic Render Driver'
+    cargo test -p hobel --lib valid_image_matches_independent_reference -- --nocapture
+} finally {
+    $env:WGPU_ADAPTER_NAME = $previousFluentAdapter
+    $env:HOBEL_GPU_LOG = $previousFluentGpuLog
+}
+```
+
 ## Native title-bar search
 
 The current Windows gallery replay typed `river` in a 1240 × 800 logical-point window, then moved the same window to 360 × 640 logical points on the three available displays at 120, 96 and 96 DPI. UI Automation kept the query, ComboBox, Matching notes list and River walk observations list item throughout. Native hit tests returned client for the field, caption for free space beside it in the wide window, and the maximize and close codes for the corresponding buttons. Native maximize and restore commands passed. The physical drag and Snap Layouts replay stopped when Windows rejected pointer movement on the isolated desktop. Both need a foreground Windows session to rerun on this build.
