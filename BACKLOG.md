@@ -2,7 +2,6 @@
 - B-0004 feature P3 — Optional companion crates for specialized device APIs (Contacts, Calendar, Telephony, Health, NFC, BLE, Sensors) → .project/backlog/B-0004-specialized-device-apis.md
 - B-0019 feature P2 — Add scoped Fluent themes and semantic tokens → .project/backlog/B-0019-fluent-theme-provider.md
 - B-0020 feature P2 — Expose Fluent Table and DataGrid over Kit Table → .project/backlog/B-0020-fluent-data-grid.md
-- B-0021 feature P2 — Add Fluent MenuButton, SplitButton and CompoundButton → .project/backlog/B-0021-fluent-button-variants.md
 - B-0022 feature P2 — Share priority overflow across Fluent command surfaces → .project/backlog/B-0022-fluent-priority-overflow.md
 - B-0023 feature P2 — Extract reusable Fluent title-bar search → .project/backlog/B-0023-fluent-title-bar-search.md
 - B-0024 feature P3 — Add standalone Fluent Tag and TagGroup → .project/backlog/B-0024-fluent-tag-group.md

@@ -9,7 +9,7 @@
 | Existing gallery regression suite | Windows, gallery integration runtime | 21 tests passed, including archive grid sorting and activation, split action dispatch, responsive breadcrumbs, search resizing, IME, and Escape behavior. A new TagGroup focus test was added after that run. |
 | Fluent package tests | Windows, optimized test profile | 53 tests passed across library and integration tests. They include the migrated TagPicker dismissal path, scoped color resolution, stale search response filtering, and command overflow. This run preceded the shared motion changes. |
 | Gallery and focused component tests with motion policy | Windows, optimized test profile | 22 gallery tests and 8 focused tests passed. These include keyboard focus recovery after removing tags, reduced-motion policy for all transition roles, and modal and nested-flyout dismissal. The gallery run preceded the cell-navigation assertion. |
-| Current gallery regression suite | Windows, optimized test profile | All 28 gallery tests passed, including 200% compound button wrapping, accessible description and keyboard activation, RTL tag wrapping and disabled-tag focus, title-bar search and scoped popover accents. The separate delayed-result test passed for loading, rejecting an error for a stale query, displaying a current error, and clearing. |
+| Current gallery regression suite | Windows, optimized test profile | All 29 gallery tests passed, including empty archive, 200% compound button wrapping, accessible description and keyboard activation, RTL tag wrapping and disabled-tag focus, title-bar search and scoped popover accents. The Fluent package suite also passed, including the delayed-result and command overflow checks. |
 | Overview appearance | Windows, offscreen performance build, 1280 × 800 at scale 1 | Inspected [light](appearance/light.png), [dark](appearance/dark.png) and [Night sky contrast fixture](appearance/contrast.png). The two-column Overview, compact caption and search layout remain consistent with the existing gallery. The contrast fixture uses black surfaces, visible outlines and lavender selection. It does not change Windows settings. |
 | Grid cell navigation | Windows, gallery integration runtime | The archive test passed with Right Arrow updating the grid's accessible active descendant to the Words cell, followed by Enter opening the note. |
 | Native archive replay | Windows, dark, debug gallery | Emitted the archive, archive-sorted, and archive-note-opened marks, followed by `hobel-script-done 10 10.017`. The gallery integration test checks the resulting selection and open note. |
@@ -26,6 +26,10 @@ The [archive scenario](archive-grid.json) archives a note, changes the grid sort
 ```powershell
 cargo run -p hobel-fluent --example gallery -- --theme dark --window-script .project/plans/0006-fluent-follow-up/evidence/archive-grid.json
 ```
+
+## Button variants
+
+The Menus and windows page uses shared notebook commands for the Locations menu, the New note split action and the compound Open archive action. The [gallery tests](../../../../crates/hobel-fluent/examples/gallery/tests.rs) verify separate accessible split targets, the menu trigger's expanded state while the menu is open, single dispatch, independent disabled states, and dismissal by Escape and outside press. They also exercise a long compound label and description at 200% text size under light, dark and forced colors. The [command tests](../../../../crates/hobel-fluent/tests/commands.rs) verify checked and disabled menu entries. Spoken Windows verification is tracked in the accessibility matrix.
 
 ## Accessibility matrix
 

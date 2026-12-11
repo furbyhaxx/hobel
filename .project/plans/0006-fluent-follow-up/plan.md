@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 7
+  revision: 8
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T09:52:14+01:00"
+  updated_at: "2026-12-11T10:09:05+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 7
-      reason: "Record responsive focus, browser reflow and reduced-motion evidence"
-      changes: ["Updated measured results and remaining host checks"]
+    - revision: 8
+      reason: "Close the button variants backlog item"
+      changes: ["Linked the passing component acceptance checks"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -30,11 +30,11 @@ The export appearance preview uses a nested theme for buttons and its open popov
 
 The pickers exhibit also has standalone removable filters. TagPicker uses the same tag renderer, and an independent group has a keyboard focus recovery test. The existing gallery suite passed after correcting archive keyboard activation and preserving the editor's history when clearing search.
 
-| Slice | Open item | Start condition | Deliverable |
+| Slice | Backlog or evidence | Start condition | Deliverable |
 | --- | --- | --- | --- |
 | 0 | [B-0026](../../backlog/B-0026-fluent-accessibility-verification.md) | Start here | Record the existing native, compact and accessibility baseline |
 | 1 | [B-0020](../../backlog/B-0020-fluent-data-grid.md) | Record the table and shell baseline | Table and DataGrid plus an interactive gallery surface |
-| 2 | [B-0021](../../backlog/B-0021-fluent-button-variants.md) | Existing button and menu coverage recorded | MenuButton, SplitButton and CompoundButton |
+| 2 | [Verified](evidence/verification.md#button-variants) | Existing button and menu coverage recorded | MenuButton, SplitButton and CompoundButton |
 | 3 | [B-0022](../../backlog/B-0022-fluent-priority-overflow.md) | Existing overflow behavior recorded | Shared Kit width fitting with CommandBar and breadcrumb adoption |
 | 4 | [B-0023](../../backlog/B-0023-fluent-title-bar-search.md) | Integrated search replay recorded | Reusable search and migrated gallery. Title-bar command overflow depends on B-0022. |
 | 5 | [B-0019](../../backlog/B-0019-fluent-theme-provider.md) | Default theme captures recorded | Local token provider and overlay inheritance |

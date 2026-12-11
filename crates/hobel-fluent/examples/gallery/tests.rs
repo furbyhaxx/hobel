@@ -64,6 +64,27 @@ fn archive_presents_a_summary_and_opens_the_selected_grid_row() {
 }
 
 #[test]
+fn empty_archive_exposes_its_summary_and_skips_the_grid_in_tab_order() {
+    let mut app = gallery();
+    app.update(|state, _| {
+        for note in &mut state.notes {
+            note.archived = false;
+        }
+    });
+    app.frame(0.016);
+    click(&mut app, "archive");
+    assert_eq!(app.state.page, Page::Archive);
+    let tree = app.accessibility_json().to_string();
+    assert!(tree.contains("Archive summary"));
+    assert!(tree.contains("The archive is empty."));
+    assert!(
+        app.elements()
+            .iter()
+            .all(|el| { el.exiting || el.key.as_deref() != Some("archive-grid") })
+    );
+}
+
+#[test]
 fn archive_grid_wraps_keyboard_navigation_in_rtl_without_extra_tab_stops() {
     let mut app = Runtime::new(
         State::default(),
@@ -157,12 +178,36 @@ fn split_button_dispatches_the_primary_or_menu_action_once() {
         Env::new(true, 1.0),
     );
     app.frame(0.0);
+    let check_accessible_actions = |app: &Runtime<Counter>, expanded| {
+        let tree = app.accessibility_tree();
+        let primary = tree
+            .nodes
+            .iter()
+            .find(|(_, node)| node.author_id() == Some("primary"));
+        let menu = tree
+            .nodes
+            .iter()
+            .find(|(_, node)| node.author_id() == Some("alternate-actions-button"))
+            .unwrap();
+        if expanded {
+            assert!(primary.is_none(), "the open menu masks the primary action");
+        } else {
+            let primary = primary.expect("the closed split exposes its primary action");
+            assert_ne!(primary.0, menu.0);
+            assert_eq!(primary.1.label(), Some("Primary"));
+        }
+        assert_eq!(menu.1.label(), Some("More actions"));
+        assert_eq!(menu.1.is_expanded(), Some(expanded));
+    };
+    check_accessible_actions(&app, false);
     click(&mut app, "primary");
     assert_eq!(app.state.primary, 1);
     click(&mut app, "alternate-actions-button");
     assert!(app.state.open);
+    check_accessible_actions(&app, true);
     press(&mut app, Key::Escape);
     assert!(!app.state.open);
+    check_accessible_actions(&app, false);
     assert!(
         app.elements()
             .iter()
@@ -201,7 +246,17 @@ fn compound_button_wraps_with_one_accessible_label_and_description() {
     const LABEL: &str = "Export the selected field notes";
     const SUPPORT: &str = "Include archived notebooks, draft observations and attached references.";
 
-    for dark in [false, true] {
+    let contrast = hobel::SystemContrast {
+        window: Color::BLACK,
+        text: Color::WHITE,
+        highlight: Color::WHITE,
+        highlight_text: Color::BLACK,
+        disabled: Color::WHITE,
+        button: Color::BLACK,
+        button_text: Color::WHITE,
+        link: Color::WHITE,
+    };
+    for (dark, colors) in [(false, None), (true, None), (true, Some(contrast))] {
         let mut app = Runtime::new(
             0usize,
             |_, cx| {
@@ -216,6 +271,7 @@ fn compound_button_wraps_with_one_accessible_label_and_description() {
             (240.0, 400.0),
             Env::new(dark, 1.0),
         );
+        app.set_system_contrast(colors);
         app.frame(0.0);
         let normal_height = rect(&app, "compound")[3];
         app.set_system_text_scale(2.0);
