@@ -648,7 +648,6 @@ impl NodeWrapper<'_> {
 
     pub(crate) fn is_selection_item_pattern_supported(&self) -> bool {
         match self.node.role() {
-            // TODO: tables (#29)
             // https://www.w3.org/TR/core-aam-1.1/#mapping_state-property_table
             // SelectionItem.IsSelected is exposed when aria-checked is True or
             // False, for 'radio' and 'menuitemradio' roles.
@@ -662,6 +661,10 @@ impl NodeWrapper<'_> {
             | Role::MenuListOption
             | Role::Tab
             | Role::TreeItem => self.node.is_selected().is_some(),
+            Role::Row => self.node.is_selected().is_some()
+                && self.node.selection_container(&filter).is_some_and(|container| {
+                    matches!(container.role(), Role::Grid | Role::ListGrid | Role::TreeGrid)
+                }),
             Role::GridCell => true,
             _ => false,
         }
@@ -1055,6 +1058,10 @@ impl PlatformNode {
             };
             if selected == wrapper.is_selected() {
                 return Ok(None);
+            }
+            if !selected && node.role() == Role::Row {
+                // A row click selects it. AccessKit has no distinct clear-row action.
+                return Err(invalid_operation());
             }
             Ok(Some(ActionRequest {
                 action: Action::Click,
@@ -1603,8 +1610,17 @@ patterns! {
     ), (
         fn GetSelection(&self) -> Result<*mut SAFEARRAY> {
             self.resolve_with_context(|node, context| {
+                let row_selection = matches!(node.role(), Role::Grid | Role::ListGrid | Role::TreeGrid);
                 let selection: Vec<_> = node
-                    .items(&filter)
+                    .filtered_children(|child| match filter(child) {
+                        FilterResult::Include
+                            if child.is_item_like() || (row_selection && child.role() == Role::Row) =>
+                        {
+                            FilterResult::Include
+                        }
+                        FilterResult::Include => FilterResult::ExcludeNode,
+                        result => result,
+                    })
                     .filter(|item| item.is_selected() == Some(true))
                     .map(|item| context.get_or_create_platform_node(item.id()).into_interface::<IRawElementProviderSimple>())
                     .filter_map(|item| item.cast::<IUnknown>().ok())
@@ -1817,6 +1833,7 @@ fn item_size_of_set_overrides_container_without_leaking_onto_containers() {
 
     let mut row = Node::new(Role::Row);
     row.set_author_id("row");
+    row.set_selected(true);
     row.set_level(1);
     row.set_position_in_set(0);
     row.set_size_of_set(5);
@@ -1857,6 +1874,11 @@ fn item_size_of_set_overrides_container_without_leaking_onto_containers() {
     assert_eq!(size_of("tree"), None, "tree container must not report its own children count");
     assert_eq!(size_of("level1"), Some(2), "level-1 treeitem reads its own size");
     assert_eq!(size_of("level2"), Some(3), "level-2 treeitem overrides the tree container's size");
+    let row = find(t.state().root(), "row").unwrap();
+    let mut buffer = Vec::new();
+    let wrapper = NodeWrapper { node: &row, string_buffer: &mut buffer };
+    assert!(wrapper.is_selection_item_pattern_supported());
+    assert!(wrapper.is_selected());
     assert_eq!(size_of("listbox"), None, "listbox container must not report its own children count");
     assert_eq!(size_of("option"), Some(4), "unlevelled option falls back to container size");
     assert_eq!(size_of("treegrid"), None, "treegrid container must not report its own children count");

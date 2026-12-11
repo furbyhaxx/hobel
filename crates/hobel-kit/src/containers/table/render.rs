@@ -24,7 +24,7 @@ pub(super) fn build_row_el(
         .h(style.row_height)
         .center_y();
     if !spec.read_only {
-        r = r.focus_selected(selected);
+        r = r.focus_selected(selected).checked(selected);
     }
     if spec.plan.grid_coords {
         r = r.row_index(i + 1);

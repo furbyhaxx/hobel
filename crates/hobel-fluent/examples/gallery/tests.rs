@@ -58,8 +58,17 @@ fn archive_presents_a_summary_and_opens_the_selected_grid_row() {
     );
     click(&mut app, "note-3");
     assert_eq!(app.state.archive_grid.selected_len(), 1);
+    let selection = |app: &Runtime<State>| {
+        app.accessibility_tree()
+            .nodes
+            .iter()
+            .find(|(_, node)| node.author_id() == Some("note-3"))
+            .and_then(|(_, node)| node.is_selected())
+    };
+    assert_eq!(selection(&app), Some(true));
     press(&mut app, Key::Escape);
     assert_eq!(app.state.archive_grid.selected_len(), 0);
+    assert_eq!(selection(&app), Some(false));
     assert!(overlay_focus(&app, "archive-grid"));
     press(&mut app, Key::Right);
     assert!(
@@ -459,12 +468,36 @@ fn typing_and_resizing_preserve_the_page_and_edit_focus() {
     let popup = rect(&app, "search-popup");
     assert_eq!((field[0], field[2]), (511.0, 480.0));
     assert_eq!((popup[0], popup[2]), (field[0], field[2]));
+    app.key(KeyEvent {
+        key: Key::Left,
+        mods: hobel::Mods {
+            shift: true,
+            ..Default::default()
+        },
+    });
+    app.frame(0.016);
+    assert_eq!((app.state.query.anchor, app.state.query.focus), (3, 2));
     app.set_viewport((330.0, 640.0), 1.0);
     app.frame(0.016);
     assert!(rect(&app, "title")[2] > 40.0);
-    press(&mut app, Key::Text("er".into()));
+    assert_eq!((app.state.query.anchor, app.state.query.focus), (3, 2));
+    press(&mut app, Key::Text("ver".into()));
     assert_eq!(app.state.query.text, "river");
     assert_eq!(rect(&app, "search-popup")[2], rect(&app, "search-field")[2]);
+    press(&mut app, Key::Down);
+    let tree = app.accessibility_tree();
+    let (_, input) = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.author_id() == Some("search"))
+        .unwrap();
+    assert_eq!(input.is_expanded(), Some(true));
+    let (_, active) = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| Some(*id) == input.active_descendant())
+        .unwrap();
+    assert_eq!(active.author_id(), Some("search-match-0"));
     press(&mut app, Key::Enter);
     assert_eq!(app.state.page, Page::Note(0));
 }
@@ -826,12 +859,32 @@ fn scoped_popover_stays_mounted_when_its_accent_changes() {
     let mut app = overlay_gallery();
     app.set_viewport((1502.0, 1100.0), 1.0);
     app.frame(0.016);
+    let fill = |app: &Runtime<State>, key: &str| {
+        app.elements()
+            .iter()
+            .find(|element| !element.exiting && element.key.as_deref() == Some(key))
+            .unwrap()
+            .fill
+    };
+    let before = fill(&app, "scope-open");
     click(&mut app, "scope-open");
     assert!(shown(&app, "scope-preview-content"));
-    let before = rect(&app, "scope-preview-content");
+    let bounds = rect(&app, "scope-preview-content");
+    assert_eq!(fill(&app, "scope-change-accent"), before);
     click(&mut app, "scope-change-accent");
+    app.pointer_move(1.0, 1.0);
+    for _ in 0..30 {
+        app.frame(0.016);
+    }
     assert!(shown(&app, "scope-preview-content"));
-    assert_eq!(rect(&app, "scope-preview-content"), before);
+    assert_eq!(rect(&app, "scope-preview-content"), bounds);
+    let after = fill(&app, "scope-change-accent");
+    assert_ne!(after, before);
+    assert_eq!(fill(&app, "scope-open"), after);
+    press(&mut app, Key::Escape);
+    assert!(!shown(&app, "scope-preview-content"));
+    click(&mut app, "scope-open");
+    assert_eq!(fill(&app, "scope-change-accent"), after);
 }
 
 #[test]

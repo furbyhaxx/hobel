@@ -1350,7 +1350,7 @@ index 0000000..dcadab3
 +    }
 +}
 diff --git a/src/node.rs b/src/node.rs
-index f4a97e3..4dc598b 100644
+index f4a97e303..e49c65a28 100644
 --- a/src/node.rs
 +++ b/src/node.rs
 @@ -12,7 +12,7 @@
@@ -1370,7 +1370,25 @@ index f4a97e3..4dc598b 100644
      text::PlatformRange as PlatformTextRange,
      util::*,
  };
-@@ -687,8 +688,13 @@ impl NodeWrapper<'_> {
+@@ -648,6 +649,5 @@ impl NodeWrapper<'_> {
+     pub(crate) fn is_selection_item_pattern_supported(&self) -> bool {
+         match self.node.role() {
+-            // TODO: tables (#29)
+             // https://www.w3.org/TR/core-aam-1.1/#mapping_state-property_table
+             // SelectionItem.IsSelected is exposed when aria-checked is True or
+             // False, for 'radio' and 'menuitemradio' roles.
+@@ -661,6 +661,10 @@ impl NodeWrapper<'_> {
+             | Role::MenuListOption
+             | Role::Tab
+             | Role::TreeItem => self.node.is_selected().is_some(),
++            Role::Row => self.node.is_selected().is_some()
++                && self.node.selection_container(&filter).is_some_and(|container| {
++                    matches!(container.role(), Role::Grid | Role::ListGrid | Role::TreeGrid)
++                }),
+             Role::GridCell => true,
+             _ => false,
+         }
+@@ -687,8 +691,13 @@ impl NodeWrapper<'_> {
      }
  
      fn size_of_set(&self) -> Option<i32> {
@@ -1386,7 +1404,7 @@ index f4a97e3..4dc598b 100644
              .and_then(|s| s.try_into().ok())
      }
  
-@@ -708,7 +714,7 @@ impl NodeWrapper<'_> {
+@@ -708,7 +717,7 @@ impl NodeWrapper<'_> {
      }
  
      fn is_text_pattern_supported(&self) -> bool {
@@ -1395,7 +1413,7 @@ index f4a97e3..4dc598b 100644
      }
  
      fn is_expand_collapse_pattern_supported(&self) -> bool {
-@@ -732,6 +738,41 @@ impl NodeWrapper<'_> {
+@@ -732,6 +741,41 @@ impl NodeWrapper<'_> {
          self.node.is_dialog()
      }
  
@@ -1437,7 +1455,7 @@ index f4a97e3..4dc598b 100644
      fn is_window_pattern_supported(&self) -> bool {
          self.node.is_dialog()
      }
-@@ -770,6 +811,10 @@ impl NodeWrapper<'_> {
+@@ -770,6 +814,10 @@ impl NodeWrapper<'_> {
      }
  }
  
@@ -1448,7 +1466,7 @@ index f4a97e3..4dc598b 100644
  fn enqueue_property_change(
      queue: &mut Vec<QueuedEvent>,
      element: &IRawElementProviderSimple,
-@@ -799,8 +844,11 @@ fn enqueue_property_change(
+@@ -799,8 +847,11 @@ fn enqueue_property_change(
      ISelectionItemProvider,
      ISelectionProvider,
      ITextProvider,
@@ -1461,7 +1479,7 @@ index f4a97e3..4dc598b 100644
  )]
  pub(crate) struct PlatformNode {
      pub(crate) context: Weak<Context>,
-@@ -825,7 +873,7 @@ impl PlatformNode {
+@@ -825,7 +876,7 @@ impl PlatformNode {
      }
  
      fn upgrade_context(&self) -> Result<Arc<Context>> {
@@ -1470,7 +1488,7 @@ index f4a97e3..4dc598b 100644
      }
  
      fn with_tree_state_and_context<F, T>(&self, f: F) -> Result<T>
-@@ -839,9 +887,12 @@ impl PlatformNode {
+@@ -839,9 +890,12 @@ impl PlatformNode {
      where
          F: FnOnce(&Tree, &Arc<Context>) -> Result<T>,
      {
@@ -1486,7 +1504,7 @@ index f4a97e3..4dc598b 100644
      }
  
      fn node<'a>(&self, tree: &'a Tree) -> Result<NodeRef<'a>> {
-@@ -907,6 +958,18 @@ impl PlatformNode {
+@@ -907,6 +961,18 @@ impl PlatformNode {
          })
      }
  
@@ -1505,7 +1523,7 @@ index f4a97e3..4dc598b 100644
      fn resolve_for_text_pattern<F, T>(&self, f: F) -> Result<T>
      where
          for<'a> F: FnOnce(NodeRef<'a>) -> Result<T>,
-@@ -918,17 +981,20 @@ impl PlatformNode {
+@@ -918,17 +984,20 @@ impl PlatformNode {
      where
          for<'a> F: FnOnce(NodeRef<'a>, NodeId, TreeId) -> Result<Option<ActionRequest>>,
      {
@@ -1537,7 +1555,18 @@ index f4a97e3..4dc598b 100644
      }
  
      fn do_action<F>(&self, f: F) -> Result<()>
-@@ -1272,7 +1338,10 @@ macro_rules! patterns {
+@@ -990,6 +1059,10 @@ impl PlatformNode {
+             if selected == wrapper.is_selected() {
+                 return Ok(None);
+             }
++            if !selected && node.role() == Role::Row {
++                // A row click selects it. AccessKit has no distinct clear-row action.
++                return Err(invalid_operation());
++            }
+             Ok(Some(ActionRequest {
+                 action: Action::Click,
+                 target_tree,
+@@ -1272,7 +1345,10 @@ macro_rules! patterns {
                  old: &mut NodeWrapper,
              ) {
                  $(if self.$is_supported() && old.$is_supported() {
@@ -1549,7 +1578,7 @@ index f4a97e3..4dc598b 100644
                          let old_value = old.$getter();
                          let new_value = self.$getter();
                          if old_value != new_value {
-@@ -1326,10 +1395,125 @@ properties! {
+@@ -1326,10 +1402,125 @@ properties! {
      (UIA_PositionInSetPropertyId, position_in_set),
      (UIA_SizeOfSetPropertyId, size_of_set),
      (UIA_AriaPropertiesPropertyId, aria_properties),
@@ -1676,7 +1705,26 @@ index f4a97e3..4dc598b 100644
      (UIA_TogglePatternId, IToggleProvider, IToggleProvider_Impl, is_toggle_pattern_supported, (
          (UIA_ToggleToggleStatePropertyId, ToggleState, toggle_state, ToggleState)
      ), (
-@@ -1431,6 +1615,9 @@ patterns! {
+@@ -1419,8 +1610,17 @@ patterns! {
+     ), (
+         fn GetSelection(&self) -> Result<*mut SAFEARRAY> {
+             self.resolve_with_context(|node, context| {
++                let row_selection = matches!(node.role(), Role::Grid | Role::ListGrid | Role::TreeGrid);
+                 let selection: Vec<_> = node
+-                    .items(&filter)
++                    .filtered_children(|child| match filter(child) {
++                        FilterResult::Include
++                            if child.is_item_like() || (row_selection && child.role() == Role::Row) =>
++                        {
++                            FilterResult::Include
++                        }
++                        FilterResult::Include => FilterResult::ExcludeNode,
++                        result => result,
++                    })
+                     .filter(|item| item.is_selected() == Some(true))
+                     .map(|item| context.get_or_create_platform_node(item.id()).into_interface::<IRawElementProviderSimple>())
+                     .filter_map(|item| item.cast::<IUnknown>().ok())
+@@ -1431,6 +1631,9 @@ patterns! {
      )),
      (UIA_TextPatternId, ITextProvider, ITextProvider_Impl, is_text_pattern_supported, (), (
          fn GetSelection(&self) -> Result<*mut SAFEARRAY> {
@@ -1686,7 +1734,7 @@ index f4a97e3..4dc598b 100644
              self.resolve_for_text_pattern(|node| {
                  if let Some(range) = node.text_selection() {
                      let platform_range: ITextRangeProvider = PlatformTextRange::new(&self.context, range).into();
-@@ -1455,6 +1642,21 @@ patterns! {
+@@ -1455,6 +1658,21 @@ patterns! {
          },
  
          fn RangeFromPoint(&self, point: &UiaPoint) -> Result<ITextRangeProvider> {
@@ -1708,7 +1756,7 @@ index f4a97e3..4dc598b 100644
              self.resolve_with_context_for_text_pattern(|node, context| {
                  let client_top_left = context.client_top_left();
                  let point = Point::new(point.x - client_top_left.x, point.y - client_top_left.y);
-@@ -1466,6 +1668,9 @@ patterns! {
+@@ -1466,6 +1684,9 @@ patterns! {
          },
  
          fn DocumentRange(&self) -> Result<ITextRangeProvider> {
@@ -1718,7 +1766,7 @@ index f4a97e3..4dc598b 100644
              self.resolve_for_text_pattern(|node| {
                  let range = node.document_range();
                  Ok(PlatformTextRange::new(&self.context, range).into())
-@@ -1473,6 +1678,9 @@ patterns! {
+@@ -1473,6 +1694,9 @@ patterns! {
          },
  
          fn SupportedTextSelection(&self) -> Result<SupportedTextSelection> {
@@ -1728,7 +1776,7 @@ index f4a97e3..4dc598b 100644
              self.resolve_for_text_pattern(|node| {
                  if node.has_text_selection() {
                      Ok(SupportedTextSelection_Single)
-@@ -1482,6 +1690,36 @@ patterns! {
+@@ -1482,6 +1706,36 @@ patterns! {
              })
          }
      )),
@@ -1765,7 +1813,7 @@ index f4a97e3..4dc598b 100644
      (UIA_ExpandCollapsePatternId, IExpandCollapseProvider, IExpandCollapseProvider_Impl, is_expand_collapse_pattern_supported, (
          (UIA_ExpandCollapseExpandCollapseStatePropertyId, ExpandCollapseState, expand_collapse_state, ExpandCollapseState)
      ), (
-@@ -1537,3 +1775,91 @@ fn platform_node_impl_send_sync() {
+@@ -1537,3 +1791,97 @@ fn platform_node_impl_send_sync() {
      fn assert_send_sync<T: Send + Sync>() {}
      assert_send_sync::<PlatformNode>();
  }
@@ -1811,6 +1859,7 @@ index f4a97e3..4dc598b 100644
 +
 +    let mut row = Node::new(Role::Row);
 +    row.set_author_id("row");
++    row.set_selected(true);
 +    row.set_level(1);
 +    row.set_position_in_set(0);
 +    row.set_size_of_set(5);
@@ -1851,6 +1900,11 @@ index f4a97e3..4dc598b 100644
 +    assert_eq!(size_of("tree"), None, "tree container must not report its own children count");
 +    assert_eq!(size_of("level1"), Some(2), "level-1 treeitem reads its own size");
 +    assert_eq!(size_of("level2"), Some(3), "level-2 treeitem overrides the tree container's size");
++    let row = find(t.state().root(), "row").unwrap();
++    let mut buffer = Vec::new();
++    let wrapper = NodeWrapper { node: &row, string_buffer: &mut buffer };
++    assert!(wrapper.is_selection_item_pattern_supported());
++    assert!(wrapper.is_selected());
 +    assert_eq!(size_of("listbox"), None, "listbox container must not report its own children count");
 +    assert_eq!(size_of("option"), Some(4), "unlevelled option falls back to container size");
 +    assert_eq!(size_of("treegrid"), None, "treegrid container must not report its own children count");
