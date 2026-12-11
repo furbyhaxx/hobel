@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 6
+  revision: 7
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T09:20:59+01:00"
+  updated_at: "2026-12-11T09:52:14+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 6
-      reason: "Record native grid navigation, motion policy and text scaling"
-      changes: ["Updated remaining verification and recorded the browser library build"]
+    - revision: 7
+      reason: "Record responsive focus, browser reflow and reduced-motion evidence"
+      changes: ["Updated measured results and remaining host checks"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -24,9 +24,9 @@ Use [Microsoft's Fluent 2 React catalog](https://fluent2.microsoft.design/compon
 
 ## Progress and dependencies
 
-The [verification log](evidence/verification.md) records the native baseline and archive replay. Field Notes has a read-only archive summary, a sortable grid with cell navigation, three button variants, and width-based command and breadcrumb overflow. The title bar and Pickers page share the suggestion control. The library compiles for WebAssembly. Remaining checks include mounted overflow focus, native spoken output, browser reflow and the performance motion replay.
+The [verification log](evidence/verification.md) records the native archive replay and keyboard focus moving to command overflow. The WebAssembly gallery was exercised at a 320 CSS pixel viewport with no document overflow. Actual browser zoom and native spoken output remain to be checked. The reduced-motion replay passed. Normal motion still has a reproducible first-open hitch.
 
-The export appearance preview uses a nested theme for buttons and its open popover. The window theme remains available to its sibling controls. The contrast and density tests validate the resolved tokens; the open-overlay re-theme still needs a runtime check.
+The export appearance preview uses a nested theme for buttons and its open popover. A mounted test confirmed that changing the scoped accent keeps the open popover mounted and rethemes it. The contrast and density tests validate resolved tokens. The remaining host check is a live system accent change.
 
 The pickers exhibit also has standalone removable filters. TagPicker uses the same tag renderer, and an independent group has a keyboard focus recovery test. The existing gallery suite passed after correcting archive keyboard activation and preserving the editor's history when clearing search.
 
