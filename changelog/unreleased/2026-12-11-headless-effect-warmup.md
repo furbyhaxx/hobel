@@ -1,0 +1,1 @@
+- Headless capture now honors an app's effect pipeline warmup setting before running scripted interactions, so the first use of an opted-in effect can reuse its compiled pipeline.
