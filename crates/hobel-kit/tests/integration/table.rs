@@ -504,6 +504,7 @@ fn row_hook_runs_only_for_mounted_virtual_rows_and_handles_empty_table() {
                 |_: &CountApp, i| Cow::Owned(format!("r{i}")),
             )
             .column(TableColumn::new("name", "Name").flex(1.0))
+            .cell_navigation()
             .cell(|_: &CountApp, i, _| Cell::text(format!("row {i}")))
             .row(move |_: &CountApp, _, r| {
                 calls.set(calls.get() + 1);

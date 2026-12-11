@@ -110,6 +110,7 @@ impl<'a, S: 'static> CommandBar<'a, S> {
             .collect();
         let has_secondary = !secondary.is_empty();
         let visible = fit_overflow(&groups, available, GAP, BUTTON_HEIGHT, has_secondary);
+        let more_key = format!("{}-more", self.key);
         let mut bar = row()
             .key(self.key.clone())
             .label(self.label)
@@ -125,13 +126,16 @@ impl<'a, S: 'static> CommandBar<'a, S> {
             .zip(&visible)
             .filter(|(_, show)| **show)
         {
-            bar = bar.child(command_button(
-                format!("{}-{}", self.key, command.id()),
-                command,
-                state,
-                theme,
-                Some(width),
-            ));
+            bar = bar.child(
+                command_button(
+                    format!("{}-{}", self.key, command.id()),
+                    command,
+                    state,
+                    theme,
+                    Some(width),
+                )
+                .focus_return(&more_key),
+            );
         }
         let toggle = Rc::new(toggle);
         let close = Rc::clone(&toggle);
@@ -144,8 +148,7 @@ impl<'a, S: 'static> CommandBar<'a, S> {
             .position(|command| command.status(state).enabled)
             .map(|index| keys[index].clone());
         let open = self.open;
-        let more_key = format!("{}-more", self.key);
-        let overflow_focus = more_key.clone();
+        let visible_focus = fallback.clone();
         bar = bar.on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
             let next = fit_overflow(&groups, width, GAP, BUTTON_HEIGHT, has_secondary);
             if open && !has_secondary && next.iter().all(|show| *show) {
@@ -153,12 +156,6 @@ impl<'a, S: 'static> CommandBar<'a, S> {
                 if let Some(key) = &fallback {
                     tx.return_focus(key.clone(), tx.focus_visible());
                 }
-            } else if keys
-                .iter()
-                .zip(next)
-                .any(|(key, show)| !show && tx.focused() == Some(key.as_str()))
-            {
-                tx.return_focus(overflow_focus.clone(), tx.focus_visible());
             } else {
                 tx.live_only();
             }
@@ -179,6 +176,10 @@ impl<'a, S: 'static> CommandBar<'a, S> {
         .label("More commands")
         .on_press_tx(move |s: &mut S, tx| change(s, !open, tx))
         .build();
+        let more = match visible_focus {
+            Some(key) => more.focus_return(key),
+            None => more,
+        };
         let return_key = more_key;
         let close = move |s: &mut S, tx: &mut Tx| {
             toggle(s, false, tx);
