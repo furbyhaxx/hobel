@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 11
+  revision: 12
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T10:46:12+01:00"
+  updated_at: "2026-12-11T11:49:49+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 11
-      reason: "Identify the foreground Windows and browser checks still outstanding"
-      changes: ["Recorded verified native provider and motion behavior and named the remaining host exercises"]
+    - revision: 12
+      reason: "Record the headless warmup results"
+      changes: ["Updated the motion verification status and identified the remaining drawer and loading audit findings"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -24,7 +24,7 @@ Use [Microsoft's Fluent 2 React catalog](https://fluent2.microsoft.design/compon
 
 ## Progress and dependencies
 
-The [verification log](evidence/verification.md) records native archive grid selection and clearing, title-bar search across displays, and focus moving to command overflow. The WebAssembly gallery was exercised at a 320 CSS pixel viewport with no document overflow. Reduced-motion replay and the live policy-change tests passed. The native normal-motion replay improved after pipeline warmup, while cold headless rendering still reports a first-open hitch.
+The [verification log](evidence/verification.md) records native archive grid selection and clearing, title-bar search across displays, and focus moving to command overflow. The WebAssembly gallery was exercised at a 320 CSS pixel viewport with no document overflow. The live motion policy-change tests passed. Both headless popover scripts passed after pipeline warmup. The drawer and loading traces still reported timing findings.
 
 The export appearance preview uses a nested theme for buttons and its open popover. A mounted test confirmed that changing the scoped accent keeps the open popover mounted and rethemes it. The contrast and density tests validate resolved tokens. The remaining host check is a live system accent change.
 
