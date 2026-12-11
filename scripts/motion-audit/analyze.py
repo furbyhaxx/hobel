@@ -267,6 +267,7 @@ def analyze(path, script=None):
         anim = bool(q.get("animating"))
         animating.append(anim)
         visible_change = any(seen(els[i], W, H) or i in births.get(k, []) for i in changed)
+        visible_change |= any(was_seen for _, _, _, was_seen in deaths.get(k, ()))
         changed_by_frame.append(visible_change)
         for ev in fr.get("ev", []):
             if not ev.startswith(("settled", "completed")):

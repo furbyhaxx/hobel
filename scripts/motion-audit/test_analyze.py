@@ -227,6 +227,12 @@ def main():
     full = hold({**still, "root/chip": (10, 10, 50, 20, 1)}, 5) + [{**still, "root/chip": (10, 10, 50, 20, op)} for op in ease(1, 0, 12)] + hold(still, 10)
     assert not {"cut-exit", "pop-out"} & set(kinds(full)), "a fade to 0, then gone"
 
+    dialog = {**still, "root/dialog": (20, 40, 80, 50, 1)}
+    dismissed = hold(dialog, 5) + [{**still, "@ev": ["press close"]}] + hold(still, 35)
+    dismissal_findings = kinds(dismissed)
+    assert "pop-out" in dismissal_findings, "instant removal still participates in pop checks"
+    assert "latency" not in dismissal_findings, "removing a visible element responds immediately"
+
     # an instant scroll (wrapping to a long list's end) mounts the rows it lands on and drops the
     # rows it left: the scroll, not pops. The same swap with no scroll pops.
     top = {**still, "root/list/a": (0, 0, 200, 30, 1), "root/list/b": (0, 30, 200, 30, 1)}
