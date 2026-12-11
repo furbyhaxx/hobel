@@ -34,6 +34,19 @@ fn press<S: 'static>(app: &mut Runtime<S>, key: Key) {
     app.frame(0.016);
 }
 
+fn forced_colors_fixture() -> hobel::SystemContrast {
+    hobel::SystemContrast {
+        window: Color::BLACK,
+        text: Color::WHITE,
+        highlight: Color::WHITE,
+        highlight_text: Color::BLACK,
+        disabled: Color::WHITE,
+        button: Color::BLACK,
+        button_text: Color::WHITE,
+        link: Color::WHITE,
+    }
+}
+
 #[test]
 fn archive_presents_a_summary_and_opens_the_selected_grid_row() {
     let mut app = gallery();
@@ -295,16 +308,7 @@ fn compound_button_wraps_with_one_accessible_label_and_description() {
     const LABEL: &str = "Export the selected field notes";
     const SUPPORT: &str = "Include archived notebooks, draft observations and attached references.";
 
-    let contrast = hobel::SystemContrast {
-        window: Color::BLACK,
-        text: Color::WHITE,
-        highlight: Color::WHITE,
-        highlight_text: Color::BLACK,
-        disabled: Color::WHITE,
-        button: Color::BLACK,
-        button_text: Color::WHITE,
-        link: Color::WHITE,
-    };
+    let contrast = forced_colors_fixture();
     for (dark, colors) in [(false, None), (true, None), (true, Some(contrast))] {
         let mut app = Runtime::new(
             0usize,
@@ -884,6 +888,20 @@ fn scoped_popover_stays_mounted_when_its_accent_changes() {
     press(&mut app, Key::Escape);
     assert!(!shown(&app, "scope-preview-content"));
     click(&mut app, "scope-open");
+    assert_eq!(fill(&app, "scope-change-accent"), after);
+    let contrast = forced_colors_fixture();
+    app.pointer_move(1.0, 1.0);
+    app.set_system_contrast(Some(contrast));
+    for _ in 0..30 {
+        app.frame(0.016);
+    }
+    assert!(shown(&app, "scope-preview-content"));
+    assert_eq!(fill(&app, "scope-change-accent"), contrast.highlight);
+    app.set_system_contrast(None);
+    for _ in 0..30 {
+        app.frame(0.016);
+    }
+    assert!(shown(&app, "scope-preview-content"));
     assert_eq!(fill(&app, "scope-change-accent"), after);
 }
 

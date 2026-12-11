@@ -1,0 +1,1 @@
+- Provide shared Fluent motion presets for selection feedback and page layout, and use them for navigation indicators and gallery pages. Reduced motion and forced colors resolve both presets to immediate changes.

@@ -80,6 +80,7 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `SettingsRow` | A wrapping row with either a trailing control or a single full-row action |
 | `Panel` | A themed surface for related content |
 | `SearchBox` | Window or page search using a Hobel text model |
+| `SuggestingSearchBox`, `SearchSuggestions`, `QuerySearchResults` | Reusable search for a title-bar slot or a page, with keyboard navigation and query-bound results |
 | `Button` and `Switch` | Actions and two-state preferences with keyboard and accessibility behavior |
 | `Field`, `Label`, `InfoLabel` | Visible field names, required markers, helper text, validation and supplemental help |
 | `TextBox`, `TextArea`, `PasswordBox` | Single-line, multiline and secure editing with Fluent focus and validation |
@@ -98,6 +99,7 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `Table`, `DataGrid` | Read-only tabular data and interactive grids over Kit's virtualized table |
 | `MenuButton`, `SplitButton`, `CompoundButton` | Command menu, default action with alternatives, and action with supporting text |
 | `FluentScope` | Inherited accent, surface, density and elevation for a subtree and its overlays |
+| `FluentTransition`, `FluentTheme::selection_motion`, `FluentTheme::page_motion` | Shared transitions for overlays and disclosure, and motion for selection feedback and page layout. The presets follow reduced motion and forced colors. |
 | `Tag`, `TagGroup` | Informational labels, selectable tags and removable filters with predictable focus |
 | `controls::SortableList`, `SortableGroup`, `SortableItem` | Pointer and keyboard reorder with insertion feedback and edge scrolling |
 | `FileDropZone` | Desktop file drops with an explicit operation and a declared set of file extensions |

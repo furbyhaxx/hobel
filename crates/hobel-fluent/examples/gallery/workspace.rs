@@ -105,6 +105,7 @@ pub(super) fn page(
     };
     col()
         .key("page")
+        .token_motion(t.page_motion())
         .w_full()
         .max_w(1000.0 + 2.0 * gutter)
         .self_center()

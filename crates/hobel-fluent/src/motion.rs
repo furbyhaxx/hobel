@@ -1,6 +1,6 @@
 //! Presence transitions shared across Fluent overlays and disclosure.
 
-use hobel::{Edge, Transition};
+use hobel::{Edge, Spring, Transition, tok};
 
 use crate::FluentTheme;
 
@@ -31,6 +31,24 @@ impl FluentTheme {
                 slide.insertion.opacity_window = (0.0, 0.20);
                 slide
             }
+        }
+    }
+
+    /// Resolve motion for the visual feedback on a selected item.
+    pub fn selection_motion(self) -> Spring {
+        if self.immediate_presence() {
+            Spring::NONE
+        } else {
+            tok::motion::SNAP
+        }
+    }
+
+    /// Resolve motion for layout and paint changes within a page.
+    pub fn page_motion(self) -> Spring {
+        if self.immediate_presence() {
+            Spring::NONE
+        } else {
+            tok::motion::REFLOW
         }
     }
 }

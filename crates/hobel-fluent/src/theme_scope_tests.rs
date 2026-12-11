@@ -18,18 +18,22 @@ fn changed_child_tokens_leave_parent_siblings_and_captions_intact() {
     }
 }
 
-#[test]
-fn system_contrast_keeps_foreground_and_background_pairs() {
-    let colors = SystemContrast {
+fn forced_colors() -> SystemContrast {
+    SystemContrast {
         window: Color::BLACK,
         text: Color::WHITE,
-        highlight: Color::WHITE,
+        highlight: hobel::color::hex("#ffcc00").unwrap(),
         highlight_text: Color::BLACK,
         disabled: Color::WHITE,
         button: Color::BLACK,
         button_text: Color::WHITE,
         link: Color::WHITE,
-    };
+    }
+}
+
+#[test]
+fn system_contrast_keeps_foreground_and_background_pairs() {
+    let colors = forced_colors();
     let root = FluentScope::new(FluentTheme::system_contrast(colors), true);
     let child = root
         .accent(Color::BLACK, Color::WHITE)
@@ -92,6 +96,17 @@ fn memoized_scope_updates_without_retheming_siblings_or_another_window() {
     assert_eq!(fill(&first, "scoped"), Color::WHITE);
     assert_eq!(fill(&first, "sibling"), Color::BLACK);
     assert_eq!(fill(&second, "sibling"), original);
+
+    let contrast = forced_colors();
+    first.set_system_contrast(Some(contrast));
+    first.frame(1.0);
+    assert_eq!(fill(&first, "scoped"), contrast.highlight);
+    assert_eq!(fill(&first, "sibling"), contrast.highlight);
+    assert_eq!(fill(&second, "sibling"), original);
+    first.set_system_contrast(None);
+    first.frame(1.0);
+    assert_eq!(fill(&first, "scoped"), Color::WHITE);
+    assert_eq!(fill(&first, "sibling"), Color::BLACK);
 
     first.update(|local, _| *local = None);
     first.frame(1.0);
