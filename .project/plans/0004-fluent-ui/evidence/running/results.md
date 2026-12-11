@@ -37,7 +37,17 @@ The Windows 11 host exposed displays at 96 and 120 DPI. The replay moved and res
 
 Win32 returned `HTMAXBUTTON` for maximize, `HTCAPTION` for the free title band and `HTCLIENT` for search. The compact Menu also returned `HTCLIENT`. At both DPIs, a non-client double-click message to the free band maximized the window and `SC_RESTORE` restored it. A Mica request set DWM's backdrop to main window (2). Client captures on the isolated desktop showed solid dark and light canvases and neutral caption glyphs. [Snap Layouts hit-test requirements](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu)
 
-The signed-in desktop was locked. Foreground pointer drag and double-click, the Snap flyout, Alt+Space, Narrator speech, activation across two foreground windows, and live changes to Windows transparency and contrast were blocked there. No display was configured at 150%. The [Narrator Speech Recap shortcut](https://support.microsoft.com/en-gb/accessibility/windows/narrator/appendix-b-narrator-keyboard-commands-and-touch-gestures) can capture spoken focus and suggestion changes during the foreground run.
+### Foreground Windows verification
+
+| State | Measured client and DPI | Checks | Capture |
+| --- | --- | --- | --- |
+| Compact search moved between displays | 540 × 960 at 144 DPI, then 360 × 640 at 96 DPI | The same active window kept the query, result list and selected suggestion. The real pointer focused search and the maximize target remained a non-client hit. | [Inspected](windows-150.png) |
+| Native Snap Layouts and caption controls | 1000 × 660 logical points at 96 and 144 DPI | Maximize hover opened Snap Layouts and Win+Z showed numbered zones at both scales. At 96 DPI the chosen left-half zone resized Field Notes to 1718 × 1391 client pixels. Drag, double-click, maximize and restore passed at both scales. | [Inspected](windows-snap-and-menu.png) |
+| Native system menu | 96 and 144 DPI | PowerToys Run received the global Alt+Space shortcut. With Alt+Space routed to Field Notes at 96 DPI, its Win32 system menu opened. At 144 DPI the native menu command opened the same menu. | [Inspected](windows-snap-and-menu.png) |
+| Active and inactive title bar, Windows appearance changes | 1100 × 720 at 96 DPI | Windows reported Mica as backdrop type 2. With effects enabled, switching to the other gallery window changed the maximize glyph from accent `#40BDFF` to neutral `#C6C6C6` and the canvas from the Mica sample `#1F2020` to solid `#202020`. Returning to Field Notes restored the active appearance. Turning Windows transparency off restored the solid canvas. Applying the Windows Desert theme produced a solid `#FFFAEF` canvas and charcoal caption glyphs. | [Inspected](windows-mica.png) |
+| Windows Narrator | 360 × 640 at 96 DPI | Speech Recap included Menu as a collapsed button, Search notes as a combo box with a popup, Suggestions available, and River walk observations as the selected item, 1 of 1. | [Inspected](windows-narrator.png) |
+
+The display was restored to 125%, contrast to None, transparency effects to Off, and Narrator to Off. Field Notes used its existing focus handler for the active, inactive and reactivated captures. [Snap Layouts requirements](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu) · [Narrator Speech Recap](https://support.microsoft.com/en-gb/accessibility/windows/narrator/appendix-b-narrator-keyboard-commands-and-touch-gestures)
 
 ### Window frame measurements
 

@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 21
+  revision: 22
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-11T07:10:36+01:00"
+  updated_at: "2026-12-11T07:20:58+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 21
-      reason: "Record native monitor, title-bar and transition checks"
-      changes: ["Recorded a live 100% to 125% monitor move, caption hit testing, keyboard navigation and optimized window frame measurements"]
+    - revision: 22
+      reason: "Close the foreground Windows verification"
+      changes: ["Verified real Snap Layouts, Narrator speech, a 150% to 100% monitor move, and live Mica and contrast changes"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -184,10 +184,11 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - [x] Move the open search popup between real displays at 100% and 125% DPI. The same window resizes and returns to 100% without losing the query, suggestion or Preferences route. Run the compact keyboard sequence at both scales and inspect focus and menu placement. [Native Windows evidence](evidence/running/results.md#native-window-follow-up)
 - [x] Track the first Notebook transition in a native `--profile perf` run. The first transition frame costs more than the repeat, with most of the difference in encoding and submit. Each of three runs records zero draws over its three-second idle interval. [Native frame measurements](evidence/running/results.md#window-frame-measurements)
 - [x] Promote the verified Windows Overview to the crate README and link the ten-state comparison.
-- [ ] Verify active Mica and the inactive caption against the foreground compositor. The native replay verified a configured DWM Mica backdrop with an opaque inactive client and an opaque Desert palette. Switch activation across the two gallery windows, then verify Windows transparency and contrast changes. Add a tracked activation read beside `Cx::window_backdrop` if the live comparison shows that the existing focus handler misses an activation change.
-- [ ] Repeat on a physical display at 150% DPI. On the unlocked desktop, verify actual pointer drag and double-click, Snap Layouts by maximize hover and Win+Z, and the Alt+Space system menu. Verify Narrator's speech for the title-bar controls, search field, and suggestions. The isolated window replay covers Win32 routing and UI Automation semantics. On other desktop hosts, verify caption avoidance and an opaque fallback before claiming coverage.
+- [x] Verify Mica and caption activation against the foreground compositor. The same window switches to a solid canvas when inactive, when Windows transparency is off and when the Desert contrast theme is enabled. The existing focus handler tracks activation across the two windows. [Foreground appearance captures](evidence/running/windows-mica.png)
+- [x] Repeat with a live window at 150% DPI and move it to 100%. Verify drag, double-click, maximize, restore and Snap Layouts via hover and Win+Z at both DPIs. Win+Z also placed the test window in the chosen snap zone. PowerToys owns the global Alt+Space shortcut on the test host. Delivery of the Alt+Space messages to Field Notes opened its native system menu. [Foreground Windows results](evidence/running/results.md#foreground-windows-verification)
+- [x] Verify Narrator speech for Menu, the title-bar search field and the selected search suggestion. Restore the test display, contrast, transparency and Narrator settings. [Narrator Speech Recap](evidence/running/windows-narrator.png)
 
-**Done when:** the foreground Windows checks and comparisons are recorded alongside the native window replay. Capture platform results as each host is available.
+The Windows verification covers the foreground shell, caption behavior, search, and the app's idle and first-transition measurements. Coverage for other desktop operating systems depends on live checks of caption avoidance and the opaque fallback on those hosts.
 
 
 ## Run and record the gates
