@@ -943,6 +943,35 @@ fn nested_flyouts_unwind_one_surface_at_a_time() {
 }
 
 #[test]
+fn reduced_motion_takes_effect_during_popover_animation_and_rapid_reopen() {
+    let mut app = overlay_gallery();
+    let opacity = |app: &Runtime<State>| {
+        app.elements()
+            .iter()
+            .find(|el| !el.exiting && el.key.as_deref() == Some("export-details-content"))
+            .unwrap()
+            .opacity
+    };
+    app.update(|_, tx| tx.focus("export-details-open", true));
+    press(&mut app, Key::Enter);
+    assert!(opacity(&app) < 1.0);
+    app.set_system_reduced_motion(true);
+    app.frame(0.016);
+    assert_eq!(opacity(&app), 1.0);
+    assert!(overlay_focus(&app, "export-details-done"));
+    press(&mut app, Key::Escape);
+    assert!(overlay_focus(&app, "export-details-open"));
+    assert!(
+        app.elements()
+            .iter()
+            .all(|el| el.key.as_deref() != Some("export-details-content"))
+    );
+    press(&mut app, Key::Enter);
+    assert_eq!(opacity(&app), 1.0);
+    assert!(overlay_focus(&app, "export-details-done"));
+}
+
+#[test]
 fn nonmodal_popover_and_teaching_tip_leave_the_target_usable() {
     let mut app = overlay_gallery();
     app.update(|_, tx| tx.focus("export-details-open", true));
