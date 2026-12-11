@@ -49,6 +49,12 @@ Win32 returned `HTMAXBUTTON` for maximize, `HTCAPTION` for the free title band a
 
 The display was restored to 125%, contrast to None, transparency effects to Off, and Narrator to Off. Field Notes used its existing focus handler for the active, inactive and reactivated captures. [Snap Layouts requirements](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu) · [Narrator Speech Recap](https://support.microsoft.com/en-gb/accessibility/windows/narrator/appendix-b-narrator-keyboard-commands-and-touch-gestures)
 
+### Live accent and gallery announcements
+
+Windows Settings switched from Navy blue to Yellow gold while Field Notes stayed open. The applied palette changed immediately while `UISettings` continued to return the blue brush. Hobel now reads the applied palette on its settings worker when Windows broadcasts an appearance change. The foreground New note button and caption glyphs repainted from `#40BDFF` to `#FFD52A` and back. The original accent mode and both stored color values matched after restoration. [Accent captures](windows-accent.png)
+
+The real Windows Night sky theme produced a black canvas with yellow outlines and lavender selection. With Narrator active, the Route summary exhibit spoke “Finding notes for the route summary” and “Route summary ready” once each. Explicit Hobel announcements now use a dedicated Windows UI Automation notification. The gallery checked the spoken result through Narrator Speech Recap after the native replay. [Night sky and speech capture](windows-loading-narrator.png) · [Windows notification API](https://learn.microsoft.com/en-us/windows/win32/api/uiautomationcoreapi/nf-uiautomationcoreapi-uiaraisenotificationevent)
+
 ### Window frame measurements
 
 Three native `--profile perf` processes each opened Notebook, returned to Overview and opened Notebook again. The values below are medians of the three runs. The range includes all three maximums and the table measures from draw entry through the present call.

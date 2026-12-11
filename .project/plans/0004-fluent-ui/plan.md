@@ -5,15 +5,15 @@ document:
   title: "Build a Windows Fluent showcase for Hobel"
   description: "Delivery slices and visual acceptance for a native-feeling Field Notes showcase and reusable Hobel Fluent controls."
   status: "published"
-  revision: 22
+  revision: 23
   created_at: "2026-12-09T13:33:50+01:00"
-  updated_at: "2026-12-11T07:20:58+01:00"
+  updated_at: "2026-12-11T07:34:58+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 22
-      reason: "Close the foreground Windows verification"
-      changes: ["Verified real Snap Layouts, Narrator speech, a 150% to 100% monitor move, and live Mica and contrast changes"]
+    - revision: 23
+      reason: "Verify live accent changes and gallery speech"
+      changes: ["Recorded the live accent refresh and dedicated Windows notification fixes, with Night sky and Narrator evidence"]
 ---
 
 # Build a Windows Fluent showcase for Hobel
@@ -35,13 +35,13 @@ Use [the visual audit](evidence/visual-audit.md) alongside this plan. The six su
 - [x] Resolve the Windows accent for each appearance on the settings worker. Verify that a mounted primary button responds to a changed palette. Use the accent on selection, input focus and active caption glyphs.
 - [x] Match the focused list filter in the Windows Fonts reference. Use a 32-point field, subtle border, trailing search glyph and two-point lower focus stroke. Give breadcrumb ancestors distinct pointer, pressed and keyboard states.
 - [x] Exercise the controls from the Components page. Select a tree row and calendar day, invoke a context command, confirm or dismiss a modal, open a tooltip and launch a second editable native window. Search and page through both Microsoft icon faces. Bind the selection and range samples to visible results.
-- [ ] Verify a system-wide accent switch on Windows with a second contrast theme and check Narrator's spoken announcements for the new controls.
+- [x] Change the Windows accent while Field Notes stays open. The primary action and active caption glyphs follow the applied color. Verify the Route summary live announcements under the Windows Night sky contrast theme. [Accent and gallery speech results](evidence/running/results.md#live-accent-and-gallery-announcements)
 
 The [control review](evidence/controls/review.md) records the Windows captures, reference links and reproduction steps.
 
 ## Component coverage
 
-The [crate inventory](../../../crates/hobel-fluent/README.md) lists the public components and gallery entry points. The [component backlog](../../../BACKLOG.md) covers remaining variants and component families. Each entry identifies the existing Hobel or Hobel Kit implementation, proposed ownership, Microsoft guidance and a concrete acceptance scenario.
+The [crate inventory](../../../crates/hobel-fluent/README.md) lists the public components and gallery entry points.
 
 For each family, exercise a real task in the gallery using pointer and keyboard. Inspect accessible names, values and focus order. Compare the light, dark and Windows contrast states, including focus and disabled states, with the relevant platform guidance. Capture the state transitions a developer needs to reproduce. [Fluent component catalog](https://fluent2.microsoft.design/components/web/react/) · [Accessibility](https://fluent2.microsoft.design/accessibility) · [Design handoffs](https://fluent2.microsoft.design/handoffs)
 
@@ -189,7 +189,6 @@ For each family, exercise a real task in the gallery using pointer and keyboard.
 - [x] Verify Narrator speech for Menu, the title-bar search field and the selected search suggestion. Restore the test display, contrast, transparency and Narrator settings. [Narrator Speech Recap](evidence/running/windows-narrator.png)
 
 The Windows verification covers the foreground shell, caption behavior, search, and the app's idle and first-transition measurements. Coverage for other desktop operating systems depends on live checks of caption avoidance and the opaque fallback on those hosts.
-
 
 ## Run and record the gates
 

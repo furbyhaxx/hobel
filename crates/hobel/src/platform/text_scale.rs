@@ -116,6 +116,12 @@ pub(crate) fn follow(window: &std::sync::Arc<winit::window::Window>) {
     let _ = window;
 }
 
+/// Asks the settings worker to refresh after a native appearance broadcast.
+#[cfg(target_os = "windows")]
+pub(crate) fn refresh_windows_appearance() {
+    win::refresh();
+}
+
 /// Registers an embedded host's `Waker` on iOS so `UIContentSizeCategoryDidChangeNotification`
 /// wakes the host even without a winit window.
 #[cfg(target_os = "ios")]
@@ -167,6 +173,7 @@ fn platform_cached() -> f32 { DEFAULT }
 
 #[cfg(target_os = "windows")]
 mod win {
+    use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
     use std::sync::{Arc, Mutex, OnceLock, Weak, atomic::{AtomicU32, Ordering}};
     use winit::window::Window;
 
@@ -175,10 +182,7 @@ mod win {
     /// Cached scale factor stored as `f32::to_bits()`; `0` means not yet sampled.
     static CACHED: AtomicU32 = AtomicU32::new(0);
     static WINDOWS: Mutex<Vec<Weak<Window>>> = Mutex::new(Vec::new());
-    static WATCH_STARTED: OnceLock<()> = OnceLock::new();
-    /// Keeps the WinRT `UISettings` instance alive for the lifetime of the process so its
-    /// `TextScaleFactorChanged` subscription stays registered.
-    static UI_SETTINGS: OnceLock<windows::UI::ViewManagement::UISettings> = OnceLock::new();
+    static SETTINGS: OnceLock<Option<SyncSender<()>>> = OnceLock::new();
 
     fn store(scale: f32) -> bool {
         let bits = scale.to_bits();
@@ -227,47 +231,46 @@ mod win {
         windows.push(Arc::downgrade(window));
         drop(windows);
         // Subscribe off the UI thread so cold launch never waits on WinRT activation.
-        WATCH_STARTED.get_or_init(|| {
+        SETTINGS.get_or_init(|| {
+            let (sender, requests) = sync_channel(1);
+            let notifications = sender.clone();
             std::thread::Builder::new()
-                .name("hobel-text-scale".into())
-                .spawn(subscribe_ui_settings)
-                .ok();
+                .name("hobel-windows-settings".into())
+                .spawn(move || watch_ui_settings(requests, notifications))
+                .ok()
+                .map(|_| sender)
         });
     }
 
-    fn subscribe_ui_settings() {
+    pub(super) fn refresh() {
+        if let Some(sender) = SETTINGS.get().and_then(Option::as_ref) {
+            let _ = sender.try_send(());
+        }
+    }
+
+    fn watch_ui_settings(requests: Receiver<()>, notifications: SyncSender<()>) {
         use windows::Foundation::TypedEventHandler;
         use windows::UI::ViewManagement::UISettings;
         use windows::core::IInspectable;
 
         let Ok(settings) = UISettings::new() else { return };
-        if let Ok(factor) = settings.TextScaleFactor()
-            && let Some(scale) = from_f64(factor)
-            && store(scale)
-        {
-            redraw_windows();
-        }
-        let handler = TypedEventHandler::<UISettings, IInspectable>::new(|sender, _| {
-            if let Some(s) = sender.as_ref()
-                && let Ok(factor) = s.TextScaleFactor()
-                && let Some(scale) = from_f64(factor)
-                && store(scale)
-            {
+        let handler = TypedEventHandler::<UISettings, IInspectable>::new(move |_, _| {
+            let _ = notifications.try_send(());
+            Ok(())
+        });
+        let _ = settings.TextScaleFactorChanged(&handler);
+        let _ = settings.ColorValuesChanged(&handler);
+        // Keep the WinRT instance and the thread that registered its callbacks alive. Native
+        // theme broadcasts also send here when WinRT misses a color change.
+        loop {
+            let text_scale_changed = settings.TextScaleFactor().ok().and_then(from_f64).is_some_and(store);
+            let accent_changed = crate::platform::accent::windows_accent::refresh(&settings);
+            if text_scale_changed || accent_changed {
                 redraw_windows();
             }
-            Ok(())
-        });
-        let scale_subscription = settings.TextScaleFactorChanged(&handler);
-        let colors = TypedEventHandler::<UISettings, IInspectable>::new(|sender, _| {
-            if let Some(settings) = sender.as_ref()
-                && crate::platform::accent::windows_accent::refresh(settings)
-            { redraw_windows(); }
-            Ok(())
-        });
-        let color_subscription = settings.ColorValuesChanged(&colors);
-        if crate::platform::accent::windows_accent::refresh(&settings) { redraw_windows(); }
-        if scale_subscription.is_ok() || color_subscription.is_ok() {
-            UI_SETTINGS.set(settings).ok();
+            if requests.recv().is_err() {
+                break;
+            }
         }
     }
 }

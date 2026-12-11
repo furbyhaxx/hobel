@@ -343,6 +343,11 @@ pub(crate) enum QueuedEvent {
         old_value: VARIANT,
         new_value: VARIANT,
     },
+    Announcement {
+        element: IRawElementProviderSimple,
+        text: BSTR,
+        important: bool,
+    },
 }
 
 pub(crate) fn not_implemented() -> Error {
