@@ -61,13 +61,19 @@ impl Popover {
         layer: &mut Vec<El>,
         dismiss: impl Fn(&mut S, &mut Tx) + 'static,
     ) -> El {
+        let immediate = theme.immediate_presence();
         headless::Popover::new(self.key)
             .label(self.name)
             .trigger(self.trigger)
             .open(self.open)
             .placement(self.placement)
             .modal(self.modal)
-            .on_close_tx(dismiss)
+            .on_close_tx(move |state, tx| {
+                if immediate {
+                    tx.instant();
+                }
+                dismiss(state, tx);
+            })
             .content_with(|| surface(col().children(self.content), self.width, theme, kit))
             .build(layer)
     }

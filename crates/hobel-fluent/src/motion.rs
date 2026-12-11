@@ -13,9 +13,14 @@ pub enum FluentTransition {
 }
 
 impl FluentTheme {
+    /// Whether Fluent surfaces mount and unmount immediately for this theme.
+    pub fn immediate_presence(self) -> bool {
+        self.reduced_motion || self.forced_colors()
+    }
+
     /// Resolve presence motion against the window's effective motion and contrast preferences.
     pub fn transition(self, role: FluentTransition) -> Transition {
-        if self.reduced_motion || self.forced_colors() {
+        if self.immediate_presence() {
             return Transition::none();
         }
         match role {

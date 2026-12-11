@@ -84,6 +84,15 @@ impl FluentTheme {
         height * f32::from(self.text_scale_percent) / 100.0
     }
 
+    pub(crate) fn scaled_text(self, style: TextStyle) -> TextStyle {
+        TextStyle {
+            size: self.scaled_height(style.size),
+            line_height: self.scaled_height(style.line_height),
+            tracking: self.scaled_height(style.tracking),
+            ..style
+        }
+    }
+
     /// Resolves the current light, dark, or system contrast palette. Pass the resolved
     /// theme as part of the version of any memo that captures it.
     pub fn from_context<S>(cx: &Cx<S>) -> Self {
@@ -98,7 +107,8 @@ impl FluentTheme {
                 };
                 let mut theme = Self::standard(cx.system_dark(), cx.system_increased_contrast())
                     .with_accent(accent, ink);
-                theme.caption_hover = Self::caption_fill(cx.accent_for_appearance(false).mix(accent, 0.13));
+                theme.caption_hover =
+                    Self::caption_fill(cx.accent_for_appearance(false).mix(accent, 0.13));
                 theme
             }
         };
@@ -119,8 +129,16 @@ impl FluentTheme {
 
     /// Use neutral window glyphs and accent highlights for minimize and maximize/restore.
     pub fn apply_caption<S>(&self, cx: &mut Cx<S>, active: bool) {
-        cx.caption_color(if active { self.text } else { self.secondary_text });
-        cx.caption_highlight(self.caption_hover, self.caption_hover.mix(Color::BLACK, 0.18), Color::WHITE);
+        cx.caption_color(if active {
+            self.text
+        } else {
+            self.secondary_text
+        });
+        cx.caption_highlight(
+            self.caption_hover,
+            self.caption_hover.mix(Color::BLACK, 0.18),
+            Color::WHITE,
+        );
     }
 
     fn caption_fill(accent: Color) -> Color {

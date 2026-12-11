@@ -8,8 +8,8 @@ mod tests;
 mod workspace;
 
 use hobel::{
-    App, AppSpec, Color, ColorScheme, Cx, El, ImageCache, WindowBackdrop, WindowOptions, col, el,
-    icon, row, text,
+    App, AppSpec, Color, ColorScheme, Cx, El, ImageCache, PrewarmEffects, WindowBackdrop,
+    WindowOptions, col, el, icon, row, text,
 };
 use hobel_fluent::{
     Button, ButtonAppearance, FluentTheme, NavigationItem, NavigationView, PaneMode, TitleBar,
@@ -331,6 +331,7 @@ fn main() {
     })
     .color_scheme(ColorScheme::System)
     .titlebar(TitleBar::chrome())
+    .prewarm_effects(PrewarmEffects::ISOLATION)
     .on_key_capture(catalog::command_shortcut)
     .on_focus(|s, f, _| s.focused = f);
     if hobel::extra_args().iter().any(|a| a == "--mica") {

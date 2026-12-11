@@ -92,20 +92,23 @@ impl Toaster {
                 .children(action.map(|button| row().pl(14.0).child(button)));
             region = region.toast(kit.elevate(tile, &kit.elevation.floating));
         }
-        region.build_with(kit, |stack| {
-            let focus_key = self.key.clone();
-            let focus_access = Rc::clone(&access);
-            stack
-                .key(self.key.clone())
-                .on_focus_within_change(move |s, focused, tx| {
-                    focus_access(s).hold(focused || tx.is_hovered(&focus_key), tx);
-                    tx.live_only();
-                })
-                .on_hover_change(move |s, over, tx| {
-                    access(s).hold(over || tx.focus_within(&self.key), tx);
-                    tx.live_only();
-                })
-        })
+        let layer_key = format!("{}-layer", self.key);
+        region
+            .build_with(kit, |stack| {
+                let focus_key = self.key.clone();
+                let focus_access = Rc::clone(&access);
+                stack
+                    .key(self.key.clone())
+                    .on_focus_within_change(move |s, focused, tx| {
+                        focus_access(s).hold(focused || tx.is_hovered(&focus_key), tx);
+                        tx.live_only();
+                    })
+                    .on_hover_change(move |s, over, tx| {
+                        access(s).hold(over || tx.focus_within(&self.key), tx);
+                        tx.live_only();
+                    })
+            })
+            .key(layer_key)
     }
 }
 

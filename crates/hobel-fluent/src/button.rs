@@ -110,7 +110,7 @@ impl Button {
         };
         let mut visual = row()
             .key(self.key)
-            .min_h(theme.control_height())
+            .min_h(theme.scaled_height(theme.control_height()))
             .px(12.0)
             .py(4.0)
             .gap(6.0)
@@ -120,13 +120,14 @@ impl Button {
             .outline(1.0, -1.0, stroke)
             .focus_ring(2.0, 2.0, theme.focus);
         let mut label = text(self.label.clone())
-            .font(theme.body_style())
+            .font(theme.scaled_text(theme.body_style()))
             .color(ink)
             .a11y_hidden();
         let mut support_label = support.as_ref().map(|support| {
             text(support.clone())
-                .font(FluentTheme::CAPTION)
+                .font(theme.scaled_text(FluentTheme::CAPTION))
                 .color(ink)
+                .wrap()
                 .a11y_hidden()
         });
         let mut glyph = self
@@ -155,11 +156,18 @@ impl Button {
         }
         if let Some(support_label) = support_label {
             visual = visual
-                .min_h(48.0)
+                .min_h(theme.scaled_height(48.0))
+                .min_w(0.0)
                 .py(8.0)
                 .justify_start()
                 .children(glyph)
-                .child(col().min_w(0.0).shrink().child(label).child(support_label));
+                .child(
+                    col()
+                        .min_w(0.0)
+                        .shrink()
+                        .child(label.wrap())
+                        .child(support_label),
+                );
         } else if self.icon_only {
             visual = visual.px(8.0).children(glyph);
         } else {

@@ -1,0 +1,1 @@
+- Scale Fluent buttons and tags with the system text size, wrap compound button text, keep toast layers mounted when popovers open, and warm the gallery's overlay isolation pipeline after startup.

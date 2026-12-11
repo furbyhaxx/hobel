@@ -58,8 +58,12 @@ pub(super) fn view(
     layer: &mut Vec<El>,
 ) -> El {
     let state = &s.catalog.overlays;
+    let immediate = t.immediate_presence();
     let details =
-        Button::new("export-details-open", "About export").build(t, |s: &mut State, _| {
+        Button::new("export-details-open", "About export").build(t, move |s: &mut State, tx| {
+            if immediate {
+                tx.instant();
+            }
             s.catalog.overlays.surface = Surface::Popover;
         });
     let details = Popover::new("export-details", "About export", details)
@@ -71,7 +75,12 @@ pub(super) fn view(
                     "Export keeps your original notes in the notebook.",
                     t,
                 ))
-                .child(Button::new("export-details-done", "Got it").build(t, close)),
+                .child(Button::new("export-details-done", "Got it").build(t, move |s, tx| {
+                    if immediate {
+                        tx.instant();
+                    }
+                    close(s, tx);
+                })),
         )
         .build(t, k, layer, close);
 

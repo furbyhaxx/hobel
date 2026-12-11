@@ -88,7 +88,7 @@ impl<S: 'static> Tag<S> {
 
     fn build_with_fallback(self, theme: &FluentTheme, fallback: Option<String>) -> El {
         let content = text(&self.label)
-            .font(theme.body_style())
+            .font(theme.scaled_text(theme.body_style()))
             .color(theme.text())
             .min_w(0.0)
             .shrink()
@@ -112,7 +112,7 @@ impl<S: 'static> Tag<S> {
                 },
             );
         match self.behavior {
-            TagBehavior::Label => chip.pr(8.0).min_h(24.0).child(content),
+            TagBehavior::Label => chip.pr(8.0).min_h(theme.scaled_height(24.0)).child(content),
             TagBehavior::Select { selected, action } => Button::new(self.key, self.label)
                 .disabled(self.disabled)
                 .appearance(if selected {

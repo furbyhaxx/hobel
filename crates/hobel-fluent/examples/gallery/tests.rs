@@ -108,6 +108,8 @@ fn split_button_dispatches_the_primary_or_menu_action_once() {
         primary: usize,
         alternate: usize,
         open: bool,
+        primary_disabled: bool,
+        menu_disabled: bool,
         commands: CommandSet<Counter>,
     }
 
@@ -123,20 +125,23 @@ fn split_button_dispatches_the_primary_or_menu_action_once() {
             primary: 0,
             alternate: 0,
             open: false,
+            primary_disabled: false,
+            menu_disabled: false,
             commands,
         },
         |s, cx| {
             let theme = FluentTheme::for_window(cx);
             let mut layer = Vec::new();
             let split = SplitButton::new(
-                Button::new("primary", "Primary"),
+                Button::new("primary", "Primary").disabled(s.primary_disabled),
                 MenuButton::new(
                     "alternate-actions",
                     "More actions",
                     &s.commands,
                     &["alternate"],
                 )
-                .open(s.open),
+                .open(s.open)
+                .disabled(s.menu_disabled),
             )
             .build(
                 s,
@@ -168,6 +173,69 @@ fn split_button_dispatches_the_primary_or_menu_action_once() {
     click(&mut app, "alternate-actions-command-alternate");
     assert_eq!((app.state.primary, app.state.alternate), (1, 1));
     assert!(!app.state.open);
+    app.update(|s, _| s.primary_disabled = true);
+    app.frame(0.016);
+    click(&mut app, "primary");
+    assert_eq!(app.state.primary, 1);
+    click(&mut app, "alternate-actions-button");
+    assert!(app.state.open);
+    app.pointer_down(490.0, 290.0);
+    app.pointer_up(490.0, 290.0);
+    app.frame(0.016);
+    assert!(!app.state.open);
+    app.update(|s, _| {
+        s.primary_disabled = false;
+        s.menu_disabled = true;
+    });
+    app.frame(0.016);
+    click(&mut app, "alternate-actions-button");
+    assert!(!app.state.open);
+    click(&mut app, "primary");
+    assert_eq!(app.state.primary, 2);
+}
+
+#[test]
+fn compound_button_wraps_with_one_accessible_label_and_description() {
+    use hobel_fluent::CompoundButton;
+
+    const LABEL: &str = "Export the selected field notes";
+    const SUPPORT: &str = "Include archived notebooks, draft observations and attached references.";
+
+    for dark in [false, true] {
+        let mut app = Runtime::new(
+            0usize,
+            |_, cx| {
+                col().child(
+                    CompoundButton::new(Button::new("compound", LABEL), SUPPORT)
+                        .build(&FluentTheme::for_window(cx), |count: &mut usize, _| {
+                            *count += 1
+                        })
+                        .w_full(),
+                )
+            },
+            (240.0, 400.0),
+            Env::new(dark, 1.0),
+        );
+        app.frame(0.0);
+        let normal_height = rect(&app, "compound")[3];
+        app.set_system_text_scale(2.0);
+        for _ in 0..30 {
+            app.frame(0.016);
+        }
+        let [_, _, width, height] = rect(&app, "compound");
+        assert!(
+            width <= 240.05 && height > normal_height,
+            "compound button at 200%: {width} × {height}, original height {normal_height}"
+        );
+        let tree = app.accessibility_json().to_string();
+        assert!(tree.contains(&format!(r#""name":"{LABEL}""#)));
+        assert!(tree.contains(&format!(r#""description":"{SUPPORT}""#)));
+        assert_eq!(tree.matches(LABEL).count(), 1);
+        assert_eq!(tree.matches(SUPPORT).count(), 1);
+        press(&mut app, Key::Tab);
+        press(&mut app, Key::Enter);
+        assert_eq!(app.state, 1);
+    }
 }
 
 #[test]
@@ -226,6 +294,42 @@ fn tag_group_keyboard_removal_moves_to_the_next_tag_then_the_fallback() {
     );
 }
 #[test]
+fn tag_group_wraps_in_rtl_at_large_text_and_skips_disabled_tags() {
+    use hobel_fluent::{Tag, TagGroup};
+
+    let mut app = Runtime::new(
+        (),
+        |_, cx| {
+            let theme = FluentTheme::for_window(cx);
+            let tags = (0..6)
+                .map(|index| {
+                    Tag::new(format!("topic-{index}"), "Ridge")
+                        .dismissible(format!("Remove ridge {index}"), None, |_: &mut (), _| {})
+                        .disabled(index == 1)
+                })
+                .collect();
+            col()
+                .dir(hobel::Direction::Rtl)
+                .w_full()
+                .child(TagGroup::new("topics", "Topics").build(tags, &theme))
+        },
+        (320.0, 300.0),
+        Env::new(true, 1.0),
+    );
+    app.set_system_text_scale(2.0);
+    app.frame(0.0);
+    let [first_x, first_y, ..] = rect(&app, "topic-0");
+    let [second_x, second_y, ..] = rect(&app, "topic-1");
+    let [_, last_y, ..] = rect(&app, "topic-5");
+    assert!((first_y - second_y).abs() < 0.05 && second_x < first_x);
+    assert!(last_y > first_y, "tags should wrap inside the group");
+    press(&mut app, Key::Tab);
+    assert!(overlay_focus(&app, "topic-0-remove"));
+    press(&mut app, Key::Tab);
+    assert!(overlay_focus(&app, "topic-2-remove"));
+}
+
+#[test]
 fn typing_and_resizing_preserve_the_page_and_edit_focus() {
     let mut app = gallery();
     click(&mut app, "search");
@@ -255,7 +359,12 @@ fn titlebar_search_moves_below_caption_band_at_large_text_without_remounting() {
         app.frame(0.016);
     }
     let [_, top, _, height] = rect(&app, "search-field");
-    assert!(top >= 48.0, "search field top {top}, height {height}");
+    let [_, band_top, _, band_height] = rect(&app, "band");
+    assert!(
+        top + 0.05 >= band_top + band_height,
+        "search field top {top}, caption band ends at {}",
+        band_top + band_height
+    );
     assert_eq!(height, 68.0);
     assert!(overlay_focus(&app, "search"));
     press(&mut app, Key::Text("er".into()));
@@ -586,7 +695,7 @@ fn shown(app: &Runtime<State>, key: &str) -> bool {
         .any(|e| !e.exiting && e.key.as_deref() == Some(key))
 }
 
-fn overlay_focus(app: &Runtime<State>, key: &str) -> bool {
+fn overlay_focus<S: 'static>(app: &Runtime<S>, key: &str) -> bool {
     app.elements()
         .iter()
         .any(|e| e.focused && e.key.as_deref() == Some(key))
