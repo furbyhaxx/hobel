@@ -20,6 +20,7 @@ type RowActFn<S> = Rc<dyn Fn(&mut S, &str, &mut Tx)>;
 type HeaderMenuFn<S> = Rc<dyn Fn(&mut S, &str, PointerPress, &mut Tx)>;
 
 pub(super) struct RowSpec {
+    pub(super) read_only: bool,
     pub(super) cols: Rc<Vec<TableColumn>>,
     pub(super) sizes: Rc<Vec<Width>>,
     pub(super) plan: Rc<ColumnPlan>,
@@ -145,6 +146,12 @@ impl<S: 'static> TableBind for TableHandlers<S> {
                     })
                 },
             );
+            if spec.read_only {
+                return match &row_hook {
+                    Some(decorate) => decorate(s, i, r),
+                    None => r,
+                };
+            }
             let sel = sel.clone();
             let (get_mut, len_at, id_at) = (get_mut.clone(), len.clone(), row_id.clone());
             r = r.on_press_tx(move |s: &mut S, tx: &mut Tx| {
@@ -242,6 +249,8 @@ enum TableScrollBar {
 }
 
 struct TableCore {
+    read_only: bool,
+    logical_coordinates: bool,
     columns: Vec<TableColumn>,
     zebra: bool,
     stick_bottom: bool,
@@ -277,11 +286,13 @@ impl TableCore {
         let style = self.style.unwrap_or_else(|| TableStyle::from_kit(k));
         let layout = Layout::new(self.columns, state);
         let plan = ColumnPlan::all(&layout.columns, self.virtual_columns || self.frozen_columns > 0);
-        header_row(k, state, &layout, &plan, &style, bind)
+        header_row(k, state, &layout, &plan, &style, bind, self.read_only)
     }
 
     fn build(self, state: &TableState, count: usize, k: &Kit, bind: &dyn TableBind) -> El {
         let TableCore {
+            read_only,
+            logical_coordinates,
             columns,
             zebra,
             stick_bottom,
@@ -313,7 +324,7 @@ impl TableCore {
         } else {
             Vec::new()
         };
-        let plan = Rc::new(ColumnPlan::compute(
+        let mut plan = ColumnPlan::compute(
             &layout.columns,
             &layout.sizes,
             scroll_wide,
@@ -322,15 +333,18 @@ impl TableCore {
             view_w,
             state.columns.anchor_x(),
             &pinned,
-        ));
+        );
+        plan.grid_coords |= logical_coordinates;
+        let plan = Rc::new(plan);
         let col_count = layout.columns.len();
-        let header = header_row(k, state, &layout, &plan, &style, bind);
+        let header = header_row(k, state, &layout, &plan, &style, bind, read_only);
         let Layout { columns, sizes, .. } = layout;
         let rows_base = col().key("rows").w_full().growth(GrowthSpec::default()).selection_group(selectable_cells);
         let mut rows = bind.bind_virtual_rows(
             rows_base,
             count,
             RowSpec {
+                read_only,
                 cols: columns,
                 sizes,
                 plan: Rc::clone(&plan),
@@ -349,8 +363,8 @@ impl TableCore {
         }
         let mut root = col()
             .key(state.key.clone())
-            .role("grid")
-            .focusable(true)
+            .role(if read_only { "table" } else { "grid" })
+            .focusable(!read_only)
             .w_full()
             .clip_soft(0.0);
         if plan.grid_coords {
@@ -360,7 +374,7 @@ impl TableCore {
             root = root.label(n);
         }
         // Focus stays on the table; the row under the cursor is what a screen reader follows.
-        if let Some(id) = &state.cursor {
+        if !read_only && let Some(id) = &state.cursor {
             root = root.active_descendant(id.clone());
         }
         if scroll_wide {
@@ -395,7 +409,8 @@ impl TableCore {
                 let v = if bar.top_offset() == 0.0 { bar.track_offset(style.header_height, bar.end_offset()) } else { bar };
                 viewport = crate::ScrollBar::scroll_bars_xy_styled(viewport, v, bar.horizontal());
             }
-            bind.bind_root_key(root, Some((viewport_path.clone(), plan.total_width))).child(viewport)
+            if !read_only { root = bind.bind_root_key(root, Some((viewport_path.clone(), plan.total_width))); }
+            root.child(viewport)
         } else {
             let mut viewport = bind
                 .bind_viewport_layout(
@@ -407,7 +422,8 @@ impl TableCore {
             if let Some(bar) = bar_style {
                 viewport = crate::ScrollBar::scroll_bar_styled(viewport, bar);
             }
-            bind.bind_root_key(root, None).child(header).child(viewport)
+            if !read_only { root = bind.bind_root_key(root, None); }
+            root.child(header).child(viewport)
         }
     }
 }
@@ -430,7 +446,7 @@ impl<S: 'static> Table<S> {
         row_id: impl for<'a> Fn(&'a S, usize) -> Cow<'a, str> + 'static,
     ) -> Self {
         Table {
-            core: TableCore { columns: Vec::new(), zebra: false, stick_bottom: false, cursor_outline: true, scroll_wide: false, scroll_bar: TableScrollBar::None, selectable_cells: false, virtual_columns: false, frozen_columns: 0, virtual_overscan: None, style: None, name: None },
+            core: TableCore { read_only: false, logical_coordinates: false, columns: Vec::new(), zebra: false, stick_bottom: false, cursor_outline: true, scroll_wide: false, scroll_bar: TableScrollBar::None, selectable_cells: false, virtual_columns: false, frozen_columns: 0, virtual_overscan: None, style: None, name: None },
             handlers: TableHandlers {
                 get: Rc::new(get),
                 get_mut: Rc::new(get_mut),
@@ -448,6 +464,15 @@ impl<S: 'static> Table<S> {
         }
     }
     pub fn column(mut self, c: TableColumn) -> Self { self.core.columns.push(c); self }
+
+    /// Present tabular data without grid navigation, selection or column actions.
+    pub fn read_only(mut self) -> Self {
+        self.core.read_only = true;
+        self
+    }
+
+    /// Report logical row and column positions even when all columns are mounted.
+    pub fn logical_coordinates(mut self) -> Self { self.core.logical_coordinates = true; self }
     /// What row `i` shows in column `col` (the column's id).
     pub fn cell(mut self, f: impl Fn(&S, usize, &str) -> Cell + 'static) -> Self { self.handlers.cell = Some(Rc::new(f)); self }
     /// Customise each mounted row element after the table has added its striping, selection,

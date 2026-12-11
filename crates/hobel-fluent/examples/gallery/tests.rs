@@ -33,6 +33,24 @@ fn press(app: &mut Runtime<State>, key: Key) {
     });
     app.frame(0.016);
 }
+
+#[test]
+fn archive_presents_a_summary_and_opens_the_selected_grid_row() {
+    let mut app = gallery();
+    click(&mut app, "archive");
+    assert_eq!(app.state.page, Page::Archive);
+    for (key, role) in [("archive-summary", "table"), ("archive-grid", "grid")] {
+        assert!(app.elements().iter().any(|el| {
+            el.key.as_deref() == Some(key) && el.role == role
+        }));
+    }
+    click(&mut app, "words");
+    assert_eq!(app.state.archive_grid.sort(), Some(("words", hobel_kit::SortDir::Ascending)));
+    click(&mut app, "3");
+    assert_eq!(app.state.archive_grid.selected_len(), 1);
+    press(&mut app, Key::Enter);
+    assert_eq!(app.state.page, Page::Note(3));
+}
 #[test]
 fn typing_and_resizing_preserve_the_page_and_edit_focus() {
     let mut app = gallery();

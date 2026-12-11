@@ -1,6 +1,6 @@
 //! Fluent action buttons built on Hobel Kit's headless button behavior.
 
-use hobel::{Anim, Color, El, Icon, Tx, icon, row, text};
+use hobel::{Anim, Color, El, Icon, Tx, col, icon, row, text};
 use hobel_kit::headless;
 
 use crate::FluentTheme;
@@ -58,6 +58,15 @@ impl Button {
         theme: &FluentTheme,
         action: impl Fn(&mut S, &mut Tx) + 'static,
     ) -> El {
+        self.build_action(theme, action, None)
+    }
+
+    fn build_action<S: 'static>(
+        self,
+        theme: &FluentTheme,
+        action: impl Fn(&mut S, &mut Tx) + 'static,
+        support: Option<String>,
+    ) -> El {
         let clear = Color::TRANSPARENT;
         let (fill, ink, stroke, hover, pressed) = match self.appearance {
             ButtonAppearance::Primary => (
@@ -106,6 +115,12 @@ impl Button {
             .font(FluentTheme::BUTTON)
             .color(ink)
             .a11y_hidden();
+        let mut support_label = support.as_ref().map(|support| {
+            text(support.clone())
+                .font(FluentTheme::CAPTION)
+                .color(ink)
+                .a11y_hidden()
+        });
         let mut glyph = self
             .icon
             .map(|glyph| icon(glyph, 16.0).color(ink).a11y_hidden());
@@ -127,13 +142,51 @@ impl Button {
                     .press_motion(Anim::INSTANT, Anim::INSTANT);
             }
             label = label.group_color(active_ink);
+            support_label = support_label.map(|el| el.group_color(active_ink));
             glyph = glyph.map(|el| el.group_color(active_ink));
         }
-        visual = visual.children(glyph).child(label);
-        headless::Button::new(visual)
+        if let Some(support_label) = support_label {
+            visual = visual
+                .min_h(48.0)
+                .py(8.0)
+                .justify_start()
+                .children(glyph)
+                .child(col().min_w(0.0).shrink().child(label).child(support_label));
+        } else {
+            visual = visual.children(glyph).child(label);
+        }
+        let button = headless::Button::new(visual)
             .label(self.label)
             .disabled(self.disabled)
             .on_press_tx(action)
-            .build()
+            .build();
+        match support {
+            Some(support) => button.description(support),
+            None => button,
+        }
+    }
+}
+
+/// One action with supporting text that is exposed as its accessible description.
+pub struct CompoundButton {
+    button: Button,
+    support: String,
+}
+
+impl CompoundButton {
+    /// Use a configured Fluent button for the action label, appearance and icon.
+    pub fn new(button: Button, support: impl Into<String>) -> Self {
+        Self {
+            button,
+            support: support.into(),
+        }
+    }
+
+    pub fn build<S: 'static>(
+        self,
+        theme: &FluentTheme,
+        action: impl Fn(&mut S, &mut Tx) + 'static,
+    ) -> El {
+        self.button.build_action(theme, action, Some(self.support))
     }
 }

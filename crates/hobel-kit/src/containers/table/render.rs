@@ -16,14 +16,16 @@ pub(super) fn build_row_el(
     bind_focus: &dyn Fn(El, &str, bool) -> El,
 ) -> El {
     let style = &spec.style;
-    let selected = st.is_selected(id);
+    let selected = !spec.read_only && st.is_selected(id);
     let mut r = row()
         .key(id.to_owned())
         .role("row")
-        .focus_selected(selected)
         .w_full()
         .h(style.row_height)
         .center_y();
+    if !spec.read_only {
+        r = r.focus_selected(selected);
+    }
     if spec.plan.grid_coords {
         r = r.row_index(i + 1);
     }
@@ -43,7 +45,7 @@ pub(super) fn build_row_el(
         }
         Color { a: 1.0, ..spec.bg }
     };
-    if spec.cursor_outline && st.multi && st.cursor.as_deref() == Some(id) {
+    if !spec.read_only && spec.cursor_outline && st.multi && st.cursor.as_deref() == Some(id) {
         r = r.outline(1.0, -1.0, spec.focus);
     }
     for item in &spec.plan.items {
@@ -54,6 +56,9 @@ pub(super) fn build_row_el(
             &ColumnItem::Col { index: j, sticky_left, frozen_last, in_base_window } => {
                 let c = &spec.cols[j];
                 let mut el = cell_el(c, spec.sizes[j], cell(&c.id), style, spec.selectable_cells, spec.selection).key(c.id.clone());
+                if spec.read_only {
+                    el = el.role("cell");
+                }
                 if spec.plan.grid_coords {
                     el = el.column_index(j + 1);
                 }
@@ -63,7 +68,7 @@ pub(super) fn build_row_el(
                         el = el.stuck_shadow(window::frozen_divider(style.rule));
                     }
                 }
-                if spec.plan.windowing_active {
+                if !spec.read_only && spec.plan.windowing_active {
                     el = bind_focus(el, &c.id, in_base_window);
                 }
                 r = r.child(el);
@@ -112,6 +117,7 @@ pub(super) fn header_row(
     plan: &ColumnPlan,
     style: &TableStyle,
     bind: &dyn TableBind,
+    read_only: bool,
 ) -> El {
     let (columns, sizes) = (&layout.columns, &layout.sizes);
     let (dragged, held) = (state.dragged_column(), state.holding_column());
@@ -135,7 +141,7 @@ pub(super) fn header_row(
             continue;
         };
         let c = &columns[j];
-        let sorted = state.sort().filter(|(id, _)| *id == c.id).map(|(_, d)| d);
+        let sorted = (!read_only).then(|| state.sort()).flatten().filter(|(id, _)| *id == c.id).map(|(_, d)| d);
         let title = text(c.title.clone())
             .key("title")
             .font(style.header_font)
@@ -168,6 +174,10 @@ pub(super) fn header_row(
             if frozen_last {
                 cell = cell.stuck_shadow(window::frozen_divider(style.rule));
             }
+        }
+        if read_only {
+            h = h.child(cell);
+            continue;
         }
         if c.sortable {
             let hover = if sticky_left.is_some() { window::opaque_over(header_bg, k.c.hover) } else { k.c.hover };

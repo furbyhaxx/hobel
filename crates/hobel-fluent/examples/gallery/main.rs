@@ -1,4 +1,5 @@
 //! Field Notes, a session workspace built with Hobel Fluent.
+mod archive;
 mod catalog;
 mod search;
 mod state;

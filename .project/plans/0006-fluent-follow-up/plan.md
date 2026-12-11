@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 1
+  revision: 2
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-11T08:09:02+01:00"
+  updated_at: "2026-12-11T08:36:06+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 1
-      reason: "Plan the next delivery after the Field Notes showcase"
-      changes: ["Sequenced eight focused issues with shared evidence and acceptance gates"]
+    - revision: 2
+      reason: "Record initial implementation and the Windows baseline run"
+      changes: ["Added archive grid and compound button progress with verification still open"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -24,7 +24,7 @@ Use [Microsoft's Fluent 2 React catalog](https://fluent2.microsoft.design/compon
 
 ## Progress and dependencies
 
-The backlog is ready. Start by recording the baseline, then ship the table and grid. Each slice can ship once its acceptance and focused verification are complete.
+The [verification log](evidence/verification.md) records the native baseline and archive replay. Field Notes now has a read-only archive summary and a sortable grid. Cell-by-cell navigation and spoken Windows checks remain open for the grid. CompoundButton is in the command gallery, with MenuButton and SplitButton still to implement. Each slice can ship once its acceptance and focused verification are complete.
 
 | Slice | Open item | Start condition | Deliverable |
 | --- | --- | --- | --- |

@@ -2,8 +2,8 @@
 
 use hobel::{Chord, ChordKey, ChordMod, Cx, El, KeyEvent, Tx, col};
 use hobel_fluent::{
-    Command, CommandBar, CommandMenuItem, CommandSet, CommandState, FluentTheme, MenuBar,
-    MenuBarState, MenuGroup, Ribbon, RibbonGroup, RibbonTab, Toolbar,
+    Button, Command, CommandBar, CommandMenuItem, CommandSet, CommandState, CompoundButton,
+    FluentTheme, MenuBar, MenuBarState, MenuGroup, Ribbon, RibbonGroup, RibbonTab, Toolbar,
 };
 use hobel_icons as glyphs;
 
@@ -211,6 +211,15 @@ pub(super) fn view(s: &State, cx: &Cx<State>, theme: &FluentTheme, layer: &mut V
         .build(s, cx, theme, layer, |s, open, _| {
             s.catalog.commands.tools_open = open
         });
+    let archive_action = commands.get("archive").cloned().map(|command| {
+        CompoundButton::new(
+            Button::new("preview-open-archive", command.label()).icon(&glyphs::ARCHIVE),
+            "Browse notes you've set aside.",
+        )
+        .build(theme, move |s, tx| {
+            command.invoke(s, tx);
+        })
+    });
     col()
         .w_full()
         .gap(8.0)
@@ -220,11 +229,12 @@ pub(super) fn view(s: &State, cx: &Cx<State>, theme: &FluentTheme, layer: &mut V
                 .child(bar)
                 .child(ribbon),
         )
-        .child(card("Note preview", theme).child(tools).child(preview(
-            s,
-            theme,
-            &theme.kit(cx.system_dark()),
-        )))
+        .child(
+            card("Note preview", theme)
+                .children(archive_action)
+                .child(tools)
+                .child(preview(s, theme, &theme.kit(cx.system_dark()))),
+        )
 }
 
 fn preview(s: &State, theme: &FluentTheme, kit: &hobel_kit::Kit) -> El {

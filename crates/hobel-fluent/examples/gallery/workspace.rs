@@ -27,8 +27,8 @@ pub(super) fn page(
     let width = (available - 2.0 * gutter).clamp(1.0, 1000.0);
     let (name, body) = match s.page {
         Page::Overview => ("Overview", overview(s, t, width, tight, forced)),
-        Page::Notebook => ("Notebook", notebook(s, t, false)),
-        Page::Archive => ("Archive", notebook(s, t, true)),
+        Page::Notebook => ("Notebook", notebook(s, t)),
+        Page::Archive => ("Archive", super::archive::view(s, t, dark)),
         Page::Preferences => ("Preferences", preferences(s, t, dark)),
         Page::Components => (
             "Components",
@@ -385,40 +385,20 @@ fn plural(n: usize) -> &'static str {
     if n == 1 { "note" } else { "notes" }
 }
 
-fn notebook(s: &State, t: &FluentTheme, archive: bool) -> El {
+fn notebook(s: &State, t: &FluentTheme) -> El {
     let indices: Rc<[usize]> = s
         .notes
         .iter()
         .enumerate()
-        .filter_map(|(i, n)| (n.archived == archive).then_some(i))
+        .filter_map(|(i, n)| (!n.archived).then_some(i))
         .collect();
     let count = indices.len();
-    let mut page = col().w_full().gap(30.0);
-    page = if archive {
-        page.child(summary(
-            "Archived notes",
-            &format!("{count} {} set aside in this workspace.", plural(count)),
-            mark(&g::ARCHIVE, t),
-            None,
-            false,
-            t,
-        ))
-    } else {
-        page.child(
-            SettingsRow::new(&g::PENCIL, "Start a note", "Capture a new observation.")
-                .content(t, new_note(t)),
-        )
-    };
+    let page = col().w_full().gap(30.0).child(
+        SettingsRow::new(&g::PENCIL, "Start a note", "Capture a new observation.")
+            .content(t, new_note(t)),
+    );
     let rows = if indices.is_empty() {
-        label(
-            if archive {
-                "The archive is empty."
-            } else {
-                "Your notebook is empty."
-            },
-            t,
-        )
-        .padding(18.0)
+        label("Your notebook is empty.", t).padding(18.0)
     } else {
         let keys = Rc::clone(&indices);
         let theme = *t;
@@ -437,13 +417,8 @@ fn notebook(s: &State, t: &FluentTheme, archive: bool) -> El {
                 },
             )
     };
-    page = page.child(section(
-        if archive { "Notes" } else { "Active notes" },
-        rows,
-        t,
-    ));
-    if !archive {
-        page = page.child(section(
+    page.child(section("Active notes", rows, t))
+        .child(section(
             "Notebook options",
             col()
                 .w_full()
@@ -458,9 +433,7 @@ fn notebook(s: &State, t: &FluentTheme, archive: bool) -> El {
                     t,
                 )),
             t,
-        ));
-    }
-    page
+        ))
 }
 fn editor(s: &State, t: &FluentTheme, i: usize, tight: bool) -> El {
     let n = &s.notes[i];

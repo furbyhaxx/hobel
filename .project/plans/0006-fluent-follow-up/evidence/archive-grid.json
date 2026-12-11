@@ -1,0 +1,12 @@
+{"events":[
+  {"t":1,"type":"tap","key":"notebook","hold":0.08},
+  {"t":2,"type":"tap","key":"note-0","hold":0.08},
+  {"t":3,"type":"tap","key":"archive-note","hold":0.08},
+  {"t":4,"type":"mark","name":"archive"},
+  {"t":5,"type":"tap","key":"words","hold":0.08},
+  {"t":6,"type":"tap","key":"words","hold":0.08},
+  {"t":7,"type":"mark","name":"archive-sorted"},
+  {"t":8,"type":"tap","key":"3","hold":0.08},
+  {"t":9,"type":"key","name":"Enter"},
+  {"t":10,"type":"mark","name":"archive-note-opened"}
+]}
