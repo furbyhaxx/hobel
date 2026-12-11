@@ -889,8 +889,21 @@ fn scoped_popover_stays_mounted_when_its_accent_changes() {
     assert!(!shown(&app, "scope-preview-content"));
     click(&mut app, "scope-open");
     assert_eq!(fill(&app, "scope-change-accent"), after);
-    let contrast = forced_colors_fixture();
     app.pointer_move(1.0, 1.0);
+    let dark_canvas = fill(&app, "field-notes");
+    app.set_system_dark(false);
+    app.set_system_accent(hobel::SystemAccent::new(
+        hobel::color::hex("#f2c400").unwrap(),
+        hobel::Color::BLACK,
+    ));
+    for _ in 0..30 {
+        app.frame(0.016);
+    }
+    assert!(shown(&app, "scope-preview-content"));
+    assert_ne!(fill(&app, "field-notes"), dark_canvas);
+    assert_eq!(fill(&app, "scope-open"), after);
+    assert_eq!(fill(&app, "scope-change-accent"), after);
+    let contrast = forced_colors_fixture();
     app.set_system_contrast(Some(contrast));
     for _ in 0..30 {
         app.frame(0.016);
