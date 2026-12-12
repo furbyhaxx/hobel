@@ -11,7 +11,7 @@
 use crate::machine::{Attempt, Effects, Seq};
 
 use super::touch_machine::{
-    Finger, Mode, SlopResolution, TouchEffect, TouchInput, TouchState, TwoFingerTargets, step_touch,
+    Finger, Mode, TouchEffect, TouchInput, TouchState, TwoFingerTargets, step_touch,
 };
 use super::*;
 /// A finger held still this long (seconds) opens the menu under it (Chromium's
@@ -339,6 +339,7 @@ impl RuntimeCore {
         time: f64,
         pointer: cx::PrimaryPointer,
     ) {
+        self.sync_arena_tracing();
         if phase != TouchPhase::Cancelled {
             self.sync_primary_pointer(pointer);
         }
@@ -347,6 +348,7 @@ impl RuntimeCore {
             TouchPhase::Moved => self.touch_move(app, id, x, y, time),
             TouchPhase::Ended | TouchPhase::Cancelled => self.touch_up(app, id, x, y, time, phase == TouchPhase::Cancelled),
         }
+        self.flush_arena_traces();
     }
 
     /// Whether a finger is down: a host ignores the mouse events its system makes up from it.
@@ -493,6 +495,14 @@ impl RuntimeCore {
                     TouchInput::SecondDown { id, pos: (x, y), targets },
                 );
                 self.apply_touch_effects(app, effects);
+                if let TouchState::TwoFinger(pair) = self.pointer.touch.state
+                    && targets.any()
+                    && let Some(i) = self.chain_start(mid.0, mid.1)
+                {
+                    let node = self.tree.nodes[i].id;
+                    self.pointer.arena.begin_pinch(pair.first.id, node);
+                    self.pointer.arena.begin_pinch(pair.second.id, node);
+                }
             }
             return;
         }
@@ -537,24 +547,34 @@ impl RuntimeCore {
         };
         let hold_effects = step_hold(&mut self.pointer.touch.hold_seq, &mut self.pointer.touch.hold, hold_event);
         let _ = self.apply_hold_effects(hold_effects);
+        if mode.hold_eligible() || mode == Mode::Drag {
+            self.begin_touch_arena(id, x, y, scroll);
+            if let HoldState::Armed { attempt, due } = self.pointer.touch.hold {
+                self.pointer.arena.hold_press(id, attempt, due);
+            }
+        }
         let finger = Finger { id, origin: (x, y), pos: (x, y), last: 0.0, at: time, velocity: 0.0, mode };
         let effects = step_touch(&mut self.pointer.touch.state, TouchInput::StartSingle(finger));
         self.apply_touch_effects(app, effects);
     }
 
     fn touch_move(&mut self, app: &dyn ViewDriver, id: u64, x: f32, y: f32, time: f64) {
-        let slop = self.pointer.touch.state.single_slop_query(id, (x, y)).map(|(origin, horizontal_bias, scroll)| {
-            let press_drags = self.press_drags();
-            let across = horizontal_bias.then(|| self.scroll_at_axis(origin.0, origin.1, true)).flatten();
-            let same_axis_scroll = if horizontal_bias { across } else { scroll };
-            SlopResolution {
-                press_drags,
-                drag_axis: self.press_drag_axis(),
-                across,
-                claim: (!press_drags).then(|| self.touch_drag_claim(horizontal_bias, same_axis_scroll)).flatten(),
-            }
-        });
+        if let Some(finger) = self.pointer.touch.state.single()
+            && finger.id == id && finger.mode == Mode::Drag
+            && self.pointer.arena.contains(id) && !self.pointer.arena.is_resolved(id)
+            && (x - finger.origin.0).hypot(y - finger.origin.1) > super::touch_machine::TOUCH_SLOP
+        {
+            let horizontal = (x - finger.origin.0).abs() > (y - finger.origin.1).abs();
+            let axis = if horizontal { super::arena::Axis::Horizontal } else { super::arena::Axis::Vertical };
+            self.pointer.arena.accept(id, super::arena::RecognizerKind::Drag(axis));
+        }
+        let pending = self.pointer.touch.state.single().is_some_and(|f| f.id == id && f.mode.hold_eligible());
+        let slop = self.pointer.touch.state.single_slop_query(id, (x, y))
+            .map(|(origin, horizontal, scroll)| self.touch_arena_slop(id, origin, horizontal, scroll));
         let effects = step_touch(&mut self.pointer.touch.state, TouchInput::Move { id, pos: (x, y), time, slop });
+        if pending && slop.is_none() && !self.pointer.touch.state.hold_eligible() {
+            self.pointer.arena.step(super::arena::ArenaEvent::PointerCancel(id), false);
+        }
         self.apply_touch_effects(app, effects);
     }
 
@@ -565,8 +585,23 @@ impl RuntimeCore {
     }
 
     fn touch_up_inner(&mut self, app: &dyn ViewDriver, id: u64, x: f32, y: f32, time: f64, cancelled: bool) {
+        let mut cancelled = cancelled;
+        if !cancelled && self.pointer.touch.state.single().is_some_and(|f| f.id == id && (f.mode.hold_eligible() || f.mode == Mode::Drag && !self.pointer.arena.is_resolved(id)))
+            && self.pointer.arena.contains(id)
+        {
+            let kind = if self.pointer.press.held().is_some_and(|held| held.hit.second()) {
+                super::arena::RecognizerKind::DoubleTap
+            } else {
+                super::arena::RecognizerKind::Tap
+            };
+            cancelled = !self.pointer.arena.accept(id, kind);
+        }
+        if cancelled {
+            self.pointer.arena.step(super::arena::ArenaEvent::PointerCancel(id), false);
+        }
         let effects = step_touch(&mut self.pointer.touch.state, TouchInput::End { id, pos: (x, y), time, cancelled });
         self.apply_touch_effects(app, effects);
+        self.pointer.arena.step(super::arena::ArenaEvent::Finish(id), false);
     }
 
     /// A finger still within the slop when its long press is due: under `DirectTimer` it fires
@@ -575,6 +610,13 @@ impl RuntimeCore {
     pub(in crate::runtime) fn fire_touch_hold(&mut self, app: &dyn ViewDriver) {
         if !self.pointer.touch.state.hold_eligible() {
             return;
+        }
+        if let (Some(id), HoldState::Armed { attempt, due }) = (self.pointer.touch.state.single().map(|finger| finger.id), self.pointer.touch.hold)
+            && self.clock >= due
+        {
+            self.sync_arena_tracing();
+            self.pointer.arena.release_hold(id, attempt, self.clock);
+            self.flush_arena_traces();
         }
         let policy = self.pointer.touch.policy;
         let effects = step_hold(&mut self.pointer.touch.hold_seq, &mut self.pointer.touch.hold, HoldEvent::Tick { now: self.clock, policy });
@@ -620,8 +662,16 @@ impl RuntimeCore {
     /// without a click (a drag it started hears a cancelled `Phase::Up`), and a secondary click
     /// lands where it went down.
     fn commit_touch_hold(&mut self, app: &dyn ViewDriver) {
+        self.sync_arena_tracing();
+        if let Some(f) = self.pointer.touch.state.single()
+            && self.pointer.arena.contains(f.id)
+            && !self.pointer.arena.accept(f.id, super::arena::RecognizerKind::LongPress)
+        {
+            return;
+        }
         let effects = step_touch(&mut self.pointer.touch.state, TouchInput::HoldFired);
         self.apply_touch_effects(app, effects);
+        self.flush_arena_traces();
     }
 
     /// Whether the held press is on an `El::touch_drags_at_once` element.
@@ -702,7 +752,7 @@ impl RuntimeCore {
     }
 
     /// Touch drag axis constraint (`El::touch_drag_axis`) on the held `on_drag` element, if any.
-    fn press_drag_axis(&self) -> Option<bool> {
+    pub(super) fn press_drag_axis(&self) -> Option<bool> {
         let path = self.pointer.press.path()?;
         let i = self.live_index(path)?;
         let h = &self.tree.nodes[i].handlers;
@@ -712,7 +762,7 @@ impl RuntimeCore {
     }
 
     /// Whether the held press is on an element that drags, so a finger drags it, not the page.
-    fn press_drags(&self) -> bool {
+    pub(super) fn press_drags(&self) -> bool {
         let Some(path) = self.pointer.press.path() else { return false };
         self.live_index(path).is_some_and(|i| self.tree.nodes[i].handlers.on_drag.is_some() && !self.drags_out(&self.tree.nodes[i]))
     }

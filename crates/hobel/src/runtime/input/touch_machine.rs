@@ -260,11 +260,13 @@ impl TouchState {
 
 /// Read-only facts queried by `touch.rs` when a `Mode::Pending` finger crosses `TOUCH_SLOP`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct SlopResolution {
-    pub(super) press_drags: bool,
-    pub(super) drag_axis: Option<bool>,
-    pub(super) across: Option<NodeId>,
-    pub(super) claim: Option<NodeId>,
+pub(super) enum SlopResolution {
+    Drag,
+    Claim { node: NodeId, horizontal: bool },
+    Pan { node: NodeId, horizontal: bool, cancel_drag: bool },
+    Selection,
+    FreeDrag,
+    CancelDrag,
 }
 
 /// Events fed into [`step_touch`].
@@ -446,40 +448,33 @@ fn step_single_move(
         && dx.hypot(dy) > TOUCH_SLOP
     {
         let horizontal_bias = dx.abs() > dy.abs();
-        let res = slop.unwrap_or(SlopResolution { press_drags: false, drag_axis: None, across: None, claim: None });
-        if res.press_drags && res.drag_axis.is_none_or(|want_x| want_x == horizontal_bias) {
-            f.mode = Mode::Drag;
-        } else if res.press_drags {
-            effects.push(TouchEffect::CancelDrag);
-            let pan = if horizontal_bias { res.across.map(|id| (id, true)) } else { scroll.map(|id| (id, false)) };
-            if let Some((id, horizontal)) = pan {
-                effects.push(TouchEffect::BeginPan { origin: f.origin, horizontal: horizontal_bias, vertical: scroll });
-                f.mode = Mode::Pan { scroll: id, horizontal };
-            } else {
+        f.mode = match slop.unwrap_or(SlopResolution::FreeDrag) {
+            SlopResolution::Drag => Mode::Drag,
+            SlopResolution::Claim { node, horizontal } => {
                 effects.push(TouchEffect::EndScroll { scroll, velocity: 0.0 });
-                f.mode = Mode::Cancelled;
+                effects.push(TouchEffect::ClaimDrag { node, horizontal });
+                Mode::Drag
             }
-        } else if let Some(node) = res.claim {
-            effects.push(TouchEffect::EndScroll { scroll, velocity: 0.0 });
-            effects.push(TouchEffect::ClaimDrag { node, horizontal: horizontal_bias });
-            f.mode = Mode::Drag;
-        } else {
-            effects.push(TouchEffect::BeginPan {
-                origin: f.origin,
-                horizontal: horizontal_bias,
-                vertical: scroll,
-            });
-            f.mode = match (horizontal_bias.then_some(res.across).flatten(), scroll) {
-                (Some(id), _) => Mode::Pan { scroll: id, horizontal: true },
-                (None, Some(id)) => Mode::Pan { scroll: id, horizontal: false },
-                (None, None) => {
-                    if tap_focus {
-                        effects.push(TouchEffect::BeginTouchSelectionDrag { origin: f.origin });
-                    }
-                    Mode::Drag
-                }
-            };
-        }
+            SlopResolution::Pan { node, horizontal, cancel_drag } => {
+                if cancel_drag { effects.push(TouchEffect::CancelDrag); }
+                effects.push(TouchEffect::BeginPan { origin: f.origin, horizontal: horizontal_bias, vertical: if horizontal { scroll } else { Some(node) } });
+                Mode::Pan { scroll: node, horizontal }
+            }
+            SlopResolution::Selection => {
+                effects.push(TouchEffect::EndScroll { scroll, velocity: 0.0 });
+                Mode::Drag
+            }
+            SlopResolution::FreeDrag => {
+                effects.push(TouchEffect::BeginPan { origin: f.origin, horizontal: horizontal_bias, vertical: scroll });
+                if tap_focus { effects.push(TouchEffect::BeginTouchSelectionDrag { origin: f.origin }); }
+                Mode::Drag
+            }
+            SlopResolution::CancelDrag => {
+                effects.push(TouchEffect::CancelDrag);
+                effects.push(TouchEffect::EndScroll { scroll, velocity: 0.0 });
+                Mode::Cancelled
+            }
+        };
         effects.push(TouchEffect::CancelHold);
     }
     let along = if f.mode.horizontal() { dx } else { dy };

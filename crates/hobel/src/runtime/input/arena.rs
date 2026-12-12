@@ -109,6 +109,9 @@ pub(super) enum ArenaEvent {
 #[derive(Debug, Default)]
 pub(super) struct GestureArena {
     entries: Vec<ArenaState>,
+    mouse: ArenaState,
+    tracing: bool,
+    traces: Vec<ArenaTrace>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,7 +132,309 @@ impl ArenaState {
 }
 
 impl GestureArena {
+    pub(super) fn set_tracing(&mut self, enabled: bool) {
+        self.tracing = enabled;
+    }
+
+    pub(super) fn rebind_node(&mut self, old: NodeId, new: NodeId) {
+        for state in self.entries.iter_mut().chain(std::iter::once(&mut self.mouse)) {
+            let members = match state {
+                ArenaState::Open { members, .. } | ArenaState::Closed { members, .. } | ArenaState::Resolved { members, .. } => members,
+                ArenaState::Idle | ArenaState::Cancelled => continue,
+            };
+            for member in members.iter_mut().filter(|member| member.node == old) {
+                member.node = new;
+            }
+        }
+    }
+
+    pub(super) fn take_traces(&mut self) -> std::vec::Drain<'_, ArenaTrace> {
+        self.traces.drain(..)
+    }
+
+    pub(super) fn first_unmounted(
+        &self,
+        mut mounted: impl FnMut(NodeId) -> bool,
+    ) -> Option<(NodeId, bool)> {
+        self.entries.iter().chain(std::iter::once(&self.mouse)).find_map(|state| {
+            let members = match state {
+                ArenaState::Open { members, .. }
+                | ArenaState::Closed { members, .. }
+                | ArenaState::Resolved { members, .. } => members,
+                ArenaState::Idle | ArenaState::Cancelled => return None,
+            };
+            members
+                .iter()
+                .find(|member| {
+                    (live(member.disposition) || member.disposition == MemberDisposition::Accepted)
+                        && !mounted(member.node)
+                })
+                .map(|member| {
+                    (
+                        member.node,
+                        members.iter().any(|other| {
+                            other.node == member.node
+                                && other.kind == RecognizerKind::LongPress
+                                && live(other.disposition)
+                        }),
+                    )
+                })
+        })
+    }
+
+    pub(super) fn begin_mouse(&mut self, node: NodeId, horizontal: Option<NodeId>, vertical: Option<NodeId>, mut depth: impl FnMut(NodeId) -> usize) {
+        self.mouse = ArenaState::default();
+        self.step_mouse(ArenaEvent::Down { pointer: 0 });
+        for (id, node, kind) in [
+            (RecognizerId(1), Some(node), RecognizerKind::Tap),
+            (RecognizerId(4), Some(node), RecognizerKind::DoubleTap),
+            (RecognizerId(2), horizontal, RecognizerKind::Drag(Axis::Horizontal)),
+            (RecognizerId(3), vertical, RecognizerKind::Drag(Axis::Vertical)),
+        ] {
+            if let Some(node) = node {
+                self.step_mouse(ArenaEvent::Add { pointer: 0, id, node, kind });
+            }
+        }
+        if let ArenaState::Open { members, .. } = &mut self.mouse {
+            members.sort_by_key(|member| std::cmp::Reverse(depth(member.node)));
+        }
+        self.step_mouse(ArenaEvent::Close { pointer: 0, policy: ArenaClosePolicy::Hold });
+    }
+
+    fn step_mouse(&mut self, event: ArenaEvent) -> Effects<ArenaEffect> {
+        let mut effects = Effects::none();
+        for effect in step(&mut self.mouse, event, self.tracing) {
+            let effect = if let ArenaEffect::Trace(mut trace) = effect {
+                trace.mouse = true;
+                self.traces.push(trace);
+                ArenaEffect::Trace(trace)
+            } else { effect };
+            effects.push(effect);
+        }
+        effects
+    }
+
+    pub(super) fn accept_mouse(&mut self, node: NodeId, horizontal: bool) -> bool {
+        let kind = RecognizerKind::Drag(if horizontal { Axis::Horizontal } else { Axis::Vertical });
+        let member = match &self.mouse {
+            ArenaState::Open { members, .. } | ArenaState::Closed { members, .. } => members.iter()
+                .find(|member| member.node == node && member.kind == kind && live(member.disposition)).map(|member| member.id),
+            _ => None,
+        };
+        member.is_some_and(|id| self.step_mouse(ArenaEvent::Accept { pointer: 0, id })
+            .into_iter().any(|effect| effect == ArenaEffect::Won(id)))
+    }
+
+    pub(super) fn finish_mouse(&mut self) {
+        self.step_mouse(ArenaEvent::Finish(0));
+    }
+
+    pub(super) fn yield_mouse(&mut self) {
+        self.step_mouse(ArenaEvent::Reject { pointer: 0, id: RecognizerId(2) });
+        self.step_mouse(ArenaEvent::Reject { pointer: 0, id: RecognizerId(3) });
+    }
+
+    pub(super) fn release_mouse(&mut self, click: bool, double: bool) {
+        if matches!(self.mouse, ArenaState::Resolved { .. }) {
+            self.finish_mouse();
+            return;
+        }
+        if click {
+            self.step_mouse(ArenaEvent::Accept { pointer: 0, id: RecognizerId(if double { 4 } else { 1 }) });
+        } else {
+            self.step_mouse(ArenaEvent::PointerCancel(0));
+        }
+        self.finish_mouse();
+    }
+
+    #[cfg(test)]
+    pub(super) fn mouse_winner(&self) -> Option<(RecognizerKind, NodeId)> {
+        match &self.mouse {
+            ArenaState::Resolved { members, winner, .. } => members.iter()
+                .find(|member| member.id == *winner).map(|member| (member.kind, member.node)),
+            _ => None,
+        }
+    }
+
+    pub(super) fn begin_pinch(&mut self, pointer: u64, node: NodeId) {
+        self.step(ArenaEvent::Finish(pointer), false);
+        self.step(ArenaEvent::Down { pointer }, false);
+        self.add_candidate(pointer, node, RecognizerKind::PinchRotate);
+        self.close(pointer);
+        self.accept(pointer, RecognizerKind::PinchRotate);
+    }
+
+    pub(super) fn begin_press(&mut self, pointer: u64, node: NodeId) {
+        self.step(ArenaEvent::Down { pointer }, false);
+        for (id, kind) in [
+            (RecognizerId(1), RecognizerKind::Tap),
+            (RecognizerId(2), RecognizerKind::DoubleTap),
+            (RecognizerId(3), RecognizerKind::LongPress),
+        ] {
+            self.step(
+                ArenaEvent::Add {
+                    pointer,
+                    id,
+                    node,
+                    kind,
+                },
+                false,
+            );
+        }
+    }
+
+    pub(super) fn hold_press(&mut self, pointer: u64, attempt: Attempt, due: f64) {
+        self.step(
+            ArenaEvent::Hold {
+                pointer,
+                id: RecognizerId(3),
+                attempt,
+                due,
+            },
+            false,
+        );
+    }
+
+    pub(super) fn release_hold(&mut self, pointer: u64, attempt: Attempt, now: f64) {
+        self.step(
+            ArenaEvent::Release {
+                pointer,
+                id: RecognizerId(3),
+                attempt,
+                now,
+            },
+            false,
+        );
+    }
+
+    pub(super) fn add_candidate(&mut self, pointer: u64, node: NodeId, kind: RecognizerKind) {
+        let id = self.entries.iter().find_map(|state| match state {
+            ArenaState::Open {
+                pointer: p,
+                members,
+            } if *p == pointer
+                && !members
+                    .iter()
+                    .any(|member| member.node == node && member.kind == kind) =>
+            {
+                Some(RecognizerId(members.len() as u32 + 1))
+            }
+            _ => None,
+        });
+        if let Some(id) = id {
+            self.step(
+                ArenaEvent::Add {
+                    pointer,
+                    id,
+                    node,
+                    kind,
+                },
+                false,
+            );
+        }
+    }
+
+    pub(super) fn close(&mut self, pointer: u64) {
+        self.step(
+            ArenaEvent::Close {
+                pointer,
+                policy: ArenaClosePolicy::Sweep,
+            },
+            false,
+        );
+    }
+
+    pub(super) fn order_candidates(&mut self, pointer: u64, mut depth: impl FnMut(NodeId) -> usize) {
+        for state in &mut self.entries {
+            if let ArenaState::Open { pointer: p, members } = state && *p == pointer {
+                members.sort_by_key(|member| std::cmp::Reverse(depth(member.node)));
+                break;
+            }
+        }
+    }
+
+    pub(super) fn contains(&self, pointer: u64) -> bool {
+        self.entries
+            .iter()
+            .any(|state| state.pointer() == Some(pointer))
+    }
+
+    pub(super) fn is_resolved(&self, pointer: u64) -> bool {
+        self.entries
+            .iter()
+            .any(|state| matches!(state, ArenaState::Resolved { pointer: p, .. } if *p == pointer))
+    }
+
+    #[cfg(test)]
+    pub(super) fn winner(&self, pointer: u64) -> Option<(RecognizerKind, NodeId)> {
+        self.entries.iter().find_map(|state| match state {
+            ArenaState::Resolved {
+                pointer: p,
+                members,
+                winner,
+            } if *p == pointer => members
+                .iter()
+                .find(|member| member.id == *winner)
+                .map(|member| (member.kind, member.node)),
+            _ => None,
+        })
+    }
+
+    pub(super) fn accept(&mut self, pointer: u64, kind: RecognizerKind) -> bool {
+        self.accept_on(pointer, kind, None)
+    }
+
+    pub(super) fn accept_on(
+        &mut self,
+        pointer: u64,
+        kind: RecognizerKind,
+        node: Option<NodeId>,
+    ) -> bool {
+        if let Some((members, winner)) = self.entries.iter().find_map(|state| match state {
+            ArenaState::Resolved {
+                pointer: p,
+                members,
+                winner,
+            } if *p == pointer => Some((members, winner)),
+            _ => None,
+        }) {
+            return members.iter().any(|member| {
+                member.id == *winner
+                    && member.kind == kind
+                    && node.is_none_or(|node| member.node == node)
+            });
+        }
+        let member = self.entries.iter().find_map(|state| match state {
+            ArenaState::Open {
+                pointer: p,
+                members,
+            }
+            | ArenaState::Closed {
+                pointer: p,
+                members,
+                ..
+            } if *p == pointer => members
+                .iter()
+                .find(|member| {
+                    member.kind == kind
+                        && node.is_none_or(|node| member.node == node)
+                        && live(member.disposition)
+                })
+                .map(|member| member.id),
+            _ => None,
+        });
+        member.is_some_and(|id| {
+            self.step(ArenaEvent::Accept { pointer, id }, false)
+                .into_iter()
+                .any(|effect| effect.effect == ArenaEffect::Won(id))
+        })
+    }
+
     pub(super) fn step(&mut self, event: ArenaEvent, tracing: bool) -> Effects<PointerEffect> {
+        let tracing = tracing || self.tracing;
+        if matches!(event, ArenaEvent::FocusLost | ArenaEvent::NodeUnmounted(_)) {
+            self.step_mouse(event);
+        }
         let pointer = match event {
             ArenaEvent::Down { pointer }
             | ArenaEvent::Add { pointer, .. }
@@ -166,12 +471,17 @@ impl GestureArena {
             if let Some(id) = state.pointer()
                 && (pointer.is_none() || Some(id) == pointer)
             {
-                effects.extend(step(state, event, tracing).into_iter().map(|effect| {
-                    PointerEffect {
+                for effect in step(state, event, tracing) {
+                    if self.tracing
+                        && let ArenaEffect::Trace(trace) = effect
+                    {
+                        self.traces.push(trace);
+                    }
+                    effects.push(PointerEffect {
                         pointer: id,
                         effect,
-                    }
-                }));
+                    });
+                }
             }
         }
         effects
@@ -195,7 +505,10 @@ pub(super) enum Reason {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct ArenaTrace {
     pub(super) pointer: u64,
+    pub(super) mouse: bool,
     pub(super) id: RecognizerId,
+    pub(super) node: NodeId,
+    pub(super) kind: RecognizerKind,
     pub(super) reason: Reason,
 }
 
@@ -218,13 +531,16 @@ fn record(
     effects: &mut Effects<ArenaEffect>,
     tracing: bool,
     pointer: u64,
-    id: RecognizerId,
+    member: Member,
     reason: Reason,
 ) {
     if tracing {
         effects.push(ArenaEffect::Trace(ArenaTrace {
             pointer,
-            id,
+            mouse: false,
+            id: member.id,
+            node: member.node,
+            kind: member.kind,
             reason,
         }));
     }
@@ -242,11 +558,11 @@ fn win(
         if member.id == winner {
             member.disposition = MemberDisposition::Accepted;
             effects.push(ArenaEffect::Won(winner));
-            record(&mut effects, tracing, pointer, winner, reason);
+            record(&mut effects, tracing, pointer, *member, reason);
         } else if live(member.disposition) {
             member.disposition = MemberDisposition::Rejected;
             effects.push(ArenaEffect::Cancel(member.id));
-            record(&mut effects, tracing, pointer, member.id, Reason::Lost);
+            record(&mut effects, tracing, pointer, *member, Reason::Lost);
         }
     }
     effects
@@ -312,8 +628,9 @@ pub(super) fn step(
     match event {
         ArenaEvent::Add { pointer: p, id, node, kind } if p == pointer && policy.is_none() => {
             if !members.iter().any(|m| m.id == id) {
-                members.push(Member { id, node, kind, disposition: MemberDisposition::Pending });
-                record(&mut effects, tracing, pointer, id, Reason::Candidate);
+                let member = Member { id, node, kind, disposition: MemberDisposition::Pending };
+                members.push(member);
+                record(&mut effects, tracing, pointer, member, Reason::Candidate);
             }
         }
         ArenaEvent::Close { pointer: p, policy: next } if p == pointer && winner.is_none() => {
@@ -331,7 +648,7 @@ pub(super) fn step(
         ArenaEvent::Reject { pointer: p, id } if p == pointer && winner.is_none() => {
             if let Some(member) = members.iter_mut().find(|m| m.id == id && live(m.disposition)) {
                 member.disposition = MemberDisposition::Rejected;
-                record(&mut effects, tracing, pointer, id, Reason::Rejected);
+                record(&mut effects, tracing, pointer, *member, Reason::Rejected);
                 if policy == Some(ArenaClosePolicy::Sweep) {
                     let (w, more) = sweep(pointer, members, tracing);
                     resolved = w;
@@ -343,13 +660,13 @@ pub(super) fn step(
             if let Some(member) = members.iter_mut().find(|m| m.id == id && live(m.disposition)) {
                 member.disposition = MemberDisposition::Held { attempt, due };
                 effects.push(ArenaEffect::WakeAt { attempt, due });
-                record(&mut effects, tracing, pointer, id, Reason::TimerHeld);
+                record(&mut effects, tracing, pointer, *member, Reason::TimerHeld);
             }
         }
         ArenaEvent::Release { pointer: p, id, attempt, now } if p == pointer && winner.is_none() => {
             if let Some(member) = members.iter_mut().find(|m| m.id == id && matches!(m.disposition, MemberDisposition::Held { attempt: a, due } if a == attempt && now >= due)) {
                 member.disposition = MemberDisposition::Pending;
-                record(&mut effects, tracing, pointer, id, Reason::TimerReleased);
+                record(&mut effects, tracing, pointer, *member, Reason::TimerReleased);
                 if policy == Some(ArenaClosePolicy::Sweep) {
                     let (w, more) = sweep(pointer, members, tracing);
                     resolved = w;
@@ -361,7 +678,7 @@ pub(super) fn step(
             for member in members.iter_mut().filter(|m| m.node == node && (live(m.disposition) || m.disposition == MemberDisposition::Accepted)) {
                 member.disposition = MemberDisposition::Rejected;
                 effects.push(ArenaEffect::Cancel(member.id));
-                record(&mut effects, tracing, pointer, member.id, Reason::Unmounted);
+                record(&mut effects, tracing, pointer, *member, Reason::Unmounted);
                 if winner == Some(member.id) { cancel_all = true; }
             }
             if policy == Some(ArenaClosePolicy::Sweep) && winner.is_none() {
@@ -375,7 +692,7 @@ pub(super) fn step(
             for member in members.iter_mut().filter(|m| live(m.disposition) || m.disposition == MemberDisposition::Accepted) {
                 member.disposition = MemberDisposition::Rejected;
                 effects.push(ArenaEffect::Cancel(member.id));
-                record(&mut effects, tracing, pointer, member.id, reason);
+                record(&mut effects, tracing, pointer, *member, reason);
             }
             cancel_all = true;
         }
@@ -405,3 +722,7 @@ pub(super) fn step(
 #[cfg(test)]
 #[path = "arena_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "arena_integration_tests.rs"]
+mod integration_tests;

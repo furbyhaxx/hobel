@@ -6,9 +6,9 @@ pub(crate) mod action;
 pub(super) mod api;
 pub(super) mod app_drag;
 pub(super) mod app_ime;
-#[cfg(test)]
 #[allow(dead_code)]
-pub(super) mod arena;
+pub(crate) mod arena;
+pub(super) mod arena_routing;
 pub(super) mod autoscroll;
 pub(super) mod capture;
 pub(super) mod directional_focus;
