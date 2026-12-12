@@ -214,5 +214,5 @@ fn test_harness_golden_png_render_and_compare() {
 
     app.assert_golden_png(&golden);
 
-    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::remove_dir_all(&dir).unwrap();
 }

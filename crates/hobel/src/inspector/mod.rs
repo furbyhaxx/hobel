@@ -133,7 +133,7 @@ impl RuntimeCore {
                         }
                     }
                 };
-                let _ = reply.send(response);
+                reply.send(response).ok();
                 redraw
             }
             Err(_) => false,

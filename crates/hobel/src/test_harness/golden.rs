@@ -72,7 +72,7 @@ impl<S: 'static> TestApp<S> {
             .render_rgba()
             .unwrap_or_else(|e| panic!("golden render failed for {}: {e}", path.display()));
 
-        if std::env::var("HOBEL_BLESS").ok().as_deref() == Some("1") {
+        if crate::env::var("HOBEL_BLESS").as_deref() == Some("1") {
             crate::render::write_png(path, width, height, &actual)
                 .unwrap_or_else(|e| panic!("failed to bless golden {}: {e}", path.display()));
             return;
@@ -89,17 +89,22 @@ impl<S: 'static> TestApp<S> {
                 .unwrap_or_else(|e| panic!("failed to decode golden PNG {}: {e}", path.display()))
                 .to_rgba8();
 
-        if expected.width() != width || expected.height() != height {
+        let save_actual = || {
             let actual_path = actual_sibling_path(path);
-            let _ = crate::render::write_png(&actual_path, width, height, &actual);
+            match crate::render::write_png(&actual_path, width, height, &actual) {
+                Ok(()) => format!("wrote {}", actual_path.display()),
+                Err(e) => format!("failed to write {}: {e}", actual_path.display()),
+            }
+        };
+        if expected.width() != width || expected.height() != height {
             panic!(
-                "golden PNG {} dimension mismatch: expected {}x{}, got {}x{} (wrote {}; re-run with HOBEL_BLESS=1 to update)",
+                "golden PNG {} dimension mismatch: expected {}x{}, got {}x{} ({}; re-run with HOBEL_BLESS=1 to update)",
                 path.display(),
                 expected.width(),
                 expected.height(),
                 width,
                 height,
-                actual_path.display(),
+                save_actual(),
             );
         }
 
@@ -117,12 +122,10 @@ impl<S: 'static> TestApp<S> {
         }
 
         if diff_pixels > 0 {
-            let actual_path = actual_sibling_path(path);
-            let _ = crate::render::write_png(&actual_path, width, height, &actual);
             panic!(
-                "golden PNG {} mismatch: {diff_pixels} pixel(s) exceeded tolerance {max_channel_diff} (max channel diff {max_diff}; wrote {}; re-run with HOBEL_BLESS=1 to update)",
+                "golden PNG {} mismatch: {diff_pixels} pixel(s) exceeded tolerance {max_channel_diff} (max channel diff {max_diff}; {}; re-run with HOBEL_BLESS=1 to update)",
                 path.display(),
-                actual_path.display(),
+                save_actual(),
             );
         }
     }

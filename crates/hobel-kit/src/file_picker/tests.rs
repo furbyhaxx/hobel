@@ -324,5 +324,5 @@ fn local_fs_helpers_round_trip() {
     let found = local::search_local_paths(&format!("{}/my", normalize_path(&root_str)), None, true, 10);
     assert_eq!(found, vec![repo_dir]);
 
-    let _ = std::fs::remove_dir_all(&root);
+    std::fs::remove_dir_all(&root).unwrap();
 }

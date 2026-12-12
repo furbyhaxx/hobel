@@ -117,6 +117,13 @@ fn frame_step_buttons_keys_and_readout_work_and_stay_accessible() {
 
 #[test]
 fn hardware_media_keys_toggle_playback_only_when_opted_in() {
+    // Linux supports audio playback but immediately rejects video players.
+    #[cfg(target_os = "linux")]
+    let clip = Player::audio(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../crates/hobel/tests/fixtures/silence.wav"
+    ));
+    #[cfg(not(target_os = "linux"))]
     let clip = Player::file(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/hobel/tests/fixtures/rgbw.mp4"));
     clip.set_muted(true);
     let viewer = test_viewer(clip.clone());

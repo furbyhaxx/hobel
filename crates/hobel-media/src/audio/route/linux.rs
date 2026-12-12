@@ -4,7 +4,8 @@ mod api;
 
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr::{self, NonNull};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use hobel_core::time::{Instant, now};
 
 use super::{AudioRouteDevice, AudioRouteError, device};
 use api::{Api, Context, Mainloop, Operation, ServerInfo, SinkInfo};
@@ -41,7 +42,7 @@ impl Connection {
                 api,
                 mainloop,
                 context,
-                deadline: Instant::now() + TIMEOUT,
+                deadline: now() + TIMEOUT,
             };
             // PA_CONTEXT_NOAUTOSPAWN. Do not start a daemon on systems without one.
             if (api.connect)(context.as_ptr(), ptr::null(), 1, ptr::null()) < 0 {
@@ -60,7 +61,7 @@ impl Connection {
                 if (self.api.context_state)(self.context.as_ptr()) >= CONTEXT_FAILED {
                     return Err(self.error());
                 }
-                if Instant::now() >= self.deadline {
+                if now() >= self.deadline {
                     return Err(failure("PulseAudio route request timed out"));
                 }
                 let n = (self.api.iterate)(self.mainloop.as_ptr(), 0, ptr::null_mut());
@@ -112,6 +113,7 @@ impl Connection {
         self.operation(unsafe {
             (self.api.server_info)(context, Some(server), (&mut default as *mut String).cast())
         })?;
+        // SAFETY: `routes` stays live until the sink enumeration completes or is cancelled.
         self.operation(unsafe {
             (self.api.sink_info)(context, Some(sink), (&mut routes as *mut SinkList).cast())
         })?;

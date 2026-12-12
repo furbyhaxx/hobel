@@ -59,10 +59,10 @@ fn background<T: Send + 'static>(wake: Waker, work: impl FnOnce() -> Result<T, S
     let (send, receive) = mpsc::channel();
     let failed = send.clone();
     if let Err(error) = hobel::task::spawn("hobel-media-gallery", move || {
-        let _ = send.send(work());
+        send.send(work()).ok();
         wake();
     }) {
-        let _ = failed.send(Err(error.to_string()));
+        failed.send(Err(error.to_string())).ok();
     }
     receive
 }

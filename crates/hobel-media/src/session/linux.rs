@@ -66,11 +66,11 @@ impl Native {
     }
 
     pub(super) fn set_metadata(&mut self, meta: &MediaMetadata) {
-        let _ = self.commands.try_send(Command::Metadata(meta.clone()));
+        self.commands.try_send(Command::Metadata(meta.clone())).ok();
     }
 
     pub(super) fn set_playback(&mut self, status: MediaPlaybackStatus, position_secs: f64, rate: f64) {
-        let _ = self.commands.try_send(Command::Playback { status, position_secs, rate });
+        self.commands.try_send(Command::Playback { status, position_secs, rate }).ok();
     }
 
     pub(super) fn set_skip_intervals(&mut self, _backward_secs: f64, _forward_secs: f64) {}
@@ -80,7 +80,7 @@ impl Native {
     pub(super) fn abandon_focus(&mut self) {}
 
     pub(super) fn stop(&mut self) {
-        let _ = self.commands.try_send(Command::Stop);
+        self.commands.try_send(Command::Stop).ok();
     }
 }
 
@@ -328,8 +328,8 @@ async fn serve(
     };
 
     let Ok(iface_ref) = conn.object_server().interface::<_, PlayerIface>(MPRIS_PATH).await else {
-        let _ = conn.release_name(bus_name.as_str()).await;
-        let _ = conn.close().await;
+        conn.release_name(bus_name.as_str()).await.ok();
+        conn.close().await.ok();
         return;
     };
 
@@ -338,7 +338,7 @@ async fn serve(
         match cmd {
             Command::Metadata(meta) => {
                 lock(&shared).metadata = Some(meta);
-                let _ = iface_ref.get().await.metadata_changed(emitter).await;
+                iface_ref.get().await.metadata_changed(emitter).await.ok();
             }
             Command::Playback { status, position_secs, rate } => {
                 let pos_us = (position_secs * 1_000_000.0).round() as i64;
@@ -354,13 +354,13 @@ async fn serve(
                 };
                 let iface = iface_ref.get().await;
                 if status_changed {
-                    let _ = iface.playback_status_changed(emitter).await;
+                    iface.playback_status_changed(emitter).await.ok();
                 }
                 if rate_changed {
-                    let _ = iface.rate_changed(emitter).await;
+                    iface.rate_changed(emitter).await.ok();
                 }
                 if jumped {
-                    let _ = PlayerIface::seeked(emitter, pos_us).await;
+                    PlayerIface::seeked(emitter, pos_us).await.ok();
                 }
             }
             Command::Stop => {
@@ -369,11 +369,11 @@ async fn serve(
                     s.status = MediaPlaybackStatus::Stopped;
                     s.position_us = 0;
                 }
-                let _ = iface_ref.get().await.playback_status_changed(emitter).await;
+                iface_ref.get().await.playback_status_changed(emitter).await.ok();
             }
         }
     }
 
-    let _ = conn.release_name(bus_name.as_str()).await;
-    let _ = conn.close().await;
+    conn.release_name(bus_name.as_str()).await.ok();
+    conn.close().await.ok();
 }

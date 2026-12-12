@@ -7,7 +7,7 @@ fn folder_handle_lists_immediate_children_and_opens_files() {
     struct TempDir(std::path::PathBuf);
     impl Drop for TempDir {
         fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
+            std::fs::remove_dir_all(&self.0).ok();
         }
     }
     let dir = TempDir(std::env::temp_dir().join(format!("hobel-folder-{}", std::process::id())));

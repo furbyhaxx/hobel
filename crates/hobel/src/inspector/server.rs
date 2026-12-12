@@ -73,7 +73,7 @@ impl Drop for Server {
         if self.stop.wake().is_ok()
             && let Some(worker) = self.worker.take()
         {
-            let _ = worker.join();
+            worker.join().ok();
         }
     }
 }
@@ -98,7 +98,7 @@ fn listen(
     poll.registry()
         .register(&mut source, LISTEN, Interest::READABLE)?;
     #[cfg(all(test, unix))]
-    let _ = bound.send(_path.0.clone());
+    bound.send(_path.0.clone()).ok();
     #[cfg(unix)]
     let token: Option<String> = None;
     #[cfg(not(unix))]
@@ -144,14 +144,14 @@ fn listen(
                 .name("hobel-inspect-client".into())
                 .spawn(move || {
                     let mut active = false;
-                    let _ = serve(stream, token.as_deref(), |req| {
+                    serve(stream, token.as_deref(), |req| {
                         active = true;
                         let (reply, rx) = mpsc::channel();
                         if !send(Message::Query(id, req, reply)) {
                             return None;
                         }
                         rx.recv_timeout(Duration::from_secs(10)).ok()
-                    });
+                    }).ok();
                     if active {
                         send(Message::Closed(id));
                     }
@@ -160,7 +160,7 @@ fn listen(
         }
     }
     for (_, peer) in peers.lock().unwrap().drain(..) {
-        let _ = peer.shutdown(Shutdown::Both);
+        peer.shutdown(Shutdown::Both).ok();
     }
     Ok(())
 }
@@ -230,7 +230,7 @@ mod local {
     impl Drop for Published {
         fn drop(&mut self) {
             if fs::symlink_metadata(&self.0).is_ok_and(|m| (m.dev(), m.ino()) == (self.1, self.2)) {
-                let _ = fs::remove_file(&self.0);
+                fs::remove_file(&self.0).ok();
             }
         }
     }
@@ -273,8 +273,8 @@ mod local {
             eprintln!("hobel inspect --socket {}", path.display());
             Ok((listener, Published(path, meta.dev(), meta.ino())))
         })();
-        let _ = fs::remove_file(tmp);
-        let _ = fs::remove_dir(private);
+        fs::remove_file(tmp).ok();
+        fs::remove_dir(private).ok();
         result
     }
 }

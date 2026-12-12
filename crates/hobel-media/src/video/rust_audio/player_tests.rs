@@ -287,7 +287,7 @@ fn engine_fills_ring_buffer_despite_high_bluetooth_hardware_latency() {
 #[test]
 fn corrupted_audio_packets_fail_bounded_instead_of_spinning_silently() {
     let dir = std::env::temp_dir().join(format!("hobel-media-corrupt-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
     // Construct an MP3 with valid frame headers so Symphonia opens it, followed by invalid
     // side-info/reservoir bytes, or corrupt an existing AAC fixture's mdat payload.
     let valid_m4a = std::fs::read(fixture("silence.m4a")).unwrap();
@@ -314,7 +314,8 @@ fn corrupted_audio_packets_fail_bounded_instead_of_spinning_silently() {
             }
         }
     }
-    let _ = std::fs::remove_dir_all(&dir);
+    drop(decoder);
+    std::fs::remove_dir_all(&dir).unwrap();
     assert!(
         saw_err.is_some() || valid_packets == 0,
         "corrupted mdat should error or yield zero valid packets (got {valid_packets})"
