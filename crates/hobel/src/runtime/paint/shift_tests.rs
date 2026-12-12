@@ -175,7 +175,7 @@ fn virtual_rows_scroll_copies_rows_and_matches_fresh_paint() {
                 copied_frames += 1;
                 max_kept = max_kept.max(rt.paint.keep.last_kept);
                 let copies = (0..rt.tree.nodes.len())
-                    .filter(|&i| rt.paint_reuse(i) == "kept")
+                    .filter(|&i| rt.core().paint_reuse(i) == "kept")
                     .count();
                 assert_eq!(rt.paint.keep.last_kept, copies);
             }
