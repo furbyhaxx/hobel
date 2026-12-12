@@ -1,6 +1,14 @@
 use super::*;
 
 #[test]
+fn a_closed_output_pipe_ends_inspection_cleanly() {
+    let (writer, reader) = UnixStream::pair().unwrap();
+    drop(reader);
+    write_result(writer, &json!({"tree": {}})).unwrap();
+    assert!(write_result(&mut [0u8; 1][..], &json!({})).is_err());
+}
+
+#[test]
 fn parse_inspector_options() {
     let args = |words: &[&str]| {
         words

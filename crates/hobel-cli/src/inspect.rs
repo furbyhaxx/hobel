@@ -49,11 +49,17 @@ pub(crate) fn run(args: &InspectArgs) -> Result<(), CliError> {
         .try_clone()
         .map_err(|e| CliError::new(e.to_string()))?;
     let result = session(args, &mut stream, &mut BufReader::new(reader))?;
-    println!(
-        "{}",
-        serde_json::to_string(&result).map_err(|e| CliError::new(e.to_string()))?
-    );
-    Ok(())
+    write_result(std::io::stdout().lock(), &result)
+}
+
+fn write_result(mut output: impl Write, result: &Value) -> Result<(), CliError> {
+    let mut bytes = serde_json::to_vec(result).map_err(|e| CliError::new(e.to_string()))?;
+    bytes.push(b'\n');
+    match output.write_all(&bytes) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        Err(e) => Err(CliError::new(format!("stdout: {e}"))),
+    }
 }
 
 #[cfg(any(not(unix), test))]
