@@ -60,7 +60,7 @@ impl RuntimeCore {
         let Some(held) = self.pointer.press.held() else { return };
         let (path, d, at, button, is_drag, is_touch) = (held.path.clone(), held.drag, held.at, held.button, held.drag_handler.is_some(), held.touch);
         let past_slop = if is_touch {
-            (x - at.0).hypot(y - at.1) > touch_machine::TOUCH_SLOP
+            (x - at.0).hypot(y - at.1) > self.pointer.touch.state().single().map_or(touch_machine::TOUCH_SLOP, |finger| finger.slop)
         } else {
             !press_run::within_slop(at, (x, y))
         };

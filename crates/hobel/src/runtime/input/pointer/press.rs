@@ -96,6 +96,7 @@ impl RuntimeCore {
         if !touch && self.record_raw_pointer_button(crate::PointerButton::Primary, true) {
             return false;
         }
+        if !touch { self.pointer.arena.finish_mouse(); }
         self.sync_pointer_lock();
         let (x, y) = self.locked_point(x, y);
         if !touch { self.interrupt_scroll_coast(None); }
@@ -235,6 +236,12 @@ impl RuntimeCore {
             return;
         }
         let (x, y) = self.locked_point(x, y);
+        if !self.pointer.is_touch_input() {
+            self.sync_arena_tracing();
+            let (click, double) = self.pointer.press.held().map_or((false, false), |held| (held.inside() && !held.moved && press_run::within_slop(held.at, (x, y)), held.hit.second()));
+            self.pointer.arena.release_mouse(click, double);
+            self.flush_arena_traces();
+        }
         self.pointer.note_button_up(crate::PointerButton::Primary);
         if self.pointer.autoscroll_release(crate::PointerButton::Primary) { self.pointer.pos = Some((x, y)); return; }
         #[cfg(target_os = "linux")]

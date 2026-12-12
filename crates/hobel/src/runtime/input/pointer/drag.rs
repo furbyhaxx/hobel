@@ -4,6 +4,9 @@ use super::*;
 
 impl RuntimeCore {
     pub(crate) fn cancel_pointer(&mut self) {
+        self.sync_arena_tracing();
+        self.pointer.arena.step(crate::runtime::input::arena::ArenaEvent::FocusLost, false);
+        self.flush_arena_traces();
         // differs from dev: a cancelled press cannot pair with a click after refocusing.
         self.release_pointer_lock();
         self.cancel_touch_hold();
@@ -86,8 +89,9 @@ impl RuntimeCore {
     /// Before `apply` mutates `self.scene` and replaces `self.tree.nodes`: if the held press's
     /// path left `nodes` only because a sibling shifted an unkeyed ancestor's index, returns its
     /// unique new path so the press follows the element across the commit.
-    pub(in crate::runtime) fn rebound_press_path(&self, nodes: &[Node]) -> Option<String> {
+    pub(in crate::runtime) fn rebound_press_path(&mut self, nodes: &[Node]) -> Option<String> {
         let held = self.pointer.press.held()?;
+        let old = self.tree.id_of_path(&held.path);
         if nodes.iter().any(|n| n.path == held.path) { return None; }
         let (is_drag, button) = (held.drag_handler.is_some(), held.button);
         let matches = |n: &Node| {
@@ -103,7 +107,11 @@ impl RuntimeCore {
         let already_live = self.tree.nodes.iter().enumerate()
             .find(|(_, o)| o.id == next.id)
             .is_some_and(|(oi, _)| !self.subtree_exiting(oi) && !self.subtree_unmounted(oi));
-        (!already_live).then(|| next.path.clone())
+        if already_live { return None; }
+        let (path, id) = (next.path.clone(), next.id);
+        // The old node id is pruned before the rebound press is installed.
+        if let Some(old) = old { self.pointer.arena.rebind_node(old, id); }
+        Some(path)
     }
 
     /// After a commit: a held drag whose element left the tree, started exiting, turned inert
@@ -111,6 +119,14 @@ impl RuntimeCore {
     /// its fallback handler from the new view.
     pub(in crate::runtime) fn sync_held_drag(&mut self) {
         self.sync_held_edge_drag();
+        self.sync_arena_tracing();
+        while let Some((node, cancel_hold)) = self.pointer.arena.first_unmounted(|node| {
+            self.tree.node_index.get(&node).is_some_and(|&i| !self.subtree_exiting(i) && !self.subtree_unmounted(i) && self.allowed(i))
+        }) {
+            self.pointer.arena.step(crate::runtime::input::arena::ArenaEvent::NodeUnmounted(node), false);
+            if cancel_hold { self.cancel_touch_hold(); }
+        }
+        self.flush_arena_traces();
         let Some((path, button)) = self.pointer.press.held()
             .filter(|h| h.drag_handler.is_some())
             .map(|h| (h.path.clone(), h.button))

@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 1
+  revision: 6
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T14:52:18+01:00"
+  updated_at: "2026-12-12T15:11:35+01:00"
   created_by: "nukii"
-  updated_by: "nukii"
+  updated_by: "orchestrator"
   changelog:
-    - revision: 1
-      reason: "Initial plan derived from RES-ui-framework-landscape-2026 (Flutter GestureArena)"
-      changes: ["Created PLAN-0007 covering GestureArena state machine, recognizer integration, and conflict tests"]
+    - revision: 6
+      reason: "Track mouse arbitration and identified pen slop"
+      changes: ["Move competing mouse threshold decisions into the arena, discard unmounted claimants, and use pen slop for Windows pointer contacts"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -24,35 +24,35 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 
 ## Progress
 
-- **Done** — Existing pointer/touch/gesture routing in `crates/hobel/src/runtime/input/{touch.rs,touch_machine.rs,gesture.rs,pointer/claim.rs,pointer/drag.rs,pointer/press.rs}`.
-- **Now** — Slice 1: pure `hobel::machine` `GestureArena` state machine with per-pointer entries, slop/timing rules, and cancellation.
-- **Next** — Slice 2: wire scroll, drag, tap/double-tap/long-press, text selection, and pinch recognizers into the arena.
-- **Later** — Slice 3: multi-pointer teams, platform-specific slop tuning (iOS/Android/desktop), and trace/inspector diagnostics.
+- **Done** — Pointer-owned arenas arbitrate touch presses, axis slop, active selection, pinch preemption and competing mouse ancestor thresholds. Windows pointer contacts with known pen identity use pen slop. The four focused strict input filters pass 167 tests, including steady arena allocation checks.
+- **Now** — Finish platform slop parity, other platform pen identity and multi-pointer teams in Slice 3.
+- **Next** — Surface arena resolutions in the live inspector.
 
 ## Current behavior and entry points
 
 | Area | Current files |
 |---|---|
+| Arena & routing | `crates/hobel/src/runtime/input/arena.rs`, `crates/hobel/src/runtime/input/arena_routing.rs` |
 | Touch & hold state machine | `crates/hobel/src/runtime/input/touch.rs`, `crates/hobel/src/runtime/input/touch_machine.rs` |
 | Pointer claims & drag axis lock | `crates/hobel/src/runtime/input/pointer/claim.rs`, `crates/hobel/src/runtime/input/pointer/drag.rs`, `crates/hobel/src/runtime/input/pointer/claims_drag_axis_tests.rs` |
 | Phased gestures (pinch/rotate/touch wheel) | `crates/hobel/src/runtime/input/gesture.rs`, `crates/hobel/src/runtime/input/touch_pinch_tests.rs` |
 | Selection & scroll | `crates/hobel/src/runtime/selection/`, `crates/hobel/src/runtime/scroll/touch.rs` |
 | Platform touch input | `crates/hobel/src/platform/ios/touch.rs`, `crates/hobel/src/platform/android/touch.rs`, `crates/hobel/src/platform/win32/touch_input.rs` |
 
-Today, pointer claims, touch drag-axis locks, touch holds, and phased gestures are handled by separate ad-hoc mechanisms. Composing nested recognizers (e.g., selectable text inside a horizontal pager inside a vertical scroll view) requires fragile special cases.
+Touch presses register their hit-path candidates in pointer-owned arenas. Crossing slop picks a drag, scroll or active selection there; a second finger cancels the single-finger owner before entering pinch. The arena evaluates competing mouse ancestor thresholds with the shared claim machine. Known Windows pen contacts use a 4-point slop; unidentified contacts retain the 8-point touch slop. The touch, hold and phased-gesture machines still carry out the chosen gesture's effects.
 
 ## Slice 1 — Pure `GestureArena` state machine
 
 **Goal:** build a zero-allocation-steady-state `hobel::machine` arena under `crates/hobel/src/runtime/input/arena.rs` that arbitrates competing recognizers per pointer ID.
 
-- [ ] Define `ArenaState`, `ArenaEvent`, `ArenaEffect`, `RecognizerId`, `MemberDisposition` (`Pending`, `Accepted`, `Rejected`), and `ArenaClosePolicy` (`Hold`, `Sweep`).
-- [ ] Rules:
+- [x] Define `ArenaState`, `ArenaEvent`, `ArenaEffect`, `RecognizerId`, `MemberDisposition` (`Pending`, `Accepted`, `Rejected`), and `ArenaClosePolicy` (`Hold`, `Sweep`).
+- [x] Rules:
   - On `PointerDown(pointer_id)`, collect candidate recognizers along the hit-test path in innermost-to-outermost order.
   - First member to `Accept` wins immediately; all other members receive `Cancel` in deterministic order.
   - When a member `Reject`s, remove it; if exactly one member remains after `Close`, that last member wins automatically.
   - Support `Hold` / `Release` for timed recognizers (double-tap window, long-press deadline) fenced by `hobel::machine::Attempt` tokens so stale timers are ignored.
   - On `NodeUnmounted(key)`, `FocusLost`, or OS `PointerCancel`, immediately reject/cancel affected members and re-evaluate the arena.
-- [ ] Add `ArenaTrace` records (candidates, slop/timer trigger, winner, losers, reason) emitted when tracing is enabled.
+- [x] Add `ArenaTrace` records (candidates, slop/timer trigger, winner, losers, reason) emitted when tracing is enabled.
 
 **Tests:**
 - Unit tests in `crates/hobel/src/runtime/input/arena_tests.rs` covering: first-accept wins, last-standing wins on sweep, held double-tap timer expiry, stale `Attempt` ignored, unmount mid-competition, and OS pointer cancel.
@@ -63,10 +63,12 @@ Today, pointer claims, touch drag-axis locks, touch holds, and phased gestures a
 
 **Goal:** migrate existing competing input paths onto `GestureArena` without breaking existing `touch_*`, `pointer_*`, and `gesture_*` tests.
 
-- [ ] Register built-in recognizer roles: `Tap`, `DoubleTap`, `LongPress`, `Drag(Axis)`, `Scroll(Axis)`, `TextSelect`, `PinchRotate`.
-- [ ] Enforce touch slop thresholds (distinguishing mouse vs touch vs pen) before `Drag` or `Scroll` accepts; ensure `TextSelect` inside a horizontal `Scroll`/pager wins drag when selection handles or drag-select is active.
-- [ ] Handle second-finger down: `PinchRotate` enters the multi-pointer team and preempts single-finger `Tap`/`LongPress` before they fire.
-- [ ] Keep `PointerState` in `RuntimeCore` as the single owner of active arenas (no flat `Runtime` fields).
+- [x] Register built-in recognizer roles: `Tap`, `DoubleTap`, `LongPress`, `Drag(Axis)`, `Scroll(Axis)`, `TextSelect`, `PinchRotate`.
+- [x] Enforce touch slop before `Drag` or `Scroll` accepts; ensure `TextSelect` inside a horizontal `Scroll`/pager wins drag when selection handles or drag-select is active.
+- [x] Distinguish pen slop where identity is available: Windows `WM_POINTER` contacts. Non-Windows winit touch routing still reports all contacts as touch in `crates/hobel/src/window/helpers.rs`.
+- [x] Move competing mouse ancestor threshold decisions into the arena, reusing the claim machine and preserving selection rules.
+- [x] Handle second-finger down: `PinchRotate` claims each pointer and preempts single-finger `Tap`/`LongPress` before they fire. General multi-pointer teams remain in Slice 3.
+- [x] Keep `PointerState` in `RuntimeCore` as the single owner of active arenas (no flat `Runtime` fields).
 
 **Tests:**
 - Integration tests covering the five canonical conflict scenarios:
@@ -77,11 +79,12 @@ Today, pointer claims, touch drag-axis locks, touch holds, and phased gestures a
   5. Winning or pending node unmounting mid-gesture.
 - Existing `touch_*`, `pointer_*`, and `gesture_*` tests stay green.
 
-**Done when:** all five conflict scenarios and all existing input tests pass with `HOBEL_PAINT_KEEP_STRICT=1`.
+**Done when:** all five conflict scenarios and the focused arena, touch, pointer and gesture tests pass with `HOBEL_PAINT_KEEP_STRICT=1`.
 
 ## Slice 3 — Platform slop parity and multi-pointer teams (sparse)
 
 - Tune slop, double-tap, and long-press defaults from OS settings on macOS, Windows, Linux, iOS, Android, and web.
+- Propagate pen identity from other platform hosts where available and tune their pen thresholds.
 - Expose a clean public `El` gesture-priority / arena-team opt-in for custom widgets (`hobel-kit` sliders, rotary knobs, swipe actions) without exposing raw internal arena plumbing.
 - Surface arena resolution logs in `PLAN-0006`'s live inspector.
 

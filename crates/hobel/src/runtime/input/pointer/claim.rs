@@ -112,21 +112,32 @@ impl RuntimeCore {
         if dx == 0.0 && dy == 0.0 {
             return false;
         }
-        if matches!(held.claim, DragClaim::Unchecked) {
+        let unchecked = matches!(held.claim, DragClaim::Unchecked);
+        self.sync_arena_tracing();
+        if unchecked {
             let candidates = self.discover_mouse_claim_candidates();
+            if (candidates.horizontal.is_some() || candidates.vertical.is_some())
+                && let Some(node) = self.pointer.press.path().and_then(|path| self.live_index(path)).map(|i| self.tree.nodes[i].id)
+            {
+                let tree = &self.tree;
+                self.pointer.arena.begin_mouse(node, candidates, |node| super::super::arena_routing::arena_depth(tree, node));
+                self.flush_arena_traces();
+            }
             let Some(held) = self.pointer.press.held_mut() else { return false };
             let _ = step_claim(&mut held.claim, ClaimEvent::Discover(candidates));
             if matches!(held.claim, DragClaim::Settled) {
                 return false;
             }
         }
-        let Some(held) = self.pointer.press.held_mut() else { return false };
-        let effects = step_claim(&mut held.claim, ClaimEvent::Move { dx, dy });
-        let mut claimed = false;
-        for effect in effects {
-            let ClaimEffect::Claim { node, horizontal } = effect;
-            claimed |= self.claim_press_drag(node, horizontal);
+        let (winner, settled) = self.pointer.arena.move_mouse(dx, dy);
+        if settled && let Some(held) = self.pointer.press.held_mut() {
+            held.claim = DragClaim::Settled;
         }
+        let claimed = winner.is_some_and(|(node, horizontal)| {
+            log_event!(self, "arena mouse slop dx={} dy={}", dx, dy);
+            self.claim_press_drag(node, horizontal)
+        });
+        self.flush_arena_traces();
         claimed
     }
 

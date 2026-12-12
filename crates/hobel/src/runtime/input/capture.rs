@@ -397,6 +397,7 @@ pub(in crate::runtime) struct PointerState {
     pub(super) autoscroll: crate::runtime::autoscroll::Autoscroll,
     /// The finger that is down and the viewport a touch holds (`runtime/input/touch.rs`).
     pub(super) touch: crate::runtime::touch_input::Touch,
+    pub(super) arena: super::arena::GestureArena,
     /// `El::help` tooltips.
     pub(super) help: crate::runtime::help::HelpState,
     /// Files dragged over the window from another app (`drop_dispatch`).
@@ -439,6 +440,7 @@ impl PointerState {
             drag_data: 0.0,
             autoscroll: Default::default(),
             touch: Default::default(),
+            arena: Default::default(),
             hovered: None,
             hover_within: Vec::new(),
             hover_gone: Vec::new(),

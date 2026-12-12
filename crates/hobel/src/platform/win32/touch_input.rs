@@ -219,6 +219,10 @@ pub(crate) fn current_primary_pointer() -> PrimaryPointer {
     CURRENT_POINTER.get().map_or(PrimaryPointer::Touch, MessagePointerKind::primary_pointer)
 }
 
+pub(crate) fn current_pointer_is_pen() -> bool {
+    CURRENT_POINTER.get() == Some(MessagePointerKind::Pen)
+}
+
 #[cfg(test)]
 pub(crate) fn with_current_pointer_for_test<R>(kind: Option<MessagePointerKind>, f: impl FnOnce() -> R) -> R {
     let prev = CURRENT_POINTER.replace(kind);
