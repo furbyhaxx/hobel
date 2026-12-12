@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 use toml_edit::DocumentMut;
@@ -50,7 +50,7 @@ enum TargetKind {
     Example,
 }
 
-/// Runs `hobel web build` or `hobel web dev`.
+/// Runs `hobel build web` or `hobel run -d web`.
 pub fn run(args: &WebArgs) -> Result<(), CliError> {
     let cwd = env::current_dir()
         .map_err(|e| CliError::new(format!("cannot read current directory: {e}")))?;
@@ -149,7 +149,7 @@ struct BuildConfig {
 }
 
 fn build_once(cfg: &BuildConfig) -> Result<(), CliError> {
-    let started = Instant::now();
+    let started = crate::monotonic_now();
     let profile = if cfg.dev { "web-dev" } else { "release" };
 
     let mut cmd = Command::new(&cfg.cargo);
@@ -450,7 +450,7 @@ fn select_target(
 
     if matched.len() != 1 {
         return Err(CliError::new(
-            "select one cdylib, binary, or --example target for `hobel web`",
+            "select one cdylib, binary, or --example target for the web build",
         ));
     }
     let t = matched[0];
@@ -654,7 +654,7 @@ try {{
     )
 }
 
-const RELOAD_JS: &str = r#"// Reloads the page when `hobel web dev` finishes a build.
+const RELOAD_JS: &str = r#"// Reloads the page when `hobel run -d web` finishes a build.
 (() => {
     const url = new URL('.stamp', document.currentScript?.src ?? location.href);
     let last;

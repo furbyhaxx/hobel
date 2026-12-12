@@ -10,7 +10,7 @@ foundation crates beneath it (`hobel-core`, `hobel-motion`, `hobel-gpu`, `hobel-
 - **Runnable apps and scenes:** [`examples/README.md`](../../examples/README.md) (`settings`,
   `hello`, `kit-gallery`, `overlay`, `video-tiles`, `live-values`, `shapes`, `web-hello`).
 - **Companion docs:** [`hobel-kit`](../hobel-kit/README.md) (themable components),
-  [`hobel-cli`](../hobel-cli/README.md) (`hobel new`, `hobel dev`, `hobel check`),
+  [`hobel-cli`](../hobel-cli/README.md) (`hobel create`, `hobel run`, `hobel check`),
   [`WEB.md`](../../WEB.md), and [`ANDROID.md`](../../ANDROID.md).
 
 ![dark](../../demo/settings-dark.png)
@@ -305,13 +305,13 @@ $S --window KEY --list-windows                 # select a secondary window or ov
 
 ## Live Rust editing
 
-Use [`hobel-cli`](../hobel-cli/README.md) (`hobel dev`) for cross-platform hot-patching and
+Use [`hobel-cli`](../hobel-cli/README.md) (`hobel run`) for cross-platform hot-patching and
 watch-and-restart, or `scripts/hobel-dev` / `scripts/hobel-hot` with the opt-in `hot` feature
 (`hot = ["hobel/hot"]`, backed by Dioxus `dx` 0.7.10 and `subsecond::HotFn` in
 `crates/hobel/src/hot.rs`):
 
 ```sh
-hobel dev                                       # via hobel-cli
+hobel run                                       # via hobel-cli
 scripts/hobel-dev --local settings              # workspace example on this machine
 scripts/hobel-hot --manifest ../my-app/Cargo.toml --patch 'src/ui/**/*.rs'
 ```

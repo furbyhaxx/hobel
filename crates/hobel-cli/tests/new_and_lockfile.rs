@@ -375,7 +375,7 @@ fn hobel_new_generates_lockfile_by_default_and_stays_best_effort_on_failure() {
     let fake_fail = make_fake_cargo(tmp.path(), "fake-cargo-fail", false);
     let rev = "0123456789abcdef0123456789abcdef01234567";
 
-    // 1. Default `hobel new` runs `cargo generate-lockfile` and creates Cargo.lock.
+    // 1. Default `hobel create` runs `cargo generate-lockfile` and creates Cargo.lock.
     let app_ok = tmp.path().join("app-ok");
     let out_ok = Command::new(exe)
         .args(["create", app_ok.to_str().unwrap(), "--rev", rev, "--no-git"])
@@ -384,7 +384,7 @@ fn hobel_new_generates_lockfile_by_default_and_stays_best_effort_on_failure() {
         .unwrap();
     assert!(
         out_ok.status.success(),
-        "hobel new failed: {}",
+        "hobel create failed: {}",
         String::from_utf8_lossy(&out_ok.stderr)
     );
     assert!(app_ok.join("Cargo.lock").is_file());
@@ -422,7 +422,7 @@ fn hobel_new_generates_lockfile_by_default_and_stays_best_effort_on_failure() {
         .unwrap();
     assert!(
         out_fail.status.success(),
-        "hobel new should succeed best-effort even if cargo generate-lockfile fails: {}",
+        "hobel create should succeed best-effort even if cargo generate-lockfile fails: {}",
         String::from_utf8_lossy(&out_fail.stderr)
     );
     assert!(app_fail.join("Cargo.toml").is_file());

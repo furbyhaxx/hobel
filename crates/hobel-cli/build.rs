@@ -1,5 +1,5 @@
 //! Captures Hobel's upstream git revision and `[patch.crates-io]` crate list at compile time so
-//! `hobel new`, `hobel check`, and `hobel doctor` stay aligned with the workspace manifest without
+//! `hobel create`, `hobel check`, and `hobel doctor` stay aligned with the workspace manifest without
 //! ever pinning unpushed local or fork-only commits.
 
 #[allow(dead_code)]

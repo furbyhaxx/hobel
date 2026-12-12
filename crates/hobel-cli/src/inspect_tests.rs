@@ -93,7 +93,7 @@ fn records_frames_and_holds_controls_on_one_connection() {
             assert_eq!(serde_json::from_str::<Value>(&line).unwrap(), expected);
             if expected["type"] == "RecordFrames" {
                 if expected["enabled"] == true {
-                    started = Some(std::time::Instant::now());
+                    started = Some(crate::monotonic_now());
                 } else {
                     assert!(started.unwrap().elapsed() >= Duration::from_millis(20));
                 }

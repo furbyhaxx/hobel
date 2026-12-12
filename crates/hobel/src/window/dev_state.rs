@@ -2,7 +2,7 @@
 //!
 //! Active only in debug/dev desktop builds when `HOBEL_DEV_STATE_FILE` is set in the environment
 //! (passed automatically by `scripts/hobel-dev --local`, `scripts/hobel-hot`,
-//! `scripts/hobel-dev --desk`, and `hobel dev`).
+//! `scripts/hobel-dev --desk`, and `hobel run`).
 //!
 //! Design invariants:
 //! - Zero file I/O on the UI thread during frames, input, or animation: snapshot reads happen once

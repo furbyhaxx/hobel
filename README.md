@@ -59,9 +59,12 @@ Common workflows:
 - `hobel run -d android` — build, install, launch APK, and stream `Hobel` logs.
 - `hobel build <desktop|web|apk|aab|macos|ios|ipa> --release` — build release artifacts driven by `Hobel.toml`.
 - `hobel screenshot -o preview.png --tree` — render a headless PNG and dump the element tree.
+- `hobel inspect --snapshot` — inspect a desktop app started with `HOBEL_INSPECT=1` in a debug or tooling build.
 - `hobel check --audit`, `hobel test`, `hobel doctor`, `hobel devices` — verify pins, performance rules, tests, and toolchains.
 
 Every command also works as `cargo hobel <command>`. See [`crates/hobel-cli/README.md`](crates/hobel-cli/README.md) for the full command and `Hobel.toml` reference.
+
+From a checkout, run `cargo run -p hobel-fluent --example gallery` to explore the [Fluent controls](crates/hobel-fluent/README.md) in a working notebook app.
 
 ## Use it with your agent
 

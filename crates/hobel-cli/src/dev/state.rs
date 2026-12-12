@@ -1,10 +1,11 @@
-//! Per-session dev-state snapshot handoff for `hobel dev` (`App::dev_state`).
+//! Per-session dev-state snapshot handoff for `hobel run` (`App::dev_state`).
 //!
 //! Creates a per-session `HOBEL_DEV_STATE_FILE` path (or preserves one already set by the caller)
 //! and listens on an ephemeral loopback `HOBEL_DEV_STATE_CONTROL` socket. Before restarting the
 //! child process after an edit, [`DevStateHandoff::request_save`] asks any connected app to flush
 //! its snapshot and waits briefly for `OK\n` before the process group is stopped.
 
+use crate::monotonic_now;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 #[cfg(test)]
@@ -14,18 +15,12 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub const STATE_FILE_ENV: &str = "HOBEL_DEV_STATE_FILE";
 pub const STATE_CONTROL_ENV: &str = "HOBEL_DEV_STATE_CONTROL";
 
 const DEFAULT_SAVE_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// Host-only monotonic clock helper (`hobel-cli` does not depend on `hobel-core`).
-#[allow(clippy::disallowed_methods)]
-fn monotonic_now() -> Instant {
-    Instant::now()
-}
 
 struct Inner {
     clients: Mutex<Vec<TcpStream>>,

@@ -39,8 +39,9 @@ the component gallery, a keyboard dialog, a native message dialog, notifications
 Or use the installed [Hobel CLI](crates/hobel-cli/README.md) in your own app:
 
 ```sh
+cd my-app
 hobel doctor --android
-hobel android run --manifest-path my-app/Cargo.toml
+hobel run -d android
 ```
 
 Builds need a Linux or macOS host, Python 3.10+, JDK 17+, the Kotlin command-line compiler, and the Android SDK and NDK. Set `ANDROID_HOME` to the SDK directory. Install the SDK packages and the Rust targets for the ABIs you want to build:
@@ -50,28 +51,27 @@ sdkmanager 'platforms;android-35' 'build-tools;36.0.0' 'ndk;28.2.13676358' platf
 rustup target add aarch64-linux-android x86_64-linux-android
 ```
 
-Use `hobel android devices` to get a serial and pass `-s SERIAL` or set `ANDROID_SERIAL` if more than one device is connected. `hobel android logcat -s SERIAL` streams the `Hobel` tag; add `-- -d -s Hobel` to print existing messages and exit. The legacy `scripts/android-run.sh` still defaults to building, installing, and launching `examples/android-hello` for `x86_64`; use `--build-only` to skip the device.
+Use `hobel devices` to get a serial, then `hobel run -d SERIAL` to target that device. `hobel logs -d SERIAL` streams the `Hobel` tag. The legacy `scripts/android-run.sh` still defaults to building, installing, and launching `examples/android-hello` for `x86_64`; use `--build-only` to skip the device.
 
 ## Build for distribution
 
 ```sh
-hobel android build --manifest-path my-app/Cargo.toml --abi all --release \
-  --app-id com.example.myapp --name 'My App' --version-code 2 --version-name 1.0.1 \
-  --icon path/to/icon.png
+hobel build apk --abi all --release --build-number 2 --build-name 1.0.1
+hobel build aab --abi all --release --build-number 2 --build-name 1.0.1
 ```
 
 - `--abi all` packages `arm64-v8a` and `x86_64` in one APK. `armeabi-v7a` is not supported. With neither `--abi` nor a device action, the default is `arm64-v8a`; with a device action, the packager chooses a supported ABI from the device.
 - Artifacts go under Cargo's target directory in `android/<package>/<abi>/`, with release artifacts in `release/`. Pass `--out` to change the directory. Release packaging strips the copied Rust library and checks its JNI entry point and native dependencies before signing.
 - Upgrades need the same signing key. Local builds reuse `~/.android/debug.keystore`; even a `--release` build uses that debug key unless you provide a distribution key. If an old APK used a different key, reinstalling it with the same package name requires removing the old app and its data first.
-- For distribution, set `HOBEL_ANDROID_KS`, `HOBEL_ANDROID_KS_ALIAS`, and `HOBEL_ANDROID_KS_PASS` in your shell or CI secret store. You can also supply `--ks`, `--ks-alias`, and `--ks-pass`, but use the environment for passwords to keep them out of shell history. Set `HOBEL_ANDROID_KEY_PASS` if the private key has a different password.
-- Add `--aab` for a signed Android App Bundle alongside the APK. Install `bundletool` on `PATH` or set `BUNDLETOOL_JAR` to the [standalone JAR](https://github.com/google/bundletool/releases). Use the APK for `adb install`; the bundle is for an app store or `bundletool build-apks`.
-- `--icon` creates launcher images for six Android densities. Supply your own adaptive icon layers in `res/` and reference them from your manifest if you need an adaptive icon.
+- For distribution, set `HOBEL_ANDROID_KS`, `HOBEL_ANDROID_KS_ALIAS`, and `HOBEL_ANDROID_KS_PASS` in your shell or CI secret store. Set `HOBEL_ANDROID_KEY_PASS` if the private key has a different password.
+- For an Android App Bundle, install `bundletool` on `PATH` or set `BUNDLETOOL_JAR` to the [standalone JAR](https://github.com/google/bundletool/releases). Use the APK for `adb install`; the bundle is for an app store or `bundletool build-apks`.
+- Set `id`, `name` and `icon` under `[app]` in `Hobel.toml`. The packager creates launcher images for six Android densities. Supply your own adaptive icon layers in `res/` and reference them from your manifest if you need an adaptive icon.
 
-Run `hobel android build --help` or `scripts/android-app --help` for every flag.
+Run `hobel build --help` for CLI options. The lower-level `scripts/android-app --help` lists additional packaging flags.
 
 ## Writing an Android Hobel app
 
-`hobel new my-app --android` creates a desktop and Android starter, including the manifest. For an existing crate, add `[lib]` with `crate-type = ["cdylib", "rlib"]` in `Cargo.toml` and export the entry point with `hobel::android_main!`:
+`hobel create my-app --platforms desktop,android` creates a desktop and Android starter, including the manifest. For an existing crate, add `[lib]` with `crate-type = ["cdylib", "rlib"]` in `Cargo.toml` and export the entry point with `hobel::android_main!`:
 
 ```rust,ignore
 use hobel::{App, AppSpec, Cx, El, col, text};
@@ -418,7 +418,7 @@ Authentication uses the system prompt on Android 9 and later. Android 10 and lat
 
 - **Credentials (`hobel::credentials::Credentials::system()`):** Backed by `dev.hobel.HobelCredentials` using Android Keystore (`AES/GCM/NoPadding`, 256-bit key alias `dev.hobel.credentials.v1`) and app-private `SharedPreferences` (`dev.hobel.credentials`), with no AndroidX dependency. Call off the UI thread as on desktop.
 - **Runtime permissions (`hobel::android::permissions`):** `query(permission)` inspects the current `PermissionStatus` without prompting; `request(permission, reply)` queues a runtime prompt on `HobelPermissions`'s FIFO queue shared with `Recorder` and `hobel-notify`. Declare every requested permission in `AndroidManifest.xml` (for example with `--permission`).
-- **App-local Kotlin helpers (`android/src`, `--kotlin-src`):** Place `.kt` files under `<crate>/android/src/` (or pass `--kotlin-src <dir>` to `hobel android build` / `scripts/android-app`) to compile custom Android services or Activity helpers alongside `dev.hobel.*` in the same Gradle-free `kotlinc` + `d8` build.
+- **App-local Kotlin helpers (`android/src`, `--kotlin-src`):** Place `.kt` files under `<crate>/android/src/` (or pass `--kotlin-src <dir>` to `scripts/android-app`) to compile custom Android services or Activity helpers alongside `dev.hobel.*` in the same Gradle-free `kotlinc` + `d8` build.
 
 ### Send or receive a share
 

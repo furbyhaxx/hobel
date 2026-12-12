@@ -5,7 +5,7 @@
 //! - On `wasm32` dev builds, the web host pairs these hooks with `sessionStorage` (scoped per app
 //!   and capped in size), triggered by `window.__hobelDevSave` from `scripts/web-build.sh --watch`'s
 //!   `reload.js` and by `pagehide`.
-//! - On desktop dev builds (`scripts/hobel-dev`, `hobel dev`, or any launch with
+//! - On desktop dev builds (`scripts/hobel-dev`, `hobel run`, or any launch with
 //!   `HOBEL_DEV_STATE_FILE` set), the desktop host consumes the snapshot file once right after
 //!   `init` (before `setup` and the first `view`) and saves fresh snapshots off the UI thread
 //!   when the dev launcher sends a save request over `HOBEL_DEV_STATE_CONTROL`, on Unix `SIGTERM`,
@@ -112,7 +112,7 @@ impl<S: 'static> crate::App<S> {
     ///   silently ignored).
     /// - On desktop debug/dev builds launched with `HOBEL_DEV_STATE_FILE` (set automatically by
     ///   `scripts/hobel-dev --local`, `scripts/hobel-hot`, `scripts/hobel-dev --desk`, and
-    ///   `hobel dev`), Hobel saves the size-capped snapshot (3 MiB raw) atomically off the UI thread
+    ///   `hobel run`), Hobel saves the size-capped snapshot (3 MiB raw) atomically off the UI thread
     ///   when the launcher requests a restart handoff via `HOBEL_DEV_STATE_CONTROL`, on Unix
     ///   `SIGTERM`, or on clean exit.
     ///

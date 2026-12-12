@@ -1,4 +1,4 @@
-//! Git revision and upstream repository resolution shared by `build.rs` and `hobel new`.
+//! Git revision and upstream repository resolution shared by `build.rs` and `hobel create`.
 //!
 //! Kept free of third-party crate dependencies so `build.rs` can include it directly without
 //! duplicating URL normalization or git-remote verification logic.
@@ -105,7 +105,7 @@ pub fn git_head_rev(dir: &Path) -> Option<String> {
 /// - Local feature branches or forks with an `upstream` remote resolve to their upstream base
 ///   commit rather than an unpushed local or fork-only SHA.
 /// - Forks without an `furbyhaxx/hobel` remote, Cargo git-db checkouts, and source tarballs return
-///   `None` so `hobel new` never writes an unreachable fork SHA.
+///   `None` so `hobel create` never writes an unreachable fork SHA.
 pub fn upstream_dev_rev(dir: &Path) -> UpstreamRevLookup {
     let mut watch_paths = Vec::new();
     push_git_watch_path(dir, "HEAD", &mut watch_paths);

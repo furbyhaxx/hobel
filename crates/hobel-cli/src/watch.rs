@@ -1,4 +1,4 @@
-//! Cross-platform, race-free file scanning and change detection for `hobel dev`.
+//! Cross-platform, race-free file scanning and change detection for `hobel run`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

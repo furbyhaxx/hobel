@@ -107,7 +107,7 @@ fn isolate_process_group(cmd: &mut Command) {
     {
         use std::os::windows::process::CommandExt;
         // Put the child in its own console process group so GenerateConsoleCtrlEvent targets only
-        // the child tree and never signals the parent `hobel dev` process.
+        // the child tree and never signals the parent `hobel run` process.
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         cmd.creation_flags(CREATE_NEW_PROCESS_GROUP);
     }
@@ -115,7 +115,7 @@ fn isolate_process_group(cmd: &mut Command) {
     {
         use std::os::unix::process::CommandExt;
         // Place the child in a new process group whose pgid equals its pid so signals reach the
-        // entire process tree (`dx`, `cargo`, and the launched app) without affecting `hobel dev`.
+        // entire process tree (`dx`, `cargo`, and the launched app) without affecting `hobel run`.
         cmd.process_group(0);
     }
 }

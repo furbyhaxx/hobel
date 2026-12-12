@@ -30,7 +30,7 @@ three desktops.
 | Animation | Analytic spring tracks (`Spring::new(duration, bounce)`) sampled on the main thread today (`ARCHITECTURE.md`); dedicated display-link render thread over a command channel is **Target** | Animating by re-running views |
 | Accessibility | AccessKit (NSAccessibility, UI Automation, AT-SPI) + web DOM mirror, shared with headless agent `--tree` inspection | Custom per-OS a11y trees |
 | Shells | Vendored `winit` + native per-platform bridges (`platform/macos`, `win32`, `wayland`/`layer_shell`, `android`, Apple `LayerHost` `CAMetalLayer`, web `<canvas>`) | Unpatched `winit` alone, SDL3 |
-| Hot reload | **Built:** `hobel dev` / `hot` feature via `subsecond::HotFn` on desktop, plus `hobel-psychoscript`. **Target:** ≤ 100 ms live token/literal reload without recompile and iPhone split-process dev mode | View DSL interpreters |
+| Hot reload | **Built:** `hobel run` / `hot` feature via `subsecond::HotFn` on desktop, plus `hobel-psychoscript`. **Target:** ≤ 100 ms live token/literal reload without recompile and iPhone split-process dev mode | View DSL interpreters |
 
 ---
 
@@ -149,7 +149,7 @@ fn pill(s: &Recorder, _: &mut Cx<Recorder>) -> El {
 
 ## 5. Hot reload
 
-- **Built today:** desktop Rust function-body hot-patching via `hobel dev` (`crates/hobel-cli`) and
+- **Built today:** desktop Rust function-body hot-patching via `hobel run` (`crates/hobel-cli`) and
   `scripts/hobel-dev` (`hot` feature, `subsecond::HotFn` in `crates/hobel/src/hot.rs`; ~1 s in the
   minimal [08](research/08-spike-hot-patch.md) spike, ~8 s on larger apps), plus sandboxed
   JavaScript hot reload in `crates/hobel-psychoscript`.

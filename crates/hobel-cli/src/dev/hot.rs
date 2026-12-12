@@ -213,7 +213,7 @@ pub fn format_hot_banner(cfg: &ResolvedRunConfig, interactive: bool, is_tty: boo
         "off [dx TUI and shortcuts disabled]"
     };
     format!(
-        "hobel dev: guarded hot reload for `{}` (port {}, interactive: {}, patch: {})",
+        "hobel run: guarded hot reload for `{}` (port {}, interactive: {}, patch: {})",
         cfg.package,
         cfg.port,
         interactive_status,
@@ -316,7 +316,7 @@ pub fn ensure_workspace_lockfile_with(
         return Ok(false);
     }
     println!(
-        "hobel dev: no Cargo.lock in {}; running `cargo generate-lockfile` before starting dx...",
+        "hobel run: no Cargo.lock in {}; running `cargo generate-lockfile` before starting dx...",
         workspace_root.display()
     );
     let status = Command::new(cargo_bin)
@@ -346,7 +346,7 @@ pub fn run_hot(cfg: &ResolvedRunConfig, dx_path: &Path) -> Result<(), CliError> 
 }
 
 /// Runs the guarded hot-patching loop, reloading `ResolvedRunConfig` on each restart so edits to
-/// `Cargo.toml` or `hobel.toml` take effect without restarting `hobel dev`.
+/// `Cargo.toml` or `Hobel.toml` take effect without restarting `hobel run`.
 pub fn run_hot_with_reloader<F>(
     mut cfg: ResolvedRunConfig,
     dx_path: &Path,
@@ -379,7 +379,7 @@ where
                 Ok(updated) => cfg = updated,
                 Err(err) => {
                     eprintln!(
-                        "hobel dev: keeping previous config after reload error: {}",
+                        "hobel run: keeping previous config after reload error: {}",
                         err.message
                     );
                 }
@@ -458,7 +458,7 @@ where
                     &cfg.meta.workspace_root,
                     &baseline,
                 ) {
-                    eprintln!("hobel dev: warning: {}", err.message);
+                    eprintln!("hobel run: warning: {}", err.message);
                 }
                 if status.success() {
                     return Ok(());
@@ -496,13 +496,13 @@ where
                     // When dx's interactive TUI owns the alternate screen, dx displays the live
                     // hot-patch result itself; writing directly to stdout would corrupt the TUI.
                     if !interactive {
-                        println!("hobel dev: patched {}", files.join(", "));
+                        println!("hobel run: patched {}", files.join(", "));
                     }
                 }
                 ChangeDecision::WaitForSyntax { file, error } => {
                     let msg = format!("{file}: {error}");
                     if last_syntax_notice.as_deref() != Some(msg.as_str()) {
-                        eprintln!("hobel dev: edit not ready in {file}: {error}");
+                        eprintln!("hobel run: edit not ready in {file}: {error}");
                         last_syntax_notice = Some(msg);
                     }
                 }
@@ -517,15 +517,15 @@ where
                     // Stop dx first so its TUI exits the alternate screen and restores terminal
                     // state before we print the restart reason on the main screen.
                     child.stop();
-                    println!("hobel dev: restart needed: {reason}");
-                    println!("hobel dev: rebuilding and relaunching...");
+                    println!("hobel run: restart needed: {reason}");
+                    println!("hobel run: rebuilding and relaunching...");
                     if let Err(err) = sync_generated_lockfile(
                         &mirror_dir,
                         &layout,
                         &cfg.meta.workspace_root,
                         &baseline,
                     ) {
-                        eprintln!("hobel dev: warning: {}", err.message);
+                        eprintln!("hobel run: warning: {}", err.message);
                     }
                     break;
                 }

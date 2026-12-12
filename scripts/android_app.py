@@ -299,7 +299,7 @@ def device(toolchain: Toolchain, serial: str | None) -> list[str]:
         ]
         if not serials:
             raise AndroidError(
-                "no ready Android device; start an emulator or connect a device with USB debugging, then run `hobel android devices`"
+                "no ready Android device; start an emulator or connect a device with USB debugging, then run `hobel devices`"
             )
         if len(serials) > 1:
             raise AndroidError(
@@ -310,7 +310,7 @@ def device(toolchain: Toolchain, serial: str | None) -> list[str]:
     command(
         [*adb_device, "get-state"],
         capture=True,
-        label=f"query for Android device {serial}; run `hobel android devices` to see available devices",
+        label=f"query for Android device {serial}; run `hobel devices` to see available devices",
     )
     return adb_device
 
@@ -1336,7 +1336,15 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str], template: str) -> int:
     prog, mode, *rest = argv
-    label = f"hobel android {mode}" if prog == "hobel" else prog
+    label = prog
+    if prog == "hobel":
+        label = {
+            "run": "hobel run -d android",
+            "build": "hobel build aab" if "--aab" in rest else "hobel build apk",
+            "devices": "hobel devices",
+            "logcat": "hobel logs",
+            "doctor": "hobel doctor --android",
+        }[mode]
     try:
         if mode == "doctor":
             return doctor(Toolchain(), Path(rest[0]) if rest else Path.cwd())
@@ -1350,9 +1358,7 @@ def main(argv: Sequence[str], template: str) -> int:
             )
             if mode == "logcat":
                 add_serial(parser)
-                parser.epilog = (
-                    "Example: hobel android logcat -s emulator-5554 -- -d -s Hobel"
-                )
+                parser.epilog = "Example: hobel logs -d emulator-5554 -- -d -s Hobel"
             options, sep, extra = rest, [], []
             if "--" in rest and mode == "logcat":
                 index = rest.index("--")

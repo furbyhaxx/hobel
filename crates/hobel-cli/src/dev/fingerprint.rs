@@ -1,6 +1,6 @@
 //! Selective Cargo fingerprint invalidation after manifest or config edits.
 //!
-//! When `Cargo.toml`, `Cargo.lock`, or `.cargo/config*` changes during a `hobel dev` session
+//! When `Cargo.toml`, `Cargo.lock`, or `.cargo/config*` changes during a `hobel run` session
 //! (for example enabling a feature on `hobel` or the app crate), clearing fingerprints for the app
 //! crate and Hobel crates ensures Cargo recompiles the updated feature set while keeping all
 //! third-party dependencies cached.

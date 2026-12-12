@@ -31,6 +31,12 @@ pub mod web_server;
 
 use std::fmt;
 
+// The standalone CLI uses the host clock and has no dependency on hobel-core.
+#[allow(clippy::disallowed_methods)]
+fn monotonic_now() -> std::time::Instant {
+    std::time::Instant::now()
+}
+
 /// Default Hobel git repository URL used when scaffolding new apps.
 pub const DEFAULT_REPO_URL: &str = "https://github.com/furbyhaxx/hobel";
 
