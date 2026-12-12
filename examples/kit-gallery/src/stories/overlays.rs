@@ -246,7 +246,8 @@ pub(super) fn menu_appearances(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 .item(MenuItem::new("New file"))
                 .item(MenuItem::new("Open file"))
                 .open(open)
-                .build(k, layer),
+                .build(k, layer)
+                .min_w(128.0),
         )
         .child(
             Menu::new("compact")

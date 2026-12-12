@@ -24,10 +24,13 @@ fn index_virtualizes_stories_and_relayouts_on_resize() {
 
     let mut rt = hobel::Runtime::new(init(), counted, (800.0, 560.0), hobel::Env::new(true, 1.0));
     rt.frame(0.0);
-    // Let virtual_rows finish its initial spread overscan fill before measuring resizes.
-    for _ in 0..8 {
-        rt.frame(1.0 / 60.0);
-    }
+    // Both the index and the popup fill virtual overscan across several frames.
+    let settle_rows = |rt: &mut hobel::Runtime<G>| {
+        for _ in 0..8 {
+            rt.frame(1.0 / 60.0);
+        }
+    };
+    settle_rows(&mut rt);
     assert!(
         rt.stats.layout_nodes < 1_000,
         "index should mount only visible stories + overscan, got {} nodes",
@@ -50,6 +53,8 @@ fn index_virtualizes_stories_and_relayouts_on_resize() {
     assert!(duplicate_paths(&rt).is_empty(), "open combobox in index must have no duplicate keys: {:?}", duplicate_paths(&rt));
     assert!(rt.find("model-content").is_some(), "model-content should mount when s.combo is open");
 
+    settle_rows(&mut rt);
+    assert!(rt.find("model-content").is_some(), "resize with the popup still mounted");
     let v1 = VIEWS.get();
     for w in [860.0, 920.0, 780.0] {
         rt.set_viewport((w, 560.0), 1.0);
