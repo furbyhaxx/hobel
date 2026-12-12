@@ -120,7 +120,10 @@ impl El {
         material: crate::SystemMaterial,
         params: crate::MaterialParams,
     ) -> Self {
-        if material == crate::SystemMaterial::Glass { self.vis_flags.set(crate::el::VisualFlags::CONTINUOUS_CORNERS, true); }
+        if material == crate::SystemMaterial::Glass {
+            self.vis_flags
+                .set(crate::el::VisualFlags::CONTINUOUS_CORNERS, true);
+        }
         self.cold_mut().material = Some((material, params));
         self
     }
@@ -147,10 +150,26 @@ impl El {
     /// [`ElementInfo::backdrop_blur`](crate::ElementInfo::backdrop_blur) (and `backdropBlur` in
     /// `--tree` JSON).
     pub fn backdrop_blur(mut self, sigma: f32) -> Self {
-        let s = if sigma.is_finite() { sigma.max(0.0) } else { 0.0 };
+        let s = if sigma.is_finite() {
+            sigma.max(0.0)
+        } else {
+            0.0
+        };
         if s != 0.0 || !self.vis.cold.is_empty() {
             self.vis.cold_mut().backdrop_blur = s;
         }
+        self
+    }
+
+    /// Shares a backdrop capture with compatible consecutive blurs using the same key:
+    /// `el().backdrop_blur(4.0).backdrop_group("rows")`.
+    ///
+    /// Intervening draws, native surfaces, inputs reaching earlier blur outputs, and sparse
+    /// groups fall back to separate captures. Set the same key on each blur, not their parent.
+    pub fn backdrop_group(mut self, key: impl Into<String>) -> Self {
+        let hash = blake3::hash(key.into().as_bytes());
+        self.vis.cold_mut().backdrop_group =
+            Some(u64::from_le_bytes(hash.as_bytes()[..8].try_into().unwrap()).max(1));
         self
     }
 }

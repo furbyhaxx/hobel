@@ -8,6 +8,9 @@ use bytemuck::{Pod, Zeroable};
 
 use super::*;
 
+#[path = "backdrop_group.rs"]
+mod group;
+
 /// Initial uniform-slot capacity for backdrop blurs in a frame. Frames with more blurred
 /// elements grow the buffer so every blurred element blurs, matching CSS `backdrop-filter`.
 pub const MAX_BACKDROP_BLURS: usize = 4;
@@ -632,6 +635,8 @@ impl BackdropBlur {
         else {
             return;
         };
+        #[cfg(test)]
+        group::note_encoded();
         let scissor = |m: usize| {
             let (x, y, r, b) = level_scissor(record.region, record.origin, pyramid.size, m);
             (x, y, r - x, b - y)
@@ -706,140 +711,6 @@ impl Renderer {
             .is_some_and(|b| !b.records.is_empty())
     }
 
-    /// Builds what this frame's backdrop blur records need and writes their pyramid uniforms.
-    pub(super) fn prepare_backdrop_blur(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        (vw, vh): (u32, u32),
-    ) {
-        let any = self
-            .effects
-            .iter()
-            .any(|(_, i)| i.kind() == Some(Kind::BackdropBlur));
-        if let Some(b) = &mut self.backdrop_blur {
-            b.records.clear();
-        }
-        if !any || vw == 0 || vh == 0 {
-            return;
-        }
-        let staging = self.uploads.staging(device, queue);
-        if self.backdrop_blur.is_none() {
-            let mut blur = match self.harvest_warmed_backdrop_blur() {
-                Some(warmed) => BackdropBlur::from_warmed(device, warmed),
-                None => BackdropBlur::new(device, &self.bind_layout),
-            };
-            for bd in &self.backdrops {
-                blur.bind_backdrop(device, bd.format, &bd.view);
-            }
-            self.backdrop_blur = Some(blur);
-        }
-        let Some(blur) = &mut self.backdrop_blur else {
-            return;
-        };
-        blur.ensure_composite(device, self.format);
-        for (format, _) in &self.extra {
-            blur.ensure_composite(device, *format);
-        }
-        if self.layers.targets.iter().any(Option::is_some) {
-            blur.ensure_composite(device, layers::FORMAT);
-        }
-        // Where the pooled copies sit in the window, and their size (`Renderer::backdrop_frame`:
-        // the same for every format).
-        let (corner, held) = self
-            .backdrops
-            .iter()
-            .find(|b| b.format == self.format)
-            .map_or(([0.0; 2], [vw as f32, vh as f32]), |b| {
-                (
-                    [b.origin[0] as f32, b.origin[1] as f32],
-                    [b.texture.width() as f32, b.texture.height() as f32],
-                )
-            });
-        blur.placed.clear();
-        let mut need = [STEP; 2];
-        let records = self
-            .effects
-            .iter()
-            .filter(|(_, i)| i.kind() == Some(Kind::BackdropBlur));
-        for (at, i) in records {
-            let Some(plan) = plan_region(i, (vw, vh)) else {
-                continue;
-            };
-            for (n, size) in need.iter_mut().zip(plan.size) {
-                *n = (*n).max(size);
-            }
-            blur.placed
-                .push((*at, plan.levels, plan.share, plan.region, plan.origin));
-        }
-        if blur.placed.is_empty() {
-            return;
-        }
-        let slots = blur.ensure_capacity(device, blur.placed.len(), &self.backdrops);
-        blur.placed.truncate(slots);
-        if blur.placed.is_empty() {
-            return;
-        }
-        // The window plus the most an aligned origin can sit before it.
-        let cap = [vw, vh].map(|v| (v.div_ceil(2) + STEP).next_multiple_of(STEP));
-        blur.ensure_pyramid(device, need, cap);
-        let Some(pyramid_size) = blur.pyramid.as_ref().map(|p| p.size) else {
-            return;
-        };
-        let extent = [pyramid_size[0] as f32 * 2.0, pyramid_size[1] as f32 * 2.0];
-        blur.levels.clear();
-        blur.levels
-            .resize(blur.placed.len() * SLOTS * SLOT as usize, 0);
-        for (slot, &(at, n, share, region, origin)) in blur.placed.iter().enumerate() {
-            let inside = [
-                (region[0] - origin[0]) / extent[0],
-                (region[1] - origin[1]) / extent[1],
-                (region[2] - origin[0]) / extent[0],
-                (region[3] - origin[1]) / extent[1],
-            ];
-            let place = [origin[0], origin[1], extent[0], extent[1]];
-            for m in 0..SLOTS {
-                // The first down pass reads the pooled backdrop, which holds the window from
-                // `corner` for `held` pixels; the rest read the pyramid.
-                let (region, map) = if m == MIPS as usize {
-                    (
-                        [
-                            (region[0] - corner[0]) / held[0],
-                            (region[1] - corner[1]) / held[1],
-                            (region[2] - corner[0]) / held[0],
-                            (region[3] - corner[1]) / held[1],
-                        ],
-                        [
-                            extent[0] / held[0],
-                            extent[1] / held[1],
-                            (origin[0] - corner[0]) / held[0],
-                            (origin[1] - corner[1]) / held[1],
-                        ],
-                    )
-                } else {
-                    (inside, [1.0, 1.0, 0.0, 0.0])
-                };
-                let level = Level {
-                    w: [if m + 1 == n { share } else { 1.0 }, 0.0, 0.0, 0.0],
-                    region,
-                    map,
-                    place,
-                };
-                let at = (slot * SLOTS + m) * SLOT as usize;
-                blur.levels[at..at + std::mem::size_of::<Level>()]
-                    .copy_from_slice(bytemuck::bytes_of(&level));
-            }
-            blur.records.push(Record {
-                at,
-                slot,
-                levels: n,
-                region,
-                origin,
-            });
-        }
-        staging.write_buffer(&blur.uniforms, 0, &blur.levels);
-    }
-
     /// Draws the backdrop blur record at `at`: splits the pass to copy and blur what is below,
     /// then composites the blur inside the record's rounded rect and clip. Draws nothing (the
     /// element shows only its fill) when the pass can't be split or the record wasn't prepared.
@@ -878,20 +749,13 @@ impl Renderer {
         if x1 <= x0 || y1 <= y0 {
             return;
         }
-        let split = pass.split(
-            self,
-            format,
-            origin,
-            size,
-            target.is_some(),
-            Some(record.region),
-            |encoder, backdrop| {
+        if !pass.has_backdrop_capture(record.slot, at) {
+            let split = pass.split(self, format, origin, size, target.is_some(), Some(group::copy_region(record.region)), |encoder, backdrop| {
                 blur.encode(encoder, backdrop.format, record);
-            },
-        );
-        if split.is_none() {
-            return;
+            });
+            if split.is_none() { return; }
         }
+        pass.note_backdrop_capture(record.slot, at);
         let scope = pass.scissor();
         let [sx, sy, sw, sh] = scope.unwrap_or([0, 0, size[0], size[1]]);
         let (x0, y0, x1, y1) = (x0.max(sx), y0.max(sy), x1.min(sx + sw), y1.min(sy + sh));

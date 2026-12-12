@@ -323,7 +323,10 @@ pub(super) fn prepare_window_render(
             l.damage.patched(&rt.instances, p);
             Some(present)
         } else {
-            match l.damage.plan(&rt.instances, size, rt.clear_color(), swap, atlas, whole.is_none()) {
+            let offscreen = l.damage.offscreen_shader_input_changed(&rt.instances, rt.element_shaders(), size);
+            let mut plan = l.damage.plan(&rt.instances, size, rt.clear_color(), swap, atlas, whole.is_none() && !offscreen);
+            plan.expand_shader_damage(rt.element_shaders(), size);
+            match plan {
                 damage::Plan::All(why) => { profile.set_whole_why(whole.unwrap_or(why)); None }
                 damage::Plan::Part { draw, present } => {
                     renderer.arm_damage(&gpu.device, &gpu.queue, &draw, rt.clear_color(), size, l.config.format, copy_dst);

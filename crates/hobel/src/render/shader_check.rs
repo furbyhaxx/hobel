@@ -29,7 +29,10 @@ pub(crate) type WakeSlot = Arc<Mutex<Option<crate::Waker>>>;
 
 /// Pops browser WebGPU error scopes into a shared [`Answer`] and wakes `wake` once resolved.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn pop_scope_answer(scopes: crate::platform::web::health::Scopes, wake: &WakeSlot) -> Answer {
+pub(crate) fn pop_scope_answer(
+    scopes: crate::platform::web::health::Scopes,
+    wake: &WakeSlot,
+) -> Answer {
     let answer = Answer::default();
     let to = answer.clone();
     let wake = wake.clone();
@@ -148,7 +151,10 @@ pub(crate) enum UberCheckEvent {
     /// Started an async browser error-scope check for the primary shader/pipeline.
     Started(Answer),
     /// The browser answered check `attempt` (`None` = accepted, `Some` = rejected).
-    Answered { attempt: Attempt, error: Option<String> },
+    Answered {
+        attempt: Attempt,
+        error: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -168,23 +174,30 @@ impl UberCheck {
         match (&*self, event) {
             (Self::Failed { .. }, _) => Effects::none(),
             (_, UberCheckEvent::Started(answer)) => {
-                *self = Self::Checking { attempt: seq.next(), answer };
+                *self = Self::Checking {
+                    attempt: seq.next(),
+                    answer,
+                };
                 Effects::none()
             }
-            (Self::Checking { attempt, .. }, UberCheckEvent::Answered { attempt: answered, error })
-                if *attempt == answered =>
-            {
-                match error {
-                    None => {
-                        *self = Self::Ready;
-                        Effects::none()
-                    }
-                    Some(reason) => {
-                        *self = Self::Failed { reason: reason.clone() };
-                        Effects::one(UberCheckEffect::Fail(reason))
-                    }
+            (
+                Self::Checking { attempt, .. },
+                UberCheckEvent::Answered {
+                    attempt: answered,
+                    error,
+                },
+            ) if *attempt == answered => match error {
+                None => {
+                    *self = Self::Ready;
+                    Effects::none()
                 }
-            }
+                Some(reason) => {
+                    *self = Self::Failed {
+                        reason: reason.clone(),
+                    };
+                    Effects::one(UberCheckEffect::Fail(reason))
+                }
+            },
             _ => Effects::none(),
         }
     }
@@ -196,15 +209,22 @@ impl UberCheck {
     /// Non-destructive check for whether a browser answer has already been written.
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn has_answer(&self) -> bool {
-        let Self::Checking { answer, .. } = self else { return false };
+        let Self::Checking { answer, .. } = self else {
+            return false;
+        };
         answer.lock().unwrap_or_else(|e| e.into_inner()).is_some()
     }
 
     #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
     pub(crate) fn answered(&self) -> Option<UberCheckEvent> {
-        let Self::Checking { attempt, answer } = self else { return None };
+        let Self::Checking { attempt, answer } = self else {
+            return None;
+        };
         let error = answer.lock().unwrap_or_else(|e| e.into_inner()).take()?;
-        Some(UberCheckEvent::Answered { attempt: *attempt, error })
+        Some(UberCheckEvent::Answered {
+            attempt: *attempt,
+            error,
+        })
     }
 
     #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]

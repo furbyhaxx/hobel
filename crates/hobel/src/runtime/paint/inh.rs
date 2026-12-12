@@ -9,8 +9,12 @@
 
 use super::*;
 
-pub(in crate::runtime) const DEFAULT_GROUP_RECT: [f32; 4] =
-    [f32::NEG_INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::INFINITY];
+pub(in crate::runtime) const DEFAULT_GROUP_RECT: [f32; 4] = [
+    f32::NEG_INFINITY,
+    f32::NEG_INFINITY,
+    f32::INFINITY,
+    f32::INFINITY,
+];
 
 const F_HELD_MOVING: u8 = 1 << 0;
 const F_SCALE_TRACKED: u8 = 1 << 1;
@@ -81,37 +85,69 @@ impl Default for Inh {
 
 impl Inh {
     #[inline(always)]
-    pub(in crate::runtime) fn held_moving(self) -> bool { self.flags & F_HELD_MOVING != 0 }
+    pub(in crate::runtime) fn held_moving(self) -> bool {
+        self.flags & F_HELD_MOVING != 0
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn set_held_moving(&mut self, on: bool) { self.set_flag(F_HELD_MOVING, on); }
+    pub(in crate::runtime) fn set_held_moving(&mut self, on: bool) {
+        self.set_flag(F_HELD_MOVING, on);
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn scale_tracked(self) -> bool { self.flags & F_SCALE_TRACKED != 0 }
+    pub(in crate::runtime) fn scale_tracked(self) -> bool {
+        self.flags & F_SCALE_TRACKED != 0
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn set_scale_tracked(&mut self, on: bool) { self.set_flag(F_SCALE_TRACKED, on); }
+    pub(in crate::runtime) fn set_scale_tracked(&mut self, on: bool) {
+        self.set_flag(F_SCALE_TRACKED, on);
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn in_cache(self) -> bool { self.flags & F_IN_CACHE != 0 }
+    pub(in crate::runtime) fn in_cache(self) -> bool {
+        self.flags & F_IN_CACHE != 0
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn set_in_cache(&mut self, on: bool) { self.set_flag(F_IN_CACHE, on); }
+    pub(in crate::runtime) fn set_in_cache(&mut self, on: bool) {
+        self.set_flag(F_IN_CACHE, on);
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn skip_paint(self) -> bool { self.flags & F_SKIP_PAINT != 0 }
+    pub(in crate::runtime) fn skip_paint(self) -> bool {
+        self.flags & F_SKIP_PAINT != 0
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn set_skip_paint(&mut self, on: bool) { self.set_flag(F_SKIP_PAINT, on); }
+    pub(in crate::runtime) fn set_skip_paint(&mut self, on: bool) {
+        self.set_flag(F_SKIP_PAINT, on);
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn anchor_hidden(self) -> bool { self.flags & F_ANCHOR_HIDDEN != 0 }
+    pub(in crate::runtime) fn anchor_hidden(self) -> bool {
+        self.flags & F_ANCHOR_HIDDEN != 0
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn set_anchor_hidden(&mut self, on: bool) { self.set_flag(F_ANCHOR_HIDDEN, on); }
+    pub(in crate::runtime) fn set_anchor_hidden(&mut self, on: bool) {
+        self.set_flag(F_ANCHOR_HIDDEN, on);
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn snap_off(self) -> bool { self.flags & F_SNAP_OFF != 0 }
+    pub(in crate::runtime) fn snap_off(self) -> bool {
+        self.flags & F_SNAP_OFF != 0
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn snap_steps(self) -> bool { self.flags & F_SNAP_STEPS != 0 }
+    pub(in crate::runtime) fn snap_steps(self) -> bool {
+        self.flags & F_SNAP_STEPS != 0
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn snap_shifted(self) -> bool { self.flags & F_SNAP_SHIFTED != 0 }
+    pub(in crate::runtime) fn snap_shifted(self) -> bool {
+        self.flags & F_SNAP_SHIFTED != 0
+    }
     #[inline(always)]
-    pub(in crate::runtime) fn set_snap_shifted(&mut self, on: bool) { self.set_flag(F_SNAP_SHIFTED, on); }
+    pub(in crate::runtime) fn set_snap_shifted(&mut self, on: bool) {
+        self.set_flag(F_SNAP_SHIFTED, on);
+    }
 
     #[inline(always)]
     fn set_flag(&mut self, bit: u8, on: bool) {
-        if on { self.flags |= bit; } else { self.flags &= !bit; }
+        if on {
+            self.flags |= bit;
+        } else {
+            self.flags &= !bit;
+        }
     }
 
     #[inline(always)]
@@ -165,6 +201,7 @@ pub(in crate::runtime) struct InhCold {
     pub(in crate::runtime) anchor: [f32; 2],
     pub(in crate::runtime) anchor_to: [f32; 2],
     pub(in crate::runtime) blur: f32,
+    pub(in crate::runtime) shader_reach: f32,
     /// Composed `El::brightness` / hover / press brightness multiplier for this subtree (default `1.0`).
     pub(in crate::runtime) brightness: f32,
     /// The part of `dx`/`dy` from flights' covers above.
@@ -216,6 +253,7 @@ impl InhCold {
         anchor: [0.0; 2],
         anchor_to: [0.0; 2],
         blur: 0.0,
+        shader_reach: 0.0,
         brightness: 1.0,
         cover: [0.0; 2],
         pressed: 0.0,
@@ -240,7 +278,10 @@ impl InhCold {
     pub(in crate::runtime) fn contain_at(&mut self, rigid: &mut [f32; 2], o: [f32; 2]) {
         let c = self.snap_contain;
         *rigid = [rigid[0] - c[0] + o[0], rigid[1] - c[1] + o[1]];
-        self.snap_steady = [self.snap_steady[0] - c[0] + o[0], self.snap_steady[1] - c[1] + o[1]];
+        self.snap_steady = [
+            self.snap_steady[0] - c[0] + o[0],
+            self.snap_steady[1] - c[1] + o[1],
+        ];
         self.snap_contain = o;
     }
 
@@ -285,7 +326,11 @@ impl ScaleMotion {
             ScaleMotion::Live => 2.0f32.powf((sc.max(1e-4).log2() * 4.0).round() * 0.25),
             ScaleMotion::Moving => rest,
         };
-        if (1.0 / 16.0..=4.0).contains(&k) { k } else { 1.0 }
+        if (1.0 / 16.0..=4.0).contains(&k) {
+            k
+        } else {
+            1.0
+        }
     }
 }
 
@@ -306,7 +351,10 @@ fn hash_f32s(h: &mut hobel_motion::Fx, v: &[f32]) {
 pub(in crate::runtime) fn inh_keys(p: &Inh, c: &InhCold, is_default_cold: bool) -> (u64, u64) {
     use std::hash::Hasher;
     let mut h = hobel_motion::Fx::default();
-    hash_f32s(&mut h, &[p.opacity, p.paint_opacity, p.hit_opacity, p.scale, p.group]);
+    hash_f32s(
+        &mut h,
+        &[p.opacity, p.paint_opacity, p.hit_opacity, p.scale, p.group],
+    );
     hash_f32s(&mut h, &p.clip);
     hash_f32s(&mut h, &p.paint_clip);
     h.write_u32(p.mark);
@@ -317,7 +365,17 @@ pub(in crate::runtime) fn inh_keys(p: &Inh, c: &InhCold, is_default_cold: bool) 
         h.write_u8(0);
     } else {
         h.write_u8(1);
-        hash_f32s(&mut h, &[c.first_fade, c.blur, c.brightness, c.pressed, c.scale_target]);
+        hash_f32s(
+            &mut h,
+            &[
+                c.first_fade,
+                c.blur,
+                c.shader_reach,
+                c.brightness,
+                c.pressed,
+                c.scale_target,
+            ],
+        );
         for a in [c.fade, c.fade_origin, c.paint_fade, c.paint_fade_origin] {
             hash_f32s(&mut h, &a);
         }
@@ -331,15 +389,27 @@ pub(in crate::runtime) fn inh_keys(p: &Inh, c: &InhCold, is_default_cold: bool) 
         hash_f32s(&mut h, &c.snap_offset);
         hash_f32s(&mut h, &[c.snap_phase]);
         match c.rounded {
-            Some((a, b)) => { h.write_u8(1); hash_f32s(&mut h, &a); hash_f32s(&mut h, &b); }
+            Some((a, b)) => {
+                h.write_u8(1);
+                hash_f32s(&mut h, &a);
+                hash_f32s(&mut h, &b);
+            }
             None => h.write_u8(0),
         }
         match c.outer {
-            Some(o) => { h.write_u8(1); for a in o { hash_f32s(&mut h, &a); } }
+            Some(o) => {
+                h.write_u8(1);
+                for a in o {
+                    hash_f32s(&mut h, &a);
+                }
+            }
             None => h.write_u8(0),
         }
         match c.press_to {
-            Some(col) => { h.write_u8(1); hash_f32s(&mut h, &[col.r, col.g, col.b, col.a]); }
+            Some(col) => {
+                h.write_u8(1);
+                hash_f32s(&mut h, &[col.r, col.g, col.b, col.a]);
+            }
             None => h.write_u8(0),
         }
         hash_f32s(&mut h, &[c.still.0]);
@@ -350,7 +420,10 @@ pub(in crate::runtime) fn inh_keys(p: &Inh, c: &InhCold, is_default_cold: bool) 
         hash_f32s(&mut h, &c.held.2);
         h.write_u32(c.snap_layer);
         match &c.snap_parent {
-            Some(sp) => { h.write_u8(1); sp.hash_bits(&mut h); }
+            Some(sp) => {
+                h.write_u8(1);
+                sp.hash_bits(&mut h);
+            }
             None => h.write_u8(0),
         }
     }
@@ -361,7 +434,11 @@ pub(in crate::runtime) fn inh_keys(p: &Inh, c: &InhCold, is_default_cold: bool) 
 
 /// The bits of what a node inherits, resolving `p.cold` against `cold_table`.
 pub(in crate::runtime) fn inh_key(p: &Inh, cold_table: &[InhCold]) -> u64 {
-    match p.cold.checked_sub(1).and_then(|k| cold_table.get(k as usize)) {
+    match p
+        .cold
+        .checked_sub(1)
+        .and_then(|k| cold_table.get(k as usize))
+    {
         Some(c) => inh_keys(p, c, false).0,
         None => inh_keys(p, &InhCold::DEFAULT, true).0,
     }

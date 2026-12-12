@@ -468,7 +468,7 @@ impl Renderer {
                     // Keep the actual clip separate so rounded corners never move.
                     let limit = parent.map_or(NO_CLIP, |p| {
                         let p = &self.layers.plan[p];
-                        let grow = (3.0 * p.blur).ceil();
+                        let grow = (3.0 * p.blur).ceil() + p.shader.map_or(0.0, |s| self.layers.pending_shaders[s].spec.reach().ceil());
                         [p.clip[0].max(p.limit[0]) - grow, p.clip[1].max(p.limit[1]) - grow,
                             p.clip[2].min(p.limit[2]) + grow, p.clip[3].min(p.limit[3]) + grow]
                     });
@@ -507,7 +507,8 @@ impl Renderer {
                         blend: if i.params[0] == 1.0 { Blend::PlusLighter } else { Blend::SourceOver },
                         blur,
                         shader,
-                        support: parent.map_or(0.0, |p| self.layers.plan[p].support) + (3.0 * blur).ceil(),
+                        support: parent.map_or(0.0, |p| self.layers.plan[p].support) + (3.0 * blur).ceil()
+                            + shader.map_or(0.0, |s| self.layers.pending_shaders[s].spec.reach().ceil()),
                         cache,
                         planned,
                         turn,
@@ -521,17 +522,18 @@ impl Renderer {
                     let l = &mut self.layers.plan[at];
                     l.end = index as u32;
                     let grow = (3.0 * l.blur).ceil();
+                    let reach = l.shader.map_or(0.0, |s| self.layers.pending_shaders[s].spec.reach().ceil());
                     // Retain off-viewport sources that can contribute through this or an ancestor's
                     // filter. Clipping to the destination viewport before filtering loses those taps.
                     let e = l.edges;
                     let vis = if l.free {
-                        [(e[0] - grow).max(l.frame[0] - grow).floor(), (e[1] - grow).max(l.frame[1] - grow).floor(),
-                            (e[2] + grow).min(l.frame[2] + grow).ceil(), (e[3] + grow).min(l.frame[3] + grow).ceil()]
+                        [(e[0] - grow).max(l.frame[0] - grow - reach).floor(), (e[1] - grow).max(l.frame[1] - grow - reach).floor(),
+                            (e[2] + grow).min(l.frame[2] + grow + reach).ceil(), (e[3] + grow).min(l.frame[3] + grow + reach).ceil()]
                     } else {
-                        [(e[0] - grow).max(l.clip[0].max(l.limit[0]) - grow).max(-l.support).floor(),
-                            (e[1] - grow).max(l.clip[1].max(l.limit[1]) - grow).max(-l.support).floor(),
-                            (e[2] + grow).min(l.clip[2].min(l.limit[2]) + grow).min(viewport.0 as f32 + l.support).ceil(),
-                            (e[3] + grow).min(l.clip[3].min(l.limit[3]) + grow).min(viewport.1 as f32 + l.support).ceil()]
+                        [(e[0] - grow).max(l.clip[0].max(l.limit[0]) - grow - reach).max(-l.support).floor(),
+                            (e[1] - grow).max(l.clip[1].max(l.limit[1]) - grow - reach).max(-l.support).floor(),
+                            (e[2] + grow).min(l.clip[2].min(l.limit[2]) + grow + reach).min(viewport.0 as f32 + l.support).ceil(),
+                            (e[3] + grow).min(l.clip[3].min(l.limit[3]) + grow + reach).min(viewport.1 as f32 + l.support).ceil()]
                     };
                     l.vis = vis;
                     if l.cache.is_some() {

@@ -18,6 +18,71 @@ pub(crate) const LAYER_SHADER_PARAM: f32 = 2.0;
 /// Maximum number of compiled element-shader pipelines retained in the per-renderer LRU cache.
 pub(crate) const MAX_SHADER_PIPELINES: usize = 64;
 
+/// A field in the caller's packed shader parameters. Offsets are relative to `u_hobel.params`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShaderParamField {
+    /// Field name in the WGSL parameter struct.
+    pub name: &'static str,
+    /// WGSL scalar or vector type, such as `f32` or `vec4<f32>`.
+    pub ty: &'static str,
+    /// Byte offset from the beginning of the parameters.
+    pub offset: usize,
+    /// Field size in bytes, excluding padding.
+    pub size: usize,
+}
+
+/// Plain-data shader parameters whose fields describe their WGSL layout.
+///
+/// Implementations must describe the actual Rust fields and offsets, for example with
+/// `std::mem::offset_of!`. Pass a value through [`crate::ElementShader::params`].
+/// Supported fields are 32-bit `f32`, `u32` and `i32` scalars and their two-, three- and
+/// four-component WGSL vectors. Include explicit padding in the Rust type where necessary,
+/// including trailing padding to the largest field alignment. Validation checks the descriptors,
+/// not whether they describe the Rust fields or the WGSL source correctly.
+pub trait ShaderParams: Pod {
+    /// Fields in increasing byte-offset order.
+    const FIELDS: &'static [ShaderParamField];
+
+    /// Checks field alignment, sizes, ordering and the 256-byte parameter limit.
+    fn validate_layout() -> Result<(), String> {
+        validate_params::<Self>()
+    }
+}
+
+#[doc(hidden)]
+pub fn validate_params<T: ShaderParams>() -> Result<(), String> {
+    let size = size_of::<T>();
+    if size > crate::MAX_SHADER_UNIFORM_BYTES || size % 4 != 0 {
+        return Err(format!("shader parameters have invalid size {size} (maximum 256 bytes, aligned to 4)"));
+    }
+    let mut end = 0usize;
+    let mut struct_align = 1usize;
+    for (index, field) in T::FIELDS.iter().enumerate() {
+        let (align, expected) = match field.ty {
+            "f32" | "u32" | "i32" => (4, 4),
+            "vec2<f32>" | "vec2<u32>" | "vec2<i32>" => (8, 8),
+            "vec3<f32>" | "vec3<u32>" | "vec3<i32>" => (16, 12),
+            "vec4<f32>" | "vec4<u32>" | "vec4<i32>" => (16, 16),
+            _ => return Err(format!("shader field {} has unsupported WGSL type {}", field.name, field.ty)),
+        };
+        if field.name.is_empty() || T::FIELDS[..index].iter().any(|f| f.name == field.name) {
+            return Err(format!("shader field {:?} has an empty or duplicate name", field.name));
+        }
+        if field.size != expected || field.offset % align != 0 || field.offset < end {
+            return Err(format!("shader field {}: type {} requires size {expected} and alignment {align}, got offset {} and size {}", field.name, field.ty, field.offset, field.size));
+        }
+        end = field.offset.checked_add(field.size).ok_or_else(|| format!("shader field {} exceeds parameter bounds", field.name))?;
+        if end > size {
+            return Err(format!("shader field {} ends at {end}, beyond parameter size {size}", field.name));
+        }
+        struct_align = struct_align.max(align);
+    }
+    if size % struct_align != 0 {
+        return Err(format!("shader parameter size {size} is not a multiple of struct alignment {struct_align}"));
+    }
+    Ok(())
+}
+
 /// WGSL prelude prepended before every caller-supplied element fragment shader.
 pub const ELEMENT_SHADER_PRELUDE_WGSL: &str = r#"
 struct HobelShaderUniforms {
@@ -155,6 +220,7 @@ pub(crate) struct ElementShaderDraw {
     pub(crate) scale: f32,
     /// Elapsed runtime seconds when opt-in clock is enabled; `0.0` otherwise.
     pub(crate) time: f32,
+    pub(crate) clock: bool,
     /// Resolved caller uniform scalars packed into 16 x `vec4<f32>`.
     pub(crate) params: [[f32; 4]; 16],
     /// Active `f32` scalar count (`0..=64`).
@@ -178,6 +244,7 @@ impl ElementShaderDraw {
     ) -> Self {
         let state_hash = hash_draw_state(
             spec.content_hash(),
+            spec.reach(),
             logical_size,
             element_rect,
             scale,
@@ -192,6 +259,7 @@ impl ElementShaderDraw {
             element_rect,
             scale,
             time,
+            clock: false,
             params,
             param_count,
             state_hash,
@@ -218,6 +286,7 @@ impl ElementShaderDraw {
 
 fn hash_draw_state(
     spec_hash: u64,
+    reach: f32,
     logical_size: [f32; 2],
     element_rect: [f32; 4],
     scale: f32,
@@ -228,6 +297,7 @@ fn hash_draw_state(
     use std::hash::Hasher;
     let mut h = hobel_motion::Fx::default();
     h.write_u64(spec_hash);
+    h.write_u32(reach.to_bits());
     for v in logical_size { h.write_u32(v.to_bits()); }
     for v in element_rect { h.write_u32(v.to_bits()); }
     h.write_u32(scale.to_bits());

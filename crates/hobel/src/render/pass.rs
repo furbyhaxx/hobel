@@ -44,6 +44,7 @@ pub(super) struct OpenPass<'a, 'p> {
     scissor: Option<[u32; 4]>,
     /// The frame pass's timestamp writes: a re-opened pass writes the end index again.
     timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
+    backdrop_capture: Option<(usize, u32)>,
 }
 
 impl<'a, 'p> ActivePass<'a, 'p> {
@@ -70,7 +71,15 @@ impl<'a, 'p> ActivePass<'a, 'p> {
         view: &'a wgpu::TextureView,
         timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
     ) -> Self {
-        ActivePass::Owned(OpenPass { pass, encoder, view, scissor: None, timestamps })
+        ActivePass::Owned(OpenPass { pass, encoder, view, scissor: None, timestamps, backdrop_capture: None })
+    }
+
+    pub(super) fn has_backdrop_capture(&self, slot: usize, at: u32) -> bool {
+        matches!(self, ActivePass::Owned(p) if p.backdrop_capture == Some((slot, at)))
+    }
+
+    pub(super) fn note_backdrop_capture(&mut self, slot: usize, at: u32) {
+        if let ActivePass::Owned(p) = self { p.backdrop_capture = at.checked_add(1).map(|next| (slot, next)); }
     }
 
     /// Sets the scissor to `rect` (`[x, y, width, height]`), or to the whole `size` target.
@@ -180,7 +189,7 @@ impl<'a, 'p> ActivePass<'a, 'p> {
     ) -> Option<&'r Backdrop> {
         if !self.splittable() { return None; }
         let bd = renderer.backdrops.iter().find(|b| b.format == format)?;
-        let OpenPass { pass, encoder, view, scissor, timestamps } = self.take()?;
+        let OpenPass { pass, encoder, view, scissor, timestamps, backdrop_capture: _ } = self.take()?;
         // The pass ends here: the encoder is free until it re-opens below.
         drop(pass);
         let (vw, vh) = (bd.texture.width(), bd.texture.height());
@@ -266,7 +275,7 @@ impl<'a, 'p> ActivePass<'a, 'p> {
                 None => next.set_scissor_rect(0, 0, vw, vh),
             }
         }
-        *self = ActivePass::Owned(OpenPass { pass: next, encoder, view, scissor, timestamps });
+        *self = ActivePass::Owned(OpenPass { pass: next, encoder, view, scissor, timestamps, backdrop_capture: None });
         Some(bd)
     }
 }

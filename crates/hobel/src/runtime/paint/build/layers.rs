@@ -374,7 +374,7 @@ impl RuntimeCore {
         let mut blur_hole = (n.vis.backdrop_blur > 0.0 && !self.host.system_reduced_transparency
             && !skip_paint && visible
             && effective_opacity > 0.001 && paint_own * pinh.paint_opacity * n.vis.paint_alpha > 0.001)
-            .then(|| paint_slots::push_backdrop_blur(&mut self.instances, n.vis.backdrop_blur, ([r[0], r[1], w, h], radii, n.vis_flags.continuous_corners()),
+            .then(|| paint_slots::push_backdrop_blur(&mut self.instances, n.vis.backdrop_blur, n.vis.cold.get().and_then(|c| c.backdrop_group), ([r[0], r[1], w, h], radii, n.vis_flags.continuous_corners()),
                 (*clip, *fade, *fade_origin), *rounded, sc * s, (paint_own * pinh.paint_opacity * n.vis.paint_alpha).clamp(0.0, 1.0)));
         let paint_visible_alpha = (paint_own * pinh.paint_opacity) > 0.001;
         // The packed ABI carries one clip rectangle. Preserve a rectangular cut through
@@ -488,7 +488,7 @@ impl RuntimeCore {
                 if shader.uses_clock() && visible {
                     self.paint.shader_clocks_active = true;
                 }
-                let draw = crate::render::ElementShaderDraw::new(
+                let mut draw = crate::render::ElementShaderDraw::new(
                     start_idx as u32,
                     shader.spec().clone(),
                     [w / eff_scale, h / eff_scale],
@@ -498,6 +498,7 @@ impl RuntimeCore {
                     params,
                     param_count,
                 );
+                draw.clock = shader.uses_clock() && visible;
                 marker.params[3] = crate::render::LAYER_SHADER_PARAM;
                 marker.uv = crate::render::pack_u64_f32(draw.state_hash);
                 self.paint.element_shaders.push(draw);
