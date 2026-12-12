@@ -256,7 +256,6 @@ impl Touch {
         self.edge_gone.clear();
     }
 
-    #[cfg(test)]
     #[inline]
     pub(super) fn single(&self) -> Option<&Finger> {
         self.state.single()
