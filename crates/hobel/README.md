@@ -291,6 +291,14 @@ $S --window KEY --list-windows                 # select a secondary window or ov
 - **Headless integration tests:** `App::headless_runtime` drives clicks, keys, `TextEdit` input,
   timers, and layout/a11y assertions in `cargo test` without opening windows (`on_ready` is
   skipped unless `--realtime` is passed on the CLI).
+- **Widget tests:** use `hobel::test::{By, TestApp}` and `app.click(By::role_and_name("button", "Open"))`.
+  `app.query(By::text("Ready")).one()` checks uniqueness. Scope a selector with `.within(&panel)`
+  or use `.include_hidden()` to include transparent and clipped elements. `app.pump_and_settle(duration)`
+  advances the virtual clock and reports active motion and pending deadlines on timeout.
+- **Live desktop inspection:** start `HOBEL_INSPECT=1 cargo run -p hello`. From another terminal,
+  run `hobel inspect --snapshot`, `hobel inspect --highlight switch` or `hobel inspect --record 60`
+  while clicking the switch. The app prints its local connection details. Only enable this for
+  trusted clients: the snapshot includes window text. See [the CLI guide](../hobel-cli/README.md#inspect-a-running-app).
 - **Playground (`App::playground`):** register component stories via `hobel-register` and launch
   with `--playground` to browse stories across themes, scales, and reduced motion, or snapshot
   them headlessly by story ID.

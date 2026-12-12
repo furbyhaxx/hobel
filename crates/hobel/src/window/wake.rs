@@ -7,6 +7,11 @@ use super::*;
 // wasm32's virtual_desktop matches by variant.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) enum WakeEvent {
+    #[cfg(all(
+        any(debug_assertions, feature = "tooling"),
+        not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))
+    ))]
+    Inspect(usize),
     #[cfg(not(target_arch = "wasm32"))]
     DisplayTick(usize),
     #[cfg(not(target_arch = "wasm32"))]

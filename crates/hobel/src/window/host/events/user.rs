@@ -42,9 +42,15 @@ impl Host {
             return;
         }
         // The display tick a timer's frame waits for draws that frame.
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_os = "android", target_os = "ios"))))]
+        if matches!(event, WakeEvent::Inspect(_)) && !self.app.rt_mut().inspect_request() { return; }
         if !matches!(event, WakeEvent::DisplayTick(_)) && let Some(w) = &mut self.win { w.timer_frame.no_longer_quiet(); }
         if !matches!(event, WakeEvent::DisplayTick(_) | WakeEvent::FrameSlot(_)) && let Some(w) = &mut self.win { w.loop_frame.touched(); }
         match event {
+            #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_os = "android", target_os = "ios"))))]
+            WakeEvent::Inspect(_) => {
+                if let Some(w) = self.shown_win() { w.request_redraw(); }
+            }
             WakeEvent::App(_) => {
                 self.app_woken.clear();
                 super::super::render::poll_subtree_captures(self);

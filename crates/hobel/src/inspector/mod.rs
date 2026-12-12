@@ -1,0 +1,253 @@
+//! Local inspector protocol and probe.
+
+mod probe;
+mod protocol;
+mod server;
+mod snapshot;
+
+use crate::runtime::{FrameStats, RuntimeCore};
+use crate::time::Instant;
+use probe::Probe;
+use protocol::{Request, Response};
+use serde_json::json;
+use server::{Message, Server};
+
+pub(super) struct Inspector {
+    server: Server,
+    probe: Probe,
+    highlight: Option<(u64, String)>,
+    hover: Option<(u64, String)>,
+    scale: Option<Scale>,
+    start: Option<FrameStart>,
+}
+
+struct Scale {
+    owner: u64,
+    app: f32,
+    override_scale: f32,
+}
+
+struct FrameStart {
+    cause: &'static str,
+    stats: FrameStats,
+    paint: u64,
+}
+
+impl RuntimeCore {
+    pub(crate) fn start_inspector(
+        &mut self,
+        slot: usize,
+        wake: impl Fn() -> bool + Send + Sync + 'static,
+    ) {
+        match Server::start(slot, wake) {
+            Ok(server) => {
+                self.host.inspector = Some(Box::new(Inspector {
+                    server,
+                    probe: Probe::default(),
+                    highlight: None,
+                    hover: None,
+                    scale: None,
+                    start: None,
+                }))
+            }
+            Err(e) => eprintln!("hobel inspect: {e}"),
+        }
+    }
+
+    pub(crate) fn inspect_request(&mut self) -> bool {
+        let Some(inspector) = self.host.inspector.as_mut() else {
+            return false;
+        };
+        match inspector.server.inbox.try_recv() {
+            Ok(Message::Closed(id)) => {
+                inspector.probe.disconnect(id);
+                let mut redraw = false;
+                for target in [&mut inspector.highlight, &mut inspector.hover] {
+                    redraw |= target.take_if(|(owner, _)| *owner == id).is_some();
+                }
+                if let Some(scale) = inspector.scale.take_if(|s| s.owner == id) {
+                    self.time_scale = scale.app;
+                }
+                redraw
+            }
+            Ok(Message::Query(id, request, reply)) => {
+                let mut redraw = false;
+                let response = match request {
+                    Request::Snapshot => {
+                        Response::TreeSnapshot(crate::tooling::tree_json_core(self, self.clock))
+                    }
+                    Request::PickAt { x, y }
+                        if (x as f32).is_finite() && (y as f32).is_finite() =>
+                    {
+                        Response::PickedNode(probe::pick(self, x as f32, y as f32))
+                    }
+                    Request::PickAt { .. } => Response::Error("point out of range".into()),
+                    Request::RecordFrames {
+                        enabled,
+                        max_frames,
+                    } => inspector
+                        .probe
+                        .record_frames(id, enabled, max_frames)
+                        .map_or_else(Response::Error, |()| Response::Ack),
+                    Request::GetFrame { index } => inspector.probe.frame(index).map_or_else(
+                        || Response::Error("frame index out of range".into()),
+                        Response::FrameRecord,
+                    ),
+                    Request::SetMotionScale { scale } => {
+                        if inspector.scale.as_ref().is_some_and(|s| s.owner != id) {
+                            Response::Error("another client controls motion".into())
+                        } else {
+                            let app = inspector.scale.as_ref().map_or(self.time_scale, |s| s.app);
+                            self.time_scale = scale as f32;
+                            inspector.scale = Some(Scale {
+                                owner: id,
+                                app,
+                                override_scale: self.time_scale,
+                            });
+                            Response::Ack
+                        }
+                    }
+                    req @ (Request::Highlight { .. } | Request::Hover { .. }) => {
+                        let (hover, key) = match req {
+                            Request::Highlight { key } => (false, key),
+                            Request::Hover { key } => (true, key),
+                            _ => unreachable!(),
+                        };
+                        if key.as_ref().is_some_and(|k| self.presented(k).is_none()) {
+                            Response::Error("no presented element for key or path".into())
+                        } else {
+                            let inspector = self.host.inspector.as_mut().unwrap();
+                            let target = if hover {
+                                &mut inspector.hover
+                            } else {
+                                &mut inspector.highlight
+                            };
+                            if target.as_ref().is_some_and(|(owner, _)| *owner != id) {
+                                Response::Error("another client controls this overlay".into())
+                            } else {
+                                let next = key.map(|k| (id, k));
+                                redraw = *target != next;
+                                *target = next;
+                                Response::Ack
+                            }
+                        }
+                    }
+                };
+                let _ = reply.send(response);
+                redraw
+            }
+            Err(_) => false,
+        }
+    }
+
+    pub(super) fn inspector_app_scale(&self) -> Option<f32> {
+        Some(self.host.inspector.as_ref()?.scale.as_ref()?.app)
+    }
+
+    pub(super) fn apply_inspector_scale(&mut self) {
+        if let Some(scale) = self.host.inspector.as_mut().and_then(|i| i.scale.as_mut()) {
+            scale.app = self.time_scale;
+            self.time_scale = scale.override_scale;
+        }
+    }
+
+    pub(super) fn paint_inspector(&mut self) {
+        let Some(inspector) = &self.host.inspector else {
+            return;
+        };
+        let s = self.env.scale;
+        for (target, border) in [
+            (&inspector.hover, [1., 0.42, 0.05, 1.]),
+            (&inspector.highlight, [0.04, 0.62, 1., 1.]),
+        ] {
+            let Some((_, key)) = target else { continue };
+            let Some((rect, _)) = self.presented(key) else {
+                continue;
+            };
+            self.instances.push(crate::render::Instance {
+                rect: rect.map(|v| v * s),
+                radii: [0.; 4],
+                border,
+                fill: [0.; 4],
+                params: [2. * s, crate::render::KIND_RECT, 0., 1.],
+                uv: [0.; 4],
+                clip: [0., 0., self.viewport.0 * s, self.viewport.1 * s],
+                fade: [0; 4],
+            });
+        }
+    }
+
+    pub(crate) fn begin_inspector_frame(&mut self, timer: bool, loop_only: bool) {
+        if !self
+            .host
+            .inspector
+            .as_ref()
+            .is_some_and(|i| i.probe.recording())
+        {
+            return;
+        }
+        let cause = if self.has_pending_input() {
+            "input"
+        } else if self.live_pending() {
+            "live"
+        } else if loop_only {
+            "loop"
+        } else if timer {
+            "timer"
+        } else if self.scene.store().active().next().is_some() {
+            "spring"
+        } else if self.animating {
+            "animation"
+        } else if self.needs_commit() {
+            "commit"
+        } else {
+            "poll"
+        };
+        self.host.inspector.as_mut().unwrap().start = Some(FrameStart {
+            cause,
+            stats: self.stats,
+            paint: self.paint_count(),
+        });
+    }
+
+    pub(crate) fn finish_inspector_frame(
+        &mut self,
+        now: Instant,
+        submitted: Instant,
+        update_ms: f64,
+    ) {
+        let Some(start) = self.host.inspector.as_mut().and_then(|i| i.start.take()) else {
+            return;
+        };
+        let total = submitted.saturating_duration_since(now).as_secs_f64() * 1000.;
+        let mut frame = self.trace_summary(self.clock * 1000., total);
+        frame["cause"] = start.cause.into();
+        frame["stages_ms"] =
+            json!({"update": update_ms, "render_submit": (total - update_ms).max(0.)});
+        frame["rebuilds"] = (self.stats.rebuilds - start.stats.rebuilds).into();
+        frame["layout_nodes"] = if self.stats.commits != start.stats.commits {
+            self.stats.layout_nodes
+        } else {
+            0
+        }
+        .into();
+        frame["repainted"] = if self.paint_count() == start.paint {
+            0
+        } else {
+            (0..self.tree.nodes.len())
+                .filter(|&i| self.paint_reuse(i) != "kept")
+                .count()
+        }
+        .into();
+        self.host
+            .inspector
+            .as_mut()
+            .unwrap()
+            .probe
+            .record(&frame)
+            .expect("frame JSON");
+    }
+}
+
+#[cfg(test)]
+mod tests;

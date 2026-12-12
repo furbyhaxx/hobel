@@ -340,7 +340,7 @@ impl Trace {
             self.ids.retain(|_, id| seen.contains(id));
         }
 
-        let mut line = json!({ "t": (t_ms * 1000.0).round() / 1000.0, "n": 1 });
+        let mut line = rt.trace_summary(t_ms, cpu_ms);
         // A fresh destination ends a trajectory, even when it came from streamed data rather
         // than a key. Keep this separate from input: it never excuses a jump or lost velocity.
         let mut goals = Vec::new();
@@ -360,14 +360,9 @@ impl Trace {
         if rt.pressing() {
             line["k"] = 1.into();
         }
-        let (edges, position_error) = rt.scene.sampling_error();
         let retarget = rt.scene.store_mut().take_retarget_audit();
-        line["quality"] = json!({
-            "cpu_ms": cpu_ms, "scene_edges": edges, "position_error_px": position_error,
-            "retarget_lanes": retarget.lanes, "velocity_error_pt_s": retarget.max_velocity_error,
-            "animating": rt.animating,
-            "why": crate::runtime::AnimSource::names(if rt.animating { rt.motion.anim_sources() } else { 0 }),
-        });
+        line["quality"]["retarget_lanes"] = retarget.lanes.into();
+        line["quality"]["velocity_error_pt_s"] = retarget.max_velocity_error.into();
         // What the motion store spent this frame on, by traced element id (or path when untraced).
         let touched = rt.touched_tracks();
         if !touched.is_empty() {
@@ -443,6 +438,17 @@ impl Trace {
     }
 }
 
+impl crate::runtime::RuntimeCore {
+    pub(crate) fn trace_summary(&self, t_ms: f64, cpu_ms: f64) -> Value {
+        let (edges, position_error) = self.scene.sampling_error();
+        json!({ "t": (t_ms * 1000.0).round() / 1000.0, "n": 1, "quality": {
+            "cpu_ms": cpu_ms, "scene_edges": edges, "position_error_px": position_error,
+            "animating": self.animating,
+            "why": crate::runtime::AnimSource::names(if self.animating { self.motion.anim_sources() } else { 0 }),
+        }})
+    }
+}
+
 impl Drop for Trace {
     fn drop(&mut self) {
         if let Some((stats, app)) = &self.surface {
@@ -481,12 +487,14 @@ pub(crate) fn tree_json_core(rt: &crate::runtime::RuntimeCore, real_t: f64) -> V
     // The pointer's shape (`Runtime::cursor`) and the element it is read from.
     let cursor = rt.cursor().css_name();
     let cursor_path = rt.cursor_path();
-    let els: Vec<Value> = rt
-        .elements()
+    let elements = rt.elements();
+    let els: Vec<Value> = elements
         .iter()
         .map(|e| {
             let mut v = json!({
                 "path": e.path,
+                "visible": e.visible.map(r2),
+                "clips": e.clips,
                 "role": e.role,
                 "rect": e.rect.map(r2),
                 "opacity": (e.opacity * 1000.0).round() / 1000.0,
@@ -623,6 +631,8 @@ pub(crate) fn tree_json_core(rt: &crate::runtime::RuntimeCore, real_t: f64) -> V
     // that sets none (and inherits none) and outside the window.
     if let Some((x, y)) = rt.pointer() { tree["pointer"] = json!({ "at": [r2(x), r2(y)], "cursor": cursor }); }
     tree["accessibility"] = crate::a11y::dump::json(&rt.accessibility_tree(), false);
+    #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))))]
+    rt.inspection_details(&elements, &mut tree);
     tree
 }
 

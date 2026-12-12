@@ -154,6 +154,8 @@ impl FrameHost for WindowFrame<'_> {
         // Only the window's loops asked for this frame (`LoopFrame`): a step of them may stand
         // for the whole of it (`Runtime::loop_step`), drawn only where they draw (`arm_loop`).
         let untouched = l.loop_frame.only_loops();
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_os = "android", target_os = "ios"))))]
+        self.host.app.rt_mut().begin_inspector_frame(l.timer_frame.quiet(), untouched);
         if !untouched { self.state.profile.set_loop_why("something reached the window"); }
         // The app's waker ran and its event is still on its way: what it brought may be readable now.
         let app_wake_pending = self.host.app_woken.is_pending();
@@ -600,6 +602,8 @@ impl FrameHost for WindowFrame<'_> {
         }
         crate::haptics::flush_live(self.host.app.rt_mut(), !self.state.hidden);
         self.host.meter.presented();
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_os = "android", target_os = "ios"))))]
+        self.host.app.rt_mut().finish_inspector_frame(now, submitted, info.update_ms);
         #[cfg(target_os = "macos")]
         if let Some(l) = self.host.win.as_mut() {
             l.redraw_step(RedrawEvent::DrewOutsidePaint);

@@ -289,6 +289,10 @@ fn live_text_copied_between_changes_and_repainted_on_update() {
     assert!(rt.core().paint.keep.on);
     assert_eq!(rt.core().paint.keep.check_mismatches, 0);
     assert_eq!(rt.core().paint.keep.kept, cells_subtree);
+    rt.core_mut().paint.keep.force_copy = true;
+    rt.frame(dt);
+    assert_eq!(rt.core().paint.keep.kept, cells_subtree);
+    assert_eq!(rt.core().paint_reuse(cells_idx), "kept");
 }
 
 #[test]

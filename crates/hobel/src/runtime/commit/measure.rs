@@ -70,6 +70,9 @@ impl RuntimeCore {
     pub(in crate::runtime) fn measurement<'a>(&'a mut self, app: &'a dyn ViewDriver, committing: bool) -> (Measurement<'a>, &'a mut TextSystem) {
         let hold_windows = self.checking_live_only();
         self.tree.nodes_changed();
+        let time_scale = self.time_scale;
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))))]
+        let time_scale = self.inspector_app_scale().unwrap_or(time_scale);
         let m = Measurement {
             app,
             env: self.env,
@@ -107,7 +110,7 @@ impl RuntimeCore {
             system_languages: self.host.system_languages.clone(),
             languages_gen: self.host.languages_gen,
             reduced_motion: self.reduced_motion,
-            time_scale: self.time_scale,
+            time_scale,
             zoom: self.host.zoom.k,
             defaults: self.commit.defaults.clone(),
             titlebar: self.titlebar_set(),

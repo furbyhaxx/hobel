@@ -73,7 +73,7 @@ fn settle_timeout_reports_scheduled_wake() {
 }
 
 #[test]
-fn click_by_drives_selected_button() {
+fn click_drives_selected_button() {
     fn button(_: &usize, _: &mut Cx<usize>) -> El {
         el().key("action")
             .role("button")
@@ -82,7 +82,7 @@ fn click_by_drives_selected_button() {
             .on_press(|count: &mut usize| *count += 1)
     }
     let mut app = TestApp::new((100.0, 100.0), 0, button);
-    app.click_by(By::role_and_name("button", "Run"));
+    app.click(By::role_and_name("button", "Run"));
     assert_eq!(*app.state(), 1);
 }
 
@@ -188,7 +188,7 @@ fn queries_clip_to_viewport_and_click_visible_portion() {
     assert!(app.query(By::key("outside")).absent());
     assert!(app.query(By::key("corner")).absent());
     assert_eq!(app.query(By::key("outside").include_hidden()).count(), 1);
-    app.click_by(By::key("partial"));
+    app.click(By::key("partial"));
     assert_eq!(*app.state(), 1);
 }
 
@@ -397,7 +397,7 @@ fn modal_traps_keyboard_focus_and_blocks_background_pointer() {
     }
     let mut app = TestApp::new((300.0, 200.0), State::default(), view);
     app.runtime_mut().set_full_keyboard_access(true);
-    app.click_by(By::key("opener"));
+    app.click(By::key("opener"));
     assert_eq!(app.state().presses, 1);
     for _ in 0..4 {
         app.press_key(crate::Key::Tab);

@@ -33,6 +33,8 @@ const NONE: u32 = u32::MAX;
 
 #[derive(Clone, Copy)]
 pub(in crate::runtime) struct PaintRec {
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    copied: bool,
     id: NodeId,
     epoch: u32,
     /// Its index less its parent's (0 for a root).
@@ -57,7 +59,10 @@ pub(in crate::runtime) struct PaintRec {
 
 impl Default for PaintRec {
     fn default() -> Self {
-        PaintRec { id: NodeId(u64::MAX), epoch: 0, up: 0, own: 0, inh: 0, end: 0, inst: [0; 2], hits: [0; 2], wheel: [0; 2], overlay: [0; 2], help: [0; 2], drop: [0; 2], pages: [0; 2], glyphs: [0; 2], fits: false, keep: false }
+        PaintRec {
+            #[cfg(any(debug_assertions, feature = "tooling"))]
+            copied: false,
+            id: NodeId(u64::MAX), epoch: 0, up: 0, own: 0, inh: 0, end: 0, inst: [0; 2], hits: [0; 2], wheel: [0; 2], overlay: [0; 2], help: [0; 2], drop: [0; 2], pages: [0; 2], glyphs: [0; 2], fits: false, keep: false }
     }
 }
 
@@ -437,6 +442,8 @@ impl RuntimeCore {
         if !self.paint.keep.recording { return; }
         let (own, keep) = scan::own_and_keep(self, i);
         let rec = PaintRec {
+            #[cfg(any(debug_assertions, feature = "tooling"))]
+            copied: false,
             id: self.tree.nodes[i].id,
             epoch: self.tree.nodes[i].epoch,
             up: self.tree.nodes[i].parent.map_or(0, |p| (i - p) as u32),
@@ -498,7 +505,6 @@ impl RuntimeCore {
             }
             self.keep_copy(i, o, end, glyph_count);
             self.paint.keep.hi = self.paint.keep.hi.max(end);
-            self.paint.keep.kept += end - i;
             return Some(end - i);
         }
         let pcold = pcold_buf.unwrap_or_else(|| self.paint.inh_cold_of(pinh));
@@ -515,7 +521,6 @@ impl RuntimeCore {
         }
         shift::copy_shifted(self, i, o, end, plan, glyph_count);
         self.paint.keep.hi = self.paint.keep.hi.max(end);
-        self.paint.keep.kept += end - i;
         Some(end - i)
     }
 
@@ -591,6 +596,8 @@ impl RuntimeCore {
         for d in 0..len {
             let p = k.prev[o + d];
             k.recs[i + d] = PaintRec {
+                #[cfg(any(debug_assertions, feature = "tooling"))]
+                copied: true,
                 end: p.end - o as u32 + i as u32,
                 inst: shift(p.inst, r.inst[0], at[0]),
                 hits: shift(p.hits, r.hits[0], at[1]),
@@ -611,6 +618,18 @@ impl RuntimeCore {
             shift::fold_into_parent(&self.tree.nodes, &mut k.shift, closed, i, p);
         }
         k.kept += len;
+    }
+
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    pub(crate) fn paint_reuse(&self, i: usize) -> &'static str {
+        let k = &self.paint.keep;
+        match k.recs.get(i) {
+            Some(rec) if rec.copied => "kept",
+            Some(_) if !k.on => "rebuilt: no compatible previous paint",
+            Some(rec) if !rec.keep => "rebuilt: subtree not reusable",
+            Some(_) => "rebuilt: changed or verified subtree",
+            None => "rebuilt: outside tree order",
+        }
     }
 
     /// Node `i` painted itself (not yet its children): what it emitted, and what painting it

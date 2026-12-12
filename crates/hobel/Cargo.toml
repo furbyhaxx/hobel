@@ -283,6 +283,13 @@ zbus = { version = "5.19", default-features = false, features = ["async-io"], op
 [target.'cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32"), not(target_os = "windows")))'.dependencies]
 wgpu = { workspace = true, features = ["vulkan"] }
 
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "android"), not(target_os = "ios")))'.dependencies]
+mio = { version = "1", features = ["net", "os-poll"] }
+getrandom = "0.4"
+
+[target.'cfg(all(unix, not(target_os = "android"), not(target_os = "ios")))'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
 # build.rs hashes the uber shader's WGSL and precompiles Vulkan SPIR-V for native Vulkan targets.
 [build-dependencies]
 blake3 = { workspace = true }

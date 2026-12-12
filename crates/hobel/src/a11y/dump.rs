@@ -26,10 +26,19 @@ struct Tree<'a> {
     runs: bool,
 }
 
+fn tree(update: &TreeUpdate, runs: bool) -> Tree<'_> {
+    let nodes = update.nodes.iter().map(|(id, n)| (id.0, n)).collect();
+    Tree { nodes, focus: update.focus, runs }
+}
+
+pub(crate) fn names(update: &TreeUpdate) -> impl Fn(NodeId) -> Option<String> + '_ {
+    let tree = tree(update, false);
+    move |id| tree.name(tree.nodes.get(&id.0)?)
+}
+
 /// `update` (a whole tree) as nested JSON from its root.
 pub(crate) fn json(update: &TreeUpdate, runs: bool) -> Value {
-    let nodes = update.nodes.iter().map(|(id, n)| (id.0, n)).collect();
-    let tree = Tree { nodes, focus: update.focus, runs };
+    let tree = tree(update, runs);
     let root = update.tree.as_ref().map_or(super_root(update), |t| t.root);
     tree.node(root, [0.0, 0.0], true).unwrap_or(Value::Null)
 }

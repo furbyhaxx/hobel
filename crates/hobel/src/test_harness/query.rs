@@ -4,7 +4,7 @@ use crate::runtime::ElementInfo;
 use std::collections::HashMap;
 use std::time::Duration;
 
-use super::{rect_center, TestApp, STEP_DT};
+use super::{STEP_DT, TestApp, rect_center};
 
 /// Diagnostic information when a test app does not settle within the allotted virtual time.
 #[derive(Debug)]
@@ -97,17 +97,13 @@ impl<'a> By<'a> {
 pub struct Query<'a> {
     selector: By<'a>,
     elements: Vec<ElementInfo>,
-    tree: Vec<(String, Option<usize>)>,
+    scope: Option<usize>,
+    parents: Vec<Option<usize>>,
     names: HashMap<String, String>,
 }
 
 impl<'a> Query<'a> {
     fn matching(&self) -> impl Iterator<Item = &ElementInfo> {
-        let parent = self.selector.parent.as_ref().and_then(|path| {
-            self.tree
-                .iter()
-                .position(|(node_path, _)| node_path == path)
-        });
         self.elements.iter().filter(move |element| {
             if element.exiting
                 || (!self.selector.include_hidden
@@ -119,7 +115,9 @@ impl<'a> Query<'a> {
                 return false;
             }
             if self.selector.parent.is_some() {
-                let Some(parent) = parent else { return false };
+                let Some(parent) = self.scope else {
+                    return false;
+                };
                 let mut ancestor = element.parent;
                 let mut found = false;
                 while let Some(index) = ancestor {
@@ -127,7 +125,7 @@ impl<'a> Query<'a> {
                         found = true;
                         break;
                     }
-                    ancestor = self.tree.get(index).and_then(|(_, parent)| *parent);
+                    ancestor = self.parents[index];
                 }
                 if !found {
                     return false;
@@ -232,18 +230,24 @@ impl<S: 'static> TestApp<S> {
         let mut names = HashMap::new();
         if selector.name.is_some() {
             let update = self.rt.accessibility_tree();
-            let nodes: HashMap<_, _> = update.nodes.iter().map(|(id, node)| (*id, node)).collect();
-            let mut cache = HashMap::new();
+            let accessible_name = crate::a11y::dump::names(&update);
             for element in self.rt.tree.nodes.iter() {
                 let id = crate::a11y::tree::element_id(element.id);
-                if let Some(name) = accessible_name(id, &nodes, &mut cache, 0) {
+                if let Some(name) = accessible_name(id) {
                     names.insert(element.path.clone(), name);
                 }
             }
         }
         let mut elements = self.elements();
         let (width, height) = self.rt.window_viewport();
-        let indices: HashMap<_, _> = self.rt.tree.nodes.iter().enumerate().map(|(i, node)| (node.path.as_str(), i)).collect();
+        let indices: HashMap<_, _> = self
+            .rt
+            .tree
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(i, node)| (node.path.as_str(), i))
+            .collect();
         for element in &mut elements {
             let [x, y, w, h] = element.visible;
             let (left, top) = (x.max(0.0), y.max(0.0));
@@ -254,26 +258,31 @@ impl<S: 'static> TestApp<S> {
                 (y + h).min(height).max(top) - top,
             ];
             if let Some(&i) = indices.get(element.path.as_str())
-                && let Some((visible, _)) = self.rt.core().query_turned_visibility(i) {
+                && let Some((visible, _)) = self.rt.core().query_turned_visibility(i)
+            {
                 element.visible = visible;
             }
         }
+        let scope = selector
+            .parent
+            .as_deref()
+            .and_then(|path| indices.get(path).copied());
+        let parents = if scope.is_some() {
+            self.rt.tree.nodes.iter().map(|node| node.parent).collect()
+        } else {
+            Vec::new()
+        };
         Query {
             selector,
             elements,
-            tree: self
-                .rt
-                .tree
-                .nodes
-                .iter()
-                .map(|node| (node.path.clone(), node.parent))
-                .collect(),
+            scope,
+            parents,
             names,
         }
     }
 
     /// Taps the visible center of the uniquely matching element.
-    pub fn click_by(&mut self, selector: By<'_>) {
+    pub fn click(&mut self, selector: By<'_>) {
         let element = self.query(selector).one();
         assert!(
             element.visible[2] > 0.0
@@ -283,16 +292,16 @@ impl<S: 'static> TestApp<S> {
             "cannot click hidden element {}",
             element.path
         );
-        let point = self.rt.tree.nodes.iter().position(|node| node.path == element.path)
+        let point = self
+            .rt
+            .tree
+            .nodes
+            .iter()
+            .position(|node| node.path == element.path)
             .and_then(|i| self.rt.core().query_turned_visibility(i))
             .map(|(_, point)| (point[0], point[1]));
         let (x, y) = point.unwrap_or_else(|| rect_center(element.visible));
         self.tap_point(x, y);
-    }
-
-    /// Taps the visible portion of the uniquely matching element.
-    pub fn click(&mut self, selector: By<'_>) {
-        self.click_by(selector);
     }
 
     /// Queues an accessibility action for the uniquely matching element.
@@ -328,45 +337,4 @@ impl<S: 'static> TestApp<S> {
         }
         accepted
     }
-}
-
-fn accessible_name(
-    id: accesskit::NodeId,
-    nodes: &HashMap<accesskit::NodeId, &accesskit::Node>,
-    cache: &mut HashMap<accesskit::NodeId, Option<String>>,
-    depth: usize,
-) -> Option<String> {
-    if depth > 32 {
-        return None;
-    }
-    if let Some(name) = cache.get(&id) {
-        return name.clone();
-    }
-    let node = nodes.get(&id)?;
-    let name = if node.is_hidden() {
-        None
-    } else {
-        node.label()
-            .filter(|name| !name.trim().is_empty())
-            .map(str::to_owned)
-            .or_else(|| {
-                (node.role() == accesskit::Role::Label)
-                    .then(|| {
-                        node.value()
-                            .filter(|name| !name.trim().is_empty())
-                            .map(str::to_owned)
-                    })
-                    .flatten()
-            })
-            .or_else(|| {
-                let words: Vec<_> = node
-                    .children()
-                    .iter()
-                    .filter_map(|&child| accessible_name(child, nodes, cache, depth + 1))
-                    .collect();
-                (!words.is_empty()).then(|| words.join(" "))
-            })
-    };
-    cache.insert(id, name.clone());
-    name
 }

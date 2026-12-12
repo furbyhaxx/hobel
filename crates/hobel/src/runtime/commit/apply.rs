@@ -26,6 +26,8 @@ impl RuntimeCore {
             self.scene.set_reduced_motion(reduced_motion);
         }
         self.time_scale = time_scale;
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))))]
+        self.apply_inspector_scale();
         if tx.commit.lands() { self.motion.clear_flights(); }
         let scale = self.env.scale;
         // Culling is not a model removal. Retire offscreen scene/growth state immediately;

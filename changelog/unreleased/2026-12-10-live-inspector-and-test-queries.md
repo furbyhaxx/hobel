@@ -1,1 +1,1 @@
-- Add `TestApp` element selectors and virtual-clock settling diagnostics, including accessible names for uniquely keyed elements, visibility filtering, active loops and pending timer deadlines; add a Unix inspector socket client for compatible servers (Hobel's live server is not yet integrated).
+- Inspect a running desktop window with `HOBEL_INSPECT=1` and `hobel inspect`: pick elements, highlight them, slow motion and record frames. `TestApp` adds scoped semantic queries and virtual-clock settling diagnostics. Paint reuse counts each copied node once.

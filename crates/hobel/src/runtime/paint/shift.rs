@@ -668,6 +668,8 @@ pub(super) fn copy_shifted(rt: &mut RuntimeCore, i: usize, o: usize, end: usize,
         };
         k.shift[idx] = ps;
         k.recs[idx] = PaintRec {
+            #[cfg(any(debug_assertions, feature = "tooling"))]
+            copied: true,
             inh: new_inh,
             end: p.end - o as u32 + i as u32,
             inst: shift_range(p.inst, r.inst[0], at[0]),

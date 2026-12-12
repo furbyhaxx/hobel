@@ -6,6 +6,11 @@ use super::*;
 /// frame/title/fit/minimize requests, popups, file dialogs, open-URL requests, accessibility and
 /// web page bands.
 pub(crate) struct HostState {
+    #[cfg(all(
+        any(debug_assertions, feature = "tooling"),
+        not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))
+    ))]
+    pub(in crate::runtime) inspector: Option<Box<inspector::Inspector>>,
     /// The view's UI zoom and the window it applies to (`Cx::zoom`).
     pub(in crate::runtime) zoom: zoom::Zoom,
     pub(in crate::runtime) titlebar: titlebar::Titlebar,
@@ -219,6 +224,11 @@ impl HostState {
     #[inline]
     pub(in crate::runtime) fn new(viewport: (f32, f32), env: &Env) -> Self {
         Self {
+            #[cfg(all(
+                any(debug_assertions, feature = "tooling"),
+                not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))
+            ))]
+            inspector: None,
             zoom: zoom::Zoom {
                 k: 1.0,
                 window: viewport,
