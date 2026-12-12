@@ -295,12 +295,14 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
-# Tests inherit dev (line tables, debug assertions, overflow checks) but compile optimised,
-# dependencies included: exhaustive walks and layout-heavy suites ran 10-20x slower unoptimised.
-# opt-level 2, not 1: rustc 1.99.1 on aarch64 miscompiles a safe `#[derive(PartialEq)]` comparison
-# at opt-level 1 (hobel-media's `video::phases::tests` fail on identical values; 0 and 2 pass).
+# Tests inherit dev (line tables, debug assertions, overflow checks). Dependencies compile
+# optimised once and stay cached: Taffy, Parley, skrifa and wgpu made layout-heavy suites 10-20x
+# slower unoptimised. Workspace crates stay at opt-level 0 so an edit rebuilds the test binary
+# quickly; optimising `hobel` itself made every filtered test run a multi-minute, multi-GB build.
+# Never opt-level 1: rustc 1.99.1 on aarch64 miscompiles a safe `#[derive(PartialEq)]` comparison
+# there (hobel-media's `video::phases::tests` fail on identical values; 0 and 2 pass).
 [profile.test]
-opt-level = 2
+opt-level = 0
 
 [profile.test.package."*"]
 opt-level = 2
