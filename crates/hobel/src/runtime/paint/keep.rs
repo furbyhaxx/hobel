@@ -126,6 +126,8 @@ pub(in crate::runtime) struct PaintKeep {
     verify: Vec<u32>,
     verify_shift: Vec<Option<shift::ShiftPlan>>,
     verify_span: (usize, usize),
+    #[cfg(debug_assertions)]
+    verify_copy: bool,
     /// Tests: execute actual keep copies instead of the debug-only verify pass.
     #[cfg(test)]
     pub(in crate::runtime) force_copy: bool,
@@ -353,6 +355,13 @@ impl RuntimeCore {
         k.verify_shift.clear();
         k.verify_shift.resize(n, None);
         k.verify_span = (0, 0);
+        #[cfg(debug_assertions)]
+        {
+            // Read the environment during warm-up, before any subtree is reusable.
+            k.verify_copy = verify_env_enabled() || k.strict_check;
+            #[cfg(test)]
+            if k.force_copy { k.verify_copy = false; }
+        }
         if !k.recording {
             return;
         }
@@ -483,12 +492,8 @@ impl RuntimeCore {
         let r = k.prev[o];
         let end = k.end[i] as usize;
         if !r.keep || r.end as usize - o != end - i { return None; }
-        #[cfg(all(debug_assertions, test))]
-        let force_copy = k.force_copy;
-        #[cfg(all(debug_assertions, not(test)))]
-        let force_copy = false;
         #[cfg(debug_assertions)]
-        let verify_copy = !force_copy && (k.strict_check || verify_env_enabled());
+        let verify_copy = k.verify_copy;
         #[cfg(not(debug_assertions))]
         let verify_copy = false;
         if r.inh == inh {
