@@ -370,6 +370,7 @@ pub(in crate::runtime) fn inh_keys(p: &Inh, c: &InhCold, is_default_cold: bool) 
             &[
                 c.first_fade,
                 c.blur,
+                c.shader_reach,
                 c.brightness,
                 c.pressed,
                 c.scale_target,

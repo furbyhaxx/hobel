@@ -184,6 +184,7 @@ impl RuntimeCore {
         let wall = self.now_clock();
         let keep = &self.paint.keep.cycles;
         if wall < due || keep.mixed || !keep.icons.is_empty() || keep.generation != self.commit.commits || keep.slots.is_empty()
+            || self.paint.element_shaders.iter().any(|shader| shader.clock)
             || keep.slots.len() != self.motion.loops_len() || self.reduced_motion || self.time_scale <= 0.0
             || !self.live_visible() || !self.rests_except_loop() || self.tracing()
             || self.scene.store().running()
@@ -229,7 +230,8 @@ impl RuntimeCore {
         } else {
             crate::frame::clock::MAX_GAP
         };
-        let why = if !has_loops && !has_icons { "no loop" }
+        let why = if self.paint.element_shaders.iter().any(|shader| shader.clock) { "a shader clock needs paint" }
+            else if !has_loops && !has_icons { "no loop" }
             else if loops != self.motion.loops_len() { self.loop_refusal() }
             else if keep.mixed || keep.generation != self.commit.commits { "other motion or a commit" }
             else if (self.wall_start.is_none() && !virtual_check) || self.reduced_motion || self.time_scale <= 0.0 || !self.live_visible() || self.tracing() { "not live" }

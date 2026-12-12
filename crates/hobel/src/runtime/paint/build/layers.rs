@@ -488,7 +488,7 @@ impl RuntimeCore {
                 if shader.uses_clock() && visible {
                     self.paint.shader_clocks_active = true;
                 }
-                let draw = crate::render::ElementShaderDraw::new(
+                let mut draw = crate::render::ElementShaderDraw::new(
                     start_idx as u32,
                     shader.spec().clone(),
                     [w / eff_scale, h / eff_scale],
@@ -498,6 +498,7 @@ impl RuntimeCore {
                     params,
                     param_count,
                 );
+                draw.clock = shader.uses_clock() && visible;
                 marker.params[3] = crate::render::LAYER_SHADER_PARAM;
                 marker.uv = crate::render::pack_u64_f32(draw.state_hash);
                 self.paint.element_shaders.push(draw);

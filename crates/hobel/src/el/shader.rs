@@ -15,6 +15,101 @@ pub const MAX_SHADER_UNIFORM_FLOATS: usize = 64;
 /// Maximum size in bytes of caller uniform data passed to a custom element shader (256 bytes).
 pub const MAX_SHADER_UNIFORM_BYTES: usize = MAX_SHADER_UNIFORM_FLOATS * 4;
 
+/// Validates an element shader and its parameter struct using the caller's Naga dependency.
+///
+/// Add `naga = { version = "30", features = ["wgsl-in"] }` to the calling crate's
+/// `[dev-dependencies]` for tests, or `[build-dependencies]` for a build script. Pass the Rust
+/// [`crate::ShaderParams`] type, shader source, WGSL struct name, and optionally the fragment
+/// entry point (default `"fs_main"`). For shaders without typed parameters, use
+/// `check_shader!(source)` or `check_shader!(source, entry = "name")`. The source is checked
+/// with Hobel's prelude. The macro
+/// returns `Result<(), String>`; it checks WGSL validation and descriptor names, types, offsets
+/// and sizes, but cannot verify that the descriptors actually describe the Rust fields.
+///
+/// ```
+/// use hobel::{ShaderParamField, ShaderParams};
+/// #[repr(C)]
+/// #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+/// struct Params { color: [f32; 4] }
+/// impl ShaderParams for Params {
+///     const FIELDS: &'static [ShaderParamField] = &[ShaderParamField {
+///         name: "color", ty: "vec4<f32>", offset: 0, size: 16,
+///     }];
+/// }
+/// let source = r#"
+///     struct Params { color: vec4<f32>, };
+///     @fragment fn fs_main(i: HobelShaderIn) -> @location(0) vec4<f32> {
+///         return hobel_sample(i.uv) * u_hobel.params[0];
+///     }
+/// "#;
+/// hobel::check_shader!(Params, source, "Params").unwrap();
+/// ```
+#[macro_export]
+macro_rules! check_shader {
+    ($source:expr $(,)?) => {
+        $crate::check_shader!($source, entry = "fs_main")
+    };
+    ($source:expr, entry = $entry:expr $(,)?) => {{
+        $crate::check_shader!(@module $source, $entry).map(|_| ())
+    }};
+    (@module $source:expr, $entry:expr) => {{
+        (|| -> Result<::naga::Module, String> {
+            let entry: &str = $entry;
+            let source = format!("{}\n{}", $crate::ELEMENT_SHADER_PRELUDE_WGSL, $source);
+            let module = ::naga::front::wgsl::parse_str(&source).map_err(|e| e.emit_to_string(&source))?;
+            ::naga::valid::Validator::new(::naga::valid::ValidationFlags::all(), ::naga::valid::Capabilities::default())
+                .validate(&module).map_err(|e| e.to_string())?;
+            if !module.entry_points.iter().any(|p| p.stage == ::naga::ShaderStage::Fragment && p.name == entry) {
+                return Err(format!("WGSL fragment entry point {entry} not found"));
+            }
+            Ok(module)
+        })()
+    }};
+    ($params:ty, $source:expr, $name:expr $(,)?) => {
+        $crate::check_shader!($params, $source, $name, "fs_main")
+    };
+    ($params:ty, $source:expr, $name:expr, $entry:expr $(,)?) => {{
+        (|| -> Result<(), String> {
+            use ::naga::{ScalarKind, TypeInner, VectorSize};
+            $crate::__validate_shader_params::<$params>()?;
+            let name: &str = $name;
+            let module = $crate::check_shader!(@module $source, $entry)?;
+            let (_, ty) = module.types.iter().find(|(_, t)| t.name.as_deref() == Some(name))
+                .ok_or_else(|| format!("WGSL struct {name} not found"))?;
+            let TypeInner::Struct { members, span } = &ty.inner else {
+                return Err(format!("WGSL {name} is not a struct"));
+            };
+            let fields = <$params as $crate::ShaderParams>::FIELDS;
+            if members.len() != fields.len() { return Err(format!("WGSL {name}: field count differs from Rust")); }
+            let mut layout = ::naga::proc::Layouter::default();
+            layout.update(module.to_ctx()).map_err(|e| e.to_string())?;
+            for (member, field) in members.iter().zip(fields) {
+                let scalar = |s: ::naga::Scalar| match (s.kind, s.width) {
+                    (ScalarKind::Float, 4) => Some("f32"), (ScalarKind::Uint, 4) => Some("u32"),
+                    (ScalarKind::Sint, 4) => Some("i32"), _ => None,
+                };
+                let actual = match module.types[member.ty].inner {
+                    TypeInner::Scalar(s) => scalar(s).map(str::to_owned),
+                    TypeInner::Vector { size, scalar: s } => scalar(s).map(|s| {
+                        let n = match size { VectorSize::Bi => 2, VectorSize::Tri => 3, VectorSize::Quad => 4 };
+                        format!("vec{n}<{s}>")
+                    }),
+                    _ => None,
+                };
+                if member.name.as_deref() != Some(field.name) || actual.as_deref() != Some(field.ty)
+                    || member.offset as usize != field.offset || layout[member.ty].size as usize != field.size {
+                    return Err(format!("shader field {} differs from WGSL (name {:?}, type {:?}, offset {}, size {})",
+                        field.name, member.name, actual, member.offset, layout[member.ty].size));
+                }
+            }
+            if *span as usize != ::std::mem::size_of::<$params>() {
+                return Err(format!("WGSL {name}: struct size differs from Rust"));
+            }
+            Ok(())
+        })()
+    }};
+}
+
 /// Content-addressed WGSL fragment shader specification for [`ElementShader`].
 ///
 /// Construct once (for example from `include_str!("effect.wgsl")`) and clone cheaply across
@@ -393,7 +488,7 @@ impl ShaderUniforms {
 
 /// Custom WGSL fragment shader attachment for [`El::shader`].
 ///
-/// Isolates the element and its subtree into an offscreen premultiplied linear `Rgba16Float`
+/// Isolates the element and its subtree into an offscreen premultiplied `Rgba16Float`
 /// texture, passes it to the fragment shader, and composites the result back with the element's
 /// opacity, clip, rounded corners, blur and transform.
 ///
@@ -531,9 +626,12 @@ impl ElementShader {
 impl El {
     /// Runs a custom WGSL fragment shader over this element and its rendered subtree.
     ///
-    /// Hobel isolates the element's subtree into an offscreen premultiplied linear `Rgba16Float`
+    /// Hobel isolates the element's subtree into an offscreen premultiplied `Rgba16Float`
     /// texture, invokes the caller's fragment entry point (default `fs_main`), and composites the
     /// shaded output back with the element's clip, rounded corners, opacity, blur and transform.
+    /// Return premultiplied RGBA in the active blend space. `hobel_sample_srgb` converts a sample
+    /// to straight sRGB, and `hobel_from_srgb` converts straight sRGB back to premultiplied output
+    /// for either linear-light or sRGB blending.
     ///
     /// Hobel prepends a prelude providing:
     /// - `@group(0) @binding(0) var t_src: texture_2d<f32>` (the element's isolated texture)

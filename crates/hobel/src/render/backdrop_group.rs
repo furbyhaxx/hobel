@@ -111,6 +111,11 @@ fn overlaps(a: [f32; 4], b: [f32; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
+pub(super) fn copy_region(region: [f32; 4]) -> [f32; 4] {
+    // A bilinear tap clamped to the region edge still reads the neighboring texel.
+    [region[0] - 1.0, region[1] - 1.0, region[2] + 1.0, region[3] + 1.0]
+}
+
 pub(in crate::render) fn captures(effects: &[(u32, Instance)], viewport: (u32, u32)) -> Vec<Capture> {
     let mut captures: Vec<Capture> = Vec::new();
     for &(at, instance) in effects {
@@ -121,7 +126,7 @@ pub(in crate::render) fn captures(effects: &[(u32, Instance)], viewport: (u32, u
         let candidate = captures.last_mut().filter(|group| {
             key != 0 && group.key == key && group.sigma == instance.params[0]
                 && group.members.last().is_some_and(|last| last.checked_add(1) == Some(at))
-                && !overlaps(group.outputs, plan.region)
+                && !overlaps(group.outputs, copy_region(plan.region))
         });
         if let Some(group) = candidate {
             let combined = union(group.bounds, bounds);

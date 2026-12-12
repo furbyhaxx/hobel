@@ -96,11 +96,30 @@ fn checked_params_accept_the_full_uniform_capacity() {
 }
 
 #[test]
+fn checked_params_reject_unpadded_vec3_struct() {
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct Unpadded([f32; 3]);
+    impl crate::ShaderParams for Unpadded {
+        const FIELDS: &'static [crate::ShaderParamField] = &[crate::ShaderParamField {
+            name: "color",
+            ty: "vec3<f32>",
+            offset: 0,
+            size: 12,
+        }];
+    }
+    let error = ElementShader::new(INVERT_WGSL)
+        .params(&Unpadded([0.0; 3]))
+        .unwrap_err();
+    assert!(error.contains("alignment 16"), "{error}");
+}
+
+#[test]
 fn gpu_filter_reach_keeps_offscreen_source_pixels() {
     let Some(gpu) = Gpu::test_headless() else {
         return;
     };
-    fn view(_: &(), _: &mut Cx<()>) -> El {
+    fn view(reach: &f32, _: &mut Cx<f32>) -> El {
         let shader = ShaderSpec::new(
             r#"
             @fragment fn fs_main(input: HobelShaderIn) -> @location(0) vec4<f32> {
@@ -108,7 +127,7 @@ fn gpu_filter_reach_keeps_offscreen_source_pixels() {
             }
         "#,
         )
-        .filter_reach(12.0);
+        .filter_reach(*reach);
         el().size(64.0, 32.0).clip_soft(0.0).child(
             el().absolute(-20.0, 0.0)
                 .size(60.0, 20.0)
@@ -116,10 +135,14 @@ fn gpu_filter_reach_keeps_offscreen_source_pixels() {
                 .child(el().absolute(0.0, 0.0).size(16.0, 20.0).fill(Color::WHITE)),
         )
     }
-    let mut rt = Runtime::new((), view, (64.0, 32.0), Env::new(true, 1.0));
+    let mut rt = Runtime::new(0.0, view, (64.0, 32.0), Env::new(true, 1.0));
     rt.transparent = true;
     let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
     let target = Offscreen::new(&gpu.device, 64, 32);
+    rt.frame(0.0);
+    renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &target, &mut rt);
+    assert_eq!(pixel_at(&target.read(&gpu.device), 64, 1, 10), [0; 4]);
+    rt.update(|reach, _| *reach = 12.0);
     rt.frame(0.0);
     renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &target, &mut rt);
     assert_rgba_near(
@@ -371,6 +394,90 @@ fn spec_clock_runs_only_while_visible() {
         "a shader moved outside its clip returns to idle"
     );
     assert_eq!(
+        rt.core().motion.anim_sources() & AnimSource::SHADER_CLOCK,
+        0
+    );
+}
+
+#[test]
+fn shader_clock_sleeps_behind_opaque_sibling_and_wakes_when_uncovered() {
+    fn view(mode: &u8, _: &mut Cx<u8>) -> El {
+        let shader = el()
+            .absolute(30.0, 30.0)
+            .size(20.0, 20.0)
+            .fill(Color::WHITE)
+            .shader(ElementShader::new(
+                ShaderSpec::new(CLOCK_RED_WGSL).uses_time(true),
+            ));
+        let mut root = el().size(96.0, 96.0).child(shader);
+        if *mode == 3 {
+            root = root.child(el().absolute(0.0, 0.0).size(20.0, 20.0).backdrop_blur(4.0));
+        }
+        if *mode != 0 {
+            let ink = if *mode == 2 {
+                Color::BLACK.alpha(0.5)
+            } else {
+                Color::BLACK
+            };
+            root = root.child(el().absolute(20.0, 20.0).size(40.0, 40.0).fill(ink));
+        }
+        root
+    }
+    let mut rt = Runtime::new(1, view, (96.0, 96.0), Env::new(true, 1.0));
+    assert!(
+        !rt.frame(0.0),
+        "a fully covered shader should let the window rest"
+    );
+    for (mode, active) in [(2, true), (1, false), (3, true), (0, true)] {
+        rt.update(|state, tx| {
+            *state = mode;
+            tx.instant();
+        });
+        assert_eq!(rt.frame(0.0), active, "cover mode {mode}");
+    }
+}
+
+#[test]
+fn shader_clock_rechecks_an_animated_cover_on_loop_frames() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        el().size(96.0, 96.0)
+            .child(
+                el().absolute(30.0, 30.0)
+                    .size(20.0, 20.0)
+                    .fill(Color::WHITE)
+                    .shader(ElementShader::new(
+                        ShaderSpec::new(CLOCK_RED_WGSL).uses_time(true),
+                    )),
+            )
+            .child(
+                el().absolute(20.0, 20.0)
+                    .size(40.0, 40.0)
+                    .fill(Color::BLACK)
+                    .a11y_hidden()
+                    .cycle(crate::Cycle {
+                        period: 1.0,
+                        phase: 0.0,
+                        stops: &[(0.0, 1.0), (0.2, 1.0), (0.5, 0.2), (1.0, 1.0)],
+                        still: 1.0,
+                        fps: 10.0,
+                    }),
+            )
+    }
+    let mut rt = Runtime::new((), view, (96.0, 96.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    assert_eq!(
+        rt.core().motion.anim_sources() & AnimSource::SHADER_CLOCK,
+        0
+    );
+    let due = rt.wake_deadline().expect("cover cycle wake");
+    rt.wall_start = Some(crate::time::now() - std::time::Duration::from_secs_f64(due + 0.31));
+    assert!(!rt.core_mut().paint_cycle_tick());
+    assert_eq!(
+        rt.core_mut().loop_step(1.0 / 60.0),
+        Err("a shader clock needs paint")
+    );
+    rt.frame(0.25);
+    assert_ne!(
         rt.core().motion.anim_sources() & AnimSource::SHADER_CLOCK,
         0
     );
@@ -639,6 +746,62 @@ fn gpu_shader_respects_clip_and_opacity() {
     // Outside the 24x24 clip must remain transparent.
     let clipped = pixel_at(&rgba, 64, 36, 36);
     assert_rgba_near(clipped, [0, 0, 0, 0], 0, "outside parent clip");
+}
+
+#[test]
+fn gpu_shader_inherits_rounded_and_continuous_clips() {
+    let Some(gpu) = Gpu::test_headless() else {
+        return;
+    };
+    fn view(state: &(bool, bool), _: &mut Cx<(bool, bool)>) -> El {
+        let child = el()
+            .absolute(-8.0, -8.0)
+            .size(64.0, 48.0)
+            .fill(Color::WHITE);
+        let child = if state.0 {
+            child.shader(ElementShader::new("@fragment fn fs_main(i: HobelShaderIn) -> @location(0) vec4<f32> { return hobel_sample(i.uv); }"))
+        } else {
+            child
+        };
+        let parent = el()
+            .absolute(8.0, 8.0)
+            .size(48.0, 32.0)
+            .corners([12.0, 4.0, 0.0, 8.0]);
+        let parent = if state.1 {
+            parent.continuous_corners()
+        } else {
+            parent
+        };
+        el().size(64.0, 48.0)
+            .child(parent.clip_rounded(2.0).child(child))
+    }
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    for continuous in [false, true] {
+        let mut outputs = Vec::new();
+        for shader in [false, true] {
+            let mut rt = Runtime::new(
+                (shader, continuous),
+                view,
+                (64.0, 48.0),
+                Env::new(true, 1.0),
+            );
+            rt.transparent = true;
+            let mut renderer = Renderer::new(&gpu.device, format);
+            let target = Offscreen::with_format(&gpu.device, 64, 48, format);
+            rt.frame(0.0);
+            renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &target, &mut rt);
+            outputs.push(target.read(&gpu.device));
+        }
+        for (i, (plain, shaded)) in outputs[0].iter().zip(&outputs[1]).enumerate() {
+            assert!(
+                plain.abs_diff(*shaded) <= 2,
+                "continuous={continuous}, pixel=({}, {}) channel={} plain={plain} shaded={shaded}",
+                i / 4 % 64,
+                i / 4 / 64,
+                i % 4
+            );
+        }
+    }
 }
 
 #[test]

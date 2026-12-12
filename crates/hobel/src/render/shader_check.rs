@@ -19,66 +19,6 @@ use std::sync::{Arc, Mutex};
 
 use crate::machine::{Attempt, Effects, Seq};
 
-#[cfg(test)]
-pub(super) fn check_params<T: crate::ShaderParams>(source: &str, name: &str) -> Result<(), String> {
-    use naga::{ScalarKind, TypeInner, VectorSize};
-    super::element_shader::validate_params::<T>()?;
-    let module = naga::front::wgsl::parse_str(source).map_err(|e| e.emit_to_string(source))?;
-    naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::default(),
-    )
-    .validate(&module)
-    .map_err(|e| e.to_string())?;
-    let (_, ty) = module
-        .types
-        .iter()
-        .find(|(_, ty)| ty.name.as_deref() == Some(name))
-        .ok_or_else(|| format!("WGSL struct {name} not found"))?;
-    let TypeInner::Struct { members, span } = &ty.inner else {
-        return Err(format!("WGSL {name} is not a struct"));
-    };
-    if members.len() != T::FIELDS.len() {
-        return Err(format!("WGSL {name}: field count differs from Rust"));
-    }
-    let mut layout = naga::proc::Layouter::default();
-    layout.update(module.to_ctx()).map_err(|e| e.to_string())?;
-    for (member, field) in members.iter().zip(T::FIELDS) {
-        let scalar = |s: naga::Scalar| match (s.kind, s.width) {
-            (ScalarKind::Float, 4) => Some("f32"),
-            (ScalarKind::Uint, 4) => Some("u32"),
-            (ScalarKind::Sint, 4) => Some("i32"),
-            _ => None,
-        };
-        let actual = match module.types[member.ty].inner {
-            TypeInner::Scalar(s) => scalar(s).map(str::to_owned),
-            TypeInner::Vector { size, scalar: s } => scalar(s).map(|s| {
-                let n = match size {
-                    VectorSize::Bi => 2,
-                    VectorSize::Tri => 3,
-                    VectorSize::Quad => 4,
-                };
-                format!("vec{n}<{s}>")
-            }),
-            _ => None,
-        };
-        if member.name.as_deref() != Some(field.name)
-            || actual.as_deref() != Some(field.ty)
-            || member.offset as usize != field.offset
-            || layout[member.ty].size as usize != field.size
-        {
-            return Err(format!(
-                "shader field {} differs from WGSL (name {:?}, type {:?}, offset {}, size {})",
-                field.name, member.name, actual, member.offset, layout[member.ty].size
-            ));
-        }
-    }
-    if *span as usize != std::mem::size_of::<T>() {
-        return Err(format!("WGSL {name}: struct size differs from Rust"));
-    }
-    Ok(())
-}
-
 /// A browser's answer to an async primary-shader error-scope check: `None` while pending,
 /// `Some(None)` when accepted, `Some(Some(why))` when rejected.
 pub(crate) type Answer = Arc<Mutex<Option<Option<String>>>>;

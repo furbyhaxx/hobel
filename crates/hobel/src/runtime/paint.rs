@@ -18,6 +18,7 @@ pub(super) mod pixel_snap;
 pub(super) mod quads;
 pub(super) mod raster_check;
 pub(super) mod shadow;
+mod shader_occlusion;
 pub(super) mod shape;
 pub(super) mod slots;
 pub(super) mod soft_edges;

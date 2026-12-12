@@ -140,6 +140,8 @@ pub use effect_warm::PrewarmEffects;
 pub use element_shader::ELEMENT_SHADER_PRELUDE_WGSL;
 pub use element_shader::ShaderParamField;
 pub use element_shader::ShaderParams;
+#[doc(hidden)]
+pub use element_shader::validate_params as __validate_shader_params;
 pub use renderer_kind::RendererKind;
 #[doc(hidden)]
 pub use fill::FillDrift;

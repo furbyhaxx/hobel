@@ -5,15 +5,15 @@ document:
   title: "Checked user-authored WGSL effects and grouped backdrop blur capture"
   description: "Upgrade El::shader with build-time WGSL validation, checked Rust-to-GPU uniform layouts, explicit filter reach for partial damage, and idle-stop; add BackdropGroup to coalesce sibling backdrop blur captures."
   status: "draft"
-  revision: 6
+  revision: 7
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-12T14:03:01+01:00"
+  updated_at: "2026-12-12T15:04:02+01:00"
   created_by: "nukii"
   updated_by: "Hobel"
   changelog:
-    - revision: 6
-      reason: "Implement safe shared backdrop capture"
-      changes: ["Group compatible consecutive blurs within each pass", "Record remaining shader and backend work"]
+    - revision: 7
+      reason: "Expose WGSL checks and harden capture boundaries"
+      changes: ["Expose caller-side Naga validation", "Test shader clipping and GPU capture boundaries", "Record remaining occlusion work"]
 ---
 
 # Checked user-authored WGSL effects and grouped backdrop blur capture
@@ -24,8 +24,8 @@ App and component authors can attach custom WGSL effects (`El::shader`) with com
 
 ## Progress
 
-- **Done** — Typed shader parameters, test-only Naga layout verification, visibility-gated shader clocks and neighborhood filter reach. Changed offscreen sources conservatively draw the frame whole; Android and web use whole-frame fallback for neighborhood shaders. Compatible consecutive backdrop blurs can share a capture and pyramid through `El::backdrop_group`.
-- **Now** — Complete Slice 1's public build-time WGSL checker and document and test shader blending and inherited clipping.
+- **Done** — Typed shader parameters, caller-side Naga validation with `check_shader!`, visibility-gated shader clocks and neighborhood filter reach. Changed offscreen sources conservatively draw the frame whole; Android and web use whole-frame fallback for neighborhood shaders. Compatible consecutive backdrop blurs can share a capture and pyramid through `El::backdrop_group`.
+- **Now** — Extend shader-clock occlusion beyond a single opaque sibling over a root-level shader. Effects, native surfaces, nested shader layers and uncertain coverage keep the clock running; loop-only updates repaint so an animated cover can uncover a shader.
 - **Later** — Slice 3: `hobel-ref` CPU fallback/diagnostics and WebGL2/Metal capability reporting.
 
 ## Current behavior and entry points
@@ -45,10 +45,10 @@ Today `El::shader` accepts checked typed parameters and can declare neighborhood
 **Goal:** make `El::shader` safe, ergonomic, and partial-damage-correct across `wgpu`, native Metal, and WebGL2.
 
 - [x] Add `ShaderParams` descriptors and registration-time Rust layout checks; validate descriptors against parsed Naga WGSL in tests.
-- [ ] Add a public build-time WGSL checker without a Naga runtime dependency.
+- [x] Add a public build-time WGSL checker without a Naga runtime dependency.
 - [x] Add `ShaderSpec::filter_reach(px: f32)` and `ShaderSpec::uses_time(bool)`; expand damage for neighborhood sampling and stop shader clocks when an element is not visible.
-- [ ] Verify time-driven frame requests stop when an element is fully occluded.
-- [ ] Document and test premultiplied alpha, linear-vs-sRGB blend flag, and inherited rounded/continuous-corner clipping (`clip.wgsl`).
+- [ ] Extend time-driven frame suppression beyond a single opaque covering sibling over a root-level shader.
+- [x] Document and test premultiplied alpha, linear-vs-sRGB blend flag, and inherited rounded/continuous-corner clipping (`clip.wgsl`).
 
 **Tests:**
 - `crates/hobel/src/render/element_shader_tests.rs`: mismatched uniform field offset/type fails cleanly with diagnostic; valid struct passes.
@@ -63,7 +63,7 @@ Today `El::shader` accepts checked typed parameters and can declare neighborhood
 - [x] Add `El::backdrop_group(key: impl Into<String>)` following element-key conventions.
 - [x] Group compatible consecutive backdrop blurs in `crates/hobel/src/render/backdrop_group.rs` and scope reuse to the active pass.
 - [x] Reject a union when its area exceeds separate captures.
-- [x] Reject groups where earlier blur output intersects a later sampling footprint; intervening draws and native surfaces also prevent reuse.
+- [x] Reject groups where earlier blur output intersects a later sampling footprint, including linear-filter neighbors; intervening draws and native surfaces also prevent reuse.
 - [x] Test ten grouped rows against separate captures using a test-only pyramid-encoding counter and GPU pixel comparison, including split draw ranges.
 
 **Done when:** GPU counter tests confirm pass reduction, pixel diffs match ungrouped rendering within tolerance, and sparse/overlapping edge cases fall back safely.

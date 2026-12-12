@@ -464,6 +464,11 @@ impl RuntimeCore {
             eprintln!("{}", crate::system_material::fallback_notice(fallen, total, self.paint.max_native_materials));
         }
         self.close_layers(None, &mut layers, &mut active_cache, &mut glyph_count);
+        if self.paint.shader_clocks_active && self.surfaces.is_empty() && self.paint.materials().is_empty() {
+            self.paint.shader_clocks_active = !super::super::shader_occlusion::all_covered(
+                &self.instances, &self.paint.element_shaders, [self.viewport.0 * self.env.scale, self.viewport.1 * self.env.scale],
+            );
+        }
         // A moving chip can enter a stationary pointer. Re-evaluate against this frame's
         // geometry without inventing pointer-move or drag events on animation frames. Tooltips
         // follow the hold this decides.

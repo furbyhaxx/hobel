@@ -17,6 +17,7 @@ mod canvas_input;
 mod caret;
 mod caret_blink;
 mod caret_follow;
+mod check_shader;
 mod clip;
 mod cutout_circles;
 mod cx_overlays;

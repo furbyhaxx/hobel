@@ -750,7 +750,7 @@ impl Renderer {
             return;
         }
         if !pass.has_backdrop_capture(record.slot, at) {
-            let split = pass.split(self, format, origin, size, target.is_some(), Some(record.region), |encoder, backdrop| {
+            let split = pass.split(self, format, origin, size, target.is_some(), Some(group::copy_region(record.region)), |encoder, backdrop| {
                 blur.encode(encoder, backdrop.format, record);
             });
             if split.is_none() { return; }

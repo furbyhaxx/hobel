@@ -36,7 +36,9 @@ pub struct ShaderParamField {
 /// Implementations must describe the actual Rust fields and offsets, for example with
 /// `std::mem::offset_of!`. Pass a value through [`crate::ElementShader::params`].
 /// Supported fields are 32-bit `f32`, `u32` and `i32` scalars and their two-, three- and
-/// four-component WGSL vectors. Include explicit padding in the Rust type where necessary.
+/// four-component WGSL vectors. Include explicit padding in the Rust type where necessary,
+/// including trailing padding to the largest field alignment. Validation checks the descriptors,
+/// not whether they describe the Rust fields or the WGSL source correctly.
 pub trait ShaderParams: Pod {
     /// Fields in increasing byte-offset order.
     const FIELDS: &'static [ShaderParamField];
@@ -47,12 +49,14 @@ pub trait ShaderParams: Pod {
     }
 }
 
-pub(crate) fn validate_params<T: ShaderParams>() -> Result<(), String> {
+#[doc(hidden)]
+pub fn validate_params<T: ShaderParams>() -> Result<(), String> {
     let size = size_of::<T>();
     if size > crate::MAX_SHADER_UNIFORM_BYTES || size % 4 != 0 {
         return Err(format!("shader parameters have invalid size {size} (maximum 256 bytes, aligned to 4)"));
     }
     let mut end = 0usize;
+    let mut struct_align = 1usize;
     for (index, field) in T::FIELDS.iter().enumerate() {
         let (align, expected) = match field.ty {
             "f32" | "u32" | "i32" => (4, 4),
@@ -71,6 +75,10 @@ pub(crate) fn validate_params<T: ShaderParams>() -> Result<(), String> {
         if end > size {
             return Err(format!("shader field {} ends at {end}, beyond parameter size {size}", field.name));
         }
+        struct_align = struct_align.max(align);
+    }
+    if size % struct_align != 0 {
+        return Err(format!("shader parameter size {size} is not a multiple of struct alignment {struct_align}"));
     }
     Ok(())
 }
@@ -212,6 +220,7 @@ pub(crate) struct ElementShaderDraw {
     pub(crate) scale: f32,
     /// Elapsed runtime seconds when opt-in clock is enabled; `0.0` otherwise.
     pub(crate) time: f32,
+    pub(crate) clock: bool,
     /// Resolved caller uniform scalars packed into 16 x `vec4<f32>`.
     pub(crate) params: [[f32; 4]; 16],
     /// Active `f32` scalar count (`0..=64`).
@@ -250,6 +259,7 @@ impl ElementShaderDraw {
             element_rect,
             scale,
             time,
+            clock: false,
             params,
             param_count,
             state_hash,

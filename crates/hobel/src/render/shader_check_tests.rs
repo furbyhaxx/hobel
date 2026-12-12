@@ -15,10 +15,18 @@ fn naga_checks_parameter_fields() {
             size: 16,
         }];
     }
-    assert!(check_params::<Params>("struct Params { color: vec4<f32>, };", "Params").is_ok());
-    let error =
-        check_params::<Params>("struct Params { color: vec4<u32>, };", "Params").unwrap_err();
+    const FRAGMENT: &str = "@fragment fn fs_main(i: HobelShaderIn) -> @location(0) vec4<f32> { return hobel_sample(i.uv); }";
+    let good = format!("struct Params {{ color: vec4<f32>, }}; {FRAGMENT}");
+    assert!(crate::check_shader!(FRAGMENT).is_ok());
+    assert!(crate::check_shader!(FRAGMENT, entry = "missing").is_err());
+    assert!(crate::check_shader!(Params, &good, "Params").is_ok());
+    let wrong_type = format!("struct Params {{ color: vec4<u32>, }}; {FRAGMENT}");
+    let error = crate::check_shader!(Params, &wrong_type, "Params").unwrap_err();
     assert!(error.contains("color"));
+    assert!(crate::check_shader!(Params, &good, "Params", "missing")
+        .unwrap_err()
+        .contains("entry point"));
+    assert!(crate::check_shader!(Params, "not WGSL", "Params").is_err());
 
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -49,11 +57,8 @@ fn naga_checks_parameter_fields() {
             },
         ];
     }
-    let error = check_params::<Pair>(
-        "struct Pair { x: f32, y: f32, @align(16) v: vec2<f32>, };",
-        "Pair",
-    )
-    .unwrap_err();
+    let source = format!("struct Pair {{ x: f32, y: f32, @align(16) v: vec2<f32>, }}; {FRAGMENT}");
+    let error = crate::check_shader!(Pair, &source, "Pair").unwrap_err();
     assert!(error.contains("v") && error.contains("offset"));
 }
 use crate::render::{Gpu, Renderer, OFFSCREEN_FORMAT};
