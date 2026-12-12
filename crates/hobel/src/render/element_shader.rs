@@ -235,6 +235,7 @@ impl ElementShaderDraw {
     ) -> Self {
         let state_hash = hash_draw_state(
             spec.content_hash(),
+            spec.reach(),
             logical_size,
             element_rect,
             scale,
@@ -275,6 +276,7 @@ impl ElementShaderDraw {
 
 fn hash_draw_state(
     spec_hash: u64,
+    reach: f32,
     logical_size: [f32; 2],
     element_rect: [f32; 4],
     scale: f32,
@@ -285,6 +287,7 @@ fn hash_draw_state(
     use std::hash::Hasher;
     let mut h = hobel_motion::Fx::default();
     h.write_u64(spec_hash);
+    h.write_u32(reach.to_bits());
     for v in logical_size { h.write_u32(v.to_bits()); }
     for v in element_rect { h.write_u32(v.to_bits()); }
     h.write_u32(scale.to_bits());

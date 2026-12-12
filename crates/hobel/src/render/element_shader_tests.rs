@@ -95,6 +95,41 @@ fn checked_params_accept_the_full_uniform_capacity() {
     assert_eq!(params[15], [1.0, 2.0, 3.0, 4.0]);
 }
 
+#[test]
+fn gpu_filter_reach_keeps_offscreen_source_pixels() {
+    let Some(gpu) = Gpu::test_headless() else {
+        return;
+    };
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let shader = ShaderSpec::new(
+            r#"
+            @fragment fn fs_main(input: HobelShaderIn) -> @location(0) vec4<f32> {
+                return hobel_sample(input.uv - vec2<f32>(12.0 / u_hobel.pixel_size.x, 0.0));
+            }
+        "#,
+        )
+        .filter_reach(12.0);
+        el().size(64.0, 32.0).clip_soft(0.0).child(
+            el().absolute(-20.0, 0.0)
+                .size(60.0, 20.0)
+                .shader(ElementShader::new(shader))
+                .child(el().absolute(0.0, 0.0).size(16.0, 20.0).fill(Color::WHITE)),
+        )
+    }
+    let mut rt = Runtime::new((), view, (64.0, 32.0), Env::new(true, 1.0));
+    rt.transparent = true;
+    let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
+    let target = Offscreen::new(&gpu.device, 64, 32);
+    rt.frame(0.0);
+    renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &target, &mut rt);
+    assert_rgba_near(
+        pixel_at(&target.read(&gpu.device), 64, 1, 10),
+        [255, 255, 255, 255],
+        3,
+        "offscreen source",
+    );
+}
+
 const LIVE_TINT_WGSL: &str = r#"
 @fragment
 fn fs_main(in: HobelShaderIn) -> @location(0) vec4<f32> {

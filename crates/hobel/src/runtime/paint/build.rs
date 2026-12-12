@@ -313,7 +313,7 @@ impl RuntimeCore {
                     }
                 })
             };
-            let filter_margin = blur * s * 3.0 + shadow_margin + (n.vis.effect.map_or(0.0, |e| e.bleed) + text_bleed) * sc * s;
+            let filter_margin = blur * s * 3.0 + pcold.shader_reach + shadow_margin + (n.vis.effect.map_or(0.0, |e| e.bleed) + text_bleed) * sc * s;
 
             let mut raw_edges = p.rect.edges();
             raw_edges[0] += pinh.dx;

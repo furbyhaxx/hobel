@@ -420,7 +420,7 @@ impl Renderer {
             if slots.is_empty() { return Err("no slots"); }
             let compositor = this.armed_for_compositor();
             this.redraws_in_place(compositor)?;
-            let cull = this.cached_by_paint((paint, size), |d| &mut d.cycle, || cycle_cull(instances, slots, size).map(std::sync::Arc::new))?;
+            let cull = this.cached_by_paint((paint, size), |d| &mut d.cycle, || cycle_cull(instances, slots, size, &this.layers.pending_shaders).map(std::sync::Arc::new))?;
             Ok((cull, ()))
         })
     }
@@ -443,7 +443,9 @@ impl Renderer {
             let patched: Vec<u32> = patched.iter().copied()
                 .filter(|&i| bytemuck::bytes_of(&held[i as usize]) != bytemuck::bytes_of(&instances[i as usize]))
                 .collect();
+            if crate::window::damage::offscreen_shader_input_changed(patched.iter().map(|&i| (&held[i as usize], &instances[i as usize])), &this.layers.pending_shaders, size) { return Err("shader offscreen source"); }
             let mut rects = gather(patched.iter().flat_map(|&i| [&held[i as usize], &instances[i as usize]]), size);
+            crate::window::damage::expand_shader_damage(&mut rects, &this.layers.pending_shaders, size);
             // Nothing on screen changed: one pixel keeps the present, which DWM composes again as is.
             if rects.is_empty() { rects.push([0, 0, 1, 1]); }
             let units = this.cached_by_paint((paint, size), |d| &mut d.loop_units, || units(instances, size).map(std::sync::Arc::new))?;
@@ -514,6 +516,7 @@ impl Renderer {
         let backdrop = |i: &Instance| i.kind() == Some(Kind::BackdropBlur) || i.params[0] != 0.0;
         if !self.effects.is_empty() && !(slots && !self.effects.iter().any(|(_, i)| backdrop(i))) { return Err("effect"); }
         if self.has_backdrop_blur() { return Err("backdrop blur"); }
+        #[cfg(any(target_arch = "wasm32", target_os = "android"))] if self.layers.pending_shaders.iter().any(|s| s.spec.reach() > 0.0) { return Err("shader filter reach"); }
         if self.springs.is_some() { return Err("springs"); }
         if !self.layers.in_place() { return Err("layer"); }
         if self.surfaces.as_ref().is_some_and(|s| !s.draws_nothing()) { return Err("surface"); }
@@ -712,9 +715,9 @@ fn rect_union(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
 /// comes within 8 px of, `MAX_RECTS` at most) and, for each, runs of what reaches it, a pixel
 /// wider still: an instance, or a layer's whole scope (its own bounds and all it holds), which
 /// `draw_layer_range` draws as one.
-fn cycle_cull(instances: &[Instance], slots: &[u32], size: (u32, u32)) -> Result<Cull, &'static str> {
+fn cycle_cull(instances: &[Instance], slots: &[u32], size: (u32, u32), shaders: &[super::element_shader::ElementShaderDraw]) -> Result<Cull, &'static str> {
     let quads = slots.iter().map(|&s| instances.get(s as usize).ok_or("slot")).collect::<Result<Vec<_>, _>>()?;
-    let rects = gather(quads.into_iter(), size);
+    let mut rects = gather(quads.into_iter(), size); crate::window::damage::expand_shader_damage(&mut rects, shaders, size);
     if rects.is_empty() { return Err("nothing drawn"); }
     let units = units(instances, size)?;
     Ok(cull_runs(instances, &units, &rects, &[]))

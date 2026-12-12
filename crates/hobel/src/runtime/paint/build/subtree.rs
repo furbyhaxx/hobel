@@ -95,6 +95,7 @@ fn isolated_root_inh(core: &RuntimeCore, root_idx: usize) -> (Inh, InhCold) {
     pinh.set_in_cache(false); pinh.set_skip_paint(false); pinh.set_anchor_hidden(false);
     (pcold.first_fade, pcold.fade, pcold.fade_origin, pcold.paint_fade, pcold.paint_fade_origin) = (1.0, [0.0; 4], NO_CLIP, [0.0; 4], NO_CLIP);
     (pcold.rounded, pcold.outer, pcold.blur, pcold.snap_parent) = (None, None, 0.0, None);
+    pcold.shader_reach = 0.0;
     (pinh, pcold)
 }
 
@@ -451,7 +452,7 @@ impl RuntimeCore {
             };
             let blur = pcold.blur + p.blur * sc;
             let text_bleed = n.text.as_deref().map_or(0.0, TextSpec::effect_bleed_pt);
-            let filter_margin = blur * s * 3.0 + (n.vis.effect.map_or(0.0, |e| e.bleed) + text_bleed) * sc * s;
+            let filter_margin = blur * s * 3.0 + pcold.shader_reach + (n.vis.effect.map_or(0.0, |e| e.bleed) + text_bleed) * sc * s;
 
             let mut raw_edges = p.rect.edges();
             raw_edges[0] += pinh.dx;

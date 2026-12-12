@@ -5,15 +5,15 @@ document:
   title: "Checked user-authored WGSL effects and grouped backdrop blur capture"
   description: "Upgrade El::shader with build-time WGSL validation, checked Rust-to-GPU uniform layouts, explicit filter reach for partial damage, and idle-stop; add BackdropGroup to coalesce sibling backdrop blur captures."
   status: "draft"
-  revision: 4
+  revision: 5
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T19:13:43+01:00"
+  updated_at: "2026-12-12T13:44:53+01:00"
   created_by: "nukii"
   updated_by: "Hobel"
   changelog:
-    - revision: 4
-      reason: "Add typed shader parameters and clarify the remaining effect boundaries"
-      changes: ["Record the runtime layout contract and test-only WGSL verification"]
+    - revision: 5
+      reason: "Implement neighborhood sampling reach and record the remaining group boundary"
+      changes: ["Carry filter reach through paint, layer bounds and damage planning", "Record the visual identity comparison needed for grouped backdrops"]
 ---
 
 # Checked user-authored WGSL effects and grouped backdrop blur capture
@@ -24,9 +24,8 @@ App and component authors can attach custom WGSL effects (`El::shader`) with com
 
 ## Progress
 
-- **Done** — Existing shader pipeline, damage and backdrop blur infrastructure; `ShaderSpec::uses_time` uses the existing visibility-gated shader clock. Typed parameters check descriptor packing at runtime, and Naga compares WGSL fields in tests.
-- **Now** — Finish Slice 1 validation, including offscreen and clipped clocks, and implement filter reach. `crates/hobel/src/render/layers.rs` must include shader reach in layer input bounds as well as expanding redraw and presentation damage; otherwise neighborhood samples near clips and viewport edges are lost.
-- **Next** — Slice 2: `BackdropGroup` shared backdrop capture and identical-blur coalescing. Capture and pyramid execution live in `crates/hobel/src/render/backdrop_blur.rs`; move planning into `backdrop_group.rs` without growing that file past its ceiling. Reuse must be scoped to the active pass (`crates/hobel/src/render/pass.rs` and `crates/hobel/src/render/draw.rs`), including partial draw ranges and interrupted passes; overlapping output rectangles are not the only hazard when a later blur samples an earlier output.
+- **Done** — Typed shader parameters, test-only Naga layout verification, visibility-gated shader clocks and neighborhood filter reach. Changed offscreen sources conservatively draw the frame whole; Android and web use whole-frame fallback for neighborhood shaders.
+- **Now** — Slice 2: `BackdropGroup` shared backdrop capture and identical-blur coalescing. Group identity must participate in `crates/hobel/src/runtime/commit/memo_reuse/same.rs` visual equality. Capture and pyramid execution live in `crates/hobel/src/render/backdrop_blur.rs`; move planning into `backdrop_group.rs` without growing that file past its ceiling. Reuse must be scoped to the active pass (`crates/hobel/src/render/pass.rs` and `crates/hobel/src/render/draw.rs`), including partial draw ranges and interrupted passes; overlapping output rectangles are not the only hazard when a later blur samples an earlier output.
 - **Later** — Slice 3: `hobel-ref` CPU fallback/diagnostics and WebGL2/Metal capability reporting.
 
 ## Current behavior and entry points
@@ -39,7 +38,7 @@ App and component authors can attach custom WGSL effects (`El::shader`) with com
 | Compositor | `crates/hobel/src/compose.rs` |
 | CPU reference oracle | `crates/hobel-ref/src/` |
 
-Today `El::shader` accepts checked typed parameters but does not declare neighborhood sampling reach. `ShaderSpec::uses_time` opts into the visibility-gated clock. Each `El::backdrop_blur` captures its own backdrop pyramid even when sibling cards share the same background.
+Today `El::shader` accepts checked typed parameters and can declare neighborhood sampling reach. `ShaderSpec::uses_time` opts into the visibility-gated clock. Each `El::backdrop_blur` captures its own backdrop pyramid even when sibling cards share the same background.
 
 ## Slice 1 — Checked `ShaderParams`, filter reach, and idle-safe time
 

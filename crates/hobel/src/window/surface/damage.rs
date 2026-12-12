@@ -94,7 +94,44 @@ pub(crate) enum Plan {
     Part { draw: Vec<[u32; 4]>, present: Vec<[i32; 4]> },
 }
 
+pub(crate) fn expand_shader_damage(rects: &mut [[i32; 4]], shaders: &[crate::render::ElementShaderDraw], size: (u32, u32)) {
+    let reach = shaders.iter().fold(0i32, |sum, shader| sum.saturating_add(shader.spec.reach().ceil().min(i32::MAX as f32) as i32));
+    if reach == 0 { return; }
+    for rect in rects {
+        rect[0] = rect[0].saturating_sub(reach).max(0);
+        rect[1] = rect[1].saturating_sub(reach).max(0);
+        rect[2] = rect[2].saturating_add(reach).min(size.0.min(i32::MAX as u32) as i32);
+        rect[3] = rect[3].saturating_add(reach).min(size.1.min(i32::MAX as u32) as i32);
+    }
+}
+
+pub(crate) fn offscreen_shader_input_changed<'a>(pairs: impl Iterator<Item = (&'a Instance, &'a Instance)>, shaders: &[crate::render::ElementShaderDraw], size: (u32, u32)) -> bool {
+    if !shaders.iter().any(|shader| shader.spec.reach() > 0.0) { return false; }
+    let offscreen = |i: &Instance| {
+        let b = i.pixel_bounds(size.0 as i32, size.1 as i32);
+        b[2] <= b[0] || b[3] <= b[1]
+    };
+    pairs.into_iter().any(|(old, new)| bytemuck::bytes_of(old) != bytemuck::bytes_of(new) && (offscreen(old) || offscreen(new)))
+}
+
+impl Plan {
+    pub(crate) fn expand_shader_damage(&mut self, shaders: &[crate::render::ElementShaderDraw], size: (u32, u32)) {
+        if let Self::Part { draw, present } = self {
+            expand_shader_damage(present, shaders, size);
+            for (draw, &[x0, y0, x1, y1]) in draw.iter_mut().zip(present.iter()) {
+                *draw = [x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32];
+            }
+        }
+    }
+}
+
 impl Damage {
+    pub(crate) fn offscreen_shader_input_changed(&self, instances: &[Instance], shaders: &[crate::render::ElementShaderDraw], size: (u32, u32)) -> bool {
+        if !shaders.iter().any(|shader| shader.spec.reach() > 0.0) { return false; }
+        if self.last.len() != instances.len() { return true; }
+        offscreen_shader_input_changed(self.last.iter().zip(instances), shaders, size)
+    }
+
     /// Whether a loop-only frame (`Renderer::arm_loop` / `Renderer::arm_cycle`) may patch only
     /// `patched` instead of going through `plan`: the swap chain, size and clear colour still
     /// match, the glyph atlas has had no eviction, new rasterization or pending GPU fill since
@@ -345,7 +382,8 @@ impl PresentDamage {
         input: PresentInput,
         whole_frames: bool,
     ) -> Option<Vec<[i32; 4]>> {
-        if input.size.0 == 0 || input.size.1 == 0 || whole_frames || !input.instances_only {
+        if input.size.0 == 0 || input.size.1 == 0 || whole_frames || !input.instances_only
+            || instances.iter().any(|i| i.kind() == Some(Kind::Layer) && i.params[3] == crate::render::LAYER_SHADER_PARAM) {
             self.reset();
             return None;
         }

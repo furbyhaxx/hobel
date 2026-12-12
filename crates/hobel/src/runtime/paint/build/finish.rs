@@ -370,6 +370,7 @@ impl RuntimeCore {
             next_cold.anchor = anchor;
             next_cold.anchor_to = anchor_to;
             next_cold.blur = blur;
+            next_cold.shader_reach = pcold.shader_reach + n.vis.cold.get().and_then(|c| c.shader.as_ref()).map_or(0.0, |s| s.spec().reach());
             next_cold.brightness = eff_brightness;
             next_cold.cover = cover_offset;
             next_cold.pressed = pressed;

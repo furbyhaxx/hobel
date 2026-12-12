@@ -26,6 +26,7 @@ pub struct ShaderSpec {
     entry_point: Arc<str>,
     hash: u64,
     uses_time: bool,
+    filter_reach: f32,
 }
 
 impl ShaderSpec {
@@ -46,6 +47,7 @@ impl ShaderSpec {
             entry_point,
             hash,
             uses_time: false,
+            filter_reach: 0.0,
         }
     }
 
@@ -54,6 +56,17 @@ impl ShaderSpec {
     pub fn uses_time(mut self, enabled: bool) -> Self {
         self.uses_time = enabled;
         self
+    }
+
+    /// Declares the maximum sampling distance in device pixels for a neighborhood shader.
+    /// Non-finite and negative values are treated as zero.
+    pub fn filter_reach(mut self, px: f32) -> Self {
+        self.filter_reach = if px.is_finite() { px.max(0.0) } else { 0.0 };
+        self
+    }
+
+    pub(crate) fn reach(&self) -> f32 {
+        self.filter_reach
     }
 
     /// WGSL fragment shader source supplied by the caller (appended after Hobel's prelude).
@@ -79,6 +92,7 @@ impl PartialEq for ShaderSpec {
     fn eq(&self, other: &Self) -> bool {
         self.hash == other.hash
             && self.uses_time == other.uses_time
+            && self.filter_reach == other.filter_reach
             && (Arc::ptr_eq(&self.entry_point, &other.entry_point)
                 || self.entry_point == other.entry_point)
             && (Arc::ptr_eq(&self.source, &other.source) || self.source == other.source)
