@@ -169,6 +169,8 @@ pub fn no_echo(v: &Value) {
 pub fn golden(name: &str, tree: &Value) {
     let mut tree = tree.clone();
     strip(&mut tree);
+    // Workspace dependencies can enable serde_json's preserve_order feature.
+    tree.sort_all_objects();
     let actual = serde_json::to_string_pretty(&tree).unwrap() + "\n";
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/a11y/golden").join(format!("{name}.json"));
     if std::env::var_os("HOBEL_BLESS").is_some_and(|v| v != "0") {
