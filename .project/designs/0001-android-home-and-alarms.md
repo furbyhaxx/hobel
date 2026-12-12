@@ -3,22 +3,22 @@ document:
   type: "design"
   id: "DESIGN-0001"
   title: "Android home screen and alarms in Hobel"
-  description: "How Rust apps publish launcher shortcuts, update home widgets and schedule reminders without a running window."
+  description: "Launcher shortcuts, home widgets and an independent alarm clock that rings before first unlock."
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-12T20:39:27+01:00"
-  updated_at: "2026-12-12T20:39:27+01:00"
+  updated_at: "2026-12-12T21:03:46+01:00"
   created_by: "nukii"
   updated_by: "nukii"
   changelog:
-    - revision: 1
-      reason: "Choose Android integrations that work outside Hobel's frame loop"
-      changes: ["Compare platform options and define proposed APIs, examples, lifecycle and failure behavior"]
+    - revision: 2
+      reason: "The app must own the complete alarm lifecycle, even before first unlock"
+      changes: ["Specify exact scheduling, Direct Boot, ringing, concurrent alarms, lock-screen controls and recovery"]
 ---
 
 # Android home screen and alarms in Hobel
 
-Let a Rust app offer **New session**, reopen recent sessions from the launcher, show a resizable session card and remind the user at a chosen time. Android owns these surfaces while the app is closed. Hobel supplies the data and routes taps back to the app.
+Let a Rust app offer **New session**, reopen recent sessions, show a resizable card and run its own **alarm clock**. The app schedules, rings, vibrates, snoozes and dismisses alarms under its own identity. It needs neither a running Hobel window nor another clock app.
 
 This is a proposal. The examples below are drafts for app authors, not available APIs. They use fictional gallery data. Android controls menu size, ordering within its ranking rules, pin confirmation and notification presentation.
 
@@ -30,7 +30,8 @@ This is a proposal. The examples below are drafts for app authors, not available
 | Tap **Orchard**, a recent or pinned session | Open that session after checking the current account. | Show the session list with “Session unavailable”. Disable stale pins. |
 | Add **Recent sessions** from Widgets | Show a title and action. A larger card adds recent rows. Each row opens its session. | Show a localizable empty state with **Open app**. |
 | Schedule **Review notes** | Android posts a reminder even after normal process death. Tapping it opens the matching reminder. | Explain denied access or a blocked channel. Never claim a notification was seen. |
-| Set a wake-up alarm in Clock | Open the device's Clock app with the time filled in. | Explain that no clock app handled the request. |
+| Set **Wake up** for 07:15 | Show the next occurrence in the app and Android's next-alarm surface. Ring even after process death or reboot before unlock. | If exact access is missing, show **Not armed** and how to grant access. |
+| Tap **Snooze 10 min** or **Dismiss** on the lock screen or notification | Silence the current occurrence and either schedule its snooze or end it. Leave the next repeating occurrence intact. | A stale button cannot silence a newer alarm. |
 
 “New session” is a good static action; a screenshot cannot reveal whether another app used static or dynamic shortcuts. The system supplies the widget picker and launcher controls such as uninstall. Hobel should not draw a replica of that menu.
 
@@ -54,7 +55,9 @@ Hobel.toml -> CLI -> embedded Android packager -> manifest + resources + provide
 Rust app -> feature JNI bridge -> Android framework services
                                 -> private widget snapshots / alarm records
 launcher tap -> explicit VIEW -> HobelActivity -> App::on_open_url
-alarm -> private receiver -> notification -> user tap -> hobel_notify::on_click
+reminder -> private receiver -> notification -> user tap -> hobel_notify::on_click
+setAlarmClock -> private receiver -> ringing service -> alarm audio + vibration
+                                   -> notification / lock-screen activity -> snooze or dismiss
 resize / restore -> provider -> saved snapshot -> RemoteViews -> launcher
 ```
 
@@ -62,11 +65,11 @@ Use `hobel::app_shortcuts`, `hobel::home_widgets` and `hobel::alarms`. Follow `b
 
 Use builders and non-exhaustive result enums. Mutations that touch storage or Binder take an owned request and a `FnOnce(Result<T, Error>) + Send + 'static` reply. Queue bounded work off the UI thread. Complete once, including `Busy`, `Unsupported`, invalid input, missing component, denied access or platform failure. Release locks before invoking callbacks. A UI caller posts results through its `AppHandle`.
 
-Each feature owns its queue and request tickets. Use `enum State`, `step` and effects for pending UI requests, supersession and stale results. Keep only application context for ongoing work. Check the resumed activity on the main thread for settings, Clock and pin prompts. No automatic prompts, timer retries or polling. Cold Android callbacks use bounded local work, `goAsync()` when needed and `finish()` in `finally`, including queue rejection. Never wait for the app or network.
+Each feature owns its queue and request tickets. Use `enum State`, `step` and effects for pending UI requests, supersession and stale results. Keep only application context for ongoing work. Check the resumed activity on the main thread for settings and pin prompts. No automatic prompts, timer retries or polling. Cold Android callbacks use bounded local work, `goAsync()` when needed and `finish()` in `finally`, including queue rejection. Never wait for the app or network.
 
 ### Build once, opt in per app
 
-Proposed `Hobel.toml` for the gallery. Labels and icons are normal app resources. The first scheme matches the existing gallery filter.
+Proposed `Hobel.toml` for the gallery. Labels and icons are normal app resources. The first scheme matches the existing gallery filter. The dedicated clock example enables `alarm_clock` and `full_screen_alarms` without the reminder options.
 
 ```toml
 [app]
@@ -77,7 +80,7 @@ schemes = ["hobel-gallery"]
 [app.capabilities]
 alarms = true
 exact_alarms = true
-clock_handoff = true
+alarm_clock = true
 
 [[build.android.shortcuts]]
 id = "new"
@@ -92,9 +95,11 @@ empty = "@string/open_app"
 url = "hobel-gallery://home/list"
 ```
 
-Default to no entries and all capabilities off. `alarms` adds the alarm and recovery receivers, a recovery job service, `POST_NOTIFICATIONS`, `WAKE_LOCK` and `RECEIVE_BOOT_COMPLETED`. `exact_alarms` requires `alarms` and adds only `SCHEDULE_EXACT_ALARM`. `clock_handoff` independently adds `com.android.alarm.permission.SET_ALARM`. A dynamic-only app needs a routable launcher, no alarm or widget declarations.
+Default to no entries and all capabilities off. `alarms` enables notification reminders. `exact_alarms` opts reminders into exact timing and requires `alarms`. `alarm_clock` works independently and always requires exact timing. Either scheduler includes `POST_NOTIFICATIONS`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` and private recovery receivers. Both exact paths share one `SCHEDULE_EXACT_ALARM` declaration. A dynamic-only app needs a routable launcher, no alarm or widget declarations.
 
-Pass each validated table as a JSON object through repeatable driver arguments `--app-shortcut` and `--home-widget`. Supply booleans with `--alarms`, `--exact-alarms`, `--clock-handoff`. The driver validates direct invocations too. This keeps one user config and the script's Python 3.10 support. Generate in staging only. Never interpolate labels or URLs into Kotlin source.
+`alarm_clock` adds `VIBRATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`, the private ringing components and a bundled alarm tone. `full_screen_alarms` requires `alarm_clock` and adds `USE_FULL_SCREEN_INTENT`. Reserve that option for qualifying alarm apps. Document [Play's foreground service and full-screen declaration requirements](https://support.google.com/googleplay/android-developer/answer/13392821) and [restricted exact alarm policy](https://support.google.com/googleplay/android-developer/answer/16558241). Do not inject restricted `USE_EXACT_ALARM` into other apps.
+
+Pass each validated table as a JSON object through repeatable driver arguments `--app-shortcut` and `--home-widget`. Supply booleans with `--alarms`, `--exact-alarms`, `--alarm-clock`, `--full-screen-alarms`. The driver validates direct invocations too. This keeps one user config and the script's Python 3.10 support. Generate in staging only. Never interpolate labels or URLs into Kotlin source.
 
 Static and provider IDs use `[a-z][a-z0-9_]{0,47}`. Reject duplicates, unknown keys, non-resource labels/icons, incompatible launcher declarations and conflicts with existing resources or metadata. Merge identical entries once. Resolve final package, launcher class and scheme after flavor selection. Verify matching `VIEW` filters without widening a custom manifest. Include a manual XML/Kotlin recipe for Gradle hosts using the same AAR classes and resources.
 
@@ -193,9 +198,130 @@ Store snapshots atomically in credential-protected, no-backup storage. Use a per
 
 Do not schedule periodic refresh by default. Android's [update rules](https://developer.android.com/develop/ui/views/appwidgets/advanced) impose a 30-minute minimum on provider polling. For data sync, let the app publish from an existing `background::on_run` worker after attaching the bridge to the job's application context. A receiver only repaints cached data.
 
-## Schedule a reminder or set a wake-up alarm
+## Run an independent alarm clock
 
-Use [AlarmManager](https://developer.android.com/develop/background-work/services/alarms/schedule) for app-owned reminders and a separate [Clock intent](https://developer.android.com/guide/components/intents-common#Clock) for a wake-up alarm. A delivered notification is not a ringing alarm clock. Clock owns ringing, snooze and dismissal. A successful handoff means Clock opened, not that an alarm was saved. The app cannot cancel a handed-off alarm by its Hobel ID.
+Use Android's [setAlarmClock](https://developer.android.com/reference/android/app/AlarmManager#setAlarmClock(android.app.AlarmManager.AlarmClockInfo,%20android.app.PendingIntent)) for every wake-up and snooze. Android wakes the device and dispatches the app's own pending intent. The app owns playback and all controls. The notification presents controls; posting it never counts as ringing.
+
+The standalone example's `Hobel.toml`:
+
+```toml
+[app]
+name = "Hobel Alarm Clock"
+id = "dev.hobel.alarmclock"
+
+[app.capabilities]
+alarm_clock = true
+full_screen_alarms = true
+```
+
+```rust
+use hobel::alarms::{self, AlarmClock, Tone, When};
+use std::time::Duration;
+
+let wake = AlarmClock::new("morning", When::daily_local(7, 15), "Wake up")
+    .tone(Tone::Bundled("morning_bell"))
+    .vibrate(true)
+    .snooze_for(Duration::from_secs(10 * 60))
+    .ring_for(Duration::from_secs(15 * 60));
+alarms::arm(wake, |result| eprintln!("{result:?}"));
+```
+
+`arm` returns the stable ID, next trigger, enabled state and any presentation warnings after durable registration. `list` returns definitions, active occurrences and recent outcomes. `set_enabled` disables without deleting. `cancel(id)` deletes and stops all live occurrences of that definition. Edits replace a schedule only after the new one is armed. A failed replacement keeps the old one and says which time is still active.
+
+Use `When::at`, `daily_local` and `weekly_local` for clocks. A weekly rule takes a non-empty weekday set. `after` is also available for a countdown: convert the remaining duration to a wall-clock trigger for `setAlarmClock` and retain the elapsed deadline for clock changes. Validate time and nonempty output (tone, vibration or both). Support system alarm sound, bundled tones and vibration-only. Snooze is configurable from 1 to 60 minutes; auto-silence from 1 to 60 minutes. These are product choices, not Android limits.
+
+### Set, inspect and wake
+
+1. The Rust editor shows time, repeat days, label, sound preview, vibration, snooze interval, auto-silence and an enabled switch. Show the computed next date and time before saving. Stop previews on navigation, focus loss or a real ring. List enabled, disabled, snoozed and missed alarms separately from reminders.
+2. Check `exact_access` on API 31+, including immediately before arming. Catch a racing `SecurityException`. Return `ExactAccessRequired` without registering an inexact alternative. `open_exact_settings` is user initiated. Reconcile on return, grant broadcast, reboot, app update and foreground. Revocation can terminate the process and cancel pending exact alarms. Show **Not armed** until a fresh registration succeeds.
+3. Check notification access and channel availability independently. Require visible controls when first arming. Explain a muted alarm stream, missing vibrator or limited lock-screen visibility. `full_screen_access` and `open_full_screen_settings` use [canUseFullScreenIntent](https://developer.android.com/reference/android/app/NotificationManager#canUseFullScreenIntent()) and `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT` on API 34+. Missing full-screen access limits presentation only. Recheck on resume. No silent switch to a reminder.
+4. Build `AlarmClockInfo(triggerMillis, showIntent)` with a read-only [show intent](https://developer.android.com/reference/android/app/AlarmManager.AlarmClockInfo) into the app's alarm detail screen. Gate private details and editing behind unlock. Use a different immutable explicit broadcast for the firing operation. Each URI contains only opaque identity, generation, occurrence and attempt. Persist the authoritative schedule before acknowledging success. Use the same staged replacement and cancellation rules as below.
+
+### Ring with the phone locked
+
+The clock runs entirely inside the app's Android host while the Rust UI is absent. The boot receiver, fire and control receivers, service and ring activity are non-exported and `directBootAware`. Keep the normal activity, shares, widgets and credentials out of Direct Boot. The `Application` must start safely before unlock, including in custom AAR hosts.
+
+Alarm-only manifest example for the full-screen build. Merge these declarations alongside the normal launcher. A custom Gradle host supplies its own application ID and SDK settings. Keep the clock's `showIntent` separate from the full-screen intent: the former opens app details after unlock, the latter displays only active controls.
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.hobel.alarmclock">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <application>
+        <receiver android:name="dev.hobel.alarms.HobelAlarmBootReceiver"
+            android:directBootAware="true" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name="dev.hobel.alarms.HobelAlarmReceiver"
+            android:directBootAware="true" android:exported="false" />
+        <receiver android:name="dev.hobel.alarms.HobelAlarmControlReceiver"
+            android:directBootAware="true" android:exported="false" />
+        <service android:name="dev.hobel.alarms.HobelAlarmService"
+            android:foregroundServiceType="systemExempted"
+            android:directBootAware="true" android:exported="false" />
+        <activity android:name="dev.hobel.alarms.HobelAlarmActivity"
+            android:taskAffinity="" android:excludeFromRecents="true"
+            android:directBootAware="true" android:exported="false" />
+    </application>
+</manifest>
+```
+
+- **Before unlock:** use [device-protected storage](https://developer.android.com/privacy-and-security/direct-boot) via `createDeviceProtectedStorageContext()`. Store only random IDs, revision, civil rule, next trigger, elapsed/boot anchors, active attempt, output settings, snooze and timeout. No user label, account, URL, keys or external media paths. Keep the private ID mapping and label in credential-protected storage. Exclude both from backup. Join by opaque ID and revision after unlock. Missing private details never invalidate a valid wake-up.
+- **Restart:** `LOCKED_BOOT_COMPLETED` re-arms future clocks immediately from the device store. Reconcile an overdue clock within a proposed five-minute grace period by registering a fresh near-future `setAlarmClock` occurrence, once. Mark older occurrences missed. Never start playback from a boot broadcast. `BOOT_COMPLETED` joins private details and recovers reminders without registering the same clock twice. Reconcile time and zone changes while locked too.
+- **Fire:** validate the token and persist `Starting` on a serialized worker. Use a short bounded wake lock for the receiver-to-service transition. Start `HobelAlarmService` immediately under the [user-requested exact alarm exemption](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start). Promote it before player setup or audio focus. Use `systemExempted` for [continuing actual exact alarms, including haptics](https://developer.android.com/about/versions/14/changes/fgs-types-required#system-exempted) on API 34+, ordinary foreground promotion below. Check eligibility and handle promotion failure. Never use this service for reminders, sync or media playback.
+- **Sound:** request transient audio focus with `AudioAttributes.USAGE_ALARM` and use the same attributes on a looping local player. A missing or unreadable chosen tone uses the bundled, direct-boot-readable bell and records the reason. Never turn a deliberate vibration-only choice into sound. Use alarm-classified vibration with version-appropriate APIs. Respect volume, audio routing, focus and Do Not Disturb. Never raise global volume or bypass policy. Pause on transient loss, resume only for a still-live token, and abandon on permanent loss. Keep selected haptics and controls available if audio fails.
+- **Observe:** [Android 17 background audio rules](https://developer.android.com/about/versions/17/changes/bg-audio) can silently suppress playback. Maintain the foreground service while ringing, use exact access and alarm usage, and verify actual output. Track requested playback, player start, focus loss, blocked output and service errors distinctly. Neither a successful player call nor a notification proves audibility.
+
+### Controls and accessibility
+
+```text
+                 07:15
+                  Alarm
+
+           [ Snooze 10 min ]
+
+               [ Dismiss ]
+```
+
+The service posts an ongoing `CATEGORY_ALARM` notification with immediate foreground presentation where supported. Create a high-importance channel with no built-in sound or vibration so the service owns one loop. Use a direct activity pending intent for content and [full-screen presentation](https://developer.android.com/develop/ui/views/notifications/time-sensitive) when allowed. Android may show heads-up controls instead, especially while unlocked. Never start an activity directly from the background receiver.
+
+Use a small native `HobelAlarmActivity` with `setShowWhenLocked` and `setTurnScreenOn` (window flags on API 26). Show the generic label while locked, localized time, large separated Snooze and Dismiss buttons and the number of other active alarms. Support TalkBack, large fonts, RTL, orientation changes and dark mode. No unlock, network, GPU or Rust startup required. Back hides the activity without dismissing. Do not dismiss the keyguard or expose the normal app over it.
+
+Notification buttons, the ring screen and Rust `snooze(occurrence, reply)` / `dismiss(occurrence, reply)` submit the same token-checked commands. Keep the launcher entry able to recover active controls if a notification is swiped away. If notification permission is revoked after arming, Android may [hide foreground service notices](https://developer.android.com/develop/ui/views/notifications/notification-permission). Continue the requested bounded alarm where the system permits, record the control limitation, expose controls immediately on app open and enforce auto-silence. Never promise a full-screen launch.
+
+### One state machine per occurrence
+
+Keep a single serialized Kotlin reducer for cold and warm actions, with explicit states, input events and returned effects. Rust consumes snapshots and posts commands; it never races a second scheduler. A recurring definition owns a separate next calendar occurrence. Arm it when the current occurrence fires, independently of snooze. Use the intended local date to avoid duplicate occurrences after clock edits.
+
+| State and event | Durable transition and effect |
+|---|---|
+| `Armed` or `Snoozed` + matching fire | Enter `Starting` once, persist the hard stop deadline, ensure the next repeat, start the service. Ignore stale and duplicate deliveries. |
+| `Starting` + service ready | Enter `Ringing` with the output owner and elapsed deadline. A late ready callback after cancellation releases resources without starting sound. |
+| `Ringing` + Snooze | Stage a fresh token, register the exact wake-up and commit `Snoozed` before silencing. If arming fails, keep ringing and display the failure with Dismiss available. A snooze crossing the next repeat coalesces with that repeat. |
+| Live attempt + Dismiss | Mark that occurrence `Dismissed`, cancel its snooze, silence it and keep the next repeat. Disable a finished one-shot. A stale Dismiss cannot stop a later attempt. |
+| Deadline, permanent output failure or rejected service | Mark `Missed` or `Failed` with reason. Show a missed-alarm notice when allowed. Preserve future occurrences. |
+| Two alarms overlap | Keep independent records sorted by due time and ID. One service owns a single player and vibrator. Show separate controls and deadlines. On owner termination promote the next live alarm without resetting its timeout. |
+| Service process dies | Reconcile redelivered start tokens against durable live state and the original deadline. Resume only unexpired, unacknowledged work. Honor user stop. Never replay terminal states or extend a timeout. |
+
+Every terminal transition stops owned audio and vibration, abandons focus, releases wake locks, removes obsolete notifications, closes stale screens and stops the foreground service when the last occurrence ends. Bound wake locks by the remaining ring duration. Use monotonic deadlines within a boot, wall estimates only across boot. Keep an independent timeout even if no UI appears.
+
+## Schedule a notification reminder
+
+Use [AlarmManager](https://developer.android.com/develop/background-work/services/alarms/schedule) for ordinary timed notifications. Reminders never start the ringing service, claim Android's next-alarm slot or use a full-screen intent.
 
 ```rust
 use hobel::alarms::{self, Alarm, Timing, When};
@@ -206,13 +332,7 @@ let review = Alarm::new("review", When::daily_local(8, 30), "Review notes")
 alarms::schedule(review, |result| eprintln!("{result:?}"));
 ```
 
-```rust
-use hobel::alarms;
-
-alarms::open_clock(7, 15, "Wake up", |result| eprintln!("{result:?}"));
-```
-
-Use `AlarmClock.ACTION_SET_ALARM` with hour, minute and message, keep confirmation UI, handle missing activity. For owned alarms, `schedule` returns the ID, resolved next fire time and applied timing. `list` returns persisted state and last delivery outcome. `cancel(id)` is idempotent and stops future delivery; notification removal is separate. Bound the store to 128 active requests and 8 KiB per record, with a separate last 32 terminal outcomes. These are proposed Hobel limits. Surface OS limits independently.
+`schedule` returns the ID, resolved next fire time and applied timing. `cancel(id)` is idempotent. Removing a posted reminder is separate. Bound the combined store to 128 active definitions and 8 KiB per record, with a separate last 32 terminal outcomes. These are proposed Hobel limits. Surface OS limits independently.
 
 | Timing | Android operation | Meaning |
 |---|---|---|
@@ -241,14 +361,14 @@ Use wakeup types to wake the CPU, never to unlock the screen. `When::at` takes a
 
 Keep receiver work below the [broadcast deadline](https://developer.android.com/develop/background-work/background-tasks/broadcasts). A wakeup covers `onReceive`, not arbitrary later work. For asynchronous alarm delivery acquire a short, timeout-bounded partial wake lock before returning and release in `finally`; add `WAKE_LOCK` only to the alarm capability. Chunk recovery through a private one-off `JobScheduler` job if necessary, separate from app periodic jobs. No background activity launch or arbitrary Rust callback at fire time.
 
-**Boundaries:** Android [force-stop](https://developer.android.com/about/versions/15/behavior-changes-all) differs from process death. Android 15 cancels pending intents and disables widgets until the user reactivates the app. After reboot, app-owned schedules resume after unlock. [Direct Boot](https://developer.android.com/privacy-and-security/direct-boot) would require storing a separate minimal schedule before unlock. Keep private reminder data protected; use Clock for wake-up alarms. No automatic full-screen UI, continuous ringing service or permission to bypass Do Not Disturb.
+**Boundaries:** Android [force-stop](https://developer.android.com/about/versions/15/behavior-changes-all) differs from process death. Android 15 cancels pending intents and disables widgets until the user reactivates the app. No app can promise delivery while powered off, force-stopped or denied scheduling access. Reconcile after reactivation. Ordinary reminders resume after unlock; wake-up alarms use Direct Boot.
 
 ## Decisions for implementation
 
 | Choice | Recommendation | Cost of the alternative |
 |---|---|---|
 | General widget renderer or native cards | Native cards with per-instance data and links. | A larger Rust layout language offers more combinations but must reject unsupported Android controls and prove accessibility per combination. |
-| Full alarm clock or reminders plus Clock | Ship scheduled notifications and explicit Clock handoff. | Owning ringing, snooze and pre-unlock reliability requires a separate UX, storage and audio policy. |
+| Ringing architecture | App-owned service and native lock-screen controls, with a Rust editor. | A window-only controller would require the normal app to initialize before unlock. Notification sound alone cannot manage snooze, looping or overlapping alarms. |
 | Preserve a warm task or launch directly from static XML | Use the isolated static entry activity. | Direct XML is simpler but can discard the running task. |
 
-The scope decision that matters most is whether a product must **ring under its own name before first unlock**. If yes, design a dedicated alarm-clock mode with explicit privacy and dismissal rules before promising that behavior. The proposed default delegates it to Clock.
+The clock is complete only when a physical device rings under the app's identity after a locked reboot and the user can snooze and dismiss it without unlocking. A system clock application must not participate in this test.
