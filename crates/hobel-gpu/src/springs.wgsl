@@ -1,4 +1,4 @@
-// Coefficients are prepared once at retarget using rune-motion's damping branches.
+// Coefficients are prepared once at retarget using hobel-motion's damping branches.
 struct SpringTrack {
     abcd: vec4<f32>,
     rates: vec2<f32>,
@@ -9,7 +9,7 @@ struct SpringTrack {
     pad: f32,
 };
 
-// Match rune_motion::math::exp for overdamped roots: near-critical coefficients
+// Match hobel_motion::math::exp for overdamped roots: near-critical coefficients
 // nearly cancel, amplifying native-exp differences by four orders of magnitude.
 fn spring_exp(x: f32) -> f32 {
     if (x < -87.0) { return 0.0; }

@@ -143,7 +143,7 @@ impl BidiResolver {
                 || t == BidiClass::PopDirectionalIsolate
             {
                 // UAX #9 L1: whitespace, isolate initiators and PDIs that end the paragraph take
-                // the paragraph's level (Rune: vendor/parley_engine.patch).
+                // the paragraph's level (Hobel: vendor/parley_engine.patch).
                 self.levels[i] = self.base_level;
             } else {
                 break;

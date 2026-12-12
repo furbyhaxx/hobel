@@ -1,12 +1,12 @@
-# 15 · Motion, perception and feel: research and tricks Rune can exploit
+# 15 · Motion, perception and feel: research and tricks Hobel can exploit
 
 Scope: smoothness/judder perception, frame-time variance, motion blur at high refresh, direct-manipulation latency,
 spring vs easing, interruptibility, Apple/Google fluid-interface research, crisp moving text, layout animation, velocity
-estimation, scroll physics, and automatic smoothness metrics. Written 2026-10-21 for Rune ([PLAN §4.9, tenet 7, §6b](../PLAN.md)).
+estimation, scroll physics, and automatic smoothness metrics. Written 2026-10-21 for Hobel ([PLAN §4.9, tenet 7, §6b](../PLAN.md)).
 
 **Source quality legend.** *[read]* = I opened the source/paper page in this session. *[recall]* = from memory of the
 talk/paper/source; cite-check before it goes into a spec. Numbers I could not verify are marked *(est.)*.
-Rune's differentiators used throughout: analytic springs (exact x and v at any time), a render thread that owns every
+Hobel's differentiators used throughout: analytic springs (exact x and v at any time), a render thread that owns every
 presented value, a deterministic clock, and agents who can maintain fast-path + reference-path pairs.
 
 ## Summary
@@ -16,7 +16,7 @@ presented value, a deterministic clock, and agents who can maintain fast-path + 
    frame then shows the right place instead of a velocity hiccup. (NVIDIA/UCSB: 12 ms of frame-time variation
    measurably degrades perceived smoothness, 4 ms barely does. [read])
 2. **Smoothness metric = pixel error, not frame count.** Judder visibility is `velocity × timing error` in px/arcmin.
-   Rune can compute, per frame and per node, `|rendered_pos − ideal_pos(t_present)|` exactly, plus Apple's hitch-time
+   Hobel can compute, per frame and per node, `|rendered_pos − ideal_pos(t_present)|` exactly, plus Apple's hitch-time
    ratio. No other toolkit can score smoothness this precisely, because none owns both the ideal and the presented value.
 3. **Late-latch input on the render thread.** Direct-manipulation latency down to ~1–10 ms is perceptible in dragging
    (Ng/Jota, Microsoft Research [recall]). Sample the pointer at the last moment before encode, resample to the
@@ -25,12 +25,12 @@ presented value, a deterministic clock, and agents who can maintain fast-path + 
    rule. Differential-test both against a recorded gesture corpus, and tune the choice by post-release prediction error.
 5. **Text under motion is a policy, not a flag**: vertical snap + ¼-px horizontal phases in grayscale while moving,
    exact analytic settle time, then a sub-¼-px rest snap. Verify with a phase-sweep harness an agent can run.
-6. **Layout animation by rect-space FLIP on presented rects**, never scale correction (Rune's edge tracks already avoid
+6. **Layout animation by rect-space FLIP on presented rects**, never scale correction (Hobel's edge tracks already avoid
    it), with *glyph/word-level FLIP* for text reflow as a distinctive spike.
 7. **Effects springs ≠ spatial springs** (Material 3 Expressive): opacity/colour/blur channels never overshoot.
 8. **Scroll/fling are analytic**: `x(t)` closed form (iOS 0.998/ms, Android spline) so they are frame-rate independent
    and retargetable; project the landing point and hand velocity to a spring for snapping.
-9. **Synthetic motion blur: skip at 120 Hz**; keep a velocity-gated spike for flings, because Rune knows `v` exactly.
+9. **Synthetic motion blur: skip at 120 Hz**; keep a velocity-gated spike for flings, because Hobel knows `v` exactly.
 10. **Perception ground truth is thin for springs vs easing**; use Kit's blind A/B chooser (Bradley–Terry) as the oracle
     and build it into `mk tune`.
 
@@ -47,7 +47,7 @@ presented value, a deterministic clock, and agents who can maintain fast-path + 
   diminished effect. Average fps alone doesn't predict it. A 120 Hz period is 8.33 ms, so *one* skipped vsync is already
   in the "visibly bad" regime. Practical corollary: at 120 Hz a frame that misses by half a period matters, at 60 Hz
   the same absolute miss is a smaller fraction.
-- **Rune use:** on Apple use `CAMetalDisplayLink`/`CADisplayLink` `targetTimestamp` / `targetPresentationTimestamp`
+- **Hobel use:** on Apple use `CAMetalDisplayLink`/`CADisplayLink` `targetTimestamp` / `targetPresentationTimestamp`
   as the sample time `t_present` for all tracks; on other platforms use the compositor's predicted present time
   (Android Choreographer vsync id/`AChoreographer` frame time, Wayland presentation-time, DXGI `GetFrameStatistics`,
   WebGPU: `rAF` timestamp + one period). Never `Instant::now()`. A hitch becomes a one-frame *temporal* gap with
@@ -56,7 +56,7 @@ presented value, a deterministic clock, and agents who can maintain fast-path + 
 - **Verdict:** adopt now. It is the single highest-leverage item: all other metrics presuppose it.
 
 ### 2. Metrics a frame trace can compute that track perceived smoothness  — **adopt now**
-Rune records, per frame: `t_target`, `t_actual_present` (where the OS reports it), `t_sample`, and per animated node
+Hobel records, per frame: `t_target`, `t_actual_present` (where the OS reports it), `t_sample`, and per animated node
 `x_rendered`, `x_ideal(t_actual)` (exact from the track), `v`. From that (all computable headlessly with the fake clock
 injecting synthetic delays):
 
@@ -71,12 +71,12 @@ injecting synthetic delays):
 | **Scroll Jank v4-style** | Chrome's per-frame scroll jank counting across input/frames ([blog, 2023](https://blog.google/chromium/smoother-scrolling-how-we-halved-scroll-jank-in-chrome-on-android/); [Chromium post](https://blog.chromium.org/2023/08/smoothing-out-scrolling-experience-in.html)) | Halved scroll jank by ensuring consistent input-to-frame delivery [read headline]. Copy the *definition*, not the code. |
 
 - Android **JankStats / FrameMetrics / FrameTimeline** give the vocabulary ("deadline missed", "buffer stuffing",
-  "prediction error") that Rune's hitch attribution should reuse: charge each hitch to a phase (view, layout, shape,
+  "prediction error") that Hobel's hitch attribution should reuse: charge each hitch to a phase (view, layout, shape,
   encode, GPU) as PLAN §6b already says.
 - **Agent trick:** since the clock is fake, run every scene through a *jitter fuzzer* (inject present-interval noise of
   0/4/12 ms σ, drop 1 in N frames) and assert that position-error stays ≤ ε. This proves "time-correct sampling" holds
   for every animated property, which nobody can claim for hand-written animation systems.
-- **Verdict:** adopt now; it is mostly arithmetic over the trace Rune already plans to emit.
+- **Verdict:** adopt now; it is mostly arithmetic over the trace Hobel already plans to emit.
 
 ### 3. Direct-manipulation latency, late latching, resampling, prediction  — **adopt now (late latch + resample), spike (prediction)**
 - **Sources:** Ng, Lepinski, Wigdor, Sanders, Dietz, "Designing for Low-Latency Direct-Touch Input," UIST 2012;
@@ -86,11 +86,11 @@ injecting synthetic delays):
 - **Android input resampling** (read in AOSP `InputConsumer.cpp` [read]): sample time is `frame_time − RESAMPLE_LATENCY (5 ms)`;
   interpolate between two events if available; otherwise extrapolate, only if events are ≥ `RESAMPLE_MIN_DELTA (2 ms)`
   apart, treating gaps > `RESAMPLE_MAX_DELTA (20 ms)` as too stale, and cap extrapolation at
-  `min(delta/2, RESAMPLE_MAX_PREDICTION = 8 ms)`. These are tuned constants Rune can start from.
+  `min(delta/2, RESAMPLE_MAX_PREDICTION = 8 ms)`. These are tuned constants Hobel can start from.
 - **Android MotionPredictor / AndroidX `motionprediction`:** Kalman-based pointer predictors whose prediction amount
   depends on "speed and jank" ([AndroidX source](https://android.googlesource.com/platform/frameworks/support/+/57cb7c62c62fe4c95643d4777db) , Kalman `SinglePointerPredictor`) [read search result]. iOS: `UIEvent.predictedTouches`
   and `coalescedTouches` (UIKit) [recall]. Chrome: input resampling + scroll prediction filters [recall].
-- **Rune use:** (a) the render thread reads raw pointer events (hardware timestamps) and *samples the latest position
+- **Hobel use:** (a) the render thread reads raw pointer events (hardware timestamps) and *samples the latest position
   immediately before encode*, instead of reading app-thread state; (b) resample to `t_present − ~5 ms` with the AOSP
   rules; (c) coalesced events go into the velocity estimator at full rate (see §4); (d) optional: Kalman/linear
   extrapolation capped at 8 ms *only for dragged objects*, with a no-snap blend when the real sample arrives; never for scroll content under the
@@ -108,7 +108,7 @@ injecting synthetic delays):
   (2nd-order least squares over the horizon), now an alternative strategy; Flutter's tracker is a polynomial LSQ with a similar horizon and stop rule [recall].
 - **Why it matters:** velocity handoff is the "release feel" (Apple's central rule: continue with the finger's velocity).
   LSQ is noisy at the endpoint (it fits the middle of the window), impulse is robust to jitter and un-ringing.
-- **Rune use:** implement both (reference = LSQ2 in f64, fast = impulse over a ring buffer), use hardware timestamps,
+- **Hobel use:** implement both (reference = LSQ2 in f64, fast = impulse over a ring buffer), use hardware timestamps,
   include coalesced samples, apply the 40 ms stopped rule, clamp to a platform max fling speed. **Agent trick:** record a corpus of real
   gestures (Kit's iPhone + Mac trackpad) with the trace recorder; score each estimator by how well `x(t_release) + ∫v`
   predicts the *finger's next 30–50 ms if it hadn't lifted* (use gestures cut at random points); pick/tune constants by minimising that error.
@@ -121,7 +121,7 @@ injecting synthetic delays):
   duration; interrupt and redirect without waiting; fluid gestures never wait for the previous animation; momentum
   projection `dest = x + v·rate/(1−rate)` using the scroll deceleration rate; rubber banding `f(x) = (1 − 1/(x·c/d + 1))·d`
   (c ≈ 0.55); velocity handed from the gesture into the spring. WWDC23 "Animate with springs" introduces duration+bounce
-  and `.smooth/.snappy/.bouncy`: Rune's parameterisation already matches it.
+  and `.smooth/.snappy/.bouncy`: Hobel's parameterisation already matches it.
 - **Material 3 Expressive (2025)** [recall; check [m3.material.io motion](https://m3.material.io/styles/motion/overview/specs)]:
   spring tokens come in two families, **spatial** (position, size, rotation; may overshoot) and **effects** (colour,
   opacity; never overshoot), each fast/default/slow. Direct support for Kit's "bounce 0 default" and avoids opacity > 1 or negative-alpha glitches.
@@ -129,7 +129,7 @@ injecting synthetic delays):
   physical continuity (velocity preservation, interruptibility) and animation-principles heritage. Chevalier et al.,
   "Animations 25 Years Later" (AVI 2016) [recall] is the review. So treat "springs feel better" as design rationale, and let Kit's
   blind A/B chooser (Bradley–Terry) settle specific values.
-- **Rune use:** add a per-track `class: Spatial | Effect`; Effect tracks clamp to [min,max] of start/target and use the
+- **Hobel use:** add a per-track `class: Spatial | Effect`; Effect tracks clamp to [min,max] of start/target and use the
   critically damped solution even when asked for bounce; settle rule = analytic time at which `|x−target|<ε_px and |v|<ε_v`
   (ε_px = 1/64 px for geometry per Kit's snapping rule, 1/256 for opacity), then snap exactly and stop the clock (zero-cost-at-rest).
   Accept additive-animation behaviour (UIKit/CA retarget semantics) only if it matches exact segment retargeting; differential-test
@@ -142,7 +142,7 @@ injecting synthetic delays):
   physical envelope. This is the motion linter's "reversal / velocity snap / stop-dead" family, but checked on *every frame
   of every fuzzed script* rather than on recorded clips.
 - **Layered interruption (Apple "pause then redirect"):** a gesture that grabs a running animation must read the *presented*
-  value and velocity (not model state), pause the track, drive 1:1, then restart from the finger's velocity. Rune's presented-tree design does this by construction.
+  value and velocity (not model state), pause the track, drive 1:1, then restart from the finger's velocity. Hobel's presented-tree design does this by construction.
 - **Verdict:** adopt now (cheap, rides on §5).
 
 ### 7. Keeping text crisp while it moves  — **adopt policy now, spike the harness**
@@ -150,12 +150,12 @@ injecting synthetic delays):
 Core Animation text inside a layer is rasterised to a texture, so fractional translation is *bilinear resampling*
 (stable but soft); Chrome snaps composited-layer raster translation to integers where it can, otherwise text blurs [recall].
 GPUI/Zed rasterise glyphs into an atlas at a few quantised horizontal subpixel phases (4 in x; verify the y count in
-`crates/gpui/src/platform.rs`) [recall]; Rune lifts that code ([01](01-gpui-zed-warp.md)).
+`crates/gpui/src/platform.rs`) [recall]; Hobel lifts that code ([01](01-gpui-zed-warp.md)).
 
 **Policy proposal** (the trick is making it *state-driven by the analytic track*):
 1. **Y snaps, X doesn't:** snap baselines to whole device pixels whenever the text is not translating vertically; keep x at ¼-px phases (8 on non-retina). Stem thickness is then constant, only horizontal phase varies.
 2. **Moving fast (> ~0.5–1 device px/frame):** allow exact fractional positions (grayscale AA, no hinting). Eye tracking blurs the stems anyway, and the atlas phase quantisation is invisible.
-3. **Settling (spring tail):** the tail crawls through sub-pixel phases for a long time, which is the visible "shimmer/crawl". Because Rune knows the analytic time `t_end` when `|x−target|<ε`, **end the track there** (ε = ¼ px for text; Kit's 1/64 px rule applies to shape edges) and snap. A ¼-px final pop is invisible, a 300 ms crawl is not. Also try quantising the *phase* of text only after speed < threshold.
+3. **Settling (spring tail):** the tail crawls through sub-pixel phases for a long time, which is the visible "shimmer/crawl". Because Hobel knows the analytic time `t_end` when `|x−target|<ε`, **end the track there** (ε = ¼ px for text; Kit's 1/64 px rule applies to shape edges) and snap. A ¼-px final pop is invisible, a 300 ms crawl is not. Also try quantising the *phase* of text only after speed < threshold.
 4. **Never mix:** text and its container share one track so there's no relative sub-pixel drift between a label and its pill (Kit's rule on snapping both edges).
 5. **Hypothesis to test:** with linear coverage, no gamma/contrast fiddling and no hinting, total ink coverage per glyph is phase-invariant
    (box filter conserves area), so brightness shimmer comes from nonlinear text contrast/gamma and atlas quantisation, not from AA itself. A harness renders
@@ -173,12 +173,12 @@ GPUI/Zed rasterise glyphs into an atlas at a few quantised horizontal subpixel p
 ### 9. Motion blur for UI at high refresh  — **skip by default; spike for flings**
 - **Physics:** on sample-and-hold displays, perceived blur ≈ tracking speed × persistence; 1 ms ⇒ 1 px per 1000 px/s ([Blur Busters](https://blurbusters.com/blur-busters-law-amazing-journey-to-future-1000hz-displays-with-blurfree-sample-and-hold/) [recall]). 120 Hz halves hold blur vs 60 Hz, and per-frame displacement halves too, so stroboscopic/"phantom array" stepping disappears at moderate speeds.
 - **Do UIs need synthetic blur?** Apple's UI doesn't use it for ordinary motion [recall]. It helps when per-frame displacement exceeds roughly 4–8 px *(est.)*, e.g. a hard fling of a text list; and Kit's rules already ban blur on persistent items (3–4 px defocus blur is only for in-place entry/exit). A directional shutter blur is a different thing from defocus blur, but Kit should decide whether it conflicts.
-- **Rune advantage:** velocity is exact, so blur length `= v · shutter` (180° ≈ half a frame) costs nothing to compute. Implement as N instanced taps of a layer/sprite along `x(t_present ± shutter/2)` (analytic, no velocity buffer, no reprojection), applied only when `|v|·period > threshold`; it is the same shape as FLIP interpolation but in time.
+- **Hobel advantage:** velocity is exact, so blur length `= v · shutter` (180° ≈ half a frame) costs nothing to compute. Implement as N instanced taps of a layer/sprite along `x(t_present ± shutter/2)` (analytic, no velocity buffer, no reprojection), applied only when `|v|·period > threshold`; it is the same shape as FLIP interpolation but in time.
 - **Cost/risk:** N× fill for the layer; text readability; fights Kit's crispness rule. **Verdict:** skip at rest and normal speed, spike as a fling-only effect (opt-in token), test with a blind A/B.
 
 ### 10. Layout animation: FLIP, Motion projection, shared elements  — **adopt rect-space FLIP; spike text-reflow FLIP**
 - **Prior art:** FLIP (Paul Lewis, 2015: First-Last-Invert-Play) [recall]; Motion/Framer Motion layout projection (Matt Perry): a projection tree measures old/new boxes, animates a transform delta, and **scale-corrects** children, border-radius and box-shadow so scaling doesn't distort them ([Motion layout docs](https://motion.dev/docs/react-layout-animations); internals in Perry's "Inside Framer Motion's layout animations") [recall]; SwiftUI `matchedGeometryEffect`; Compose `SharedTransitionLayout` (1.7, 2024); CSS View Transitions (browser snapshots old/new and morphs the pair) [recall].
-- **Why Rune differs:** FLIP and projection exist because DOM layout is expensive and transforms are the only cheap animatable. Rune lays out once to the final geometry and animates each node's *edges* (PLAN §4.9), and draws at the presented size, so there is nothing to scale-correct. Keep that. Two extras worth taking from Motion:
+- **Why Hobel differs:** FLIP and projection exist because DOM layout is expensive and transforms are the only cheap animatable. Hobel lays out once to the final geometry and animates each node's *edges* (PLAN §4.9), and draws at the presented size, so there is nothing to scale-correct. Keep that. Two extras worth taking from Motion:
   1. **Read the presented rect as "first"**, not the last target, so interrupting a layout animation resumes from where it is (Motion calls this latest-snapshot; matches Kit's retarget rule).
   2. **Single progress for shared-element travel** (Kit rule 12): interpolate source→dest rects from one value per element; never separately-sprung camera plus element.
 - **Spike: word/glyph-level FLIP for text reflow.** When a container resizes and a paragraph rewraps, SwiftUI/CSS snap lines. Because text content is stable, each cluster has a perfect identity (its character index). Parley gives us old and new cluster rects, so each word's track runs old→new in rect space, and glyphs outside the visible clip fade via the soft mask. Impractical by hand (identity bookkeeping everywhere); trivial with a generated per-run track table. No mainstream precedent I know of, so it is a feel differentiator. Risks: words crossing each other mid-flight (monotonic-path rule: lines reflow in reading order so usually fine), cost on long text (cap by visible lines/word count), ligatures/shaping across the move (move *runs*, not glyphs).
@@ -211,7 +211,7 @@ Kit's chooser (blind A/B with Bradley–Terry stopping rule) generalises: let ag
 - Synthetic motion blur on persistent items (violates Kit rule 11/persistent-items).
 - Treating average fps or "no dropped frames" as the smoothness gate.
 
-## Recommendation for Rune
+## Recommendation for Hobel
 1. Build the present-time sampling and trace fields first (§1, §2); everything else is measured against them.
 2. Put input on the render thread with late latching and Android-style resampling (§3); add the impulse + LSQ2 estimators and the gesture-corpus harness (§4).
 3. Add track classes (Spatial/Effect/Decay), analytic settle times, and fuzzed interruption tests (§5, §6, §8).
@@ -219,7 +219,7 @@ Kit's chooser (blind A/B with Bradley–Terry stopping rule) generalises: let ag
 5. Spikes, in order: text-reflow FLIP (§10), fling-only blur (§9), capped prediction for drags (§3d), A/B chooser in `mk tune` (§12).
 
 **Rejected:** a CA-style additive-animation model (equivalent to exact retarget but harder to reason about and lint);
-average-fps gates; Motion-style transform/scale-correction projection (solves a DOM problem Rune lacks); always-on
+average-fps gates; Motion-style transform/scale-correction projection (solves a DOM problem Hobel lacks); always-on
 motion blur (conflicts with Kit's rules, little benefit at 120 Hz); relying on OS compositor snapping for text.
 
 ## Open questions

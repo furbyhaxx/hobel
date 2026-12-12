@@ -1,13 +1,13 @@
-# 31. Where a frame goes: Taffy, Parley and Rune
+# 31. Where a frame goes: Taffy, Parley and Hobel
 
-Reader: someone deciding whether to replace Taffy or Parley with engines built for Rune, or
+Reader: someone deciding whether to replace Taffy or Parley with engines built for Hobel, or
 looking for the next big CPU or memory win in a frame. Re-run the bench below before and after
 a change to layout, text or the commit path.
 
 The question: how much of a real frame's CPU time, allocations and heap belong to Taffy, to
-Parley and its font stack (Fontique, HarfRust, Swash, ICU), and to Rune's own code?
+Parley and its font stack (Fontique, HarfRust, Swash, ICU), and to Hobel's own code?
 
-The short answer: outside of shaping, Rune's own code is most of every frame. Taffy is 5% to
+The short answer: outside of shaping, Hobel's own code is most of every frame. Taffy is 5% to
 16% of a frame and Parley 0.4% to 20%, so the most either replacement could save there is
 under 0.9 ms a frame. Shaping is the one place Parley dominates: 73% of opening a long note and 98% of
 typing in one. Both cases come from shaping text whose shape is already known, and a cache
@@ -15,10 +15,10 @@ above Parley could avoid that without replacing it.
 
 ## How it was measured
 
-`crates/rune-kit/examples/layout_text_cost`, headless, no window:
+`crates/hobel-kit/examples/layout_text_cost`, headless, no window:
 
 ```
-CARGO_PROFILE_PERF_DEBUG=limited cargo build --profile perf -p rune-kit \
+CARGO_PROFILE_PERF_DEBUG=limited cargo build --profile perf -p hobel-kit \
   --example layout_text_cost --features markdown,frame-profile
 target/perf/examples/layout_text_cost                                  # timing
 target/perf/examples/layout_text_cost --mode sample --repeat 3 --out s.txt   # CPU profile
@@ -44,7 +44,7 @@ The note is generated from fictional words, like the one in [28](28-resize-rewra
 Three probes ran inside the example, since no system profiler was available on the build
 machine:
 
-- **Timing.** Each frame's thread CPU time comes from `rune/frame-profile`, split into its
+- **Timing.** Each frame's thread CPU time comes from `hobel/frame-profile`, split into its
   phases. Five runs alternated case order (forward, reverse, forward, …). The tables give the
   median of the five runs' medians and p95s. Most runs landed within 5% of that median. One
   run each of `stack-same` and `md-resize` was 19% and 24% slower, likely because of the other
@@ -67,10 +67,10 @@ Buckets:
   include the text measure callbacks Taffy calls.
 - **Parley:** `parley`, `parley_engine`, HarfRust, read-fonts and skrifa (shaping), ICU and
   bidi (text analysis), Fontique (font queries and fallback) and Swash (glyph raster). It also
-  includes Rune's clone of a shaped `Layout` before re-breaking it (see below), which exists
+  includes Hobel's clone of a shaped `Layout` before re-breaking it (see below), which exists
   only because Parley breaks a layout in place.
-- **Rune:** the `rune` crate and `rune_motion`.
-- **View:** `rune_kit`, Markdown and the bench's own view code.
+- **Hobel:** the `hobel` crate and `hobel_motion`.
+- **View:** `hobel_kit`, Markdown and the bench's own view code.
 - **Instr.:** the frame-profile clock. Only builds with that feature pay for it.
 
 ## Results
@@ -81,7 +81,7 @@ The ms columns are thread CPU, median (p95). The bucket shares come from the sam
 last three columns are the frame with that bucket's share removed: the most a free Taffy, a
 free Parley, or both could save.
 
-| Case | ms | Rune | View | Taffy | Parley | Instr. | Taffy = 0 | Parley = 0 | Both = 0 |
+| Case | ms | Hobel | View | Taffy | Parley | Instr. | Taffy = 0 | Parley = 0 | Both = 0 |
 |---|---|---|---|---|---|---|---|---|---|
 | stack | 10.2 (13.6) | 86.8% | 7.2% | 5.6% | 0.4% | 0.0% | 9.6 | 10.2 | 9.6 |
 | stack-same | 9.9 (11.7) | 86.6% | 7.8% | 5.1% | 0.5% | 0.1% | 9.4 | 9.9 | 9.4 |
@@ -96,8 +96,8 @@ new rows mount and get shaped (p95 1.16 ms). The samples cover all frames, so th
 for the mean.
 
 The allocator takes 11% of `stack`, 12% of `md-resize`, 10% of `md-same` and under 6%
-elsewhere. Most of that is Rune's: 9.4 of the 11 points in `stack`. In `md-resize` it splits
-4.9 points Rune, 5.2 Parley and the layout clone, 1.6 Taffy.
+elsewhere. Most of that is Hobel's: 9.4 of the 11 points in `stack`. In `md-resize` it splits
+4.9 points Hobel, 5.2 Parley and the layout clone, 1.6 Taffy.
 
 The Parley column broken down:
 
@@ -129,7 +129,7 @@ Commit includes view, layout and apply. Layout includes text.
 Calls to the allocator per frame, by the owner of the allocating code, and bytes allocated
 per frame:
 
-| Case | Total | Rune | View | Taffy | Parley | Bytes |
+| Case | Total | Hobel | View | Taffy | Parley | Bytes |
 |---|---|---|---|---|---|---|
 | stack | 45,657 | 39,293 (86%) | 6,290 | 74 | 0 | 30 MB |
 | stack-same | 45,586 | 39,293 (86%) | 6,290 | 3 | 0 | 30 MB |
@@ -157,7 +157,7 @@ The biggest single sources:
 
 What is live once a case settles, by owner (MB = 10⁶ bytes):
 
-| Case | Live | Rune | Taffy | Parley | Other |
+| Case | Live | Hobel | Taffy | Parley | Other |
 |---|---|---|---|---|---|
 | stack (5,283 nodes, 2,040 texts) | 57.9 MB | 41.3 | 11.0 | 5.4 | 0.2 |
 | list (278 nodes, 165 texts, 10,000 rows) | 11.4 MB | 8.0 | 0.7 | 0.8 | 1.9 (row data) |
@@ -169,14 +169,14 @@ Per node and per text:
 | Owner | stack | md-resize |
 |---|---|---|
 | Taffy's node (`Style`, layout cache) | 2.1 KB / node | 2.2 KB / node |
-| Rune's flattened node | 2.4 KB / node | 2.5 KB / node |
-| `rune_motion` store and scene | 3.5 KB / node | 3.3 KB / node |
+| Hobel's flattened node | 2.4 KB / node | 2.5 KB / node |
+| `hobel_motion` store and scene | 3.5 KB / node | 3.3 KB / node |
 | Parley layout | 2.6 KB / text (short labels) | 6.3 KB / text, 76 bytes per byte of text |
 
 One 50 KB field holds 13.8 MB of Parley, about 270 bytes per byte of text. 7.8 MB of that is
 `ShapedText`'s reserved runs, clusters and glyphs, and 4.3 MB is HarfRust's buffer. That buffer
 grew to fit the whole text and stays that size. The glyph atlas's CPU copy is a fixed 4.2 MB
-per runtime and counts toward Rune in every row.
+per runtime and counts toward Hobel in every row.
 
 ## Text: how much is re-shaping text that was shaped before
 
@@ -201,7 +201,7 @@ per runtime and counts toward Rune in every row.
 - **When one switch flips (`stack`), almost none.** Taffy spends 0.058 ms laying out 5,283
   nodes, and 0.012 ms when nothing changed. Its cache already skips the clean subtrees. In
   `stack`, Taffy's 5.6% is spent in flatten, not in layout: comparing and dropping `Style`
-  values to decide whether a node's style changed. Most of that goes to the grid fields Rune
+  values to decide whether a node's style changed. Most of that goes to the grid fields Hobel
   never sets (`Style::eq` 1.0%, the grid track and placement comparisons 1.6%).
 - **During a resize (`md-resize`), there are no unchanged subtrees to skip in Taffy's
   terms.** Every node's available width changes, so every cache entry misses. Taffy's own
@@ -217,13 +217,13 @@ per runtime and counts toward Rune in every row.
 
 ## The biggest costs
 
-Rune's own code:
+Hobel's own code:
 
 1. **Re-running and re-committing a view that didn't change.** `stack-same` costs 9.9 ms a
    frame for 5,283 nodes: 1.9 µs, 8.6 allocations and 5.7 KB allocated per node. The time
    splits into apply (27%), flatten (15%), paint (11%) and view building (10%, plus 6% in kit
    components and 7% in the allocator). The allocations are `node_path` (4 per node) and
-   children `Vec`s of large `El`s. In `stack`, `rune_motion`'s `AnimationStore::set_raw` and
+   children `Vec`s of large `El`s. In `stack`, `hobel_motion`'s `AnimationStore::set_raw` and
    its OKLab conversion take 8%.
 2. **Hashing whole texts on every measure.** `text_hash` (SipHash over the full text, its
    spans and style) is 11.2% of `md-resize`, about 0.5 ms, and 4.4% of `stack`. Flatten
@@ -254,7 +254,7 @@ Dependencies:
   [29](29-scroll-frame-cpu.md) cover the GPU side.
 - Delivery of real window events: winit, IME and the OS text input services, and the resize
   handshake with the window server.
-- Other threads. Rune does all of this work on the main thread, so a single-thread profile is
+- Other threads. Hobel does all of this work on the main thread, so a single-thread profile is
   complete for these phases, but it says nothing about contention with other threads.
 - Cache warmth in a real app. Each case runs on a fresh runtime in a process that has already
   run the earlier cases. A real app's caches may be colder (after other windows) or warmer.

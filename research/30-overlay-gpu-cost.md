@@ -1,7 +1,7 @@
-# Overlay GPU cost: Rune vs hand-written Metal
+# Overlay GPU cost: Hobel vs hand-written Metal
 
-Fixture: `crates/rune/examples/overlay_hud_cost.rs`, a 360×80 overlay whose compositor clears
-the drawable in one render pass at 120 Hz with an empty Rune view. The comparison is
+Fixture: `crates/hobel/examples/overlay_hud_cost.rs`, a 360×80 overlay whose compositor clears
+the drawable in one render pass at 120 Hz with an empty Hobel view. The comparison is
 `research/overlay-cpu/metal_hud.swift`, the same panel cleared by hand from a CVDisplayLink
 callback with one command buffer per frame.
 
@@ -12,7 +12,7 @@ rounds), 8 to 10 s each after a 2 s warmup, on a real window.
 
 ## Per frame
 
-| | Rune | Rune with the wgpu patches | Metal |
+| | Hobel | Hobel with the wgpu patches | Metal |
 | --- | ---: | ---: | ---: |
 | Command buffers committed | 6 | 2 | 1 |
 | Completion handlers | 2 | 1 | 0 |
@@ -21,7 +21,7 @@ rounds), 8 to 10 s each after a 2 s warmup, on a real window.
 | Kinstructions | ~1,555 | ~1,118 | ~850 |
 | Process CPU | ~19.5% | ~16.0% | ~11.2% |
 
-Rune submits once per frame and, with no writes, its staging submits and recycles nothing.
+Hobel submits once per frame and, with no writes, its staging submits and recycles nothing.
 The six command buffers are wgpu's:
 
 1. `(wgpu internal) Transit`: wgpu-core's barrier buffer for the submitted command buffer. Empty on Metal.
@@ -56,16 +56,16 @@ With the Metal HUD made to do what wgpu does, the gap is driver work per command
 
 | | Driver and dispatch threads | Present thread | Main | Display link | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Rune, patched | 650 | 205 | 183 | 21 | 1,059 |
+| Hobel, patched | 650 | 205 | 183 | 21 | 1,059 |
 | Metal | 468 | – | 3 | 296 | 767 |
 
 - Driver threads: `_submitAvailableCommandBuffers` (271 ms), completion notifications
   (~100 ms), drawable presents (~50 ms). This cost scales with command buffers and handlers.
-- Present thread: wgpu-hal into Metal 134 ms (commits, present), wgpu-core 43 ms, Rune ~1 ms.
+- Present thread: wgpu-hal into Metal 134 ms (commits, present), wgpu-core 43 ms, Hobel ~1 ms.
 - Main thread, standalone 10 s profile, patched:
   - `acquire` 154 ms, of which `nextDrawable` 125 ms. Metal's display link spends the same on
     `nextDrawable`.
-  - Rune's own work is about 105 ms: `frame::step` 46 (`step_motion` 34, the empty view's
+  - Hobel's own work is about 105 ms: `frame::step` 46 (`step_motion` 34, the empty view's
     `build` 23), `about_to_wait` 22 (pointer observe 7), `render_frame` 18, `submit_and_present`
     11 (the hand-off send 9), `PresentWorker::wait` 5, occlusion check 3.
   - wgpu's `create_view` on the surface texture is 10 ms.
@@ -86,10 +86,10 @@ or `Frame::write_buffer`. Either way wgpu-core records the copy in a command buf
 Staging maps its chunk once per frame however many writes share it, so each extra write costs
 ~12 kinstructions against ~35 for a queue write.
 
-## Rune's own frame
+## Hobel's own frame
 
 Each change stacks on the one before. The fixture also prints the main thread's instructions
-(`thread_selfcounts`), which isolate Rune's share from the driver threads. Medians of 6
+(`thread_selfcounts`), which isolate Hobel's share from the driver threads. Medians of 6
 alternating rounds, 10 s each, no writes, unpatched wgpu:
 
 | Build | Main kinstructions | Main µs | Process kinstructions | Present thread ms/s |
@@ -105,7 +105,7 @@ alternating rounds, 10 s each, no writes, unpatched wgpu:
   run-to-run spread (±50 kinstructions), because driver threads dominate it.
 - A Time Profiler run on the main thread finds `frame_step` and `step_motion` (14 of 117 samples
   before) gone once the runtime rests. What's left is `acquire`, mostly `nextDrawable`.
-- Allocations stay at 65.1 a frame: they are wgpu's and Metal's, not Rune's.
+- Allocations stay at 65.1 a frame: they are wgpu's and Metal's, not Hobel's.
 
 ## Writes with immediates
 
@@ -128,13 +128,13 @@ backend.
 
 ## What's left
 
-- Ship the wgpu fix. A `[patch]` in Rune's workspace doesn't reach apps that pin Rune. A git
+- Ship the wgpu fix. A `[patch]` in Hobel's workspace doesn't reach apps that pin Hobel. A git
   dependency on a wgpu fork would, but every app that names `wgpu` itself would have to follow
   it. Upstreaming both patches is the clean route.
-- Without wgpu changes, Rune could acquire drawables from the CAMetalLayer itself, wrap each
+- Without wgpu changes, Hobel could acquire drawables from the CAMetalLayer itself, wrap each
   texture with `create_texture_from_hal`, and present on its own command buffer after the frame's.
   That would remove buffers 4 to 6 and one handler, about 110 kinstructions of driver work by the
-  Metal HUD's measure plus wgpu-core's present path. In exchange, Rune would bypass wgpu's
+  Metal HUD's measure plus wgpu-core's present path. In exchange, Hobel would bypass wgpu's
   surface on macOS.
-- Rune's main thread is now about 10% of the process's instructions, most of it `acquire`. The
+- Hobel's main thread is now about 10% of the process's instructions, most of it `acquire`. The
   rest of the cost is wgpu's command buffers and Metal's driver threads.

@@ -14,7 +14,7 @@ in a scratch directory. Apple claims come from WWDC transcripts and DocC JSON. A
   Each platform shell only supplies a surface, a vsync, input, text input and accessibility.
   Web is the exception: it is a separate engine (CanvasKit/Skwasm) that skips the C++ engine and display
   lists ([Impeller FAQ](https://github.com/flutter/flutter/blob/main/docs/engine/impeller/docs/faq.md)).
-  That fork is a cost Rune should avoid by building the same Rust renderer for wasm + WebGPU, which is
+  That fork is a cost Hobel should avoid by building the same Rust renderer for wasm + WebGPU, which is
   what Figma does with C++/Dawn.
 - **Impeller's main lesson is to make every GPU pipeline known at build time.** Shaders are authored once
   (GLSL 4.60), compiled offline to MSL, SPIR-V or GLSL ES, and reflected into C++ structs. No shader is
@@ -29,7 +29,7 @@ in a scratch directory. Apple claims come from WWDC transcripts and DocC JSON. A
   animations do **not** create `CAAnimation`s: they evaluate springs in-process and write presentation
   values directly, off the main thread for built-in effects
   ([WWDC24 10145](https://developer.apple.com/videos/play/wwdc2024/10145/),
-  [WWDC23 10156](https://developer.apple.com/videos/play/wwdc2023/10156/)). So Rune can match the feel
+  [WWDC23 10156](https://developer.apple.com/videos/play/wwdc2023/10156/)). So Hobel can match the feel
   with an in-process animation clock that is off the main thread and has excellent frame pacing.
   It does not need to lower everything to CA.
 - **The spring model to copy is exactly Apple's `spring(duration:bounce:)`**: mass 1, k = (2π/d)²,
@@ -93,7 +93,7 @@ in a scratch directory. Apple claims come from WWDC transcripts and DocC JSON. A
   ([Medium](https://medium.com/easy-flutter/flutters-great-thread-merge-what-it-means-for-your-apps-1f712d6b253d)).
   The stated reason was that split threads "prevented Flutter apps and plugins from using Dart FFI to
   interoperate with native APIs that must be called on the platform thread". The raster thread is still
-  separate. *Relevance:* Rune (Rust UI on the main thread + a render thread) matches where Flutter
+  separate. *Relevance:* Hobel (Rust UI on the main thread + a render thread) matches where Flutter
   ended up. Synchronous native calls on the UI thread are a feature, not a bug.
 - **Warm-up frame.** Before the first vsync, the framework builds, lays out and paints once so that the
   first real frame is cheap (Life of a Flutter Frame § Warm-up frame).
@@ -442,7 +442,7 @@ Reference values (computed):
 - **Adaptive-Sync on Mac** ([WWDC21 10147](https://developer.apple.com/videos/play/wwdc2021/10147/)):
   use `presentAfterMinimumDuration` / `presentAtTime` for even pacing on VRR displays. Relying on
   drawable back-pressure gives uneven frames.
-- **Rule for Rune:** always animate against the *target presentation time*, not the callback time.
+- **Rule for Hobel:** always animate against the *target presentation time*, not the callback time.
   The animation clock must advance by actual presented intervals, so that a dropped frame produces a
   bigger step rather than a stall. That is what keeps motion on its curve.
 
@@ -473,21 +473,21 @@ Reference values (computed):
   ([flutter#170310 comment](https://github.com/flutter/flutter/issues/170310#issuecomment-2958004370)).
 - **Can it host it? Yes, with constraints (inference; spike needed).**
   - The glass is a CA layer subtree. The render server samples whatever is composited below it, and a
-    `CAMetalLayer`/IOSurface layer is ordinary composited content, so a Rune surface *under* a native
+    `CAMetalLayer`/IOSurface layer is ordinary composited content, so a Hobel surface *under* a native
     glass view should refract correctly.
   - Content *on* the glass (labels, icons) must be inside the glass's `contentView` to get vibrancy. That
-    means either native views, or a second Rune surface (a Metal layer) placed inside `contentView`,
-    with legibility treatment applied by Rune rather than the system.
+    means either native views, or a second Hobel surface (a Metal layer) placed inside `contentView`,
+    with legibility treatment applied by Hobel rather than the system.
   - Glass geometry (position, size, morph) must be animated with CA or SwiftUI in the *same transaction*
-    as Rune's frame. Otherwise glass and content drift by a frame. This is the same sync problem as
+    as Hobel's frame. Otherwise glass and content drift by a frame. This is the same sync problem as
     Flutter's platform views.
-  - In practice: drive glass shapes from Rune's layout, and commit them through `CATransaction` with
+  - In practice: drive glass shapes from Hobel's layout, and commit them through `CATransaction` with
     the Metal present (`presentsWithTransaction`, or IOSurface `contents` like `FlutterMetalLayer`).
     Use the system's `GlassEffectContainer` morphing where possible.
 
 ### 2.8 What a non-Apple framework must replicate to feel native on iOS
 
-The full checklist is in "What Rune must match" below. The core is:
+The full checklist is in "What Hobel must match" below. The core is:
 
 - continuity of position and velocity on every interruption;
 - spring-default motion with duration/bounce;
@@ -588,7 +588,7 @@ The full checklist is in "What Rune must match" below. The core is:
   - `render(canvas)` draws.
   - Hooks: `PropertyObserver` for runtime overrides, `MarkerObserver`, `PrecompInterceptor`,
     `ExpressionManager` (AE expressions), and a pluggable text shaper.
-- **Why it matters for Rune:**
+- **Why it matters for Hobel:**
   1. The output is a pure function of t, so any frame can be rendered headlessly, which makes goldens
      of motion trivial.
   2. Designers author and engineers bind.
@@ -610,7 +610,7 @@ The full checklist is in "What Rune must match" below. The core is:
 - **Phases:** composition → layout (measure, then place, with separate restart scopes) → draw
   ([docs](https://developer.android.com/develop/ui/compose/phases)). **Deferred state reads** inside
   `Modifier.offset { }` or `graphicsLayer { }` lambdas skip composition and remeasure. That is how
-  per-frame animations stay cheap, and it is a key pattern for Rune: animated values should
+  per-frame animations stay cheap, and it is a key pattern for Hobel: animated values should
   invalidate *paint/transform only*, never rebuild.
 - **Animation:**
   - `Animatable` (a coroutine-based single value): `animateTo` "continu[es] the current value and
@@ -629,7 +629,7 @@ The full checklist is in "What Rune must match" below. The core is:
 
 ---
 
-## What Rune must match to feel native on iOS/macOS
+## What Hobel must match to feel native on iOS/macOS
 
 1. **120 Hz, paced to presentation time.**
    - iPhone needs `CADisableMinimumFrameDurationOnPhone` and a `preferredFrameRateRange` up to the
@@ -639,7 +639,7 @@ The full checklist is in "What Rune must match" below. The core is:
    - Use frame latency 1 when possible.
    - Drop to lower rates when idle.
 2. **Present atomically with CA transactions.** If any native layer, glass or system view moves with
-   Rune content, the Metal present and the CA geometry change must commit together. Learn from
+   Hobel content, the Metal present and the CA geometry change must commit together. Learn from
    `FlutterMetalLayer`: IOSurface pool, `contents` swap inside `CATransaction`, skip stale-size frames.
 3. **Springs exactly like Apple's:**
    - `spring(duration, bounce)` with default bounce 0, the formula in §2.4, perceptual-duration
@@ -665,7 +665,7 @@ The full checklist is in "What Rune must match" below. The core is:
     tree to `UIAccessibility`/`NSAccessibility`. Follow system keyboard animations; Flutter's hidden-view
     `presentationLayer` sampling is a usable trick.
 11. **Hosting, not faking, system materials and controls:** Liquid Glass via
-    `UIGlassEffect`/`NSGlassEffectView` positioned by Rune's layout; system menus, sheets and share UI.
+    `UIGlassEffect`/`NSGlassEffectView` positioned by Hobel's layout; system menus, sheets and share UI.
 
 ## What to steal from Flutter's reach strategy
 
@@ -700,14 +700,14 @@ The full checklist is in "What Rune must match" below. The core is:
 - **MSAA-only antialiasing** for UI vectors (Impeller defaults to 4× MSAA). Use analytic coverage.
 - **A separate web engine.**
 - **Imitating system design languages** (Cupertino imitating UIKit). They drift every year, as Liquid
-  Glass shows. Host system components where "native" matters, and make Rune's own design language
+  Glass shows. Host system components where "native" matters, and make Hobel's own design language
   first-class everywhere else.
 - **Stock `CAMetalLayer` assumptions.** Flutter needed a custom layer to avoid skipped frames, and Rive
   saw `CAMetalDisplayLink` crashes. Budget a pacing spike with frame traces on real devices.
 
 ---
 
-## Recommendation for Rune
+## Recommendation for Hobel
 
 1. **Animation model.** Adopt Apple's semantics exactly:
    - `Spring { duration, bounce }` as the only user-facing spring type, with a stiffness/damping escape
@@ -727,10 +727,10 @@ The full checklist is in "What Rune must match" below. The core is:
 3. **Renderer quality bar.** Analytic AA plus a feathered-edge primitive (Rive's approach) as table
    stakes. Feathered masks are the default clip style.
 4. **Native integration.** Build first-class "host layer" nodes, whose CA layers are placed and
-   animated in the same transaction as Rune frames, from day one. Spike Liquid Glass hosting (Metal
-   content under `UIGlassEffect`, Rune-driven glass geometry) before committing to any custom glass.
+   animated in the same transaction as Hobel frames, from day one. Spike Liquid Glass hosting (Metal
+   content under `UIGlassEffect`, Hobel-driven glass geometry) before committing to any custom glass.
 5. **Testing.** Deterministic headless mode (fake clock, seekable animations, display-list dumps,
-   golden PNGs with diff artifacts) plus a scroll/spring overlay harness that compares Rune traces
+   golden PNGs with diff artifacts) plus a scroll/spring overlay harness that compares Hobel traces
    against `UIScrollView` and `CASpringAnimation` traces numerically.
 
 **Rejected alternatives**
@@ -741,7 +741,7 @@ The full checklist is in "What Rune must match" below. The core is:
 - *Wrap Flutter or Impeller.* Brief says own the stack. Impeller's MSAA/SDF quality is below the bar,
   and Dart is the wrong language.
 - *Use Rive's renderer directly.* It is MIT and high quality, but it is C++ and specialised for `.riv`
-  content. Port the algorithms (clockwise fill, analytic feathering) into Rune's Rust renderer, or
+  content. Port the algorithms (clockwise fill, analytic feathering) into Hobel's Rust renderer, or
   compare against Vello (see other reports).
 - *A Cupertino-style imitation widget set.* Ruled out by the Liquid Glass lesson.
 

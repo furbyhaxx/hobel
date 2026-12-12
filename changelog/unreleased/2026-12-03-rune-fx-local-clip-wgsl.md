@@ -1,1 +1,0 @@
-- `rune-fx`: replace cross-crate `include_str!("../../rune/src/shaders/clip.wgsl")` in `pipes.rs` with a crate-local `src/shaders/clip.wgsl` kept byte-identical to `rune::render::CLIP_WGSL` by tests, fixing builds under name-version vendoring (such as Nix `importCargoLock`) and `cargo package` without adding a runtime dependency on `rune`.

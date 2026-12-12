@@ -429,19 +429,19 @@ impl Window {
         self.window_state.lock().unwrap().is_decorated()
     }
 
-    /// Rune: see `WindowExtWayland::content_corner_radius`.
+    /// Hobel: see `WindowExtWayland::content_corner_radius`.
     #[inline]
     pub fn content_corner_radius(&self) -> f32 {
         self.window_state.lock().unwrap().content_corner_radius()
     }
 
-    /// Rune: see `WindowExtWayland::has_client_side_frame`.
+    /// Hobel: see `WindowExtWayland::has_client_side_frame`.
     #[inline]
     pub fn has_client_side_frame(&self) -> bool {
         self.window_state.lock().unwrap().has_client_side_frame()
     }
 
-    /// Rune: see `WindowExtWayland::wayland_wm_state`.
+    /// Hobel: see `WindowExtWayland::wayland_wm_state`.
     #[inline]
     pub fn wayland_wm_state(&self) -> Option<(bool, Option<[bool; 4]>, Option<u16>)> {
         self.window_state.lock().unwrap().wayland_wm_state()
@@ -659,7 +659,7 @@ impl Window {
     #[inline]
     pub fn current_monitor(&self) -> Option<MonitorHandle> {
         let data = self.window.wl_surface().data::<SurfaceData>()?;
-        // Rune: compositors like Sway may destroy a `wl_output` global without sending
+        // Hobel: compositors like Sway may destroy a `wl_output` global without sending
         // `wl_surface.leave`, leaving a dead output at index 0 of `SurfaceData::outputs`.
         // Skip removed outputs so `current_monitor` returns `None` or the next live output.
         let monitors = self.monitors.lock().unwrap();

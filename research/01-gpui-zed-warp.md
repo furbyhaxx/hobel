@@ -20,7 +20,7 @@
 7. **Upstream GPUI added `spring.rs`, `hot_reload.rs` (`subsecond`), `AccessKit` (`window/a11y.rs`), `gpui_ios`, and `gpui_web`, but animation remains a closure wrapper.** Even with `SpringAnimation` (`crates/gpui/src/spring.rs:1-214`), GPUI animations work by cloning and rebuilding the wrapped element subtree inside `request_layout` on every tick (`crates/gpui/src/elements/animation.rs:208-246`), with no persistent velocity across interrupted retargets, no off-main-thread compositor, and no GPU-property-only fast path.
 8. **The launcher and Scrawl both hit hard architectural walls in GPUI and replaced GPUI windows with native AppKit/Core Animation/Metal surfaces.** The launcher's GPUI morph suffered 6 structural visual defects (`launcher/docs/motion.md:20-75`), 11–18 ms cold glyph/emoji stalls (`launcher/docs/perf-log.md:72-97`), and 641 µs `SyncList` re-measurements, leading it to move its panel to a `WindowServer`-composited `CASpringAnimation` + SwiftUI panel (`launcher/src/native_ui.rs`). Scrawl replaced GPUI's `HudPillWindow` with a 440-line 3-pass native `CAMetalLayer` + `NSGlassEffectView` renderer (`scrawl/src/native/pill/mod.rs:1-31`) to get offscreen blur/glow passes, sub-millisecond cold start (`0.08 ms` hidden init vs `6.93 ms` eager), and zero idle CPU.
 9. **Warp's `warpui` (`crates/warpui_core` + `crates/warpui`, MIT-licensed in `warpdotdev/warp`) is GPUI v1's direct sibling—originally co-designed with Nathan Sobo in 2021.** Warp kept the retained `Presenter` + Flutter-style `SizeConstraint` `Element` tree while adding two notable innovations GPUI lacks: thread-local automatic dependency tracking via `Tracked<T>` (`crates/warpui_core/src/core/autotracking/mod.rs:1-200`, eliminating manual `cx.notify()`) and a dual GUI + Ratatui TUI presenter (`crates/warpui_core/src/presenter/tui.rs:1-150`). However, its rendering pipeline (3 shaders, shelf-next-fit atlas without eviction, no subpixel AA, no offscreen filter passes) is less capable than GPUI's.
-10. **Recommendation for Rune: Do NOT fork GPUI (or `warpui`); build a fresh, modular architecture while stealing `sum_tree`/`rope`, `BoundsTree` batching, `etagere` + `LineLayoutCache`, and `kitlangton/gpui` (`2582af8`) shader/text refinements.** Forking GPUI locks Rune into a 174k-LoC monolithic `App`/`Window` god-object where fixing borrow-reentrancy, retained compositor layers, interruptible spring retargeting, offscreen filter graphs, and damage-tracked rendering requires rewriting the core anyway.
+10. **Recommendation for Hobel: Do NOT fork GPUI (or `warpui`); build a fresh, modular architecture while stealing `sum_tree`/`rope`, `BoundsTree` batching, `etagere` + `LineLayoutCache`, and `kitlangton/gpui` (`2582af8`) shader/text refinements.** Forking GPUI locks Hobel into a 174k-LoC monolithic `App`/`Window` god-object where fixing borrow-reentrancy, retained compositor layers, interruptible spring retargeting, offscreen filter graphs, and damage-tracked rendering requires rewriting the core anyway.
 
 ---
 
@@ -265,7 +265,7 @@ Studying `warpui_core` side-by-side with `gpui` reveals that **`warpui` is the e
 ### Steal (With Exact File Citations)
 1. **Zed's `sum_tree` + `rope` (`Chunk` with 4× `u128` bitmaps):**
    - *Source:* `zed:crates/sum_tree/src/sum_tree.rs:18-200` and `zed:crates/rope/src/{rope.rs,chunk.rs:9-102}`.
-   - *Why:* Self-contained (7,765 LoC combined for `sum_tree` + `rope`), zero GPUI dependency, $O(1)$ clone (`Arc`), $O(\log_{12} N)$ multi-dimensional seek across byte/char/UTF-16/`Point(row, col)`, and hardware-accelerated `popcnt`/`tzcnt` within 128-byte leaf chunks. Use it directly or vendor it verbatim for Rune's text buffers and virtualized list height prefix sums.
+   - *Why:* Self-contained (7,765 LoC combined for `sum_tree` + `rope`), zero GPUI dependency, $O(1)$ clone (`Arc`), $O(\log_{12} N)$ multi-dimensional seek across byte/char/UTF-16/`Point(row, col)`, and hardware-accelerated `popcnt`/`tzcnt` within 128-byte leaf chunks. Use it directly or vendor it verbatim for Hobel's text buffers and virtualized list height prefix sums.
 2. **`BoundsTree` Spatial Z-Order Assignment for Instanced Batching:**
    - *Source:* `zed:crates/gpui/src/bounds_tree.rs:14-180` and `zed:crates/gpui/src/scene.rs:171-206`.
    - *Why:* A ~200-line 4-ary R-tree that assigns each primitive `max_overlapping_order + 1` instead of a global counter. This turns painter's-algorithm trees (e.g. 100 list rows each drawing a background quad + icon + text) into 3 instanced GPU draw calls instead of 300.
@@ -310,21 +310,21 @@ Studying `warpui_core` side-by-side with `gpui` reveals that **`warpui` is the e
 
 ---
 
-## 7. Recommendation for Rune
+## 7. Recommendation for Hobel
 
 ### Decisive Verdict: Build Fresh (Modular Crate Architecture) — Do NOT Fork GPUI or `warpui`
 
-**Rune should NOT fork GPUI (neither `gpui 0.2.2` nor Zed HEAD `5447804`) and should NOT fork `warpui`.** Instead, Rune should **build a fresh, layered UI & rendering engine** while directly vendoring/adapting Zed's standalone text crates (`sum_tree`, `rope`) and porting ~1,500 lines of proven low-level algorithms (`BoundsTree`, `etagere` atlas + `LineLayoutCache`, and `kitlangton/gpui` `2582af8` shader/text refinements).
+**Hobel should NOT fork GPUI (neither `gpui 0.2.2` nor Zed HEAD `5447804`) and should NOT fork `warpui`.** Instead, Hobel should **build a fresh, layered UI & rendering engine** while directly vendoring/adapting Zed's standalone text crates (`sum_tree`, `rope`) and porting ~1,500 lines of proven low-level algorithms (`BoundsTree`, `etagere` atlas + `LineLayoutCache`, and `kitlangton/gpui` `2582af8` shader/text refinements).
 
 #### Why Starting Fresh Beats Forking GPUI
 1. **The 4 architectural walls that forced the launcher and Scrawl off GPUI are load-bearing in GPUI's core:**
    - In GPUI, `Window` (`crates/gpui/src/window.rs`, 9,979 LoC) + `App` (`crates/gpui/src/app.rs`) + `Scene` (`crates/gpui/src/scene.rs`) are tightly coupled around a **single-pass, flat-vector, full-window-clear** frame loop.
    - Adding **retained compositor layers** (group opacity, 2D/3D layer transforms, offscreen blur/glow render passes like Scrawl's 3-pass HUD pill, and cross-fade view transitions like the launcher's morph), **damage-tracked partial redraws**, **velocity-preserving retargetable springs**, and **fine-grained reactive state that doesn't panic on re-entrant borrows** requires replacing `Scene`, `MetalRenderer::draw`, `ViewElementState`, `AnimationElement`, and `EntityMap`—i.e., rewriting the heart of GPUI while fighting 174,157 lines of Zed-specific coupling.
-2. **Massive complexity and compile-time tax for features Rune doesn't want:**
+2. **Massive complexity and compile-time tax for features Hobel doesn't want:**
    - Upstream GPUI is 174k LoC (and growing rapidly for Zed's specific IDE needs). Maintaining a fork of GPUI (as `kitlangton/gpui` already demonstrated) means either freezing on an old snapshot (`0.2.2`, losing `gpui_wgpu`, `gpui_ios`, `gpui_web`, `AccessKit`, `subsecond`) or rebasing against thousands of Zed-internal commits per month.
 3. **The highest-leverage parts of Zed are already small and separable:**
    - `sum_tree` (3,327 LoC) + `rope` (4,438 LoC) have **zero** dependency on `gpui`.
-   - `BoundsTree` is 240 LoC; `MetalAtlas` (`etagere`) is 405 LoC; `shaders.metal` (with `2582af8` fixes) is 910 LoC; `LineLayoutCache` is ~300 LoC. You can bring all of GPUI's best engineering into Rune in **<10,000 LoC** without inheriting the 165,000 LoC of baggage.
+   - `BoundsTree` is 240 LoC; `MetalAtlas` (`etagere`) is 405 LoC; `shaders.metal` (with `2582af8` fixes) is 910 LoC; `LineLayoutCache` is ~300 LoC. You can bring all of GPUI's best engineering into Hobel in **<10,000 LoC** without inheriting the 165,000 LoC of baggage.
 
 ### Rejected Alternatives & Why
 1. **Rejected Alternative 1: Forking `kitlangton/gpui` (`gpui 0.2.2` + `2582af8`)**
@@ -336,9 +336,9 @@ Studying `warpui_core` side-by-side with `gpui` reveals that **`warpui` is the e
 
 ---
 
-## 8. Open Questions for Rune's Design
+## 8. Open Questions for Hobel's Design
 
-1. **Compositor Layer Hybrid vs. Pure GPU Scene:** Should Rune's window compositor use native `CALayer` / `CAMetalLayer` sublayers for window-level glass/morph surfaces (like the launcher and Scrawl proved on macOS via `NSGlassEffectView` + `WindowServer` `CASpringAnimation`) while running a multi-pass GPU scene graph inside each surface, or should Rune implement its own multi-pass offscreen layer compositor across all platforms?
-2. **Vector Path Rendering Strategy:** Since GPUI's Lyon + 4x MSAA full-window intermediate pass is a major bottleneck and `warpui` skips arbitrary paths entirely, should Rune restrict UI primitives to analytical SDFs + `resvg` sprite caching, or adopt a tile-based GPU path rasterizer?
-3. **Reactive State Model:** Should Rune adopt `warpui`-style automatic read tracking (`Tracked<T>` / fine-grained signals) so views never need manual `cx.notify()` and never hit `double_lease_panic` on re-entrant reads, or keep explicit entity handles with split read/write arenas?
-4. **Text Buffer Scope:** Does Rune only need `sum_tree` + `rope` + single-buffer undo/anchors (~10k LoC), or does it also need Zed's full `multi_buffer` + 5-layer `DisplayMap` (`InlayMap` → `FoldMap` → `TabMap` → `WrapMap` → `BlockMap`) for code-editor-class views?
+1. **Compositor Layer Hybrid vs. Pure GPU Scene:** Should Hobel's window compositor use native `CALayer` / `CAMetalLayer` sublayers for window-level glass/morph surfaces (like the launcher and Scrawl proved on macOS via `NSGlassEffectView` + `WindowServer` `CASpringAnimation`) while running a multi-pass GPU scene graph inside each surface, or should Hobel implement its own multi-pass offscreen layer compositor across all platforms?
+2. **Vector Path Rendering Strategy:** Since GPUI's Lyon + 4x MSAA full-window intermediate pass is a major bottleneck and `warpui` skips arbitrary paths entirely, should Hobel restrict UI primitives to analytical SDFs + `resvg` sprite caching, or adopt a tile-based GPU path rasterizer?
+3. **Reactive State Model:** Should Hobel adopt `warpui`-style automatic read tracking (`Tracked<T>` / fine-grained signals) so views never need manual `cx.notify()` and never hit `double_lease_panic` on re-entrant reads, or keep explicit entity handles with split read/write arenas?
+4. **Text Buffer Scope:** Does Hobel only need `sum_tree` + `rope` + single-buffer undo/anchors (~10k LoC), or does it also need Zed's full `multi_buffer` + 5-layer `DisplayMap` (`InlayMap` → `FoldMap` → `TabMap` → `WrapMap` → `BlockMap`) for code-editor-class views?

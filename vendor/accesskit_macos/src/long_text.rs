@@ -1,8 +1,8 @@
-// Rune (vendor/accesskit_macos.patch): a text field too long for its toolkit to publish text
-// runs (Rune stops at 64 KiB) keeps its text ranges. The toolkit marks such a field by putting its
+// Hobel (vendor/accesskit_macos.patch): a text field too long for its toolkit to publish text
+// runs (Hobel stops at 64 KiB) keeps its text ranges. The toolkit marks such a field by putting its
 // selection on the field itself, as byte offsets into its value, and publishes a single
-// GenericContainer (`class_name = "\x1frune-lines"`) holding one GenericContainer child
-// (`class_name = "\x1frune-line"`, `author_id = "<start>:<end>"`) per drawn visual line. Ranges
+// GenericContainer (`class_name = "\x1fhobel-lines"`) holding one GenericContainer child
+// (`class_name = "\x1fhobel-line"`, `author_id = "<start>:<end>"`) per drawn visual line. Ranges
 // are answered from the value when a reader asks, and screen rectangles, hit-testing and wrapped
 // visual lines are answered in the drawn band without shaping off-screen rows.
 // The same file is in accesskit_windows and accesskit_macos; each uses part of it.
@@ -13,8 +13,8 @@ use std::cell::RefCell;
 use accesskit::{Point, Rect, Role, TextDirection, TextSelection};
 use accesskit_consumer::NodeRef;
 
-const LINES_BOX_CLASS: &str = "\x1frune-lines";
-const LINE_CLASS: &str = "\x1frune-line";
+const LINES_BOX_CLASS: &str = "\x1fhobel-lines";
+const LINE_CLASS: &str = "\x1fhobel-line";
 const CHECKPOINT_STRIDE: usize = 65_536;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -138,7 +138,7 @@ pub(crate) fn long_text<'a>(node: &NodeRef<'a>) -> Option<(Text<'a>, &'a TextSel
     Some((Text(data.value().unwrap_or("")), selection))
 }
 
-/// Drawn visual lines Rune attached to `node` inside its `\x1frune-lines` container, sorted and
+/// Drawn visual lines Hobel attached to `node` inside its `\x1fhobel-lines` container, sorted and
 /// strictly non-overlapping.
 pub(crate) fn drawn_state<'a>(node: &NodeRef<'a>, text: Text<'a>) -> DrawnState<'a> {
     let caret_byte = node

@@ -24,7 +24,7 @@ use wgpu::custom::PipelineCacheInterface;
 use super::{Obj, send_sync};
 
 /// What a cache's data starts with, then the 32-byte key of the GPU and OS build it was made on.
-const MAGIC: &[u8; 8] = b"RUNEMPC1";
+const MAGIC: &[u8; 8] = b"HOBLMPC1";
 
 #[derive(Debug)]
 pub(crate) struct PipelineCache {

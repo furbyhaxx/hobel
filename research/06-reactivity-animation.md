@@ -58,7 +58,7 @@ Research agent notes, 2026-10-21. Sources are cited inline. Kit's own code is ci
 
 ### 1.1 Criteria (from the brief and the task)
 
-| Criterion | Why it matters for Rune |
+| Criterion | Why it matters for Hobel |
 | --- | --- |
 | Per-frame CPU when one value animates | 120 Hz means an 8.33 ms budget. Animation must not depend on how complex the view tree is. |
 | A 1M-row list | Infinite-software apps: logs, transcripts, mail. |
@@ -180,8 +180,8 @@ All animation below the view layer, on a render thread.**
 ### 1.4 API sketch (as an agent would write it)
 
 ```rust
-use rune::prelude::*;
-use rune::motion; // generated from Kit's motion presets: SNAP, SETTLE, REFLOW, GLIDE, MORPH, ...
+use hobel::prelude::*;
+use hobel::motion; // generated from Kit's motion presets: SNAP, SETTLE, REFLOW, GLIDE, MORPH, ...
 
 #[derive(Model, Default)] // Model = reflect (inspector) + serde (hot-reload migration)
 pub struct Mail {
@@ -307,26 +307,26 @@ fn deleting_a_row_slides_siblings_and_exits_in_place() {
 
 ### 2.1 Kit's prior art and what each one teaches
 
-| Source | What it does | Lesson for Rune |
+| Source | What it does | Lesson for Hobel |
 | --- | --- | --- |
 | knobs `src/core/spring.ts:61-73` | `springMotion({duration,bounce})`: ω = 2π/d, ζ = 1−b (1/(1+b) below 0) | The canonical mapping. |
-| knobs `spring.ts:1-2, 33-53` | Semi-implicit Euler in fixed 480 Hz substeps, dt clamped to 0.1 s; retarget keeps `v` | Works, but it can't be sampled at an arbitrary *t*. Rune uses closed form. |
+| knobs `spring.ts:1-2, 33-53` | Semi-implicit Euler in fixed 480 Hz substeps, dt clamped to 0.1 s; retarget keeps `v` | Works, but it can't be sampled at an arbitrary *t*. Hobel uses closed form. |
 | knobs `spring.ts:16-26` | `set(target, delay)`: delayed retargets (cascades); repeating the same target is a no-op | Delays and the no-op rule belong in the track model. |
 | knobs `spring.ts:84-96` | Samples a spring into CSS `linear()` | The web backend can bake tracks into `linear()` only where WAAPI offload helps. |
-| The private iOS client `SpringSolver.swift:86-90, 96-113, 168-200` (on `origin/main`; the brief's `Core/Utilities/Motion.swift` path doesn't exist, and local `main` is behind) | Closed form for under-, critically and over-damped springs; `retarget(to:preservingVelocity:)` | The exact math Rune's segment uses. Velocity override = gesture handoff. |
+| The private iOS client `SpringSolver.swift:86-90, 96-113, 168-200` (on `origin/main`; the brief's `Core/Utilities/Motion.swift` path doesn't exist, and local `main` is behind) | Closed form for under-, critically and over-damped springs; `retarget(to:preservingVelocity:)` | The exact math Hobel's segment uses. Velocity override = gesture handoff. |
 | The private iOS client `PresenceGate.swift:12-69` | Mounts immediately on open; unmounts only when *the latest generation's* completion fires while closed | Generation-guarded presence, in the runtime for every keyed node. |
 | The private iOS client `PresenceGate.swift:71-97` | Blur forced to 0 at progress ≥ .98 (no offscreen cost at rest), but **kept until unmount on close** so the last frame doesn't flash sharp | Blur filters attach and detach on settle and unmount, never mid-transition. |
 | The private iOS client `MotionDisplayLink.swift:4-11, 62-73` | One 80–120 Hz link; `dt` and `now` from `targetTimestamp` through `AnimationTimeScale` | Sample at the predicted presentation time, through the scaled clock. |
 | The private iOS client `MotionConstants.swift:10-37` | Every spring and fade is a named, live-tunable token; `reducedFade` .20 s | A token table, not literals. |
 | Scrawl `src/ui/motion.rs:17-53` | One clock: `base + elapsed × scale`; changing the scale re-anchors so running ages continue | Clock design, verbatim. |
 | Scrawl `motion.rs:58-163, 316-360` | `Tune::DEFAULT` plus `tune.json` polled at 4 Hz in debug builds; presets; `scrawl tune rust` prints a paste-back | Live tuning loop; the source of truth stays in code. |
-| Scrawl `motion.rs:551-788` | motion-trace JSONL: header, per-frame `e/m/g/c/cm/ev`, writes only what changed, `SCRAWL_MOTION_TRACE` | Rune emits the same format from the render thread. |
-| Scrawl `src/native/pill/model.rs:130-200` | Closed-form critically damped step that **snaps to the target if it would cross it** | Prevents velocity overshoot, but it's a velocity cliff (the motion linter's `stop-dead`). Rune keeps C¹ by default (open question). |
+| Scrawl `motion.rs:551-788` | motion-trace JSONL: header, per-frame `e/m/g/c/cm/ev`, writes only what changed, `SCRAWL_MOTION_TRACE` | Hobel emits the same format from the render thread. |
+| Scrawl `src/native/pill/model.rs:130-200` | Closed-form critically damped step that **snaps to the target if it would cross it** | Prevents velocity overshoot, but it's a velocity cliff (the motion linter's `stop-dead`). Hobel keeps C¹ by default (open question). |
 | Scrawl `src/ui.rs:82-95` | `Spring::visual(d, b)` stored in a field called `response` | Naming drift: `response` means different things in psychopomp. Use `duration` everywhere. |
 | The launcher `docs/motion.md:41-44` | Pill↔panel morph runs in WindowServer (CA); GPUI renders the panel **once at its final layout**; CA drives clip/scale/blur | Final-layout-once plus animated geometry is FLIP. It works at 120 Hz with zero CPU relayout. |
 | The launcher `src/ui/core.rs:2425-2481` | `CaSpringSpec`; velocity **normalized by distance** for `CASpringAnimation.initialVelocity` | Keep velocities in property units; normalize only at a CA boundary. |
-| The launcher `core.rs:2483-2522` | `eval_ca_spring_spec_at`: evaluates the CA spring analytically so `CAShapeLayer` paths stay within < 0.02 pt | If Rune mirrors tracks into CA (system glass), it must evaluate the same function. |
-| The launcher `core.rs:2604-2705` + `macos.rs:2735-2777` | `compute_ca_interruption_handoff` (called from `src/ui.rs:1461,1695`): the analytical presented state, overridden by `presentationLayer` values only when "mid-flight" is detected by a height heuristic (`h > 34.5 && |h − analytic| < 80`) | **CA doesn't expose velocity, and presentation values are racy.** Rune's render thread owns the analytic tracks, so `(x, v)` is always exact. |
+| The launcher `core.rs:2483-2522` | `eval_ca_spring_spec_at`: evaluates the CA spring analytically so `CAShapeLayer` paths stay within < 0.02 pt | If Hobel mirrors tracks into CA (system glass), it must evaluate the same function. |
+| The launcher `core.rs:2604-2705` + `macos.rs:2735-2777` | `compute_ca_interruption_handoff` (called from `src/ui.rs:1461,1695`): the analytical presented state, overridden by `presentationLayer` values only when "mid-flight" is detected by a height heuristic (`h > 34.5 && |h − analytic| < 80`) | **CA doesn't expose velocity, and presentation values are racy.** Hobel's render thread owns the analytic tracks, so `(x, v)` is always exact. |
 | Kit's motion presets (generated Rust) | `KitSpring{duration,bounce}`, `omega()/zeta()`; enter/exit pairs (`SETTLE` .3/.24, `REFLOW` .4/.32, `MORPH` .3/.16 → .27/.08, …) | Tokens are pairs. Exit springs run 10–25% shorter. |
 | psychopomp `crates/psychopomp/src/motion.rs:43-73` | `Spring::sample(initial: MotionState{position,velocity}, target, elapsed)` | Pure sampling from `(x0, v0)`. |
 | psychopomp `motion.rs:75-132` | `settling_time`: a deterministic time after which *both* error and speed stay under thresholds (envelope for ζ < 1, bisection for ζ = 1) | Precompute `settle_at` per segment, so finding idle tracks needs no sampling and no hysteresis. |
@@ -365,7 +365,7 @@ fn deleting_a_row_slides_siblings_and_exits_in_place() {
   ([layout docs](https://motion.dev/docs/react-layout-animations)). It computes deltas in a
   projection tree so nested elements don't drift. Note that Motion's `visualDuration` = SwiftUI
   duration / 1.2 (Kit's motion rules). *Steal:* popLayout, layoutId, projection to keep paths
-  straight. *Avoid:* scale-based FLIP, which distorts text and needs corrections. Rune draws
+  straight. *Avoid:* scale-based FLIP, which distorts text and needs corrections. Hobel draws
   shapes parametrically instead.
 - **Flutter.** `AnimationController` ticks on the UI (now main) thread with `Simulation`s
   (`SpringSimulation`, `FrictionSimulation`), and the raster thread only draws. Since 3.29 (iOS and
@@ -408,7 +408,7 @@ v(t) is the analytic derivative (SpringSolver.swift:168-200).
   snap quantum*: 1/128 device px for geometry, 1/512 for opacity, 1/64 px for blur. So the final snap
   to `T` is invisible. After `settle_at` the track returns exactly `(T, 0)` and is retired.
 - **Conversions** at the boundaries: psychopomp's `SpringPlan::visual` multiplies duration by 1.2,
-  and Motion divides by 1.2 (Kit's motion rules and presets). Rune stores
+  and Motion divides by 1.2 (Kit's motion rules and presets). Hobel stores
   `(duration, bounce)` and exports ω and ζ.
 - **Other curves**, as segment kinds that sample analytically:
   - `Decay{k}` (fling, scroll inertia): `x = x0 + v0/k · (1 − e^{−kt})`, `v = v0 e^{−kt}`.
@@ -795,14 +795,14 @@ impl Clock {
 
 ### 2.17 motion traces
 
-Turn it on with `RUNE_MOTION_TRACE=<file>`, mirroring `SCRAWL_MOTION_TRACE`
+Turn it on with `HOBEL_MOTION_TRACE=<file>`, mirroring `SCRAWL_MOTION_TRACE`
 (`scrawl/src/ui/motion.rs:551-561`). When it's off it costs one `OnceLock` read. In tests,
 `app.record(..)` returns the trace in memory. The render thread writes after step 5, so the trace
 records **exactly what was presented**: post-snap and post-mask.
 
 ```jsonc
 {"type":"header","launch":"mail","width":1512,"height":982,"hz":120,"scale":2,
- "platform":"rune-macos","units":"pt","clock":"virtual"}
+ "platform":"hobel-macos","units":"pt","clock":"virtual"}
 {"t":1234.567,"n":1,"sc":1,
  "ev":["tx#41 Direct tap thread:7 SNAP","retarget thread:3.T REFLOW v=-212.4"],
  "ai":[[12,16,112,358,56,2,400]],                 // intent: [id,x,y,w,h,bits,ms] from Animate ops
@@ -815,7 +815,7 @@ records **exactly what was presented**: post-snap and post-mask.
 - **Flags** use the motion linter's bits (`analyze.ts:41-43`): animated 1, ancestorAnimated 2, scrolling 4,
   clipped 8, filtered 16, occluded 32. Intent classes are packed at `<<8` (own) and `<<16`
   (ancestor): position 1, size 2, opacity 4, shape 8, transition 16, reveal 32, contents 64.
-  Rune sets them from the actual track kinds, so the motion linter's "was this intended?" logic gets the
+  Hobel sets them from the actual track kinds, so the motion linter's "was this intended?" logic gets the
   truth instead of a guess.
 - **Events** carry the commit id, origin, token name and retarget velocities. Channels carry scroll
   offsets and, optionally, per-track progress.
@@ -832,7 +832,7 @@ records **exactly what was presented**: post-snap and post-mask.
   (generated Rust today). The render thread resolves tokens through a `TokenTable`.
 - Debug builds watch `~/.config/<app>/tune.json` (Scrawl's loop, `motion.rs:316-360`) and accept a
   knobs remote over WebSocket. A change retargets live tracks (§2.6).
-- `rune tune rust` prints the paste-back for the token defaults (`scrawl tune rust`,
+- `hobel tune rust` prints the paste-back for the token defaults (`scrawl tune rust`,
   `motion.rs:442-455`).
 - The trace logs token names, so a clip can be matched to the knob that produced it.
 
@@ -900,7 +900,7 @@ cx.presented(key!("thread", 3)) -> Option<PresentedRect>  // untracked snapshot
 
 ## Recommendation
 
-**Rune uses:**
+**Hobel uses:**
 - a **keyed retained tree built from pure view functions over `Model<T>` stores**, with model-level
   auto-tracking and queued `&mut` handlers;
 - a **type-erased `El`** for compile speed;
@@ -943,11 +943,11 @@ cx.presented(key!("thread", 3)) -> Option<PresentedRect>  // untracked snapshot
 5. **Matched geometry across clip and scroll ancestors.** Should the flight layer escape clipping
    (Flutter Hero) or stay under the chrome it's passing beneath (Kit's "emerge from behind")? This is
    probably per transition, which needs a z-policy API.
-6. **macOS scrolling.** Mixing OS-provided momentum with Rune's rubber band, spring-back and
+6. **macOS scrolling.** Mixing OS-provided momentum with Hobel's rubber band, spring-back and
    render-thread offset, plus the rule that web wheel deltas must never get inertia twice.
 7. **Determinism.** Cross-platform float math (deterministic `libm`), the order of commit
    application against forwarded input in tests, and time-scaling CA mirrors in lockstep.
-8. **System materials (Liquid Glass) in lockstep with Rune's Metal layer.** Either mirror tracks
+8. **System materials (Liquid Glass) in lockstep with Hobel's Metal layer.** Either mirror tracks
    into `CASpringAnimation`s evaluated with identical math (the launcher `eval_ca_spring_spec_at`), or drive
    CA every frame from the render thread with actions disabled (Scrawl's fixed `NSPanel` plus single
    `CATransaction`). Both have a one-frame-skew risk.

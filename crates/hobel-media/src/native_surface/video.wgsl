@@ -42,7 +42,7 @@ fn convert(a: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
 fn sample_linear(uv: vec2<f32>) -> vec4<f32> {
     return convert(textureSampleLevel(plane0, filtering, uv, 0.0), textureSampleLevel(plane1, filtering, uv, 0.0).rg);
 }
-// Apple's continuous corner (crates/rune/src/shaders/clip.wgsl `sd_continuous` / `sd_rounded`).
+// Apple's continuous corner (crates/hobel/src/shaders/clip.wgsl `sd_continuous` / `sd_rounded`).
 const CONTINUOUS_K: f32 = 1.52866483;
 fn sd_continuous(p: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
     let e = CONTINUOUS_K * r;

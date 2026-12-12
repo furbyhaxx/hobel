@@ -27,8 +27,8 @@ const SUB: u32 = 16;
 pub(super) const LINK_BASE: u64 = 0x8000;
 pub(super) const BLOCK_BASE: u64 = 0xD000;
 pub(super) const ICON_BASE: u64 = 0xF000;
-pub(super) const LINES_BOX_CLASS: &str = "\x1frune-lines";
-pub(super) const LINE_CLASS: &str = "\x1frune-line";
+pub(super) const LINES_BOX_CLASS: &str = "\x1fhobel-lines";
+pub(super) const LINE_CLASS: &str = "\x1fhobel-line";
 
 pub(crate) fn element_id(id: NodeId) -> AkId { AkId(id.0 << SUB) }
 pub(super) fn line_id(id: NodeId, line: usize) -> AkId { AkId((id.0 << SUB) | (1 + line as u64).min(LINK_BASE - 2)) }

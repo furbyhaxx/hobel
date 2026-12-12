@@ -123,7 +123,7 @@ pub struct WinitState {
     /// send `AboutToWait` and normally wakeup the user.
     pub dispatched_events: bool,
 
-    /// Rune: when true, any successful Wayland display read marks `dispatched_events = true`
+    /// Hobel: when true, any successful Wayland display read marks `dispatched_events = true`
     /// even when winit's own event sinks are empty, so foreign queues sharing the display
     /// dispatch on that turn without background reader threads.
     pub wake_on_wayland_read: bool,
@@ -346,11 +346,11 @@ impl OutputHandler for WinitState {
     fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
         let mut monitors = self.monitors.lock().unwrap();
         let output = MonitorHandle::new(output);
-        // Rune: `WinitState::new` seeds `monitors` from `output_state.outputs()`, and sctk's
+        // Hobel: `WinitState::new` seeds `monitors` from `output_state.outputs()`, and sctk's
         // initial `wl_output.done` invokes `new_output` for that same output. Deduplicate so
         // `monitors` never holds duplicate entries for one `wl_output`.
         upsert_monitor(&mut monitors, output, same_monitor);
-        // Rune: wake `AboutToWait` in case `wl_surface.enter` arrived before `wl_output.done`.
+        // Hobel: wake `AboutToWait` in case `wl_surface.enter` arrived before `wl_output.done`.
         self.dispatched_events = true;
     }
 
@@ -363,7 +363,7 @@ impl OutputHandler for WinitState {
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, removed: WlOutput) {
         let mut monitors = self.monitors.lock().unwrap();
         let removed = MonitorHandle::new(removed);
-        // Rune: remove every matching entry with `retain` so a duplicate can never leave a stale
+        // Hobel: remove every matching entry with `retain` so a duplicate can never leave a stale
         // monitor behind, and wake `AboutToWait` even without `wl_surface.leave`.
         if remove_monitor(&mut monitors, &removed, same_monitor) {
             self.dispatched_events = true;
@@ -389,7 +389,7 @@ impl CompositorHandler for WinitState {
         _: &WlSurface,
         _: &WlOutput,
     ) {
-        // Rune: wake `AboutToWait` so output-presence hooks see entry at scale 1 without resize.
+        // Hobel: wake `AboutToWait` so output-presence hooks see entry at scale 1 without resize.
         self.dispatched_events = true;
     }
 
@@ -400,7 +400,7 @@ impl CompositorHandler for WinitState {
         _: &WlSurface,
         _: &WlOutput,
     ) {
-        // Rune: wake `AboutToWait` so output-presence hooks see leave without resize.
+        // Hobel: wake `AboutToWait` so output-presence hooks see leave without resize.
         self.dispatched_events = true;
     }
 
@@ -475,13 +475,13 @@ sctk::delegate_shm!(WinitState);
 sctk::delegate_xdg_shell!(WinitState);
 sctk::delegate_xdg_window!(WinitState);
 
-/// Rune: compares two Wayland monitor handles by proxy identity first and global `wl_output`
+/// Hobel: compares two Wayland monitor handles by proxy identity first and global `wl_output`
 /// identifier second, so duplicate entries for one output always match.
 fn same_monitor(a: &MonitorHandle, b: &MonitorHandle) -> bool {
     a.proxy == b.proxy || a == b
 }
 
-/// Rune: inserts `item` into `monitors` or replaces its first match in place, removing any extra
+/// Hobel: inserts `item` into `monitors` or replaces its first match in place, removing any extra
 /// duplicates so `WinitState.monitors` never holds duplicate entries for one `wl_output`.
 fn upsert_monitor<T>(monitors: &mut Vec<T>, item: T, mut same: impl FnMut(&T, &T) -> bool) {
     if let Some(pos) = monitors.iter().position(|existing| same(existing, &item)) {
@@ -499,7 +499,7 @@ fn upsert_monitor<T>(monitors: &mut Vec<T>, item: T, mut same: impl FnMut(&T, &T
     }
 }
 
-/// Rune: removes every entry in `monitors` matching `removed`, returning whether any entry was
+/// Hobel: removes every entry in `monitors` matching `removed`, returning whether any entry was
 /// removed.
 fn remove_monitor<T>(
     monitors: &mut Vec<T>,
@@ -512,7 +512,7 @@ fn remove_monitor<T>(
 }
 
 #[cfg(test)]
-mod rune_monitor_tests {
+mod hobel_monitor_tests {
     use super::{remove_monitor, upsert_monitor};
 
     #[test]

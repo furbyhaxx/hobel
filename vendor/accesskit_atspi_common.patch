@@ -17,7 +17,7 @@ index cfcc46a..def48a3 100644
  
  pub(crate) struct NodeWrapper<'a>(pub(crate) &'a NodeRef<'a>);
  
-+/// Rune (vendor/accesskit_atspi_common.patch): a table cell with its place (ARIA's row and column
++/// Hobel (vendor/accesskit_atspi_common.patch): a table cell with its place (ARIA's row and column
 +/// index) reaches AT-SPI as a TableCell, its span and table with it, which Orca reads with a merged
 +/// cell.
 +fn is_table_cell(node: &NodeRef) -> bool {
@@ -33,7 +33,7 @@ index cfcc46a..def48a3 100644
      fn size_of_set(&self) -> Option<String> {
 -        self.0
 -            .size_of_set_from_container(&filter)
-+        // Rune (vendor/accesskit_atspi_common.patch): a levelled item in a flat tree carries its
++        // Hobel (vendor/accesskit_atspi_common.patch): a levelled item in a flat tree carries its
 +        // own level's set size; read it on item roles before falling back to the container, so
 +        // containers never report their children's count as their own sibling set size.
 +        (self.0.is_item_like() || self.0.role() == Role::Row)
@@ -47,7 +47,7 @@ index cfcc46a..def48a3 100644
          self.0.braille_role_description()
      }
  
-+    // Rune (vendor/accesskit_atspi_common.patch): expose `aria-current` as the AT-SPI2
++    // Hobel (vendor/accesskit_atspi_common.patch): expose `aria-current` as the AT-SPI2
 +    // `current` object attribute (W3C Core-AAM 1.2) for Orca and other Linux assistive tech.
 +    fn aria_current(&self) -> Option<&'static str> {
 +        match self.0.aria_current()? {
@@ -71,9 +71,9 @@ index cfcc46a..def48a3 100644
 +        if let Some(current) = self.aria_current() {
 +            attributes.insert("current", current.to_string());
 +        }
-+        // Rune (vendor/accesskit_atspi_common.patch): a heading's level, 1 to 9 (Chromium caps
++        // Hobel (vendor/accesskit_atspi_common.patch): a heading's level, 1 to 9 (Chromium caps
 +        // aria-level there), as Chromium and Firefox give it to AT-SPI ("level"), which Orca
-+        // reads ("heading level 2") and its heading-by-level keys go by. Rune sets AccessKit's
++        // reads ("heading level 2") and its heading-by-level keys go by. Hobel sets AccessKit's
 +        // level one less (`a11y/node.rs`), and ARIA's default is 2.
 +        if self.0.role() == Role::Heading {
 +            attributes.insert("level", self.0.level().map_or(2, |l| l + 1).clamp(1, 9).to_string());
@@ -144,7 +144,7 @@ index cfcc46a..def48a3 100644
          })
      }
  
-+    /// Rune (vendor/accesskit_atspi_common.patch): a table cell's row and column (0-based).
++    /// Hobel (vendor/accesskit_atspi_common.patch): a table cell's row and column (0-based).
 +    pub fn table_cell_position(&self) -> Result<(i32, i32)> {
 +        self.resolve(|node| {
 +            let d = node.data();
@@ -153,7 +153,7 @@ index cfcc46a..def48a3 100644
 +        })
 +    }
 +
-+    /// Rune (vendor/accesskit_atspi_common.patch): the rows and columns a table cell covers.
++    /// Hobel (vendor/accesskit_atspi_common.patch): the rows and columns a table cell covers.
 +    pub fn table_cell_span(&self) -> Result<(i32, i32)> {
 +        self.resolve(|node| {
 +            let d = node.data();
@@ -162,7 +162,7 @@ index cfcc46a..def48a3 100644
 +        })
 +    }
 +
-+    /// Rune (vendor/accesskit_atspi_common.patch): the table a cell is in.
++    /// Hobel (vendor/accesskit_atspi_common.patch): the table a cell is in.
 +    pub fn table_cell_table(&self) -> Result<Option<FullNodeId>> {
 +        self.resolve(|node| {
 +            let mut up = node.filtered_parent(&filter);

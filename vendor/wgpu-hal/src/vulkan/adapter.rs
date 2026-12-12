@@ -1331,7 +1331,7 @@ impl PhysicalDeviceProperties {
             extensions.push(khr::swapchain_mutable_format::NAME);
         }
 
-        // Optional `VK_KHR_incremental_present` (Rune: partial present damage hints via `VkPresentRegionsKHR`)
+        // Optional `VK_KHR_incremental_present` (Hobel: partial present damage hints via `VkPresentRegionsKHR`)
         if self.supports_extension(khr::incremental_present::NAME) {
             extensions.push(khr::incremental_present::NAME);
         }
@@ -3581,7 +3581,7 @@ enum Maintenance1FnSource {
     None,
 }
 
-/// Rune: picks where `vkTrimCommandPool` comes from.
+/// Hobel: picks where `vkTrimCommandPool` comes from.
 ///
 /// Uses `VK_KHR_maintenance1` when that extension is enabled, core Vulkan 1.1 when both
 /// the instance and device are at least Vulkan 1.1, and skips trimming otherwise.

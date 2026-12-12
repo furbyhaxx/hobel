@@ -1,14 +1,14 @@
 # 37. What to own next
 
-Reader: someone deciding whether Rune should replace another dependency (Taffy, Parley, winit,
+Reader: someone deciding whether Hobel should replace another dependency (Taffy, Parley, winit,
 an image decoder) or put the next week into its own runtime. This note re-runs
 [33](33-real-bottlenecks.md)'s four real-app workloads on current `dev` and ranks the parts
-Rune could own by what they cost now.
+Hobel could own by what they cost now.
 
-The short answer: there's nothing left worth owning. The dependencies Rune could replace now
+The short answer: there's nothing left worth owning. The dependencies Hobel could replace now
 cost little: Taffy is 1–4% of busy time outside a live resize, and 0.06–0.09 ms per committing
 frame in an agent client's chat. Shaping is at most 4.7%, and image decode and Markdown parsing
-are near zero. What costs now is Rune's own runtime:
+are near zero. What costs now is Hobel's own runtime:
 
 1. **Copying `Node`s in commit.** Memo reuse clones every reused node, each about 1.7 KB with
    its `Visual`, on every commit, and apply then drops the old copies. That is 15–20% of commit
@@ -25,16 +25,16 @@ frames over 8.3 ms, with p95 15 ms. Item 2 is its first fix.
 
 ## How it was measured
 
-- **Builds:** "Then" is the exact tree [33](33-real-bottlenecks.md) measured: Rune `c83aa06b`
-  with each app's code from that day. "Now" is Rune `dev` at `506f5421`, which matches
+- **Builds:** "Then" is the exact tree [33](33-real-bottlenecks.md) measured: Hobel `c83aa06b`
+  with each app's code from that day. "Now" is Hobel `dev` at `506f5421`, which matches
   `29df6816` apart from three commits that only move files, with each app's current code.
   So "now" includes app-side changes as well. The biggest is the team chat's timeline, which
   now builds only its mounted rows; that explains much of its type and resize gains.
-- **Rune changes in between:**
+- **Hobel changes in between:**
   - glyph quad replay (`f560da33`);
   - memo reuse of flattened slices and Taffy subtrees (`049a0b13`, `417da565`);
   - the resize fast path that now admits virtual lists (`d7cdefde`).
-- **Machine and builds:** `--profile perf` with `rune/frame-profile`, headless at scale 2, on a
+- **Machine and builds:** `--profile perf` with `hobel/frame-profile`, headless at scale 2, on a
   12-core M2 Max shared with other jobs (load 5–13). Each side has its own target dir.
 - **Runs:** each app ran 6 paired rounds after a warmup. Each round ran every scenario on both
   sides, alternating which side went first and the scenario order. Numbers are medians with
@@ -116,7 +116,7 @@ rise only because the frame around it got cheaper.
 | Board / diagram card | 15 → 33 | 1 → 4 | 5 → 4 | 3 → 1 | 1 → 1 | 1 → 2 | 0 → 0 | 7 → 4 |
 
 Parley's glyph iterators, which [33](33-real-bottlenecks.md) found at 15–26% of a scroll frame,
-are now 0–1.4%. What glyph emission still costs is Rune's own replay
+are now 0–1.4%. What glyph emission still costs is Hobel's own replay
 (`glyphs_in_band_cached`, `glyph_or_image`). Image decode and winit don't appear in any sample:
 the workloads load no images, and headless runs bypass winit's event loop.
 
@@ -168,14 +168,14 @@ main-thread busy time unless marked otherwise.
 
 | # | Candidate | Upper bound | Size | Risk | Verdict |
 |---|---|---|---|---|---|
-| 1 | (b) Smaller `Node`, starting with memo reuse moving nodes instead of cloning them | 15–20% of commit (0.35–0.6 ms per commit in the agent client's chat), plus paint-walk stride | Medium for the clone fix; large for a hot/cold split | Medium: apply's diffing and measure retries read the old nodes | **Own it**, in Rune. Stop cloning reused spans first, then split `Node` and `Visual` into hot and cold parts |
-| 2 | (i) Per-frame scans and ancestor walks: `subtree_exiting`, `highlight_target_in`, `layout_of`, `Keyed::new`, `in_scope` | 15–20% on the board's long card, under 2% elsewhere | Small | Low | **Fix in Rune.** Spiked below |
-| 3 | (i) `window_tree`: per-commit sets, string paths, linear finds; time row builders as view | 7–17% of commit | Small | Low | **Fix in Rune** |
+| 1 | (b) Smaller `Node`, starting with memo reuse moving nodes instead of cloning them | 15–20% of commit (0.35–0.6 ms per commit in the agent client's chat), plus paint-walk stride | Medium for the clone fix; large for a hot/cold split | Medium: apply's diffing and measure retries read the old nodes | **Own it**, in Hobel. Stop cloning reused spans first, then split `Node` and `Visual` into hot and cold parts |
+| 2 | (i) Per-frame scans and ancestor walks: `subtree_exiting`, `highlight_target_in`, `layout_of`, `Keyed::new`, `in_scope` | 15–20% on the board's long card, under 2% elsewhere | Small | Low | **Fix in Hobel.** Spiked below |
+| 3 | (i) `window_tree`: per-commit sets, string paths, linear finds; time row builders as view | 7–17% of commit | Small | Low | **Fix in Hobel** |
 | 4 | (i) Retained paint per subtree, translating cached spans on scroll | 25–62% of a scroll frame | Large | High: fades, clips, sticky headers, hover | **Later.** Scroll already fits the budget, so the gain is power |
 | 5 | (c) Per-frame arena | Allocation is 2–11% of busy time, 7–9% of commit; an arena reaches only frame-lifetime allocations | Medium–large | Medium | **Don't bother.** Items 1 and 3 remove most of the churn |
 | 6 | (d) Own flex and stack layout instead of Taffy | 1–4% outside resize; 8–10% self (≤ 25% with measure callbacks) on notes resize | Large | High | **Don't bother.** If resize needs it, skip clean subtrees within Taffy |
 | 7 | (e) Own shaper and a shaped-word cache | ≤ 4.7% everywhere | Large | High | **Don't bother** |
-| 8 | (f) Markdown parse and build in rune-kit | 0–7% now (was up to 22%) | Medium | Low | **Don't bother.** Memo already covers it |
+| 8 | (f) Markdown parse and build in hobel-kit | 0–7% now (was up to 22%) | Medium | Low | **Don't bother.** Memo already covers it |
 | 9 | (a) Flat glyph runs for text paint | Landed (`f560da33`); Parley iteration 15–26% → 0–1.4% | Done | — | **Done** |
 | 10 | (g) Own the macOS run loop and use CADisplayLink | Not visible headless; a windowed profile is needed | Large | High | **Don't own it for CPU.** Pacing or latency could justify it, but only with a windowed measurement |
 | 11 | (h) Image decode | 0% in these workloads | — | — | **Don't bother** |
@@ -228,7 +228,7 @@ one run and 1.86 to 1.81 ms in another. On the board's long card it saved 3.5% o
 allocations, but instructions moved −0.02% and −0.85% in two runs, and the commit-frame
 median was mixed (9.38 → 8.97 ms, then 7.94 → 8.11 ms). That's because memo reuse there moves
 nodes instead of dropping them, so `clear_old_nodes` is about 1% of busy time. There, commit
-is 32% of busy time: the app's view 42% of it, solve 15%, flatten 13.5%, and every Rune-side
+is 32% of busy time: the app's view 42% of it, solve 15%, flatten 13.5%, and every Hobel-side
 candidate above is under 1% of busy time. Not worth the churn. Numbers come from an M4 Pro
 under load 30–40, compared by median with outliers kept, headless, so GPU upload and
 presentation are left out.

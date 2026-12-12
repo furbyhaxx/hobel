@@ -665,13 +665,13 @@ pub struct ActiveEventLoop {
 }
 
 impl ActiveEventLoop {
-    /// Rune: opt into waking from `ControlFlow::Wait` on any Wayland display read.
+    /// Hobel: opt into waking from `ControlFlow::Wait` on any Wayland display read.
     #[inline]
     pub(crate) fn set_wake_on_wayland_read(&self, wake: bool) {
         self.state.borrow_mut().wake_on_wayland_read = wake;
     }
 
-    /// Rune: drops Wayland `WindowState` entries for every `Window` already dropped, queuing
+    /// Hobel: drops Wayland `WindowState` entries for every `Window` already dropped, queuing
     /// `xdg_toplevel.destroy`, `xdg_surface.destroy`, `wl_surface.destroy` and frame-subsurface
     /// destruction immediately. Drops `WindowState`s outside any `RefCell` borrow.
     pub(crate) fn reap_closed_wayland_windows(&self) {
@@ -850,7 +850,7 @@ enum PumpEventNotifierAction {
     Shutdown,
 }
 
-/// Rune: whether a completed Wayland source read should set `WinitState::dispatched_events`.
+/// Hobel: whether a completed Wayland source read should set `WinitState::dispatched_events`.
 fn should_mark_dispatched(
     read_ok: bool,
     wake_on_wayland_read: bool,

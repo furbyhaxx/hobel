@@ -688,7 +688,7 @@ impl NodeWrapper<'_> {
     }
 
     fn size_of_set(&self) -> Option<i32> {
-        // Rune (vendor/accesskit_windows.patch): a levelled item in a flat tree carries its own
+        // Hobel (vendor/accesskit_windows.patch): a levelled item in a flat tree carries its own
         // level's set size; read it on item roles before falling back to the container, so
         // containers never report their children's count as their own sibling set size.
         (self.node.is_item_like() || self.node.role() == Role::Row)
@@ -738,7 +738,7 @@ impl NodeWrapper<'_> {
         self.node.is_dialog()
     }
 
-    // Rune (vendor/accesskit_windows.patch): headings and landmarks as UIA reports them, which
+    // Hobel (vendor/accesskit_windows.patch): headings and landmarks as UIA reports them, which
     // Narrator's and NVDA's heading and landmark navigation read, as Chromium maps ARIA's.
     fn heading_level(&self) -> Option<i32> {
         if self.node.role() != Role::Heading {
@@ -958,7 +958,7 @@ impl PlatformNode {
         })
     }
 
-    /// Rune: if this node is a long field ([`long_text`]), its range `f` picks, in its value's
+    /// Hobel: if this node is a long field ([`long_text`]), its range `f` picks, in its value's
     /// bytes.
     fn long_range(&self, f: impl FnOnce(Text, &TextSelection) -> (usize, usize)) -> Result<Option<ITextRangeProvider>> {
         self.resolve(|node| {
@@ -1339,7 +1339,7 @@ macro_rules! patterns {
             ) {
                 $(if self.$is_supported() && old.$is_supported() {
                     $(
-                    // Rune: a long field's unchanged value isn't copied twice to UTF-16 to find
+                    // Hobel: a long field's unchanged value isn't copied twice to UTF-16 to find
                     // it unchanged (14.5 MB each way at 200,000 lines, on every caret move).
                     if !(stringify!($getter) == "value" && long_value_unchanged(&self.node, &old.node)) {
                         let old_value = old.$getter();
@@ -1401,7 +1401,7 @@ properties! {
     (UIA_LocalizedLandmarkTypePropertyId, localized_landmark_type)
 }
 
-// Rune (vendor/accesskit_windows.patch): a table cell's place and span (UIA GridItem: Row, Column,
+// Hobel (vendor/accesskit_windows.patch): a table cell's place and span (UIA GridItem: Row, Column,
 // RowSpan, ColumnSpan, ContainingGrid) and its table's size (UIA Grid: RowCount, ColumnCount,
 // GetItem), from ARIA's row and column index, span and count, which Narrator reads with a merged
 // cell ("spans 2 rows").

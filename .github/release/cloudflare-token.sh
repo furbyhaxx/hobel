@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Mints a short-lived Cloudflare token for the current release job from the token issuer
-# (anomalyco/secrets). Run after aws-actions/configure-aws-credentials has assumed
+# Mints a short-lived Cloudflare token for the current release job.
+# Run after aws-actions/configure-aws-credentials has assumed
 # arn:aws:iam::604439173067:role/github/opencode-release: the Lambda identifies the role from the
 # SigV4 signature and mints only the `opencode/release` token. No repo, stage, permission or TTL
 # is sent in the request, and the token is pinned to the runner's IP for 30 minutes.

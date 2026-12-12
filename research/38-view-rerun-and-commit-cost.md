@@ -51,12 +51,12 @@ Rust evaluates arguments eagerly: in `parent.child(helper(state, cx))`, `helper`
 and built its `El` tree before `parent.child` sees anything, and `&S` is a plain shared reference
 with no field-read tracking. Skipping arbitrary `fn(&S, &mut Cx<S>) -> El` helpers without `memo`
 would require either reactive state handles or a view macro/compiler rewrite. Automatic skipping in
-plain Rust therefore covers the two boundaries Rune already owns: `virtual_rows` closures when `&S`
+plain Rust therefore covers the two boundaries Hobel already owns: `virtual_rows` closures when `&S`
 didn't change, and pure-data component builders (`Markdown::render`).
 
 ## Headless numbers, before → after
 
-Built with `--profile perf` and `rune-kit/markdown,frame-profile`, headless at scale 2 on an idle
+Built with `--profile perf` and `hobel-kit/markdown,frame-profile`, headless at scale 2 on an idle
 Apple Silicon worker. Paired over 7 alternating rounds (`A B`, `B A`, …) with outliers kept,
 compared by median. Headless figures leave out GPU upload, Metal/wgpu submission, window-server
 events and presentation.

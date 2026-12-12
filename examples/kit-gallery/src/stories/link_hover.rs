@@ -2,12 +2,12 @@
 
 use super::*;
 
-const LINK_HOVER_MD: &str = "Rest the pointer over [@alex](mention:alex), inspect [issue #867](https://github.com/anomalyco/hobel/issues/867), or hover [a longer wrapped link that continues onto a second line inside the column](https://hobel.dev/docs/links) to anchor a URL preview card to the hit line box.";
+const LINK_HOVER_MD: &str = "Rest the pointer over [@alex](mention:alex), inspect [issue #867](https://github.com/furbyhaxx/hobel/issues/867), or hover [a longer wrapped link that continues onto a second line inside the column](https://hobel.dev/docs/links) to anchor a URL preview card to the hit line box.";
 
 fn preview_copy(url: &str) -> (&'static str, &'static str) {
     match url {
         "mention:alex" => ("@alex", "Maintainer · Online — hover card anchored to inline mention"),
-        "https://github.com/anomalyco/hobel/issues/867" => ("Issue #867", "Markdown link hover callback with hovered URL and rect"),
+        "https://github.com/furbyhaxx/hobel/issues/867" => ("Issue #867", "Markdown link hover callback with hovered URL and rect"),
         "https://hobel.dev/docs/links" => ("Wrapped link", "Anchored to whichever line box of the wrapped link the pointer entered"),
         _ => ("Link preview", "Hovered inline link"),
     }

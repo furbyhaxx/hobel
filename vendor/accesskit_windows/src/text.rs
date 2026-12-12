@@ -28,7 +28,7 @@ use crate::{
     util::*,
 };
 
-/// A range in published text runs, or (Rune) in a long field's value ([`long_text`]).
+/// A range in published text runs, or (Hobel) in a long field's value ([`long_text`]).
 #[derive(Clone, PartialEq)]
 enum State {
     Runs(WeakRange),

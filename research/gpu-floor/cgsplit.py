@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Split a callgrind profile's instructions into Rune, wgpu, wgpu-core, wgpu-hal, driver and
+"""Split a callgrind profile's instructions into Hobel, wgpu, wgpu-core, wgpu-hal, driver and
 other, and count the driver entry points that non-driver code calls.
 
     cgsplit.py PROFILE [--frames N | --frame-fn SUBSTRING] [--top N]
@@ -31,7 +31,7 @@ CRATES = {
     "vk_floor": "probe",
     "dx12_floor": "probe",
 }
-COMPONENTS = ("rune", "probe", "wgpu", "wgpu-core", "wgpu-hal", "driver", "platform", "other")
+COMPONENTS = ("hobel", "probe", "wgpu", "wgpu-core", "wgpu-hal", "driver", "platform", "other")
 
 
 def crate_of(name):
@@ -52,8 +52,8 @@ def classify(name, obj):
         return None
     if crate in CRATES:
         return CRATES[crate]
-    if crate.startswith("rune") or crate in ("overlay_hud_cost", "upload_bench", "layout_text_cost"):
-        return "rune"
+    if crate.startswith("hobel") or crate in ("overlay_hud_cost", "upload_bench", "layout_text_cost"):
+        return "hobel"
     if crate in ("winit", "x11rb", "x11_dl", "wayland_client", "wayland_backend", "calloop", "sctk", "smithay_client_toolkit"):
         return "platform"
     return None

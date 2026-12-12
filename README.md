@@ -95,3 +95,7 @@ On Windows, the default MSVC toolchain (`x86_64-pc-windows-msvc`) needs only the
 [Framework Docs](crates/hobel/README.md) · [CLI & `Hobel.toml`](crates/hobel-cli/README.md) · [Components](crates/hobel-kit/README.md) · [Android](ANDROID.md) · [iOS](IOS.md) · [Web](WEB.md) · [Examples](examples) · [Changelog](CHANGELOG.md)
 
 MIT License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party assets bundled in Hobel.
+
+## Credits
+
+Thanks to [anomalyco/rune](https://github.com/anomalyco/rune) for the foundation Hobel builds on, and to the authors of `@anomalyco/site` for the original docs styles and highlighter.

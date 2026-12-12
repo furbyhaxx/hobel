@@ -11,7 +11,7 @@
 #   - `PathBuilder::conic_to`, `set_conic_tolerance` and `AutoConicToQuads` are public.
 #   - `set_keep_conics` retains weighted conic segments for SVG arcs; the stroker fits the two
 #     contours against the conic itself instead of fitting against quadratic approximations;
-#   - the package is renamed to `rune-tiny-skia-path` (keeping `[lib] name = "tiny_skia_path"`)
+#   - the package is renamed to `hobel-tiny-skia-path` (keeping `[lib] name = "tiny_skia_path"`)
 #     so git consumers do not collide with crates.io's `tiny-skia-path` (used by `resvg`/`usvg`).
 # Run it when tiny-skia-path is bumped, then build: a patch that no longer applies fails here,
 # and the changes go back in by hand.

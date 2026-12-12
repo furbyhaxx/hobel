@@ -92,7 +92,7 @@ impl<'a> From<ShapeInstanceKey<'a>> for ShapeInstanceId {
     }
 }
 
-/// A shaped run's font metrics: its font instance at a size (Rune: vendor/parley_engine.patch).
+/// A shaped run's font metrics: its font instance at a size (Hobel: vendor/parley_engine.patch).
 pub(crate) struct RunMetricsId {
     instance: ShapeInstanceId,
     font_size: u32,

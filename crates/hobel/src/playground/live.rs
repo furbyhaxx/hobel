@@ -62,7 +62,7 @@ fn order_triggers(mut keys: Vec<(char, &'static str)>) -> Vec<(char, &'static st
 
 /// Non-generic playground UI state, story metadata, navigation, chrome and own-state stages.
 ///
-/// Compiled once in `librune` instead of per app state type `S`; [`Live<S>`] wraps this beside
+/// Compiled once in `libhobel` instead of per app state type `S`; [`Live<S>`] wraps this beside
 /// the typed scene/page hooks.
 pub(crate) struct LiveCore {
     pub(super) scene_count: usize,

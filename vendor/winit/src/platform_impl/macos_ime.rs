@@ -1,4 +1,4 @@
-//! Rune: pure-Rust state machine for macOS `NSTextInputClient` / `keyDown:` IME transitions,
+//! Hobel: pure-Rust state machine for macOS `NSTextInputClient` / `keyDown:` IME transitions,
 //! used by `platform_impl::macos::view::WinitView` and unit-tested on all platforms.
 
 /// Per-view IME lifecycle state.

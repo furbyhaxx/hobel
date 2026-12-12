@@ -1,0 +1,1 @@
+- Fix `scripts/hobel-dev` `staged_workspace()` to match CRLF (`\r\n`) `[workspace]` headers so mirrored workspace manifests prune unstaged `members` and `default-members` on Windows-origin `Cargo.toml` files.

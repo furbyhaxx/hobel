@@ -167,7 +167,7 @@ pub struct InstanceShared {
     memory_budget_thresholds: wgt::MemoryBudgetThresholds,
     debug_utils: Option<DebugUtils>,
     get_physical_device_properties: Option<khr::get_physical_device_properties2::Instance>,
-    /// Rune: ICD libraries opened with `RTLD_NODELETE` for `VK_LUNARG_direct_driver_loading`.
+    /// Hobel: ICD libraries opened with `RTLD_NODELETE` for `VK_LUNARG_direct_driver_loading`.
     /// `InstanceShared::drop` destroys `raw` (`vkDestroyInstance`) before any field drops;
     /// declaring `_direct_drivers` before `entry` then releases our handle while `libvulkan.so`
     /// is still open, and `RTLD_NODELETE` prevents `dlclose` from unmapping driver code or
@@ -285,7 +285,7 @@ impl Surface {
             .set_next_present_time(present_timing);
     }
 
-    /// Rune: the only rectangles the next present changed, in the swap chain's pixels
+    /// Hobel: the only rectangles the next present changed, in the swap chain's pixels
     /// (`[left, top, right, bottom]` each). Empty means the whole surface. Ignored when the
     /// surface is unconfigured, not a native Vulkan swap chain, or the device did not enable
     /// `VK_KHR_incremental_present`. Cleared by present, acquire or discard.
@@ -299,7 +299,7 @@ impl Surface {
         }
     }
 
-    /// Rune: whether this surface's active swap chain can forward partial present rectangles via
+    /// Hobel: whether this surface's active swap chain can forward partial present rectangles via
     /// `VK_KHR_incremental_present`.
     pub fn presents_rects(&self) -> bool {
         let swapchain = self.swapchain.read();
@@ -356,7 +356,7 @@ struct DeviceExtensionFunctions {
     debug_utils: Option<ext::debug_utils::Device>,
     draw_indirect_count: Option<khr::draw_indirect_count::Device>,
     timeline_semaphore: Option<ExtensionFn<khr::timeline_semaphore::Device>>,
-    /// Rune: `vkTrimCommandPool` from `VK_KHR_maintenance1` or core Vulkan 1.1
+    /// Hobel: `vkTrimCommandPool` from `VK_KHR_maintenance1` or core Vulkan 1.1
     /// (gfx-rs/wgpu#10880).
     maintenance1: Option<ExtensionFn<khr::maintenance1::Device>>,
     ray_tracing: Option<RayTracingDeviceExtensionFunctions>,

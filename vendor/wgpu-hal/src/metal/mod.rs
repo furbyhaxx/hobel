@@ -1292,7 +1292,7 @@ pub struct Fence {
 }
 
 /// Logs the failure of `cmd_buf` if it ended with an error, and returns whether it did: any error
-/// loses the device, as in Dawn and gfx-rs/wgpu#10875 (a Rune patch until a wgpu release has it).
+/// loses the device, as in Dawn and gfx-rs/wgpu#10875 (a Hobel patch until a wgpu release has it).
 fn command_buffer_failed(cmd_buf: &ProtocolObject<dyn MTLCommandBuffer>) -> bool {
     if cmd_buf.status() != MTLCommandBufferStatus::Error {
         return false;

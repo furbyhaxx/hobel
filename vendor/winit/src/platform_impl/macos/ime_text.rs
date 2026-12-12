@@ -1,4 +1,4 @@
-//! Rune: what `Ime::Preedit` can't carry, beside it. The app's text around its selection, for
+//! Hobel: what `Ime::Preedit` can't carry, beside it. The app's text around its selection, for
 //! `selectedRange` and `attributedSubstringForProposedRange:` (reconversion), a composition's
 //! clauses from `setMarkedText:`'s attributes, and the range a reconversion replaces.
 

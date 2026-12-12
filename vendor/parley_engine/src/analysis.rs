@@ -150,7 +150,7 @@ impl AnalysisDataSources {
     }
 }
 
-/// The segmenters an [`Analyzer`] has made, kept for its next texts (Rune:
+/// The segmenters an [`Analyzer`] has made, kept for its next texts (Hobel:
 /// vendor/parley_engine.patch). Making one looks up its rule data and, with `complex-scripts`,
 /// loads the dictionaries; they're `'static` and `Copy`, so a kept one is the same value a new
 /// one would be.
@@ -177,7 +177,7 @@ impl Segmenters {
     }
 }
 
-// `line-dictionaries` (Rune: vendor/parley_engine.patch): the line segmenter's Thai, Lao, Khmer and
+// `line-dictionaries` (Hobel: vendor/parley_engine.patch): the line segmenter's Thai, Lao, Khmer and
 // Burmese dictionaries without the word segmenter's (Chinese and Japanese words come from the host's
 // `dictionary` segmenter instead).
 #[cfg(any(feature = "complex-scripts", feature = "line-dictionaries"))]
@@ -650,7 +650,7 @@ pub(crate) fn analyze_text(
     }
 
     // Words, and in Thai, Lao, Khmer and Burmese line breaks, that the host's dictionary finds
-    // (`dictionary`; Rune: vendor/parley_engine.patch).
+    // (`dictionary`; Hobel: vendor/parley_engine.patch).
     let mut dictionary = crate::dictionary::Words::of(text, |c| data_sources.properties(c));
     let before = line_boundary_positions.len();
     line_boundary_positions.extend(dictionary.line_breaks());

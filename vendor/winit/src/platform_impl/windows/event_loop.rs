@@ -951,7 +951,7 @@ fn create_event_target_window() -> HWND {
             util::get_instance_handle(),
             ptr::null(),
         );
-        // Rune: cloaked before it's made visible, so what walks the desktop's windows never meets
+        // Hobel: cloaked before it's made visible, so what walks the desktop's windows never meets
         // it: UI Automation (screen readers) listed it as an unnamed 22x22 pane at 0,0, and window
         // pickers that skip cloaked windows skip it. A cloaked window still gets WM_PAINT; a
         // message-only or hidden one doesn't.
@@ -1149,7 +1149,7 @@ unsafe fn public_window_callback_inner(
 
     let keyboard_callback = || {
         use crate::event::WindowEvent::KeyboardInput;
-        // Rune: a bare WM_CHAR is dropped while an input method's composition is open.
+        // Hobel: a bare WM_CHAR is dropped while an input method's composition is open.
         let ime_composing =
             msg == WM_CHAR && userdata.window_state_lock().ime_state != ImeState::Disabled;
         let events = userdata.key_event_builder.process_message(

@@ -2,7 +2,7 @@
 //!
 //! `Runtime<S>` projects its trailing `S`-dependent fields into `AppRef<'_, S>` or
 //! `AppRefMut<'_, S>`, which implement `ViewDriver` and `AppDriver`. Every method on
-//! `RuntimeCore` and `Measurement` compiles once in `librune.rlib` instead of being
+//! `RuntimeCore` and `Measurement` compiles once in `libhobel.rlib` instead of being
 //! monomorphized per app state type.
 
 use std::marker::PhantomData;

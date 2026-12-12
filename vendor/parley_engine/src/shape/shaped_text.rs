@@ -80,7 +80,7 @@ impl FontMetrics {
         variations: &[parlance::FontVariation],
     ) -> Option<Self> {
         // A style's metrics depend on its font instance, size and variations alone; a style
-        // table asks for the same few again in every layout (Rune: vendor/parley_engine.patch).
+        // table asks for the same few again in every layout (Hobel: vendor/parley_engine.patch).
         #[cfg(feature = "std")]
         {
             type Memo = Vec<(u64, u32, fontique::Synthesis, u32, Vec<parlance::FontVariation>, Option<FontMetrics>)>;

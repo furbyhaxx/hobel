@@ -37,7 +37,7 @@ use crate::{
     util::*,
 };
 
-/// Rune (vendor/accesskit_macos.patch): a table cell's place and span as AppKit's
+/// Hobel (vendor/accesskit_macos.patch): a table cell's place and span as AppKit's
 /// NSAccessibilityCell has them (`AXRowIndexRange`, `AXColumnIndexRange`), from ARIA's row and
 /// column index and span: VoiceOver reads a merged cell's rows and columns. A cell without a row
 /// index of its own takes its row's, as ARIA's `aria-rowindex` on a row applies to its cells.
@@ -55,13 +55,13 @@ fn cell_range(node: &NodeRef, row: bool) -> Option<NSRange> {
     index.map(|i| NSRange::new(i, span.unwrap_or(1).max(1)))
 }
 
-/// Rune: bytes `a..b` of a long field's value ([`long_text`]) as AppKit's range.
+/// Hobel: bytes `a..b` of a long field's value ([`long_text`]) as AppKit's range.
 fn long_ns_range(text: Text, a: usize, b: usize, key: u64) -> NSRange {
     let (start, len) = text.utf16_span_with(a, b, key);
     NSRange::new(start, len)
 }
 
-/// Rune: AppKit's range in a long field's value as bytes.
+/// Hobel: AppKit's range in a long field's value as bytes.
 fn long_bytes(text: Text, range: NSRange, key: u64) -> (usize, usize) {
     (
         text.from_utf16_with(range.location, key),
@@ -69,7 +69,7 @@ fn long_bytes(text: Text, range: NSRange, key: u64) -> (usize, usize) {
     )
 }
 
-/// Rune: the character at `index` (UTF-16) in a long field's value.
+/// Hobel: the character at `index` (UTF-16) in a long field's value.
 fn long_char(text: Text, index: usize, key: u64) -> NSRange {
     let at = text.from_utf16_with(index, key);
     long_ns_range(text, at, text.next(at, Unit::Character), key)
@@ -77,7 +77,7 @@ fn long_char(text: Text, index: usize, key: u64) -> NSRange {
 
 const SCROLL_TO_VISIBLE_ACTION: &str = "AXScrollToVisible";
 
-// Rune (vendor/accesskit_macos.patch): WebKit/Chromium `AXARIACurrent` token for VoiceOver.
+// Hobel (vendor/accesskit_macos.patch): WebKit/Chromium `AXARIACurrent` token for VoiceOver.
 fn aria_current_str(node: &NodeRef) -> Option<&'static str> {
     match node.aria_current()? {
         AriaCurrent::False => None,
@@ -179,7 +179,7 @@ fn ns_role(node: &NodeRef) -> &'static NSAccessibilityRole {
             Role::Grid => NSAccessibilityTableRole,
             Role::Group => NSAccessibilityGroupRole,
             Role::Header => NSAccessibilityGroupRole,
-            // Rune (vendor/accesskit_macos.patch): AppKit's heading role, which VoiceOver's
+            // Hobel (vendor/accesskit_macos.patch): AppKit's heading role, which VoiceOver's
             // rotor and VO-Command-H find, as WebKit and Chromium give it. The published
             // "Heading" is no role VoiceOver knows.
             Role::Heading => ns_string!("AXHeading"),
@@ -210,7 +210,7 @@ fn ns_role(node: &NodeRef) -> &'static NSAccessibilityRole {
             Role::Ruby => NSAccessibilityGroupRole,
             Role::RubyAnnotation => NSAccessibilityUnknownRole,
             Role::ScrollBar => NSAccessibilityScrollBarRole,
-            // Rune (vendor/accesskit_macos.patch): AppKit's scroll area role (`AXScrollArea`),
+            // Hobel (vendor/accesskit_macos.patch): AppKit's scroll area role (`AXScrollArea`),
             // as WebKit and Chromium expose scrolling containers so VoiceOver announces
             // "scroll area" instead of "unknown".
             Role::ScrollView => NSAccessibilityScrollAreaRole,
@@ -418,8 +418,8 @@ impl NodeWrapper<'_> {
                 return Some(Value::String(label));
             }
         }
-        // Rune (vendor/accesskit_macos.patch): a heading's value is its level, as WebKit and
-        // Chromium give VoiceOver ("heading level 2"); Rune sets AccessKit's level one less
+        // Hobel (vendor/accesskit_macos.patch): a heading's value is its level, as WebKit and
+        // Chromium give VoiceOver ("heading level 2"); Hobel sets AccessKit's level one less
         // (`a11y/node.rs`), and ARIA's default is 2.
         if self.0.role() == Role::Heading {
             return Some(Value::Number(self.0.level().map_or(2, |l| l + 1).clamp(1, 9) as f64));
@@ -457,7 +457,7 @@ fn downcast_ref<T: ClassType>(obj: &NSObject) -> Option<&T> {
         .then(|| unsafe { &*(obj as *const NSObject).cast::<T>() })
 }
 
-// Rune (vendor/accesskit_macos.patch): target object for `NSAccessibilityCustomAction`
+// Hobel (vendor/accesskit_macos.patch): target object for `NSAccessibilityCustomAction`
 // (which holds its target weakly, so `PlatformNodeIvars::custom_action_targets` retains it).
 struct CustomActionTargetIvars {
     context: Weak<Context>,
@@ -1312,7 +1312,7 @@ declare_class!(
             .flatten()
         }
 
-        // Rune (vendor/accesskit_macos.patch): a table cell's rows and columns (`cell_range`).
+        // Hobel (vendor/accesskit_macos.patch): a table cell's rows and columns (`cell_range`).
         #[method(accessibilityRowIndexRange)]
         fn row_index_range(&self) -> NSRange {
             self.resolve(|node| cell_range(node, true)).flatten().unwrap_or(NSRange::new(0, 0))
@@ -1424,7 +1424,7 @@ declare_class!(
         // of the legacy methods below only needs to cover actions not already
         // handled by the newer methods.
 
-        // Rune (vendor/accesskit_macos.patch): expose AccessKit custom actions to VoiceOver's
+        // Hobel (vendor/accesskit_macos.patch): expose AccessKit custom actions to VoiceOver's
         // Actions rotor as `NSAccessibilityCustomAction` entries.
         #[method_id(accessibilityCustomActions)]
         fn custom_actions(&self) -> Option<Id<NSArray<NSAccessibilityCustomAction>>> {

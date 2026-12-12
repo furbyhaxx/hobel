@@ -1,4 +1,4 @@
-// Shared clip maths: the uber shader and compositor shaders (`rune::render::CLIP_WGSL`) use these.
+// Shared clip maths: the uber shader and compositor shaders (`hobel::render::CLIP_WGSL`) use these.
 // `clip_alpha(p, clip, fade)` takes a window device-pixel position, an instance's `clip` and its
 // `fade` words (`vec4<u32>`), and returns the coverage of its rectangular, soft-edged and rounded
 // (circular or continuous) clip.

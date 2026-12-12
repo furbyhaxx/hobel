@@ -46,7 +46,7 @@ const NAGA_LOCATION_SEMANTIC: &[u8] = c"LOC".to_bytes();
 // (+0xB292C), and its five initialize*Pass functions use bare InterlockedCompareExchange
 // guards that return immediately without waiting for the winning thread to finish
 // registerPass. When two threads enter CreatePipelineState with DXBC concurrently (for
-// example Rune's beside, start_pinned, effect_warm, start_lcd, or rune-video-pipeline),
+// example Hobel's beside, start_pinned, effect_warm, start_lcd, or hobel-video-pipeline),
 // Thread A's DenseMap::find can observe an empty map (it == nullptr) while Thread B
 // allocates PassInfoMap.Buckets before Thread A computes end(), causing a null+0x8 read
 // (0xC0000005 at dxilconv.dll+0xB28E5). Guarding only the raw FFI calls covers every
@@ -205,7 +205,7 @@ impl super::Device {
         })
     }
 
-    /// Rune: the device's own indirect command signatures (`LazyCommandSignatures`), which
+    /// Hobel: the device's own indirect command signatures (`LazyCommandSignatures`), which
     /// `Device::new` made with the device.
     pub(super) fn create_command_signatures(
         raw: &Direct3D12::ID3D12Device,
@@ -284,13 +284,13 @@ impl super::Device {
         signature.ok_or(crate::DeviceError::Unexpected)
     }
 
-    /// Rune: the highest value `fence` has reached, or None once the device is removed. A
+    /// Hobel: the highest value `fence` has reached, or None once the device is removed. A
     /// removed device's fence reads `u64::MAX` (a GPU reset after a timeout, a driver update, a
     /// GPU unplugged), which wgpu-core would take as every submission finished: each pending
     /// work-done callback and buffer map would complete as if its work had run. Reporting the
     /// value the fence last really reached leaves them pending, which they are: they will never
     /// finish. An error here instead would make wgpu's `Device::poll` panic ("Parent device is
-    /// lost"). The removal itself is seen by the caller (Rune's `rune_gpu::health::removed`) and
+    /// lost"). The removal itself is seen by the caller (Hobel's `hobel_gpu::health::removed`) and
     /// by wgpu at the device's next submission, whose signal fails.
     fn reached(&self, fence: &super::Fence) -> Option<crate::FenceValue> {
         let value = unsafe { fence.raw.GetCompletedValue() };
@@ -2495,7 +2495,7 @@ impl crate::Device for super::Device {
 
             log::trace!("Waiting for fence value {value} for {remaining_wait_duration:?}");
 
-            // Rune: in slices of at most 100 ms, reading the fence again after each. A fence can
+            // Hobel: in slices of at most 100 ms, reading the fence again after each. A fence can
             // read `u64::MAX` a moment before D3D12 reports the removal; `reached` then gives the
             // last real value, and the auto-reset event, already fired by that `u64::MAX`, never
             // fires again: one wait for the whole timeout (`INFINITE` for `wait_indefinitely`)

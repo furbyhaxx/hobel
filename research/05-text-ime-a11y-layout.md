@@ -10,7 +10,7 @@
 - **Never re-rasterize hinted glyphs on every frame of a spring transform.** Vello's `glifo` (`vello/glifo/src/glyph.rs:1702-1731`) folds uniform transform scale into `draw_font_size` and hashes `size.to_bits()`, thrashing the glyph atlas and causing stem-hinting pop on every frame of a 120 Hz spring animation. During active transforms, lock glyphs to unhinted/linear-metrics outlines rasterized at the target (or octave-stepped) scale and sample bilinearly, or promote large/hero animated text (`> 28px` or explicitly tagged) to Rive-style per-glyph vector paths (`rive-runtime/src/text/text.cpp:544-592`).
 - **Use a unified `SumTree`-backed rope + display map for all text editing, from single-line inputs to multi-megabyte buffers.** Zed's concurrent B+ tree `SumTree` (`zed/crates/sum_tree/src/sum_tree.rs`, `TREE_BASE = 6`) maintains UTF-8 bytes, UTF-16 code units (required by Apple/Windows/Web IME), UTF-32 chars, line breaks, and soft-wrap display rows in $O(\log N)$ time with zero-copy `Arc` snapshots.
 - **Implement native platform IME protocols directly on desktop and iOS, with a sliding-window `<textarea>` + `EditContext` hybrid on Web.** Direct `NSTextInputClient` (macOS), `UITextInput` + `UIEditMenuInteraction` subclass (iOS, stealing GPUI's deferred `reconcileTextInput` in `gpui_ios/src/ios/text_input.rs:197-318`), `ITfThreadMgr`/`ImmGetCompositionStringW` (Windows), and `zwp_text_input_v3` (Wayland) avoid hidden-native-widget desynchronization while preserving marked text, candidate window anchoring, Dictation, and Apple Writing Tools.
-- **AccessKit (`v0.24` / 2026) is the clear winner for cross-platform accessibility and doubles as Rune's agent-inspector tree.** AccessKit now covers macOS (`accesskit_macos`), Windows (`accesskit_windows`), Linux AT-SPI (`accesskit_unix`), Android (`accesskit_android`), and iOS (`accesskit_ios`, `accesskit/adapters/ios/src/node.rs`). Building a single retained `accesskit::TreeUpdate` per frame gives VoiceOver/TalkBack/NVDA and AI testing/automation agents (`cua-driver`) one canonical semantic tree with roles, bounds, values, and deterministic `ActionRequest` dispatch.
+- **AccessKit (`v0.24` / 2026) is the clear winner for cross-platform accessibility and doubles as Hobel's agent-inspector tree.** AccessKit now covers macOS (`accesskit_macos`), Windows (`accesskit_windows`), Linux AT-SPI (`accesskit_unix`), Android (`accesskit_android`), and iOS (`accesskit_ios`, `accesskit/adapters/ios/src/node.rs`). Building a single retained `accesskit::TreeUpdate` per frame gives VoiceOver/TalkBack/NVDA and AI testing/automation agents (`cua-driver`) one canonical semantic tree with roles, bounds, values, and deterministic `ActionRequest` dispatch.
 - **Adopt a two-path layout architecture: `Taffy` (`v0.9.x`) for general Flexbox/CSS Grid UI + a `SumTree`-indexed height cache for virtualized lists + first-class layout interpolation hooks.** `Taffy` is heavily optimized (1.6 ms for 1,000 nodes vs Yoga's 1.5 ms on M1 Pro; 59 ms vs 84 ms on 100k Twitter feed nodes) and matches CSS mental models that LLMs write fluently, whereas `Pretext` + `SumTree` prefix-sum heights eliminate the 106.4 ms SwiftUI `sizeThatFits` bottleneck (a private iOS layout benchmark), dropping 500-paragraph resize passes to 2.6 ms.
 
 ---
@@ -73,7 +73,7 @@
 ### 2.3 Truncation, Ellipsis, and SwiftUI/TextKit 2 Soft Fade Masks
 
 - **Why ellipsis (`…`) layout is expensive when naively implemented:** Shaping an ellipsis string and re-shaping the truncated line tail on every resize requires mutating the glyph stream. GPUI (`zed/crates/gpui/src/text_system/line_wrapper.rs`) measures the ellipsis width once per font/size and truncates at cluster boundaries, while SwiftUI/TextKit 2 (`NSTextLayoutManager`) supports both glyph-replacement ellipsis and visual fade masks.
-- **Soft fade masks instead of `…`:** In modern streaming chat and card UIs (and animated label containers), hard `…` glyph substitution causes jarring character popping as width animates or tokens stream in. Rendering the full shaped line clipped to the container rect with a **horizontal alpha gradient mask** over the trailing `16–24px` (in linear alpha space, direction-aware for LTR/RTL) requires **zero re-shaping during width animations**, never pops glyphs, and signals overflow cleanly. Rune should support both `Overflow::Ellipsis` (cached ellipsis cluster substitution on `max_lines`) and `Overflow::FadeMask { tail_px: f32 }` (shader-evaluated edge ramp in the text quad primitive).
+- **Soft fade masks instead of `…`:** In modern streaming chat and card UIs (and animated label containers), hard `…` glyph substitution causes jarring character popping as width animates or tokens stream in. Rendering the full shaped line clipped to the container rect with a **horizontal alpha gradient mask** over the trailing `16–24px` (in linear alpha space, direction-aware for LTR/RTL) requires **zero re-shaping during width animations**, never pops glyphs, and signals overflow cleanly. Hobel should support both `Overflow::Ellipsis` (cached ellipsis cluster substitution on `max_lines`) and `Overflow::FadeMask { tail_px: f32 }` (shader-evaluated edge ramp in the text quad primitive).
 
 ### 2.4 Caching Shaped Lines Across Frames (Zed's `LineLayoutCache` & `Pretext`)
 
@@ -90,7 +90,7 @@
 
 ### 3.1 Glyph Atlas (Grayscale vs Subpixel AA) vs GPU Vector Outlines
 
-| Technique | Crispness at 10–16pt (2x Retina / 1x LoDPI) | Memory & Bandwidth | Arbitrary 2D/3D / Spring Scale Cost | Verdict for Rune |
+| Technique | Crispness at 10–16pt (2x Retina / 1x LoDPI) | Memory & Bandwidth | Arbitrary 2D/3D / Spring Scale Cost | Verdict for Hobel |
 |---|---|---|---|---|
 | **Grayscale Mask Atlas + Luminance Dilation (`kitlangton/gpui`)** | Excellent on 2x Retina and 1x with `skrifa` hinting + 5-level luminance dilation | Low (`R8Unorm` 1 byte/px; `RGBA8` 4 bytes/px for emoji) | Fast at fixed scale; thrashes atlas if re-rasterized per scale frame | **Primary UI text path** |
 | **Subpixel LCD Atlas (`RGB` ClearType/FreeType LCD)** | Sharpest on 1x non-Retina horizontal RGB panels | 3–4x atlas memory; requires dual-source blending (`blend_src1`) | Breaks under rotation, scale, non-RGB subpixel layouts (OLED), or unpremultiplied compositing | **Avoid** (dead on macOS since Mojave, broken on OLED/mobile/rotated layers) |
@@ -161,10 +161,10 @@
 3. **Rive (`rive-runtime/src/text/text.cpp:544-592`, `text_modifier_group.cpp`):**
    - Rive never uses a bitmap glyph atlas for scene text. Every shaped glyph outline is extracted as an unhinted `RawPath` in normalized em-space (`rive-runtime/src/text/text.cpp:544-592`) and rendered directly by Rive's GPU vector renderer (PLS / atomic feathering) under per-glyph `Mat2D` transforms (`TextModifierGroup::transformGlyph` supporting per-character opacity, rotation, scale, position, and variable font axis keyframing at 120 Hz with zero atlas re-rasterization).
 
-**Rune's hybrid rule for animated text:**
+**Hobel's hybrid rule for animated text:**
 - **Static & scrolling UI text (`<= 28pt`, no active scale/rotation animation):** Hinted (`skrifa` `preserve_linear_metrics: false` on 1x, unhinted/light-hinted `preserve_linear_metrics: true` on $\ge 2\text{x}$ Retina) + 4x horizontal subpixel phase + 5-level luminance dilation in the glyph atlas.
 - **Text inside an active scale/rotation spring transform:** Automatically switch the text primitive to **transform-invariant atlas sampling**: rasterize once at `ceil_octave(max_expected_scale) * font_size` with `preserve_linear_metrics: true` and fractional GPU quad positions (do **not** snap glyph quads to integer device pixels while transforming!), sampling with bilinear filtering + mild sharpening.
-- **Hero / kinetic typography (`> 28pt`, or explicit `.textRenderMode(.vector)` / per-glyph `TextModifier`):** Bypass the bitmap atlas and emit unhinted `skrifa` outlines directly into Rune's GPU vector path pipeline (Vello/Slug-style curve evaluation), enabling Rive-class per-character spring choreography and variable-font weight/width animations with zero atlas traffic.
+- **Hero / kinetic typography (`> 28pt`, or explicit `.textRenderMode(.vector)` / per-glyph `TextModifier`):** Bypass the bitmap atlas and emit unhinted `skrifa` outlines directly into Hobel's GPU vector path pipeline (Vello/Slug-style curve evaluation), enabling Rive-class per-character spring choreography and variable-font weight/width animations with zero atlas traffic.
 
 ---
 
@@ -187,7 +187,7 @@
 | **`ropey`** | B-tree of UTF-8 chunks | Clone-on-write (`Arc`) | UTF-8, chars, lines; UTF-16 conversion added but no custom summary dimensions | Helix, cosmic-text |
 | **Zed `SumTree` + `Rope` (`zed/crates/sum_tree/src/sum_tree.rs`, `zed/crates/rope`)** | `Arc`-backed B+ tree (`TREE_BASE = 6`, up to 12 children/node) | $O(1)$ lock-free `Clone` | Arbitrary `Summary` trait + multiple simultaneous `Dimension` types (`usize` bytes, `Point`, `PointUtf16`, `OffsetUtf16`, `Chars`) | Zed (`Buffer`, `DisplayMap`, `WrapMap`, `FoldMap`, `BlockMap`) |
 
-**Why Rune should steal Zed's `SumTree` + `Rope` pattern (`zed/crates/sum_tree/src/sum_tree.rs:1-140`):**
+**Why Hobel should steal Zed's `SumTree` + `Rope` pattern (`zed/crates/sum_tree/src/sum_tree.rs:1-140`):**
 - Every node in `SumTree<T>` stores an aggregated `T::Summary`. For `Rope::Chunk`, `TextSummary` tracks `len: usize` (UTF-8), `len_utf16: OffsetUtf16`, `lines: Point` (row/col), `first_line_chars`, `last_line_chars`, and `longest_row`.
 - Converting between **UTF-8 byte offsets** (used by Rust/`harfrust`/`parley`) and **UTF-16 code-unit offsets** (mandated by macOS `NSRange`, iOS `UITextPosition`, Windows `ImmGetCompositionStringW`, and Web `EditContext`/`HTMLTextAreaElement`) is a single $O(\log N)$ B+ tree traversal (`rope.offset_to_offset_utf16(byte_offset)`), eliminating the #1 source of UTF-16 surrogate-pair crashes in emoji-heavy inputs!
 - Even better, the **exact same `SumTree` crate** powers both text buffers and **virtualized list prefix-sum heights** (Section 7).
@@ -203,7 +203,7 @@
     extern "C" fn do_command_by_selector(this: &Object, _: Sel, _: Sel) { ... }
     ```
     Because GPUI drops the `selector: Sel` argument and simply replays `keystroke_for_do_command` into its own keymap, any custom user binding in `~/Library/KeyBindings/DefaultKeyBinding.dict` (such as mapping a key chord to `deleteWordBackward:`, `moveToBeginningOfParagraph:`, `yank:`, `setMark:`, `swapWithMark:`, or a multi-selector array) is ignored!
-  - **Fix for Rune:** First check if the application keymap explicitly binds the raw keystroke. If not (or if `NSTextInputContext` synthesized one or more `NSStandardKeyBindingResponding` selectors from `DefaultKeyBinding.dict`), dispatch the actual `Sel` (`insertNewline:`, `deleteBackward:`, `deleteWordBackward:`, `moveWordForward:`, `moveToBeginningOfLine:`, `transpose:`, `yank:`, etc.) to the focused text input handler.
+  - **Fix for Hobel:** First check if the application keymap explicitly binds the raw keystroke. If not (or if `NSTextInputContext` synthesized one or more `NSStandardKeyBindingResponding` selectors from `DefaultKeyBinding.dict`), dispatch the actual `Sel` (`insertNewline:`, `deleteBackward:`, `deleteWordBackward:`, `moveWordForward:`, `moveToBeginningOfLine:`, `transpose:`, `yank:`, etc.) to the focused text input handler.
 - **Spellcheck, Autocorrect, Dictation, and Apple Writing Tools (macOS 15+ / iOS 18+):**
   - **Spellcheck & Autocorrect:** On macOS, query `NSSpellChecker.sharedSpellChecker` asynchronously on background worker threads per edited paragraph (`checkSpellingOfString:startingAt:language:wrap:inSpellDocumentWithTag:wordCount:`) and render wavy/dotted underlines as a text decoration layer; on iOS, `UITextInputTraits.spellCheckingType` and `autocorrectionType` are driven natively by `UITextInteraction`.
   - **Dictation:** On both macOS (`NSTextInputClient`) and iOS (`UITextInput`), system Dictation streams tentative transcriptions via `setMarkedText:selectedRange:replacementRange:` and commits via `insertText:replacementRange:` (plus `insertDictationResult:` on iOS).
@@ -272,7 +272,7 @@ Inspection of `accesskit/` confirms AccessKit now ships first-party platform ada
 
 - In Flutter (`flutter/engine/src/flutter/shell/platform/darwin/ios/framework/Source/SemanticsObject.h` & `SemanticsObject.mm`), every `SemanticsNode` becomes a `SemanticsObject : UIAccessibilityElement` (or `SemanticsObjectContainer` for children).
 - **Critical iOS VoiceOver requirements that custom GPU frameworks miss:**
-  1. **Two-finger Z-scrub ("Escape" gesture):** iOS VoiceOver users scrub a "Z" with two fingers to dismiss modals, pop navigation stacks, or close sheets. `accesskit_ios` (`accesskit/adapters/ios/src/node.rs`) and Rune's root container must implement `accessibilityPerformEscape` and map it to a dismiss/back action on the active modal or navigation route.
+  1. **Two-finger Z-scrub ("Escape" gesture):** iOS VoiceOver users scrub a "Z" with two fingers to dismiss modals, pop navigation stacks, or close sheets. `accesskit_ios` (`accesskit/adapters/ios/src/node.rs`) and Hobel's root container must implement `accessibilityPerformEscape` and map it to a dismiss/back action on the active modal or navigation route.
   2. **Modal sibling masking (`accessibilityViewIsModal`):** When a dialog, sheet, or popover is open, setting `Node::set_modal(true)` (which maps to `accessibilityViewIsModal = YES` on iOS) prevents VoiceOver swipe navigation from cycling through background views behind the scrim.
   3. **Scroll-on-swipe (`accessibilityScroll:` & `Action::ScrollIntoView`):** When VoiceOver swipes past the last visible row of a virtualized list, the list must keep a **1-screen buffer of offscreen semantic nodes** above and below the viewport and handle `Action::ScrollIntoView` + `accessibilityScroll:` by advancing the virtual scroll offset and posting `UIAccessibilityLayoutChangedNotification`.
   4. **Rotor Custom Actions (`UIAccessibilityCustomAction`):** Swipe actions on list rows (e.g., Archive, Delete, Pin) must register as `CustomAction` on the row's `accesskit::Node` so VoiceOver users can trigger them via the vertical swipe rotor.
@@ -281,7 +281,7 @@ Inspection of `accesskit/` confirms AccessKit now ships first-party platform ada
 
 **Yes — unequivocally.**
 - Kit's existing automation tools (`cua-driver`, macOS Accessibility inspector, agent proof scripts) already operate by snapshotting the accessibility tree, binding stable element tokens, reading bounds/labels/values, and invoking semantic actions (`Click`, `SetValue`, `ScrollIntoView`).
-- By making `accesskit::TreeUpdate` a **first-class frame output** (built incrementally for dirty subtrees or serialized on demand over a local Unix socket / WebSocket / MCP debug endpoint even when OS screen readers are inactive), Rune gets:
+- By making `accesskit::TreeUpdate` a **first-class frame output** (built incrementally for dirty subtrees or serialized on demand over a local Unix socket / WebSocket / MCP debug endpoint even when OS screen readers are inactive), Hobel gets:
   1. **Zero-cost agent drivability on every platform** (including headless Linux CI, iOS simulators, Android emulators, and Web) via one JSON/binary `TreeUpdate` schema.
   2. **Built-in a11y enforcement:** If an AI agent cannot see or click a button in an agent proof script, a blind VoiceOver user cannot use it either.
   3. **Lightweight extension:** Add an optional side-table `InspectorMetadata` keyed by `accesskit::NodeId` for agent-only diagnostics (component source `file:line`, test ID, computed style/spring state, layout constraints) without polluting the OS accessibility bridge.
@@ -321,7 +321,7 @@ Inspection of `accesskit/` confirms AccessKit now ships first-party platform ada
      - Reused `CTFramesetter` height: **2.60 ms** (5.19 µs/item).
      - Pre-computed width-break table (`Pretext`): **0.23 ms** (0.45 µs/item).
 
-### 7.3 Solving the 3 Hard Layout Cases in Rune
+### 7.3 Solving the 3 Hard Layout Cases in Hobel
 
 1. **Agent-Writability:**
    - Expose **Tailwind/Flexbox/Grid-aligned builder methods** backed by `taffy` (`flex()`, `flex_col()`, `items_center()`, `justify_between()`, `gap(px(8.))`, `grid_cols(3)`) **plus** ergonomic SwiftUI-style shorthand (`hstack()`, `vstack()`, `zstack()`, `spacer()`) that compile down to the exact same `taffy::Style`. Agents never hit Flutter's dreaded *"RenderFlex children have non-zero flex but incoming height constraints are unbounded"* crash because Taffy gracefully resolves `flex-grow` inside auto-sized containers to content size.
@@ -333,7 +333,7 @@ Inspection of `accesskit/` confirms AccessKit now ships first-party platform ada
      - Only the visible viewport rows + overscan buffer (~20–40 rows) are laid out via `Taffy` each frame (< 0.15 ms). When a row's measured height differs from its estimate while scrolling upward, anchor scroll position relative to the first visible item's top edge so the viewport never jumps.
 3. **Layout Animation (Spring-Driven Bounds & Shared-Element `layout_id`):**
    - Why layout animation is painful in raw Flexbox: Taffy outputs discrete `(location, size)` rectangles per frame.
-   - **Rune's solution:** Attach an optional `.layout_id(id)` / `.animate_layout(Spring)` to any element. After `Taffy` computes the target layout rect $R_{\text{target}} = (x, y, w, h)$ in window space, Rune's layout-animation pass compares $R_{\text{target}}$ against the previous frame's rendered rect $R_{\text{prev}}$ for that `ElementId`:
+   - **Hobel's solution:** Attach an optional `.layout_id(id)` / `.animate_layout(Spring)` to any element. After `Taffy` computes the target layout rect $R_{\text{target}} = (x, y, w, h)$ in window space, Hobel's layout-animation pass compares $R_{\text{target}}$ against the previous frame's rendered rect $R_{\text{prev}}$ for that `ElementId`:
      - **Position delta ($\Delta x, \Delta y$):** Drive a 2D spring offset on the element's GPU transform matrix (zero re-layout cost!).
      - **Size delta ($\Delta w, \Delta h$):** Drive a 2D spring on the element's rendered clip/background bounds while keeping text children anchored (or using `Overflow::FadeMask`) so text never re-wraps on every intermediate frame of a container resize spring!
 
@@ -350,7 +350,7 @@ Inspection of `accesskit/` confirms AccessKit now ships first-party platform ada
 5. **Vello `glifo`'s `COLRv1` + `sbix` + `skrifa` Glyph Extractor (`vello/glifo/src/glyph.rs:289-465`, `colr.rs`):** Steal `glifo`'s priority waterfall (`COLRv0/v1` vector paint trees -> `sbix`/`CBDT` PNG bitmaps -> `skrifa` hinted outlines) and size-adaptive subpixel quantization (`SubpixelAxis::Four` at body sizes, `One` at large sizes).
 6. **GPUI iOS's `GPUITextInputView` + Deferred `reconcileTextInput` (`zed/crates/gpui_ios/src/ios/text_input.rs:197-318, 1080-1145`) & Flutter's `UIEditMenuInteraction` / Floating Cursor (`FlutterTextInputPlugin.mm:400-950`):** Direct `UITextInput` conformance with `UITextInteraction` and coalesced main-queue delegate reconciliation gives native iOS selection handles, loupe, Scribble, Dictation, and Spacebar trackpad cursor with zero reentrancy bugs.
 7. **GPUI Web's 512-Char Sliding-Window `ImeMirror` (`zed/crates/gpui_web/src/ime_mirror.rs:1-130, 412-448`):** Bound hidden `<textarea>` synchronization to $\pm 512$ characters around the selection and position it at the exact caret rect, adding Chromium `EditContext` as a fast path when detected.
-8. **AccessKit (`v0.24+`) Across All 5 Platforms (`accesskit/adapters/{macos,ios,android,windows,unix}`):** Emit one `accesskit::TreeUpdate` that simultaneously powers VoiceOver (macOS/iOS), TalkBack (Android), UIA (Windows), AT-SPI (Linux), and Rune's AI agent inspector.
+8. **AccessKit (`v0.24+`) Across All 5 Platforms (`accesskit/adapters/{macos,ios,android,windows,unix}`):** Emit one `accesskit::TreeUpdate` that simultaneously powers VoiceOver (macOS/iOS), TalkBack (Android), UIA (Windows), AT-SPI (Linux), and Hobel's AI agent inspector.
 
 ### What to Avoid
 
@@ -364,18 +364,18 @@ Inspection of `accesskit/` confirms AccessKit now ships first-party platform ada
 
 ---
 
-## 9. Decisive Recommendations for Rune
+## 9. Decisive Recommendations for Hobel
 
 ### 9.1 Architectural Decisions & Rejected Alternatives
 
-| Sub-Area | Rune Decision | Rejected Alternatives & Why |
+| Sub-Area | Hobel Decision | Rejected Alternatives & Why |
 |---|---|---|
 | **1. Text Shaping & Fonts** | **`harfrust` (`0.14`) + `skrifa` (`0.42`) + `fontique` (`0.8`)**, with a thin platform bridge on Apple to read `.AppleSystemUIFont` (`SF Pro`) `trak` optical tracking tables. | **Rejected `rustybuzz` + `swash`:** `swash` is unmaintained; `rustybuzz` is 10–15% slower and duplicates `ttf-parser` tables.<br>**Rejected CoreText/DirectWrite-only shaping:** Allocates OS objects per run and produces divergent line wraps across platforms. |
 | **2. Text Layout** | **`parley` (`0.12`)** wrapped in **GPUI's two-tier `LineLayoutCache`** (unwrapped shaped runs separated from wrapped line boundaries) + first-class **`Overflow::FadeMask`** shader clip alongside `Overflow::Ellipsis`. | **Rejected `cosmic-text`:** Tied to `rustybuzz`/`swash`, lacks `InlineBox` layout.<br>**Rejected naive `Pretext` whitespace width tables:** 29% height mismatch on hyphenated/kerned prose (`opencode-ios-pretext-layout`); caching exact `LineLayout` glyph advances achieves the same sub-millisecond resize speed with 0% drift. |
 | **3. Glyph Rendering** | **Two-tier hybrid:**<br>• **Tier 1 (UI Text `<= 28pt`):** Grayscale `R8Unorm` (`RGBA8` for `COLRv1`/`sbix` emoji) shelf-packed atlas with `skrifa` hinting, 4x X-subpixel phases, and **5-level luminance glyph dilation (`kitlangton/gpui`)**.<br>• **Tier 2 (Animated / Hero Text):** Transform-invariant linear-metrics octave sampling for scaled UI containers, and **direct GPU vector paths (`skrifa` outlines -> Vello/Slug)** for hero/per-character animated text (`> 28pt` or `.textRenderMode(.vector)`). | **Rejected SDF/MSDF:** Artifacts on CJK and `11–14pt` UI text.<br>**Rejected LCD subpixel AA:** Breaks transparency and transforms.<br>**Rejected per-frame `draw_font_size` atlas rasterization (`glifo` default):** Thrashes atlas on spring scales. |
 | **4. Text Editing** | **Single unified `TextBuffer` built on Zed's `SumTree` + `Rope`**, supporting both `<Input>` and multi-MB `<Editor>`, UAX #29 grapheme/word movement (`icu_segmenter`), `Affinity`-aware bidi carets, 300 ms undo coalescing, and macOS `DefaultKeyBinding.dict` selector dispatch. | **Rejected separate `String` for `<Input>` and `ropey` for `<Editor>`:** Maintaining two cursor/IME/UTF-16/undo stacks doubles surface area for surrogate-pair and IME bugs. |
 | **5. Platform IME** | **Direct native protocols per OS:** `NSTextInputClient` (macOS), `UITextInput` + `UITextInteraction` + deferred `reconcileTextInput` (iOS), `InputConnection` + `CursorAnchorInfo` (Android), `ImmGetCompositionStringW`/TSF (Windows), `zwp_text_input_v3` (Wayland), and **512-char sliding-window `<textarea>` + `EditContext`** (Web). | **Rejected hidden `UITextField`/`NSTextField`:** Breaks native iOS loupe/handles/Scribble alignment on custom GPU text.<br>**Rejected `EditContext`-only on Web:** Not supported on Safari/iOS WebKit or Firefox in 2026. |
-| **6. Accessibility & Agent Tree** | **`accesskit` (`v0.24+`) across all 5 native platforms**, with the frame's `accesskit::TreeUpdate` + `InspectorMetadata` exposed directly as Rune's **AI Agent Inspector & Automation Tree**. | **Rejected custom per-OS accessibility bridges:** Thousands of lines of duplicated ObjC/JNI/COM glue.<br>**Rejected separate DOM/inspector tree for agents:** Diverges from real screen-reader semantics. |
+| **6. Accessibility & Agent Tree** | **`accesskit` (`v0.24+`) across all 5 native platforms**, with the frame's `accesskit::TreeUpdate` + `InspectorMetadata` exposed directly as Hobel's **AI Agent Inspector & Automation Tree**. | **Rejected custom per-OS accessibility bridges:** Thousands of lines of duplicated ObjC/JNI/COM glue.<br>**Rejected separate DOM/inspector tree for agents:** Diverges from real screen-reader semantics. |
 | **7. Layout** | **`taffy` (`0.9.x`, incremental retained tree) + `SumTree` prefix-sum height virtualizer for lists + built-in FLIP/Spring layout-rect interpolation.** | **Rejected Flutter `BoxConstraints`-only:** Poor LLM ergonomics (`Expanded` in `ScrollView` runtime crashes) and lacks CSS Grid.<br>**Rejected `Clay` / `Morphorm`:** Lack CSS Grid and deep LLM pretraining familiarity. |
 
 ### 9.2 Recommended Rust Crate Dependencies
@@ -429,7 +429,7 @@ accesskit_android = "0.6"
    - *Mitigation:* Anchor the scroll state to `(anchor_item_id, pixel_offset_within_item)` in the `SumTree<ListItemSummary>` rather than a raw global `scroll_top` pixel float.
 5. **Risk #5 (Low-Medium): AccessKit iOS (`accesskit_ios`) maturity for complex custom gestures and virtualized lists.**
    - *Why:* `accesskit_ios` (`v0.4.0`) is the newest AccessKit adapter and requires host cooperation for `accessibilityScroll:` and offscreen buffer nodes.
-   - *Mitigation:* Keep a 1-viewport semantic overscan buffer in virtualized lists and wire `Action::ScrollIntoView` + `accessibilityPerformEscape` directly into Rune's scroll and navigation primitives.
+   - *Mitigation:* Keep a 1-viewport semantic overscan buffer in virtualized lists and wire `Action::ScrollIntoView` + `accessibilityPerformEscape` directly into Hobel's scroll and navigation primitives.
 
 ---
 

@@ -1,0 +1,1 @@
+- CI: run `hobel-cli` unit and integration tests (`cargo test -p hobel-cli --all-targets --no-fail-fast`) in the scheduled and manual Linux, Windows, and macOS test workflows.

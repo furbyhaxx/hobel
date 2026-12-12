@@ -143,7 +143,7 @@ impl Dispatch<WlKeyboard, KeyboardData, WinitState> for WinitState {
             WlKeyboardEvent::Key { key, state: WEnum::Value(WlKeyState::Pressed), .. } => {
                 let key = key + 8;
 
-                // Rune: only deliver keys and arm repeat while one of winit's own live windows
+                // Hobel: only deliver keys and arm repeat while one of winit's own live windows
                 // holds keyboard focus; foreign surfaces on the same Wayland connection (such as
                 // layer-shell overlays) manage their own repeat.
                 let Some(window_id) = focused_window_id(
@@ -193,7 +193,7 @@ impl Dispatch<WlKeyboard, KeyboardData, WinitState> for WinitState {
                             None => return TimeoutAction::Drop,
                         };
 
-                        // Rune: stop repeating once the focused window is gone or unfocused
+                        // Hobel: stop repeating once the focused window is gone or unfocused
                         // instead of waking the loop indefinitely waiting for a release that
                         // will not arrive.
                         let focused_window = focused_window_id(

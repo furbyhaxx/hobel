@@ -12,7 +12,7 @@ note records what that buys, what it costs, and the one thing still limiting it.
 
 `examples/glass-card` with `GLASS_CARD_PATTERN=black` flies a card over a black window and
 draws a 2 px magenta border on the card's edge. Over black the glass shows as a flat dark
-grey, so each frame gives two edges: Rune's (magenta) and the native view's (grey). The
+grey, so each frame gives two edges: Hobel's (magenta) and the native view's (grey). The
 screen was captured at 120 fps (ScreenCaptureKit, 1x) on a MacBook Pro with a 120 Hz display
 running macOS 27. For each frame with the card moving at least 2 px, a script measured how far
 grey extends past the magenta edge, or black shows inside it, on rows and columns through the
@@ -32,7 +32,7 @@ submissions in display periods.
 
 Seven synced Glass runs ranged from 0 to 4% of moving frames, clustered in a few flights.
 
-- **The synced glass never lags.** Every miss is the glass one frame ahead: Rune's content
+- **The synced glass never lags.** Every miss is the glass one frame ahead: Hobel's content
   shows frame N while the glass is already at N+1. At the card's speed that is 10 to 14 px.
   Unsynced shows the same one-frame gap on about a third of moving frames.
 - **A busy main thread doesn't break the sync.** It delays the views and the drawable

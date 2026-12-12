@@ -128,7 +128,7 @@ writeFileSync(
     "",
     "## Source",
     "",
-    `- [anomalyco/hobel](${REPO}): the code`,
+    `- [furbyhaxx/hobel](${REPO}): the code`,
     `- [crates/hobel/README.md](${REPO}/blob/dev/crates/hobel/README.md): the framework guide`,
     `- [WEB.md](${REPO}/blob/dev/WEB.md): building a Hobel app for the browser`,
     `- [CHANGELOG.md](${REPO}/blob/dev/CHANGELOG.md): what changed, newest first`,

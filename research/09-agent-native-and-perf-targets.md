@@ -1,6 +1,6 @@
-# Agent-native tooling and performance targets for Rune
+# Agent-native tooling and performance targets for Hobel
 
-Research date: 2026-10-21. Reader: Kit and the Rune architecture team. This report supports a decision about the first tooling interfaces and the workloads that should define “fast.” All Rune interfaces and budgets below are proposals, not implemented features or measured results.
+Research date: 2026-10-21. Reader: Kit and the Hobel architecture team. This report supports a decision about the first tooling interfaces and the workloads that should define “fast.” All Hobel interfaces and budgets below are proposals, not implemented features or measured results.
 
 ## Summary
 
@@ -46,7 +46,7 @@ Use two pixel lanes:
 
 Skia Gold's accepted image hashes and configuration dimensions are a useful model. It supports multiple accepted exact images as well as fuzzy/Sobel matching. Broad fuzzy thresholds can hide real damage, so they should not be the default response to nondeterministic tests. [Chromium GPU pixel tests with Gold](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/gpu_pixel_testing_with_gold.md)
 
-A software renderer, if Rune has one, would be a useful canonical lane but cannot stand in for testing the shipping GPU renderer. Avoid committing to a second renderer solely to get screenshots before assessing the maintenance cost.
+A software renderer, if Hobel has one, would be a useful canonical lane but cannot stand in for testing the shipping GPU renderer. Avoid committing to a second renderer solely to get screenshots before assessing the maintenance cost.
 
 ### A2. The inspector should answer causes as well as shapes
 
@@ -54,7 +54,7 @@ Several existing tools provide complementary pieces:
 
 | System | Useful mechanism | Limitation or lesson |
 |---|---|---|
-| Flutter Inspector | Creation locations, widget/render-object inspection, constraints and layout exploration | Rune needs both logical ownership and render/layout objects, rather than pretending one tree explains everything |
+| Flutter Inspector | Creation locations, widget/render-object inspection, constraints and layout exploration | Hobel needs both logical ownership and render/layout objects, rather than pretending one tree explains everything |
 | Dart VM service | Versioned JSON-RPC 2.0 over WebSocket, subscriptions, object IDs, service extensions | Make ID lifetime, version negotiation, and stream loss explicit |
 | Chrome DevTools Protocol | DOM snapshot, computed CSS, full accessibility tree, input dispatch, animation controls, virtual time | Copy a coherent subset; implementing the entire web protocol would impose irrelevant semantics |
 | React DevTools | Compact tree-operation messages and lazy inspection of properties | Avoid serializing every property of every node on every frame |
@@ -80,7 +80,7 @@ Use accessible role/name/state queries for normal automation. Playwright's ARIA 
 
 ### A3. A small versioned protocol can serve the CLI and visual inspector
 
-The following API is a proposed design sketch. It is not a description of an existing Rune tool. Use JSON-RPC 2.0 with generated Rust types and JSON Schema; expose stdio for a spawned scene runner and an explicitly enabled local socket/WebSocket for a running development app. Ship no listening inspector in normal release builds.
+The following API is a proposed design sketch. It is not a description of an existing Hobel tool. Use JSON-RPC 2.0 with generated Rust types and JSON Schema; expose stdio for a spawned scene runner and an explicitly enabled local socket/WebSocket for a running development app. Ship no listening inspector in normal release builds.
 
 | Domain | Initial methods | Important semantics |
 |---|---|---|
@@ -110,13 +110,13 @@ The CLI is a thin client of the same protocol:
 
 ```sh
 # Proposed commands, not runnable today.
-rune scene list --json
-rune scene run composer/send --seed 7 --clock manual --headless --out run/
-rune inspect --key composer.send --fields layout,presentation,source --json
-rune input pointer --phase down --x 300 --y 660 --at-ms 200
-rune clock advance --ms 8.333333
-rune capture --frame current --image --layout --semantics --out frame/
-rune trace stop --formats native,motion-trace,perfetto --out run/
+hobel scene list --json
+hobel scene run composer/send --seed 7 --clock manual --headless --out run/
+hobel inspect --key composer.send --fields layout,presentation,source --json
+hobel input pointer --phase down --x 300 --y 660 --at-ms 200
+hobel clock advance --ms 8.333333
+hobel capture --frame current --image --layout --semantics --out frame/
+hobel trace stop --formats native,motion-trace,perfetto --out run/
 ```
 
 Use stable machine-readable stdout, diagnostics on stderr, meaningful exit status, and bounded requests. `text` injection should be separate from physical key events and IME composition so an agent does not accidentally claim keyboard/IME coverage from a direct model mutation. Semantic activation is useful for functional tests, but it does not exercise pointer routing or establish latency.
@@ -125,7 +125,7 @@ Use stable machine-readable stdout, diagnostics on stderr, meaningful exit statu
 
 Scrawl already has a good local example: `scrawl lab pill <scene>` replays named capsule states with a pretend recording and no mic/capture/ingest side effects. The lab supports time scaling and per-frame motion traces; tuning values reload within 250 ms. This is stronger than a gallery of inert components because it drives the transition sequence used by the app. [Scrawl's AGENTS.md](https://github.com/kitlangton/scrawl/blob/main/AGENTS.md), implementation in `scrawl/src/ui/lab.rs` and `scrawl/src/ui/motion.rs`.
 
-Rune should let every feature register scenes next to its implementation. A scene supplies initial state, fixture services, stable keys, and an input script. Include empty/loading/error states, long text, large text settings, right-to-left layout, keyboard appearance, interruptions, rapid repeated input, resize, and background/resume when relevant.
+Hobel should let every feature register scenes next to its implementation. A scene supplies initial state, fixture services, stable keys, and an input script. Include empty/loading/error states, long text, large text settings, right-to-left layout, keyboard appearance, interruptions, rapid repeated input, resize, and background/resume when relevant.
 
 Proposed scene manifest:
 
@@ -158,7 +158,7 @@ Test a transition at exact time, at a regular 60/120 Hz sample interval, and wit
 
 Do not implement time scaling by simply multiplying every spring parameter or by slowing some timers but not others. Advance the shared simulation clock; report both simulation and wall time. Define whether an animation uses analytic evaluation or integration and retain that definition across replay. Large time jumps must have explicit event-processing behavior.
 
-CDP's `Emulation.setVirtualTimePolicy` and `Animation.seekAnimations`/`setPaused`/`setPlaybackRate` demonstrate the value of separate scheduling and animation controls. Rune can provide a more coherent clock because it owns both. [CDP schema](https://raw.githubusercontent.com/ChromeDevTools/devtools-protocol/master/json/browser_protocol.json)
+CDP's `Emulation.setVirtualTimePolicy` and `Animation.seekAnimations`/`setPaused`/`setPlaybackRate` demonstrate the value of separate scheduling and animation controls. Hobel can provide a more coherent clock because it owns both. [CDP schema](https://raw.githubusercontent.com/ChromeDevTools/devtools-protocol/master/json/browser_protocol.json)
 
 ### A6. Reuse Kit's trace tools without corrupting timing measurements
 
@@ -168,19 +168,19 @@ The current writer has a header with `type`, `launch`, `width`, `height`, `hz`, 
 
 Important compatibility detail: virtual sweeps deliberately use `hz:60` and `sc:60*dt`. A 120 Hz virtual sample therefore uses `sc:0.5`, with sampling frequency represented separately. Do not set `hz:120` in an adapter and silently change the motion linter's normalization assumptions. Validate an adapter against actual writer output and parser fixtures.
 
-Export stable node IDs, presentation rectangles, effective opacity, visible clips, scalar channels, and transition events. Include channels for blur, mask progress, spring position/velocity, and ownership/gating where supported. Keep full-precision values in Rune's native trace because rounded motion-trace geometry is unsuitable for some numerical continuity checks.
+Export stable node IDs, presentation rectangles, effective opacity, visible clips, scalar channels, and transition events. Include channels for blur, mask progress, spring position/velocity, and ownership/gating where supported. Keep full-precision values in Hobel's native trace because rounded motion-trace geometry is unsuitable for some numerical continuity checks.
 
 #### The internal layout linter supplies a useful failure model
 
 The internal layout linter reports shared-line near misses, clipping, overflow, and off-center icons. Its candidate-fix mode applies one change at a time, remeasures, and rejects changes that break previously satisfied invariants. Its scope isolation prevents comparing a transformed device stage's internal coordinates to unrelated page chrome. (the layout linter's README.)
 
-For Rune, expose geometry so equivalent rules can run directly on layout snapshots. Return signed deltas, node keys, relevant ancestors, source locations, and the violated invariant. Do not automatically “fix” deliberate asymmetry. Let scenes declare alignment groups, allowed overlap, intentional overflow, and hit-target constraints.
+For Hobel, expose geometry so equivalent rules can run directly on layout snapshots. Return signed deltas, node keys, relevant ancestors, source locations, and the violated invariant. Do not automatically “fix” deliberate asymmetry. Let scenes declare alignment groups, allowed overlap, intentional overflow, and hit-target constraints.
 
 #### A motion inspector supplies presentation-level evidence
 
-A private iOS client's tooling document was recovered from Git history (revision `632aea45`) because it is absent from the current checkout. Its motion inspector's documentation describes capture of presentation geometry, opacity, transforms, blur, masks, Core Animation springs, source locations, and tunable keys. It reports approximately 0.8–2 ms/frame capture overhead, with serialization deferred until capture stops. These are historical tooling observations, not a Rune overhead target.
+A private iOS client's tooling document was recovered from Git history (revision `632aea45`) because it is absent from the current checkout. Its motion inspector's documentation describes capture of presentation geometry, opacity, transforms, blur, masks, Core Animation springs, source locations, and tunable keys. It reports approximately 0.8–2 ms/frame capture overhead, with serialization deferred until capture stops. These are historical tooling observations, not a Hobel overhead target.
 
-Reported failures caught by this tooling include duplicate morph surfaces, gaps during opacity handoffs, premature layer retirement, geometry jumps, and stacked blur overdraw. Those cases should become named Rune regression scenes. Continuity checks need property ownership and lifecycle data as well as rectangles; otherwise an intentional exit can look like a teleport or a missing surface can simply vanish from the sample set.
+Reported failures caught by this tooling include duplicate morph surfaces, gaps during opacity handoffs, premature layer retirement, geometry jumps, and stacked blur overdraw. Those cases should become named Hobel regression scenes. Continuity checks need property ownership and lifecycle data as well as rectangles; otherwise an intentional exit can look like a teleport or a missing surface can simply vanish from the sample set.
 
 #### Knobs supplies the tuning interface
 
@@ -206,7 +206,7 @@ Prefer Perfetto TrackEvent protobuf for the detailed timeline; optionally export
 
 Zed's own contributor guidance documents incorrect context borrowing in nested closures, nested updates that panic, dropped tasks/subscriptions, missing notification after mutation, and misuse of test clocks. These are concrete failure modes in a mature Rust UI codebase. Dioxus documents runtime borrow panics when signal borrows cross `await`, and handles whose owner has already been disposed. [Zed contributor rules](https://raw.githubusercontent.com/zed-industries/zed/main/.rules), [Dioxus signals](https://dioxuslabs.com/learn/0.7/essentials/basics/signals/)
 
-| Failure mode | Proposed Rune response |
+| Failure mode | Proposed Hobel response |
 |---|---|
 | State changes without redraw | Updates invalidate automatically within a typed transaction; expose the dependency graph |
 | Runtime borrow held across `await` | Async task API takes owned input snapshots and returns a message; keep UI mutation on the UI executor |
@@ -221,9 +221,9 @@ Zed's own contributor guidance documents incorrect context borrowing in nested c
 
 Favor small explicit operations and typed IDs over deeply generic builder types exposed in every error. Keep engine complexity behind modules. A useful compiler/runtime error names the operation, expected owner/thread/epoch, actual value, source location, and likely repair. Avoid making agents reverse-engineer a 200-line generic mismatch to discover an expired node.
 
-The 2026 ecosystem experiment supplies additional agent-specific observations: agents had to consult vendored source because examples/docs did not match installed versions; a feature-gated Iced timer produced an unhelpful missing-function error; webview drag defaults swallowed intended events; and the GPUI example had to hand-roll a limited text input without IME/selection/clipboard. These are documented implementation experiences, not a controlled study of LLM success rates. Rune should ship a complete standard text-input path and version-matched executable examples before treating agent code generation as solved. [Interactive experiment and caveats](https://github.com/GoldStrikeArch/rust-gui-desktop-ecosystem-state/blob/main/report/11-interactive-results.md)
+The 2026 ecosystem experiment supplies additional agent-specific observations: agents had to consult vendored source because examples/docs did not match installed versions; a feature-gated Iced timer produced an unhelpful missing-function error; webview drag defaults swallowed intended events; and the GPUI example had to hand-roll a limited text input without IME/selection/clipboard. These are documented implementation experiences, not a controlled study of LLM success rates. Hobel should ship a complete standard text-input path and version-matched executable examples before treating agent code generation as solved. [Interactive experiment and caveats](https://github.com/GoldStrikeArch/rust-gui-desktop-ecosystem-state/blob/main/report/11-interactive-results.md)
 
-Dioxus distinguishes RSX/literal/asset hot reload from Rust hotpatching and changes that require rebuilding. Rune should be equally specific. “Hot reload” must not imply arbitrary Rust type-layout changes in <300 ms. [Dioxus hot reload](https://dioxuslabs.com/learn/0.7/essentials/ui/hotreload/)
+Dioxus distinguishes RSX/literal/asset hot reload from Rust hotpatching and changes that require rebuilding. Hobel should be equally specific. “Hot reload” must not imply arbitrary Rust type-layout changes in <300 ms. [Dioxus hot reload](https://dioxuslabs.com/learn/0.7/essentials/ui/hotreload/)
 
 ## B. Published measurements support budgets, not a universal ranking
 
@@ -310,7 +310,7 @@ Additional evidence:
 - A June 2025 Flutter issue uses an FSR, photodiode, and Bela sampling at 44.1 kHz on an iPad M3 Pro. It reports basic Swift mean 67.8 ms, n=151, and basic Flutter 77.2 ms, n=209. Action semantics and application/network behavior matter; this is not a universal iPhone framework constant. [Physical touch benchmark](https://github.com/flutter/flutter/issues/170735)
 - A recent Flutter touch-delivery issue reports smoothing delayed approximately 99% of packets by one vsync, alongside 120 Hz delivery-spread values around 0.18–0.21 ms. Delivery jitter is not end-to-end touch latency. [Flutter touch scheduling](https://github.com/flutter/flutter/issues/191199)
 
-**Conclusion:** a reasonable Rune goal is minimal extra scheduling delay after input arrives, with physical qualification against an equivalent native control on the same device. Do not promise <8.33 ms physical touch-to-photon merely because rendering fits one 120 Hz frame.
+**Conclusion:** a reasonable Hobel goal is minimal extra scheduling delay after input arrives, with physical qualification against an equivalent native control on the same device. Do not promise <8.33 ms physical touch-to-photon merely because rendering fits one 120 Hz frame.
 
 ### B5. “120 fps” needs an exact scene and actual presentation data
 
@@ -330,7 +330,7 @@ The same library reports a dense timeline at p99 33–38 ms with 17–31% of fra
 
 The 2026 Rust ecosystem study's 100k-row grids filter in roughly 1.5–6.1 ms across implementations, but one implementation materializes only 20 Slint rows. Neither row count nor filter time proves one-million-row 120 Hz scrolling. [Data-grid results](https://github.com/GoldStrikeArch/rust-gui-desktop-ecosystem-state/blob/main/report/16-data-grid-results.md)
 
-Rune should benchmark fixed-height arithmetic indexing, variable heights with cached measurements, and previously unseen wrapped text separately. Require bounded realized nodes, stable focus/selection by item key, correct scroll anchoring when estimates change, and bounded work on jump-to-end. Test insertion and removal above the viewport, not just steady scrolling through immutable rows.
+Hobel should benchmark fixed-height arithmetic indexing, variable heights with cached measurements, and previously unseen wrapped text separately. Require bounded realized nodes, stable focus/selection by item key, correct scroll anchoring when estimates change, and bounded work on jump-to-end. Test insertion and removal above the viewport, not just steady scrolling through immutable rows.
 
 ### B7. Large-file handling is mostly a data-model and scheduling problem
 
@@ -340,7 +340,7 @@ A stronger primary source is Zed's August 2026 change to stream 1 MB blocks dire
 
 A separate gpui-component report describes 500 MB text consuming 3.2–5 GB. That editor component's storage/tokenization behavior should not be attributed to GPUI's renderer or to Zed. [gpui-component issue #2566](https://github.com/longbridge/gpui-component/issues/2566)
 
-For Rune, the renderer contract is viewport-proportional work, incremental invalidation, cancellation, and bounded caches. A 100 MB editor demo also needs a streaming text store, deferred syntax work, and a long-line policy. Keep the demo's file-open budget separate from the renderer's frame budget.
+For Hobel, the renderer contract is viewport-proportional work, incremental invalidation, cancellation, and bounded caches. A 100 MB editor demo also needs a streaming text store, deferred syntax work, and a long-line policy. Keep the demo's file-open budget separate from the renderer's frame budget.
 
 ## C. Proposed targets and automated measurement
 
@@ -350,7 +350,7 @@ Proposed qualification classes are an M2 Pro Mac with 16 GiB and a verified 120 
 
 Mac reference viewport: 1280×800 logical points at 2× for rendering workloads. iPhone: native full-screen viewport/scale, recorded explicitly. Use Release builds without inspector tree walks or video capture. Fonts and image assets remain fixed. The canonical offscreen lane runs on a pinned build worker; physical qualification runs on a dedicated device, never a developer's desk display.
 
-All values in the following tables are **proposed initial budgets**. They need a first implementation and baseline before becoming release promises. Cross-framework evidence supports their order of magnitude, not a guarantee that Rune will achieve them.
+All values in the following tables are **proposed initial budgets**. They need a first implementation and baseline before becoming release promises. Cross-framework evidence supports their order of magnitude, not a guarantee that Hobel will achieve them.
 
 ### C2. Startup, footprint, and development budgets
 
@@ -429,7 +429,7 @@ Physical latency requires hardware. Ordinary CI can automatically check event-to
 - APIs that require remembering to notify after every mutation, hold runtime borrows across async work, or silently discard tasks.
 - Promising arbitrary Rust hot reload in <300 ms without a proven compiler/runtime strategy.
 
-## Recommendation for Rune
+## Recommendation for Hobel
 
 Build a small end-to-end vertical slice before expanding the widget catalog: a text field and send/cancel morph, a virtualized list, and the two animation workloads above. Give the slice stable identity, an injected clock, fixture services, semantic/layout/presentation snapshots, source-linked queries, and a motion-trace adapter. Use the same registered scenes in offscreen tests and the real Mac/iPhone app.
 
@@ -442,7 +442,7 @@ Rejected alternatives:
 | Alternative | Reason to reject initially |
 |---|---|
 | Screenshot automation around a normal app as the only test interface | Cannot reliably control time, seed state, explain failures, or inspect invisible/retiring surfaces |
-| Implement all of CDP | Large irrelevant web compatibility surface; a small generated protocol can expose Rune's actual model |
+| Implement all of CDP | Large irrelevant web compatibility surface; a small generated protocol can expose Hobel's actual model |
 | Only a human visual inspector | Agents need queryable, bounded, structured operations; the GUI can be a client of the same protocol |
 | Full layer tracing always enabled | Observer cost can consume a substantial fraction of the 8.333 ms frame budget |
 | One “framework score” combining startup, memory, and fps | Hides workload boundaries and makes regressions difficult to diagnose |
@@ -458,7 +458,7 @@ Rejected alternatives:
 5. How much source/dependency provenance can remain available in development without adding per-frame allocation or invalidation cost?
 6. Should the one-million-row and 100 MB editor workloads ship as framework examples or a separate benchmark application? The renderer should not inherit every editor data-model responsibility.
 7. What exact effects scene best represents Scrawl's and the launcher's glass morph, including blur sampling and soft masks? The provisional 12-card benchmark must be replaced or supplemented by that real workload.
-8. Does the internal motion linter's consumer need any schema extension for Rune's transform/mask/velocity data, or can its current scalar channels carry the first adapter without changes?
+8. Does the internal motion linter's consumer need any schema extension for Hobel's transform/mask/velocity data, or can its current scalar channels carry the first adapter without changes?
 
 ## Research scope and reproducibility notes
 

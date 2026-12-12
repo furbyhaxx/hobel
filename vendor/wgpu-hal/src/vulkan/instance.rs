@@ -233,7 +233,7 @@ impl super::Instance {
         Ok(Self::filter_desired_extensions(&instance_extensions, flags))
     }
 
-    /// Rune: intersects wgpu-hal's desired instance extensions with `instance_extensions`.
+    /// Hobel: intersects wgpu-hal's desired instance extensions with `instance_extensions`.
     fn filter_desired_extensions(
         instance_extensions: &[vk::ExtensionProperties],
         flags: wgt::InstanceFlags,
@@ -1135,7 +1135,7 @@ impl crate::Surface for super::Surface {
 
 #[cfg(target_os = "linux")]
 impl super::Instance {
-    /// Rune: scopes `VK_LUNARG_direct_driver_loading` (exclusive mode) to `paths` for any
+    /// Hobel: scopes `VK_LUNARG_direct_driver_loading` (exclusive mode) to `paths` for any
     /// Vulkan instance created on the current thread during `f`, restoring any previous list on
     /// return or unwind.
     pub fn with_direct_drivers<R>(paths: Vec<std::path::PathBuf>, f: impl FnOnce() -> R) -> R {

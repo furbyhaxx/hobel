@@ -134,7 +134,7 @@ impl DynLib {
         unsafe { libloading::Library::new(filename) }.map(|inner| Self { inner })
     }
 
-    // Rune: load Windows system DLLs from System32 only, not the app directory or CWD.
+    // Hobel: load Windows system DLLs from System32 only, not the app directory or CWD.
     unsafe fn new_system<P>(filename: P) -> Result<Self, libloading::Error>
     where
         P: AsRef<std::ffi::OsStr>,
@@ -629,11 +629,11 @@ struct SwapChain {
     waitable: Option<Foundation::HANDLE>,
     acquired_count: usize,
     present_mode: wgt::PresentMode,
-    /// Rune: whether this swap chain was created with `DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING`.
+    /// Hobel: whether this swap chain was created with `DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING`.
     allow_tearing: bool,
     format: wgt::TextureFormat,
     size: wgt::Extent3d,
-    /// Rune: what the next present changed (Surface::set_present_rects); empty is all of it.
+    /// Hobel: what the next present changed (Surface::set_present_rects); empty is all of it.
     dirty: Vec<Foundation::RECT>,
 }
 
@@ -671,7 +671,7 @@ impl Surface {
         Some(self.swap_chain.read().as_ref()?.raw.clone())
     }
 
-    /// Rune: the only rectangles the next present changed, in the swap chain's pixels; the rest of
+    /// Hobel: the only rectangles the next present changed, in the swap chain's pixels; the rest of
     /// the buffer holds what the frame before showed. Cleared by the present.
     pub fn set_present_rects(&self, rects: &[Foundation::RECT]) {
         if let Some(sc) = self.swap_chain.write().as_mut() {
@@ -770,7 +770,7 @@ struct Idler {
     fence: Direct3D12::ID3D12Fence,
 }
 
-/// Rune: GPU-written drain markers on software adapters (WARP) so releasing a removed device
+/// Hobel: GPU-written drain markers on software adapters (WARP) so releasing a removed device
 /// waits for any queued command lists its CPU worker threads are still executing. After
 /// `RemoveDevice`, D3D12 sets every fence to `u64::MAX` and rejects `Queue::Signal`, so fences
 /// can no longer tell when in-flight lists have finished; releasing allocators or resources
@@ -1051,7 +1051,7 @@ struct CommandSignatures {
     dispatch: Direct3D12::ID3D12CommandSignature,
 }
 
-/// Rune: the device's own indirect command signatures, made at the first indirect draw or
+/// Hobel: the device's own indirect command signatures, made at the first indirect draw or
 /// dispatch instead of with the device. A driver that has not seen one takes tens of
 /// milliseconds for each `CreateCommandSignature` (Intel Iris Xe: 28, 15 and 13 ms of a
 /// window's first device), and an app that never draws indirectly needs none.
@@ -1538,7 +1538,7 @@ unsafe impl Sync for QuerySet {}
 #[derive(Debug)]
 pub struct Fence {
     raw: Direct3D12::ID3D12Fence,
-    /// Rune: the highest value read from it (`Device::reached`).
+    /// Hobel: the highest value read from it (`Device::reached`).
     reached: AtomicU64,
 }
 
@@ -1797,7 +1797,7 @@ fn map_surface_color_space(
     }
 }
 
-/// Rune: computes DXGI swap-chain creation / resize flags for `present_mode`.
+/// Hobel: computes DXGI swap-chain creation / resize flags for `present_mode`.
 ///
 /// Only enables `DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING` when `PresentMode::Immediate` is requested
 /// (matching Dawn/Chromium): setting `ALLOW_TEARING` unconditionally on vsynced (`Fifo`/`Mailbox`)
@@ -1887,7 +1887,7 @@ impl crate::Surface for Surface {
                     BufferUsage: Dxgi::DXGI_USAGE_RENDER_TARGET_OUTPUT,
                     BufferCount: swap_chain_buffer,
                     Scaling: Dxgi::DXGI_SCALING_STRETCH,
-                    // Rune: presenting part of a frame (Surface::set_present_rects, Present1's dirty
+                    // Hobel: presenting part of a frame (Surface::set_present_rects, Present1's dirty
                     // rectangles) needs the sequential flip model; FLIP_DISCARD can't.
                     SwapEffect: Dxgi::DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
                     Flags: flags.0 as u32,
@@ -2141,7 +2141,7 @@ impl crate::Queue for Queue {
         _surface_textures: &[&Texture],
         (signal_fence, signal_value): (&Fence, crate::FenceValue),
     ) -> Result<(), crate::DeviceError> {
-        // Rune: skip `ExecuteCommandLists` once removed. On software adapters with drain markers,
+        // Hobel: skip `ExecuteCommandLists` once removed. On software adapters with drain markers,
         // also check `idle_fence` so a removal before the first poll does not queue untracked
         // lists; hardware adapters pay only the atomic load (zero COM calls or marker reads).
         if self.drain.is_removed()
@@ -2294,7 +2294,7 @@ impl crate::Queue for Queue {
             }
             return Err(err);
         }
-        // Rune: a removed device's work never finishes through fences, so the wait asks after
+        // Hobel: a removed device's work never finishes through fences, so the wait asks after
         // the device every 100 ms instead of waiting forever (wgpu-core waits here when it drops
         // the queue), and drains queued command lists through GPU-written markers before
         // returning so wgpu-core doesn't free resources while the driver is still executing them.

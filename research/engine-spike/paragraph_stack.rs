@@ -1,5 +1,5 @@
 //! Throwaway spike for research/32-engine-plan.md ("Spike results"), included from
-//! `crates/rune/src/text.rs` under `cfg(test)` on the `spike/engine` branch only.
+//! `crates/hobel/src/text.rs` under `cfg(test)` on the `spike/engine` branch only.
 //!
 //! - `paragraphs_stack_like_one_layout`: one Parley layout per `\n` paragraph, stacked, against
 //!   one layout of the whole text, over the rewrap matrix joined into multi-paragraph texts.
@@ -7,7 +7,7 @@
 //! - `bench_word_cache` (ignored): a per-word `parley_engine` shaper cache vs Parley paragraph
 //!   shaping on real files.
 //!
-//! cargo test --profile perf -p rune --lib engine_spike -- --ignored --nocapture --test-threads=1
+//! cargo test --profile perf -p hobel --lib engine_spike -- --ignored --nocapture --test-threads=1
 use super::*;
 use crate::edit::Block;
 use std::cell::Cell;
@@ -390,14 +390,14 @@ impl Engine {
 #[ignore]
 fn bench_word_cache() {
     let mut collection = Collection::new(CollectionOptions { shared: false, system_fonts: false });
-    for data in [&include_bytes!("../../crates/rune/assets/Inter-Regular.ttf")[..], include_bytes!("../../crates/rune/assets/IBMPlexMono-Regular.ttf")] {
+    for data in [&include_bytes!("../../crates/hobel/assets/Inter-Regular.ttf")[..], include_bytes!("../../crates/hobel/assets/IBMPlexMono-Regular.ttf")] {
         collection.register_fonts(Blob::new(Arc::new(data)), None);
     }
     let mut fcx = FontContext { collection, source_cache: SourceCache::default() };
     let mut lcx = LayoutContext::<Ink>::new();
     let (scale, width) = (2.0f32, 696.0f32 * 2.0);
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
-    for (file, family, size) in [("PLAN.md", "Inter", 15.0f32), ("CHANGELOG.md", "Inter", 15.0), ("crates/rune/src/runtime.rs", "IBM Plex Mono", 13.0)] {
+    for (file, family, size) in [("PLAN.md", "Inter", 15.0f32), ("CHANGELOG.md", "Inter", 15.0), ("crates/hobel/src/runtime.rs", "IBM Plex Mono", 13.0)] {
         let all = std::fs::read_to_string(format!("{root}{file}")).unwrap();
         let text = &all[..all[..all.len().min(50 * 1024)].rfind('\n').unwrap()];
         let paras: Vec<&str> = text.split('\n').collect();

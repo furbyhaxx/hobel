@@ -1,4 +1,4 @@
-// Shared by every rune-light pass. All positions are output device pixels unless a name says otherwise.
+// Shared by every hobel-light pass. All positions are output device pixels unless a name says otherwise.
 
 struct Frame {
     sf: vec4<f32>,       // output size xy, field size zw
@@ -44,7 +44,7 @@ fn flags_of(p: Prim) -> u32 {
     return u32(p.mat.z + 0.5);
 }
 
-// Rune's rounded rect (crates/rune/src/shaders/clip.wgsl `sd_continuous` / `sd_rounded`):
+// Hobel's rounded rect (crates/hobel/src/shaders/clip.wgsl `sd_continuous` / `sd_rounded`):
 // radii tl, tr, br, bl, y down; negative selects Apple's continuous corner.
 const CONTINUOUS_K: f32 = 1.52866483;
 fn sd_continuous(p: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {

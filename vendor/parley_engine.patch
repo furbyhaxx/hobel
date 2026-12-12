@@ -19,7 +19,7 @@ index 7d871af..0b3c5ca 100644
  }
  
 -#[cfg(feature = "complex-scripts")]
-+/// The segmenters an [`Analyzer`] has made, kept for its next texts (Rune:
++/// The segmenters an [`Analyzer`] has made, kept for its next texts (Hobel:
 +/// vendor/parley_engine.patch). Making one looks up its rule data and, with `complex-scripts`,
 +/// loads the dictionaries; they're `'static` and `Copy`, so a kept one is the same value a new
 +/// one would be.
@@ -46,7 +46,7 @@ index 7d871af..0b3c5ca 100644
 +    }
 +}
 +
-+// `line-dictionaries` (Rune: vendor/parley_engine.patch): the line segmenter's Thai, Lao, Khmer and
++// `line-dictionaries` (Hobel: vendor/parley_engine.patch): the line segmenter's Thai, Lao, Khmer and
 +// Burmese dictionaries without the word segmenter's (Chinese and Japanese words come from the host's
 +// `dictionary` segmenter instead).
 +#[cfg(any(feature = "complex-scripts", feature = "line-dictionaries"))]
@@ -100,7 +100,7 @@ index 7d871af..0b3c5ca 100644
      }
  
 +    // Words, and in Thai, Lao, Khmer and Burmese line breaks, that the host's dictionary finds
-+    // (`dictionary`; Rune: vendor/parley_engine.patch).
++    // (`dictionary`; Hobel: vendor/parley_engine.patch).
 +    let mut dictionary = crate::dictionary::Words::of(text, |c| data_sources.properties(c));
 +    let before = line_boundary_positions.len();
 +    line_boundary_positions.extend(dictionary.line_breaks());
@@ -162,7 +162,7 @@ index 25aa622..fd44780 100644
              {
 -                //self.levels[i] = self.base_level;
 +                // UAX #9 L1: whitespace, isolate initiators and PDIs that end the paragraph take
-+                // the paragraph's level (Rune: vendor/parley_engine.patch).
++                // the paragraph's level (Hobel: vendor/parley_engine.patch).
 +                self.levels[i] = self.base_level;
              } else {
                  break;
@@ -177,7 +177,7 @@ index 0000000..5032d35
 +// SPDX-License-Identifier: Apache-2.0 OR MIT
 +
 +//! Word boundaries for the scripts whose words need a dictionary (Thai, Lao, Khmer, Burmese,
-+//! Chinese and Japanese), from outside Parley (Rune: vendor/parley_engine.patch). A build without
++//! Chinese and Japanese), from outside Parley (Hobel: vendor/parley_engine.patch). A build without
 +//! `complex-scripts` links none of ICU's dictionaries; a host that has its own (a browser's
 +//! `Intl.Segmenter`) gives them here. Its boundaries are the words inside each such run and, in
 +//! Thai, Lao, Khmer and Burmese, the run's line break opportunities too, as ICU's dictionary
@@ -331,7 +331,7 @@ index 647f360..dfe29c2 100644
 +}
 +
 +/// Runs `f` with UAX #9 bidirectional resolution bypassed inside [`Analyzer::analyze`]
-+/// (Rune: vendor/parley_engine.patch), keeping every character at bidi level 0 (strict
++/// (Hobel: vendor/parley_engine.patch), keeping every character at bidi level 0 (strict
 +/// left-to-right logical byte order) regardless of RTL scripts or explicit bidi controls such
 +/// as U+202E. Needs `std`.
 +pub fn with_byte_order_ltr<R>(enabled: bool, f: impl FnOnce() -> R) -> R {
@@ -376,7 +376,7 @@ index 0000000..041b9b9
 +// Copyright 2026 the Parley Authors
 +// SPDX-License-Identifier: Apache-2.0 OR MIT
 +
-+//! A face of last resort that the platform draws (Rune: vendor/parley_engine.patch). A host that
++//! A face of last resort that the platform draws (Hobel: vendor/parley_engine.patch). A host that
 +//! can shape and draw text itself (a browser's canvas, with the system's fonts, shaping and
 +//! colour emoji) registers a font that covers every character and gives its runs a shaper here.
 +//! A run in that font isn't shaped by HarfRust: the host gives one glyph per grapheme, its
@@ -451,7 +451,7 @@ index cb8d3c5..530b919 100644
      }
  }
  
-+/// A shaped run's font metrics: its font instance at a size (Rune: vendor/parley_engine.patch).
++/// A shaped run's font metrics: its font instance at a size (Hobel: vendor/parley_engine.patch).
 +pub(crate) struct RunMetricsId {
 +    instance: ShapeInstanceId,
 +    font_size: u32,
@@ -501,7 +501,7 @@ index 63afadd..75cfc5d 100644
          variations: &[parlance::FontVariation],
 +    ) -> Option<Self> {
 +        // A style's metrics depend on its font instance, size and variations alone; a style
-+        // table asks for the same few again in every layout (Rune: vendor/parley_engine.patch).
++        // table asks for the same few again in every layout (Hobel: vendor/parley_engine.patch).
 +        #[cfg(feature = "std")]
 +        {
 +            type Memo = Vec<(u64, u32, fontique::Synthesis, u32, Vec<parlance::FontVariation>, Option<FontMetrics>)>;
@@ -607,7 +607,7 @@ index f1ad855..42594db 100644
      shape_data_cache: LruCache<cache::ShapeDataKey, harfrust::ShaperData>,
      shape_instance_cache: LruCache<cache::ShapeInstanceId, harfrust::ShaperInstance>,
      shape_plan_cache: LruCache<cache::ShapePlanId, harfrust::ShapePlan>,
-+    /// Each run's font metrics and units per em (Rune: vendor/parley_engine.patch).
++    /// Each run's font metrics and units per em (Hobel: vendor/parley_engine.patch).
 +    run_metrics_cache: LruCache<cache::RunMetricsId, (FontMetrics, f32)>,
      unicode_buffer: Option<harfrust::UnicodeBuffer>,
      features: Vec<harfrust::Feature>,

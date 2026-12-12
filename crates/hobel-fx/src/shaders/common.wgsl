@@ -1,4 +1,4 @@
-// rune-fx common prelude. Concatenated in front of every effect module.
+// hobel-fx common prelude. Concatenated in front of every effect module.
 // Invariants:
 // - All effect maths runs in points (pt); `px = pt * scale`. Params arrive in pt.
 // - Colours are linear-light; output is premultiplied (rgb may exceed a: additive light).

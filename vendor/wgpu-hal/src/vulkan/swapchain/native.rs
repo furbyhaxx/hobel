@@ -379,7 +379,7 @@ pub(crate) struct NativeSwapchain {
     /// so the VK_GOOGLE_display_timing extension is present.
     next_present_time: Option<vk::PresentTimeGOOGLE>,
 
-    /// Rune: pending `VK_KHR_incremental_present` rectangles for the next present.
+    /// Hobel: pending `VK_KHR_incremental_present` rectangles for the next present.
     present_rects: PresentRects,
 }
 
@@ -990,7 +990,7 @@ impl<'a> SwapchainSubmissionSemaphoreGuard for NativeSwapchainSubmissionSemaphor
     }
 }
 
-/// Rune: converts a `[left, top, right, bottom]` pixel rectangle into a `vk::RectLayerKHR`
+/// Hobel: converts a `[left, top, right, bottom]` pixel rectangle into a `vk::RectLayerKHR`
 /// clamped to `extent`. Returns `None` if the clamped rectangle is empty.
 fn clamp_present_rect(rect: [i32; 4], extent: vk::Extent2D) -> Option<vk::RectLayerKHR> {
     let max_w = i32::try_from(extent.width).unwrap_or(i32::MAX);
@@ -1012,7 +1012,7 @@ fn clamp_present_rect(rect: [i32; 4], extent: vk::Extent2D) -> Option<vk::RectLa
     })
 }
 
-/// Rune: swapchain-side state for `VK_KHR_incremental_present`.
+/// Hobel: swapchain-side state for `VK_KHR_incremental_present`.
 ///
 /// Ignored without the extension; clamps rects to the swapchain image extent; drops stale rects
 /// on acquire or discard; and forces a swapchain's first present and the present after any

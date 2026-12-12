@@ -1,4 +1,4 @@
-# 12. Rendering research and tricks for Rune (2D/UI GPU rendering, 2023-2026)
+# 12. Rendering research and tricks for Hobel (2D/UI GPU rendering, 2023-2026)
 
 Scope: analytic AA and coverage, sparse strips, Slug, Rive feathering, blur and backdrop, glass lensing, SDF shapes,
 GPU-driven UI, Apple TBDR, damage tracking, HDR, dithering, colour. Written 2026-10-21. Sources were fetched via search
@@ -11,7 +11,7 @@ built or measured here.
   found says "change the architecture".
 - **Biggest new finds:** (1) `vello_cpu` is a fast, SIMD, multithreaded CPU renderer, so it can be the *reference
   renderer* tenet 7 asks for, for free. (2) Rive's *vector feathering* is an analytic Gaussian blur of arbitrary
-  paths, and its "never blur above 16 px, scale up instead" rule applies to Rune's backdrop too. (3) Evaluating the
+  paths, and its "never blur above 16 px, scale up instead" rule applies to Hobel's backdrop too. (3) Evaluating the
   closed-form springs *in the vertex shader* is a trick only a render-thread-owns-animation design can use.
 - **Backdrop blur:** the Jimenez 13-tap down / 9-tap tent up pyramid is still the right tool (2014, still current).
   The new problem is temporal: an animated blur radius must be continuous, so blend between pyramid levels.
@@ -39,7 +39,7 @@ built or measured here.
   Compute Vello moved to `research/`, matching PLAN. Measured (M1 Pro, Blend2D harness, preliminary): vello_cpu is
   second to Blend2D in many tests and often beats Skia and Cairo, more so on large geometry. It already has blurred
   rounded-rect paints, opacity layers, non-isolated blending, and early image filters including blur.
-- Rune use: (a) the **reference path** from tenet 7 / §6b "same pixels on every platform": render the same scene
+- Hobel use: (a) the **reference path** from tenet 7 / §6b "same pixels on every platform": render the same scene
   description through vello_cpu and diff against the GPU lane (tolerance per primitive). (b) The deterministic
   headless lane for agents on machines with no GPU (CI, Linux boxes). (c) `vello_gpu` as the `SparseStrips`
   primitive for icons/illustrations. API is explicitly unstable; pin a version and wrap it.
@@ -48,7 +48,7 @@ built or measured here.
 
 ### 2. Evaluate analytic springs in the vertex shader — **spike** *(my idea; no source)*
 
-- Rune already uses closed-form springs (position, velocity, target, t0, omega, zeta). Upload those few floats as
+- Hobel already uses closed-form springs (position, velocity, target, t0, omega, zeta). Upload those few floats as
   instance data and evaluate `x(t)` in the vertex shader with a per-frame `time` uniform. While anything animates,
   the app thread does nothing, and the render thread rewrites only the uniform. Instance buffers become retained,
   rewritten only on retarget or tree change, instead of rebuilt per frame.
@@ -71,7 +71,7 @@ built or measured here.
 - Mechanics: 13-tap downsample (weights 0.125/0.0625/0.03125, sum 1), 3x3 tent upsample added into the finer level,
   Karis luminance weighting on the first level only for stability against sparkle. Wide blur comes from depth of the
   pyramid, not kernel width.
-- Rune use for the `Backdrop` primitive: (a) scissor everything to the union of glass bounds plus the blur margin;
+- Hobel use for the `Backdrop` primitive: (a) scissor everything to the union of glass bounds plus the blur margin;
   (b) pick pyramid depth from the requested sigma; (c) **fractional radius**: crossfade the two nearest pyramid
   levels by the fractional part so an animated radius never steps (the actual risk for Kit's motion rules: a radius
   spring must not snap between integer levels); (d) store the pyramid in rgba16f or rg11b10 to avoid banding and
@@ -94,7 +94,7 @@ built or measured here.
   [Metal gist](https://gist.github.com/destefanis/b69545e63b38eb91a13c7c5d330d1345);
   [GPUI fork PR adding BlurRect and LensRect primitives](https://github.com/df49b9cd/zed/pull/1) (Apr 2026, shows the
   same shape of primitive in GPUI).
-- What Rune would do: one `Lens` material on `UberQuad`: compute the SDF, derive a height profile from the distance
+- What Hobel would do: one `Lens` material on `UberQuad`: compute the SDF, derive a height profile from the distance
   (smoothstep or erf edge falloff), normal = gradient of height, refracted sample offset = normal * strength, sample
   the backdrop at three offsets for dispersion, mix with the blurred pyramid for frost, add Fresnel and a
   specular rim. For rounded rects and superellipses the height and gradient are closed-form per pixel, so the
@@ -103,7 +103,7 @@ built or measured here.
   displacement margin; for several glass shapes copy their union rect once.
 - The "adaptive specular + vibrancy" trick matters for §6b "real contrast": it is a legibility control, and the
   contrast checker can verify it.
-- This is the in-app answer to PLAN §4.4's limit ("Rune can't draw Liquid Glass"): the system's own shader is out of
+- This is the in-app answer to PLAN §4.4's limit ("Hobel can't draw Liquid Glass"): the system's own shader is out of
   reach, but a plausible lens is not, and it works on web/Windows/Linux too, which native underlays never will.
 - Risk: it will not match Apple's exactly; design decision for Kit. Verdict: spike with one hero element, compare
   against `NSGlassEffectView` side by side.
@@ -118,7 +118,7 @@ built or measured here.
   no missing edge pixels under perspective or scale); adaptive supersampling and the band-split optimisation were
   removed (simpler). Curve and band data live in textures (fixed 4096-wide); per pixel it solves quadratic roots in
   two directions.
-- Rune use: text or icons under scale springs (a title growing 0.9 to 1.0) re-rasterise glyph-atlas entries at
+- Hobel use: text or icons under scale springs (a title growing 0.9 to 1.0) re-rasterise glyph-atlas entries at
   every size, which pops; Slug has no atlas. Pair with a coverage-based weight boost (their `SLUG_WEIGHT` sqrt) to
   keep light-on-dark text from thinning. Keep the atlas for body text at 1x (cheaper per pixel).
 - Cost/risk: fragment cost is higher than atlas sampling; quadratic outlines only (TrueType native, CFF cubics need
@@ -135,13 +135,13 @@ built or measured here.
   integral is done with about four samples per fragment; in the tessellator, curvature dims the feather by
   flattening the curve's control points (`dimming = 1 - curvature/pi`). No offscreen blur pass, resolution
   independent, cheap on weak GPUs. Large radii fall back to an atlas path rendered small then scaled up.
-- Rune use: free-form soft glows and inner/outer shadows of arbitrary paths (icons, blobs) without an offscreen
+- Hobel use: free-form soft glows and inner/outer shadows of arbitrary paths (icons, blobs) without an offscreen
   pass. For rounded rects the Levien closed form (idea 8) is simpler and exact; feathering matters only for
-  non-rect paths. It needs an own tessellator with signed-winding triangles (Rive's coverage scheme), which Rune does
+  non-rect paths. It needs an own tessellator with signed-winding triangles (Rive's coverage scheme), which Hobel does
   not have; `vello_cpu`'s blur filter or an offscreen blur is the pragmatic route until then.
 - Steal now: (1) CDF 1D texture trick for any ramp (it replaces `erf` approximations in the shader); (2) "design-tool
   blur = 2 sigma wide" convention (feather radius = amount * stddevs / 2) so Figma-like numbers match.
-- Verdict: later, behind Rune having its own path tessellator.
+- Verdict: later, behind Hobel having its own path tessellator.
 
 ### 7. Apple TBDR discipline (framebuffer fetch, memoryless, load/store) — **later, Metal backend only**
 
@@ -154,13 +154,13 @@ built or measured here.
   fragment read the tile's current colour (merges multi-pass effects with no intermediate store); memoryless
   textures live only in tile memory (must be `DontCare`/`Clear` load and `DontCare` store, no sampling, no blit or
   compute); `LoadActionDontCare`/`Clear` avoids reading what is overwritten.
-- Rune use: (a) **group opacity** and non-trivial blend modes (multiply, screen, plus-lighter) via framebuffer fetch
+- Hobel use: (a) **group opacity** and non-trivial blend modes (multiply, screen, plus-lighter) via framebuffer fetch
   in the one pass, avoiding offscreen layers (matches PLAN §4.2). (b) Always `DontCare` loads where the frame is
   fully redrawn. (c) MSAA is unnecessary for UI (analytic AA), so memoryless MSAA is not a lever.
 - Limits: a backdrop *sample* (blur, lens) reads neighbouring pixels, which tile memory cannot provide; tile shaders
   see only their own tile. So glass still needs a pass break (store, then load) and the copy in idea 4. Raster order
   groups (also used by Rive on D3D11/Metal) serialise overlapping fragments; Rive uses them for exact path
-  blending, which Rune does not need for the uber-quad lane.
+  blending, which Hobel does not need for the uber-quad lane.
 - wgpu: **I could not confirm** any framebuffer-fetch or pixel-local-storage support in wgpu *(treat as unsupported)*;
   this is a concrete reason to keep the raw-Metal HAL on the plan as a later optimisation. Verdict: later, justified
   only by measured offscreen-layer cost.
@@ -174,7 +174,7 @@ built or measured here.
   plus the active inset-shadow work ([#1374](https://github.com/linebender/vello/issues/1374),
   [#1718](https://github.com/linebender/vello/pull/1718)) and [#1724](https://github.com/linebender/vello/pull/1724)
   (cutting `powf` calls).
-- Rune use: the `UberQuad` already plans analytic Gaussian shadows (PLAN §4.3). Take Levien's formula as the base,
+- Hobel use: the `UberQuad` already plans analytic Gaussian shadows (PLAN §4.3). Take Levien's formula as the base,
   differential-test it against numerically integrated results (the CPU reference) per radius and sigma, and add
   inset shadows as `1 - blurred` per Vello's design. The same field gives soft per-side gradient edges for the "no
   hard clip edges" rule, since a blurred rounded rect is exactly a soft mask.
@@ -184,7 +184,7 @@ built or measured here.
   shaded). Test against a high-resolution CPU rasteriser for AA ramp error.
 - **Smooth union for morphing shapes:** polynomial `smin` (Quilez) over a handful of SDFs gives the metaball merge
   seen in liquid-glass-studio; lerping two SDFs is a cheap shape morph. Fix a maximum number of operands per `Blob`
-  primitive (4) so the shader stays branch-free. This is how Rune can do the launcher's glass morph without SwiftUI on
+  primitive (4) so the shader stays branch-free. This is how Hobel can do the launcher's glass morph without SwiftUI on
   non-Apple platforms.
 - Cost/risk: low; the main risk is the AA width under non-uniform scale and rotation: derive the pixel footprint
   from the Jacobian (`fwidth` or explicit inverse transform), not a scalar scale. Add a rotation/skew scene.
@@ -194,7 +194,7 @@ built or measured here.
 - Sources: Jimenez interleaved gradient noise (same CoD talk as idea 3; cheap per-pixel hash, good temporal
   behaviour); Christoph Peters, free blue-noise textures *(from memory, no link fetched)*; Ottosson's Oklab and
   gamut-clipping posts *(from memory)*; PLAN §4.3 already cites Kit's GPUI fork (`kitlangton/gpui`) dithering fixes.
-- Rune use: interpolate gradients in Oklab (or OKLCH for hue ramps) and blend in linear light on Display P3, as the
+- Hobel use: interpolate gradients in Oklab (or OKLCH for hue ramps) and blend in linear light on Display P3, as the
   plan says; then dither once at the final write, with triangular-PDF noise of about +/-1 LSB, using a tiled blue
   noise texture or IGN. One shared function for gradients, shadows, backdrop output, and video.
 - Two traps worth encoding as tests: (1) **noise swim**: a screen-space-fixed pattern over scrolling content shimmers
@@ -215,8 +215,8 @@ built or measured here.
   the damaged area into the drawable (Impeller measured the blit at about 0.5 us on iPhone 13, only bypassing partial
   repaint above 70 % damage; I would treat that figure as encode time rather than GPU time) *(estimate)*; drawable
   ages can drift, so track per drawable.
-- For Rune: the benefit is battery and thermals, not feel; frames that animate usually damage most of the window or a
-  big glass region anyway, and at rest Rune submits nothing. Verdict: skip. Keep a per-frame damage rect in the scene
+- For Hobel: the benefit is battery and thermals, not feel; frames that animate usually damage most of the window or a
+  big glass region anyway, and at rest Hobel submits nothing. Verdict: skip. Keep a per-frame damage rect in the scene
   (cheap: union of changed instance bounds) so a counter shows how much a frame *could* skip; revisit if Scrawl or the launcher
   idle-animation power shows up in profiling.
 
@@ -232,7 +232,7 @@ built or measured here.
 
 - *(From memory, not re-fetched.)* On Apple, `CAMetalLayer.wantsExtendedDynamicRangeContent` with an
   `rgba16Float` extended-linear Display P3 layer gives headroom above 1.0, and the headroom is queried per screen
-  and changes with brightness. For Rune it means HDR video/photos and specular highlights could exceed SDF white.
+  and changes with brightness. For Hobel it means HDR video/photos and specular highlights could exceed SDF white.
   The cost is double the bandwidth for the frame. Keep the pipeline format-generic and linear (already planned) so EDR is
   a switch, not a rewrite; keep chrome in SDR. Verdict: later.
 
@@ -241,7 +241,7 @@ built or measured here.
 - `vello_cpu` as reference and headless renderer; Vello's blurred-rounded-rect code as a CPU oracle for the analytic
   shadow.
 - Levien `erf7` + effective-radius formula; Evan Wallace's product-of-erf boxes (CC0).
-- Jimenez 13-tap/tent pyramid with Karis first level; fractional-level crossfade (new for Rune).
+- Jimenez 13-tap/tent pyramid with Karis first level; fractional-level crossfade (new for Hobel).
 - Rive: 16 px blur cap then upscale; CDF lookup texture; "2 sigma = design blur amount" convention.
 - Liquid-glass recipe: SDF height, normal-based refraction, per-channel dispersion, adaptive specular, vibrancy toward
   mid grey, polynomial smooth union for merging shapes.
@@ -260,7 +260,7 @@ built or measured here.
 - Assuming wgpu exposes framebuffer fetch.
 - Treating Apple tile shaders as a blur tool (tiles cannot read neighbours).
 
-## Recommendation for Rune
+## Recommendation for Hobel
 
 1. Adopt now: closed-form blurred rounded rect and inset shadow (idea 8), pyramid backdrop with fractional radius
    (3), Oklab + deterministic dither (9), `vello_cpu` as the reference renderer (1).
@@ -283,6 +283,6 @@ all glass (does not reach web, Windows, Linux).
   contents (retained, damage-friendly)? Unverified.
 - Apple's real glass is likely a different material model (not a plain lens); is "close enough" acceptable to Kit
   for non-Apple platforms, with native underlays kept on Apple?
-- Slug quadratic-only limit: do Rune's fonts (SF, CFF fonts) need an offline cubic-to-quadratic step, and what is the
+- Slug quadratic-only limit: do Hobel's fonts (SF, CFF fonts) need an offline cubic-to-quadratic step, and what is the
   fragment cost at 120 Hz on iPhone-class GPUs?
 - Dither noise swim on scrolling content: local-coordinate dither vs screen-space; needs a visual test.

@@ -1,6 +1,4 @@
-/** A small build-time highlighter: one regex pass per language, spans with `tk-*` classes. Copied from
- *  @anomalyco/site's content/highlight.ts until this site moves onto the shared package. Only scripts/snippets.ts
- *  imports it, at build time; the client gets finished HTML. */
+/** Build-time highlighter for scripts/snippets.ts. The client gets finished HTML with `tk-*` classes. */
 
 export type CodeLang = "rust" | "toml" | "ts" | "css" | "shell" | "plain"
 export const CODE_LANGS: readonly CodeLang[] = ["rust", "toml", "ts", "css", "shell", "plain"]

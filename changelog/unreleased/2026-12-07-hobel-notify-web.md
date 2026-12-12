@@ -1,0 +1,1 @@
+- **Browser notifications:** `hobel-notify` can now post and dismiss system notifications on secure sites after the user grants permission. It uses the app's service worker when one is active, including on Android Chrome, and falls back to page notifications on desktop. Apps can handle notification clicks with `on_click`.

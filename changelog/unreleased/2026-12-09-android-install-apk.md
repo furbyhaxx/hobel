@@ -1,1 +1,1 @@
-- Android: added `rune::android::install_apk` (`RuneView.installApk` + read-only `/apk/` route in `RuneCaptureProvider`) to stage local APK updates into `cacheDir/rune-updates/`, prompt for `REQUEST_INSTALL_PACKAGES` if needed, and launch Android's package installer via `content://`.
+- Android: added `hobel::android::install_apk` (`HobelView.installApk` + read-only `/apk/` route in `HobelCaptureProvider`) to stage local APK updates into `cacheDir/hobel-updates/`, prompt for `REQUEST_INSTALL_PACKAGES` if needed, and launch Android's package installer via `content://`.

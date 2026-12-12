@@ -84,7 +84,7 @@ fn associated_object(view: &NSView) -> Option<&AssociatedObject> {
     }
 }
 
-// Rune (vendor/accesskit_macos.patch): AppKit can call the accessibility methods below from a
+// Hobel (vendor/accesskit_macos.patch): AppKit can call the accessibility methods below from a
 // background thread, while this process asks the system about itself (a hit test, or the focused
 // application), and the main thread may hold the adapter's `RefCell` borrow at that moment.
 // Borrowing off the main thread would race, or panic inside `extern "C"` and abort, so answer as
@@ -132,7 +132,7 @@ unsafe extern "C" fn superclass(this: &NSView, _cmd: Sel) -> Option<&AnyClass> {
     prev_class.superclass()
 }
 
-// Rune (vendor/accesskit_macos.patch): AppKit's default `-[NSView accessibilityHitTest:]`
+// Hobel (vendor/accesskit_macos.patch): AppKit's default `-[NSView accessibilityHitTest:]`
 // returns `NSAccessibilityUnignoredAncestor(self)` when no subview handles the point; for an
 // ignored content view that is its `NSWindow` (or another ancestor), not `self`. Rejecting
 // `self` and its ancestors lets unhit points fall through to AccessKit while keeping real hits
@@ -169,7 +169,7 @@ impl Drop for NativeFocusGuard {
     }
 }
 
-// Rune (vendor/accesskit_macos.patch): when the window's first responder is a native subview
+// Hobel (vendor/accesskit_macos.patch): when the window's first responder is a native subview
 // strictly beneath `view` (for example an embedded `WKWebView` or a text view inside one),
 // delegate `accessibilityFocusedUIElement` to that responder so VoiceOver tracks focus there.
 unsafe fn focused_native_subview(view: &NSView) -> Option<*mut NSObject> {
@@ -215,7 +215,7 @@ unsafe extern "C" fn children(this: &NSView, _cmd: Sel) -> *mut NSArray<NSObject
             .adapter
             .view_children(&mut *state_mut.activation_handler)
     };
-    // Rune (vendor/accesskit_macos.patch): append AppKit's unignored native subview children
+    // Hobel (vendor/accesskit_macos.patch): append AppKit's unignored native subview children
     // (for example an embedded `WKWebView`) after AccessKit's own nodes so VoiceOver and AX
     // tree walks can reach native child views. The adapter borrow above is released before
     // messaging `super` so re-entrant accessibility calls cannot conflict with it.
@@ -254,7 +254,7 @@ unsafe extern "C" fn hit_test(this: &NSView, _cmd: Sel, point: NSPoint) -> *mut 
         return unsafe { msg_send![super(this, prev_class(this)), accessibilityHitTest: point] };
     };
     let prev = associated.ivars().prev_class;
-    // Rune (vendor/accesskit_macos.patch): let AppKit hit-test visible native subviews first
+    // Hobel (vendor/accesskit_macos.patch): let AppKit hit-test visible native subviews first
     // so points inside a native child view (e.g. `WKWebView`) resolve inside that view rather
     // than falling into AccessKit's tree beneath it.
     let native_hit: *mut NSObject =

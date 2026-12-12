@@ -1,4 +1,4 @@
-//! Rune: maps macOS `swipeWithEvent:` (`NSEventTypeSwipe`) deltas and phases to history
+//! Hobel: maps macOS `swipeWithEvent:` (`NSEventTypeSwipe`) deltas and phases to history
 //! navigation buttons (`MouseButton::Back` / `MouseButton::Forward`).
 //!
 //! Kept free of AppKit types so every platform can run its unit tests; `view.rs` asserts the

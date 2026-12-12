@@ -133,7 +133,7 @@ std::thread_local! {
 }
 
 /// Runs `f` with UAX #9 bidirectional resolution bypassed inside [`Analyzer::analyze`]
-/// (Rune: vendor/parley_engine.patch), keeping every character at bidi level 0 (strict
+/// (Hobel: vendor/parley_engine.patch), keeping every character at bidi level 0 (strict
 /// left-to-right logical byte order) regardless of RTL scripts or explicit bidi controls such
 /// as U+202E. Needs `std`.
 pub fn with_byte_order_ltr<R>(enabled: bool, f: impl FnOnce() -> R) -> R {

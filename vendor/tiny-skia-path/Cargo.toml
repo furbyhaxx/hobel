@@ -11,7 +11,7 @@
 
 [package]
 edition = "2018"
-name = "rune-tiny-skia-path"
+name = "hobel-tiny-skia-path"
 version = "0.11.4"
 authors = ["Yevhenii Reizner <razrfalcon@gmail.com>"]
 description = "A tiny-skia Bezier path implementation"

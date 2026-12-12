@@ -600,9 +600,9 @@ fn inline_icon_stays_on_url_line_with_prefix_and_never_creates_empty_line() {
     let style = TextStyle::new(14.0, 400.0).lh(22.4);
     let cases = [
         // Exact parenthesised URL + isolated code/URL marks matching Markdown rendering.
-        "Checks green: \u{2066}81/81\u{2069} theme tests pass in \u{2066}packages/ui\u{2069}, and PR #66531 (\u{2066}https://github.com/anomalyco/opencode/pull/66531\u{2069}) is \u{2066}MERGEABLE\u{2069} / \u{2066}CLEAN\u{2069} ok.",
+        "Checks green: \u{2066}81/81\u{2069} theme tests pass in \u{2066}packages/ui\u{2069}, and PR #66531 (\u{2066}https://github.com/exampleco/opencode/pull/66531\u{2069}) is \u{2066}MERGEABLE\u{2069} / \u{2066}CLEAN\u{2069} ok.",
         // Plain URL after whitespace (no opening parenthesis).
-        "Checks green: 81/81 theme tests pass in packages/ui, see https://github.com/anomalyco/opencode/pull/66531 now.",
+        "Checks green: 81/81 theme tests pass in packages/ui, see https://github.com/exampleco/opencode/pull/66531 now.",
     ];
     for (ci, content) in cases.iter().enumerate() {
         let url_at = content.find("https://").unwrap();
@@ -755,7 +755,7 @@ fn wide_unbroken_pill_and_rtl_inline_icon_never_orphan_leading_box() {
     }
 
     // 2. RTL paragraph containing an isolated LTR URL with a bare inline icon.
-    let rtl = "راجع هذا الرابط (\u{2066}https://github.com/anomalyco/opencode/pull/66531\u{2069}) الآن";
+    let rtl = "راجع هذا الرابط (\u{2066}https://github.com/exampleco/opencode/pull/66531\u{2069}) الآن";
     let url_at = rtl.find("https://").unwrap();
     let p_start = url_at - '\u{2066}'.len_utf8();
     let p_end = rtl.find(')').unwrap() + 1;

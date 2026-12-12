@@ -541,7 +541,7 @@ fn scaled_text_and_long_field_lines_use_drawn_scale_and_invalidate() {
     rt.a11y_activate("Long");
     let first = rt.a11y_update().expect("initial tree");
     let first_line_h = first.nodes.iter()
-        .find(|(_, n)| n.class_name() == Some("\x1frune-line"))
+        .find(|(_, n)| n.class_name() == Some("\x1fhobel-line"))
         .and_then(|(_, n)| n.bounds())
         .map(|b| (b.y1 - b.y0) as f32)
         .expect("drawn long-field line at 1x");
@@ -556,7 +556,7 @@ fn scaled_text_and_long_field_lines_use_drawn_scale_and_invalidate() {
     assert_ne!(print1, print2, "a11y_lines_box_print must change when drawn_scale changes");
     let update = rt.a11y_update().expect("scale change emits updated long-field lines");
     let scaled_line_h = update.nodes.iter()
-        .find(|(_, n)| n.class_name() == Some("\x1frune-line"))
+        .find(|(_, n)| n.class_name() == Some("\x1fhobel-line"))
         .and_then(|(_, n)| n.bounds())
         .map(|b| (b.y1 - b.y0) as f32)
         .expect("drawn long-field line at 2x");

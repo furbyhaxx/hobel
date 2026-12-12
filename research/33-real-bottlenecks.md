@@ -1,10 +1,10 @@
 # 33. Real-app bottlenecks, checked against the engine plan
 
-Reader: someone choosing the next frame-time work in `rune`, `rune-kit` or `rune-motion`, or
+Reader: someone choosing the next frame-time work in `hobel`, `hobel-kit` or `hobel-motion`, or
 checking whether [32](32-engine-plan.md)'s ranked plan matches what real apps spend. Re-run the
 harness below before and after a change that should move one of these numbers.
 
-The question: in four real Rune apps, during the interactions people actually do, which costs
+The question: in four real Hobel apps, during the interactions people actually do, which costs
 push frames over the 8.3 ms budget at 120 Hz, and does [32](32-engine-plan.md) cover them?
 
 The short answer: the frames that miss the budget come from rebuilding too much, not from
@@ -23,16 +23,16 @@ next to CPU time.
 
 ## How it was measured
 
-- Rune `c83aa06b` (`dev`), with each app's `rune` dependencies patched to that tree and built
-  at `--profile perf` with `rune/frame-profile`. Apps were left unchanged apart from bench-only
+- Hobel `c83aa06b` (`dev`), with each app's `hobel` dependencies patched to that tree and built
+  at `--profile perf` with `hobel/frame-profile`. Apps were left unchanged apart from bench-only
   seeding switches (a longer seeded conversation, a fixed reply to stream, a card to open).
 - Headless and offscreen at scale 2, on a 12-core M2 Max worker that other jobs were also
   using (load average 6 to 20 during the runs). Each scenario ran once as warmup and then five
   more times, with scenario order alternating between runs. Numbers are medians across runs
   with outliers kept.
-- `RUNE_FRAME_LOG=FILE` (new here) writes one JSON line per frame: wall and thread-CPU time,
+- `HOBEL_FRAME_LOG=FILE` (new here) writes one JSON line per frame: wall and thread-CPU time,
   phase CPU (view, commit, layout, text, paint, apply), allocations, commits and texts
-  shaped. A closing line records memory. `RUNE_HEADLESS_WAIT=SECS` (also new) holds a headless
+  shaped. A closing line records memory. `HOBEL_HEADLESS_WAIT=SECS` (also new) holds a headless
   run before its first frame so a sampling profiler can attach in time to see launch.
 - `scripts/real-frames.py` runs the scenarios, summarizes them per interaction window, and
   buckets a 1 kHz macOS `sample` of the main thread by self time.
@@ -88,7 +88,7 @@ Launch, headless (process start to first frame read back) and the first frame's 
 
 Share of busy main-thread samples (waits left out), by the self-time owner. "paint" is the
 per-frame draw-list walk (`Runtime::build`, `Phase::Paint`). "glyphs" is Parley's laid-out-glyph
-iterators, almost all of it called from that walk. "rtext" is Rune's text code: `push_glyph`,
+iterators, almost all of it called from that walk. "rtext" is Hobel's text code: `push_glyph`,
 `text_hash`, Markdown building. "app" and "os" include app code: when an app function's own
 frames sit in system calls, they land in "os".
 
@@ -121,15 +121,15 @@ numbered items in [32](32-engine-plan.md) §4.
    (view 16.8 ms), and 228 to 241 of 336 resize frames miss the budget. The view builds every
    message, Markdown included, and then calls `El::virtualize`, which drops the offscreen rows
    in `populate_virtual_children`'s non-`RowSource` branch
-   (`crates/rune/src/runtime/measure.rs:164-189`). The hot code is the app's row builder,
-   `rune_kit::markdown` (`markdown.rs:1556-1580`) and `el::text` (`el.rs:970-1006`).
+   (`crates/hobel/src/runtime/measure.rs:164-189`). The hot code is the app's row builder,
+   `hobel_kit::markdown` (`markdown.rs:1556-1580`) and `el::text` (`el.rs:970-1006`).
    *Not covered.* #4 excludes virtual lists, #8 helps only if the app memoizes rows, and
    nothing makes `virtualize` build lazily. The `virtual_rows` API already avoids this.
 2. **Notes reader: each keystroke in the search palette blocks for 260 to 540 ms.** Mean wall
    time per update is 263 ms (p95 538 ms, worst 658 ms) while CPU stays at 3 ms. 90% of
    main-thread samples sit in `recvfrom`: the key handler sends a search request to a local
    daemon over a Unix socket and waits for the answer. This one cause accounts for the whole
-   hitch. *Not covered*, since the cost is in the app. Rune has nothing that reports a frame
+   hitch. *Not covered*, since the cost is in the app. Hobel has nothing that reports a frame
    whose wall time far exceeds its CPU time.
 3. **Task board: opening a card or scrolling a long one re-runs the whole view.** Spike frames
    cost 18 ms (open) and 28 ms (long card). That is view 9 to 10 ms (36% to 50%),
@@ -196,11 +196,11 @@ numbered items in [32](32-engine-plan.md) §4.
 
 What the plan misses:
 
-- **Lazy virtual lists.** `El::virtualize` accepts a fully built list. Rune could warn when a
+- **Lazy virtual lists.** `El::virtualize` accepts a fully built list. Hobel could warn when a
   virtualized list builds far more rows than it mounts, or make lazy building the default
   path.
 - **Window shifts that build only the new rows.** When a virtual window or a layout read
-  moves, Rune re-runs the whole view (#3, and the agent client's roughly 59 commits per scroll run, at 3.9 ms each).
+  moves, Hobel re-runs the whole view (#3, and the agent client's roughly 59 commits per scroll run, at 3.9 ms each).
 - **A glyph quad cache in paint.** Keep each text node's quads keyed by layout, scale and
   colour, and translate them when the node moves (#7).
 - **Per-commit bookkeeping:** `layout_read::Keyed::new` and `sticky::capture_keeps` (#6).
@@ -234,7 +234,7 @@ not footprint, until the headless loop polls the device every frame.
 
 ## Reproduce
 
-Build an app at `--profile perf` with `rune/frame-profile`, write a scenario config (format in
+Build an app at `--profile perf` with `hobel/frame-profile`, write a scenario config (format in
 `scripts/real-frames.py`'s docstring), then:
 
 ```

@@ -1,6 +1,6 @@
 # Hot reload: keep the native host, reload the view and small handlers
 
-Research date: 2026-10-21. This report supports the choice of Rune's reload architecture. It is source research, not a completed benchmark; the practical spike is separate.
+Research date: 2026-10-21. This report supports the choice of Hobel's reload architecture. It is source research, not a completed benchmark; the practical spike is separate.
 
 ## Summary
 
@@ -41,7 +41,7 @@ An application receipt after `dlopen`, or a CLI message after compilation, stops
 
 The Subsecond CLI's completion log also precedes a rendered-frame acknowledgement ([builder source](https://github.com/DioxusLabs/dioxus/blob/7a817390a69294f614b3055aae2dacdf25c050a2/packages/cli/src/build/builder.rs#L883-L895)). Do not compare these figures as if they all measured the same endpoint.
 
-## 2. Subsecond removes much linking work, but leaves Rust compatibility to Rune
+## 2. Subsecond removes much linking work, but leaves Rust compatibility to Hobel
 
 Inspected Dioxus revision: `7a817390a69294f614b3055aae2dacdf25c050a2` (2026-10-17). Published Subsecond documentation currently exposes version 0.7.10; the implementation findings here refer to the pinned repository revision.
 
@@ -67,11 +67,11 @@ The [runtime's own limitations](https://github.com/DioxusLabs/dioxus/blob/7a8173
 
 `subsecond::call` provides a reload/unwind boundary, not a proof that arbitrary existing Rust values match new code. The inspected `try_call` path casts callable pointers; it does not provide comprehensive schema/layout validation. A changed async function also changes its compiler-generated future type. Existing futures, captured closures, and trait objects can retain old implementation pointers even if a top-level function was replaced.
 
-**Rune use:** keep the scheduler, runtime/Tokio ownership, state store, GPU objects, and thread-locals in the stable host. Patch small view-builder/reducer entry points. Reject incompatible schemas before invoking replacement code. Use generation-scoped tasks and callbacks, with quiescence or cancellation at reload. Keep old images resident until safe reclamation is demonstrable; bound memory with a snapshot/restart policy.
+**Hobel use:** keep the scheduler, runtime/Tokio ownership, state store, GPU objects, and thread-locals in the stable host. Patch small view-builder/reducer entry points. Reject incompatible schemas before invoking replacement code. Use generation-scoped tasks and callbacks, with quiescence or cancellation at reload. Keep old images resident until safe reclamation is demonstrable; bound memory with a snapshot/restart policy.
 
 ### Platform labels need qualification
 
-The source lists macOS, Linux, Windows, Android, wasm32, and iOS arm64, then explicitly says **physical iOS devices are unsupported due to code signing; use the simulator** ([lines 193–208](https://github.com/DioxusLabs/dioxus/blob/7a817390a69294f614b3055aae2dacdf25c050a2/packages/subsecond/subsecond/src/lib.rs#L193-L208)). This is project-declared support, not a matrix independently tested here. For Rune, count Mac/simulator native patching as available to investigate and physical iPhone native patching as unavailable through stock Subsecond.
+The source lists macOS, Linux, Windows, Android, wasm32, and iOS arm64, then explicitly says **physical iOS devices are unsupported due to code signing; use the simulator** ([lines 193–208](https://github.com/DioxusLabs/dioxus/blob/7a817390a69294f614b3055aae2dacdf25c050a2/packages/subsecond/subsecond/src/lib.rs#L193-L208)). This is project-declared support, not a matrix independently tested here. For Hobel, count Mac/simulator native patching as available to investigate and physical iPhone native patching as unavailable through stock Subsecond.
 
 ## 3. A stable-ABI dylib is simpler to reason about, but has the same device barrier
 
@@ -79,7 +79,7 @@ The source lists macOS, Linux, Windows, Android, wasm32, and iOS arm64, then exp
 
 Its [documented limitations](https://github.com/rksm/hot-lib-reloader-rs/blob/master/README.md#know-the-limitations) cover signature/layout mismatches, generic exports, globals, and changing `TypeId`s. The README also describes a tracing-callsite crash, illustrating how third-party global registries can retain references into unloaded images.
 
-For a Rune-owned boundary, use an explicit `extern "C"` entry point returning a versioned `#[repr(C)]` function table. Pass opaque host handles, fixed-width scalars, or explicitly owned byte buffers. Keep allocation/freeing paired with the owning side. Do not pass `Vec`, `String`, Rust trait objects, references with hidden lifetimes, or panics across the boundary. Validate ABI version and schema fingerprints before installation.
+For a Hobel-owned boundary, use an explicit `extern "C"` entry point returning a versioned `#[repr(C)]` function table. Pass opaque host handles, fixed-width scalars, or explicitly owned byte buffers. Keep allocation/freeing paired with the owning side. Do not pass `Vec`, `String`, Rust trait objects, references with hidden lifetimes, or panics across the boundary. Validate ABI version and schema fingerprints before installation.
 
 Host-owned state can survive every library generation. Library-owned state needs a serialization/migration call into the old generation before retiring it. Every registered callback/task must either retain its owning generation or be unregistered and drained before unload. A C ABI does not solve those lifetime problems by itself.
 
@@ -105,7 +105,7 @@ Inspected Slint revision: `6a6fe8c874809d8c35a656809ccb33582276989d`. The live-p
 
 It restores the properties and callbacks held in its explicit registration maps ([lines 174–199](https://github.com/slint-ui/slint/blob/6a6fe8c874809d8c35a656809ccb33582276989d/internal/live-preview/live_component.rs#L174-L199)). That is narrower than preserving every current internal widget value, focus target, scroll offset, or running animation. Values changed only inside the old instance are not automatically all represented by those maps.
 
-**Steal:** worker compilation, diagnostics, an existing-window handoff, and last-good retention. **Improve for Rune:** define persistent state separately from the generated view tree, so state survival does not depend on incidental property registration. The inspected preview facility is not proof of a turnkey physical-iPhone live-preview product; Rune would supply the device host and transport.
+**Steal:** worker compilation, diagnostics, an existing-window handoff, and last-good retention. **Improve for Hobel:** define persistent state separately from the generated view tree, so state survival does not depend on incidental property registration. The inspected preview facility is not proof of a turnkey physical-iPhone live-preview product; Hobel would supply the device host and transport.
 
 ## 5. Flutter and React preserve state because their runtimes know its identity
 
@@ -123,7 +123,7 @@ The [refresh runtime](https://github.com/facebook/react/blob/main/packages/react
 
 Function-component hook state can survive compatible edits; class component state is not preserved. Changed hook structure can force a reset. Effects, memoized values, and callbacks refresh even with otherwise unchanged dependency arrays, and module export shape affects how far refresh propagates ([React Native guide](https://reactnative.dev/docs/fast-refresh)).
 
-**Rune lesson:** give every reloadable component a stable family ID and a state-schema signature. Distinguish “recompute this view” from “recreate this state.” Rerun subscriptions with cleanup rules instead of preserving stale closure pointers. React's “second or two” wording is not evidence for the target latency.
+**Hobel lesson:** give every reloadable component a stable family ID and a state-schema signature. Distinguish “recompute this view” from “recreate this state.” Rerun subscriptions with cleanup rules instead of preserving stale closure pointers. React's “second or two” wording is not evidence for the target latency.
 
 ## 6. Swift tooling is useful precedent, with a sharp simulator/device split
 
@@ -173,7 +173,7 @@ Therefore, both “iOS JIT is impossible” and “attach LLDB and normal dylib 
 | InjectionNext dylib transfer | Native injection path | Native injection path | Advertised, but recent signing/load failure unresolved |
 | Dart/Flutter debug hot reload | Supported framework workflow | Supported framework workflow | Supported framework workflow with debugger machinery |
 | Interpreter embedded in signed host | Feasible | Feasible | Avoids native executable mapping for replacement bytecode |
-| Custom debugger-assisted Rust loader | Unnecessary for baseline | Unnecessary for baseline | Experimental, no Rune implementation or latency proof |
+| Custom debugger-assisted Rust loader | Unnecessary for baseline | Unnecessary for baseline | Experimental, no Hobel implementation or latency proof |
 
 For development, transfer ordinary data to an already installed native host. A release build can compile out the reload transport and ship bundled descriptions or a native lowering of the same representation. App Store distribution policy is a separate question from whether a developer-installed interpreter can run; do not describe an interpreter choice as automatic approval for arbitrary downloaded production features.
 
@@ -181,7 +181,7 @@ For development, transfer ordinary data to an already installed native host. A r
 
 An interpreter treats incoming Wasm bytes as data and executes them through code already in the signed host. Configure interpreter-only builds explicitly: WAMR also offers AOT/JIT modes, and a native-code AOT artifact does not gain the portability of interpreted bytecode merely by coming from a Wasm toolchain.
 
-| Runtime | Mechanism and fit | Main question for Rune |
+| Runtime | Mechanism and fit | Main question for Hobel |
 |---|---|---|
 | [wasm3](https://github.com/wasm3/wasm3) | C interpreter, internal execution representation without native JIT. Strong current scalar/call-heavy benchmark results. | Does the chosen Rust Wasm target emit only supported features? Measure load time and the host-call boundary. |
 | [WAMR](https://github.com/bytecodealliance/wasm-micro-runtime) fast interpreter | Configurable C runtime with interpreter, AOT, and JIT options. Use interpreter only. | Select features carefully; published benchmark patches must not be mistaken for upstream functionality. |
@@ -209,7 +209,7 @@ Local sources inspected: the knobs library's `README.md`, especially `createRemo
 
 The requested tuning files from a private iOS client were absent from the current checkout. They were inspected through Git revision `67fbf2b6`: `scripts/tune-server.ts` and `scripts/tune-page/index.ts` in the private iOS client. That historical implementation uses `/phone` and `/ui` WebSockets, capability negotiation, atomic batch validation, and the older `setValues` name. State broadcasts are coalesced for 16 ms. The page's `echo: 5000` setting suppresses stale echoes; it is not a five-second outbound delay. Do not assume those historical paths or protocol names describe the present checkout.
 
-For Rune, connect each typed descriptor to a stable host property ID. Validate a whole edit transaction before applying it on the UI thread. Preserve spring position and velocity when changing targets or parameters. Stream compact deltas while dragging; persist the final chosen values to source/configuration with an explicit policy so a live value is not mistaken for a saved default.
+For Hobel, connect each typed descriptor to a stable host property ID. Validate a whole edit transaction before applying it on the UI thread. Preserve spring position and velocity when changing targets or parameters. Stream compact deltas while dragging; persist the final chosen values to source/configuration with an explicit policy so a live value is not mistaken for a saved default.
 
 ### Assets can swap by stable resource handle
 
@@ -281,7 +281,7 @@ Replay needs the same deterministic scheduler/input model used for headless agen
 - Rebuilding the entire view state on every edit, or replaying external side effects to reconstruct it.
 - Applying half of a multi-file save or reporting success before the changed generation is visible.
 
-## 12. Recommended Rune layers and latency budgets
+## 12. Recommended Hobel layers and latency budgets
 
 Use a native runtime with one persistent state store and one keyed view representation. Expose four reload classes through the same development connection:
 
@@ -311,7 +311,7 @@ The render stage can span multiple display intervals; these numbers do not autho
 
 For small Rust-to-Wasm edits, a separate **aspirational iPhone allocation** is 20 ms detect + 100 ms compile/package + 20 ms transfer + 40 ms load/validate + 10 ms commit + 35 ms render/present + 50 ms reserve = **275 ms**. The 100 ms Rust compilation and 40 ms module-load allocations are unproven and may fail. If they do, retain the fast interpreted view path rather than moving its target to match Rust compile time.
 
-For Mac Subsecond, write the total as **rustc + patch link + approximately 50–100 ms delivery/application/presentation overhead**, with that overhead also a proposed allowance. A 300 ms total would leave only about 200–250 ms for compilation/linking. The reviewed evidence does not establish that allowance for realistic Rune crates. Treat native patching as a convenience tier with measured per-edit results, not the foundation of the latency promise.
+For Mac Subsecond, write the total as **rustc + patch link + approximately 50–100 ms delivery/application/presentation overhead**, with that overhead also a proposed allowance. A 300 ms total would leave only about 200–250 ms for compilation/linking. The reviewed evidence does not establish that allowance for realistic Hobel crates. Treat native patching as a convenience tier with measured per-edit results, not the foundation of the latency promise.
 
 ### Device transport must be measured independently
 
@@ -330,7 +330,7 @@ Use a host monotonic clock for save-to-returned-present-ack time. That includes 
 | Entire UI stack in interpreted Wasm | Conflicts with the 120 Hz priority; current full-renderer benchmark and load-time evidence are poor. |
 | Rust-to-Wasm for every spacing/text edit | Retains compiler latency for edits that can be parsed directly. |
 | Restart and replay for every edit | Loses immediate interaction continuity and makes external side-effect reconstruction part of the common path. |
-| Adopt Flutter or a WebView solely for hot reload | Gives up the requested ownership of Rune's native rendering/layout/state stack. Reuse the state model instead. |
+| Adopt Flutter or a WebView solely for hot reload | Gives up the requested ownership of Hobel's native rendering/layout/state stack. Reuse the state model instead. |
 
 ## 13. Validate the physical-iPhone path first
 
@@ -352,7 +352,7 @@ Only then consider a separate modern-iPhone native-loader experiment with debugg
 - Can a shared typed view representation lower to native production code without dev/release semantic drift? Which constructs must be rejected or interpreted in both modes?
 - Which state schemas can be generated mechanically, and which require explicit migrations? How should agents receive precise reset/restart diagnostics?
 - What are actual p95 transport and presentation latencies on Kit's connected iPhone over USB forwarding versus local Wi-Fi?
-- Which current interpreter wins on Rune-sized modules when compilation, instantiation, host calls, and memory reclamation are included? Include wasmi v2, absent from the cited device comparison.
+- Which current interpreter wins on Hobel-sized modules when compilation, instantiation, host calls, and memory reclamation are included? Include wasmi v2, absent from the cited device comparison.
 - Does the chosen renderer expose reliable presented-frame timestamps on every target, or must some targets report a clearly labeled submission/completion proxy?
 - How much resident memory accumulates across Subsecond/Swift-style native generations, and when should snapshot/restart occur?
 - Can shader/layout changes preserve a moving interface without a visible discontinuity, and which binding or geometry changes require an explicit transition/reset?

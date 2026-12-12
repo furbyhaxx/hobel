@@ -48,7 +48,7 @@ diff --git a/src/platform/macos.rs b/src/platform/macos.rs
 @@ -531 +545,32 @@ pub enum OptionAsAlt {
  }
 +
-+/// Rune: the default menu `with_default_menu` installs before the init events, for an app that
++/// Hobel: the default menu `with_default_menu` installs before the init events, for an app that
 +/// turned it off there to install it later in the same launch (after its first window's first
 +/// frame). On the main thread; elsewhere it does nothing.
 +pub fn install_default_menu() {
@@ -57,14 +57,14 @@ diff --git a/src/platform/macos.rs b/src/platform/macos.rs
 +    }
 +}
 +
-+/// Rune: the focused field's text around its selection (the selection a byte range of it), which
++/// Hobel: the focused field's text around its selection (the selection a byte range of it), which
 +/// the input method reads through `selectedRange` and `attributedSubstringForProposedRange:` to
 +/// convert committed text again; `None` when nothing takes text.
 +pub fn set_ime_text(text: Option<(String, std::ops::Range<usize>)>) {
 +    crate::platform_impl::ime_text::TEXT.with_borrow_mut(|t| *t = text);
 +}
 +
-+/// Rune: the clauses `setMarkedText:` gave marked text `preedit` (byte ranges, whether each is
++/// Hobel: the clauses `setMarkedText:` gave marked text `preedit` (byte ranges, whether each is
 +/// the one being converted), if it's the last marked text.
 +pub fn take_ime_clauses(preedit: &str) -> Vec<(std::ops::Range<usize>, bool)> {
 +    crate::platform_impl::ime_text::CLAUSES.with_borrow_mut(|c| match c.take() {
@@ -73,7 +73,7 @@ diff --git a/src/platform/macos.rs b/src/platform/macos.rs
 +    })
 +}
 +
-+/// Rune: the byte range of the text given to [`set_ime_text`] that a reconversion's marked text
++/// Hobel: the byte range of the text given to [`set_ime_text`] that a reconversion's marked text
 +/// replaces, once.
 +pub fn take_ime_replacement() -> Option<std::ops::Range<usize>> {
 +    crate::platform_impl::ime_text::REPLACEMENT.with_borrow_mut(|r| r.take())
@@ -84,7 +84,7 @@ index 0000000..8725e96
 --- /dev/null
 +++ b/src/platform_impl/macos/ime_text.rs
 @@ -0,0 +1,30 @@
-+//! Rune: what `Ime::Preedit` can't carry, beside it. The app's text around its selection, for
++//! Hobel: what `Ime::Preedit` can't carry, beside it. The app's text around its selection, for
 +//! `selectedRange` and `attributedSubstringForProposedRange:` (reconversion), a composition's
 +//! clauses from `setMarkedText:`'s attributes, and the range a reconversion replaces.
 +
@@ -132,7 +132,7 @@ diff --git a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
 +++ b/src/platform_impl/macos/view.rs
 @@ -264,2 +264,12 @@ declare_class!(
              trace_scope!("selectedRange");
-+            // Rune: the app's selection in the text it published, so the input method can
++            // Hobel: the app's selection in the text it published, so the input method can
 +            // reconvert it.
 +            if self.ivars().marked_text.borrow().length() == 0 {
 +                if let Some(range) = super::ime_text::TEXT.with_borrow(|t| t.as_ref().map(|(text, sel)| {
@@ -151,7 +151,7 @@ diff --git a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
 -            // TODO: Use _replacement_range, requires changing the event to report surrounding text.
              trace_scope!("setMarkedText:selectedRange:replacementRange:");
  
-+            // Rune: a reconversion names the range of the published text the marked text replaces.
++            // Hobel: a reconversion names the range of the published text the marked text replaces.
 +            if replacement_range.location != NSNotFound as NSUInteger {
 +                super::ime_text::TEXT.with_borrow(|t| if let Some((text, _)) = t {
 +                    let a = super::ime_text::byte_of(text, replacement_range.location);
@@ -163,14 +163,14 @@ diff --git a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
              // SAFETY: This method is guaranteed to get either a `NSString` or a `NSAttributedString`.
 @@ -283,2 +301,5 @@ declare_class!(
                  let string = unsafe { &*string };
-+                // Rune: the clauses, by the input method's clause segments and underlines.
++                // Hobel: the clauses, by the input method's clause segments and underlines.
 +                let clauses = marked_clauses(string);
 +                super::ime_text::CLAUSES.with_borrow_mut(|c| *c = Some((string.string().to_string(), clauses)));
                  (
 @@ -356,3 +377,4 @@ declare_class!(
              trace_scope!("validAttributesForMarkedText");
 -            NSArray::new()
-+            // Rune: the underline and clause segments, which carry a composition's clauses.
++            // Hobel: the underline and clause segments, which carry a composition's clauses.
 +            NSArray::from_vec(vec![NSString::from_str("NSUnderline"), NSString::from_str("NSMarkedClauseSegment")])
          }
 @@ -362,7 +384,19 @@ declare_class!(
@@ -182,7 +182,7 @@ diff --git a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
          ) -> Option<Retained<NSAttributedString>> {
              trace_scope!("attributedSubstringForProposedRange:actualRange:");
 -            None
-+            // Rune: the published text, for reconversion and Look Up.
++            // Hobel: the published text, for reconversion and Look Up.
 +            super::ime_text::TEXT.with_borrow(|t| {
 +                let (text, _) = t.as_ref()?;
 +                let a = super::ime_text::byte_of(text, range.location);
@@ -207,7 +207,7 @@ diff --git a/src/platform_impl/macos/view.rs b/src/platform_impl/macos/view.rs
 @@ -1142 +1179,30 @@ fn replace_event(event: &NSEvent, option_as_alt: OptionAsAlt) -> Retained<NSEven
  }
 +
-+/// Rune: a marked text's clauses, byte ranges with whether each is the one being converted: one
++/// Hobel: a marked text's clauses, byte ranges with whether each is the one being converted: one
 +/// per run of `NSMarkedClauseSegment` (or of the underline when an input method sets no
 +/// segments), the target the one with a thick underline.
 +fn marked_clauses(string: &NSAttributedString) -> Vec<(std::ops::Range<usize>, bool)> {
@@ -406,7 +406,7 @@ index 6d60c1c5..c386d644 100644
              util::get_instance_handle(),
              ptr::null(),
          );
-+        // Rune: cloaked before it's made visible, so what walks the desktop's windows never meets
++        // Hobel: cloaked before it's made visible, so what walks the desktop's windows never meets
 +        // it: UI Automation (screen readers) listed it as an unnamed 22x22 pane at 0,0, and window
 +        // pickers that skip cloaked windows skip it. A cloaked window still gets WM_PAINT; a
 +        // message-only or hidden one doesn't.
@@ -426,7 +426,7 @@ index 6d60c1c5..c386d644 100644
          use crate::event::WindowEvent::KeyboardInput;
 -        let events =
 -            userdata.key_event_builder.process_message(window, msg, wparam, lparam, &mut result);
-+        // Rune: a bare WM_CHAR is dropped while an input method's composition is open.
++        // Hobel: a bare WM_CHAR is dropped while an input method's composition is open.
 +        let ime_composing =
 +            msg == WM_CHAR && userdata.window_state_lock().ime_state != ImeState::Disabled;
 +        let events = userdata.key_event_builder.process_message(
@@ -449,7 +449,7 @@ index 9c1a8e4..63c0a92 100644
      /// Returns `xdg_toplevel` of the window or [`None`] if the window is X11 window.
      fn xdg_toplevel(&self) -> Option<NonNull<c_void>>;
 +
-+    /// Rune: the radius, in logical points, of the arc the window's content takes at its bottom
++    /// Hobel: the radius, in logical points, of the arc the window's content takes at its bottom
 +    /// corners. A client-side frame (`sctk-adwaita`) draws a one-point border around the window
 +    /// and rounds its corners while it floats, so the content's own square corners would show
 +    /// past it.
@@ -458,7 +458,7 @@ index 9c1a8e4..63c0a92 100644
 +    /// frame is drawn (server side decorations, or decorations off), and on X11.
 +    fn content_corner_radius(&self) -> f32;
 +
-+    /// Rune: whether a client-side frame draws the window's decorations, true whatever state the
++    /// Hobel: whether a client-side frame draws the window's decorations, true whatever state the
 +    /// frame is in: a maximized, tiled or fullscreen window keeps its frame, which hides parts of
 +    /// itself rather than going away.
 +    ///
@@ -505,13 +505,13 @@ index 6d29a5a..2418b6f 100644
          self.window_state.lock().unwrap().is_decorated()
      }
  
-+    /// Rune: see `WindowExtWayland::content_corner_radius`.
++    /// Hobel: see `WindowExtWayland::content_corner_radius`.
 +    #[inline]
 +    pub fn content_corner_radius(&self) -> f32 {
 +        self.window_state.lock().unwrap().content_corner_radius()
 +    }
 +
-+    /// Rune: see `WindowExtWayland::has_client_side_frame`.
++    /// Hobel: see `WindowExtWayland::has_client_side_frame`.
 +    #[inline]
 +    pub fn has_client_side_frame(&self) -> bool {
 +        self.window_state.lock().unwrap().has_client_side_frame()
@@ -528,7 +528,7 @@ index 1ef7a06..9cd83c4 100644
              self.resize(new_size);
              true
          } else {
-+            // Rune: the frame may have appeared or gone, or turned square, and no resize follows to
++            // Hobel: the frame may have appeared or gone, or turned square, and no resize follows to
 +            // tell the compositor: the opaque region follows it now that it knows this configure's
 +            // state.
 +            self.reload_transparency_hint();
@@ -539,7 +539,7 @@ index 1ef7a06..9cd83c4 100644
          }
      }
  
-+    /// Rune: whether a client-side frame draws the window's decorations, whatever state it is in:
++    /// Hobel: whether a client-side frame draws the window's decorations, whatever state it is in:
 +    /// a maximized, tiled or fullscreen window keeps its frame (it draws square corners there),
 +    /// which only hides parts of itself. False when the compositor draws the decorations, when
 +    /// decorations are off, and when the frame could not be made (no subcompositor, or a frame that
@@ -554,7 +554,7 @@ index 1ef7a06..9cd83c4 100644
 +            && self.frame.is_some()
 +    }
 +
-+    /// Rune: the radius, in logical points, of the arc the window's content takes at its bottom
++    /// Hobel: the radius, in logical points, of the arc the window's content takes at its bottom
 +    /// corners, which the client-side frame leaves it (the frame's visible border lies just
 +    /// outside it). Zero when no client-side frame is drawn, and when the frame draws the window
 +    /// square: maximized, tiled or fullscreen.
@@ -579,7 +579,7 @@ index 1ef7a06..9cd83c4 100644
  
      /// Reissue the transparency hint to the compositor.
 +    ///
-+    /// Rune: a client-side frame that rounds the content's bottom corners leaves the two corner
++    /// Hobel: a client-side frame that rounds the content's bottom corners leaves the two corner
 +    /// squares to the compositor, so an opaque window keeps the rest of itself opaque instead of
 +    /// blending all of it.
      pub fn reload_transparency_hint(&self) {
@@ -629,7 +629,7 @@ index 366e44c6..67c4fc53 100644
          }
  
 -        let module = LoadLibraryA("uxtheme.dll\0".as_ptr().cast());
-+        // Rune: load uxtheme.dll from System32 only, not the app directory or CWD.
++        // Hobel: load uxtheme.dll from System32 only, not the app directory or CWD.
 +        let module =
 +            LoadLibraryExA("uxtheme.dll\0".as_ptr().cast(), 0, LOAD_LIBRARY_SEARCH_SYSTEM32);
  
@@ -655,7 +655,7 @@ index a3a7705d..c3980673 100644
  
      // Library names we will use are ASCII so we can use the A version to avoid string conversion.
 -    let module = unsafe { LoadLibraryA(library.as_ptr()) };
-+    // Rune: load Windows system DLLs from System32 only, not the app directory or CWD.
++    // Hobel: load Windows system DLLs from System32 only, not the app directory or CWD.
 +    let module = unsafe { LoadLibraryExA(library.as_ptr(), 0, LOAD_LIBRARY_SEARCH_SYSTEM32) };
      if module == 0 {
          return None;
@@ -689,13 +689,13 @@ index 9c109490..705976d6 100644
  /// text input. The "sequence" only consists of one WM_KEYUP / WM_SYSKEYUP event.
  pub struct KeyEventBuilder {
      event_info: Mutex<Option<PartialKeyEventInfo>>,
-+    // Rune: high surrogate waiting for its matching low surrogate across consecutive VK_PACKET or
++    // Hobel: high surrogate waiting for its matching low surrogate across consecutive VK_PACKET or
 +    // bare WM_CHAR messages (Win+. emoji panel, Win+H voice typing, SendInput KEYEVENTF_UNICODE).
 +    pending_high_surrogate: Mutex<Option<u16>>,
-+    // Rune: recent key-downs whose `TranslateMessage` character may still arrive after their
++    // Hobel: recent key-downs whose `TranslateMessage` character may still arrive after their
 +    // key-up (a program that posts keys), to tell that copy from other text.
 +    translated: Mutex<VecDeque<Translated>>,
-+    // Rune: the `lParam` of the key-down whose event takes the `WM_CHAR`s that follow it.
++    // Hobel: the `lParam` of the key-down whose event takes the `WM_CHAR`s that follow it.
 +    building: Mutex<Option<LPARAM>>,
      pending: PendingEventQueue<MessageAsKeyEvent>,
  }
@@ -715,7 +715,7 @@ index 9c109490..705976d6 100644
      /// Call this function for every window message.
      /// Returns Some() if this window message completes a KeyEvent.
      /// Returns None otherwise.
-+    /// `ime_composing`: an input method's composition is open in the window (Rune).
++    /// `ime_composing`: an input method's composition is open in the window (Hobel).
      pub(crate) fn process_message(
          &self,
          hwnd: HWND,
@@ -739,12 +739,12 @@ index 9c109490..705976d6 100644
                          // This is handled in `event_loop.rs`
                          return MatchResult::Nothing;
                      }
-+                    // Rune: preserve an unpaired high surrogate across the two VK_PACKET presses
++                    // Hobel: preserve an unpaired high surrogate across the two VK_PACKET presses
 +                    // that deliver a supplementary-plane Unicode character; drop it on any real key.
 +                    if wparam as VIRTUAL_KEY != VK_PACKET {
 +                        *self.pending_high_surrogate.lock().unwrap() = None;
 +                    }
-+                    // Rune: `TranslateMessage` has already posted this key's character, with this
++                    // Hobel: `TranslateMessage` has already posted this key's character, with this
 +                    // `lParam`; a program that posted the key-up too gets it after the key-up.
 +                    let noted = msg_kind == WM_KEYDOWN && wparam as VIRTUAL_KEY != VK_PACKET;
 +                    if noted {
@@ -763,7 +763,7 @@ index 9c109490..705976d6 100644
 -                             message is probably IME, returning."
 -                        );
 -                        return MatchResult::Nothing;
-+                        // Rune: a WM_CHAR with no preceding WM_KEYDOWN (text expanders, password
++                        // Hobel: a WM_CHAR with no preceding WM_KEYDOWN (text expanders, password
 +                        // managers, assistive tools, remote input) still carries text, as Chromium
 +                        // takes it. WM_SYSCHAR stays ignored so Alt+key mnemonics never type text.
 +                        drop(event_info);
@@ -773,7 +773,7 @@ index 9c109490..705976d6 100644
 +                        }
 +                        let pending_token = self.pending.add_pending();
 +                        *result = ProcResult::Value(0);
-+                        // Rune: a posted key's own character, after a key-up that came first,
++                        // Hobel: a posted key's own character, after a key-up that came first,
 +                        // when that key already typed it: not text a second time.
 +                        if bare_char_is_copy(&mut self.translated.lock().unwrap(), wparam, lparam, Instant::now()) {
 +                            return MatchResult::TokenToRemove(pending_token);
@@ -789,7 +789,7 @@ index 9c109490..705976d6 100644
 +                            MessageAsKeyEvent { event: ev, is_synthetic: false },
 +                        ));
 +                    }
-+                    // Rune: an earlier posted key's own character, arriving while a later key waits
++                    // Hobel: an earlier posted key's own character, arriving while a later key waits
 +                    // for its own: the earlier key-down's event went out with no text (its key-up
 +                    // came first), so this is that key's text. It types now, on its own, before the
 +                    // waiting key's; appended to the waiting key it would be lost (that event types
@@ -858,7 +858,7 @@ index 9c109490..705976d6 100644
 +                            &mut event_info.utf16parts,
 +                        );
 +                        if !paired && event_info.vkey == VK_PACKET {
-+                            // Rune: high half of a VK_PACKET surrogate pair; wait for the low half.
++                            // Hobel: high half of a VK_PACKET surrogate pair; wait for the low half.
 +                            return MatchResult::TokenToRemove(pending_token);
 +                        }
                          let mut layouts = LAYOUT_CACHE.lock().unwrap();
@@ -885,7 +885,7 @@ index 9c109490..705976d6 100644
              new_ex_scancode(lparam_struct.scancode, lparam_struct.extended)
          };
 -        let physical_key = scancode_to_physicalkey(scancode as u32);
-+        // Rune: a VK_PACKET carries text, not a key: it is named as a bare WM_CHAR is
++        // Hobel: a VK_PACKET carries text, not a key: it is named as a bare WM_CHAR is
 +        // (`standalone_char_event`), `Unidentified(NativeKeyCode::Unidentified)`, which Windows
 +        // never reports for a real key (an unknown scan code is `NativeKeyCode::Windows(_)`).
 +        let physical_key = if vkey == VK_PACKET {
@@ -906,7 +906,7 @@ index 9c109490..705976d6 100644
 +        {
              // In some cases we want to use the UNICHAR text for logical_key in order to allow
 -            // dead keys to have an effect on the character reported by `logical_key`.
-+            // dead keys (and Rune's VK_PACKET Unicode injection) to supply `logical_key`.
++            // dead keys (and Hobel's VK_PACKET Unicode injection) to supply `logical_key`.
              PartialLogicalKey::TextOr(preliminary_logical_key)
          } else {
              PartialLogicalKey::This(preliminary_logical_key)
@@ -915,7 +915,7 @@ index 9c109490..705976d6 100644
              PartialLogicalKey::TextOr(fallback) => match text.as_ref() {
                  Some(s) => {
 -                    if s.grapheme_indices(true).count() > 1 {
-+                    // Rune: a VK_PACKET names its text as the key, unless the text is a control
++                    // Hobel: a VK_PACKET names its text as the key, unless the text is a control
 +                    // character: that keeps the `Unidentified` key it had before.
 +                    let packet = self.vkey == VK_PACKET;
 +                    if (packet && s.chars().any(char::is_control))
@@ -928,14 +928,14 @@ index 9c109490..705976d6 100644
      }
  }
  
-+/// Rune: whether a `WM_CHAR` that follows a key-down is part of that key's text. `TranslateMessage`
++/// Hobel: whether a `WM_CHAR` that follows a key-down is part of that key's text. `TranslateMessage`
 +/// adds `WM_CHAR(0)` after a VK_PACKET key-down that carries no packet (one a program posted): it
 +/// is not the packet's text. A real key's NUL (Ctrl+2, Ctrl+@) is that key's text, as before.
 +fn keyed_char_is_text(wparam: WPARAM, vkey: VIRTUAL_KEY) -> bool {
 +    !(wparam == 0 && vkey == VK_PACKET)
 +}
 +
-+/// Rune: a recent `WM_KEYDOWN` whose character `TranslateMessage` posted with the same `lParam`.
++/// Hobel: a recent `WM_KEYDOWN` whose character `TranslateMessage` posted with the same `lParam`.
 +/// A program that posts a key-down and its key-up together gets that character AFTER the key-up,
 +/// with no key in progress. `typed` is the character the key's own event already took (from a
 +/// `WM_CHAR` that program posted between the two), if any.
@@ -951,7 +951,7 @@ index 9c109490..705976d6 100644
 +const TRANSLATED_KEEP: usize = 256;
 +const TRANSLATED_FOR: Duration = Duration::from_secs(1);
 +
-+/// Rune: a `WM_KEYDOWN` with `lparam` happened at `now`.
++/// Hobel: a `WM_KEYDOWN` with `lparam` happened at `now`.
 +fn note_key_down(list: &mut VecDeque<Translated>, lparam: LPARAM, now: Instant) {
 +    list.retain(|t| now.saturating_duration_since(t.at) < TRANSLATED_FOR);
 +    list.push_back(Translated { lparam, typed: None, at: now });
@@ -960,7 +960,7 @@ index 9c109490..705976d6 100644
 +    }
 +}
 +
-+/// Rune: the event of the key-down with `down` took `wparam` as its text. A hardware key's own
++/// Hobel: the event of the key-down with `down` took `wparam` as its text. A hardware key's own
 +/// copy is that `WM_CHAR` (posted messages come before input), so nothing more follows it.
 +fn note_keyed_text(list: &mut VecDeque<Translated>, down: LPARAM, wparam: WPARAM) {
 +    if let Some(t) = list.iter_mut().rev().find(|t| t.lparam == down && t.typed.is_none()) {
@@ -968,7 +968,7 @@ index 9c109490..705976d6 100644
 +    }
 +}
 +
-+/// Rune: whether a bare `WM_CHAR` is a remembered key-down's own copy of the character that key
++/// Hobel: whether a bare `WM_CHAR` is a remembered key-down's own copy of the character that key
 +/// already typed (dropped), rather than text. A key-down that typed nothing yet claims a copy
 +/// with its `lParam` first (oldest first): that copy is its character, and types once. Only then
 +/// does a key-down that typed this same character claim it, and the copy is dropped. Any other
@@ -987,7 +987,7 @@ index 9c109490..705976d6 100644
 +    false
 +}
 +
-+/// Rune: whether a `WM_CHAR` that arrives while another key-down waits for its own character is
++/// Hobel: whether a `WM_CHAR` that arrives while another key-down waits for its own character is
 +/// the copy of an earlier remembered key-down that typed nothing (oldest first): that entry is
 +/// claimed, and the character is that key's text. Any other `lParam`, or an entry older than a
 +/// second, matches nothing.
@@ -998,7 +998,7 @@ index 9c109490..705976d6 100644
 +    true
 +}
 +
-+/// Rune: appends a `WM_CHAR` `wparam` (UTF-16 surrogate unit or Unicode scalar) onto
++/// Hobel: appends a `WM_CHAR` `wparam` (UTF-16 surrogate unit or Unicode scalar) onto
 +/// `utf16parts`.
 +fn append_wparam_utf16(wparam: WPARAM, utf16parts: &mut Vec<u16>) {
 +    let is_high_surrogate = (0xd800..=0xdbff).contains(&wparam);
@@ -1011,7 +1011,7 @@ index 9c109490..705976d6 100644
 +    }
 +}
 +
-+/// Rune: pairs a pending high surrogate with an incoming leading low surrogate, and stashes a
++/// Hobel: pairs a pending high surrogate with an incoming leading low surrogate, and stashes a
 +/// trailing lone high surrogate for the next `WM_CHAR`. Returns `false` when `units` held only
 +/// that lone high surrogate so the caller waits for the low half instead of dropping it, and when
 +/// `units` is empty (a VK_PACKET key-down whose only `WM_CHAR` was the NUL): nothing to type, and
@@ -1036,7 +1036,7 @@ index 9c109490..705976d6 100644
 +    true
 +}
 +
-+/// Rune: the text a `WM_CHAR` with no preceding `WM_KEYDOWN` types, if any. A high surrogate
++/// Hobel: the text a `WM_CHAR` with no preceding `WM_KEYDOWN` types, if any. A high surrogate
 +/// waits in `pending` for its low half; a lone half is dropped, never inserted. Control
 +/// characters (Backspace, Enter, Escape, DEL, …) are not text: they act only as keys. While an
 +/// input method's composition is open its result arrives as `Ime::Commit`, so a stray `WM_CHAR`
@@ -1059,7 +1059,7 @@ index 9c109490..705976d6 100644
 +    (!text.is_empty() && !text.chars().any(char::is_control)).then_some(text)
 +}
 +
-+/// Rune: a pressed `KeyEvent` that types `text` and names no physical key.
++/// Hobel: a pressed `KeyEvent` that types `text` and names no physical key.
 +fn standalone_char_event(text: String, is_repeat: bool) -> KeyEvent {
 +    let text = SmolStr::new(text);
 +    KeyEvent {
@@ -1077,7 +1077,7 @@ index 9c109490..705976d6 100644
 +}
 +
 +#[cfg(test)]
-+mod rune_bare_char_tests {
++mod hobel_bare_char_tests {
 +    use super::{bare_char_text, keyed_char_is_text, resolve_surrogates};
 +    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_2, VK_A, VK_PACKET};
 +
@@ -1173,7 +1173,7 @@ index 9c109490..705976d6 100644
 +}
 +
 +#[cfg(test)]
-+mod rune_posted_key_tests {
++mod hobel_posted_key_tests {
 +    //! What a posted key's `TranslateMessage` copy does, for each order of key messages. Each test
 +    //! replays the order through the same calls the key-down, keyed `WM_CHAR` and bare `WM_CHAR`
 +    //! handlers make, and counts the characters that type.
@@ -1340,7 +1340,7 @@ index 9c109490..705976d6 100644
 +}
 +
 +#[cfg(test)]
-+mod rune_posted_key_handler_tests {
++mod hobel_posted_key_handler_tests {
 +    //! The same orders as real messages through `KeyEventBuilder::process_message`: posted to this
 +    //! test thread's own queue, taken off it in order and handed to the handler with no window
 +    //! (`hwnd` 0, so `next_kbd_msg` peeks this thread's queue as it peeks the window's). The test
@@ -1713,7 +1713,7 @@ index 9cd83c4a3..077451053 100644
      /// The pointers observed on the window.
      pub pointers: Vec<Weak<ThemedPointer<WinitPointerData>>>,
  
-+    /// Rune: active touches on the window, for interactive move/resize/menu serials.
++    /// Hobel: active touches on the window, for interactive move/resize/menu serials.
 +    active_touches: ActiveTouches<WlSeat>,
 +
      selected_cursor: SelectedCursor,
@@ -1731,17 +1731,17 @@ index 9cd83c4a3..077451053 100644
          })
      }
  
-+    /// Rune: record an active touch down on this window.
++    /// Hobel: record an active touch down on this window.
 +    pub fn touch_down(&mut self, id: i32, seat: WlSeat, serial: u32) {
 +        self.active_touches.down(id, seat, serial);
 +    }
 +
-+    /// Rune: clear a touch point that ended or was cancelled on this window.
++    /// Hobel: clear a touch point that ended or was cancelled on this window.
 +    pub fn touch_up(&mut self, id: i32, seat: &WlSeat) {
 +        self.active_touches.up(id, seat);
 +    }
 +
-+    /// Rune: run an interactive xdg-shell request using the active touch's `(seat, serial)`,
++    /// Hobel: run an interactive xdg-shell request using the active touch's `(seat, serial)`,
 +    /// falling back to the observed pointers' latest button serial when no touch is down.
 +    fn with_interactive_serial(&self, mut callback: impl FnMut(&WlSeat, u32)) {
 +        if let Some((seat, serial)) = self.active_touches.latest() {
@@ -1798,7 +1798,7 @@ index 9cd83c4a3..077451053 100644
      }
  }
 +
-+/// Rune: active touches on a window `(id, seat, down_serial)` in arrival order.
++/// Hobel: active touches on a window `(id, seat, down_serial)` in arrival order.
 +#[derive(Debug)]
 +struct ActiveTouches<S> {
 +    points: Vec<(i32, S, u32)>,
@@ -1861,7 +1861,7 @@ index 63c0a922d..7b22e69f0 100644
      /// True if the [`ActiveEventLoop`] uses Wayland.
      fn is_wayland(&self) -> bool;
 +
-+    /// Rune: when `wake` is true, any successful Wayland display read marks the event loop as
++    /// Hobel: when `wake` is true, any successful Wayland display read marks the event loop as
 +    /// having dispatched events so `ControlFlow::Wait` runs a turn even when winit's own queues
 +    /// had no events. Foreign Wayland queues sharing the display (such as layer-shell overlays)
 +    /// dispatch on that turn without background reader threads. Off by default; no-op on X11.
@@ -1889,7 +1889,7 @@ index bc0e71c80..0071dfee2 100644
          }
      }
  
-+    /// Rune: opt into waking from `ControlFlow::Wait` on any Wayland display read; no-op on X11.
++    /// Hobel: opt into waking from `ControlFlow::Wait` on any Wayland display read; no-op on X11.
 +    #[inline]
 +    pub fn set_wake_on_wayland_read(&self, wake: bool) {
 +        match *self {
@@ -1930,7 +1930,7 @@ index fef13f455..f73e50056 100644
  }
  
  impl ActiveEventLoop {
-+    /// Rune: opt into waking from `ControlFlow::Wait` on any Wayland display read.
++    /// Hobel: opt into waking from `ControlFlow::Wait` on any Wayland display read.
 +    #[inline]
 +    pub(crate) fn set_wake_on_wayland_read(&self, wake: bool) {
 +        self.state.borrow_mut().wake_on_wayland_read = wake;
@@ -1944,7 +1944,7 @@ index fef13f455..f73e50056 100644
      Shutdown,
  }
 +
-+/// Rune: whether a completed Wayland source read should set `WinitState::dispatched_events`.
++/// Hobel: whether a completed Wayland source read should set `WinitState::dispatched_events`.
 +fn should_mark_dispatched(
 +    read_ok: bool,
 +    wake_on_wayland_read: bool,
@@ -1981,7 +1981,7 @@ index 27b73b6a4..eda2cea4b 100644
      /// send `AboutToWait` and normally wakeup the user.
      pub dispatched_events: bool,
 +
-+    /// Rune: when true, any successful Wayland display read marks `dispatched_events = true`
++    /// Hobel: when true, any successful Wayland display read marks `dispatched_events = true`
 +    /// even when winit's own event sinks are empty, so foreign queues sharing the display
 +    /// dispatch on that turn without background reader threads.
 +    pub wake_on_wayland_read: bool,
@@ -2380,7 +2380,7 @@ index 7b22e69f0..fb28071f2 100644
      /// could be made, and on X11.
      fn has_client_side_frame(&self) -> bool;
 +
-+    /// Rune: confirmed Wayland `xdg_toplevel` / `xdg-decoration` state from the latest configure:
++    /// Hobel: confirmed Wayland `xdg_toplevel` / `xdg-decoration` state from the latest configure:
 +    /// `(is_server_decoration, tiled_edges [top, right, bottom, left], wm_capabilities bits)`.
 +    ///
 +    /// Returns `None` before the initial configure and on X11. `tiled_edges` is `None` below
@@ -2417,7 +2417,7 @@ index 4ab900c94..416c6dc20 100644
  /// Additional methods on [`Window`] that are specific to X11.
 -pub trait WindowExtX11 {}
 +pub trait WindowExtX11 {
-+    /// Rune: returns and clears whether an EWMH/GTK window-manager property (`_NET_WM_STATE`,
++    /// Hobel: returns and clears whether an EWMH/GTK window-manager property (`_NET_WM_STATE`,
 +    /// `_NET_WM_ALLOWED_ACTIONS`, `_GTK_EDGE_CONSTRAINTS`, or `_NET_FRAME_EXTENTS`) changed on
 +    /// this window since the last call. Always `false` on Wayland.
 +    fn take_wm_state_changed(&self) -> bool;
@@ -2447,7 +2447,7 @@ index 428449df4..d37580a1d 100644
          self.window_state.lock().unwrap().has_client_side_frame()
      }
  
-+    /// Rune: see `WindowExtWayland::wayland_wm_state`.
++    /// Hobel: see `WindowExtWayland::wayland_wm_state`.
 +    #[inline]
 +    pub fn wayland_wm_state(&self) -> Option<(bool, Option<[bool; 4]>, Option<u16>)> {
 +        self.window_state.lock().unwrap().wayland_wm_state()
@@ -2483,7 +2483,7 @@ index f0b5936ef..6714852de 100644
              && self.frame.is_some()
      }
  
-+    /// Rune: confirmed Wayland `xdg_toplevel` / `xdg-decoration` state from `last_configure`,
++    /// Hobel: confirmed Wayland `xdg_toplevel` / `xdg-decoration` state from `last_configure`,
 +    /// gated by `xdg_toplevel` protocol version (`>= 2` for tiled edges, `>= 5` for
 +    /// `wm_capabilities`).
 +    #[inline]
@@ -2503,7 +2503,7 @@ index f0b5936ef..6714852de 100644
 +        Some((server, tiled, capabilities))
 +    }
 +
-     /// Rune: the radius, in logical points, of the arc the window's content takes at its bottom
+     /// Hobel: the radius, in logical points, of the arc the window's content takes at its bottom
      /// corners, which the client-side frame leaves it (the frame's visible border lies just
      /// outside it). Zero when no client-side frame is drawn, and when the frame draws the window
 diff --git a/src/platform_impl/linux/x11/atoms.rs b/src/platform_impl/linux/x11/atoms.rs
@@ -2575,13 +2575,13 @@ index 7e15d5f24..3cdcecfd3 100644
          }
      }
  
-+    /// Rune: records that an EWMH/GTK window-manager property changed on this window.
++    /// Hobel: records that an EWMH/GTK window-manager property changed on this window.
 +    #[inline]
 +    pub(crate) fn mark_wm_state_changed(&self) {
 +        self.wm_state_changed.store(true, Ordering::Release);
 +    }
 +
-+    /// Rune: returns and clears whether an EWMH/GTK window-manager property changed since
++    /// Hobel: returns and clears whether an EWMH/GTK window-manager property changed since
 +    /// the last check (`WindowExtX11::take_wm_state_changed`).
 +    #[inline]
 +    pub fn take_wm_state_changed(&self) -> bool {
@@ -2599,7 +2599,7 @@ index 8b1ccc364..942b78512 100644
  
      fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
          self.monitors.lock().unwrap().push(MonitorHandle::new(output));
-+        // Rune: wake `AboutToWait` in case `wl_surface.enter` arrived before `wl_output.done`.
++        // Hobel: wake `AboutToWait` in case `wl_surface.enter` arrived before `wl_output.done`.
 +        self.dispatched_events = true;
      }
  
@@ -2608,7 +2608,7 @@ index 8b1ccc364..942b78512 100644
          let removed = MonitorHandle::new(removed);
          if let Some(pos) = monitors.iter().position(|output| output == &removed) {
              monitors.remove(pos);
-+            // Rune: wake `AboutToWait` even when the compositor sent no `wl_surface.leave`.
++            // Hobel: wake `AboutToWait` even when the compositor sent no `wl_surface.leave`.
 +            self.dispatched_events = true;
          }
      }
@@ -2617,7 +2617,7 @@ index 8b1ccc364..942b78512 100644
          _: &WlSurface,
          _: &WlOutput,
      ) {
-+        // Rune: wake `AboutToWait` so output-presence hooks see entry at scale 1 without resize.
++        // Hobel: wake `AboutToWait` so output-presence hooks see entry at scale 1 without resize.
 +        self.dispatched_events = true;
      }
  
@@ -2626,7 +2626,7 @@ index 8b1ccc364..942b78512 100644
          _: &WlSurface,
          _: &WlOutput,
      ) {
-+        // Rune: wake `AboutToWait` so output-presence hooks see leave without resize.
++        // Hobel: wake `AboutToWait` so output-presence hooks see leave without resize.
 +        self.dispatched_events = true;
      }
  
@@ -2640,7 +2640,7 @@ index d37580a1d..91583669e 100644
      pub fn current_monitor(&self) -> Option<MonitorHandle> {
          let data = self.window.wl_surface().data::<SurfaceData>()?;
 -        data.outputs().next().map(MonitorHandle::new)
-+        // Rune: compositors like Sway may destroy a `wl_output` global without sending
++        // Hobel: compositors like Sway may destroy a `wl_output` global without sending
 +        // `wl_surface.leave`, leaving a dead output at index 0 of `SurfaceData::outputs`.
 +        // Skip removed outputs so `current_monitor` returns `None` or the next live output.
 +        let monitors = self.monitors.lock().unwrap();
@@ -3088,11 +3088,11 @@ index 942b78512..33d49f099 100644
 -        self.monitors.lock().unwrap().push(MonitorHandle::new(output));
 +        let mut monitors = self.monitors.lock().unwrap();
 +        let output = MonitorHandle::new(output);
-+        // Rune: `WinitState::new` seeds `monitors` from `output_state.outputs()`, and sctk's
++        // Hobel: `WinitState::new` seeds `monitors` from `output_state.outputs()`, and sctk's
 +        // initial `wl_output.done` invokes `new_output` for that same output. Deduplicate so
 +        // `monitors` never holds duplicate entries for one `wl_output`.
 +        upsert_monitor(&mut monitors, output, same_monitor);
-         // Rune: wake `AboutToWait` in case `wl_surface.enter` arrived before `wl_output.done`.
+         // Hobel: wake `AboutToWait` in case `wl_surface.enter` arrived before `wl_output.done`.
          self.dispatched_events = true;
      }
 @@ -345,19 +353,15 @@ impl OutputHandler for WinitState {
@@ -3112,8 +3112,8 @@ index 942b78512..33d49f099 100644
          let removed = MonitorHandle::new(removed);
 -        if let Some(pos) = monitors.iter().position(|output| output == &removed) {
 -            monitors.remove(pos);
--            // Rune: wake `AboutToWait` even when the compositor sent no `wl_surface.leave`.
-+        // Rune: remove every matching entry with `retain` so a duplicate can never leave a stale
+-            // Hobel: wake `AboutToWait` even when the compositor sent no `wl_surface.leave`.
++        // Hobel: remove every matching entry with `retain` so a duplicate can never leave a stale
 +        // monitor behind, and wake `AboutToWait` even without `wl_surface.leave`.
 +        if remove_monitor(&mut monitors, &removed, same_monitor) {
              self.dispatched_events = true;
@@ -3124,13 +3124,13 @@ index 942b78512..33d49f099 100644
  sctk::delegate_xdg_shell!(WinitState);
  sctk::delegate_xdg_window!(WinitState);
 +
-+/// Rune: compares two Wayland monitor handles by proxy identity first and global `wl_output`
++/// Hobel: compares two Wayland monitor handles by proxy identity first and global `wl_output`
 +/// identifier second, so duplicate entries for one output always match.
 +fn same_monitor(a: &MonitorHandle, b: &MonitorHandle) -> bool {
 +    a.proxy == b.proxy || a == b
 +}
 +
-+/// Rune: inserts `item` into `monitors` or replaces its first match in place, removing any extra
++/// Hobel: inserts `item` into `monitors` or replaces its first match in place, removing any extra
 +/// duplicates so `WinitState.monitors` never holds duplicate entries for one `wl_output`.
 +fn upsert_monitor<T>(monitors: &mut Vec<T>, item: T, mut same: impl FnMut(&T, &T) -> bool) {
 +    if let Some(pos) = monitors.iter().position(|existing| same(existing, &item)) {
@@ -3148,7 +3148,7 @@ index 942b78512..33d49f099 100644
 +    }
 +}
 +
-+/// Rune: removes every entry in `monitors` matching `removed`, returning whether any entry was
++/// Hobel: removes every entry in `monitors` matching `removed`, returning whether any entry was
 +/// removed.
 +fn remove_monitor<T>(
 +    monitors: &mut Vec<T>,
@@ -3161,7 +3161,7 @@ index 942b78512..33d49f099 100644
 +}
 +
 +#[cfg(test)]
-+mod rune_monitor_tests {
++mod hobel_monitor_tests {
 +    use super::{remove_monitor, upsert_monitor};
 +
 +    #[test]
@@ -3206,7 +3206,7 @@ index fb28071f2..9f57af5d8 100644
      /// dispatch on that turn without background reader threads. Off by default; no-op on X11.
      fn set_wake_on_wayland_read(&self, wake: bool);
 +
-+    /// Rune: drops Wayland `WindowState` entries for every `Window` already dropped so their
++    /// Hobel: drops Wayland `WindowState` entries for every `Window` already dropped so their
 +    /// `xdg_toplevel`, `xdg_surface`, `wl_surface` and decoration subsurfaces queue destroy
 +    /// requests on the connection immediately, rather than waiting for the next event-loop
 +    /// iteration (which never runs once the loop is exiting). No-op on X11.
@@ -3234,7 +3234,7 @@ index 0071dfee2..0369552a3 100644
          }
      }
  
-+    /// Rune: drops Wayland `WindowState` entries for already-dropped windows; no-op on X11.
++    /// Hobel: drops Wayland `WindowState` entries for already-dropped windows; no-op on X11.
 +    #[inline]
 +    pub fn reap_closed_wayland_windows(&self) {
 +        match *self {
@@ -3270,7 +3270,7 @@ index f73e50056..9342b0286 100644
          self.state.borrow_mut().wake_on_wayland_read = wake;
      }
  
-+    /// Rune: drops Wayland `WindowState` entries for every `Window` already dropped, queuing
++    /// Hobel: drops Wayland `WindowState` entries for every `Window` already dropped, queuing
 +    /// `xdg_toplevel.destroy`, `xdg_surface.destroy`, `wl_surface.destroy` and frame-subsurface
 +    /// destruction immediately. Drops `WindowState`s outside any `RefCell` borrow.
 +    pub(crate) fn reap_closed_wayland_windows(&self) {
@@ -3319,7 +3319,7 @@ index eaecd93b3..1ecf2dbd5 100644
          seat: WlSeat,
      ) {
 -        let _ = self.seats.remove(&seat.id());
-+        // Rune: `zwp_text_input_v3` belongs to the `wl_seat`, not to any individual capability,
++        // Hobel: `zwp_text_input_v3` belongs to the `wl_seat`, not to any individual capability,
 +        // so keep it alive across capability changes and destroy it only when the seat is removed.
 +        if let Some(text_input) = self.seats.remove(&seat.id()).and_then(|seat| seat.text_input) {
 +            self.on_text_input_destroy(&text_input);
@@ -3603,7 +3603,7 @@ index 121770380..3fd072ab4 100644
 -
 -            // Commit only if we have marked text.
 -            if unsafe { self.hasMarkedText() } && self.is_ime_enabled() && !is_control {
-+            // Rune: clear marked text immediately on commit as required by `NSTextInputClient`,
++            // Hobel: clear marked text immediately on commit as required by `NSTextInputClient`,
 +            // and let `MacosIme` forward a follow-up `insertText:` (e.g. Space ending a Telex word
 +            // or punctuation after a Korean syllable) in the same `keyDown:`.
 +            let has_marked_text = unsafe { self.hasMarkedText() };
@@ -3745,7 +3745,7 @@ index 000000000..34fb47608
 --- /dev/null
 +++ b/src/platform_impl/macos_ime.rs
 @@ -0,0 +1,472 @@
-+//! Rune: pure-Rust state machine for macOS `NSTextInputClient` / `keyDown:` IME transitions,
++//! Hobel: pure-Rust state machine for macOS `NSTextInputClient` / `keyDown:` IME transitions,
 +//! used by `platform_impl::macos::view::WinitView` and unit-tested on all platforms.
 +
 +/// Per-view IME lifecycle state.
@@ -4514,7 +4514,7 @@ index 3fd072ab4..0450f5e2f
 -                    drop(prev_input_source);
 -                    self.with_ime(MacosIme::disable);
 -                    self.queue_event(WindowEvent::Ime(Ime::Disabled));
-+                    // Rune: keep active marked text enabled through `interpretKeyEvents:` so a
++                    // Hobel: keep active marked text enabled through `interpretKeyEvents:` so a
 +                    // conversion commit is not dropped when the input source changes mid-preedit.
 +                    let has_marked_text = unsafe { self.hasMarkedText() };
 +                    if self.with_ime(|ime| ime.on_input_source_changed(has_marked_text)) {
@@ -4813,7 +4813,7 @@ index f84c38673..f92a326ae 100644
              WlKeyboardEvent::Key { key, state: WEnum::Value(WlKeyState::Pressed), .. } => {
                  let key = key + 8;
  
-+                // Rune: only deliver keys and arm repeat while one of winit's own live windows
++                // Hobel: only deliver keys and arm repeat while one of winit's own live windows
 +                // holds keyboard focus; foreign surfaces on the same Wayland connection (such as
 +                // layer-shell overlays) manage their own repeat.
 +                let Some(window_id) = focused_window_id(
@@ -4862,7 +4862,7 @@ index f84c38673..f92a326ae 100644
                              None => return TimeoutAction::Drop,
                          };
  
-+                        // Rune: stop repeating once the focused window is gone or unfocused
++                        // Hobel: stop repeating once the focused window is gone or unfocused
 +                        // instead of waking the loop indefinitely waiting for a release that
 +                        // will not arrive.
 +                        let focused_window = focused_window_id(
@@ -5463,7 +5463,7 @@ index 1ecf2dbd5..eed59800c 100644
 +        {
 +            self.destroy_pinch_gesture(pinch_gesture);
 +        }
-         // Rune: `zwp_text_input_v3` belongs to the `wl_seat`, not to any individual capability,
+         // Hobel: `zwp_text_input_v3` belongs to the `wl_seat`, not to any individual capability,
          // so keep it alive across capability changes and destroy it only when the seat is removed.
          if let Some(text_input) = self.seats.remove(&seat.id()).and_then(|seat| seat.text_input) {
 @@ -221,6 +248,15 @@ impl SeatHandler for WinitState {

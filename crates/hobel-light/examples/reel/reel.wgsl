@@ -1,4 +1,4 @@
-// The reel's own passes: visualisations of rune-light's real GI buffers, the 2.5D layer stack, mips, and the final
+// The reel's own passes: visualisations of hobel-light's real GI buffers, the 2.5D layer stack, mips, and the final
 // encode (sRGB → BT.709 Y'CbCr 4:2:0 with blue-noise TPDF dither at the exact quantisation step).
 
 struct G {

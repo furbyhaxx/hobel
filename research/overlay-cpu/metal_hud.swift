@@ -1,5 +1,5 @@
-// A minimal hand-written Metal HUD for comparing per-frame CPU with Rune's overlay
-// (crates/rune/examples/overlay_hud_cost.rs): a 360x80 borderless panel at the bottom of the
+// A minimal hand-written Metal HUD for comparing per-frame CPU with Hobel's overlay
+// (crates/hobel/examples/overlay_hud_cost.rs): a 360x80 borderless panel at the bottom of the
 // screen whose CAMetalLayer is cleared to an animating colour from a CVDisplayLink callback,
 // one command buffer per frame with the drawable presented on it.
 //

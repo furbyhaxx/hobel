@@ -164,7 +164,7 @@ CRATES=(
   "crates/hobel-staging|hobel-staging|hobel-ui-staging|hobel_ui_staging|MIT"
   "crates/hobel-taffy|hobel-taffy|hobel-ui-taffy|hobel_ui_taffy|MIT"
   "crates/procwatch|procwatch|hobel-ui-procwatch|hobel_ui_procwatch|MIT"
-  "vendor/tiny-skia-path|rune-tiny-skia-path|hobel-ui-tiny-skia-path|hobel_ui_tiny_skia_path|BSD-3-Clause"
+  "vendor/tiny-skia-path|hobel-tiny-skia-path|hobel-ui-tiny-skia-path|hobel_ui_tiny_skia_path|BSD-3-Clause"
   "crates/hobel-core|hobel-core|hobel-ui-core|hobel_ui_core|MIT"
   "crates/hobel-gpu|hobel-gpu|hobel-ui-gpu|hobel_ui_gpu|MIT"
   "crates/hobel-image|hobel-image|hobel-ui-image|hobel_ui_image|MIT"

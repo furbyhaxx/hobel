@@ -237,7 +237,7 @@ impl SeatHandler for WinitState {
         {
             self.destroy_pinch_gesture(pinch_gesture);
         }
-        // Rune: `zwp_text_input_v3` belongs to the `wl_seat`, not to any individual capability,
+        // Hobel: `zwp_text_input_v3` belongs to the `wl_seat`, not to any individual capability,
         // so keep it alive across capability changes and destroy it only when the seat is removed.
         if let Some(text_input) = self.seats.remove(&seat.id()).and_then(|seat| seat.text_input) {
             self.on_text_input_destroy(&text_input);

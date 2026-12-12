@@ -44,7 +44,7 @@ impl crate::Instance for super::Instance {
 
             match hr {
                 Err(err) => log::warn!("Unable to check for tearing support: {err}"),
-                // Rune: respect the actual BOOL returned by CheckFeatureSupport instead of assuming true.
+                // Hobel: respect the actual BOOL returned by CheckFeatureSupport instead of assuming true.
                 Ok(()) => supports_allow_tearing = allow_tearing.as_bool(),
             }
         }

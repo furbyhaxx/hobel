@@ -138,7 +138,7 @@ impl<T> EventLoopBuilderExtX11 for EventLoopBuilder<T> {
 
 /// Additional methods on [`Window`] that are specific to X11.
 pub trait WindowExtX11 {
-    /// Rune: returns and clears whether an EWMH/GTK window-manager property (`_NET_WM_STATE`,
+    /// Hobel: returns and clears whether an EWMH/GTK window-manager property (`_NET_WM_STATE`,
     /// `_NET_WM_ALLOWED_ACTIONS`, `_GTK_EDGE_CONSTRAINTS`, or `_NET_FRAME_EXTENTS`) changed on
     /// this window since the last call. Always `false` on Wayland.
     fn take_wm_state_changed(&self) -> bool;

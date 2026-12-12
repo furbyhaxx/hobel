@@ -140,7 +140,7 @@ fn should_apps_use_dark_mode() -> bool {
             return None;
         }
 
-        // Rune: load uxtheme.dll from System32 only, not the app directory or CWD.
+        // Hobel: load uxtheme.dll from System32 only, not the app directory or CWD.
         let module =
             LoadLibraryExA("uxtheme.dll\0".as_ptr().cast(), 0, LOAD_LIBRARY_SEARCH_SYSTEM32);
 

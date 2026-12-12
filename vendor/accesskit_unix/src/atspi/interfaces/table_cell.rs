@@ -3,7 +3,7 @@
 // the LICENSE-APACHE file) or the MIT license (found in
 // the LICENSE-MIT file), at your option.
 
-// Rune (vendor/accesskit_unix.patch): a table cell's place, span and table (AT-SPI TableCell), which
+// Hobel (vendor/accesskit_unix.patch): a table cell's place, span and table (AT-SPI TableCell), which
 // Orca reads with a merged cell. Header cells aren't linked: none are listed.
 
 use accesskit_atspi_common::PlatformNode;

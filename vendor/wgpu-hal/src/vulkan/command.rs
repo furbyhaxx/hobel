@@ -131,7 +131,7 @@ impl super::CommandEncoder {
         for (_, framebuffer) in self.framebuffers.drain() {
             unsafe { self.device.raw.destroy_framebuffer(framebuffer, None) };
         }
-        // Rune: when the last submission used fewer command buffers than the pool holds
+        // Hobel: when the last submission used fewer command buffers than the pool holds
         // (unused buffers still in `self.free` or discarded buffers in `self.discarded`),
         // destroy and recreate the pool so drivers whose `vkTrimCommandPool` keeps peak host
         // memory (such as NVIDIA) return it. None of the pool's buffers are pending here,
@@ -182,7 +182,7 @@ impl crate::CommandEncoder for super::CommandEncoder {
     type A = super::Api;
 
     unsafe fn begin_encoding(&mut self, label: crate::Label) -> Result<(), crate::DeviceError> {
-        // Rune: allocate one command buffer at a time so pooled encoders do not hold
+        // Hobel: allocate one command buffer at a time so pooled encoders do not hold
         // over-allocated buffers between submissions (gfx-rs/wgpu#10880).
         let raw = match self.free.pop() {
             Some(raw) => raw,

@@ -1,4 +1,4 @@
-//! On-demand long-field accessibility: an intermediate container (`\x1frune-lines`) holding only
+//! On-demand long-field accessibility: an intermediate container (`\x1fhobel-lines`) holding only
 //! the drawn visual lines inside the clip band (plus an off-screen focused caret line), with IME
 //! preedit folded back into model coordinates so scrolling updates only that container.
 

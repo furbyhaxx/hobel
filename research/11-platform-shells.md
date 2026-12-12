@@ -1,18 +1,18 @@
 # 11 — Platform Shells & Platform Order
 
-Research for **Rune** (working title), an experimental Rust UI & animation framework for macOS, iOS, web, Windows, Linux, and Android.
+Research for **Hobel** (working title), an experimental Rust UI & animation framework for macOS, iOS, web, Windows, Linux, and Android.
 Checked October 2026 against local checkouts of `winit` (`0.31.0-beta.3`), Zed's `gpui` (`gpui_macos`, `gpui_ios`, `gpui_web`, `gpui_windows`, `gpui_linux`), `makepad`, `flutter/engine`, and Kit's production apps (`scrawl`, `hex`, a private Mac launcher and a private iOS client).
 
 ---
 
 ## Summary
 
-- **Write thin per-platform shells (`rune-macos`, `rune-ios`, `rune-web`, etc.) behind a narrow `Platform` / `PlatformWindow` trait; do not build on `winit`.** In `winit` `0.31.0-beta.3`, macOS live resize does not synchronize `CAMetalLayer` presentation with AppKit's `CATransaction`, macOS `NSTextInputClient` cannot read document context (`selectedRange` returns `NSNotFound` and `attributedSubstringForProposedRange` returns `None`), and iOS (`winit-uikit`) only implements `UIKeyInput` instead of `UITextInput`—breaking autocorrect, Japanese/Chinese IME, Dictation, Scribble, and selection handles.
+- **Write thin per-platform shells (`hobel-macos`, `hobel-ios`, `hobel-web`, etc.) behind a narrow `Platform` / `PlatformWindow` trait; do not build on `winit`.** In `winit` `0.31.0-beta.3`, macOS live resize does not synchronize `CAMetalLayer` presentation with AppKit's `CATransaction`, macOS `NSTextInputClient` cannot read document context (`selectedRange` returns `NSNotFound` and `attributedSubstringForProposedRange` returns `None`), and iOS (`winit-uikit`) only implements `UIKeyInput` instead of `UITextInput`—breaking autocorrect, Japanese/Chinese IME, Dictation, Scribble, and selection handles.
 - **Per-platform shells are smaller than `winit` while doing far more.** Zed's `gpui_macos` (9,711 LOC), `gpui_ios` (3,561 LOC), and `gpui_web` (6,994 LOC) are comparable in size to `winit-appkit` (8,667 LOC), `winit-uikit` (3,471 LOC), and `winit-web` (7,794 LOC), yet include full `NSTextInputClient` / `UITextInput` / hidden-`<textarea>` IME bridges, native menus, pasteboard, drag-and-drop, and `presentsWithTransaction` resize synchronization.
 - **macOS 26 / iOS 26 Liquid Glass requires native backdrop views (`NSGlassEffectView` / `UIVisualEffectView` / `GlassEffectContainer`) behind or around a transparent `CAMetalLayer`.** Apple's private `CASDFElementLayer` + `CABackdropLayer` pipeline samples live desktop/wallpaper buffers behind the window that a client Metal shader cannot read. Scrawl's pill (`scrawl/src/native/pill/mod.rs:447-453, 1111-1147`) proves the exact pattern: an `NSGlassEffectView` under a transparent `CAMetalLayer` (`presentsWithTransaction = true`), updated together inside `CATransaction::begin() ... commit()`.
 - **120 Hz ProMotion requires explicit frame-rate pinning on both macOS and iOS.** On macOS 14+, `NSView.displayLinkWithTarget:selector:` returns a `CADisplayLink` that adaptively throttles to 30 Hz (33.9 ms) unless `setPreferredFrameRateRange:` is pinned to `CAFrameRateRange { minimum: 120.0, maximum: 120.0, preferred: 120.0 }` (`makepad/.../macos_app.rs:1458-1482`). If using `CVDisplayLink`, keep instances immortal per `CGDirectDisplayID` (`gpui_macos/src/display_link.rs:1-86`) to avoid CoreVideo teardown segfaults. On iOS, pair `CADisplayLink.preferredFrameRateRange = CAFrameRateRangeMake(80, 120, 120)` with `CADisableMinimumFrameDurationOnPhone = YES` in `Info.plist`.
-- **Incremental adoption in existing SwiftUI/UIKit apps (the iOS client, `hex`) is a first-class requirement.** Rune must work in two modes on Apple platforms: **Full-Window Shell** (Rune owns `NSApplication`/`UIApplication`) and **Embedded View** (`RuneMetalView: UIView` / `NSView` wrapped in `UIViewRepresentable` / `NSViewRepresentable`, sharing a single process-wide `MTLDevice` and `MTLCommandQueue`).
-- **Native view embedding inside a Rune window should use Z-ordered underlay/overlay slots (`NSGlassEffectView` / `WKWebView` / `AVPlayerLayer` / `MKMapView`), not general-purpose interleaved slicing.** Flutter's `FlutterPlatformViewsController.mm` requires `EmbedderViewSlice` picture-recording, `OverlayLayerPool` allocations, and `FlutterTouchInterceptingView` gesture delay buffers for every interleaved platform view. Restricting embedded native views to background underlays (glass materials, video, maps) or top overlays (sheets, popovers, inspectors) eliminates intermediate GPU render targets.
+- **Incremental adoption in existing SwiftUI/UIKit apps (the iOS client, `hex`) is a first-class requirement.** Hobel must work in two modes on Apple platforms: **Full-Window Shell** (Hobel owns `NSApplication`/`UIApplication`) and **Embedded View** (`HobelMetalView: UIView` / `NSView` wrapped in `UIViewRepresentable` / `NSViewRepresentable`, sharing a single process-wide `MTLDevice` and `MTLCommandQueue`).
+- **Native view embedding inside a Hobel window should use Z-ordered underlay/overlay slots (`NSGlassEffectView` / `WKWebView` / `AVPlayerLayer` / `MKMapView`), not general-purpose interleaved slicing.** Flutter's `FlutterPlatformViewsController.mm` requires `EmbedderViewSlice` picture-recording, `OverlayLayerPool` allocations, and `FlutterTouchInterceptingView` gesture delay buffers for every interleaved platform view. Restricting embedded native views to background underlays (glass materials, video, maps) or top overlays (sheets, popovers, inspectors) eliminates intermediate GPU render targets.
 - **Web in 2026 has universal WebGPU (including Safari 26 on macOS/iOS), but `EditContext` is still Chromium-only.** For web text input, steal `gpui_web`'s sliding-window hidden `<textarea>` (`gpui_web/src/ime_mirror.rs:1-198`, 512 UTF-16 code units each side of the selection, coalesced once per frame) plus an offscreen DOM accessibility mirror (`accesskit_web` pattern).
 - **Ship in strict platform order: (1) macOS → (2) iOS + SwiftUI/UIKit host view → (3) Web (WASM + WebGPU) → (4) Windows → (5) Linux (Wayland-first) → (6) Android.** macOS and iOS share ~40% of their platform code (`gpui_apple`: Metal, CoreText, CoreAnimation, `dispatch2`, `objc2`) and serve all of Kit's immediate apps (`scrawl`, `hex`, the launcher and the iOS client), while Web is mandatory for interactive docs, playgrounds, and shareable demos.
 
@@ -50,18 +50,18 @@ Checked October 2026 against local checkouts of `winit` (`0.31.0-beta.3`), Zed's
    - In `gpui_macos/src/window.rs:2260-2285`, the content view implements `wantsUpdateLayer -> YES` and `displayLayer:`. During `displayLayer:`, GPUI stops its display link, flips `metal_layer.set_presents_with_transaction(true)` (`gpui_macos/src/metal_renderer.rs:297-300`), renders synchronously at the new `bounds` and `backingScaleFactor`, calls `command_buffer.waitUntilScheduled()`, calls `drawable.present()`, and restores `presentsWithTransaction = false` when the display link resumes (`window.rs:2058-2075`). The window frame and Metal content resize in the exact same WindowServer commit with zero rubber-banding or black gutter.
 
 4. **Embedded View Mode (`UIViewRepresentable` / `NSViewRepresentable`):**
-   `winit` assumes ownership of `UIApplicationMain` (`winit-uikit/src/event_loop.rs`) or `NSApplication` activation policy and delegate (`winit-appkit`). Embedding a single Rune canvas inside an existing SwiftUI screen in the iOS client or `hex` is awkward and unsupported in `winit`, whereas a thin `RuneHostView` (`UIView` / `NSView`) shares 90% of `rune-ios` / `rune-macos`'s windowing/input/rendering code without owning `UIApplication`.
+   `winit` assumes ownership of `UIApplicationMain` (`winit-uikit/src/event_loop.rs`) or `NSApplication` activation policy and delegate (`winit-appkit`). Embedding a single Hobel canvas inside an existing SwiftUI screen in the iOS client or `hex` is awkward and unsupported in `winit`, whereas a thin `HobelHostView` (`UIView` / `NSView`) shares 90% of `hobel-ios` / `hobel-macos`'s windowing/input/rendering code without owning `UIApplication`.
 
 5. **SDL3 (`sdl3-sys`):**
    SDL3 improved GPU and high-DPI APIs over SDL2 and added `SDL_AddEventWatch` for live resize callbacks, but it remains a C game runtime: it lacks native macOS `NSGlassEffectView` / `NSPanel` vibrancy integration, full document-context `UITextInput` on iOS, native macOS `NSMenu` responder-chain validation, and web accessibility trees, while adding a C build dependency across every target.
 
 ---
 
-## 2. macOS Deep Dive (`rune-macos`)
+## 2. macOS Deep Dive (`hobel-macos`)
 
 ### Windowing (`NSWindow`, `NSPanel`, Traffic Lights, Fullscreen, Key Status)
 - **Standard vs Floating Utility Windows:**
-  Support two window classes in `rune-macos` (`gpui_macos/src/window.rs:197-205`):
+  Support two window classes in `hobel-macos` (`gpui_macos/src/window.rs:197-205`):
   - `GPUIWindow: NSWindow` for standard document/app windows.
   - `GPUIPanel: NSPanel` for floating overlays, HUDs, pills, and launchers (`NSWindowStyleMaskNonactivatingPanel`, `collectionBehavior = CanJoinAllSpaces | FullScreenAuxiliary`, `level = NSFloatingWindowLevel` or `NSPopUpMenuWindowLevel` (`101`)).
 - **Non-Activating Key Input & Cold-Start Warm-Up:**
@@ -69,7 +69,7 @@ Checked October 2026 against local checkouts of `winit` (`0.31.0-beta.3`), Zed's
   - **Cold-start warm-up:** On first launch, `NSPanel` + Metal/SwiftUI shader compilation can cause a 1-frame flash. The launcher (`launcher/native/Launcher.swift:566-578`) solves this by setting `panel.alphaValue = 0`, calling `orderFrontRegardless()` + `layoutIfNeeded()`, then `orderOut(nil)` and restoring `alphaValue = 1` at startup.
 - **Traffic Lights & Titlebar Integration:**
   - Use `NSWindowStyleMaskTitled | NSWindowStyleMaskFullSizeContentView` with `titlebarAppearsTransparent = YES` and `titleVisibility = NSWindowTitleHidden`.
-  - Override `layout` in the `NSWindow`/`NSPanel` subclass or inspect `standardWindowButton:` (`NSWindowCloseButton`, `NSWindowMiniaturizeButton`, `NSWindowZoomButton`) to position the traffic lights at a custom inset (`gpui_macos/src/window.rs:780-865`) and report `WindowControls` geometry to Rune's layout engine so app toolbars automatically pad around traffic lights (and shrink that padding to `0` when entering native fullscreen via `windowWillEnterFullScreen:` / `windowDidExitFullScreen:`).
+  - Override `layout` in the `NSWindow`/`NSPanel` subclass or inspect `standardWindowButton:` (`NSWindowCloseButton`, `NSWindowMiniaturizeButton`, `NSWindowZoomButton`) to position the traffic lights at a custom inset (`gpui_macos/src/window.rs:780-865`) and report `WindowControls` geometry to Hobel's layout engine so app toolbars automatically pad around traffic lights (and shrink that padding to `0` when entering native fullscreen via `windowWillEnterFullScreen:` / `windowDidExitFullScreen:`).
   - Support native double-click-on-titlebar (`AppleMiniaturizeOnDoubleClick` / `performMiniaturize:` / `zoom:`) and `window.performWindowDragWithEvent:` when dragging an empty toolbar region.
 
 ### Liquid Glass (`NSGlassEffectView` on macOS 26) + `CAMetalLayer` Composition
@@ -114,7 +114,7 @@ There are two display-link APIs on macOS, each with a sharp edge discovered in o
    Used by GPUI (`gpui_macos/src/display_link.rs:1-86`).
    - **Gotcha:** Stopping and deallocating a `CVDisplayLink` when a window closes or switches monitors races with CoreVideo's high-priority background thread and causes intermittent segfaults inside `CVDisplayLink::runIOThread` (`ZED-7XR`, Zed PR `#32116`).
    - **Fix (`display_link.rs:16-75`):** Maintain a process-global `Mutex<BTreeMap<CGDirectDisplayID, ImmortalDisplayLink>>` that creates at most one `CVDisplayLink` per display ID, never drops it, and uses `CVDisplayLinkStart` / `CVDisplayLinkStop` with reference counting across active windows on that display.
-- **Recommendation for Rune:** Require macOS 14+ and use `NSWindow`/`NSView.displayLinkWithTarget:selector:` (`CADisplayLink`), which runs directly on the main run loop without cross-thread dispatch latency, and pin `preferredFrameRateRange` to `(80.0, max_fps, max_fps)` while animations or gestures are active.
+- **Recommendation for Hobel:** Require macOS 14+ and use `NSWindow`/`NSView.displayLinkWithTarget:selector:` (`CADisplayLink`), which runs directly on the main run loop without cross-thread dispatch latency, and pin `preferredFrameRateRange` to `(80.0, max_fps, max_fps)` while animations or gestures are active.
 
 ### Pointer, Trackpad Momentum, Gesture Phases & Force Touch
 - **`NSTrackingArea`:** Install an `NSTrackingArea` with `NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect | NSTrackingMouseEnteredAndExited` (`gpui_macos/src/window.rs:640-655`) so cursor changes and hover states work even when a floating panel or unfocused window is hovered.
@@ -122,32 +122,32 @@ There are two display-link APIs on macOS, each with a sharp edge discovered in o
   macOS `NSEventTypeScrollWheel` carries two distinct `NSEventPhase` bitmasks:
   - `event.phase`: physical finger contact on the trackpad (`Began`, `Changed`, `Stationary`, `Ended`, `Cancelled`, or `MayBegin` when two fingers rest on the trackpad before moving).
   - `event.momentumPhase`: synthetic inertial scroll events generated by macOS after fingers lift (`Began`, `Changed`, `Ended`).
-  - **Crucial detail:** When a user flicks a scroll view on a Mac trackpad and then puts two fingers back down on the trackpad, AppKit sends `event.phase == NSEventPhaseMayBegin` (and an `Ended` on the previous `momentumPhase`). Rune must expose both `phase` and `momentum_phase` plus `hasPreciseScrollingDeltas` (`scrollingDeltaX`/`Y` in points vs line ticks for notched mouse wheels) so custom spring/scroll physics can immediately interrupt momentum on finger touch-down.
+  - **Crucial detail:** When a user flicks a scroll view on a Mac trackpad and then puts two fingers back down on the trackpad, AppKit sends `event.phase == NSEventPhaseMayBegin` (and an `Ended` on the previous `momentumPhase`). Hobel must expose both `phase` and `momentum_phase` plus `hasPreciseScrollingDeltas` (`scrollingDeltaX`/`Y` in points vs line ticks for notched mouse wheels) so custom spring/scroll physics can immediately interrupt momentum on finger touch-down.
 - **Magnify, Rotate, SmartMagnify & Force Touch:**
   - Forward `magnifyWithEvent:` (`event.magnification`, `event.phase`), `rotateWithEvent:` (`event.rotation`), `smartMagnifyWithEvent:` (two-finger double-tap to zoom), and `pressureChangeWithEvent:` (`event.pressure` in `0.0..=1.0`, `event.stage` `1` = click, `2` = deep press / Force Touch) plus `NSHapticFeedbackManager::defaultPerformer().performFeedbackPattern:performanceTime:` for tactile detents when scrubbing sliders or snapping alignment guides.
 
 ### Menus, Menu-Bar Extras, Clipboard, Drag-and-Drop & Services
-- **Menus & Responder Chain:** Build real `NSMenu` / `NSMenuItem` trees (`gpui_macos/src/menu.rs`) wired to an action selector that queries `validateMenuItem:` against Rune's focused responder chain. This gives macOS native Help-menu search, native keyboard shortcut learning, and native context menus (`NSMenu::popUpContextMenu:withEvent:forView:`) for free.
-- **Menu-Bar Extras (`NSStatusItem`):** Provide a first-class `StatusItem` API on `rune-macos` (`NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength)`) that can either show a native `NSMenu` or anchor a borderless `NSPanel` popover below the status bar button's `window.frame`.
+- **Menus & Responder Chain:** Build real `NSMenu` / `NSMenuItem` trees (`gpui_macos/src/menu.rs`) wired to an action selector that queries `validateMenuItem:` against Hobel's focused responder chain. This gives macOS native Help-menu search, native keyboard shortcut learning, and native context menus (`NSMenu::popUpContextMenu:withEvent:forView:`) for free.
+- **Menu-Bar Extras (`NSStatusItem`):** Provide a first-class `StatusItem` API on `hobel-macos` (`NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength)`) that can either show a native `NSMenu` or anchor a borderless `NSPanel` popover below the status bar button's `window.frame`.
 - **Clipboard (`NSPasteboard`) & Drag-and-Drop (`NSDraggingDestination` / `NSDraggingSource`):**
   Register `NSPasteboardTypeString`, `NSPasteboardTypeFileURL`, `NSPasteboardTypePNG`, `NSPasteboardTypeTIFF`, and custom UTI types (`window.registerForDraggedTypes:`). Implement `draggingEntered:`, `draggingUpdated:`, `draggingExited:`, and `performDragOperation:` (`gpui_macos/src/window.rs:2338-2435`) to convert external file/image/text drops into `PlatformInput::FileDrop` events with cursor coordinates.
 - **Services & Quick Look:** Forward `validRequestorForSendType:returnType:` for macOS Services and `acceptsPreviewPanelControl:` / `beginPreviewPanelControl:` (`QLPreviewPanel`, as in `launcher/native/Launcher.swift:46-75`) so pressing Space on a file item opens native Quick Look.
 
 ---
 
-## 3. iOS Deep Dive (`rune-ios`)
+## 3. iOS Deep Dive (`hobel-ios`)
 
 ### Lifecycle (`UIApplication`, `UIScene`), `CAMetalLayer` & 120 Hz ProMotion
 - **`UIScene` Lifecycle:** Modern iOS (and iOS 26+) requires scene-based lifecycle (`UIWindowSceneDelegate`) rather than legacy `UIApplicationDelegate.window` (`gpui_ios/src/ios/application.rs:145-315`).
-- **`CAMetalLayer` Backing:** Subclass `UIView` (`RuneMetalView`) and override `+ (Class)layerClass` to return `[CAMetalLayer class]` (`gpui_ios/src/ios/window.rs:84-98`). Set `view.contentScaleFactor = UIScreen.mainScreen.nativeScale` (or `windowScene.screen.nativeScale`) and update `metalLayer.drawableSize` inside `layoutSubviews` so rotation and iPad Stage Manager / Split View resizes are synchronous.
+- **`CAMetalLayer` Backing:** Subclass `UIView` (`HobelMetalView`) and override `+ (Class)layerClass` to return `[CAMetalLayer class]` (`gpui_ios/src/ios/window.rs:84-98`). Set `view.contentScaleFactor = UIScreen.mainScreen.nativeScale` (or `windowScene.screen.nativeScale`) and update `metalLayer.drawableSize` inside `layoutSubviews` so rotation and iPad Stage Manager / Split View resizes are synchronous.
 - **120 Hz ProMotion on iPhone & iPad:**
   Two pieces are required—missing either locks the app to 60 Hz:
   1. `Info.plist` **must** include `<key>CADisableMinimumFrameDurationOnPhone</key><true/>`. Without this key, iPhone Pro displays ignore `CADisplayLink` requests above 60 Hz for third-party Metal views.
-  2. On the `CADisplayLink` instance, call `setPreferredFrameRateRange:` with `CAFrameRateRangeMake(80.0, 120.0, 120.0)` during active animations/scrolls, and pause (`setPaused:YES`) when the scene is idle (`gpui_ios/src/ios/application.rs:331-340` currently omits `setPreferredFrameRateRange:`, leaving a ProMotion gap we should fix in Rune).
+  2. On the `CADisplayLink` instance, call `setPreferredFrameRateRange:` with `CAFrameRateRangeMake(80.0, 120.0, 120.0)` during active animations/scrolls, and pause (`setPaused:YES`) when the scene is idle (`gpui_ios/src/ios/application.rs:331-340` currently omits `setPreferredFrameRateRange:`, leaving a ProMotion gap we should fix in Hobel).
 - **Concentric Corner Radius (iOS 26):** Use `UICornerConfiguration::containerConcentricRadius()` (`gpui_ios/src/ios/window.rs:391-425`) to read the hardware screen bezel corner radius so edge-aligned sheets and cards match the physical display curvature.
 
 ### Safe Areas, Keyboard Avoidance & Interactive Keyboard Dismissal
-- **Safe Areas:** Observe `safeAreaInsetsDidChange` on the root `UIView` and feed `WindowInsets { top, left, bottom, right }` in logical points to Rune's layout root (`gpui_ios/src/ios/window.rs:342-389`).
+- **Safe Areas:** Observe `safeAreaInsetsDidChange` on the root `UIView` and feed `WindowInsets { top, left, bottom, right }` in logical points to Hobel's layout root (`gpui_ios/src/ios/window.rs:342-389`).
 - **Keyboard Avoidance & Interactive Frame Tracking:**
   Subscribe to `UIKeyboardWillChangeFrameNotification` / `UIKeyboardDidChangeFrameNotification` (`gpui_ios/src/ios/window.rs:285-338`), converting `UIKeyboardFrameEndUserInfoKey` into the view's coordinate space (`convertRect:fromCoordinateSpace:`) and reading `UIKeyboardAnimationDurationUserInfoKey` and `UIKeyboardAnimationCurveUserInfoKey` (curve `7` is Apple's private CASpringAnimation curve).
   - **Better on iOS 16+ / iOS 26:** Attach a constraint or observation to `view.keyboardLayoutGuide.followsUndockedKeyboard = YES` (`UIKeyboardLayoutGuide` / `UITrackingLayoutGuide`), which tracks the keyboard frame *frame-by-frame* during interactive scroll-to-dismiss gestures (`UIScrollViewKeyboardDismissModeInteractive`).
@@ -157,7 +157,7 @@ There are two display-link APIs on macOS, each with a sharp edge discovered in o
   - Implement `UITextInput` + `UITextInputTraits` directly on the Metal host view (or a dedicated responder subview).
   - Stamp custom `UITextPosition` and `UITextRange` Objective-C subclasses with a monotonically increasing `session_token: u64` (`text_input.rs:42-198`) that increments whenever the underlying Rust text buffer mutates outside UIKit's knowledge. Any stale range UIKit queries returns `nil` instead of panicking on out-of-bounds UTF-16/UTF-8 slicing.
   - Before changing selection or text from Rust, bracket the mutation with `[inputDelegate selectionWillChange:self]` / `[inputDelegate selectionDidChange:self]` or `textWillChange:` / `textDidChange:`.
-  - Implement `firstRectForRange:` and `selectionRectsForRange:` returning `UITextSelectionRect` objects so iOS draws native floating autocorrect bubbles, the magnifying Loupe, Dictation glow, and Apple Pencil Scribble previews at the exact glyph bounds rendered by Rune's GPU text engine.
+  - Implement `firstRectForRange:` and `selectionRectsForRange:` returning `UITextSelectionRect` objects so iOS draws native floating autocorrect bubbles, the magnifying Loupe, Dictation glow, and Apple Pencil Scribble previews at the exact glyph bounds rendered by Hobel's GPU text engine.
 
 ### Scroll Physics & Gesture Recognizers: Native vs Custom
 - **Scroll Physics (`UIScrollView` vs Custom):**
@@ -166,11 +166,11 @@ There are two display-link APIs on macOS, each with a sharp edge discovered in o
   - **Overscroll Rubber-Banding:** `offset = (1.0 - (1.0 / ((distance * 0.55 / dimension) + 1.0))) * dimension` (constant `c = 0.55`), transitioning into a critically damped spring (`ζ = 1.0`, response `~0.45s`) on release or boundary impact.
 - **Gesture Disambiguation (`UIGestureRecognizer` Interop):**
   - Install a `UIScreenEdgePanGestureRecognizer` (`edges = UIRectEdgeLeft`) on the root view (`gpui_ios/src/ios/window.rs:248-275`) so system/navigation back-swipe gestures work naturally.
-  - When Rune is hosted inside a UIKit/SwiftUI `NavigationStack` or `UIScrollView`, implement `UIGestureRecognizerDelegate` (`gestureRecognizerShouldBegin:` and `gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:`) on a touch-forwarding recognizer on `RuneMetalView` so Rune can claim horizontal drags (e.g., scrubbing a timeline or carousel) while letting vertical drags or left-edge back-swipes pass through to the parent SwiftUI/UIKit container.
+  - When Hobel is hosted inside a UIKit/SwiftUI `NavigationStack` or `UIScrollView`, implement `UIGestureRecognizerDelegate` (`gestureRecognizerShouldBegin:` and `gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:`) on a touch-forwarding recognizer on `HobelMetalView` so Hobel can claim horizontal drags (e.g., scrubbing a timeline or carousel) while letting vertical drags or left-edge back-swipes pass through to the parent SwiftUI/UIKit container.
 
 ### Haptics & Dynamic Type
 - **Haptics:** Wrap `UIImpactFeedbackGenerator` (`Light`, `Medium`, `Heavy`, `Soft`, `Rigid`), `UISelectionFeedbackGenerator`, and `UINotificationFeedbackGenerator` behind a zero-allocation `PlatformWindow::trigger_haptic(HapticPattern)` method, plus `CHHapticEngine` (CoreHaptics) for continuous texture/transient curves synced to spring velocity.
-- **Dynamic Type:** Read `UITraitCollection.currentTraitCollection.preferredContentSizeCategory` and observe `UIContentSizeCategoryDidChangeNotification` (`registerForTraitChanges:@[UITraitPreferredContentSizeCategory.self]`). Expose the user's Dynamic Type scale factor (`UIFontMetrics.defaultMetrics.scaledValueForValue:`) to Rune's style system.
+- **Dynamic Type:** Read `UITraitCollection.currentTraitCollection.preferredContentSizeCategory` and observe `UIContentSizeCategoryDidChangeNotification` (`registerForTraitChanges:@[UITraitPreferredContentSizeCategory.self]`). Expose the user's Dynamic Type scale factor (`UIFontMetrics.defaultMetrics.scaledValueForValue:`) to Hobel's style system.
 
 ### Platform View Embedding & Bidirectional Hosting (Incremental Adoption in the iOS Client / Hex)
 
@@ -185,35 +185,35 @@ There are two display-link APIs on macOS, each with a sharp edge discovered in o
 - **React Native (Fabric):**
   Every component *is* a `UIView`, so embedding is free, at the cost of no unified custom GPU canvas and main-thread `UIView` layout overhead.
 
-#### Rune's Bidirectional Strategy
-1. **Hosting Rune inside SwiftUI / UIKit (`RuneHostView` — Priority #1 for the iOS client and `hex`):**
-   - Provide a C-ABI / Swift package wrapper (`RuneKit`) exposing `RuneUIView: UIView` and `RuneView: UIViewRepresentable` (and `RuneNSView` on macOS).
-   - **Shared GPU Context:** Multiple `RuneUIView` instances in an existing SwiftUI app (e.g., an animated voice orb in `hex`, a streaming code/diff canvas or canvas diagram in the iOS client) share a single singleton `WgpuContext` / `MTLDevice` / `MTLCommandQueue` and glyph atlas in Rust, while each `RuneUIView` owns a lightweight `CAMetalLayer` surface and participates in a single shared `CADisplayLink`.
-   - **Intrinsic Size & Transparent Background:** `RuneUIView` sets `isOpaque = NO`, `layer.opaque = NO`, and supports `sizeThatFits:` / `intrinsicContentSize` driven by Rune's layout pass so SwiftUI's `ScrollView` or `VStack` can size a Rune component naturally.
-2. **Embedding Native Views inside Rune (Underlay / Overlay Slots):**
-   - Instead of Flutter's arbitrary N-layer `EmbedderViewSlice` interleaving, support two explicit native-view slots per Rune window:
-     - **Underlay slot** (behind the transparent `CAMetalLayer`, with Rune punching an alpha-0 cutout rect + corner radius in its Metal pass): used for `NSGlassEffectView` / `UIVisualEffectView` (Liquid Glass), `AVPlayerLayer` (zero-copy hardware video), and `MKMapView`.
+#### Hobel's Bidirectional Strategy
+1. **Hosting Hobel inside SwiftUI / UIKit (`HobelHostView` — Priority #1 for the iOS client and `hex`):**
+   - Provide a C-ABI / Swift package wrapper (`HobelKit`) exposing `HobelUIView: UIView` and `HobelView: UIViewRepresentable` (and `HobelNSView` on macOS).
+   - **Shared GPU Context:** Multiple `HobelUIView` instances in an existing SwiftUI app (e.g., an animated voice orb in `hex`, a streaming code/diff canvas or canvas diagram in the iOS client) share a single singleton `WgpuContext` / `MTLDevice` / `MTLCommandQueue` and glyph atlas in Rust, while each `HobelUIView` owns a lightweight `CAMetalLayer` surface and participates in a single shared `CADisplayLink`.
+   - **Intrinsic Size & Transparent Background:** `HobelUIView` sets `isOpaque = NO`, `layer.opaque = NO`, and supports `sizeThatFits:` / `intrinsicContentSize` driven by Hobel's layout pass so SwiftUI's `ScrollView` or `VStack` can size a Hobel component naturally.
+2. **Embedding Native Views inside Hobel (Underlay / Overlay Slots):**
+   - Instead of Flutter's arbitrary N-layer `EmbedderViewSlice` interleaving, support two explicit native-view slots per Hobel window:
+     - **Underlay slot** (behind the transparent `CAMetalLayer`, with Hobel punching an alpha-0 cutout rect + corner radius in its Metal pass): used for `NSGlassEffectView` / `UIVisualEffectView` (Liquid Glass), `AVPlayerLayer` (zero-copy hardware video), and `MKMapView`.
      - **Overlay slot** (child `UIView`/`NSView` positioned above the `CAMetalLayer` synced inside `CATransaction`): used for `WKWebView`, `PHPickerViewController`, `PKCanvasView`, or native sheets/popovers.
    - Because Rust runs on the main UI thread (unlike Flutter's separate Dart UI / Raster threads), touch routing and `CATransaction` frame syncing happen **synchronously on the same thread** with zero `FlutterTouchInterceptingView` buffering latency.
 
 ### Liquid Glass on iOS 26
 As documented in `ios-client/OpenCode/Glass.swift:1-59` and `ios-client/docs/native-ui-guidance.md:11-34`:
 - iOS 26 introduces `GlassEffectContainer`, `.glassEffect(glass.interactive(), in: shape)` in SwiftUI, and `UIGlassEffect` / `UIGlassContainerEffect` in `UIVisualEffectView` for UIKit.
-- When Rune runs in **Embedded View** mode inside the iOS client, SwiftUI toolbars and floating composer pills use native `OpenCodeGlassContainer` / `.openCodeGlass(in:)` while Rune renders content surfaces or interactive visualizations.
-- When Rune owns the full window on iOS 26, `rune-ios` can instantiate `UIVisualEffectView(effect: UIGlassEffect.regular)` in the **Underlay slot** behind the transparent `CAMetalLayer` using the exact same `CATransaction`-synced architecture as Scrawl's macOS pill.
+- When Hobel runs in **Embedded View** mode inside the iOS client, SwiftUI toolbars and floating composer pills use native `OpenCodeGlassContainer` / `.openCodeGlass(in:)` while Hobel renders content surfaces or interactive visualizations.
+- When Hobel owns the full window on iOS 26, `hobel-ios` can instantiate `UIVisualEffectView(effect: UIGlassEffect.regular)` in the **Underlay slot** behind the transparent `CAMetalLayer` using the exact same `CATransaction`-synced architecture as Scrawl's macOS pill.
 
 ### Rust-to-iOS Build & Deploy Ergonomics
 Inspected across `hex/ios/project.yml` and `ios-client/project.yml`:
 - **Avoid `cargo-mobile2` and `dx bundle` for serious iOS work:** They generate brittle template Xcode projects that break as soon as an app adds Share Extensions (`OpenCodeShare`), Custom Keyboard Extensions (`HEXKeyboard`), App Groups, or Xcode Cloud (`ci_scripts/ci_post_clone.sh`).
 - **Recommended Pipeline (`XcodeGen` + `cargo` staticlib/XCFramework + `xcrun devicectl`):**
   1. Define the Xcode project declaratively in `project.yml` (`XcodeGen`, used in both `hex` and the iOS client).
-  2. Compile Rust as a `staticlib` (`librune_app.a`) for `aarch64-apple-ios` (device) and `aarch64-apple-ios-sim` (simulator) with a header/Swift bridge (`objc2` when Rust owns `main`, or `uniffi` / `@_cdecl` C-ABI when Swift owns `@main`).
+  2. Compile Rust as a `staticlib` (`libhobel_app.a`) for `aarch64-apple-ios` (device) and `aarch64-apple-ios-sim` (simulator) with a header/Swift bridge (`objc2` when Rust owns `main`, or `uniffi` / `@_cdecl` C-ABI when Swift owns `@main`).
   3. For simulator iteration: `cargo build --target aarch64-apple-ios-sim` → `xcodebuild` → `xcrun simctl install booted ... && xcrun simctl launch booted ...`.
   4. For physical iPhone ProMotion testing: `xcrun devicectl device install app --device <id> <App.app>` + `xcrun devicectl device process launch --device <id> --console <bundle-id>` gives sub-5-second incremental deploy and live stdout/stderr streaming over USB-C or Wi-Fi.
 
 ---
 
-## 4. Web Deep Dive (`rune-web`)
+## 4. Web Deep Dive (`hobel-web`)
 
 ### WebGPU in 2026
 - **Browser Support:** As of 2026 (including **Safari 26** on macOS 26 and iOS 26, Chrome 113+, Edge 113+, and Firefox 141+), WebGPU (`navigator.gpu`) is enabled by default across all major desktop and mobile browsers.
@@ -235,18 +235,18 @@ Inspected across `hex/ios/project.yml` and `ios-client/project.yml`:
 
 ### Accessibility on Web (DOM Mirror / AccessKit)
 - A raw `<canvas>` is invisible to VoiceOver, NVDA, and browser Find-in-Page.
-- Synchronize Rune's `accesskit::TreeUpdate` into a visually hidden (`opacity: 0; pointer-events: none; position: absolute`) ARIA DOM subtree positioned over the canvas (using `accesskit_web` or a lightweight semantic DOM projector) so screen readers, Tab navigation, and mobile accessibility gestures highlight exact widget bounding boxes.
+- Synchronize Hobel's `accesskit::TreeUpdate` into a visually hidden (`opacity: 0; pointer-events: none; position: absolute`) ARIA DOM subtree positioned over the canvas (using `accesskit_web` or a lightweight semantic DOM projector) so screen readers, Tab navigation, and mobile accessibility gestures highlight exact widget bounding boxes.
 
 ### WASM Binary Size, Startup & Threading (`SharedArrayBuffer` / COOP-COEP)
-- **Single-Threaded Default on Web:** Requiring `SharedArrayBuffer` (for WASM pthreads / `rayon`) forces every host page to serve `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers. Those headers break embedding Rune demos inside documentation sites, GitHub Pages, iframes, or third-party blogs.
-  - **Rule:** Rune's core layout, animation, and rendering pipeline on `wasm32-unknown-unknown` **must run cleanly on the main browser thread without `SharedArrayBuffer`** (`ForegroundExecutor` + `BackgroundExecutor` backed by browser microtasks / `postMessage` / optional Web Workers via message passing, as in `gpui_web/src/dispatcher.rs`).
+- **Single-Threaded Default on Web:** Requiring `SharedArrayBuffer` (for WASM pthreads / `rayon`) forces every host page to serve `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers. Those headers break embedding Hobel demos inside documentation sites, GitHub Pages, iframes, or third-party blogs.
+  - **Rule:** Hobel's core layout, animation, and rendering pipeline on `wasm32-unknown-unknown` **must run cleanly on the main browser thread without `SharedArrayBuffer`** (`ForegroundExecutor` + `BackgroundExecutor` backed by browser microtasks / `postMessage` / optional Web Workers via message passing, as in `gpui_web/src/dispatcher.rs`).
 - **Binary Size Budget:** Strip debug symbols, compile with `opt-level = "z"` or `"s"` + `lto = "fat"` + `wasm-opt -Oz`, and dynamically stream-load fonts rather than embedding multi-megabyte `.ttf` files in `.wasm`. Target **< 1.5 MB Brotli-compressed `.wasm`** for initial load.
 
 ---
 
 ## 5. Windows, Linux & Android
 
-### Windows (`rune-windows`)
+### Windows (`hobel-windows`)
 Grounded in `gpui_windows` (13,187 LOC):
 - **Windowing & Composition (`DirectComposition`):**
   Create a Win32 `HWND` (`WS_EX_NOREDIRECTIONBITMAP`) paired with `IDCompositionDevice` / `IDCompositionTarget` / `IDCompositionVisual` (`gpui_windows/src/directx_renderer.rs:118-135`). Using DirectComposition with a flip-model swap chain (`DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL`, `DXGI_ALPHA_MODE_PREMULTIPLIED`) enables per-pixel transparency, Windows 11 Mica/Acrylic backdrops (`DwmSetWindowAttribute` with `DWMWA_SYSTEMBACKDROP_TYPE`), and smooth resize.
@@ -255,9 +255,9 @@ Grounded in `gpui_windows` (13,187 LOC):
 - **Precision Touchpad Gestures (`DirectManipulation`):**
   Do **not** rely solely on legacy `WM_MOUSEWHEEL` / `WM_MOUSEHWHEEL` on Windows—they lack gesture phase (`Began`/`Ended`) and trackpad pinch zoom. Steal `gpui_windows/src/direct_manipulation.rs:1-160`: create an `IDirectManipulationManager` + `IDirectManipulationViewport` on the `HWND` and call `viewport.SetContact(pointer_id)` on `WM_POINTERHITTEST` when `pointer_type == PT_TOUCHPAD`. This delivers smooth pixel-accurate translation, inertia, and pinch-scale callbacks with explicit gesture phases.
 - **Text & IME:** Use DirectWrite (`IDWriteFactory5`) for system font fallback and ClearType/grayscale contrast parameters (`directx_renderer.rs:32-37`), and `ImmAssociateContextEx` / `ImmSetCandidateWindow` (`IMM32` + TSF compatibility) for candidate window positioning.
-- **GPU Backend:** Use `wgpu` on DX12 (or a direct DX11/DX12 backend behind Rune's renderer trait), ensuring `DXGI_ERROR_DEVICE_REMOVED` / `DEVICE_RESET` triggers an atlas wipe and forced full redraw (`gpui_windows/src/window.rs:68-75`).
+- **GPU Backend:** Use `wgpu` on DX12 (or a direct DX11/DX12 backend behind Hobel's renderer trait), ensuring `DXGI_ERROR_DEVICE_REMOVED` / `DEVICE_RESET` triggers an atlas wipe and forced full redraw (`gpui_windows/src/window.rs:68-75`).
 
-### Linux (`rune-linux`)
+### Linux (`hobel-linux`)
 Grounded in `gpui_linux` (16,422 LOC):
 - **Wayland-First, X11 Fallback:**
   Build the event loop on `calloop` (`gpui_linux/src/linux/wayland/window.rs:10`). Target Wayland natively via `wayland-client` + `wayland-protocols`:
@@ -265,28 +265,28 @@ Grounded in `gpui_linux` (16,422 LOC):
   - `wp_fractional_scale_v1` + `wp_viewporter` (`window.rs:21, 28`) for crisp native fractional scaling (125%, 150%, 175%) without XWayland blur.
   - `wl_surface::frame` callbacks (`pending_frame_callback`, `window.rs:136`) for compositor-driven VSync per monitor.
   - `zwp_text_input_v3` for IME composition and candidate rectangle placement (`set_cursor_rectangle`).
-  - `zxdg_toplevel_decoration_v1` to negotiate server-side vs client-side window decorations (`CSD`/`SSD`), plus `zwlr_layer_surface_v1` (`wlr-layer-shell`) so Rune can build Linux status bars, launchers, and notifications.
+  - `zxdg_toplevel_decoration_v1` to negotiate server-side vs client-side window decorations (`CSD`/`SSD`), plus `zwlr_layer_surface_v1` (`wlr-layer-shell`) so Hobel can build Linux status bars, launchers, and notifications.
 - **XDG Desktop Portals (`ashpd`):**
   Steal `gpui_linux/src/linux/xdg_desktop_portal.rs:1-150`: connect an `ashpd` D-Bus listener into `calloop` to reactively track dark/light `ColorScheme`, cursor theme/size, titlebar button layout, and native sandboxed file pickers (`org.freedesktop.portal.FileChooser`) and screen sharing.
 
-### Android (`rune-android`)
+### Android (`hobel-android`)
 - **`GameActivity` / Custom `Activity` + `SurfaceView` vs `TextureView`:**
-  - Full-screen Rune apps should use a lightweight Kotlin `Activity` hosting a `SurfaceView` (which gets its own hardware compositor layer and avoids extra GPU texture copies) synced to `Choreographer.getInstance().postFrameCallback` for 120 Hz VSync.
-  - When Rune is embedded inside a scrolling Jetpack Compose / Android `View` hierarchy, use `TextureView` (or `SurfaceView` with `setZOrderMediaOverlay`) so it participates in view clipping and alpha transitions.
+  - Full-screen Hobel apps should use a lightweight Kotlin `Activity` hosting a `SurfaceView` (which gets its own hardware compositor layer and avoids extra GPU texture copies) synced to `Choreographer.getInstance().postFrameCallback` for 120 Hz VSync.
+  - When Hobel is embedded inside a scrolling Jetpack Compose / Android `View` hierarchy, use `TextureView` (or `SurfaceView` with `setZOrderMediaOverlay`) so it participates in view clipping and alpha transitions.
 - **IME (`InputConnection`) & Accessibility (`AccessibilityNodeProvider`):**
   - Android software keyboards (Gboard, Samsung Keyboard) communicate via `View.onCreateInputConnection(EditorInfo)` returning a stateful `BaseInputConnection` (`setComposingText`, `commitText`, `deleteSurroundingText`, `getExtractedText`). Pure native `NativeActivity` cannot implement `InputConnection` without JNI calls to a Java/Kotlin `View`.
-  - Pair a ~300-line Kotlin host view (`RuneSurfaceView.kt`) that implements `onCreateInputConnection` and `AccessibilityNodeProvider` (bridged to `accesskit`) with JNI calls into `rune-android`.
+  - Pair a ~300-line Kotlin host view (`HobelSurfaceView.kt`) that implements `onCreateInputConnection` and `AccessibilityNodeProvider` (bridged to `accesskit`) with JNI calls into `hobel-android`.
 
 ---
 
-## 6. Platform-Specific Feel: Native vs Rune's Own
+## 6. Platform-Specific Feel: Native vs Hobel's Own
 
-| Concern | Use OS Native | Build in Rune (Platform-Tuned) | Why |
+| Concern | Use OS Native | Build in Hobel (Platform-Tuned) | Why |
 |---|---|---|---|
-| **Scroll physics** | — | **Rune's own**, parameterized by platform (`MacTrackpad`, `iOSMomentum`, `DesktopWheel`) | Gives deterministic 120 Hz spring interruption, programmatic scroll-to-element, and cross-view coordinated animations while matching iOS `0.998` deceleration + `0.55` rubber-band math and macOS `NSEventPhase` momentum handoff. |
-| **Text selection UX** | **OS IME & Mobile Callout Bar** (`UITextInput` / `UIMenuController` / `UIEditMenuInteraction`) | **Rune renders selection highlights, carets & desktop handles** | On iOS, returning `selectionRectsForRange:` from `UITextInput` lets UIKit render the native Loupe and Copy/Paste/Translate pill while Rune renders the glyphs and selection quads at 120 Hz. |
-| **Context menus** | **OS Native on macOS** (`NSMenu`) **& iOS** (`UIEditMenuInteraction` / `UIContextMenuInteraction`); **Rune custom** on Web/Win/Linux (or when custom rich previews are needed) | Configurable per menu | macOS users expect native `NSMenu` translucency, screen-edge flipping, and Services integration; rich app-specific command palettes use Rune's own overlay layer. |
-| **Focus rings & Keyboard nav** | Respect OS settings (`NSApplication.fullKeyboardAccessEnabled`, `UIAccessibilityIsReduceMotionEnabled`, Windows high-contrast) | **Rune's own focus graph & animated focus ring** | Only Rune knows widget geometry and spring transitions; focus ring thickness, color (`accentColor`), and Tab traversal rules adapt to the active platform's conventions. |
+| **Scroll physics** | — | **Hobel's own**, parameterized by platform (`MacTrackpad`, `iOSMomentum`, `DesktopWheel`) | Gives deterministic 120 Hz spring interruption, programmatic scroll-to-element, and cross-view coordinated animations while matching iOS `0.998` deceleration + `0.55` rubber-band math and macOS `NSEventPhase` momentum handoff. |
+| **Text selection UX** | **OS IME & Mobile Callout Bar** (`UITextInput` / `UIMenuController` / `UIEditMenuInteraction`) | **Hobel renders selection highlights, carets & desktop handles** | On iOS, returning `selectionRectsForRange:` from `UITextInput` lets UIKit render the native Loupe and Copy/Paste/Translate pill while Hobel renders the glyphs and selection quads at 120 Hz. |
+| **Context menus** | **OS Native on macOS** (`NSMenu`) **& iOS** (`UIEditMenuInteraction` / `UIContextMenuInteraction`); **Hobel custom** on Web/Win/Linux (or when custom rich previews are needed) | Configurable per menu | macOS users expect native `NSMenu` translucency, screen-edge flipping, and Services integration; rich app-specific command palettes use Hobel's own overlay layer. |
+| **Focus rings & Keyboard nav** | Respect OS settings (`NSApplication.fullKeyboardAccessEnabled`, `UIAccessibilityIsReduceMotionEnabled`, Windows high-contrast) | **Hobel's own focus graph & animated focus ring** | Only Hobel knows widget geometry and spring transitions; focus ring thickness, color (`accentColor`), and Tab traversal rules adapt to the active platform's conventions. |
 | **File dialogs, Share sheets, Permissions** | **Always OS Native** (`NSOpenPanel`/`NSSavePanel`, `UIActivityViewController`/`PHPickerViewController`, XDG FileChooser Portal, Web `<input type="file">`) | Never custom | Security sandboxes (TCC, App Sandbox, Wayland Portals, browser security) require native OS pickers. |
 
 ---
@@ -307,20 +307,20 @@ Grounded in `gpui_linux` (16,422 LOC):
 1. **Avoid `winit` as a dependency.** Working around its missing `UITextInput` on iOS, incomplete `NSTextInputClient` on macOS, lack of `presentsWithTransaction` resize sync, and inability to mount as a lightweight `UIViewRepresentable` costs more effort than writing thin shells directly with `objc2` / `web-sys` / `windows` / `wayland-client`.
 2. **Avoid tearing down `CVDisplayLink` on window close** (`gpui_macos/src/display_link.rs:16-30`); prefer macOS 14+ `NSView.displayLinkWithTarget:selector:` (`CADisplayLink`) or immortal per-display `CVDisplayLink`s.
 3. **Avoid Flutter-style general N-layer `EmbedderViewSlice` platform view slicing.** Allocating intermediate full-screen `CAMetalLayer`s and buffering touch events across threads (`FlutterPlatformViewsController.mm`) adds memory, GPU bandwidth, and input lag. Use explicit Underlay and Overlay view slots on the main thread instead.
-4. **Avoid requiring `SharedArrayBuffer` (COOP/COEP headers) on Web.** It makes embedding Rune canvases in docs, blogs, and standard web pages impossible without custom server headers.
+4. **Avoid requiring `SharedArrayBuffer` (COOP/COEP headers) on Web.** It makes embedding Hobel canvases in docs, blogs, and standard web pages impossible without custom server headers.
 5. **Avoid `cargo-mobile2` or `dx bundle` for iOS project management.** Use `XcodeGen` (`project.yml`) + a `cargo` staticlib/XCFramework script so app extensions (`OpenCodeShare`, `HEXKeyboard`), entitlements, and Xcode Cloud continue to work like normal Xcode projects.
 
 ---
 
-## 8. Recommendations for Rune
+## 8. Recommendations for Hobel
 
 ### 8.1 Own Thin Shells vs `winit`
-**Decision: Write Rune's own thin per-platform shells (`rune-platform-*`).**
+**Decision: Write Hobel's own thin per-platform shells (`hobel-platform-*`).**
 - **Rejected alternative (`winit` `0.31`):** Rejected because text input (`UITextInput` / `NSTextInputClient`), live-resize transaction sync (`presentsWithTransaction`), native materials (`NSGlassEffectView` / `UIGlassEffect`), and `UIViewRepresentable` / `NSViewRepresentable` embedding are architectural load-bearing walls, not bolt-on plugins.
 - **Rejected alternative (`SDL3`):** Rejected because it adds a large C dependency without solving native Apple/Web text input, accessibility, or SwiftUI/UIKit view hosting.
 
 ### 8.2 The Shell API Surface (The Rust Traits)
-Keep the boundary between `rune-core` and platform shells narrow—roughly 5 traits in `rune_core::platform` (modeled on a cleaner, slimmer version of `gpui/src/platform.rs`):
+Keep the boundary between `hobel-core` and platform shells narrow—roughly 5 traits in `hobel_core::platform` (modeled on a cleaner, slimmer version of `gpui/src/platform.rs`):
 
 ```rust
 pub trait Platform: 'static {
@@ -343,7 +343,7 @@ pub trait PlatformWindow: 'static {
     fn set_cursor(&mut self, cursor: CursorStyle);
     fn trigger_haptic(&self, pattern: HapticPattern);
     fn update_accessibility_tree(&mut self, update: accesskit::TreeUpdate);
-    // Callbacks registered by rune-core:
+    // Callbacks registered by hobel-core:
     fn on_frame(&mut self, cb: Box<dyn FnMut(FrameInfo)>);
     fn on_input(&mut self, cb: Box<dyn FnMut(PlatformInput) -> EventResult>);
     fn on_resize(&mut self, cb: Box<dyn FnMut(Size<LogicalPixels>, f32, Edges<LogicalPixels>)>);
@@ -360,29 +360,29 @@ pub trait PlatformTextInput {
     fn character_index_for_point(&mut self, point: Point<LogicalPixels>) -> Option<usize>;
 }
 ```
-Notice `draw(&mut self, scene: &Scene, glass_underlays: &[GlassRegion], native_overlays: &[NativeOverlay])`: passing native glass/underlay regions alongside the GPU `Scene` lets `rune-macos` and `rune-ios` synchronize `NSGlassEffectView` / `UIVisualEffectView` frames and corner radii inside the **same `CATransaction`** as the Metal drawable presentation (`scrawl/src/native/pill/mod.rs:1111-1147`).
+Notice `draw(&mut self, scene: &Scene, glass_underlays: &[GlassRegion], native_overlays: &[NativeOverlay])`: passing native glass/underlay regions alongside the GPU `Scene` lets `hobel-macos` and `hobel-ios` synchronize `NSGlassEffectView` / `UIVisualEffectView` frames and corner radii inside the **same `CATransaction`** as the Metal drawable presentation (`scrawl/src/native/pill/mod.rs:1111-1147`).
 
 ### 8.3 Native View Embedding Strategy
 Support two complementary mechanisms:
-1. **Rune-in-Native (`RuneHostView`):** Every platform shell exposes a constructor that wraps an existing native view (`UIView`, `NSView`, `<canvas>`, `HWND`, `SurfaceView`) instead of creating a top-level OS window. On iOS and macOS, ship a thin Swift wrapper (`RuneView: UIViewRepresentable` / `NSViewRepresentable`) so the iOS client, `hex`, `scrawl`, and the launcher can drop a 120 Hz Rune view into any SwiftUI screen today, sharing one process-wide `MTLDevice` and `CADisplayLink`.
-2. **Native-in-Rune (Underlay & Overlay Slots):** Within a Rune window, support declarative `NativeUnderlay` (for `NSGlassEffectView` / `UIGlassEffect`, `AVPlayerLayer`, `MKMapView` behind a transparent hole in the Metal pass) and `NativeOverlay` (for `WKWebView`, system pickers, and popovers above the Metal layer), synced synchronously on the main thread inside `CATransaction`.
+1. **Hobel-in-Native (`HobelHostView`):** Every platform shell exposes a constructor that wraps an existing native view (`UIView`, `NSView`, `<canvas>`, `HWND`, `SurfaceView`) instead of creating a top-level OS window. On iOS and macOS, ship a thin Swift wrapper (`HobelView: UIViewRepresentable` / `NSViewRepresentable`) so the iOS client, `hex`, `scrawl`, and the launcher can drop a 120 Hz Hobel view into any SwiftUI screen today, sharing one process-wide `MTLDevice` and `CADisplayLink`.
+2. **Native-in-Hobel (Underlay & Overlay Slots):** Within a Hobel window, support declarative `NativeUnderlay` (for `NSGlassEffectView` / `UIGlassEffect`, `AVPlayerLayer`, `MKMapView` behind a transparent hole in the Metal pass) and `NativeOverlay` (for `WKWebView`, system pickers, and popovers above the Metal layer), synced synchronously on the main thread inside `CATransaction`.
 
 ### 8.4 Platform Order & Effort Estimates
 
 | Priority | Platform Shell | Est. Size | Est. Effort | Why This Order |
 |---:|---|---:|---:|---|
-| **1** | **macOS (`rune-macos` + `rune-apple`)** | ~4,500 LOC (`macos`) + ~2,000 LOC (`apple` shared) | **2–3 weeks** | Fastest local compile/debug cycle; directly powers `scrawl` and the launcher; establishes the `objc2` + `CAMetalLayer` + `CATransaction` + `NSGlassEffectView` + CoreText foundation shared with iOS. |
-| **2** | **iOS (`rune-ios` + `RuneKit` Swift host)** | ~3,000 LOC Rust + ~400 LOC Swift | **2 weeks** | Reuses `rune-apple` (CoreText, Metal/wgpu, `dispatch2`, `objc2`); unlocks 120 Hz ProMotion touch/spring validation on iPhone and immediate incremental adoption inside the iOS client and `hex` via `RuneView: UIViewRepresentable`. |
-| **3** | **Web (`rune-web`, WASM + WebGPU)** | ~3,500 LOC | **2 weeks** | Safari 26 + Chrome/Firefox/Edge now all support WebGPU; essential for interactive documentation, motion playgrounds, and zero-install demos shared over Tailscale or the web. |
-| **4** | **Windows (`rune-windows`)** | ~6,500 LOC | **3–4 weeks** | Largest desktop user base outside macOS; `gpui_windows` provides a complete blueprint for DirectComposition, `DwmFlush` VSync, and `DirectManipulation` trackpad gestures. |
-| **5** | **Linux (`rune-linux`, Wayland-first)** | ~6,000 LOC (Wayland + `ashpd` portals) | **3 weeks** | Focus on Wayland (`xdg-shell`, `wp-fractional-scale-v1`, `text-input-v3`, `wlr-layer-shell`, `ashpd`); defer native X11 unless XWayland proves insufficient for specific users. |
-| **6** | **Android (`rune-android`)** | ~2,500 LOC Rust + ~400 LOC Kotlin | **2–3 weeks** | Lowest immediate priority for Kit's apps; architectural requirements (JNI `InputConnection` + `Choreographer` + `SurfaceView`/`TextureView`) are already accommodated by the `PlatformWindow` and `PlatformTextInput` traits designed in steps 1–3. |
+| **1** | **macOS (`hobel-macos` + `hobel-apple`)** | ~4,500 LOC (`macos`) + ~2,000 LOC (`apple` shared) | **2–3 weeks** | Fastest local compile/debug cycle; directly powers `scrawl` and the launcher; establishes the `objc2` + `CAMetalLayer` + `CATransaction` + `NSGlassEffectView` + CoreText foundation shared with iOS. |
+| **2** | **iOS (`hobel-ios` + `HobelKit` Swift host)** | ~3,000 LOC Rust + ~400 LOC Swift | **2 weeks** | Reuses `hobel-apple` (CoreText, Metal/wgpu, `dispatch2`, `objc2`); unlocks 120 Hz ProMotion touch/spring validation on iPhone and immediate incremental adoption inside the iOS client and `hex` via `HobelView: UIViewRepresentable`. |
+| **3** | **Web (`hobel-web`, WASM + WebGPU)** | ~3,500 LOC | **2 weeks** | Safari 26 + Chrome/Firefox/Edge now all support WebGPU; essential for interactive documentation, motion playgrounds, and zero-install demos shared over Tailscale or the web. |
+| **4** | **Windows (`hobel-windows`)** | ~6,500 LOC | **3–4 weeks** | Largest desktop user base outside macOS; `gpui_windows` provides a complete blueprint for DirectComposition, `DwmFlush` VSync, and `DirectManipulation` trackpad gestures. |
+| **5** | **Linux (`hobel-linux`, Wayland-first)** | ~6,000 LOC (Wayland + `ashpd` portals) | **3 weeks** | Focus on Wayland (`xdg-shell`, `wp-fractional-scale-v1`, `text-input-v3`, `wlr-layer-shell`, `ashpd`); defer native X11 unless XWayland proves insufficient for specific users. |
+| **6** | **Android (`hobel-android`)** | ~2,500 LOC Rust + ~400 LOC Kotlin | **2–3 weeks** | Lowest immediate priority for Kit's apps; architectural requirements (JNI `InputConnection` + `Choreographer` + `SurfaceView`/`TextureView`) are already accommodated by the `PlatformWindow` and `PlatformTextInput` traits designed in steps 1–3. |
 
 ---
 
 ## 9. Open Questions
 
-1. **Multiple `NSGlassEffectView` instances vs `NSGlassEffectContainerView` on macOS 26 / iOS 26:** When a Rune window contains multiple floating glass pills that morph and merge (metaball effect), should `GlassRegion` group them under a single `NSGlassEffectContainerView` / `UIGlassContainerEffect` underlay, and how many concurrent glass regions can WindowServer composite at 120 Hz before backdrop bandwidth drops frames?
-2. **Swift 6.2 `@MainActor` interop with `RuneKit`:** In the iOS client (`SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor`), what is the cleanest zero-boilerplate Swift macro or `@MainActor` wrapper so TCA reducers/views can drive `RuneView` state props without copying large buffers across FFI?
-3. **Web `EditContext` progressive enhancement:** Should `rune-web` use Chromium's `EditContext` API when `window.EditContext !== undefined` and fall back to `ImeMirror` (`<textarea>`) on Safari/Firefox, or use `ImeMirror` everywhere on Web to avoid maintaining two browser IME codepaths?
-4. **Linux X11 support:** Is Wayland + XWayland sufficient for Rune's Linux target in 2026–2027, saving ~6,000 LOC of legacy X11/XCB/XIM code (`gpui_linux/src/linux/x11`), or do target Linux users still require a native X11 backend?
+1. **Multiple `NSGlassEffectView` instances vs `NSGlassEffectContainerView` on macOS 26 / iOS 26:** When a Hobel window contains multiple floating glass pills that morph and merge (metaball effect), should `GlassRegion` group them under a single `NSGlassEffectContainerView` / `UIGlassContainerEffect` underlay, and how many concurrent glass regions can WindowServer composite at 120 Hz before backdrop bandwidth drops frames?
+2. **Swift 6.2 `@MainActor` interop with `HobelKit`:** In the iOS client (`SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor`), what is the cleanest zero-boilerplate Swift macro or `@MainActor` wrapper so TCA reducers/views can drive `HobelView` state props without copying large buffers across FFI?
+3. **Web `EditContext` progressive enhancement:** Should `hobel-web` use Chromium's `EditContext` API when `window.EditContext !== undefined` and fall back to `ImeMirror` (`<textarea>`) on Safari/Firefox, or use `ImeMirror` everywhere on Web to avoid maintaining two browser IME codepaths?
+4. **Linux X11 support:** Is Wayland + XWayland sufficient for Hobel's Linux target in 2026–2027, saving ~6,000 LOC of legacy X11/XCB/XIM code (`gpui_linux/src/linux/x11`), or do target Linux users still require a native X11 backend?

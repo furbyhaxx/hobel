@@ -1,4 +1,4 @@
-# 17. Performance architecture: cutting-edge tricks for Rune
+# 17. Performance architecture: cutting-edge tricks for Hobel
 
 Scope: UI-engine performance architecture, incremental computation, dirty tracking, render-thread handoff, GPU upload,
 Rust compile speed, hot patching, PGO/BOLT. Written 2026-10-21 for tenet 7 (agents maintain the code, so fast-path +
@@ -9,16 +9,16 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
 
 ## Summary
 
-- Rune's biggest structural win is already in the plan: animation on the render thread with analytic springs. The
+- Hobel's biggest structural win is already in the plan: animation on the render thread with analytic springs. The
   cleverest extension is to **evaluate springs on the GPU** from a track table, with draw instances referencing
   property-tree node ids, so an animating frame costs ~one uniform write on the CPU (idea 1).
 - Slate's invalidation measurement shows the cost model: a 10k-widget UI paying full price "to do nothing" took
-  34.29 ms/frame; with caching it took 0.35 ms [fetched]. Rune's "zero work at rest" needs per-node dirty classes, not
+  34.29 ms/frame; with caching it took 0.35 ms [fetched]. Hobel's "zero work at rest" needs per-node dirty classes, not
   just a global "something changed" flag (idea 2).
 - Cheapest big compile win on macOS, measured: `[profile.dev.package."*"] debug = false` cut a clean nushell debug
   build 22-30%; `split-debuginfo = "packed"` adds ~16 s per edit [fetched]. Linking is not the bottleneck on macOS (idea 10).
 - Cranelift is **not ready on macOS** (no unwinding on macOS, arm64-macOS ABI mismatches with LLVM as of the June 2025
-  report [fetched]); skip for Rune dev builds on Apple.
+  report [fetched]); skip for Hobel dev builds on Apple.
 - Deterministic channel replay (PLAN §6) doubles as a perfect PGO training corpus (idea 12).
 - Don't adopt Salsa/SwiftUI-AttributeGraph-style general dependency graphs; take only **early cutoff** (equal recompute
   → no propagation) and **constraint-based memoization** (comemo) at layout/text boundaries.
@@ -35,7 +35,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
   still stands). Flutter/Impeller and Core Animation's render server do the same split. Analytic spring segments are
   Psychopomp's model (PLAN §4.9).
 - **What it achieves.** In Chromium, a transform animation never re-runs paint or layerization. Number: none I can cite.
-- **How Rune uses it.** Scene build emits instances that carry `(transform_node, clip_node, effect_node)` u16/u32
+- **How Hobel uses it.** Scene build emits instances that carry `(transform_node, clip_node, effect_node)` u16/u32
   indices instead of baked positions. Tracks live in a GPU buffer as SoA `{t0, x0, v0, target, omega, zeta}`; a vertex
   shader (or a tiny compute pre-pass per node level) evaluates `x(t)` closed-form for the frame's target timestamp. The
   CPU per-frame cost while springs run becomes: write one `time` uniform, encode the same command buffer (or reuse an
@@ -59,7 +59,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
   `SWidget::Paint` count 4,487 → 29. Gotcha they hit: a Retainer set to render on a fixed phase *re-rendered every
   frame* and ran at 50.9 ms, worse than no cache. Retainer gives about no extra CPU win over invalidation, costs a
   render target per retainer (Epic: "try Invalidation Boxes first").
-- **How Rune uses it.** Dirty bits per node, SoA bitset: `PAINT`, `LAYOUT`, `CHILDREN`, plus `PRESENCE`/`VOLATILE`.
+- **How Hobel uses it.** Dirty bits per node, SoA bitset: `PAINT`, `LAYOUT`, `CHILDREN`, plus `PRESENCE`/`VOLATILE`.
   Tree diff sets the minimal class (colour change = PAINT only, no Taffy call; key add/remove = CHILDREN). Bits
   propagate up as "subtree has dirty descendants" so traversals prune. Property tracks never set bits (they're
   render-thread data). Cached subtree textures (retainers) only for provably static, expensive-to-draw subtrees
@@ -79,7 +79,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
   [Jane Street Incremental](https://github.com/janestreet/incremental) (cutoff functions on nodes; heap by height),
   SwiftUI's AttributeGraph (not public; known via reverse engineering write-ups, [memory]). All [memory].
 - **What it achieves.** Salsa's rust-analyzer reuses work across edits; no UI-frame numbers.
-- **How Rune uses it.** Three specific uses, none a general graph:
+- **How Hobel uses it.** Three specific uses, none a general graph:
   1. After Taffy runs, compare each node's new rect to the old; only changed rects emit layout-edge commands to the
      render thread (cutoff). Likewise text: new shaped-run hash equal → no re-upload.
   2. View-function inputs: `cx.read(model)` records a version number; if every read version is unchanged and props
@@ -96,7 +96,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
 - **Source.** [comemo](https://github.com/typst/comemo) (Typst): memoize pure functions whose arguments are *tracked*
   types; the cache entry records only which methods of the tracked argument were called and their results, so a changed
   argument that doesn't change *those answers* still hits. [memory]
-- **How Rune uses it.** Layout of a subtree depends on `(available space, style, children)`. Taffy already caches per
+- **How Hobel uses it.** Layout of a subtree depends on `(available space, style, children)`. Taffy already caches per
   node with a small fixed set of slots keyed by available-space (known behaviour, [memory]); comemo-style tracking would
   go further for text: shaping depends on `(text, font, size, features)` but wrapping depends only on *width bucket*;
   record "line breaks stayed identical for any width in [w1, w2]" so container resizes during a spring don't re-wrap
@@ -112,7 +112,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
   producer may overwrite; reader always sees a complete snapshot) [fetched via search page]; [left-right](https://github.com/jonhoo/left-right)
   (Jon Gjengset: two copies of a structure, writers apply an op log to the idle copy, readers never block) [memory];
   [rtrb](https://github.com/mgeier/rtrb)/ringbuf for SPSC rings [memory]; seqlocks for tiny POD [memory].
-- **How Rune uses it.** The command channel is semantically two things; use two primitives:
+- **How Hobel uses it.** The command channel is semantically two things; use two primitives:
   - *Ordered, lossless*: tree diffs, spring targets, text runs → one SPSC ring of **length-prefixed POD records**
     (bump-encoded, no per-command allocation, trivially serializable for the USB/replay path: the ring's bytes *are*
     the replay log).
@@ -132,7 +132,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
   claim from its README; author's walk-through video is the best explainer) [memory/search snippets]; Dear ImGui (ID
   stack + immediate draw lists with a single vertex/index buffer per window) [memory]; Xilem/Masonry's per-pass dirty
   flags (`needs_layout`, `needs_paint`) [memory].
-- **How Rune uses it.** Store nodes in DFS pre-order with `subtree_end[i]`. A subtree is a contiguous index range, so:
+- **How Hobel uses it.** Store nodes in DFS pre-order with `subtree_end[i]`. A subtree is a contiguous index range, so:
   dirty propagation = range ops; clipping/culling = skip `i..subtree_end[i]`; "is this subtree animating" = one flag;
   scene build is a linear scan. Rects as four `f32` columns (`x0,y0,x1,y1`) so a hit test or visibility test over 4 or 8
   nodes is one NEON/AVX compare + movemask (`std::simd` is still unstable; `wide` or hand-`core::arch::aarch64` works).
@@ -147,7 +147,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
 
 - **Sources.** [bumpalo](https://github.com/fitzgen/bumpalo) [memory]; a counting `GlobalAlloc` (e.g.
   [stats_alloc](https://docs.rs/stats_alloc), or ~30 lines hand-written) [memory]; PLAN tenet 7 already mandates it.
-- **How Rune uses it.** Scene build, diff scratch and El construction go in an arena that resets per frame; long-lived
+- **How Hobel uses it.** Scene build, diff scratch and El construction go in an arena that resets per frame; long-lived
   data (tracks, atlas, node SoA) are pre-sized `Vec`s with capacity reuse. A test asserts `allocations == 0` between
   `begin_frame` and `present` for a fixed catalog of scenes, **at rest and while animating**. Note `El` trees built by
   views each rebuild will allocate unless `El` children are arena slices; plan for `&'frame [El]` not `Vec<El>`, a
@@ -160,7 +160,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
   (unified memory: CPU and GPU share system memory; `Shared` is the natural mode; triple-buffer dynamic data with a
   semaphore) [search page]; `newBufferWithBytesNoCopy` needs page-aligned, page-multiple-length memory (and gotchas
   on StackOverflow when contents read as zero) [search page].
-- **How Rune uses it.** Per-frame instance buffer = a ring of 3 persistently mapped `Shared` buffers; scene build writes
+- **How Hobel uses it.** Per-frame instance buffer = a ring of 3 persistently mapped `Shared` buffers; scene build writes
   `UberQuad` instances **straight into the mapped slice** (no intermediate `Vec`, no memcpy). Atlas uploads: write into a
   `Shared` staging region and `blit`/replaceRegion only dirty rects; glyph atlas on Apple can be `Shared` texture
   directly. The shaped-text path can emit instances directly from cached glyph runs.
@@ -195,11 +195,11 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
 | Parallel front end (`-Zthreads=N`) | claimed 20-30% on nightly; stabilization is a 2026 goal; known deadlock/ICE/incremental issues being fixed, no robust test suite yet | [Rust goals 2026](https://goals.rust-lang.org/2026/parallel-front-end.html) [fetched] | spike on nightly in a throwaway profile, not for the main loop |
 | rustc itself | ~4.6% mean wall-time gain over two months of compiler work | cited in ImportStatic from Nethercote's Sept 2026 roundup [fetched, secondhand] | free over time |
 
-**Rune-specific levers (mostly my recommendations, not measured):**
-- **Crate split along the hot-patch boundary:** `rune-core` (arena, tree, tracks, protocol; changes rarely) /
-  `rune-render` / app view crates. Subsecond patches the app crate only; keeping the patched crate tiny is the main
+**Hobel-specific levers (mostly my recommendations, not measured):**
+- **Crate split along the hot-patch boundary:** `hobel-core` (arena, tree, tracks, protocol; changes rarely) /
+  `hobel-render` / app view crates. Subsecond patches the app crate only; keeping the patched crate tiny is the main
   determinant of patch time (estimate: patch time ≈ incremental compile + thin link of that crate).
-- **Dev profile:** `opt-level = 1` for the rune crates (springs/layout at `opt-level = 0` are too slow to feel right at
+- **Dev profile:** `opt-level = 1` for the hobel crates (springs/layout at `opt-level = 0` are too slow to feel right at
   120 Hz) and `opt-level = 3` for Taffy/Parley/skrifa/wgpu via `[profile.dev.package.taffy]` etc. This is the well-known
   Bevy recipe [memory]; heavy deps compile once and stay cached.
 - **Type-erased views and no generics tower** (already tenet 7); generics → `-Zshare-generics` helps incremental
@@ -207,7 +207,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
 - **`cargo check`-speed inner loop for agents** is likelier to be dominated by rust-analyzer-like analysis than linking;
   run `cargo check` with `-Zthreads` only on a spike machine.
 - The numbers above come from a 12-core Apple-silicon Mac, so
-  larger machines should do better. **Do a one-hour measurement of the real Rune workspace on a build Mac** before
+  larger machines should do better. **Do a one-hour measurement of the real Hobel workspace on a build Mac** before
   committing to any of this beyond the two profile lines.
 
 ### 11. Hot patching: shrink what's patched  — verdict: **spike already in plan; tighten the design**
@@ -216,10 +216,10 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
   built by intercepting the link step and driving `rustc` manually; "works across macOS, Windows, Linux, iOS, Android"
   per the author ([HN](https://news.ycombinator.com/item?id=44369642), [search snippet]); requires an ASLR reference
   address from the running process.
-- **How Rune uses it.** The plan's state design (typed models outside views, keyed by stable ids) is what makes patching
+- **How Hobel uses it.** The plan's state design (typed models outside views, keyed by stable ids) is what makes patching
   safe, since struct layout changes break old state. Add: (1) models are the only state that crosses a patch, and a
   **layout hash of each model type** is stored with it; a mismatch triggers a reset of that model only, with an
-  inspector message, rather than UB; (2) keep the render thread's code out of the patch set (it's in `rune-render`
+  inspector message, rather than UB; (2) keep the render thread's code out of the patch set (it's in `hobel-render`
   and not hot), so animation continues during a patch; (3) patch granularity = view functions, handlers.
 - **Cost/risk.** Layout-hash gating is the difference between "usually works" and "agents trust it". Known from subsecond
   docs: changing struct layouts requires a rebuild.
@@ -230,7 +230,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
 - **Sources.** [cargo-pgo](https://github.com/Kobzol/cargo-pgo) and [Kobzol's write-up](https://kobzol.github.io/rust/cargo/2023/07/28/rust-cargo-pgo.html)
   (PGO + BOLT; the tool's README claims up to ~15% speedups [search snippet]; Rust's own compiler ships PGO/BOLT-optimised
   builds). Mach-O BOLT support was not mature when I last looked [memory, unverified]; PGO works with LLVM on macOS.
-- **The agent-specific trick.** Rune records the command channel for deterministic replay (PLAN §6). A set of replayed
+- **The agent-specific trick.** Hobel records the command channel for deterministic replay (PLAN §6). A set of replayed
   sessions (scroll a long list, spring storms, typing, window resize) is a **reproducible, repo-checked PGO training
   corpus**, which most apps lack. CI can produce a profile and rebuild with `-Cprofile-use` automatically, and perf
   counters (instructions) gate regressions precisely.
@@ -273,7 +273,7 @@ given but not re-read; verify before relying on numbers. Estimates are labelled.
 - SIMD for text validation/transcoding; SIMD hit-testing before a counter justifies it.
 - Hand-written lock-free structures when published crates work; BOLT on Mach-O.
 
-## Recommendation for Rune (ranked)
+## Recommendation for Hobel (ranked)
 
 1. **Property-tree scene + GPU-evaluated spring tracks** (idea 1): the one idea that can make "animation costs the CPU
    nothing" literally true; spike early, with a CPU reference evaluator.
@@ -292,7 +292,7 @@ Cranelift on Apple (unwinding, ABI); SIMD text (wrong bottleneck); damage-histor
 - Can edge-animated rounded rects and their text be expressed as property-tree nodes, or does idea 1 need per-instance
   edge tracks only? (Prototype in the spring scene catalog.)
 - Is mold's Mach-O linker production-ready on macOS 27 (the README lists `macho/`)? Only matters if link time shows up
-  in the real Rune workspace, where the nushell data says it won't.
-- Real Rune compile numbers: baseline `cargo check`, dev build, and patch time with the crate split.
+  in the real Hobel workspace, where the nushell data says it won't.
+- Real Hobel compile numbers: baseline `cargo check`, dev build, and patch time with the crate split.
 - Is a layout-hash guard on models enough for agent-trusted hot patching, or do we need a full state-migration hook?
 - Measure energy (not frame time) of full-pass-at-rest-with-small-change to decide whether idea 9 is worth building.

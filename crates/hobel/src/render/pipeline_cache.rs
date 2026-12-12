@@ -13,7 +13,7 @@ mod imp {
     use super::super::uber_wgsl;
 
     /// Format header + version for persisted pipeline cache blobs.
-    const MAGIC: &[u8; 8] = b"RUNEPC01";
+    const MAGIC: &[u8; 8] = b"HOBLPC01";
 
     struct Entry {
         cache: Arc<wgpu::PipelineCache>,

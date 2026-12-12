@@ -6,10 +6,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Result of resolving an upstream `anomalyco/hobel` commit locally without network access.
+/// Result of resolving an upstream `furbyhaxx/hobel` commit locally without network access.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpstreamRevLookup {
-    /// Commit SHA guaranteed to exist on an upstream `anomalyco/hobel` remote tracking ref, if any.
+    /// Commit SHA guaranteed to exist on an upstream `furbyhaxx/hobel` remote tracking ref, if any.
     pub rev: Option<String>,
     /// Existing git metadata files that `build.rs` should watch via `cargo:rerun-if-changed`.
     pub watch_paths: Vec<PathBuf>,
@@ -96,15 +96,15 @@ pub fn git_head_rev(dir: &Path) -> Option<String> {
     git_stdout(dir, &["rev-parse", "HEAD"]).filter(|sha| is_valid_git_sha(sha))
 }
 
-/// Resolves an upstream `anomalyco/hobel` commit purely from local git state (zero network I/O).
+/// Resolves an upstream `furbyhaxx/hobel` commit purely from local git state (zero network I/O).
 ///
-/// Finds a local remote whose URL points to `github.com/anomalyco/hobel` (preferring `upstream`,
+/// Finds a local remote whose URL points to `github.com/furbyhaxx/hobel` (preferring `upstream`,
 /// then `origin`) and computes `merge-base(HEAD, refs/remotes/<remote>/dev)` (falling back to
 /// `refs/remotes/<remote>/HEAD` or the tracking ref itself). This ensures:
 /// - Clean or dirty checkouts on `origin/dev` resolve to `HEAD`.
 /// - Local feature branches or forks with an `upstream` remote resolve to their upstream base
 ///   commit rather than an unpushed local or fork-only SHA.
-/// - Forks without an `anomalyco/hobel` remote, Cargo git-db checkouts, and source tarballs return
+/// - Forks without an `furbyhaxx/hobel` remote, Cargo git-db checkouts, and source tarballs return
 ///   `None` so `hobel new` never writes an unreachable fork SHA.
 pub fn upstream_dev_rev(dir: &Path) -> UpstreamRevLookup {
     let mut watch_paths = Vec::new();

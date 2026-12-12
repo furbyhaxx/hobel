@@ -78,7 +78,7 @@ pub struct WindowState {
     /// The pointers observed on the window.
     pub pointers: Vec<Weak<ThemedPointer<WinitPointerData>>>,
 
-    /// Rune: active touches on the window, for interactive move/resize/menu serials.
+    /// Hobel: active touches on the window, for interactive move/resize/menu serials.
     active_touches: ActiveTouches<WlSeat>,
 
     selected_cursor: SelectedCursor,
@@ -251,17 +251,17 @@ impl WindowState {
         })
     }
 
-    /// Rune: record an active touch down on this window.
+    /// Hobel: record an active touch down on this window.
     pub fn touch_down(&mut self, id: i32, seat: WlSeat, serial: u32) {
         self.active_touches.down(id, seat, serial);
     }
 
-    /// Rune: clear a touch point that ended or was cancelled on this window.
+    /// Hobel: clear a touch point that ended or was cancelled on this window.
     pub fn touch_up(&mut self, id: i32, seat: &WlSeat) {
         self.active_touches.up(id, seat);
     }
 
-    /// Rune: run an interactive xdg-shell request using the active touch's `(seat, serial)`,
+    /// Hobel: run an interactive xdg-shell request using the active touch's `(seat, serial)`,
     /// falling back to the observed pointers' latest button serial when no touch is down.
     fn with_interactive_serial(&self, mut callback: impl FnMut(&WlSeat, u32)) {
         if let Some((seat, serial)) = self.active_touches.latest() {
@@ -442,7 +442,7 @@ impl WindowState {
             self.resize(new_size);
             true
         } else {
-            // Rune: the frame may have appeared or gone, or turned square, and no resize follows to
+            // Hobel: the frame may have appeared or gone, or turned square, and no resize follows to
             // tell the compositor: the opaque region follows it now that it knows this configure's
             // state.
             self.reload_transparency_hint();
@@ -640,7 +640,7 @@ impl WindowState {
         }
     }
 
-    /// Rune: whether a client-side frame draws the window's decorations, whatever state it is in:
+    /// Hobel: whether a client-side frame draws the window's decorations, whatever state it is in:
     /// a maximized, tiled or fullscreen window keeps its frame (it draws square corners there),
     /// which only hides parts of itself. False when the compositor draws the decorations, when
     /// decorations are off, and when the frame could not be made (no subcompositor, or a frame that
@@ -655,7 +655,7 @@ impl WindowState {
             && self.frame.is_some()
     }
 
-    /// Rune: confirmed Wayland `xdg_toplevel` / `xdg-decoration` state from `last_configure`,
+    /// Hobel: confirmed Wayland `xdg_toplevel` / `xdg-decoration` state from `last_configure`,
     /// gated by `xdg_toplevel` protocol version (`>= 2` for tiled edges, `>= 5` for
     /// `wm_capabilities`).
     #[inline]
@@ -675,7 +675,7 @@ impl WindowState {
         Some((server, tiled, capabilities))
     }
 
-    /// Rune: the radius, in logical points, of the arc the window's content takes at its bottom
+    /// Hobel: the radius, in logical points, of the arc the window's content takes at its bottom
     /// corners, which the client-side frame leaves it (the frame's visible border lies just
     /// outside it). Zero when no client-side frame is drawn, and when the frame draws the window
     /// square: maximized, tiled or fullscreen.
@@ -749,7 +749,7 @@ impl WindowState {
 
     /// Reissue the transparency hint to the compositor.
     ///
-    /// Rune: a client-side frame that rounds the content's bottom corners leaves the two corner
+    /// Hobel: a client-side frame that rounds the content's bottom corners leaves the two corner
     /// squares to the compositor, so an opaque window keeps the rest of itself opaque instead of
     /// blending all of it.
     pub fn reload_transparency_hint(&self) {
@@ -1358,7 +1358,7 @@ fn into_sctk_adwaita_config(theme: Option<Theme>) -> sctk_adwaita::FrameConfig {
     }
 }
 
-/// Rune: active touches on a window `(id, seat, down_serial)` in arrival order.
+/// Hobel: active touches on a window `(id, seat, down_serial)` in arrival order.
 #[derive(Debug)]
 struct ActiveTouches<S> {
     points: Vec<(i32, S, u32)>,

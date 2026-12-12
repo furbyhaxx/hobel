@@ -877,7 +877,7 @@ impl ActiveEventLoop {
         }
     }
 
-    /// Rune: opt into waking from `ControlFlow::Wait` on any Wayland display read; no-op on X11.
+    /// Hobel: opt into waking from `ControlFlow::Wait` on any Wayland display read; no-op on X11.
     #[inline]
     pub fn set_wake_on_wayland_read(&self, wake: bool) {
         match *self {
@@ -890,7 +890,7 @@ impl ActiveEventLoop {
         }
     }
 
-    /// Rune: drops Wayland `WindowState` entries for already-dropped windows; no-op on X11.
+    /// Hobel: drops Wayland `WindowState` entries for already-dropped windows; no-op on X11.
     #[inline]
     pub fn reap_closed_wayland_windows(&self) {
         match *self {

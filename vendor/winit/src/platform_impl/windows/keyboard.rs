@@ -66,13 +66,13 @@ pub struct MessageAsKeyEvent {
 /// text input. The "sequence" only consists of one WM_KEYUP / WM_SYSKEYUP event.
 pub struct KeyEventBuilder {
     event_info: Mutex<Option<PartialKeyEventInfo>>,
-    // Rune: high surrogate waiting for its matching low surrogate across consecutive VK_PACKET or
+    // Hobel: high surrogate waiting for its matching low surrogate across consecutive VK_PACKET or
     // bare WM_CHAR messages (Win+. emoji panel, Win+H voice typing, SendInput KEYEVENTF_UNICODE).
     pending_high_surrogate: Mutex<Option<u16>>,
-    // Rune: recent key-downs whose `TranslateMessage` character may still arrive after their
+    // Hobel: recent key-downs whose `TranslateMessage` character may still arrive after their
     // key-up (a program that posts keys), to tell that copy from other text.
     translated: Mutex<VecDeque<Translated>>,
-    // Rune: the `lParam` of the key-down whose event takes the `WM_CHAR`s that follow it.
+    // Hobel: the `lParam` of the key-down whose event takes the `WM_CHAR`s that follow it.
     building: Mutex<Option<LPARAM>>,
     pending: PendingEventQueue<MessageAsKeyEvent>,
 }
@@ -91,7 +91,7 @@ impl KeyEventBuilder {
     /// Call this function for every window message.
     /// Returns Some() if this window message completes a KeyEvent.
     /// Returns None otherwise.
-    /// `ime_composing`: an input method's composition is open in the window (Rune).
+    /// `ime_composing`: an input method's composition is open in the window (Hobel).
     pub(crate) fn process_message(
         &self,
         hwnd: HWND,
@@ -129,12 +129,12 @@ impl KeyEventBuilder {
                         // This is handled in `event_loop.rs`
                         return MatchResult::Nothing;
                     }
-                    // Rune: preserve an unpaired high surrogate across the two VK_PACKET presses
+                    // Hobel: preserve an unpaired high surrogate across the two VK_PACKET presses
                     // that deliver a supplementary-plane Unicode character; drop it on any real key.
                     if wparam as VIRTUAL_KEY != VK_PACKET {
                         *self.pending_high_surrogate.lock().unwrap() = None;
                     }
-                    // Rune: `TranslateMessage` has already posted this key's character, with this
+                    // Hobel: `TranslateMessage` has already posted this key's character, with this
                     // `lParam`; a program that posted the key-up too gets it after the key-up.
                     let noted = msg_kind == WM_KEYDOWN && wparam as VIRTUAL_KEY != VK_PACKET;
                     if noted {
@@ -200,7 +200,7 @@ impl KeyEventBuilder {
                 WM_CHAR | WM_SYSCHAR => {
                     let mut event_info = self.event_info.lock().unwrap();
                     if event_info.is_none() {
-                        // Rune: a WM_CHAR with no preceding WM_KEYDOWN (text expanders, password
+                        // Hobel: a WM_CHAR with no preceding WM_KEYDOWN (text expanders, password
                         // managers, assistive tools, remote input) still carries text, as Chromium
                         // takes it. WM_SYSCHAR stays ignored so Alt+key mnemonics never type text.
                         drop(event_info);
@@ -210,7 +210,7 @@ impl KeyEventBuilder {
                         }
                         let pending_token = self.pending.add_pending();
                         *result = ProcResult::Value(0);
-                        // Rune: a posted key's own character, after a key-up that came first,
+                        // Hobel: a posted key's own character, after a key-up that came first,
                         // when that key already typed it: not text a second time.
                         if bare_char_is_copy(&mut self.translated.lock().unwrap(), wparam, lparam, Instant::now()) {
                             return MatchResult::TokenToRemove(pending_token);
@@ -226,7 +226,7 @@ impl KeyEventBuilder {
                             MessageAsKeyEvent { event: ev, is_synthetic: false },
                         ));
                     }
-                    // Rune: an earlier posted key's own character, arriving while a later key waits
+                    // Hobel: an earlier posted key's own character, arriving while a later key waits
                     // for its own: the earlier key-down's event went out with no text (its key-up
                     // came first), so this is that key's text. It types now, on its own, before the
                     // waiting key's; appended to the waiting key it would be lost (that event types
@@ -284,7 +284,7 @@ impl KeyEventBuilder {
                             &mut event_info.utf16parts,
                         );
                         if !paired && event_info.vkey == VK_PACKET {
-                            // Rune: high half of a VK_PACKET surrogate pair; wait for the low half.
+                            // Hobel: high half of a VK_PACKET surrogate pair; wait for the low half.
                             return MatchResult::TokenToRemove(pending_token);
                         }
                         let mut layouts = LAYOUT_CACHE.lock().unwrap();
@@ -574,7 +574,7 @@ impl PartialKeyEventInfo {
         } else {
             new_ex_scancode(lparam_struct.scancode, lparam_struct.extended)
         };
-        // Rune: a VK_PACKET carries text, not a key: it is named as a bare WM_CHAR is
+        // Hobel: a VK_PACKET carries text, not a key: it is named as a bare WM_CHAR is
         // (`standalone_char_event`), `Unidentified(NativeKeyCode::Unidentified)`, which Windows
         // never reports for a real key (an unknown scan code is `NativeKeyCode::Windows(_)`).
         let physical_key = if vkey == VK_PACKET {
@@ -616,7 +616,7 @@ impl PartialKeyEventInfo {
             && (vkey == VK_PACKET || (key_is_char && !mods.contains(WindowsModifiers::CONTROL)))
         {
             // In some cases we want to use the UNICHAR text for logical_key in order to allow
-            // dead keys (and Rune's VK_PACKET Unicode injection) to supply `logical_key`.
+            // dead keys (and Hobel's VK_PACKET Unicode injection) to supply `logical_key`.
             PartialLogicalKey::TextOr(preliminary_logical_key)
         } else {
             PartialLogicalKey::This(preliminary_logical_key)
@@ -685,7 +685,7 @@ impl PartialKeyEventInfo {
         let logical_key = match self.logical_key {
             PartialLogicalKey::TextOr(fallback) => match text.as_ref() {
                 Some(s) => {
-                    // Rune: a VK_PACKET names its text as the key, unless the text is a control
+                    // Hobel: a VK_PACKET names its text as the key, unless the text is a control
                     // character: that keeps the `Unidentified` key it had before.
                     let packet = self.vkey == VK_PACKET;
                     if (packet && s.chars().any(char::is_control))
@@ -716,14 +716,14 @@ impl PartialKeyEventInfo {
     }
 }
 
-/// Rune: whether a `WM_CHAR` that follows a key-down is part of that key's text. `TranslateMessage`
+/// Hobel: whether a `WM_CHAR` that follows a key-down is part of that key's text. `TranslateMessage`
 /// adds `WM_CHAR(0)` after a VK_PACKET key-down that carries no packet (one a program posted): it
 /// is not the packet's text. A real key's NUL (Ctrl+2, Ctrl+@) is that key's text, as before.
 fn keyed_char_is_text(wparam: WPARAM, vkey: VIRTUAL_KEY) -> bool {
     !(wparam == 0 && vkey == VK_PACKET)
 }
 
-/// Rune: a recent `WM_KEYDOWN` whose character `TranslateMessage` posted with the same `lParam`.
+/// Hobel: a recent `WM_KEYDOWN` whose character `TranslateMessage` posted with the same `lParam`.
 /// A program that posts a key-down and its key-up together gets that character AFTER the key-up,
 /// with no key in progress. `typed` is the character the key's own event already took (from a
 /// `WM_CHAR` that program posted between the two), if any.
@@ -739,7 +739,7 @@ struct Translated {
 const TRANSLATED_KEEP: usize = 256;
 const TRANSLATED_FOR: Duration = Duration::from_secs(1);
 
-/// Rune: a `WM_KEYDOWN` with `lparam` happened at `now`.
+/// Hobel: a `WM_KEYDOWN` with `lparam` happened at `now`.
 fn note_key_down(list: &mut VecDeque<Translated>, lparam: LPARAM, now: Instant) {
     list.retain(|t| now.saturating_duration_since(t.at) < TRANSLATED_FOR);
     list.push_back(Translated { lparam, typed: None, at: now });
@@ -748,7 +748,7 @@ fn note_key_down(list: &mut VecDeque<Translated>, lparam: LPARAM, now: Instant) 
     }
 }
 
-/// Rune: the event of the key-down with `down` took `wparam` as its text. A hardware key's own
+/// Hobel: the event of the key-down with `down` took `wparam` as its text. A hardware key's own
 /// copy is that `WM_CHAR` (posted messages come before input), so nothing more follows it.
 fn note_keyed_text(list: &mut VecDeque<Translated>, down: LPARAM, wparam: WPARAM) {
     if let Some(t) = list.iter_mut().rev().find(|t| t.lparam == down && t.typed.is_none()) {
@@ -756,7 +756,7 @@ fn note_keyed_text(list: &mut VecDeque<Translated>, down: LPARAM, wparam: WPARAM
     }
 }
 
-/// Rune: whether a bare `WM_CHAR` is a remembered key-down's own copy of the character that key
+/// Hobel: whether a bare `WM_CHAR` is a remembered key-down's own copy of the character that key
 /// already typed (dropped), rather than text. A key-down that typed nothing yet claims a copy
 /// with its `lParam` first (oldest first): that copy is its character, and types once. Only then
 /// does a key-down that typed this same character claim it, and the copy is dropped. Any other
@@ -775,7 +775,7 @@ fn bare_char_is_copy(list: &mut VecDeque<Translated>, wparam: WPARAM, lparam: LP
     false
 }
 
-/// Rune: whether a `WM_CHAR` that arrives while another key-down waits for its own character is
+/// Hobel: whether a `WM_CHAR` that arrives while another key-down waits for its own character is
 /// the copy of an earlier remembered key-down that typed nothing (oldest first): that entry is
 /// claimed, and the character is that key's text. Any other `lParam`, or an entry older than a
 /// second, matches nothing.
@@ -786,7 +786,7 @@ fn claim_untyped_copy(list: &mut VecDeque<Translated>, lparam: LPARAM, now: Inst
     true
 }
 
-/// Rune: appends a `WM_CHAR` `wparam` (UTF-16 surrogate unit or Unicode scalar) onto
+/// Hobel: appends a `WM_CHAR` `wparam` (UTF-16 surrogate unit or Unicode scalar) onto
 /// `utf16parts`.
 fn append_wparam_utf16(wparam: WPARAM, utf16parts: &mut Vec<u16>) {
     let is_high_surrogate = (0xd800..=0xdbff).contains(&wparam);
@@ -799,7 +799,7 @@ fn append_wparam_utf16(wparam: WPARAM, utf16parts: &mut Vec<u16>) {
     }
 }
 
-/// Rune: pairs a pending high surrogate with an incoming leading low surrogate, and stashes a
+/// Hobel: pairs a pending high surrogate with an incoming leading low surrogate, and stashes a
 /// trailing lone high surrogate for the next `WM_CHAR`. Returns `false` when `units` held only
 /// that lone high surrogate so the caller waits for the low half instead of dropping it, and when
 /// `units` is empty (a VK_PACKET key-down whose only `WM_CHAR` was the NUL): nothing to type, and
@@ -824,7 +824,7 @@ fn resolve_surrogates(pending: &mut Option<u16>, units: &mut Vec<u16>) -> bool {
     true
 }
 
-/// Rune: the text a `WM_CHAR` with no preceding `WM_KEYDOWN` types, if any. A high surrogate
+/// Hobel: the text a `WM_CHAR` with no preceding `WM_KEYDOWN` types, if any. A high surrogate
 /// waits in `pending` for its low half; a lone half is dropped, never inserted. Control
 /// characters (Backspace, Enter, Escape, DEL, …) are not text: they act only as keys. While an
 /// input method's composition is open its result arrives as `Ime::Commit`, so a stray `WM_CHAR`
@@ -847,7 +847,7 @@ fn bare_char_text(pending: &mut Option<u16>, wparam: WPARAM, ime_composing: bool
     (!text.is_empty() && !text.chars().any(char::is_control)).then_some(text)
 }
 
-/// Rune: a pressed `KeyEvent` that types `text` and names no physical key.
+/// Hobel: a pressed `KeyEvent` that types `text` and names no physical key.
 fn standalone_char_event(text: String, is_repeat: bool) -> KeyEvent {
     let text = SmolStr::new(text);
     KeyEvent {
@@ -865,7 +865,7 @@ fn standalone_char_event(text: String, is_repeat: bool) -> KeyEvent {
 }
 
 #[cfg(test)]
-mod rune_bare_char_tests {
+mod hobel_bare_char_tests {
     use super::{bare_char_text, keyed_char_is_text, resolve_surrogates};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_2, VK_A, VK_PACKET};
 
@@ -961,7 +961,7 @@ mod rune_bare_char_tests {
 }
 
 #[cfg(test)]
-mod rune_posted_key_tests {
+mod hobel_posted_key_tests {
     //! What a posted key's `TranslateMessage` copy does, for each order of key messages. Each test
     //! replays the order through the same calls the key-down, keyed `WM_CHAR` and bare `WM_CHAR`
     //! handlers make, and counts the characters that type.
@@ -1128,7 +1128,7 @@ mod rune_posted_key_tests {
 }
 
 #[cfg(test)]
-mod rune_posted_key_handler_tests {
+mod hobel_posted_key_handler_tests {
     //! The same orders as real messages through `KeyEventBuilder::process_message`: posted to this
     //! test thread's own queue, taken off it in order and handed to the handler with no window
     //! (`hwnd` 0, so `next_kbd_msg` peeks this thread's queue as it peeks the window's). The test

@@ -23,7 +23,7 @@ build runs on the constants:
 
 ```toml
 [dependencies]
-hobel-knobs = { git = "https://github.com/anomalyco/hobel", rev = "…" }
+hobel-knobs = { git = "https://github.com/furbyhaxx/hobel", rev = "…" }
 
 [features]
 dev = ["hobel-knobs/panel"]

@@ -454,7 +454,7 @@ impl crate::CommandEncoder for super::CommandEncoder {
         for cmd_buf in command_buffers {
             self.free_lists.push((cmd_buf.raw, cmd_buf.list2));
         }
-        // Rune: never reset a command allocator on a removed device; no new commands will ever
+        // Hobel: never reset a command allocator on a removed device; no new commands will ever
         // be recorded on it, and a timed-out drain on a removed device could still have the
         // driver unwinding a list recorded in this allocator.
         if self.shared.drain.is_removed() {

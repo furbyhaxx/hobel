@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 //! Word boundaries for the scripts whose words need a dictionary (Thai, Lao, Khmer, Burmese,
-//! Chinese and Japanese), from outside Parley (Rune: vendor/parley_engine.patch). A build without
+//! Chinese and Japanese), from outside Parley (Hobel: vendor/parley_engine.patch). A build without
 //! `complex-scripts` links none of ICU's dictionaries; a host that has its own (a browser's
 //! `Intl.Segmenter`) gives them here. Its boundaries are the words inside each such run and, in
 //! Thai, Lao, Khmer and Burmese, the run's line break opportunities too, as ICU's dictionary

@@ -3,17 +3,17 @@
 Reader: someone changing text layout or its cache, or deciding how a notes app shows a long
 note. Re-run the bench below before and after changing either.
 
-The question: can a window showing a long Markdown note (`rune_kit::Markdown` in a scroll
+The question: can a window showing a long Markdown note (`hobel_kit::Markdown` in a scroll
 view) be resized at 120 Hz (8.3 ms a frame)? Before this change it couldn't at 50 KB: every
 frame of a live resize shaped every wrapped text of the note again, 16 ms a frame. Now a width
 change only re-breaks lines, and a frame costs 4.6 ms.
 
 ## How it was measured
 
-`crates/rune-kit/examples/markdown_resize.rs`, headless, no window:
+`crates/hobel-kit/examples/markdown_resize.rs`, headless, no window:
 
 ```
-cargo run --profile perf -p rune-kit --example markdown_resize --features markdown,frame-profile -- \
+cargo run --profile perf -p hobel-kit --example markdown_resize --features markdown,frame-profile -- \
   --sizes 5,50,200 [--memo]
 ```
 
@@ -48,7 +48,7 @@ so every frame shaped every wrapped text in the note, on screen or not (the colu
 each block's height for its scroll extent).
 
 Only line breaking depends on the width. Parley's `LayoutBuilder::build` shapes; a built
-`Layout` can be broken again with `break_all_lines` (or Rune's block-indent and pill breaker)
+`Layout` can be broken again with `break_all_lines` (or Hobel's block-indent and pill breaker)
 and aligned again, which clears its old lines and leaves the shaped runs alone. Alignment and
 justification are stored per line, so nothing from an earlier width carries over.
 
@@ -110,4 +110,4 @@ A plan, most to least effect:
    passing that hash to the measure callback and the final pass saves the repeats, about 5%.
 
 An app can take some of the view cost today by memoizing the note's subtree on its revision
-(`rune::memo`, `--memo` in the bench): view drops from 0.78 to 0.54 ms at 50 KB.
+(`hobel::memo`, `--memo` in the bench): view drops from 0.78 to 0.54 ms at 50 KB.

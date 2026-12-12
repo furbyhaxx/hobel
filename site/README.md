@@ -37,11 +37,9 @@ URLs are off, so nothing bypasses Access.
 
 ## Design system
 
-`src/system/` (`tokens.css`, `primitives.css`, `Frame.tsx`, `useScrollSpy.ts`) and the Geist fonts in
-`public/fonts/` are copied unchanged, apart from the font URLs, from `@anomalyco/site` (Anomaly's docs
-system, direction "Workbench"). `src/site.css` sets Hobel's accent by overriding `--ink` and adds only what the system
-lacks: the wordmark, the home page, the diagrams, the decisions table and the roadmap rows. Once `@anomalyco/site` is
-published, import it instead of these copies; until then, copy changes across by hand rather than editing them here.
+`src/system/` holds the docs layout and primitives. The Geist fonts live in `public/fonts/`.
+`src/site.css` sets Hobel's accent by overriding `--ink` and styles the wordmark, home page,
+diagrams, decisions table and roadmap rows.
 
 The screenshots in `public/shots/` are Hobel's own headless renders (`--snap`) of the examples, some resized.
 

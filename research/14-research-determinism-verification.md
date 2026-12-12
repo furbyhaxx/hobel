@@ -1,4 +1,4 @@
-# 14. Determinism, verification and testing: cutting-edge ideas for Rune
+# 14. Determinism, verification and testing: cutting-edge ideas for Hobel
 
 Scope: tenet 7 (fast path + reference path, exact counters, instant checks) and §6b (same pixels everywhere,
 bug reports are replays, every pixel traces to code). Written 2026-10-21.
@@ -12,7 +12,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
 - The right architecture is already proven upstream: **Vello ships a `cpu_gpu_differential` cargo-fuzz target** that
   generates bounded structured scenes (shapes, strokes, gradients, clips, layers), renders with `vello_cpu` and
   `vello_gpu`, and compares RGBA8 with a per-channel tolerance (default 2, ≤4 outlier pixels)
-  [read: `vello/fuzz/README.md`]. Rune's "reference renderer vs fast renderer" is this, with Rune's own scene model.
+  [read: `vello/fuzz/README.md`]. Hobel's "reference renderer vs fast renderer" is this, with Hobel's own scene model.
 - **Bit-exact across GPUs is not available from WGSL/wgpu**: the spec lets an implementation reassociate, fuse
   (FMA), and use lower accuracy [read: WGSL §15.7.4–5]. So "same pixels everywhere" must be a *CPU-reference* lane
   (integer/fixed-point, exact), and GPU lanes are tolerance lanes. Don't chase GPU bit-exactness; chase a *bounded
@@ -23,7 +23,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
 - **Perf gates by instruction count** (gungraun / iai-callgrind, CodSpeed) are exact and noise-free in virtualised CI
   [read: gungraun README], but Valgrind does not run on macOS arm64; run those on Linux (a Linux
   runner) and use Apple counters (`kpc`/Instruments) only for reserved-hardware confirmation.
-- **Record/replay at the app level beats `rr`.** Rune owns the clock, input and randomness, so a deterministic
+- **Record/replay at the app level beats `rr`.** Hobel owns the clock, input and randomness, so a deterministic
   event-log replay (KBs) gives most of rr/Pernosco's value on macOS/iOS, where rr does not run [read: rr README lists
   Linux only; Apple Silicon unsupported].
 - **Concurrency**: the render thread/main thread handoff is small enough for **shuttle** (randomized, replayable
@@ -41,7 +41,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
 - Achieves: finds backend divergences automatically; the README notes known-different features (image quality
   Medium/High) are excluded so they don't drown new findings. That is the workflow lesson: **grow the generator
   feature by feature with a ratchet**.
-- Rune: one `Scene` generator (`arbitrary`) feeding *all* subsystems: layout (fast SoA Taffy-like vs a naive
+- Hobel: one `Scene` generator (`arbitrary`) feeding *all* subsystems: layout (fast SoA Taffy-like vs a naive
   recursive reference), springs (analytic closed form vs fine-step RK4 integration at 1e-6 dt), text (cached shaping
   vs fresh), renderer (GPU vs CPU reference). Tolerance modelled as (max channel diff, max outlier count), exactly
   Vello's. Every fuzz crash is auto-minimised (`tmin`) and committed as a named regression scene.
@@ -55,7 +55,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
   compares across OS/arch/backend dimensions, >500k images per commit) [read:
   [docs](https://docs.skia.org/docs/dev/testing/skiagold/)].
 - Achieves: bytes identical on any machine, so goldens are hashes, not images with fuzz.
-- Rune: canonical goldens come from the CPU reference renderer. Rules for exactness: no FMA contraction (`-C
+- Hobel: canonical goldens come from the CPU reference renderer. Rules for exactness: no FMA contraction (`-C
   llvm-args=-fp-contract=off` or explicit `mul_add` ban via clippy `disallowed_methods`), no float `sum()` with
   platform-dependent order, `libm` for transcendental functions, fixed iteration order, no HashMap iteration in
   render paths, pinned font bytes. Add a CI job that runs the *same* binary tests on x86-64 Linux and arm64 macOS and
@@ -70,7 +70,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
   reference formula [read]; NVIDIA FLIP's precision note lists FMA, sqrt precision, and loop order as the reasons
   five implementations of one metric never match bit-for-bit [read:
   [precision.md](https://github.com/NVlabs/flip/blob/main/misc/precision.md)].
-- Rune: write shaders in a **conservative numeric style**: premultiplied u8 / unorm in, fixed-point coverage
+- Hobel: write shaders in a **conservative numeric style**: premultiplied u8 / unorm in, fixed-point coverage
   (analytic AA from integer edge functions where possible, e.g. 8.8 subpixel positions snapped on CPU), quantize
   positions to 1/64 px on CPU before upload (already in §6b), keep the GPU doing only blend/sample of values the CPU
   decided. The more decisions are made in integers before the GPU, the smaller the cross-vendor surface. Then measure
@@ -84,10 +84,10 @@ memory of papers and tools and need a link check before anyone relies on a numbe
 - Source: [NVIDIA FLIP](https://github.com/NVlabs/flip) (LDR/HDR-FLIP, v1.7, in Ray Tracing Gems II; Rust port exists
   in the wild [recalled]); Skia Gold's triage model (positive/negative digests, baselines outside git) [read].
 - Achieves: error maps that weight differences by human sensitivity; pooled score per image.
-- Rune: for the *tolerance lanes* only (GPU vs CPU reference, cross-vendor), fail on `max(FLIP) > t` **or** a
+- Hobel: for the *tolerance lanes* only (GPU vs CPU reference, cross-vendor), fail on `max(FLIP) > t` **or** a
   count of outlier pixels, whichever is stricter; exact lane stays hash-equal. Output FLIP heatmaps next to
   expected/actual/diff so an agent (or Kit) sees where. Don't use SSIM as the gate (blind to smooth gradient banding,
-  which Rune cares about: dithering).
+  which Hobel cares about: dithering).
 - Gold-style: store baselines as content hashes outside git (or in a `goldens/` manifest of hashes + a blob store),
   triage by "blame" commit. Overkill for a solo repo now; useful once multi-platform baselines multiply.
 - Verdict: **spike** FLIP on the tolerance lane; **later** a Gold-like service.
@@ -97,7 +97,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
   semantics-preserving transforms in GraphicsFuzz/glsl-reduce, Donaldson et al. [recalled]; browser-layout
   differential/metamorphic work such as "Hidden costs of browser layout" style studies [recalled]). Treat as
   technique, not a specific citation.
-- Relations Rune can assert without any oracle:
+- Relations Hobel can assert without any oracle:
   1. **Translation invariance**: shift a subtree by integer px → output identical, shifted (exact on CPU lane).
   2. **Wrap invariance**: wrapping a node in a zero-style container or a no-op opacity(1) layer does not change
      pixels (catches layer/clip bugs; should be bit-equal).
@@ -115,7 +115,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
 ### 6. Property-based and model-based UI testing with stateful shrinking (adopt now)
 - Source: proptest state-machine testing / `proptest-state-machine` and quickcheck-style model tests; Hypothesis
   stateful testing [recalled]; Elm/Redux reducers as the model [recalled].
-- Rune: model = a trivial `Vec<Item>` / form state; SUT = the real tree + reconciler + keyed diff + enter/exit.
+- Hobel: model = a trivial `Vec<Item>` / form state; SUT = the real tree + reconciler + keyed diff + enter/exit.
   Generated operations = insert/remove/move/reorder, input events with timestamps, resize, time advance. Properties:
   identity preserved across moves (same node id → same spring state), no node unmounted at opacity > 0, a11y tree
   equals view tree, scroll offset clamped, no panics. Shrinking yields a *minimal event script* that is directly a
@@ -126,7 +126,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
 - Source: Android GUI testing research (Monkey, Sapienz, Stoat, APE) [recalled]; LLM-driven GUI exploration papers
   2023–2025 (e.g. GPTDroid-style, VisionDroid-style) [recalled; unverified numbers]; Skia's fuzzing doc [link in
   Skia docs sidebar, not read].
-- Rune advantage: no need for pixel/OCR-based exploration. The inspector exposes the semantic tree (roles, rects,
+- Hobel advantage: no need for pixel/OCR-based exploration. The inspector exposes the semantic tree (roles, rects,
   actions), so **coverage-guided event fuzzing over the a11y tree** is straightforward: choose among actionable
   nodes, inject scripted input, coverage = distinct (node-role, state-hash) pairs plus code coverage (`-C
   instrument-coverage`). Run the fuzzer with a fake clock so it's thousands of interactions per second headless.
@@ -140,7 +140,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
   [Pernosco](https://pernos.co) (omniscient debugging on rr traces) [recalled], Replay.io (browser/Node
   record-replay with app-level instrumentation) [recalled], Elm/Redux time-travel [recalled].
 - Why not rr: it records syscalls and hardware events on Linux; Metal/CoreAnimation/AppKit are out of reach on macOS.
-- Rune: inputs + clock + RNG + window metrics + font/asset manifest + environment hash are the *only* nondeterminism
+- Hobel: inputs + clock + RNG + window metrics + font/asset manifest + environment hash are the *only* nondeterminism
   inputs (tenet: fixed clock, seeded randomness). Log them as a compact binary/JSONL stream; replay through the
   headless CPU renderer to identical pixels (the §6b "bug reports are replays" guarantee). Add:
   - **Periodic keyframes**: snapshot of state (arena dump) every N frames so replay can *seek* in O(N frames) and
@@ -157,7 +157,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
   [iai](https://github.com/bheisler/iai) the cachegrind original [read]; CodSpeed (CPU-simulation instrument
   based on Valgrind, plus walltime on dedicated macro runners) and Bencher (tracks metrics incl. iai instruction
   counts with statistical thresholds) [recalled; docs pages 404'd on fetch, verify].
-- Rune: bench the *pure* functions (layout of a fixed scene, spring step for N springs, glyph run encode, CPU
+- Hobel: bench the *pure* functions (layout of a fixed scene, spring step for N springs, glyph run encode, CPU
   rasterise a tile) under gungraun on Linux: instruction count, L1/LL misses, and **DHAT heap allocations** (this is
   the "zero allocation per frame" gate, stronger than a counting allocator because it also reports bytes and sites).
   Gate: >0.5% instruction regression fails the PR; the failing report includes callgrind diff by function so an
@@ -173,8 +173,8 @@ memory of papers and tools and need a link check before anyone relies on a numbe
   guarantees; replayable failing schedules; wrappers for tokio/rand) [read]; [loom](https://github.com/tokio-rs/loom)
   (exhaustive C11 memory-model exploration; small models only) [recalled]; Antithesis-style whole-system
   deterministic simulation [recalled, commercial, skip].
-- Rune: the main↔render thread protocol (triple-buffered target/command queue, spring track updates, input timestamp
-  handoff, frame-in-flight counting) should be a small isolated module whose sync primitives go through a `rune_sync`
+- Hobel: the main↔render thread protocol (triple-buffered target/command queue, spring track updates, input timestamp
+  handoff, frame-in-flight counting) should be a small isolated module whose sync primitives go through a `hobel_sync`
   facade (`std::sync` in prod, `shuttle::sync`/`loom::sync` under `cfg`). Test: random schedules x thousands; the
   invariant is "presented frame sequence is a function of (input log, clock) only", which is the §6b replay
   guarantee under concurrency. Failing schedule is a seed that reproduces exactly.
@@ -187,7 +187,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
   effort](https://github.com/model-checking/verify-rust-std) with Kani, Verus-adjacent tools, VeriFast, Flux, etc.
   [read]; [Verus](https://github.com/verus-lang/verus) (SMT-checked Rust subset; Atmosphere/other large proofs)
   [read README; case studies recalled]; Miri for aliasing/UB in `unsafe` SIMD-adjacent code [recalled].
-- Rune fits: small `unsafe` kernels (SoA arena index math, SIMD tile blend, arena free-list, fixed-point rounding)
+- Hobel fits: small `unsafe` kernels (SoA arena index math, SIMD tile blend, arena free-list, fixed-point rounding)
   are exactly where Kani proves "no overflow/OOB for all inputs" in seconds and where an agent can write both the
   harness and the `#[kani::proof]`. Examples worth proving: `blend_u8(a,b)` equals the reference
   `(a*b+127)/255`-style formula for all 2^16 inputs (exhaustive, can also just be a brute-force test: **prefer
@@ -200,7 +200,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
 ### 12. Pixel provenance / trace-to-source (adopt now, half of it is already in the plan)
 - Source: general ideas: Chrome DevTools paint-flashing/"layer reasons", Flutter DevTools "creation location" of
   widgets (`debugCreator`/inspector `creationLocation`) [recalled], React `__source`.
-- Rune: stamp each node with `file:line` at construction (`#[track_caller]` is free); renderer emits a compact
+- Hobel: stamp each node with `file:line` at construction (`#[track_caller]` is free); renderer emits a compact
   **ID buffer** (u32 node id per pixel/tile) *only in debug/CI snapshot mode*, a second attachment on the CPU
   reference renderer (zero cost on the fast path). With it, `mk inspect --at x,y` returns the topmost node, the whole
   stack of contributors at that pixel (blend order), their `file:line`, and spring tokens. Diff reports then
@@ -211,7 +211,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
 - Cost: modest on the CPU renderer; risk none to production. Verdict: **adopt now** (CPU ID buffer + semantic diff).
 
 ### 13. Frame-hash goldens with auto-explanation (adopt now)
-- Rune: golden = BLAKE3 of the CPU frame plus the stored PNG only on failure (artifacts as expected/actual/diff/
+- Hobel: golden = BLAKE3 of the CPU frame plus the stored PNG only on failure (artifacts as expected/actual/diff/
   FLIP/ID-blame). `mk snap --bless` rewrites hashes; blessing prints which scenes changed and their semantic diff so
   an agent reviewing a PR sees intent. Per-scene sequence goldens (hash at t = 0, 0.1, … s) cover motion
   deterministically, because the clock is fixed; this *is* motion regression testing with no video.
@@ -231,7 +231,7 @@ memory of papers and tools and need a link check before anyone relies on a numbe
 - Verus across the codebase; proof effort exceeds benefit outside tiny kernels.
 - Fuzzing with tolerances so loose that they hide regressions; keep exact lanes exact, record every tolerance.
 
-## Recommendation for Rune
+## Recommendation for Hobel
 1. Build CPU reference renderer as integer/`libm`, zero-FMA, hash-golden canonical lane; GPU lanes use measured,
    per-primitive tolerance budgets (items 2, 3).
 2. One structured `Scene` generator drives differential fuzz, metamorphic relations, and stateful model tests (1, 5,
@@ -250,6 +250,6 @@ Verus broadly, GPU-exact hashing as the contract, Gold as a service (premature).
   Likely yes; unmeasured.
 - Does text shaping (Parley/HarfRust) output remain bit-stable across versions and platforms with pinned fonts?
   Pin versions and add a shaping-hash lane.
-- Instruction counts on Linux x86-64 vs Apple arm64: how well do they correlate for Rune's kernels? Calibrate once on
+- Instruction counts on Linux x86-64 vs Apple arm64: how well do they correlate for Hobel's kernels? Calibrate once on
   a Mac with `kpc` counters.
 - Exact figures for CodSpeed/Bencher/Replay.io/GUI-fuzzing papers need verification when search is back.

@@ -829,13 +829,13 @@ impl UnownedWindow {
         }
     }
 
-    /// Rune: records that an EWMH/GTK window-manager property changed on this window.
+    /// Hobel: records that an EWMH/GTK window-manager property changed on this window.
     #[inline]
     pub(crate) fn mark_wm_state_changed(&self) {
         self.wm_state_changed.store(true, Ordering::Release);
     }
 
-    /// Rune: returns and clears whether an EWMH/GTK window-manager property changed since
+    /// Hobel: returns and clears whether an EWMH/GTK window-manager property changed since
     /// the last check (`WindowExtX11::take_wm_state_changed`).
     #[inline]
     pub fn take_wm_state_changed(&self) -> bool {

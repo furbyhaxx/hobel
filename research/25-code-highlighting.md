@@ -1,6 +1,6 @@
 # Syntax highlighting in Markdown code fences
 
-How rune-kit colours fenced code, and why it uses hand-written scanners instead of a grammar
+How hobel-kit colours fenced code, and why it uses hand-written scanners instead of a grammar
 engine.
 
 ## What it has to do
@@ -11,7 +11,7 @@ engine.
   in the source with no backtracking, and work per block must be capped.
 - Stream without layout shift: a fence grows a line at a time, and colouring must not move a
   glyph.
-- Build everywhere Rune builds, including wasm and iOS, without adding much to binaries.
+- Build everywhere Hobel builds, including wasm and iOS, without adding much to binaries.
 
 ## Options
 
@@ -77,7 +77,7 @@ optimised builds; sizes are the growth of a minimal binary:
 | Shiki's grammars (TextMate, JS or Oniguruma) | 80 | 3.9 MB of grammar JSON (487 KB gzip) + engine | - | 41-49 | 81.0% |
 | tree-sitter, 8 grammars (parse only) | 8 | +16.2 MB | needs a C toolchain | 2.4-15.4 | different grammar and queries |
 
-The choice: `crates/rune-highlights` translates `highlights.wasm` to Rust in `build.rs`
+The choice: `crates/hobel-highlights` translates `highlights.wasm` to Rust in `build.rs`
 (`codegen/translate.rs`, about 550 lines over `wasmparser`), so the same lexers run natively on
 every target with no runtime and no compiling on users' machines. Its tokens are identical to
 the module's in V8 on all 80 samples and 3,360 fuzzed sources (mutations, deep nesting, random

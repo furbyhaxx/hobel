@@ -1,7 +1,7 @@
 // Copyright 2026 the Parley Authors
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! A face of last resort that the platform draws (Rune: vendor/parley_engine.patch). A host that
+//! A face of last resort that the platform draws (Hobel: vendor/parley_engine.patch). A host that
 //! can shape and draw text itself (a browser's canvas, with the system's fonts, shaping and
 //! colour emoji) registers a font that covers every character and gives its runs a shaper here.
 //! A run in that font isn't shaped by HarfRust: the host gives one glyph per grapheme, its

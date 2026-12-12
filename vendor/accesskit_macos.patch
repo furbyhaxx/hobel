@@ -70,11 +70,11 @@ index 0000000..ae053e0
 --- /dev/null
 +++ b/src/long_text.rs
 @@ -0,0 +1,796 @@
-+// Rune (vendor/accesskit_macos.patch): a text field too long for its toolkit to publish text
-+// runs (Rune stops at 64 KiB) keeps its text ranges. The toolkit marks such a field by putting its
++// Hobel (vendor/accesskit_macos.patch): a text field too long for its toolkit to publish text
++// runs (Hobel stops at 64 KiB) keeps its text ranges. The toolkit marks such a field by putting its
 +// selection on the field itself, as byte offsets into its value, and publishes a single
-+// GenericContainer (`class_name = "\x1frune-lines"`) holding one GenericContainer child
-+// (`class_name = "\x1frune-line"`, `author_id = "<start>:<end>"`) per drawn visual line. Ranges
++// GenericContainer (`class_name = "\x1fhobel-lines"`) holding one GenericContainer child
++// (`class_name = "\x1fhobel-line"`, `author_id = "<start>:<end>"`) per drawn visual line. Ranges
 +// are answered from the value when a reader asks, and screen rectangles, hit-testing and wrapped
 +// visual lines are answered in the drawn band without shaping off-screen rows.
 +// The same file is in accesskit_windows and accesskit_macos; each uses part of it.
@@ -85,8 +85,8 @@ index 0000000..ae053e0
 +use accesskit::{Point, Rect, Role, TextDirection, TextSelection};
 +use accesskit_consumer::NodeRef;
 +
-+const LINES_BOX_CLASS: &str = "\x1frune-lines";
-+const LINE_CLASS: &str = "\x1frune-line";
++const LINES_BOX_CLASS: &str = "\x1fhobel-lines";
++const LINE_CLASS: &str = "\x1fhobel-line";
 +const CHECKPOINT_STRIDE: usize = 65_536;
 +
 +#[derive(Clone, Copy, PartialEq, Eq)]
@@ -210,7 +210,7 @@ index 0000000..ae053e0
 +    Some((Text(data.value().unwrap_or("")), selection))
 +}
 +
-+/// Drawn visual lines Rune attached to `node` inside its `\x1frune-lines` container, sorted and
++/// Drawn visual lines Hobel attached to `node` inside its `\x1fhobel-lines` container, sorted and
 +/// strictly non-overlapping.
 +pub(crate) fn drawn_state<'a>(node: &NodeRef<'a>, text: Text<'a>) -> DrawnState<'a> {
 +    let caret_byte = node
@@ -895,7 +895,7 @@ index 7be2e59..2da3659 100644
 +    util::*,
 +};
 +
-+/// Rune (vendor/accesskit_macos.patch): a table cell's place and span as AppKit's
++/// Hobel (vendor/accesskit_macos.patch): a table cell's place and span as AppKit's
 +/// NSAccessibilityCell has them (`AXRowIndexRange`, `AXColumnIndexRange`), from ARIA's row and
 +/// column index and span: VoiceOver reads a merged cell's rows and columns. A cell without a row
 +/// index of its own takes its row's, as ARIA's `aria-rowindex` on a row applies to its cells.
@@ -913,13 +913,13 @@ index 7be2e59..2da3659 100644
 +    index.map(|i| NSRange::new(i, span.unwrap_or(1).max(1)))
 +}
 +
-+/// Rune: bytes `a..b` of a long field's value ([`long_text`]) as AppKit's range.
++/// Hobel: bytes `a..b` of a long field's value ([`long_text`]) as AppKit's range.
 +fn long_ns_range(text: Text, a: usize, b: usize, key: u64) -> NSRange {
 +    let (start, len) = text.utf16_span_with(a, b, key);
 +    NSRange::new(start, len)
 +}
 +
-+/// Rune: AppKit's range in a long field's value as bytes.
++/// Hobel: AppKit's range in a long field's value as bytes.
 +fn long_bytes(text: Text, range: NSRange, key: u64) -> (usize, usize) {
 +    (
 +        text.from_utf16_with(range.location, key),
@@ -927,7 +927,7 @@ index 7be2e59..2da3659 100644
 +    )
 +}
 +
-+/// Rune: the character at `index` (UTF-16) in a long field's value.
++/// Hobel: the character at `index` (UTF-16) in a long field's value.
 +fn long_char(text: Text, index: usize, key: u64) -> NSRange {
 +    let at = text.from_utf16_with(index, key);
 +    long_ns_range(text, at, text.next(at, Unit::Character), key)
@@ -935,7 +935,7 @@ index 7be2e59..2da3659 100644
  
  const SCROLL_TO_VISIBLE_ACTION: &str = "AXScrollToVisible";
  
-+// Rune (vendor/accesskit_macos.patch): WebKit/Chromium `AXARIACurrent` token for VoiceOver.
++// Hobel (vendor/accesskit_macos.patch): WebKit/Chromium `AXARIACurrent` token for VoiceOver.
 +fn aria_current_str(node: &NodeRef) -> Option<&'static str> {
 +    match node.aria_current()? {
 +        AriaCurrent::False => None,
@@ -956,7 +956,7 @@ index 7be2e59..2da3659 100644
              Role::Group => NSAccessibilityGroupRole,
              Role::Header => NSAccessibilityGroupRole,
 -            Role::Heading => ns_string!("Heading"),
-+            // Rune (vendor/accesskit_macos.patch): AppKit's heading role, which VoiceOver's
++            // Hobel (vendor/accesskit_macos.patch): AppKit's heading role, which VoiceOver's
 +            // rotor and VO-Command-H find, as WebKit and Chromium give it. The published
 +            // "Heading" is no role VoiceOver knows.
 +            Role::Heading => ns_string!("AXHeading"),
@@ -968,7 +968,7 @@ index 7be2e59..2da3659 100644
              Role::RubyAnnotation => NSAccessibilityUnknownRole,
              Role::ScrollBar => NSAccessibilityScrollBarRole,
 -            Role::ScrollView => NSAccessibilityUnknownRole,
-+            // Rune (vendor/accesskit_macos.patch): AppKit's scroll area role (`AXScrollArea`),
++            // Hobel (vendor/accesskit_macos.patch): AppKit's scroll area role (`AXScrollArea`),
 +            // as WebKit and Chromium expose scrolling containers so VoiceOver announces
 +            // "scroll area" instead of "unknown".
 +            Role::ScrollView => NSAccessibilityScrollAreaRole,
@@ -979,8 +979,8 @@ index 7be2e59..2da3659 100644
                  return Some(Value::String(label));
              }
          }
-+        // Rune (vendor/accesskit_macos.patch): a heading's value is its level, as WebKit and
-+        // Chromium give VoiceOver ("heading level 2"); Rune sets AccessKit's level one less
++        // Hobel (vendor/accesskit_macos.patch): a heading's value is its level, as WebKit and
++        // Chromium give VoiceOver ("heading level 2"); Hobel sets AccessKit's level one less
 +        // (`a11y/node.rs`), and ARIA's default is 2.
 +        if self.0.role() == Role::Heading {
 +            return Some(Value::Number(self.0.level().map_or(2, |l| l + 1).clamp(1, 9) as f64));
@@ -992,7 +992,7 @@ index 7be2e59..2da3659 100644
          .then(|| unsafe { &*(obj as *const NSObject).cast::<T>() })
  }
  
-+// Rune (vendor/accesskit_macos.patch): target object for `NSAccessibilityCustomAction`
++// Hobel (vendor/accesskit_macos.patch): target object for `NSAccessibilityCustomAction`
 +// (which holds its target weakly, so `PlatformNodeIvars::custom_action_targets` retains it).
 +struct CustomActionTargetIvars {
 +    context: Weak<Context>,
@@ -1240,7 +1240,7 @@ index 7be2e59..2da3659 100644
              .flatten()
          }
  
-+        // Rune (vendor/accesskit_macos.patch): a table cell's rows and columns (`cell_range`).
++        // Hobel (vendor/accesskit_macos.patch): a table cell's rows and columns (`cell_range`).
 +        #[method(accessibilityRowIndexRange)]
 +        fn row_index_range(&self) -> NSRange {
 +            self.resolve(|node| cell_range(node, true)).flatten().unwrap_or(NSRange::new(0, 0))
@@ -1258,7 +1258,7 @@ index 7be2e59..2da3659 100644
          // of the legacy methods below only needs to cover actions not already
          // handled by the newer methods.
  
-+        // Rune (vendor/accesskit_macos.patch): expose AccessKit custom actions to VoiceOver's
++        // Hobel (vendor/accesskit_macos.patch): expose AccessKit custom actions to VoiceOver's
 +        // Actions rotor as `NSAccessibilityCustomAction` entries.
 +        #[method_id(accessibilityCustomActions)]
 +        fn custom_actions(&self) -> Option<Id<NSArray<NSAccessibilityCustomAction>>> {
@@ -1397,7 +1397,7 @@ index f4ebc19..9f2ffbf 100644
      }
  }
  
-+// Rune (vendor/accesskit_macos.patch): AppKit can call the accessibility methods below from a
++// Hobel (vendor/accesskit_macos.patch): AppKit can call the accessibility methods below from a
 +// background thread, while this process asks the system about itself (a hit test, or the focused
 +// application), and the main thread may hold the adapter's `RefCell` borrow at that moment.
 +// Borrowing off the main thread would race, or panic inside `extern "C"` and abort, so answer as
@@ -1414,7 +1414,7 @@ index f4ebc19..9f2ffbf 100644
      prev_class.superclass()
  }
  
-+// Rune (vendor/accesskit_macos.patch): AppKit's default `-[NSView accessibilityHitTest:]`
++// Hobel (vendor/accesskit_macos.patch): AppKit's default `-[NSView accessibilityHitTest:]`
 +// returns `NSAccessibilityUnignoredAncestor(self)` when no subview handles the point; for an
 +// ignored content view that is its `NSWindow` (or another ancestor), not `self`. Rejecting
 +// `self` and its ancestors lets unhit points fall through to AccessKit while keeping real hits
@@ -1451,7 +1451,7 @@ index f4ebc19..9f2ffbf 100644
 +    }
 +}
 +
-+// Rune (vendor/accesskit_macos.patch): when the window's first responder is a native subview
++// Hobel (vendor/accesskit_macos.patch): when the window's first responder is a native subview
 +// strictly beneath `view` (for example an embedded `WKWebView` or a text view inside one),
 +// delegate `accessibilityFocusedUIElement` to that responder so VoiceOver tracks focus there.
 +unsafe fn focused_native_subview(view: &NSView) -> Option<*mut NSObject> {
@@ -1503,7 +1503,7 @@ index f4ebc19..9f2ffbf 100644
 +            .adapter
 +            .view_children(&mut *state_mut.activation_handler)
 +    };
-+    // Rune (vendor/accesskit_macos.patch): append AppKit's unignored native subview children
++    // Hobel (vendor/accesskit_macos.patch): append AppKit's unignored native subview children
 +    // (for example an embedded `WKWebView`) after AccessKit's own nodes so VoiceOver and AX
 +    // tree walks can reach native child views. The adapter borrow above is released before
 +    // messaging `super` so re-entrant accessibility calls cannot conflict with it.
@@ -1546,7 +1546,7 @@ index f4ebc19..9f2ffbf 100644
      };
 -    let mut state = associated.ivars().state.borrow_mut();
 +    let prev = associated.ivars().prev_class;
-+    // Rune (vendor/accesskit_macos.patch): let AppKit hit-test visible native subviews first
++    // Hobel (vendor/accesskit_macos.patch): let AppKit hit-test visible native subviews first
 +    // so points inside a native child view (e.g. `WKWebView`) resolve inside that view rather
 +    // than falling into AccessKit's tree beneath it.
 +    let native_hit: *mut NSObject =

@@ -242,7 +242,7 @@ declare_class!(
         #[method(selectedRange)]
         fn selected_range(&self) -> NSRange {
             trace_scope!("selectedRange");
-            // Rune: the app's selection in the text it published, so the input method can
+            // Hobel: the app's selection in the text it published, so the input method can
             // reconvert it.
             if self.ivars().marked_text.borrow().length() == 0 {
                 if let Some(range) = super::ime_text::TEXT.with_borrow(|t| t.as_ref().map(|(text, sel)| {
@@ -265,7 +265,7 @@ declare_class!(
         ) {
             trace_scope!("setMarkedText:selectedRange:replacementRange:");
 
-            // Rune: a reconversion names the range of the published text the marked text replaces.
+            // Hobel: a reconversion names the range of the published text the marked text replaces.
             if replacement_range.location != NSNotFound as NSUInteger {
                 super::ime_text::TEXT.with_borrow(|t| if let Some((text, _)) = t {
                     let a = super::ime_text::byte_of(text, replacement_range.location);
@@ -279,7 +279,7 @@ declare_class!(
                 let string: *const NSObject = string;
                 let string: *const NSAttributedString = string.cast();
                 let string = unsafe { &*string };
-                // Rune: the clauses, by the input method's clause segments and underlines.
+                // Hobel: the clauses, by the input method's clause segments and underlines.
                 let clauses = marked_clauses(string);
                 super::ime_text::CLAUSES.with_borrow_mut(|c| *c = Some((string.string().to_string(), clauses)));
                 (
@@ -346,7 +346,7 @@ declare_class!(
         #[method_id(validAttributesForMarkedText)]
         fn valid_attributes_for_marked_text(&self) -> Retained<NSArray<NSAttributedStringKey>> {
             trace_scope!("validAttributesForMarkedText");
-            // Rune: the underline and clause segments, which carry a composition's clauses.
+            // Hobel: the underline and clause segments, which carry a composition's clauses.
             NSArray::from_vec(vec![NSString::from_str("NSUnderline"), NSString::from_str("NSMarkedClauseSegment")])
         }
 
@@ -357,7 +357,7 @@ declare_class!(
             actual_range: *mut NSRange,
         ) -> Option<Retained<NSAttributedString>> {
             trace_scope!("attributedSubstringForProposedRange:actualRange:");
-            // Rune: the published text, for reconversion and Look Up.
+            // Hobel: the published text, for reconversion and Look Up.
             super::ime_text::TEXT.with_borrow(|t| {
                 let (text, _) = t.as_ref()?;
                 let a = super::ime_text::byte_of(text, range.location);
@@ -410,7 +410,7 @@ declare_class!(
                 unsafe { &*string }.to_string()
             };
 
-            // Rune: clear marked text immediately on commit as required by `NSTextInputClient`,
+            // Hobel: clear marked text immediately on commit as required by `NSTextInputClient`,
             // and let `MacosIme` forward a follow-up `insertText:` (e.g. Space ending a Telex word
             // or punctuation after a Korean syllable) in the same `keyDown:`.
             let has_marked_text = unsafe { self.hasMarkedText() };
@@ -441,7 +441,7 @@ declare_class!(
                 let mut prev_input_source = self.ivars().input_source.borrow_mut();
                 let current_input_source = self.current_input_source();
                 if *prev_input_source != current_input_source && self.is_ime_enabled() {
-                    // Rune: keep active marked text enabled through `interpretKeyEvents:` so a
+                    // Hobel: keep active marked text enabled through `interpretKeyEvents:` so a
                     // conversion commit is not dropped when the input source changes mid-preedit.
                     let has_marked_text = unsafe { self.hasMarkedText() };
                     if self.with_ime(|ime| ime.on_input_source_changed(has_marked_text)) {
@@ -744,7 +744,7 @@ declare_class!(
         fn swipe_with_event(&self, event: &NSEvent) {
             trace_scope!("swipeWithEvent:");
 
-            // Rune: some mice (such as Logitech MX Master with Logi Options+) and three-finger
+            // Hobel: some mice (such as Logitech MX Master with Logi Options+) and three-finger
             // page-navigation trackpad swipes report back/forward as `NSEventTypeSwipe` rather
             // than `otherMouseDown:`/`otherMouseUp:` buttons 3 and 4.
             const _: () = {
@@ -1173,7 +1173,7 @@ fn replace_event(event: &NSEvent, option_as_alt: OptionAsAlt) -> Retained<NSEven
     }
 }
 
-/// Rune: a marked text's clauses, byte ranges with whether each is the one being converted: one
+/// Hobel: a marked text's clauses, byte ranges with whether each is the one being converted: one
 /// per run of `NSMarkedClauseSegment` (or of the underline when an input method sets no
 /// segments), the target the one with a thick underline.
 fn marked_clauses(string: &NSAttributedString) -> Vec<(std::ops::Range<usize>, bool)> {

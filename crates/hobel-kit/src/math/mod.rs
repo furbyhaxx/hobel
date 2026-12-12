@@ -1,5 +1,5 @@
 //! Sandboxed, off-UI-thread LaTeX math rendering for closed ```` ```latex ```` and
-//! ```` ```math ```` Markdown fences (`anomalyco/opencode#64380`), `$$` paragraphs, and inline
+//! ```` ```math ```` Markdown fences, `$$` paragraphs, and inline
 //! `$…$`, `\(…\)` and `$$…$$` in text, which stand on the line's baseline (in text style but for
 //! `$$`) and show their source until rendered or when they fail.
 //!
@@ -247,8 +247,7 @@ fn send(key: MathKey, em_pt: f32, ink: Color, scale: f32) -> bool {
     return web_worker::enqueue(key, em_pt, ink, scale);
 }
 
-/// Whether a fenced code block's info-string language names display math (`latex` or `math`),
-/// matching `anomalyco/opencode`'s `isMathFence` (`packages/ui/src/context/marked-parser.tsx`).
+/// Whether a fenced code block's info-string language names display math (`latex` or `math`).
 pub fn is_math_fence(lang: Option<&str>) -> bool {
     lang.is_some_and(|l| l.eq_ignore_ascii_case("latex") || l.eq_ignore_ascii_case("math"))
 }

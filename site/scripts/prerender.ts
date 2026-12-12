@@ -87,7 +87,7 @@ writeFileSync(
     "",
     "## Source",
     "",
-    `- [anomalyco/hobel](${REPO}): the code`,
+    `- [furbyhaxx/hobel](${REPO}): the code`,
     `- [PLAN.md](${REPO}/blob/dev/PLAN.md): the full plan, the source of truth for this site`,
     "",
   ].join("\n"),

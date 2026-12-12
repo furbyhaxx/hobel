@@ -341,7 +341,7 @@ fn a_frame_waits_for_an_early_read_that_still_runs() {
 fn ab_glyph_title_text_renders_non_empty_pixmap() {
     let mut title = crate::title::TitleText::new(tiny_skia::Color::WHITE)
         .expect("ab_glyph feature must construct TitleText");
-    title.update_title("Rune");
+    title.update_title("Hobel");
     let pixmap = title.pixmap().expect("non-empty title must render a pixmap");
     assert!(pixmap.width() > 0 && pixmap.height() > 0);
     assert!(

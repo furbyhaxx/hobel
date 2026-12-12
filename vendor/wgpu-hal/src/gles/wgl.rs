@@ -455,7 +455,7 @@ impl crate::Instance for Instance {
 
     unsafe fn init(desc: &crate::InstanceDescriptor<'_>) -> Result<Self, crate::InstanceError> {
         profiling::scope!("Init OpenGL (WGL) Backend");
-        // Rune: load opengl32.dll from System32 only, not the app directory or CWD.
+        // Hobel: load opengl32.dll from System32 only, not the app directory or CWD.
         let opengl_module = unsafe {
             LibraryLoader::LoadLibraryExA(
                 PCSTR(c"opengl32.dll".as_ptr().cast()),

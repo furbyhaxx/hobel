@@ -1,8 +1,8 @@
 # 08. Standalone Rust hot-patching with Subsecond
 
 Spike S1 from [`PLAN.md`](../PLAN.md). Production integration now lives in
-[`crates/rune/src/hot.rs`](../crates/rune/src/hot.rs) behind the opt-in `hot` feature, driven by
-`rune dev` (`crates/rune-cli`) and `scripts/rune-dev`.
+[`crates/hobel/src/hot.rs`](../crates/hobel/src/hot.rs) behind the opt-in `hot` feature, driven by
+`hobel dev` (`crates/hobel-cli`) and `scripts/hobel-dev`.
 
 ## Summary
 
@@ -17,7 +17,7 @@ Spike S1 from [`PLAN.md`](../PLAN.md). Production integration now lives in
     Subsecond 0.7.10 because pointer-sized closures took `call_as_ptr` jump-table lookup; explicit
     `HotFn::current` function-pointer boundaries avoid this.
   - Cached `Box<dyn Trait>` objects keep old vtables, tip-crate statics and thread-locals reset on
-    patch, and struct layout or signature edits are not rejected by Subsecond itself. Rune's edit
+    patch, and struct layout or signature edits are not rejected by Subsecond itself. Hobel's edit
     guard restricts live patches to function bodies and restarts on struct, signature, import,
     constant, trait-impl, or `setup` changes.
 - **Platform scope:** Subsecond 0.7.10 excludes physical iOS devices due to code-signing rules, so

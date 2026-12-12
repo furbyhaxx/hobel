@@ -23,19 +23,19 @@ copy every patch listed in Hobel's [root `Cargo.toml`](../../Cargo.toml) into yo
 
 ```toml
 [dependencies]
-hobel = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
+hobel = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
 
 [patch.crates-io]
-winit = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
-sctk-adwaita = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
-parley_engine = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
-wgpu-hal = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
-naga = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
-accesskit_windows = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
-accesskit_macos = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
-accesskit_atspi_common = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
-accesskit_unix = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
-accesskit_android = { git = "https://github.com/anomalyco/hobel", rev = "<rev>" }
+winit = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
+sctk-adwaita = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
+parley_engine = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
+wgpu-hal = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
+naga = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
+accesskit_windows = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
+accesskit_macos = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
+accesskit_atspi_common = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
+accesskit_unix = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
+accesskit_android = { git = "https://github.com/furbyhaxx/hobel", rev = "<rev>" }
 ```
 
 Patch `winit` and `sctk-adwaita` together (Hobel's `winit` calls
@@ -48,9 +48,9 @@ Cargo treats every distinct `(git URL, rev)` pair as a separate source. Every Ho
 `[patch.crates-io]` entry must share one URL and one `rev`, or Cargo either builds two copies of
 Hobel or skips patches with ``Patch \`...\` was not used in the crate graph``.
 
-1. **Git URL rewrite (recommended):** keep `https://github.com/anomalyco/hobel` in `Cargo.toml`,
+1. **Git URL rewrite (recommended):** keep `https://github.com/furbyhaxx/hobel` in `Cargo.toml`,
    set `[net] git-fetch-with-cli = true` in `.cargo/config.toml`, and configure
-   `git config --global url."<mirror>".insteadOf "https://github.com/anomalyco/hobel"` on
+   `git config --global url."<mirror>".insteadOf "https://github.com/furbyhaxx/hobel"` on
    restricted runners. `Cargo.lock` stays identical across machines.
 2. **Mirror URL in manifests:** rewrite every Hobel dependency and patch line together;
    `Cargo.lock` records the mirror URL.

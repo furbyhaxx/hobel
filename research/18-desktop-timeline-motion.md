@@ -1,6 +1,6 @@
 # 18. Desktop timeline motion: what the DOM branch learned
 
-Scope: the OpenCode Desktop session timeline on branch `timeline-motion` (PR #57224, head `39eb86d`), for the Rune
+Scope: the OpenCode Desktop session timeline on branch `timeline-motion` (PR #57224, head `39eb86d`), for the Hobel
 rebuild of the session page. Written 2026-10-22. Constants come from source unless marked *measured* (the
 branch's `.jank` harness) or *not in code*. Bare file names are under `packages/app/src/session/timeline/`.
 
@@ -122,7 +122,7 @@ While visible and following, a target more than about a viewport away should cut
   remains.
 - **Masks and clip-path.** Writes are rounded and deduplicated; paint cost was never measured.
 
-## What Rune should guarantee
+## What Hobel should guarantee
 
 1. Springs evaluated in time, with speed limits per second, so 30 fps and 120 Hz give the same curves.
 2. Retargeting that keeps position and velocity (`spring.ts:85-86 @ 39eb86d`).

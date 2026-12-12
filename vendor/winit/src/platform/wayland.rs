@@ -28,13 +28,13 @@ pub trait ActiveEventLoopExtWayland {
     /// True if the [`ActiveEventLoop`] uses Wayland.
     fn is_wayland(&self) -> bool;
 
-    /// Rune: when `wake` is true, any successful Wayland display read marks the event loop as
+    /// Hobel: when `wake` is true, any successful Wayland display read marks the event loop as
     /// having dispatched events so `ControlFlow::Wait` runs a turn even when winit's own queues
     /// had no events. Foreign Wayland queues sharing the display (such as layer-shell overlays)
     /// dispatch on that turn without background reader threads. Off by default; no-op on X11.
     fn set_wake_on_wayland_read(&self, wake: bool);
 
-    /// Rune: drops Wayland `WindowState` entries for every `Window` already dropped so their
+    /// Hobel: drops Wayland `WindowState` entries for every `Window` already dropped so their
     /// `xdg_toplevel`, `xdg_surface`, `wl_surface` and decoration subsurfaces queue destroy
     /// requests on the connection immediately, rather than waiting for the next event-loop
     /// iteration (which never runs once the loop is exiting). No-op on X11.
@@ -104,7 +104,7 @@ pub trait WindowExtWayland {
     /// Returns `xdg_toplevel` of the window or [`None`] if the window is X11 window.
     fn xdg_toplevel(&self) -> Option<NonNull<c_void>>;
 
-    /// Rune: the radius, in logical points, of the arc the window's content takes at its bottom
+    /// Hobel: the radius, in logical points, of the arc the window's content takes at its bottom
     /// corners. A client-side frame (`sctk-adwaita`) draws a one-point border around the window
     /// and rounds its corners while it floats, so the content's own square corners would show
     /// past it.
@@ -113,7 +113,7 @@ pub trait WindowExtWayland {
     /// frame is drawn (server side decorations, or decorations off), and on X11.
     fn content_corner_radius(&self) -> f32;
 
-    /// Rune: whether a client-side frame draws the window's decorations, true whatever state the
+    /// Hobel: whether a client-side frame draws the window's decorations, true whatever state the
     /// frame is in: a maximized, tiled or fullscreen window keeps its frame, which hides parts of
     /// itself rather than going away.
     ///
@@ -121,7 +121,7 @@ pub trait WindowExtWayland {
     /// could be made, and on X11.
     fn has_client_side_frame(&self) -> bool;
 
-    /// Rune: confirmed Wayland `xdg_toplevel` / `xdg-decoration` state from the latest configure:
+    /// Hobel: confirmed Wayland `xdg_toplevel` / `xdg-decoration` state from the latest configure:
     /// `(is_server_decoration, tiled_edges [top, right, bottom, left], wm_capabilities bits)`.
     ///
     /// Returns `None` before the initial configure and on X11. `tiled_edges` is `None` below

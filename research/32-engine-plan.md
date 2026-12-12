@@ -6,10 +6,10 @@ Follows [`31-layout-text-cost.md`](31-layout-text-cost.md); subsequent runtime w
 
 ## Verdicts
 
-1. **Keep Taffy, own compact style storage (`crates/rune-taffy`):** Taffy's solver itself takes
+1. **Keep Taffy, own compact style storage (`crates/hobel-taffy`):** Taffy's solver itself takes
    **0.058 ms** on a 5,283-node settings commit (`stack`) and **0.71 ms** on a full 50 KB Markdown
    width-resize cache miss (`md-resize`). Earlier Taffy sample share came from cloning and
-   comparing large `taffy::Style` structs during flatten, solved by `rune-taffy::CompactStyle` and
+   comparing large `taffy::Style` structs during flatten, solved by `hobel-taffy::CompactStyle` and
    dense `LayoutStore` slot tables rather than replacing the flexbox/grid solver.
 2. **Keep Parley, cache per shape and per paragraph:** outside cold shaping, Parley is 0.4–20% of
    frame CPU; where typing in a single 50 KB `TextEdit` spent 15.5 ms, 83% sat inside HarfRust

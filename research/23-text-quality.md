@@ -3,15 +3,15 @@
 Spike S5 from [`PLAN.md`](../PLAN.md), documenting the CoreText bitmap oracle and the calibration
 sheets in [`demo/text/`](../demo/text/README.md).
 
-*Current implementation note:* Rune has since replaced the initial swash embolden approximation
+*Current implementation note:* Hobel has since replaced the initial swash embolden approximation
 measured below with a direct port of CoreGraphics' glyph pipeline (`FontSmoothing::On` /
 `ApplePipeline::SMOOTHED` by default on macOS and Mac browsers) and GPU-filled outline box coverage
 (`FontSmoothing::WindfoilChromium` by default elsewhere); see
-[`crates/rune-text/src/raster/coretext_match.rs`](../crates/rune-text/src/raster/coretext_match.rs).
+[`crates/hobel-text/src/raster/coretext_match.rs`](../crates/hobel-text/src/raster/coretext_match.rs).
 
 ## Oracle and metrics
 
-`crates/rune/examples/text_quality.rs` renders Inter Regular and system SF at 11, 12, 13, 15, and
+`crates/hobel/examples/text_quality.rs` renders Inter Regular and system SF at 11, 12, 13, 15, and
 24 pt at 1× and 2× (`#181818` on `#eeeeee` and its inverse) across prose, UI labels, digits,
 ambiguous letters, ligatures, and a horizontal stem probe. It exports exact Parley glyph IDs,
 quarter-pixel x positions, and pixel-snapped baselines so `scripts/coretext-quality.swift` can draw
@@ -38,13 +38,13 @@ centered outline dilation + polarity/scale-aware luminance curve):
 | SF light, 1× | .9234 → .9501 | 30.69% → 2.68% | 2.155% → 1.652% |
 | SF light, 2× | .9630 → .9867 | 23.87% → 2.80% | 1.209% → 0.752% |
 
-## Takeaways carried into `rune-text`
+## Takeaways carried into `hobel-text`
 
 - **Quarter-pixel x phases + whole-pixel baselines + analytic settle:** ordinary text uses exact
   texel loads (bilinear filtering is reserved for scaled flight snapshots), four subpixel x phases
-  at rest/translation, and `rune-motion`'s exact analytic settle time so resting text allocates and
+  at rest/translation, and `hobel-motion`'s exact analytic settle time so resting text allocates and
   writes zero atlas texels.
 - **CoreGraphics parity required CoreGraphics' own pipeline:** five luminance buckets or uniform
   swash emboldening only approximate Apple's ppem-dependent subpixel quantization and luminance
-  outline dilation, motivating the full `ApplePipeline` port in `crates/rune-text/src/raster/macos/`
-  and GPU outline coverage in `crates/rune-text/src/outline/`.
+  outline dilation, motivating the full `ApplePipeline` port in `crates/hobel-text/src/raster/macos/`
+  and GPU outline coverage in `crates/hobel-text/src/outline/`.

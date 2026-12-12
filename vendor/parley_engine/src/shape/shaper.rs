@@ -89,7 +89,7 @@ pub struct Shaper {
     shape_data_cache: LruCache<cache::ShapeDataKey, harfrust::ShaperData>,
     shape_instance_cache: LruCache<cache::ShapeInstanceId, harfrust::ShaperInstance>,
     shape_plan_cache: LruCache<cache::ShapePlanId, harfrust::ShapePlan>,
-    /// Each run's font metrics and units per em (Rune: vendor/parley_engine.patch).
+    /// Each run's font metrics and units per em (Hobel: vendor/parley_engine.patch).
     run_metrics_cache: LruCache<cache::RunMetricsId, (FontMetrics, f32)>,
     unicode_buffer: Option<harfrust::UnicodeBuffer>,
     features: Vec<harfrust::Feature>,

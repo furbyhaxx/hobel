@@ -37,7 +37,7 @@ index 38044d3..b1158ef 100644
      }
  
      fn insert_text_change_if_needed(&mut self, node: &NodeRef) {
-+        // Rune: a long field's text is its value.
++        // Hobel: a long field's text is its value.
 +        if long_text(node).is_some() {
 +            return self.insert_text_change_if_needed_parent(*node);
 +        }
@@ -106,7 +106,7 @@ index 38044d3..b1158ef 100644
 +    }
 +}
 +
-+// Rune (vendor/accesskit_windows.patch): detach the HWND and disconnect cached UIA COM providers
++// Hobel (vendor/accesskit_windows.patch): detach the HWND and disconnect cached UIA COM providers
 +// (including the cached placeholder root) when an adapter drops, following Microsoft's UI
 +// Automation window-destroy guidance (`UiaReturnRawElementProvider(hwnd, 0, 0, NULL)` and
 +// `UiaDisconnectProvider`). Keeping the single cached placeholder root alive until drop (rather
@@ -283,11 +283,11 @@ index 0000000..dcadab3
 --- /dev/null
 +++ b/src/long_text.rs
 @@ -0,0 +1,796 @@
-+// Rune (vendor/accesskit_windows.patch): a text field too long for its toolkit to publish text
-+// runs (Rune stops at 64 KiB) keeps its text ranges. The toolkit marks such a field by putting its
++// Hobel (vendor/accesskit_windows.patch): a text field too long for its toolkit to publish text
++// runs (Hobel stops at 64 KiB) keeps its text ranges. The toolkit marks such a field by putting its
 +// selection on the field itself, as byte offsets into its value, and publishes a single
-+// GenericContainer (`class_name = "\x1frune-lines"`) holding one GenericContainer child
-+// (`class_name = "\x1frune-line"`, `author_id = "<start>:<end>"`) per drawn visual line. Ranges
++// GenericContainer (`class_name = "\x1fhobel-lines"`) holding one GenericContainer child
++// (`class_name = "\x1fhobel-line"`, `author_id = "<start>:<end>"`) per drawn visual line. Ranges
 +// are answered from the value when a reader asks, and screen rectangles, hit-testing and wrapped
 +// visual lines are answered in the drawn band without shaping off-screen rows.
 +// The same file is in accesskit_windows and accesskit_macos; each uses part of it.
@@ -298,8 +298,8 @@ index 0000000..dcadab3
 +use accesskit::{Point, Rect, Role, TextDirection, TextSelection};
 +use accesskit_consumer::NodeRef;
 +
-+const LINES_BOX_CLASS: &str = "\x1frune-lines";
-+const LINE_CLASS: &str = "\x1frune-line";
++const LINES_BOX_CLASS: &str = "\x1fhobel-lines";
++const LINE_CLASS: &str = "\x1fhobel-line";
 +const CHECKPOINT_STRIDE: usize = 65_536;
 +
 +#[derive(Clone, Copy, PartialEq, Eq)]
@@ -423,7 +423,7 @@ index 0000000..dcadab3
 +    Some((Text(data.value().unwrap_or("")), selection))
 +}
 +
-+/// Drawn visual lines Rune attached to `node` inside its `\x1frune-lines` container, sorted and
++/// Drawn visual lines Hobel attached to `node` inside its `\x1fhobel-lines` container, sorted and
 +/// strictly non-overlapping.
 +pub(crate) fn drawn_state<'a>(node: &NodeRef<'a>, text: Text<'a>) -> DrawnState<'a> {
 +    let caret_byte = node
@@ -1106,7 +1106,7 @@ index f4a97e3..4dc598b 100644
      fn size_of_set(&self) -> Option<i32> {
 -        self.node
 -            .size_of_set_from_container(&filter)
-+        // Rune (vendor/accesskit_windows.patch): a levelled item in a flat tree carries its own
++        // Hobel (vendor/accesskit_windows.patch): a levelled item in a flat tree carries its own
 +        // level's set size; read it on item roles before falling back to the container, so
 +        // containers never report their children's count as their own sibling set size.
 +        (self.node.is_item_like() || self.node.role() == Role::Row)
@@ -1129,7 +1129,7 @@ index f4a97e3..4dc598b 100644
          self.node.is_dialog()
      }
  
-+    // Rune (vendor/accesskit_windows.patch): headings and landmarks as UIA reports them, which
++    // Hobel (vendor/accesskit_windows.patch): headings and landmarks as UIA reports them, which
 +    // Narrator's and NVDA's heading and landmark navigation read, as Chromium maps ARIA's.
 +    fn heading_level(&self) -> Option<i32> {
 +        if self.node.role() != Role::Heading {
@@ -1220,7 +1220,7 @@ index f4a97e3..4dc598b 100644
          })
      }
  
-+    /// Rune: if this node is a long field ([`long_text`]), its range `f` picks, in its value's
++    /// Hobel: if this node is a long field ([`long_text`]), its range `f` picks, in its value's
 +    /// bytes.
 +    fn long_range(&self, f: impl FnOnce(Text, &TextSelection) -> (usize, usize)) -> Result<Option<ITextRangeProvider>> {
 +        self.resolve(|node| {
@@ -1273,7 +1273,7 @@ index f4a97e3..4dc598b 100644
                  $(if self.$is_supported() && old.$is_supported() {
 -                    $({
 +                    $(
-+                    // Rune: a long field's unchanged value isn't copied twice to UTF-16 to find
++                    // Hobel: a long field's unchanged value isn't copied twice to UTF-16 to find
 +                    // it unchanged (14.5 MB each way at 200,000 lines, on every caret move).
 +                    if !(stringify!($getter) == "value" && long_value_unchanged(&self.node, &old.node)) {
                          let old_value = old.$getter();
@@ -1290,7 +1290,7 @@ index f4a97e3..4dc598b 100644
 +    (UIA_LocalizedLandmarkTypePropertyId, localized_landmark_type)
 +}
 +
-+// Rune (vendor/accesskit_windows.patch): a table cell's place and span (UIA GridItem: Row, Column,
++// Hobel (vendor/accesskit_windows.patch): a table cell's place and span (UIA GridItem: Row, Column,
 +// RowSpan, ColumnSpan, ContainingGrid) and its table's size (UIA Grid: RowCount, ColumnCount,
 +// GetItem), from ARIA's row and column index, span and count, which Narrator reads with a merged
 +// cell ("spans 2 rows").
@@ -1617,7 +1617,7 @@ index 6b18382..2848940 100644
 +    util::*,
 +};
 +
-+/// A range in published text runs, or (Rune) in a long field's value ([`long_text`]).
++/// A range in published text runs, or (Hobel) in a long field's value ([`long_text`]).
 +#[derive(Clone, PartialEq)]
 +enum State {
 +    Runs(WeakRange),

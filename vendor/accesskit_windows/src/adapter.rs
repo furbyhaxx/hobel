@@ -79,7 +79,7 @@ impl AdapterChangeHandler<'_> {
     }
 
     fn insert_text_change_if_needed(&mut self, node: &NodeRef) {
-        // Rune: a long field's text is its value.
+        // Hobel: a long field's text is its value.
         if long_text(node).is_some() {
             return self.insert_text_change_if_needed_parent(*node);
         }
@@ -610,7 +610,7 @@ fn disconnect_platform_node(node: ComObject<PlatformNode>) {
     }
 }
 
-// Rune (vendor/accesskit_windows.patch): detach the HWND and disconnect cached UIA COM providers
+// Hobel (vendor/accesskit_windows.patch): detach the HWND and disconnect cached UIA COM providers
 // (including the cached placeholder root) when an adapter drops, following Microsoft's UI
 // Automation window-destroy guidance (`UiaReturnRawElementProvider(hwnd, 0, 0, NULL)` and
 // `UiaDisconnectProvider`). Keeping the single cached placeholder root alive until drop (rather

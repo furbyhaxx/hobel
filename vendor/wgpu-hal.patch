@@ -109,7 +109,7 @@ index 9e90e26..f293992 100644
 -            self.free_lists.push(cmd_buf.raw);
 +            self.free_lists.push((cmd_buf.raw, cmd_buf.list2));
 +        }
-+        // Rune: never reset a command allocator on a removed device; no new commands will ever
++        // Hobel: never reset a command allocator on a removed device; no new commands will ever
 +        // be recorded on it, and a timed-out drain on a removed device could still have the
 +        // driver unwinding a list recorded in this allocator.
 +        if self.shared.drain.is_removed() {
@@ -264,7 +264,7 @@ index 63fb313..04dd48c 100644
 +// (+0xB292C), and its five initialize*Pass functions use bare InterlockedCompareExchange
 +// guards that return immediately without waiting for the winning thread to finish
 +// registerPass. When two threads enter CreatePipelineState with DXBC concurrently (for
-+// example Rune's beside, start_pinned, effect_warm, start_lcd, or rune-video-pipeline),
++// example Hobel's beside, start_pinned, effect_warm, start_lcd, or hobel-video-pipeline),
 +// Thread A's DenseMap::find can observe an empty map (it == nullptr) while Thread B
 +// allocates PassInfoMap.Buckets before Thread A computes end(), causing a null+0x8 read
 +// (0xC0000005 at dxilconv.dll+0xB28E5). Guarding only the raw FFI calls covers every
@@ -352,7 +352,7 @@ index 63fb313..04dd48c 100644
          })
      }
  
-+    /// Rune: the device's own indirect command signatures (`LazyCommandSignatures`), which
++    /// Hobel: the device's own indirect command signatures (`LazyCommandSignatures`), which
 +    /// `Device::new` made with the device.
 +    pub(super) fn create_command_signatures(
 +        raw: &Direct3D12::ID3D12Device,
@@ -414,13 +414,13 @@ index 63fb313..04dd48c 100644
          signature.ok_or(crate::DeviceError::Unexpected)
      }
  
-+    /// Rune: the highest value `fence` has reached, or None once the device is removed. A
++    /// Hobel: the highest value `fence` has reached, or None once the device is removed. A
 +    /// removed device's fence reads `u64::MAX` (a GPU reset after a timeout, a driver update, a
 +    /// GPU unplugged), which wgpu-core would take as every submission finished: each pending
 +    /// work-done callback and buffer map would complete as if its work had run. Reporting the
 +    /// value the fence last really reached leaves them pending, which they are: they will never
 +    /// finish. An error here instead would make wgpu's `Device::poll` panic ("Parent device is
-+    /// lost"). The removal itself is seen by the caller (Rune's `rune_gpu::health::removed`) and
++    /// lost"). The removal itself is seen by the caller (Hobel's `hobel_gpu::health::removed`) and
 +    /// by wgpu at the device's next submission, whose signal fails.
 +    fn reached(&self, fence: &super::Fence) -> Option<crate::FenceValue> {
 +        let value = unsafe { fence.raw.GetCompletedValue() };
@@ -562,7 +562,7 @@ index 63fb313..04dd48c 100644
  
              log::trace!("Waiting for fence value {value} for {remaining_wait_duration:?}");
  
-+            // Rune: in slices of at most 100 ms, reading the fence again after each. A fence can
++            // Hobel: in slices of at most 100 ms, reading the fence again after each. A fence can
 +            // read `u64::MAX` a moment before D3D12 reports the removal; `reached` then gives the
 +            // last real value, and the auto-reset event, already fired by that `u64::MAX`, never
 +            // fires again: one wait for the whole timeout (`INFINITE` for `wait_indefinitely`)
@@ -607,7 +607,7 @@ index fdb63bc..62e0a77 100644
              match hr {
                  Err(err) => log::warn!("Unable to check for tearing support: {err}"),
 -                Ok(()) => supports_allow_tearing = true,
-+                // Rune: respect the actual BOOL returned by CheckFeatureSupport instead of assuming true.
++                // Hobel: respect the actual BOOL returned by CheckFeatureSupport instead of assuming true.
 +                Ok(()) => supports_allow_tearing = allow_tearing.as_bool(),
              }
          }
@@ -667,7 +667,7 @@ index 285d635..3e3f872 100644
          unsafe { libloading::Library::new(filename) }.map(|inner| Self { inner })
      }
  
-+    // Rune: load Windows system DLLs from System32 only, not the app directory or CWD.
++    // Hobel: load Windows system DLLs from System32 only, not the app directory or CWD.
 +    unsafe fn new_system<P>(filename: P) -> Result<Self, libloading::Error>
 +    where
 +        P: AsRef<std::ffi::OsStr>,
@@ -708,11 +708,11 @@ index 285d635..3e3f872 100644
      waitable: Option<Foundation::HANDLE>,
      acquired_count: usize,
      present_mode: wgt::PresentMode,
-+    /// Rune: whether this swap chain was created with `DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING`.
++    /// Hobel: whether this swap chain was created with `DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING`.
 +    allow_tearing: bool,
      format: wgt::TextureFormat,
      size: wgt::Extent3d,
-+    /// Rune: what the next present changed (Surface::set_present_rects); empty is all of it.
++    /// Hobel: what the next present changed (Surface::set_present_rects); empty is all of it.
 +    dirty: Vec<Foundation::RECT>,
  }
  
@@ -721,7 +721,7 @@ index 285d635..3e3f872 100644
          Some(self.swap_chain.read().as_ref()?.raw.clone())
      }
  
-+    /// Rune: the only rectangles the next present changed, in the swap chain's pixels; the rest of
++    /// Hobel: the only rectangles the next present changed, in the swap chain's pixels; the rest of
 +    /// the buffer holds what the frame before showed. Cleared by the present.
 +    pub fn set_present_rects(&self, rects: &[Foundation::RECT]) {
 +        if let Some(sc) = self.swap_chain.write().as_mut() {
@@ -737,7 +737,7 @@ index 285d635..3e3f872 100644
      fence: Direct3D12::ID3D12Fence,
  }
  
-+/// Rune: GPU-written drain markers on software adapters (WARP) so releasing a removed device
++/// Hobel: GPU-written drain markers on software adapters (WARP) so releasing a removed device
 +/// waits for any queued command lists its CPU worker threads are still executing. After
 +/// `RemoveDevice`, D3D12 sets every fence to `u64::MAX` and rejects `Queue::Signal`, so fences
 +/// can no longer tell when in-flight lists have finished; releasing allocators or resources
@@ -1017,7 +1017,7 @@ index 285d635..3e3f872 100644
      dispatch: Direct3D12::ID3D12CommandSignature,
  }
  
-+/// Rune: the device's own indirect command signatures, made at the first indirect draw or
++/// Hobel: the device's own indirect command signatures, made at the first indirect draw or
 +/// dispatch instead of with the device. A driver that has not seen one takes tens of
 +/// milliseconds for each `CreateCommandSignature` (Intel Iris Xe: 28, 15 and 13 ms of a
 +/// window's first device), and an app that never draws indirectly needs none.
@@ -1082,7 +1082,7 @@ index 285d635..3e3f872 100644
  #[derive(Debug)]
  pub struct Fence {
      raw: Direct3D12::ID3D12Fence,
-+    /// Rune: the highest value read from it (`Device::reached`).
++    /// Hobel: the highest value read from it (`Device::reached`).
 +    reached: AtomicU64,
  }
  
@@ -1091,7 +1091,7 @@ index 285d635..3e3f872 100644
      }
  }
  
-+/// Rune: computes DXGI swap-chain creation / resize flags for `present_mode`.
++/// Hobel: computes DXGI swap-chain creation / resize flags for `present_mode`.
 +///
 +/// Only enables `DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING` when `PresentMode::Immediate` is requested
 +/// (matching Dawn/Chromium): setting `ALLOW_TEARING` unconditionally on vsynced (`Fifo`/`Mailbox`)
@@ -1156,7 +1156,7 @@ index 285d635..3e3f872 100644
                      BufferCount: swap_chain_buffer,
                      Scaling: Dxgi::DXGI_SCALING_STRETCH,
 -                    SwapEffect: Dxgi::DXGI_SWAP_EFFECT_FLIP_DISCARD,
-+                    // Rune: presenting part of a frame (Surface::set_present_rects, Present1's dirty
++                    // Hobel: presenting part of a frame (Surface::set_present_rects, Present1's dirty
 +                    // rectangles) needs the sequential flip model; FLIP_DISCARD can't.
 +                    SwapEffect: Dxgi::DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
                      Flags: flags.0 as u32,
@@ -1192,7 +1192,7 @@ index 285d635..3e3f872 100644
          _surface_textures: &[&Texture],
          (signal_fence, signal_value): (&Fence, crate::FenceValue),
      ) -> Result<(), crate::DeviceError> {
-+        // Rune: skip `ExecuteCommandLists` once removed. On software adapters with drain markers,
++        // Hobel: skip `ExecuteCommandLists` once removed. On software adapters with drain markers,
 +        // also check `idle_fence` so a removal before the first poll does not queue untracked
 +        // lists; hardware adapters pay only the atomic load (zero COM calls or marker reads).
 +        if self.drain.is_removed()
@@ -1327,7 +1327,7 @@ index 285d635..3e3f872 100644
 +            }
 +            return Err(err);
 +        }
-+        // Rune: a removed device's work never finishes through fences, so the wait asks after
++        // Hobel: a removed device's work never finishes through fences, so the wait asks after
 +        // the device every 100 ms instead of waiting forever (wgpu-core waits here when it drops
 +        // the queue), and drains queued command lists through GPU-written markers before
 +        // returning so wgpu-core doesn't free resources while the driver is still executing them.
@@ -2102,7 +2102,7 @@ index 09ee3e9..4edbf3b 100644
 -                        e,
 -                    )
 -                })?;
-+        // Rune: load opengl32.dll from System32 only, not the app directory or CWD.
++        // Hobel: load opengl32.dll from System32 only, not the app directory or CWD.
 +        let opengl_module = unsafe {
 +            LibraryLoader::LoadLibraryExA(
 +                PCSTR(c"opengl32.dll".as_ptr().cast()),
@@ -2334,7 +2334,7 @@ index e227590..21c4fec 100644
 -    Retained<ProtocolObject<dyn MTLCommandBuffer>>,
 -);
 +/// Logs the failure of `cmd_buf` if it ended with an error, and returns whether it did: any error
-+/// loses the device, as in Dawn and gfx-rs/wgpu#10875 (a Rune patch until a wgpu release has it).
++/// loses the device, as in Dawn and gfx-rs/wgpu#10875 (a Hobel patch until a wgpu release has it).
 +fn command_buffer_failed(cmd_buf: &ProtocolObject<dyn MTLCommandBuffer>) -> bool {
 +    if cmd_buf.status() != MTLCommandBufferStatus::Error {
 +        return false;
@@ -2458,7 +2458,7 @@ index 196daf4..93a776d 100644
              extensions.push(khr::swapchain_mutable_format::NAME);
          }
  
-+        // Optional `VK_KHR_incremental_present` (Rune: partial present damage hints via `VkPresentRegionsKHR`)
++        // Optional `VK_KHR_incremental_present` (Hobel: partial present damage hints via `VkPresentRegionsKHR`)
 +        if self.supports_extension(khr::incremental_present::NAME) {
 +            extensions.push(khr::incremental_present::NAME);
 +        }
@@ -2518,7 +2518,7 @@ index 196daf4..93a776d 100644
 +    None,
 +}
 +
-+/// Rune: picks where `vkTrimCommandPool` comes from.
++/// Hobel: picks where `vkTrimCommandPool` comes from.
 +///
 +/// Uses `VK_KHR_maintenance1` when that extension is enabled, core Vulkan 1.1 when both
 +/// the instance and device are at least Vulkan 1.1, and skips trimming otherwise.
@@ -2615,7 +2615,7 @@ index 3ea853e..c552c2e 100644
 +        for (_, framebuffer) in self.framebuffers.drain() {
 +            unsafe { self.device.raw.destroy_framebuffer(framebuffer, None) };
 +        }
-+        // Rune: when the last submission used fewer command buffers than the pool holds
++        // Hobel: when the last submission used fewer command buffers than the pool holds
 +        // (unused buffers still in `self.free` or discarded buffers in `self.discarded`),
 +        // destroy and recreate the pool so drivers whose `vkTrimCommandPool` keeps peak host
 +        // memory (such as NVIDIA) return it. None of the pool's buffers are pending here,
@@ -2679,7 +2679,7 @@ index 3ea853e..c552c2e 100644
 -            self.free.extend(cmd_buf_vec);
 -        }
 -        let raw = self.free.pop().unwrap();
-+        // Rune: allocate one command buffer at a time so pooled encoders do not hold
++        // Hobel: allocate one command buffer at a time so pooled encoders do not hold
 +        // over-allocated buffers between submissions (gfx-rs/wgpu#10880).
 +        let raw = match self.free.pop() {
 +            Some(raw) => raw,
@@ -2938,7 +2938,7 @@ index 1775875..cec4173 100644
 +        Ok(Self::filter_desired_extensions(&instance_extensions, flags))
 +    }
  
-+    /// Rune: intersects wgpu-hal's desired instance extensions with `instance_extensions`.
++    /// Hobel: intersects wgpu-hal's desired instance extensions with `instance_extensions`.
 +    fn filter_desired_extensions(
 +        instance_extensions: &[vk::ExtensionProperties],
 +        flags: wgt::InstanceFlags,
@@ -3083,7 +3083,7 @@ index 1775875..cec4173 100644
 +
 +#[cfg(target_os = "linux")]
 +impl super::Instance {
-+    /// Rune: scopes `VK_LUNARG_direct_driver_loading` (exclusive mode) to `paths` for any
++    /// Hobel: scopes `VK_LUNARG_direct_driver_loading` (exclusive mode) to `paths` for any
 +    /// Vulkan instance created on the current thread during `f`, restoring any previous list on
 +    /// return or unwind.
 +    pub fn with_direct_drivers<R>(paths: Vec<std::path::PathBuf>, f: impl FnOnce() -> R) -> R {
@@ -3284,7 +3284,7 @@ index 51e7414..4d451b7 100644
      memory_budget_thresholds: wgt::MemoryBudgetThresholds,
      debug_utils: Option<DebugUtils>,
      get_physical_device_properties: Option<khr::get_physical_device_properties2::Instance>,
-+    /// Rune: ICD libraries opened with `RTLD_NODELETE` for `VK_LUNARG_direct_driver_loading`.
++    /// Hobel: ICD libraries opened with `RTLD_NODELETE` for `VK_LUNARG_direct_driver_loading`.
 +    /// `InstanceShared::drop` destroys `raw` (`vkDestroyInstance`) before any field drops;
 +    /// declaring `_direct_drivers` before `entry` then releases our handle while `libvulkan.so`
 +    /// is still open, and `RTLD_NODELETE` prevents `dlclose` from unmapping driver code or
@@ -3308,7 +3308,7 @@ index 51e7414..4d451b7 100644
              .set_next_present_time(present_timing);
      }
 +
-+    /// Rune: the only rectangles the next present changed, in the swap chain's pixels
++    /// Hobel: the only rectangles the next present changed, in the swap chain's pixels
 +    /// (`[left, top, right, bottom]` each). Empty means the whole surface. Ignored when the
 +    /// surface is unconfigured, not a native Vulkan swap chain, or the device did not enable
 +    /// `VK_KHR_incremental_present`. Cleared by present, acquire or discard.
@@ -3322,7 +3322,7 @@ index 51e7414..4d451b7 100644
 +        }
 +    }
 +
-+    /// Rune: whether this surface's active swap chain can forward partial present rectangles via
++    /// Hobel: whether this surface's active swap chain can forward partial present rectangles via
 +    /// `VK_KHR_incremental_present`.
 +    pub fn presents_rects(&self) -> bool {
 +        let swapchain = self.swapchain.read();
@@ -3338,7 +3338,7 @@ index 51e7414..4d451b7 100644
      debug_utils: Option<ext::debug_utils::Device>,
      draw_indirect_count: Option<khr::draw_indirect_count::Device>,
      timeline_semaphore: Option<ExtensionFn<khr::timeline_semaphore::Device>>,
-+    /// Rune: `vkTrimCommandPool` from `VK_KHR_maintenance1` or core Vulkan 1.1
++    /// Hobel: `vkTrimCommandPool` from `VK_KHR_maintenance1` or core Vulkan 1.1
 +    /// (gfx-rs/wgpu#10880).
 +    maintenance1: Option<ExtensionFn<khr::maintenance1::Device>>,
      ray_tracing: Option<RayTracingDeviceExtensionFunctions>,
@@ -3384,7 +3384,7 @@ index 218b9ef..f527d5c 100644
      /// so the VK_GOOGLE_display_timing extension is present.
      next_present_time: Option<vk::PresentTimeGOOGLE>,
 +
-+    /// Rune: pending `VK_KHR_incremental_present` rectangles for the next present.
++    /// Hobel: pending `VK_KHR_incremental_present` rectangles for the next present.
 +    present_rects: PresentRects,
  }
  
@@ -3615,7 +3615,7 @@ index 218b9ef..f527d5c 100644
      }
  }
 +
-+/// Rune: converts a `[left, top, right, bottom]` pixel rectangle into a `vk::RectLayerKHR`
++/// Hobel: converts a `[left, top, right, bottom]` pixel rectangle into a `vk::RectLayerKHR`
 +/// clamped to `extent`. Returns `None` if the clamped rectangle is empty.
 +fn clamp_present_rect(rect: [i32; 4], extent: vk::Extent2D) -> Option<vk::RectLayerKHR> {
 +    let max_w = i32::try_from(extent.width).unwrap_or(i32::MAX);
@@ -3637,7 +3637,7 @@ index 218b9ef..f527d5c 100644
 +    })
 +}
 +
-+/// Rune: swapchain-side state for `VK_KHR_incremental_present`.
++/// Hobel: swapchain-side state for `VK_KHR_incremental_present`.
 +///
 +/// Ignored without the extension; clamps rects to the swapchain image extent; drops stale rects
 +/// on acquire or discard; and forces a swapchain's first present and the present after any

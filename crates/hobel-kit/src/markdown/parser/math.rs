@@ -1,6 +1,6 @@
 //! Math in Markdown text (`math` feature): `$…$`, `\(…\)` and `$$…$$` in a line, and a
-//! paragraph that is one display equation, with `anomalyco/opencode`'s delimiter rules
-//! (`packages/ui/src/context/marked-parser.tsx`), so `$0.60 to $12.50`, `$5.00/$6.00` and
+//! paragraph that is one display equation. The delimiter rules keep prices and paths such as
+//! `$0.60 to $12.50`, `$5.00/$6.00` and
 //! `$HOME/$USER` stay text. Inline math keeps its source as written in the text, styled
 //! [`Style::Math`]: the renderer sets its bitmap over it once ready, and until then (or when
 //! it fails) the source shows as it is.

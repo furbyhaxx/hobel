@@ -9,7 +9,7 @@ use super::fill::{Fill, QueuedFill};
 use crate::outline::{self, F4, OutlineStore, Portable};
 pub use crate::outline::Census;
 
-const MAGIC: [u8; 8] = *b"RUNEFIL1";
+const MAGIC: [u8; 8] = *b"HOBLFIL1";
 
 /// Masks to fill and the outline store they read.
 pub struct FillSet {

@@ -1,6 +1,6 @@
-# 35. What wgpu costs a Rune frame on Vulkan and DX12
+# 35. What wgpu costs a Hobel frame on Vulkan and DX12
 
-Reader: someone deciding whether Rune should own its Vulkan and DX12 backends, as
+Reader: someone deciding whether Hobel should own its Vulkan and DX12 backends, as
 [34](34-own-gpu-plan.md) decided for Metal. Question: per frame, what does `wgpu` 30.0.1 cost on
 Linux (Vulkan) and Windows (DX12) compared with the same frame written against the raw API, and how
 much of that does the upstream present-skip patch already remove?
@@ -8,7 +8,7 @@ much of that does the upstream present-skip patch already remove?
 **Answer: a native backend would save about 70k instructions and 0.06 to 0.09 ms of CPU per window
 frame, under 1.1% of a 120 Hz frame.** The present-skip patch takes about a quarter of the
 instructions and, on Vulkan, more than half of the time, because it removes a whole
-`vkQueueSubmit`. On a normal window frame, where Rune's own work dominates, `wgpu` and the driver
+`vkQueueSubmit`. On a normal window frame, where Hobel's own work dominates, `wgpu` and the driver
 are about 10% of the renderer's instructions. That backs [34](34-own-gpu-plan.md): keep `wgpu` on
 Vulkan and DX12 and land the patch upstream. A 15 to 20 kLOC backend buys less than 0.1 ms a frame.
 
@@ -23,10 +23,10 @@ instructions spent in `wgpu`, `wgpu-core` and `wgpu-hal`, don't depend on the GP
 - DX12: the same probe binaries cross-compiled to `x86_64-pc-windows-gnu` and run under Wine 9.0,
   whose `d3d12.dll` is vkd3d over lavapipe. Every D3D12 call is translated to Vulkan, so DX12
   instructions include the translation.
-- `wgpu` 30.0.1 with `vulkan` and `dx12`, as Rune builds it off Apple. "Patched" adds
+- `wgpu` 30.0.1 with `vulkan` and `dx12`, as Hobel builds it off Apple. "Patched" adds
   `research/overlay-cpu/wgpu-core-present-skip.patch`.
 - Workloads:
-  - `overlay_hud_cost` ([30](30-overlay-gpu-cost.md)): Rune's real overlay. Its compositor clears
+  - `overlay_hud_cost` ([30](30-overlay-gpu-cost.md)): Hobel's real overlay. Its compositor clears
     a 360×80 drawable in one pass, with `OVERLAY_WRITES=0` or `1` queue writes per frame.
   - `research/gpu-floor` (built from that directory, outside the workspace):
     - `wgpu_frame`: the same frame through bare `wgpu` (acquire, `create_view`, N 256-byte
@@ -38,7 +38,7 @@ instructions spent in `wgpu`, `wgpu-core` and `wgpu-hal`, don't depend on the GP
     (`Renderer::prepare`, `draw`, `submit`, with no surface), standing in for a normal window.
 - Instructions per frame are for the drawing thread only. Lavapipe rasterizes on its own threads,
   and on real hardware that work is the GPU's, so those threads are left out.
-  - Callgrind collects only inside the frame function, Rune's `Compositor::render` or Rune's
+  - Callgrind collects only inside the frame function, Hobel's `Compositor::render` or Hobel's
     renderer calls. `research/gpu-floor/cgsplit.py` then splits the counts by crate and
     library, charging `std` and allocator code to its caller.
   - `perf_event` instruction counters and `CLOCK_THREAD_CPUTIME_ID` give the user, kernel and CPU
@@ -69,7 +69,7 @@ instructions spent in `wgpu`, `wgpu-core` and `wgpu-hal`, don't depend on the GP
 | Thread CPU, µs (VM, software driver) | 126 (133) | 89 (92) | 67 (70; copy 74) |
 
 Split of the 53.7 kinstructions on the `wgpu` side: `wgpu-core` 36.8, `wgpu-hal` 14.5, `wgpu`
-2.4. Inclusive cost by entry point in Rune's overlay, including driver time: `Queue::submit` 32.4,
+2.4. Inclusive cost by entry point in Hobel's overlay, including driver time: `Queue::submit` 32.4,
 `Queue::present` 27.2 (8.2 patched), `CommandEncoder::finish` 16.5, `get_current_texture` 7.3,
 `create_view` 3.3, `begin_render_pass` 2.3.
 
@@ -100,7 +100,7 @@ What the floor drops, and why each call is avoidable:
   ring. On a discrete GPU it records one `vkCmdCopyBuffer` and one buffer barrier, which costs
   2.3 kinstructions.
 
-Rune's real overlay agrees with the probe: 105.3 kinstructions per frame, of which Rune is 9.9,
+Hobel's real overlay agrees with the probe: 105.3 kinstructions per frame, of which Hobel is 9.9,
 the `wgpu` side 51.5, the driver 39.8 and windowing 4.1. With one write it's 116.7 (58.9 `wgpu`,
 43.7 driver). Patched, those drop to 84.5 and 97.9.
 
@@ -134,7 +134,7 @@ Traced through vkd3d, counted between two presents. Thread numbers are for the w
   under Wine. `wgpu-core` is the same code on both backends, so its ~37 kinstructions carry over.
   The rest of the 119-kinstruction gap is `wgpu-hal`'s dx12 code plus vkd3d translating its extra
   calls, which real Windows doesn't pay. Treat the DX12 gap as an upper bound.
-- The probe uses `wgpu`'s default HWND swapchain. Rune uses `DxgiFromVisual`, which differs only
+- The probe uses `wgpu`'s default HWND swapchain. Hobel uses `DxgiFromVisual`, which differs only
   in how the swapchain is created, not in the per-frame calls above.
 
 ## Normal window frame
@@ -144,7 +144,7 @@ submit.
 
 | Kinstructions per frame (Vulkan, callgrind) | steady | scroll |
 | --- | ---: | ---: |
-| Rune (`prepare`, `draw`) | 426.1 | 554.1 |
+| Hobel (`prepare`, `draw`) | 426.1 | 554.1 |
 | `wgpu` + `wgpu-core` + `wgpu-hal` | 36.8 | 37.1 |
 | Driver (software) | 11.8 | 12.3 |
 | Total | 474.7 | 603.5 |
@@ -171,7 +171,7 @@ desktop core.
 | DX12, measured under Wine | −0.070 ms, 0.83% (−0.085, 1.0%) | −0.067 ms, 0.81% (−0.072) | ~0 (−0.013 with a write) |
 | Normal window, kinstructions | ≈ HUD figure + 35 | ≈ HUD figure + 35 | as HUD |
 
-For scale, [30](30-overlay-gpu-cost.md) measured a 705-kinstruction gap per frame between Rune
+For scale, [30](30-overlay-gpu-cost.md) measured a 705-kinstruction gap per frame between Hobel
 and hand-written Metal, process-wide. The Vulkan gap here is about 10 times smaller in
 instructions. A large part of the Metal gap is driver work per command buffer, which lavapipe
 mostly hands to its own threads, so real Vulkan and DX12 drivers may cost more per extra submit
@@ -182,7 +182,7 @@ than these numbers show.
 - The real cost of each extra `vkQueueSubmit`/`ExecuteCommandLists`, empty command buffer,
   per-frame view and framebuffer, and staging buffer on NVIDIA, AMD and Intel drivers. A real
   submit goes to the kernel, and lavapipe's doesn't. That's the biggest unknown in the projection.
-- DX12 with Microsoft's runtime instead of vkd3d, and Rune's `DxgiFromVisual` swapchain under DWM
+- DX12 with Microsoft's runtime instead of vkd3d, and Hobel's `DxgiFromVisual` swapchain under DWM
   with real vsync and frame latency waits.
 - Cheapest option: one AWS `g4dn.xlarge` (NVIDIA T4) in us-east-1 at $0.526/h on Linux, about
   $0.71/h on Windows (license included), or about $0.30/h spot. One hour each, about $1.25 on
@@ -199,7 +199,7 @@ than these numbers show.
    framebuffers, and skip same-layout image barriers as DX12 does.
 3. In `wgpu-core`, reuse the surface texture's clear view across frames for the same swapchain
    image.
-4. In Rune, keep writing through its own staging ring rather than `Queue::write_buffer`, which
+4. In Hobel, keep writing through its own staging ring rather than `Queue::write_buffer`, which
    creates a staging buffer per call on Vulkan and a placed resource per call on DX12.
 
 ## Reproduce

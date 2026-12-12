@@ -197,7 +197,7 @@ pub(super) fn get_function_impl(library: &str, function: &str) -> Option<*const 
     assert_eq!(function.chars().last(), Some('\0'));
 
     // Library names we will use are ASCII so we can use the A version to avoid string conversion.
-    // Rune: load Windows system DLLs from System32 only, not the app directory or CWD.
+    // Hobel: load Windows system DLLs from System32 only, not the app directory or CWD.
     let module = unsafe { LoadLibraryExA(library.as_ptr(), 0, LOAD_LIBRARY_SEARCH_SYSTEM32) };
     if module == 0 {
         return None;

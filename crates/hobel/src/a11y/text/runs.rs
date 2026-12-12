@@ -578,7 +578,7 @@ fn finish_piece_newline(
         }
         l.lengths.push(br as u8);
         // On BiDi-split `TextRun`s (`right_edge_rtl = true`), RTL positions are measured from
-        // `rect.x1` leftward so logical end is at `l.rect[2]`; on long-field `\x1frune-line`s
+        // `rect.x1` leftward so logical end is at `l.rect[2]`; on long-field `\x1fhobel-line`s
         // (`right_edge_rtl = false`), positions are measured from `rect.x0` rightward (`0.0`).
         l.positions.push(if l.rtl && !right_edge_rtl { 0.0 } else { l.rect[2] });
         l.widths.push(0.0);

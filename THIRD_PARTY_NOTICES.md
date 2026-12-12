@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-Rune incorporates the third-party assets and libraries listed below. Original copyright notices and license texts are preserved for attribution and redistribution compliance. Bundled fonts under `crates/hobel/assets/`, `themes/`, and `www/public/fonts/` and vendored packages under `vendor/` and `crates/hobel-highlights/vendor/` ship their own license files alongside those assets.
+Hobel incorporates the third-party assets and libraries listed below. Original copyright notices and license texts are preserved for attribution and redistribution compliance. Bundled fonts under `crates/hobel/assets/`, `themes/`, and `www/public/fonts/` and vendored packages under `vendor/` and `crates/hobel-highlights/vendor/` ship their own license files alongside those assets.
 
 ---
 
-## 1. KaTeX Math Fonts (`crates/hobel-kit/assets/math/katex-fonts.pack.deflate`, feature `rune-kit/math`)
+## 1. KaTeX Math Fonts (`crates/hobel-kit/assets/math/katex-fonts.pack.deflate`, feature `hobel-kit/math`)
 
 Bundled from `ratex-katex-fonts 0.1.16` (origin: KaTeX, `https://github.com/KaTeX/KaTeX`). Verbatim notices and the full SIL Open Font License 1.1 text are shipped in `crates/hobel-kit/assets/math/FONT_NOTICE.txt` and `crates/hobel-kit/assets/math/OFL.txt`.
 
@@ -15,7 +15,7 @@ Bundled from `ratex-katex-fonts 0.1.16` (origin: KaTeX, `https://github.com/KaTe
 
 ---
 
-## 2. Sandboxed LaTeX Display-Math Typesetter (`crates/hobel-kit/assets/math/ratex-math.wasm.deflate`, feature `rune-kit/math`)
+## 2. Sandboxed LaTeX Display-Math Typesetter (`crates/hobel-kit/assets/math/ratex-math.wasm.deflate`, feature `hobel-kit/math`)
 
 Built reproducibly from `tools/ratex-math-wasm/` (`scripts/build-math-wasm.sh`):
 
@@ -121,4 +121,4 @@ SOFTWARE.
 
 ## Fluent System Icons
 
-Rune Fluent includes Microsoft's Regular and Filled icon fonts and codepoint maps. Copyright © 2020 Microsoft Corporation. Distributed under the [MIT license](crates/hobel-fluent/assets/icons/LICENSE). [Pinned upstream source](crates/hobel-fluent/assets/icons/README.md).
+Hobel Fluent includes Microsoft's Regular and Filled icon fonts and codepoint maps. Copyright © 2020 Microsoft Corporation. Distributed under the [MIT license](crates/hobel-fluent/assets/icons/LICENSE). [Pinned upstream source](crates/hobel-fluent/assets/icons/README.md).

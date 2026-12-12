@@ -7,7 +7,7 @@ index 518b63f..49d33c0 100644
  [package]
  edition = "2018"
 -name = "tiny-skia-path"
-+name = "rune-tiny-skia-path"
++name = "hobel-tiny-skia-path"
  version = "0.11.4"
  authors = ["Yevhenii Reizner <razrfalcon@gmail.com>"]
  description = "A tiny-skia Bezier path implementation"

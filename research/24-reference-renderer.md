@@ -1,9 +1,9 @@
 # 24. Reference renderer and differential testing
 
-Reader: the next agent changing Rune's renderer. Run the commands
+Reader: the next agent changing Hobel's renderer. Run the commands
 below before changing a tolerance or a shader formula.
 
-`crates/rune-ref` evaluates Rune's current instance stream on the CPU and checks
+`crates/hobel-ref` evaluates Hobel's current instance stream on the CPU and checks
 the production wgpu renderer against it. The first corpus found a glyph sampling
 bug: interpolated screen coordinates selected an adjacent atlas column. Its
 single-primitive regression differed by up to 83 channel levels before the fix.
@@ -12,7 +12,7 @@ scenes reach 2 on Metal, AMD DX12 and WARP, and 3 on NVIDIA under DX12. The gate
 allows 2 per channel (3 for multi-draw composites on NVIDIA under DX12) and
 **zero outlier pixels**.
 
-## The oracle evaluates the formulas Rune actually ships
+## The oracle evaluates the formulas Hobel actually ships
 
 The scalar evaluator implements the five instance kinds present when this work began:
 
@@ -39,7 +39,7 @@ generated yet; extending the independent formulas and corpus is follow-up work.
 
 `vello_cpu` was considered, as PLAN §6c requests. Its path-area coverage would
 introduce a second antialiasing definition, and its rounded-box blur need not
-match Rune's four-sample approximation. A direct evaluator is a closer oracle
+match Hobel's four-sample approximation. A direct evaluator is a closer oracle
 for our WGSL. Vello remains a good candidate for the future path renderer.
 The CPU implementation is independent code, not generated from the shader.
 That catches implementation drift; it cannot prove a shared mathematical model
@@ -59,8 +59,8 @@ release check explicitly disabled FMA contraction. CPU-target Clippy passed with
 warnings denied. The CLI regression replay reports node 4, `generated/3`, at
 13,34 and a maximum GPU delta of 1 with no outliers.
 
-The CPU-only build has no Rune/wgpu/window/font dependency. `--features gpu`
-adds a field-by-field adapter to **Rune's real Renderer**, including its shader,
+The CPU-only build has no Hobel/wgpu/window/font dependency. `--features gpu`
+adds a field-by-field adapter to **Hobel's real Renderer**, including its shader,
 blend state, atlas upload and sRGB Offscreen readback. `Primitive::from_instance`
 accepts real emitted instances with a node/source sidecar. Frozen atlas bytes in
 a JSON scene make replay independent of subsequent font/shaper changes.
@@ -76,10 +76,10 @@ GPU texture loads. `generate::seeded` provides a stable SplitMix64 corpus.
 
 The shape follows Vello's `cpu_gpu_differential` target [1]: structured bounded
 inputs, two persistent renderer implementations, a per-channel comparison,
-and saved replay cases. Rune uses proptest rather than cargo-fuzz. Proptest
+and saved replay cases. Hobel uses proptest rather than cargo-fuzz. Proptest
 shrinks both the vector and its fields, persists failure seeds, and writes the
-final minimized GPU failure as `crates/rune-ref/failures/minimized.json`.
-`RUNE_REF_FAILURES` overrides that output directory for worker artifact collection.
+final minimized GPU failure as `crates/hobel-ref/failures/minimized.json`.
+`HOBEL_REF_FAILURES` overrides that output directory for worker artifact collection.
 Move understood cases into `regressions/`; the test replays every JSON there.
 
 CPU metamorphic tests require exact bytes for integer translation, opacity-zero
@@ -122,14 +122,14 @@ blending at output-format precision (8 bits). On NVIDIA under DX12, the ROP
 pre-quantizes linear fragment output to 8-bit sRGB (and alpha to 8-bit UNORM)
 before blending into `Rgba8UnormSrgb`, so four to five overlapping translucent
 draws can accumulate 3 LSB against the CPU oracle while single draws stay within
-2 LSB. `rune_ref::gpu::composite_tolerance` therefore allows 3 for composites
+2 LSB. `hobel_ref::gpu::composite_tolerance` therefore allows 3 for composites
 only when the adapter is NVIDIA under DX12 (vendor `0x10DE`, `Backend::Dx12`)
 and keeps 2 everywhere else (and 2 for every single draw). NVIDIA under Vulkan
 has not been measured and stays at 2 until measured.
 
 Also passed: 128 GPU proptest scenes, 128 CPU metamorphic cases, 32 GPU
 metamorphic scenes, and the saved glyph regression. The allocation gates passed
-for 30 warmed CPU-reference frames and Rune's existing 30-frame streaming runtime
+for 30 warmed CPU-reference frames and Hobel's existing 30-frame streaming runtime
 test. These exclude scene construction, shaping/commit and GPU/driver allocations.
 
 ## The glyph regression fixes a discontinuity
@@ -147,7 +147,7 @@ positioned glyphs can intentionally change where the old lookup selected the wro
 texel; existing app-wide snapshot equivalence has not been measured in this pass.
 
 Harness corrections during bring-up: avoid translating the sentinel NO_CLIP
-bounds beyond the replay validator's coordinate limit; permit Rune's actual
+bounds beyond the replay validator's coordinate limit; permit Hobel's actual
 2048² atlas rather than the README's historical 1024² size. Neither was a
 production shader failure. The first compile also caught a mutable-array borrow
 in generator setup. All were corrected before the successful runs above.
@@ -162,8 +162,8 @@ outlier's x/y, expected/actual RGBA, node and source. This is top-contributor bl
 not a claim that the top node caused every error under translucent overlays.
 
 ```sh
-cargo run -p rune-ref --features gpu -- \
-  --scene crates/rune-ref/regressions/glyph-texel-boundary.json --diff --blame 13,34
+cargo run -p hobel-ref --features gpu -- \
+  --scene crates/hobel-ref/regressions/glyph-texel-boundary.json --diff --blame 13,34
 ```
 
 `--seed N --save scene.json` creates a replay file. Without `--diff`, the CLI
@@ -196,12 +196,12 @@ number or performance improvement is claimed. These scripts are ready for any Li
 ## Sources and remaining verification
 
 1. [Vello fuzz README](https://github.com/linebender/vello/blob/main/fuzz/README.md). Its default permits 2 per channel and 4 outlier pixels;
-   Rune intentionally permits zero outliers.
+   Hobel intentionally permits zero outliers.
 2. [WGSL floating-point evaluation](https://www.w3.org/TR/WGSL/#floating-point-evaluation)
    and research/14 §3 for FMA/reassociation and tolerance policy.
 3. [Gungraun regression guide](https://github.com/gungraun/gungraun/blob/main/docs/src/regressions.md). Version 0.20 uses `Callgrind::soft_limits`.
 4. [Gungraun baselines](https://github.com/gungraun/gungraun/blob/main/docs/src/cli_and_env/baselines.md).
-5. Rune `shader.wgsl` and `render.rs`; research/12 and /14; PLAN tenet 7 and §6c.
+5. Hobel `shader.wgsl` and `render.rs`; research/12 and /14; PLAN tenet 7 and §6c.
 
 Every Renderer caller supplies target dimensions as the viewport, so fragment
 position has the required coordinates. Static glyphs are pixel-snapped, which

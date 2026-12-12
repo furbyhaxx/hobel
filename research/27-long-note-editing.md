@@ -1,6 +1,6 @@
 # 27. Editing a long Markdown note
 
-Reader: someone deciding how a notes app should hold a note in Rune, or changing text layout,
+Reader: someone deciding how a notes app should hold a note in Hobel, or changing text layout,
 text paint or `TextEdit` history. Re-run the bench below before and after changing any of them.
 
 The question: can one multi-line `text_input` hold a whole ~50 KB Markdown note and stay
@@ -9,10 +9,10 @@ measured. It can't type at 50 KB: every keystroke reshapes the whole note, at 12
 
 ## How it was measured
 
-`crates/rune/examples/long_note.rs`, headless, no window:
+`crates/hobel/examples/long_note.rs`, headless, no window:
 
 ```
-cargo run --profile perf -p rune --example long_note --features frame-profile -- \
+cargo run --profile perf -p hobel --example long_note --features frame-profile -- \
   --sizes 5,50,200 --samples 60 --gpu [--blocks]
 ```
 
