@@ -5,15 +5,15 @@ document:
   title: "Checked user-authored WGSL effects and grouped backdrop blur capture"
   description: "Upgrade El::shader with build-time WGSL validation, checked Rust-to-GPU uniform layouts, explicit filter reach for partial damage, and idle-stop; add BackdropGroup to coalesce sibling backdrop blur captures."
   status: "draft"
-  revision: 5
+  revision: 6
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-12T13:44:53+01:00"
+  updated_at: "2026-12-12T14:03:01+01:00"
   created_by: "nukii"
   updated_by: "Hobel"
   changelog:
-    - revision: 5
-      reason: "Implement neighborhood sampling reach and record the remaining group boundary"
-      changes: ["Carry filter reach through paint, layer bounds and damage planning", "Record the visual identity comparison needed for grouped backdrops"]
+    - revision: 6
+      reason: "Implement safe shared backdrop capture"
+      changes: ["Group compatible consecutive blurs within each pass", "Record remaining shader and backend work"]
 ---
 
 # Checked user-authored WGSL effects and grouped backdrop blur capture
@@ -24,8 +24,8 @@ App and component authors can attach custom WGSL effects (`El::shader`) with com
 
 ## Progress
 
-- **Done** — Typed shader parameters, test-only Naga layout verification, visibility-gated shader clocks and neighborhood filter reach. Changed offscreen sources conservatively draw the frame whole; Android and web use whole-frame fallback for neighborhood shaders.
-- **Now** — Slice 2: `BackdropGroup` shared backdrop capture and identical-blur coalescing. Group identity must participate in `crates/hobel/src/runtime/commit/memo_reuse/same.rs` visual equality. Capture and pyramid execution live in `crates/hobel/src/render/backdrop_blur.rs`; move planning into `backdrop_group.rs` without growing that file past its ceiling. Reuse must be scoped to the active pass (`crates/hobel/src/render/pass.rs` and `crates/hobel/src/render/draw.rs`), including partial draw ranges and interrupted passes; overlapping output rectangles are not the only hazard when a later blur samples an earlier output.
+- **Done** — Typed shader parameters, test-only Naga layout verification, visibility-gated shader clocks and neighborhood filter reach. Changed offscreen sources conservatively draw the frame whole; Android and web use whole-frame fallback for neighborhood shaders. Compatible consecutive backdrop blurs can share a capture and pyramid through `El::backdrop_group`.
+- **Now** — Complete Slice 1's public build-time WGSL checker and document and test shader blending and inherited clipping.
 - **Later** — Slice 3: `hobel-ref` CPU fallback/diagnostics and WebGL2/Metal capability reporting.
 
 ## Current behavior and entry points
@@ -34,20 +34,20 @@ App and component authors can attach custom WGSL effects (`El::shader`) with com
 |---|---|
 | Element shaders | `crates/hobel/src/render/element_shader.rs`, `crates/hobel/src/render/element_shader_tests.rs`, `crates/hobel/src/render/shader_check.rs` |
 | Damage & partial present | `crates/hobel/src/render/damaged.rs`, `crates/hobel/src/render/damaged_effect_tests.rs` |
-| Backdrop blur & layers | `crates/hobel/src/render/layers/plan.rs`, `crates/hobel/src/render/layers/encode.rs`, `crates/hobel/src/shaders/backdrop_blur.wgsl` |
+| Backdrop blur & layers | `crates/hobel/src/render/backdrop_group.rs`, `crates/hobel/src/render/backdrop_blur.rs`, `crates/hobel/src/render/layers/encode.rs`, `crates/hobel/src/shaders/backdrop_blur.wgsl` |
 | Compositor | `crates/hobel/src/compose.rs` |
 | CPU reference oracle | `crates/hobel-ref/src/` |
 
-Today `El::shader` accepts checked typed parameters and can declare neighborhood sampling reach. `ShaderSpec::uses_time` opts into the visibility-gated clock. Each `El::backdrop_blur` captures its own backdrop pyramid even when sibling cards share the same background.
+Today `El::shader` accepts checked typed parameters and can declare neighborhood sampling reach. `ShaderSpec::uses_time` opts into the visibility-gated clock. `El::backdrop_group` lets compatible consecutive `El::backdrop_blur` records share a capture when their sampling footprints are safe and the union is economical.
 
 ## Slice 1 — Checked `ShaderParams`, filter reach, and idle-safe time
 
 **Goal:** make `El::shader` safe, ergonomic, and partial-damage-correct across `wgpu`, native Metal, and WebGL2.
 
-- [ ] Add a `ShaderParams` trait (with optional derive or explicit descriptor) describing field names, WGSL types, byte offsets, and uniform alignment; check the Rust layout at registration and validate it against the parsed Naga WGSL module in tests. A public build-time checker needs its own build-time mechanism, not `#[cfg(test)]` code in the library.
-- [ ] Add `ShaderSpec::filter_reach(px: f32)` and `ShaderSpec::uses_time(bool)` builder methods (respecting Hobel's no-breaking-pub-field rule):
-  - Expand partial-damage dirty rects in `render/damaged.rs` by `filter_reach` when a shader samples neighboring pixels (blur, lens, chromatic aberration).
-  - Automatically pause time-driven frame requests when a `uses_time(true)` element is clipped out, scrolled offscreen, hidden, or occluded — restoring zero-idle-work guarantees.
+- [x] Add `ShaderParams` descriptors and registration-time Rust layout checks; validate descriptors against parsed Naga WGSL in tests.
+- [ ] Add a public build-time WGSL checker without a Naga runtime dependency.
+- [x] Add `ShaderSpec::filter_reach(px: f32)` and `ShaderSpec::uses_time(bool)`; expand damage for neighborhood sampling and stop shader clocks when an element is not visible.
+- [ ] Verify time-driven frame requests stop when an element is fully occluded.
 - [ ] Document and test premultiplied alpha, linear-vs-sRGB blend flag, and inherited rounded/continuous-corner clipping (`clip.wgsl`).
 
 **Tests:**
@@ -60,11 +60,11 @@ Today `El::shader` accepts checked typed parameters and can declare neighborhood
 
 **Goal:** let related frosted elements share one backdrop capture (and one blur pyramid when blur radius/tint match) without breaking z-order or overlap correctness.
 
-- [ ] Add `El::backdrop_group(key: impl Into<Key>)` builder method.
-- [ ] Extend `crates/hobel/src/render/layers/plan.rs` to group consecutive/compatible backdrop blurs sharing a `backdrop_group` key when no intervening opaque/translucent draw invalidates the shared region.
-- [ ] Compute the union bounding box only when its area is cheaper than separate captures (guard against huge sparse unions costing more fill rate than two small captures).
-- [ ] Document and enforce overlap safety: overlapping grouped elements fall back to separate captures rather than producing double-blurred or stale artifacts.
-- [ ] Add GPU pass-counter test (`--features hobel/test-gpu-counters`) proving 10 sibling frosted rows in one `BackdropGroup` emit 1 blur pyramid pass instead of 10, plus a pixel-diff test comparing grouped vs ungrouped output.
+- [x] Add `El::backdrop_group(key: impl Into<String>)` following element-key conventions.
+- [x] Group compatible consecutive backdrop blurs in `crates/hobel/src/render/backdrop_group.rs` and scope reuse to the active pass.
+- [x] Reject a union when its area exceeds separate captures.
+- [x] Reject groups where earlier blur output intersects a later sampling footprint; intervening draws and native surfaces also prevent reuse.
+- [x] Test ten grouped rows against separate captures using a test-only pyramid-encoding counter and GPU pixel comparison, including split draw ranges.
 
 **Done when:** GPU counter tests confirm pass reduction, pixel diffs match ungrouped rendering within tolerance, and sparse/overlapping edge cases fall back safely.
 

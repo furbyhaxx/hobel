@@ -635,6 +635,8 @@ impl BackdropBlur {
         else {
             return;
         };
+        #[cfg(test)]
+        group::note_encoded();
         let scissor = |m: usize| {
             let (x, y, r, b) = level_scissor(record.region, record.origin, pyramid.size, m);
             (x, y, r - x, b - y)
@@ -747,20 +749,13 @@ impl Renderer {
         if x1 <= x0 || y1 <= y0 {
             return;
         }
-        let split = pass.split(
-            self,
-            format,
-            origin,
-            size,
-            target.is_some(),
-            Some(record.region),
-            |encoder, backdrop| {
+        if !pass.has_backdrop_capture(record.slot, at) {
+            let split = pass.split(self, format, origin, size, target.is_some(), Some(record.region), |encoder, backdrop| {
                 blur.encode(encoder, backdrop.format, record);
-            },
-        );
-        if split.is_none() {
-            return;
+            });
+            if split.is_none() { return; }
         }
+        pass.note_backdrop_capture(record.slot, at);
         let scope = pass.scissor();
         let [sx, sy, sw, sh] = scope.unwrap_or([0, 0, size[0], size[1]]);
         let (x0, y0, x1, y1) = (x0.max(sx), y0.max(sy), x1.min(sx + sw), y1.min(sy + sh));
