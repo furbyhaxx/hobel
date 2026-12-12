@@ -2,7 +2,7 @@
 
 Spike S1 from [`PLAN.md`](../PLAN.md). Production integration now lives in
 [`crates/hobel/src/hot.rs`](../crates/hobel/src/hot.rs) behind the opt-in `hot` feature, driven by
-`hobel dev` (`crates/hobel-cli`) and `scripts/hobel-dev`.
+`hobel run` (`crates/hobel-cli`) and `scripts/hobel-dev`.
 
 ## Summary
 

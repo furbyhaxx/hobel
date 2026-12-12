@@ -5,15 +5,15 @@ document:
   title: "Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata"
   description: "Close the edit-to-visible gap below 100 ms for token/literal/asset changes, add device-selected Android/iOS dev tunnels to hobel CLI, and let crates declare bundled assets and native Kotlin/Swift bridges."
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T14:52:18+01:00"
+  updated_at: "2026-12-12T17:36:11+01:00"
   created_by: "nukii"
   updated_by: "nukii"
   changelog:
-    - revision: 1
-      reason: "Initial plan derived from RES-ui-framework-landscape-2026 (Dioxus Native dx/manganis/rsx-hotreload)"
-      changes: ["Created PLAN-0009 covering literal/token hot reload, mobile dev tunnel, and cross-crate asset/FFI metadata"]
+    - revision: 2
+      reason: "Use the existing CLI for the mobile transport"
+      changes: ["Point desktop and Android reload at hobel run and its device selector"]
 ---
 
 # Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata
@@ -24,7 +24,7 @@ Editing a color token, spacing value, copy string, or bundled asset updates a ru
 
 ## Progress
 
-- **Done** — Desktop `hobel dev` (`crates/hobel-cli/src/dev/`), AST hot-patch guard (`crates/hobel-cli/src/guard.rs`), `subsecond::HotFn` runtime (`crates/hobel/src/hot.rs`), Android/Apple build & install commands (`crates/hobel-cli/src/{android,apple,devices}.rs`).
+- **Done** — Desktop `hobel run` (`crates/hobel-cli/src/dev/`), AST hot-patch guard (`crates/hobel-cli/src/guard.rs`), `subsecond::HotFn` runtime (`crates/hobel/src/hot.rs`), Android/Apple build & install commands (`crates/hobel-cli/src/{android,apple,devices}.rs`).
 - **Now** — Slice 1: live token/asset reload and compiler-free literal-site patching table.
 - **Next** — Slice 2: Android `adb reverse` / iOS USB dev transport with build-ID verification and clean fallback.
 - **Later** — Slice 3: cross-crate asset, permission, and Kotlin/Swift bridge metadata discovery in `hobel-cli`.
@@ -38,7 +38,7 @@ Editing a color token, spacing value, copy string, or bundled asset updates a ru
 | Mobile CLI & device discovery | `crates/hobel-cli/src/{android,apple,devices,build_cmd}.rs`, `crates/hobel-cli/src/config/mod.rs` |
 | Theme tokens | `crates/hobel-core/src/theme.rs`, `crates/hobel-kit/src/tokens/` |
 
-Today `hobel dev` takes ~1–8 s per edit because every literal or token tweak triggers a Rust recompile and `subsecond` relink. Mobile builds require manual rebuild/reinstall cycles, and apps manually duplicate library asset/permission entries in `Hobel.toml`.
+Today `hobel run` takes ~1–8 s per edit because every literal or token tweak triggers a Rust recompile and `subsecond` relink. Mobile builds require manual rebuild/reinstall cycles, and apps manually duplicate library asset/permission entries in `Hobel.toml`.
 
 ## Slice 1 — Live token/asset reload and literal-site patching
 
@@ -62,7 +62,7 @@ Today `hobel dev` takes ~1–8 s per edit because every literal or token tweak t
 
 **Goal:** bring the same live token/literal/asset/inspector loop to Android devices/emulators and iOS simulators/devices.
 
-- [ ] Extend `crates/hobel-cli/src/android.rs` with `hobel dev --android [--device <serial>]`:
+- [ ] Extend `crates/hobel-cli/src/android.rs` for `hobel run -d android` and `hobel run -d <serial>`:
   - Select target device via `devices.rs`, set up `adb -s <serial> reverse tcp:<port> tcp:<port>`, inject per-session random dev token + build fingerprint via launch intent extras (debug builds only).
   - Clean up `adb reverse --remove` reliably on Ctrl-C, crash, or exit.
 - [ ] Reject mismatched build fingerprints cleanly with an actionable message ("app build out of date — rebuilding APK").
@@ -72,7 +72,7 @@ Today `hobel dev` takes ~1–8 s per edit because every literal or token tweak t
 **Tests:**
 - Unit tests for device selection, build-ID mismatch handling, and tunnel teardown state machine (`hobel::machine`).
 
-**Done when:** `hobel dev --android` connects to an emulator or physical device over `adb reverse`, streams logs/inspector data, and hot-reloads tokens/assets/literals without reinstalling the APK.
+**Done when:** `hobel run -d android` connects to an emulator or physical device over `adb reverse`, streams logs/inspector data, and hot-reloads tokens/assets/literals without reinstalling the APK.
 
 ## Slice 3 — Cross-crate asset, permission, and Kotlin/Swift bridge metadata (sparse)
 

@@ -5,15 +5,15 @@ document:
   title: "Cross-Framework Research: Dioxus Native, Freya, Floem, Vizia, Zgui, and Flutter vs Hobel"
   description: "Comparative source and documentation analysis of six UI frameworks as of December 2026 to identify capabilities worth adapting, porting, absorbing, or stealing into Hobel."
   status: "published"
-  revision: 1
+  revision: 2
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T14:52:18+01:00"
+  updated_at: "2026-12-12T17:36:11+01:00"
   created_by: "nukii"
   updated_by: "nukii"
   changelog:
-    - revision: 1
-      reason: "Initial cross-framework research synthesis for Hobel roadmap decisions"
-      changes: ["Created RES-ui-framework-landscape-2026 covering Dioxus Native, Freya, Floem, Vizia, Zgui, and Flutter"]
+    - revision: 2
+      reason: "Match the current desktop CLI"
+      changes: ["Use hobel run for live reload"]
 ---
 
 # Cross-Framework Research vs Hobel (December 2026)
@@ -48,7 +48,7 @@ Hobel already has stronger foundations than most of these frameworks in:
 - **Rendering & motion**: 128-byte uber-quad renderer (`Classic`, `Windfoil`, `Lcd`), native Apple Metal backend, dual-filter backdrop blur, native glass/Mica/Wayland blur sync, analytic springs decoupled from view code, `Live<T>`, paint reuse, damage tracking, and `hobel-ref` CPU oracle.
 - **Virtualization & layout**: `hobel-taffy::LayoutStore`, measured variable-height `virtual_rows`, virtual sticky headers, `memo`, and `Tracked<T>`/`region`.
 - **Platform & accessibility**: macOS/Windows/Linux/Android/iOS/Web hosts, native IME bridges (except iOS `UITextInput`), AccessKit + web DOM mirror, RTL text + mirroring, Android predictive-back progress, custom a11y actions and live regions, overlays/layer-shell/trays/menus.
-- **Headless verification**: deterministic virtual clock `--snap`/`--tree`/`--script`/`--trace`/`--strip`/`--video`/`--html`, `App::playground`, `hobel dev` (`subsecond::HotFn`).
+- **Headless verification**: deterministic virtual clock `--snap`/`--tree`/`--script`/`--trace`/`--strip`/`--video`/`--html`, `App::playground`, `hobel run` (`subsecond::HotFn`).
 
 The **highest-leverage gaps** surfaced across all six frameworks cluster into **five themes**:
 
