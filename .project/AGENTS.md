@@ -4,6 +4,7 @@ Only what currently applies or is planned stays here. Agents act on whatever the
 
 | Dir | Content | Deleted when |
 |---|---|---|
+| `designs/` | design choices, alternatives and evidence; `NNNN-<slug>.md` | the design is replaced or retired |
 | `plans/` | executable work; `NNNN-<slug>/plan.md` | its work is merged |
 | `backlog/` | open work items `B-NNNN-<slug>.md`; pointers in code-tree `BACKLOG.md` | fixed or dropped |
 | `handoff/` | resume briefs | consumed |
