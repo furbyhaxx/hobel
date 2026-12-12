@@ -12,6 +12,7 @@ MOTION_GATE_OUT="$O/matched-rotation.gate.txt" sh scripts/motion-audit/scenarios
 cargo build --release -p todo -p settings -p kit-gallery -p odometer -p matched -p playground
 cargo build --release -p hobel-kit --features hobel/tooling --example shell --example tab_strip
 cargo build --release -p hobel --features tooling --example growth_reorder --example keep_stuck --example sticky --example scroll_keys --example scroll_anchor --example text_glide --example one_snap --example matched_zoom --example hold_layout
+cargo build --release -p hobel-fluent --features hobel/tooling --example gallery
 B=${CARGO_TARGET_DIR:-target}/release
 SH=$B/examples/shell
 GR=$B/examples/growth_reorder
@@ -37,6 +38,10 @@ run gallery-combobox-animated 3.0 $B/kit-gallery --scene hobel-combobox--animate
 run gallery-scroll-bar 4.0 $B/kit-gallery --scene hobel-scroll-bar--basic --script $S/gallery-scroll-bar.json
 run gallery-scroll-bar-hover 3.2 $B/kit-gallery --scene hobel-scroll-bar--basic --script $S/gallery-scroll-bar-hover.json
 run gallery-scroll-bar-grow 2.4 $B/kit-gallery --scene hobel-scroll-bar--grow --scroll-bars always --script $S/gallery-scroll-bar-grow.json
+run fluent-drawer     2.6 "$B/examples/gallery" --scene overlays --size 1280x800 --script "$S/fluent-drawer.json"
+run fluent-popover    2.8 "$B/examples/gallery" --scene overlays --size 1280x800 --script "$S/fluent-popover.json"
+run fluent-popover-reduced 2.8 "$B/examples/gallery" --scene overlays-reduced-motion --size 1280x800 --script "$S/fluent-popover-reduced.json"
+run fluent-loading    5.2 "$B/examples/gallery" --scene loading --size 1280x800 --script "$S/fluent-loading.json"
 run gallery-modal     5.5 $B/kit-gallery --scene motion-focus-modal --script examples/kit-gallery/scripts/motion-focus-modal.json
 run gallery-stagger-list 3.0 $B/kit-gallery --scene motion-stagger-list --script examples/kit-gallery/scripts/motion-stagger-list.json
 run gallery-mermaid-stream 4.5 $B/kit-gallery --scene hobel-markdown--mermaid-streaming --size 1100x1400 --script $S/gallery-mermaid-stream.json

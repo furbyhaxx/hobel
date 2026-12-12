@@ -136,13 +136,16 @@ impl Scene {
     }
 
     /// A present node's transition from its latest render: the removal effect and exit spring it
-    /// leaves with, and how it enters if it revives. An entrance already running keeps its look;
-    /// an exiting node keeps the transition it is leaving with.
+    /// leaves with, and how it enters if it revives. An entrance keeps its look unless the new
+    /// transition is explicitly immediate. An exiting node keeps the transition it is leaving with.
     pub fn set_transition(&mut self, id: NodeId, transition: Transition) {
         if let Some(i) = self.slot(id)
             && !self.nodes[i].presence.exiting()
         {
             self.nodes[i].transition = transition;
+            if transition == Transition::none() && self.nodes[i].presence.entering() {
+                self.present_now(i);
+            }
         }
     }
 

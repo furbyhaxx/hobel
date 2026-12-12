@@ -1,12 +1,15 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use hobel::{Anim, Color, Drag, El, GrowthSpec, KeyEvent, PointerEvent, PointerPress, ScrollSpec, Tx, col};
+use hobel::{Anim, Color, Drag, El, GrowthSpec, PointerEvent, PointerPress, ScrollSpec, Tx, col};
 
 use super::render::{build_row_el, header_row};
 use super::window::{self, BandParams, ColumnPlan};
-use super::{Cell, KeyOutcome, SortDir, TableColumn, TableState, TableStyle, Width};
+use super::{Cell, SortDir, TableColumn, TableState, TableStyle, Width};
 use crate::{Kit, ScrollBarStyle};
+
+#[path = "keyboard.rs"]
+mod keyboard;
 
 type CellFn<S> = Rc<dyn Fn(&S, usize, &str) -> Cell>;
 type RowFn<S> = Rc<dyn Fn(&S, usize, El) -> El>;
@@ -20,6 +23,8 @@ type RowActFn<S> = Rc<dyn Fn(&mut S, &str, &mut Tx)>;
 type HeaderMenuFn<S> = Rc<dyn Fn(&mut S, &str, PointerPress, &mut Tx)>;
 
 pub(super) struct RowSpec {
+    pub(super) read_only: bool,
+    pub(super) cell_navigation: bool,
     pub(super) cols: Rc<Vec<TableColumn>>,
     pub(super) sizes: Rc<Vec<Width>>,
     pub(super) plan: Rc<ColumnPlan>,
@@ -42,7 +47,7 @@ pub(super) trait TableBind {
     fn bind_virtual_rows(&self, rows: El, count: usize, spec: RowSpec) -> El;
     fn bind_viewport_layout(&self, viewport: El, header_inset: f32, row_height: f32) -> El;
     fn bind_content_layout(&self, content: El, band: BandParams) -> El;
-    fn bind_root_key(&self, root: El, wide_scroll: Option<(String, f32)>) -> El;
+    fn bind_root_key(&self, root: El, wide_scroll: Option<(String, f32)>, grid_columns: Option<Rc<Vec<TableColumn>>>) -> El;
 }
 
 struct TableHandlers<S> {
@@ -145,6 +150,12 @@ impl<S: 'static> TableBind for TableHandlers<S> {
                     })
                 },
             );
+            if spec.read_only {
+                return match &row_hook {
+                    Some(decorate) => decorate(s, i, r),
+                    None => r,
+                };
+            }
             let sel = sel.clone();
             let (get_mut, len_at, id_at) = (get_mut.clone(), len.clone(), row_id.clone());
             r = r.on_press_tx(move |s: &mut S, tx: &mut Tx| {
@@ -197,38 +208,8 @@ impl<S: 'static> TableBind for TableHandlers<S> {
         })
     }
 
-    fn bind_root_key(&self, root: El, wide_scroll: Option<(String, f32)>) -> El {
-        let (get_mut, len, row_id) = (self.get_mut.clone(), self.len.clone(), self.row_id.clone());
-        let (on_select, on_open) = (self.on_select.clone(), self.on_open.clone());
-        root.on_key(move |s: &mut S, ev: &KeyEvent, tx: &mut Tx| {
-            if let Some((vp, total_w)) = &wide_scroll
-                && get_mut(s).handle_horizontal_key(ev, vp, *total_w, tx)
-            {
-                return true;
-            }
-            let n = len(s);
-            let mut st = std::mem::take(get_mut(s));
-            let out = st.handle_key(ev, n, &|j| row_id(s, j), tx);
-            let cursor = st.cursor.clone();
-            *get_mut(s) = st;
-            match out {
-                KeyOutcome::Ignored => false,
-                KeyOutcome::Handled => true,
-                KeyOutcome::Moved => {
-                    if let (Some(f), Some(id)) = (&on_select, cursor) {
-                        f(s, &id, tx);
-                    }
-                    true
-                }
-                KeyOutcome::Open(r) => {
-                    if let Some(f) = &on_open {
-                        let id = row_id(s, r).into_owned();
-                        f(s, &id, tx);
-                    }
-                    true
-                }
-            }
-        })
+    fn bind_root_key(&self, root: El, wide_scroll: Option<(String, f32)>, grid_columns: Option<Rc<Vec<TableColumn>>>) -> El {
+        self.bind_navigation(root, wide_scroll, grid_columns)
     }
 }
 
@@ -242,6 +223,9 @@ enum TableScrollBar {
 }
 
 struct TableCore {
+    read_only: bool,
+    logical_coordinates: bool,
+    cell_navigation: bool,
     columns: Vec<TableColumn>,
     zebra: bool,
     stick_bottom: bool,
@@ -277,11 +261,14 @@ impl TableCore {
         let style = self.style.unwrap_or_else(|| TableStyle::from_kit(k));
         let layout = Layout::new(self.columns, state);
         let plan = ColumnPlan::all(&layout.columns, self.virtual_columns || self.frozen_columns > 0);
-        header_row(k, state, &layout, &plan, &style, bind)
+        header_row(k, state, &layout, &plan, &style, bind, self.read_only)
     }
 
     fn build(self, state: &TableState, count: usize, k: &Kit, bind: &dyn TableBind) -> El {
         let TableCore {
+            read_only,
+            logical_coordinates,
+            cell_navigation,
             columns,
             zebra,
             stick_bottom,
@@ -313,7 +300,7 @@ impl TableCore {
         } else {
             Vec::new()
         };
-        let plan = Rc::new(ColumnPlan::compute(
+        let mut plan = ColumnPlan::compute(
             &layout.columns,
             &layout.sizes,
             scroll_wide,
@@ -322,15 +309,20 @@ impl TableCore {
             view_w,
             state.columns.anchor_x(),
             &pinned,
-        ));
+        );
+        plan.grid_coords |= logical_coordinates;
+        let plan = Rc::new(plan);
         let col_count = layout.columns.len();
-        let header = header_row(k, state, &layout, &plan, &style, bind);
+        let header = header_row(k, state, &layout, &plan, &style, bind, read_only);
         let Layout { columns, sizes, .. } = layout;
+        let grid_columns = cell_navigation.then(|| Rc::clone(&columns));
         let rows_base = col().key("rows").w_full().growth(GrowthSpec::default()).selection_group(selectable_cells);
         let mut rows = bind.bind_virtual_rows(
             rows_base,
             count,
             RowSpec {
+                read_only,
+                cell_navigation,
                 cols: columns,
                 sizes,
                 plan: Rc::clone(&plan),
@@ -349,8 +341,8 @@ impl TableCore {
         }
         let mut root = col()
             .key(state.key.clone())
-            .role("grid")
-            .focusable(true)
+            .role(if read_only { "table" } else { "grid" })
+            .focusable(!read_only)
             .w_full()
             .clip_soft(0.0);
         if plan.grid_coords {
@@ -360,8 +352,9 @@ impl TableCore {
             root = root.label(n);
         }
         // Focus stays on the table; the row under the cursor is what a screen reader follows.
-        if let Some(id) = &state.cursor {
-            root = root.active_descendant(id.clone());
+        if !read_only && let Some(id) = &state.cursor {
+            let cell = grid_columns.as_ref().and_then(|columns| state.active_column(columns));
+            root = root.active_descendant(cell.map_or_else(|| id.clone(), |column| super::cell_key(id, column)));
         }
         if scroll_wide {
             let header = header.fill(k.c.bg_base).sticky_top(0.0);
@@ -395,7 +388,8 @@ impl TableCore {
                 let v = if bar.top_offset() == 0.0 { bar.track_offset(style.header_height, bar.end_offset()) } else { bar };
                 viewport = crate::ScrollBar::scroll_bars_xy_styled(viewport, v, bar.horizontal());
             }
-            bind.bind_root_key(root, Some((viewport_path.clone(), plan.total_width))).child(viewport)
+            if !read_only { root = bind.bind_root_key(root, Some((viewport_path.clone(), plan.total_width)), grid_columns); }
+            root.child(viewport)
         } else {
             let mut viewport = bind
                 .bind_viewport_layout(
@@ -407,7 +401,8 @@ impl TableCore {
             if let Some(bar) = bar_style {
                 viewport = crate::ScrollBar::scroll_bar_styled(viewport, bar);
             }
-            bind.bind_root_key(root, None).child(header).child(viewport)
+            if !read_only { root = bind.bind_root_key(root, None, grid_columns); }
+            root.child(header).child(viewport)
         }
     }
 }
@@ -430,7 +425,7 @@ impl<S: 'static> Table<S> {
         row_id: impl for<'a> Fn(&'a S, usize) -> Cow<'a, str> + 'static,
     ) -> Self {
         Table {
-            core: TableCore { columns: Vec::new(), zebra: false, stick_bottom: false, cursor_outline: true, scroll_wide: false, scroll_bar: TableScrollBar::None, selectable_cells: false, virtual_columns: false, frozen_columns: 0, virtual_overscan: None, style: None, name: None },
+            core: TableCore { read_only: false, logical_coordinates: false, cell_navigation: false, columns: Vec::new(), zebra: false, stick_bottom: false, cursor_outline: true, scroll_wide: false, scroll_bar: TableScrollBar::None, selectable_cells: false, virtual_columns: false, frozen_columns: 0, virtual_overscan: None, style: None, name: None },
             handlers: TableHandlers {
                 get: Rc::new(get),
                 get_mut: Rc::new(get_mut),
@@ -448,6 +443,22 @@ impl<S: 'static> Table<S> {
         }
     }
     pub fn column(mut self, c: TableColumn) -> Self { self.core.columns.push(c); self }
+
+    /// Present tabular data without grid navigation, selection or column actions.
+    pub fn read_only(mut self) -> Self {
+        self.core.read_only = true;
+        self
+    }
+
+    /// Report logical row and column positions even when all columns are mounted.
+    pub fn logical_coordinates(mut self) -> Self { self.core.logical_coordinates = true; self }
+
+    /// Navigate individual grid cells with the arrow keys, keeping one tab stop.
+    pub fn cell_navigation(mut self) -> Self {
+        self.core.cell_navigation = true;
+        self.logical_coordinates()
+    }
+
     /// What row `i` shows in column `col` (the column's id).
     pub fn cell(mut self, f: impl Fn(&S, usize, &str) -> Cell + 'static) -> Self { self.handlers.cell = Some(Rc::new(f)); self }
     /// Customise each mounted row element after the table has added its striping, selection,

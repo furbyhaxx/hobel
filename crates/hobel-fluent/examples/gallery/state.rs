@@ -40,6 +40,9 @@ impl Note {
 }
 
 pub(super) struct State {
+    pub(super) audit_reduce_motion: bool,
+    pub(super) archive_grid: hobel_kit::TableState,
+    pub(super) archive_summary: hobel_kit::TableState,
     pub(super) catalog: super::catalog::Catalog,
     pub(super) page: Page,
     pub(super) query: TextEdit,
@@ -50,6 +53,7 @@ pub(super) struct State {
     pub(super) focused: bool,
     pub(super) menu: DisclosureState,
     pub(super) details: DisclosureState,
+    pub(super) breadcrumb: DisclosureState,
     pub(super) suggestions: Suggestions,
     pub(super) covers: Option<[Image; 2]>,
     pub(super) offset: Live<f32>,
@@ -59,6 +63,9 @@ pub(super) struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
+            audit_reduce_motion: false,
+            archive_grid: hobel_kit::TableState::new().key("archive-grid").multi_select(true),
+            archive_summary: hobel_kit::TableState::new().key("archive-summary"),
             catalog: Default::default(),
             page: Page::Overview,
             query: TextEdit::new(""),
@@ -90,6 +97,7 @@ impl Default for State {
             focused: false,
             menu: DisclosureState::default(),
             details: DisclosureState::new(true),
+            breadcrumb: DisclosureState::default(),
             suggestions: Suggestions::default(),
             covers: None,
             offset: Live::new(0.0),
@@ -119,6 +127,7 @@ impl State {
             self.history.push((self.page, self.offset.get()));
         }
         self.catalog.dismiss();
+        self.breadcrumb.close();
         self.page = page;
         self.menu.close();
         self.suggestions = Suggestions::default();
@@ -132,6 +141,7 @@ impl State {
     pub(super) fn back(&mut self, tx: &mut Tx) {
         if let Some((page, y)) = self.history.pop() {
             self.catalog.dismiss();
+            self.breadcrumb.close();
             self.page = page;
             self.menu.close();
             self.suggestions = Suggestions::default();

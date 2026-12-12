@@ -20,6 +20,7 @@ pub(crate) struct RoleCtx {
     pub labelled: bool,
     pub keyed: bool,
     pub has_text: bool,
+    pub oriented: bool,
     /// It shows a picture or video (`El::pixels`, `El::video`).
     pub image: bool,
 }
@@ -33,7 +34,7 @@ pub(crate) enum AkRole {
     Button,
     /// Decorative icon: `Role::Image` when labelled or keyed, omitted otherwise.
     Icon,
-    /// A rule between sections is decoration; one that drags (`cx.pressable`) is a splitter.
+    /// A divider with an explicit axis is semantic. A splitter can also accept input.
     Separator,
     /// Wrapper around a text field: kept as a group when keyed, omitted otherwise.
     TextBoxWrapper,
@@ -160,7 +161,7 @@ pub(crate) const ROLES: &[RoleSpec] = &[
     RoleSpec::role("gridcell", Role::GridCell).aria_container(),
     RoleSpec::role("code", Role::Code),
     RoleSpec::role("columnheader", Role::ColumnHeader).aria_container(),
-    RoleSpec::new("separator", AkRole::Separator),
+    RoleSpec::new("separator", AkRole::Separator).aria_container(),
     RoleSpec::role("tablist", Role::TabList).aria_container(),
     RoleSpec::role("segment", Role::RadioButton).warn_nameless(),
     RoleSpec::role("window", Role::Window),
@@ -254,7 +255,7 @@ pub(crate) fn map(role: &str, cx: &RoleCtx) -> Option<Role> {
         AkRole::Fixed(r) => Some(r),
         AkRole::Button => Some(if cx.default_button { Role::DefaultButton } else { Role::Button }),
         AkRole::Icon => (cx.labelled || cx.keyed).then_some(Role::Image),
-        AkRole::Separator => cx.pressable.then_some(Role::Splitter),
+        AkRole::Separator => (cx.pressable || cx.oriented).then_some(Role::Splitter),
         AkRole::TextBoxWrapper => cx.keyed.then_some(Role::Group),
         AkRole::Omit => None,
         AkRole::Group => group(cx),
@@ -391,7 +392,7 @@ pub(crate) fn selectable_item(role: Role) -> bool {
 /// rather than a toggle state (`toggled` / `aria-checked`), matching the web mirror's
 /// `checked_attr`.
 pub(crate) fn checked_as_selected(role: Role) -> bool {
-    matches!(role, Role::ListBoxOption | Role::MenuListOption | Role::Tab)
+    matches!(role, Role::ListBoxOption | Role::MenuListOption | Role::Tab | Role::Row)
 }
 
 /// Controls a reader hears as one thing: Chromium makes the content of a button, checkbox, radio

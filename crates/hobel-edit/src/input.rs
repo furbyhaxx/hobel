@@ -78,17 +78,28 @@ impl TextEdit {
     /// [`Self::key`] with the field's layout as it draws it, one paragraph's or a by-paragraph field's.
     #[doc(hidden)]
     pub fn key_in(&mut self, ev: &KeyEvent, layout: Option<TextFlow<'_>>) -> EditOutcome {
-        self.key_inner(ev, layout, false)
+        self.key_inner(ev, layout, false, false)
+    }
+
+    /// Dispatches a key with the multiline field's paragraph break policy.
+    #[doc(hidden)]
+    pub fn key_in_with_newline(
+        &mut self,
+        ev: &KeyEvent,
+        layout: Option<TextFlow<'_>>,
+        enter_newline: bool,
+    ) -> EditOutcome {
+        self.key_inner(ev, layout, false, enter_newline)
     }
 
     /// [`Self::key_in`] for a read-only field: keeps caret navigation, `Shift` selection,
     /// `Cmd/Ctrl+A`, `Cmd/Ctrl+C`, and `Escape` blur while refusing every mutating key.
     #[doc(hidden)]
     pub fn key_in_read_only(&mut self, ev: &KeyEvent, layout: Option<TextFlow<'_>>) -> EditOutcome {
-        self.key_inner(ev, layout, true)
+        self.key_inner(ev, layout, true, false)
     }
 
-    pub(super) fn key_inner(&mut self, ev: &KeyEvent, layout: Option<TextFlow<'_>>, read_only: bool) -> EditOutcome {
+    pub(super) fn key_inner(&mut self, ev: &KeyEvent, layout: Option<TextFlow<'_>>, read_only: bool, enter_newline: bool) -> EditOutcome {
         let mut out = EditOutcome::default();
         if matches!(ev.key, Key::Modifier { .. } | Key::Media(_)) { return out; }
         // Any key but Up and Down lets the column go.
@@ -124,7 +135,7 @@ impl TextEdit {
                 }
             };
             self.column = column;
-            return self.key_inner(&KeyEvent { key, mods: Mods { shift: m.shift, cmd: line, ..Mods::default() } }, layout, read_only);
+            return self.key_inner(&KeyEvent { key, mods: Mods { shift: m.shift, cmd: line, ..Mods::default() } }, layout, read_only, enter_newline);
         }
         if ev.is_command_chord() || ev.is_window_menu_chord() { return out; }
         // Typing, deleting and line breaks join the open undo step (`history::step`); any other key closes it.
@@ -161,7 +172,7 @@ impl TextEdit {
                         self.replace(self.range(), "\n", EditKind::LineBreak);
                     }
                 } else if !self.secondary.is_empty() {
-                    if m.shift || m.alt {
+                    if m.shift || m.alt || (enter_newline && !m.cmd && !m.ctrl) {
                         self.multi_insert("\n", EditKind::LineBreak);
                     } else {
                         out.submit = true;
@@ -216,6 +227,9 @@ impl TextEdit {
                                 }
                             }
                             Block::Rule => {
+                                self.insert_newline(Block::Paragraph, false);
+                            }
+                            Block::Paragraph if enter_newline && !m.cmd && !m.ctrl => {
                                 self.insert_newline(Block::Paragraph, false);
                             }
                             Block::Paragraph => {

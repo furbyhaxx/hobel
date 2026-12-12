@@ -4,9 +4,10 @@
 //! trap, opens on its content and hands focus back to where it was before it opened.
 use super::overlay::scrim_key;
 use crate::{ControlSize, IconButton, IconButtonVariant, Kit};
-use hobel::{col, el, row, text, El, ScrollSpec, TextStyle};
+use hobel::{col, el, row, text, El, ScrollSpec, TextStyle, Transition};
 
 pub struct Dialog {
+    transition: Option<Transition>,
     key: String,
     title: String,
     description: Option<String>,
@@ -26,6 +27,7 @@ pub struct Dialog {
 impl Dialog {
     pub fn new(key: impl Into<String>, title: impl Into<String>) -> Self {
         Self {
+            transition: None,
             key: key.into(),
             title: title.into(),
             description: None,
@@ -45,6 +47,11 @@ impl Dialog {
     }
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
+        self
+    }
+    /// Set the dialog's presence transition while retaining its modal focus behavior.
+    pub fn presence(mut self, transition: Option<Transition>) -> Self {
+        self.transition = transition;
         self
     }
     pub fn description(mut self, description: impl Into<String>) -> Self {
@@ -211,6 +218,10 @@ impl Dialog {
                 .token_motion(k.motion.overlay),
             &k.elevation.overlay,
         );
+        let panel = match self.transition {
+            Some(transition) => panel.transition(transition),
+            None => panel,
+        };
         let panel = match (self.close, self.close_disabled) {
             (Some(close), false) => close(panel).modal_click_outside(self.outside),
             _ => panel.modal_trap(),

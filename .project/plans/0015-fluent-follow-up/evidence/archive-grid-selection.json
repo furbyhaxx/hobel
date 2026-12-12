@@ -1,0 +1,11 @@
+{
+  "events": [
+    { "t": 2, "type": "tap", "key": "words", "hold": 0.08 },
+    { "t": 3, "type": "tap", "key": "words", "hold": 0.08 },
+    { "t": 4, "type": "tap", "key": "note-3", "hold": 0.08 },
+    { "t": 4.5, "type": "key", "name": "Right" },
+    { "t": 6, "type": "mark", "name": "grid-selected" },
+    { "t": 10, "type": "key", "name": "Escape" },
+    { "t": 11, "type": "mark", "name": "grid-cleared" }
+  ]
+}

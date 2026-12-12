@@ -252,6 +252,12 @@ impl TextArea {
         self.edits.handlers.push(Box::new(El::animate_edit_layout));
         self
     }
+    /// Insert a new paragraph on Enter, as in a multiline form input.
+    pub fn enter_inserts_newline(mut self) -> Self {
+        self.edits.visual(El::enter_inserts_newline);
+        self
+    }
+
     /// See [`El::wrap_anywhere`](hobel::El::wrap_anywhere).
     pub fn wrap_anywhere(mut self) -> Self {
         self.edits.visual(El::wrap_anywhere);
@@ -301,17 +307,36 @@ impl TextArea {
     rich_forwarders!();
 
     pub fn build(self, k: &Kit) -> El {
+        let plain = self.plain;
+        let state = self.state;
+        let focused = self.edit.focused;
+        self.build_with(k, None, |el, invalid, _| field_shell(k, el, plain, state, invalid, focused))
+    }
+
+    /// Builds the existing editor with optional field semantics and a custom surface.
+    /// The painter receives the box, whether it is invalid, and whether it is disabled.
+    pub fn build_with(
+        self,
+        k: &Kit,
+        binding: Option<&crate::FieldBinding>,
+        paint: impl FnOnce(El, bool, bool) -> El,
+    ) -> El {
         let c = &k.c;
         let disabled = self.state == State::Disabled;
         let TextAreaMetrics { style, padding } = k.text_area_metrics();
         let min_height = k.text_area_min_height();
-        let red = self.invalid && !disabled && (k.invalid_text || self.plain);
+        let invalid = self.invalid || binding.is_some_and(crate::FieldBinding::is_invalid);
+        let red = invalid && !disabled && (k.invalid_text || self.plain);
         let ink = if red { c.danger.fg } else { c.text_base };
         let hint = if red { c.danger.fg } else { c.text_faint };
         let field = editor_input(k, &self.edit, style, ink, self.placeholder.clone(), hint).w_full();
         let field = name_field(field, self.label.as_deref(), &self.placeholder, self.description.as_deref(), disabled)
-            .invalid(self.invalid)
+            .invalid(invalid)
             .read_only(self.read_only);
+        let field = match binding {
+            Some(binding) => binding.bind(field).invalid(invalid),
+            None => field,
+        };
         let field = self.edits.apply(field, disabled);
         let line = style.line_px();
         let bar_style = match self.scroll_bar {
@@ -363,6 +388,6 @@ impl TextArea {
             Some(w) => e.w(w),
             None => e.w_full(),
         };
-        field_shell(k, e, self.plain, self.state, self.invalid, self.edit.focused)
+        paint(e, invalid, disabled)
     }
 }

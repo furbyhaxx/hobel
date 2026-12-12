@@ -3,29 +3,43 @@ use super::{
     shade,
     state::{Note, Page, State},
 };
-use hobel::{Align, El, GrowthSpec, Icon, TextStyle, Tx, col, el, icon, row, text, text_input};
-use hobel_fluent::{Button, ButtonAppearance, FluentTheme, Panel, SettingsRow, Switch};
+use hobel::{Align, Cx, El, GrowthSpec, Icon, TextStyle, Tx, col, el, icon, row, text, text_input};
+use hobel_fluent::{
+    BreadcrumbBar, BreadcrumbItem, BreadcrumbOverflow, Button, ButtonAppearance, Divider, Expander,
+    FluentTheme, Panel, SettingsRow, Switch,
+};
 use hobel_icons as g;
-use hobel_kit::headless::{self, Disclosure};
+use hobel_kit::headless;
 use std::rc::Rc;
 
 pub(super) fn page(
     s: &State,
     t: &FluentTheme,
     available: f32,
-    dark: bool,
-    forced: bool,
+    cx: &Cx<State>,
     layer: &mut Vec<El>,
 ) -> El {
+    let text_scale = cx.system_text_scale().max(1.0);
+    let dark = cx.system_dark();
+    let forced = cx.system_contrast().is_some();
     let tight = available < 460.0;
     let gutter = if tight { 14.0 } else { 32.0 };
     let width = (available - 2.0 * gutter).clamp(1.0, 1000.0);
     let (name, body) = match s.page {
         Page::Overview => ("Overview", overview(s, t, width, tight, forced)),
-        Page::Notebook => ("Notebook", notebook(s, t, false)),
-        Page::Archive => ("Archive", notebook(s, t, true)),
+        Page::Notebook => ("Notebook", notebook(s, t)),
+        Page::Archive => ("Archive", super::archive::view(s, t, dark)),
         Page::Preferences => ("Preferences", preferences(s, t, dark)),
-        Page::Components => ("Components", super::catalog::view(s, t, dark, layer)),
+        Page::Components => (
+            "Components",
+            super::catalog::view(
+                s,
+                t,
+                width < 880.0 * text_scale,
+                cx,
+                layer,
+            ),
+        ),
         Page::Note(i) => ("Edit note", editor(s, t, i, tight)),
     };
     let heading = if let Page::Note(i) = s.page {
@@ -39,17 +53,35 @@ pub(super) fn page(
         } else {
             "Notebook"
         };
-        let crumb =
-            hobel_fluent::breadcrumb_link("parent-collection", from, t, move |s: &mut State, tx| {
+        let ancestors = vec![
+            BreadcrumbItem::new("parent-overview", "Overview", |s: &mut State, tx| {
+                s.go(Page::Overview, tx)
+            }),
+            BreadcrumbItem::new("parent-collection", from, move |s: &mut State, tx| {
                 if s.history.last().is_some_and(|(page, _)| *page == parent) {
                     s.back(tx);
                 } else {
                     s.go(parent, tx);
                 }
-            });
-        hobel_fluent::BreadcrumbBar::build(
+            }),
+        ];
+        let ancestors = BreadcrumbOverflow::new(
+            "path-overflow",
+            "More locations",
+            s.breadcrumb,
+            |s: &mut State| &mut s.breadcrumb,
+        )
+        .build_with_width(
+            ancestors,
+            (width * 0.5).min(320.0),
+            text_scale,
+            t,
+            &t.kit(dark),
+            layer,
+        );
+        BreadcrumbBar::build(
             "Page path",
-            [crumb],
+            ancestors,
             text(s.notes[i].name())
                 .key("page-title")
                 .font(if tight {
@@ -73,6 +105,7 @@ pub(super) fn page(
     };
     col()
         .key("page")
+        .token_motion(t.page_motion())
         .w_full()
         .max_w(1000.0 + 2.0 * gutter)
         .self_center()
@@ -96,7 +129,7 @@ fn card(t: &FluentTheme) -> El {
     Panel::surface(t).w_full().clip_rounded(8.0)
 }
 fn rule(t: &FluentTheme) -> El {
-    el().h(1.0).w_full().fill(Panel::separator_color(t))
+    Divider::horizontal().decorative().build(t)
 }
 fn section(name: &str, content: El, t: &FluentTheme) -> El {
     col()
@@ -354,40 +387,20 @@ fn plural(n: usize) -> &'static str {
     if n == 1 { "note" } else { "notes" }
 }
 
-fn notebook(s: &State, t: &FluentTheme, archive: bool) -> El {
+fn notebook(s: &State, t: &FluentTheme) -> El {
     let indices: Rc<[usize]> = s
         .notes
         .iter()
         .enumerate()
-        .filter_map(|(i, n)| (n.archived == archive).then_some(i))
+        .filter_map(|(i, n)| (!n.archived).then_some(i))
         .collect();
     let count = indices.len();
-    let mut page = col().w_full().gap(30.0);
-    page = if archive {
-        page.child(summary(
-            "Archived notes",
-            &format!("{count} {} set aside in this workspace.", plural(count)),
-            mark(&g::ARCHIVE, t),
-            None,
-            false,
-            t,
-        ))
-    } else {
-        page.child(
-            SettingsRow::new(&g::PENCIL, "Start a note", "Capture a new observation.")
-                .content(t, new_note(t)),
-        )
-    };
+    let page = col().w_full().gap(30.0).child(
+        SettingsRow::new(&g::PENCIL, "Start a note", "Capture a new observation.")
+            .content(t, new_note(t)),
+    );
     let rows = if indices.is_empty() {
-        label(
-            if archive {
-                "The archive is empty."
-            } else {
-                "Your notebook is empty."
-            },
-            t,
-        )
-        .padding(18.0)
+        label("Your notebook is empty.", t).padding(18.0)
     } else {
         let keys = Rc::clone(&indices);
         let theme = *t;
@@ -406,13 +419,8 @@ fn notebook(s: &State, t: &FluentTheme, archive: bool) -> El {
                 },
             )
     };
-    page = page.child(section(
-        if archive { "Notes" } else { "Active notes" },
-        rows,
-        t,
-    ));
-    if !archive {
-        page = page.child(section(
+    page.child(section("Active notes", rows, t))
+        .child(section(
             "Notebook options",
             col()
                 .w_full()
@@ -427,9 +435,7 @@ fn notebook(s: &State, t: &FluentTheme, archive: bool) -> El {
                     t,
                 )),
             t,
-        ));
-    }
-    page
+        ))
 }
 fn editor(s: &State, t: &FluentTheme, i: usize, tight: bool) -> El {
     let n = &s.notes[i];
@@ -574,51 +580,34 @@ fn reset(s: &State, t: &FluentTheme) -> El {
 }
 fn preferences(s: &State, t: &FluentTheme, dark: bool) -> El {
     let open = s.details.is_open();
-    let disclosure = Disclosure::new("session", open)
-        .label("Session details")
-        .trigger(
-            SettingsRow::new(
-                &g::INFO,
-                "Session details",
-                "View this workspace’s storage and note counts.",
-            )
-            .content(
-                t,
-                icon(
-                    if open {
-                        &g::CHEVRON_UP
-                    } else {
-                        &g::CHEVRON_DOWN
-                    },
-                    14.0,
-                )
-                .color(t.text()),
-            )
-            .hover_fill(t.hover())
-            .focus_ring(2.0, -2.0, t.focus()),
-        )
-        .content_with(|| {
-            let n = s.notes.iter().filter(|n| !n.archived).count();
-            let mut info = col().w_full().px(24.0).py(12.0).gap(8.0);
-            for (key, value) in [
-                ("Storage", "In memory".to_string()),
-                ("Active notes", n.to_string()),
-                ("Archived notes", (s.notes.len() - n).to_string()),
-            ] {
-                info = info.child(
-                    row()
-                        .w_full()
-                        .justify_between()
-                        .child(label(key, t))
-                        .child(label(value, t)),
-                );
-            }
-            info
-        })
-        .on_toggle(|s: &mut State| {
-            s.details.toggle();
-        })
-        .build();
+    let disclosure = Expander::new("session", "Session details")
+        .icon(&g::INFO)
+        .description("View this workspace’s storage and note counts.")
+        .build(
+            open,
+            t,
+            || {
+                let n = s.notes.iter().filter(|n| !n.archived).count();
+                let mut info = col().w_full().px(24.0).py(12.0).gap(8.0);
+                for (key, value) in [
+                    ("Storage", "In memory".to_string()),
+                    ("Active notes", n.to_string()),
+                    ("Archived notes", (s.notes.len() - n).to_string()),
+                ] {
+                    info = info.child(
+                        row()
+                            .w_full()
+                            .justify_between()
+                            .child(label(key, t))
+                            .child(label(value, t)),
+                    );
+                }
+                info
+            },
+            |s: &mut State, _| {
+                s.details.toggle();
+            },
+        );
     col()
         .w_full()
         .gap(30.0)

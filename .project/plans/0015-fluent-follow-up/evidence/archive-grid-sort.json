@@ -1,0 +1,9 @@
+{
+  "events": [
+    { "t": 2, "type": "tap", "key": "words", "hold": 0.08 },
+    { "t": 4, "type": "mark", "name": "sort-first" },
+    { "t": 7, "type": "tap", "key": "words", "hold": 0.08 },
+    { "t": 9, "type": "mark", "name": "sort-second" },
+    { "t": 13, "type": "mark", "name": "done" }
+  ]
+}

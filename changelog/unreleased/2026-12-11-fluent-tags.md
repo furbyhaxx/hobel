@@ -1,0 +1,1 @@
+- Add Fluent Tag and TagGroup for informational, selectable and dismissible chips, and reuse their chip styling in TagPicker.

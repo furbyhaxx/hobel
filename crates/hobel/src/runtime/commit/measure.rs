@@ -220,7 +220,7 @@ impl Measurement<'_> {
             let height = cx.titlebar.height.or(cx.titlebar.titlebar.map(|t| t.height())).unwrap_or(caption.height);
             let hidden = caption.hidden || cx.titlebar.titlebar.is_some_and(|t| !t.has_controls());
             let caption = crate::titlebar::Caption { height, hidden, ..*caption };
-            return (crate::titlebar::frame(root, &caption, symbol, self.system_contrast, (self.env.scale, self.zoom), self.content_sizing.fits_height()), cx);
+            return (crate::titlebar::frame(root, &caption, symbol, cx.caption_highlight, self.system_contrast, (self.env.scale, self.zoom), self.content_sizing.fits_height()), cx);
         }
         if let Some(sides) = self.server_resize_edges {
             return (crate::titlebar::resize_edges_frame(root, sides, self.zoom, self.content_sizing.fits_height()), cx);
@@ -374,6 +374,7 @@ impl Measurement<'_> {
             window_backdrop_supported: this.window_backdrop_supported,
             renderer_kind: this.renderer_kind,
             caption_color: None,
+            caption_highlight: None,
             titlebar: Default::default(),
             system_accent: this.system_accent,
             system_contrast: this.system_contrast,

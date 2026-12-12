@@ -1,5 +1,7 @@
 use hobel::{col, el, icon, oklch, row, text, Align, Color, Cursor, El, Icon, Pixels, SurfaceFit, TextStyle, Tx};
 
+use unicode_segmentation::UnicodeSegmentation;
+
 use super::touch_metrics;
 use crate::{Acts, Button, ButtonVariant, Kit};
 
@@ -109,6 +111,8 @@ pub struct Avatar {
     icon: Option<&'static Icon>,
     size: f32,
     squircle: bool,
+    fallback: Option<&'static Icon>,
+    colors: Option<(Color, Color)>,
 }
 
 impl Avatar {
@@ -116,10 +120,11 @@ impl Avatar {
     pub fn new(label: impl Into<String>) -> Self {
         let label = label.into();
         let mut words = label.split_whitespace();
-        let first = words.next().and_then(|word| word.chars().next());
-        let last = words.last().and_then(|word| word.chars().next());
-        let initials = first.into_iter().chain(last).flat_map(char::to_uppercase).collect();
-        Self { label, initials, image: None, icon: None, size: 40.0, squircle: false }
+        let initial = |word: &str| word.graphemes(true).next().map(str::to_uppercase);
+        let first = words.next().and_then(initial);
+        let last = words.last().and_then(initial);
+        let initials = first.into_iter().chain(last).collect();
+        Self { label, initials, image: None, icon: None, size: 40.0, squircle: false, fallback: None, colors: None }
     }
 
     /// Replaces the generated initials.
@@ -137,6 +142,18 @@ impl Avatar {
     /// Uses a glyph instead of initials when there is no photo.
     pub fn icon(mut self, glyph: &'static Icon) -> Self {
         self.icon = Some(glyph);
+        self
+    }
+
+    /// Uses a glyph only when there are no initials or photo.
+    pub fn fallback_icon(mut self, glyph: &'static Icon) -> Self {
+        self.fallback = Some(glyph);
+        self
+    }
+
+    /// Sets the fallback colors, for example from the user's forced-colors palette.
+    pub fn colors(mut self, fill: Color, ink: Color) -> Self {
+        self.colors = Some((fill, ink));
         self
     }
 
@@ -173,14 +190,17 @@ impl Avatar {
     pub fn build(self, k: &Kit) -> El {
         let size = self.size;
         let radius = if self.squircle { k.radius.xl.min(size / 2.0) } else { size / 2.0 };
-        let hash = self.label.bytes().fold(2166136261u32, |a, byte| (a ^ u32::from(byte)).wrapping_mul(16777619));
-        let tinted = oklch(if k.dark { 0.38 } else { 0.83 }, 0.11, (hash % 360) as f32);
-        let fill = k.c.layer_02.mix(tinted, 0.35);
-        let mark = match self.icon {
-            Some(glyph) => icon(glyph, size * 0.45).color(k.c.icon_base),
+        let (fill, ink) = self.colors.unwrap_or_else(|| {
+            let hash = self.label.bytes().fold(2166136261u32, |a, byte| (a ^ u32::from(byte)).wrapping_mul(16777619));
+            let tinted = oklch(if k.dark { 0.38 } else { 0.83 }, 0.11, (hash % 360) as f32);
+            (k.c.layer_02.mix(tinted, 0.35), k.c.text_base)
+        });
+        let glyph = self.icon.or_else(|| if self.initials.trim().is_empty() { self.fallback } else { None });
+        let mark = match glyph {
+            Some(glyph) => icon(glyph, size * 0.45).color(self.colors.map_or(k.c.icon_base, |(_, ink)| ink)),
             None => text(self.initials)
                 .font(hobel::TextStyle { size: (size * 0.34).min(24.0), ..k.ty.ui_medium })
-                .color(k.c.text_base)
+                .color(ink)
                 .truncate()
                 .max_w((size - 4.0).max(0.0)),
         };

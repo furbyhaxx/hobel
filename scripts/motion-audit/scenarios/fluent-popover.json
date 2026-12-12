@@ -1,0 +1,9 @@
+{
+  "events": [
+    { "t": 0.35, "type": "tap", "key": "export-details-open" },
+    { "t": 0.55, "type": "key", "name": "Escape" },
+    { "t": 0.70, "type": "tap", "key": "export-details-open" },
+    { "t": 1.35, "type": "tap", "key": "export-details-done" },
+    { "t": 2.00, "type": "move", "x": 20, "y": 80 }
+  ]
+}

@@ -47,17 +47,23 @@ use std::cmp::Ordering;
 
 use hobel::{KeyEvent, Tx};
 
+mod checks;
 mod file_tree;
 mod meta;
+mod style;
 mod view;
 
+#[cfg(test)]
+mod checks_tests;
 #[cfg(test)]
 mod leading_tests;
 #[cfg(test)]
 mod tests;
 
+pub use checks::TreeCheckState;
 pub use file_tree::{FileNode, FileTree, file_icon, natural_cmp};
-pub use view::{Tree, TreeItem, TreeStyle};
+pub use style::TreeStyle;
+pub use view::{Tree, TreeItem};
 
 use meta::TreeMeta;
 
@@ -204,6 +210,17 @@ impl<T> TreeModel<T> {
     pub fn collapse_all(&mut self) { self.meta.collapse_all(); }
     /// Opens every folder above `id`, so its row shows.
     pub fn expand_to(&mut self, id: &str) { self.meta.expand_to(id); }
+
+    /// Checkbox state, or `None` for an unknown ID. Collapsed and filtered children still count.
+    pub fn check_state(&self, id: &str) -> Option<TreeCheckState> {
+        self.meta.check_state(id)
+    }
+
+    /// Checks or unchecks the whole subtree and updates its ancestors. Returns whether a
+    /// checkbox changed. Children added later under a fully checked branch inherit its state.
+    pub fn set_checked(&mut self, id: &str, checked: bool) -> bool {
+        self.meta.set_checked(id, checked)
+    }
 
     /// Selected ids in tree order.
     pub fn selected(&self) -> impl Iterator<Item = &str> { self.meta.selected() }

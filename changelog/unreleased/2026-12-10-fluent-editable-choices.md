@@ -1,0 +1,1 @@
+- Hobel Fluent adds editable ComboBox, AutoSuggestBox and TagPicker controls. The Field Notes gallery demonstrates fuzzy choices, free-text queries and tag removal, and uses the same Kit suggestion navigation in its title-bar search.

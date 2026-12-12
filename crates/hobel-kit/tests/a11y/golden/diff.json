@@ -241,6 +241,7 @@
       "role": "label"
     },
     {
+      "key": "hobel-window-announcer",
       "role": "status",
       "states": [
         "live-polite"

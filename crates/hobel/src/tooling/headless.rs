@@ -303,7 +303,7 @@ fn run_headless_pool(
     renderer.attach_gpu(&gpu);
     renderer.set_srgb_blend(srgb_blend);
     if let Some(cap) = pool.capture {
-        renderer.attach_text(&mut pool.windows[cap].app.rt_mut().text.atlas);
+        capture::bind_renderer(&mut renderer, &gpu.device, &mut pool.windows[cap]);
     }
     let target = Offscreen::with_format(&gpu.device, wp, hp, target_format);
     let readback = crate::tooling::record::Readback::new(&gpu.device, &target, crate::tooling::record::DEPTH);

@@ -1,6 +1,6 @@
 //! The Windows caption buttons as elements, drawn as Electron's `titleBarOverlay` draws them
 //! (Chromium's Windows 11 icon painter): a 10 px symbol with a stroke of one device pixel,
-//! hover and press washes of the symbol colour, and a red close button.
+//! optional themed hover and press fills, and a red close button.
 //!
 //! A Linux frame's buttons (`Caption::layout`) are GNOME's instead: the same symbols on
 //! round washes of the symbol colour, which the pointer presses as it does any element. Its
@@ -18,7 +18,7 @@ use super::{Caption, CaptionButton, CaptionState, Titlebar, linux};
 mod tests;
 
 /// The close button's hover fill, Windows' own red.
-const CLOSE_RED: Color = Color { r: 0.807_5, g: 0.005_8, b: 0.016_9, a: 1.0 };
+const CLOSE_RED: Color = Color { r: 0.552_011, g: 0.024_158, b: 0.011_612, a: 1.0 };
 /// Washes over the other buttons, as fractions of the symbol colour's alpha.
 const HOVER_ALPHA: f32 = 0x1A as f32 / 255.0;
 const PRESSED_ALPHA: f32 = 0x33 as f32 / 255.0;
@@ -27,6 +27,13 @@ const CLOSE_PRESSED_ALPHA: f32 = 0x98 as f32 / 255.0;
 /// A disabled button's symbol, as a fraction of the symbol colour's alpha: Windows 11's
 /// disabled text.
 const DISABLED_ALPHA: f32 = 0x5C as f32 / 255.0;
+
+#[derive(Clone, Copy)]
+pub(crate) struct CaptionHighlight {
+    pub hover: Color,
+    pub pressed: Color,
+    pub foreground: Color,
+}
 
 /// A round button's circle, in points: libadwaita's window controls.
 const ROUND_CIRCLE: f32 = 24.0;
@@ -64,10 +71,10 @@ pub(super) fn round_width(n: usize, scale: f32) -> f32 {
 /// is the view's (device pixels per view point) and `zoom` its `Cx::zoom`: the buttons keep the
 /// window's size at every zoom, as Electron's `titleBarOverlay` does. A Linux frame's
 /// resize edges lie over the view and under the buttons.
-pub(crate) fn frame(root: El, caption: &Caption, symbol: Color, contrast: Option<SystemContrast>, (scale, zoom): (f32, f32), fit_height: bool) -> El {
+pub(crate) fn frame(root: El, caption: &Caption, symbol: Color, highlight: Option<CaptionHighlight>, contrast: Option<SystemContrast>, (scale, zoom): (f32, f32), fit_height: bool) -> El {
     let root = if fit_height { root.w_full() } else { root.w_full().h_full() };
     let shown = !caption.buttons().is_empty();
-    el().key(FRAME_KEY).child(root).children(caption.edges.any().then(|| edges(EDGES_KEY, zoom, caption.edges))).children(shown.then(|| buttons(caption, symbol, contrast, scale, zoom)))
+    el().key(FRAME_KEY).child(root).children(caption.edges.any().then(|| edges(EDGES_KEY, zoom, caption.edges))).children(shown.then(|| buttons(caption, symbol, highlight, contrast, scale, zoom)))
 }
 
 /// Wraps the view's root in [`FRAME_KEY`] with interior resize bands ([`SERVER_EDGES_KEY`]) over
@@ -125,7 +132,7 @@ fn edges(key: &'static str, zoom: f32, sides: linux::Sides) -> El {
 }
 /// The buttons pinned to the frame's top-right corner (top-left mirrored), over everything the
 /// view drew.
-fn buttons(caption: &Caption, symbol: Color, contrast: Option<SystemContrast>, scale: f32, zoom: f32) -> El {
+fn buttons(caption: &Caption, symbol: Color, highlight: Option<CaptionHighlight>, contrast: Option<SystemContrast>, scale: f32, zoom: f32) -> El {
     if caption.layout.is_some() { return round_buttons(caption, symbol, scale, zoom); }
     // Sized in window points at the window's scale, then drawn in the view's points.
     let window = scale / zoom;
@@ -133,21 +140,21 @@ fn buttons(caption: &Caption, symbol: Color, contrast: Option<SystemContrast>, s
     let (w, h) = (w / zoom, h / zoom);
     // Mirrored, the row sits at the top-left with Close first (`Caption::rects`).
     let (left, right) = if caption.mirrored { (Some(0.0), None) } else { (None, Some(0.0)) };
-    let buttons: Vec<El> = caption.buttons().iter().map(|&button| caption_button(caption, button, (symbol, contrast), (w, h), (scale, window))).collect();
+    let buttons: Vec<El> = caption.buttons().iter().map(|&button| caption_button(caption, button, (symbol, highlight, contrast), (w, h), (scale, window))).collect();
     let buttons = if caption.mirrored { buttons.into_iter().rev().collect() } else { buttons };
     row().key(BUTTONS_KEY).dir(crate::Direction::Ltr).pin(left, Some(0.0), right, None).children(buttons)
 }
 
-fn caption_button(caption: &Caption, button: CaptionButton, (symbol, contrast): (Color, Option<SystemContrast>), (w, h): (f32, f32), scales: (f32, f32)) -> El {
+fn caption_button(caption: &Caption, button: CaptionButton, (symbol, highlight, contrast): (Color, Option<CaptionHighlight>, Option<SystemContrast>), (w, h): (f32, f32), scales: (f32, f32)) -> El {
     let enabled = caption.enabled(button);
-    let (fill, ink) = windows_colors(button, caption.state, enabled, symbol, contrast);
+    let (fill, ink) = windows_colors(button, caption.state, enabled, symbol, highlight, contrast);
     let e = button_el(caption, button).size(w, h).fill(fill).child(symbol_el(button, caption.maximized, ink, (w, h), scales));
     // The mouse presses them through the window procedure; assistive technology invokes these.
     // A dimmed button has nothing to invoke.
     if enabled { acting(e, button) } else { e }
 }
 
-fn windows_colors(button: CaptionButton, state: CaptionState, enabled: bool, symbol: Color, contrast: Option<SystemContrast>) -> (Color, Color) {
+fn windows_colors(button: CaptionButton, state: CaptionState, enabled: bool, symbol: Color, highlight: Option<CaptionHighlight>, contrast: Option<SystemContrast>) -> (Color, Color) {
     let (hovered, pressed) = match state {
         CaptionState::Pressed { button: b, over: true } if b == button => (true, true),
         CaptionState::Hovered(b) if b == button => (true, false),
@@ -166,6 +173,9 @@ fn windows_colors(button: CaptionButton, state: CaptionState, enabled: bool, sym
         _ if !enabled => (Color::TRANSPARENT, symbol.alpha(symbol.a * DISABLED_ALPHA)),
         CaptionButton::Close if pressed => (CLOSE_RED.alpha(CLOSE_PRESSED_ALPHA), Color::WHITE),
         CaptionButton::Close if hovered => (CLOSE_RED, Color::WHITE),
+        _ if hovered && let Some(highlight) = highlight => {
+            (if pressed { highlight.pressed } else { highlight.hover }, highlight.foreground)
+        }
         _ if pressed => (symbol.alpha(symbol.a * PRESSED_ALPHA), symbol),
         _ if hovered => (symbol.alpha(symbol.a * HOVER_ALPHA), symbol),
         _ => (Color::TRANSPARENT, symbol),

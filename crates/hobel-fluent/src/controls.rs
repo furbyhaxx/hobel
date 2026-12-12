@@ -1,22 +1,28 @@
 //! Stateful widgets sharing Hobel Kit's input, overlay placement and accessibility behavior.
 //! Build them with [`FluentTheme::kit`] and attach their overlay layer at the window root.
-use crate::FluentTheme;
+use crate::{FluentElevation, FluentTheme};
 use hobel_kit::Kit;
 pub use hobel_kit::{
     Badge, BadgeVariant, Checkbox, ColorPicker, Combobox, ComboboxOption, ComboboxState, DateField,
     DateFieldState, DatePicker, DatePickerState, DateValue, Dialog, Divider, FileNode, FileTree,
-    Hsv, Menu, MenuItem, NumberField, NumberFieldState, Progress, RadioGroup, RadioItem, Select,
-    Slider, TimeField, TimeFieldState, TimeValue, Tooltip, Tree, TreeItem, TreeModel, context_menu,
+    Hsv, List, ListItem, Menu, MenuItem, NumberField, NumberFieldState, Progress, RadioGroup,
+    RadioItem, Select, Slider, SortableGroup, SortableItem, SortableKeyboardMode, SortableList,
+    SortableMove, SortableState, TextArea as TextAreaInput, TextInput, TimeField, TimeFieldState,
+    TimeValue, Tooltip, Tree, TreeItem, TreeModel, context_menu,
 };
 
 impl FluentTheme {
     /// Resolve the shared widget skins against the same palette as the Fluent shell.
     pub fn kit(&self, dark: bool) -> Kit {
         let mut kit = Kit::neutral(dark);
-        kit.ty.ui = Self::BODY;
+        kit.ty.ui = self.body_style();
         kit.ty.ui_compact = Self::BODY;
         kit.ty.ui_medium = Self::BUTTON;
         kit.ty.text_small = Self::BODY;
+        if self.overlay_elevation == FluentElevation::Flat && !self.forced_colors() {
+            kit.elevation.md.clear();
+            kit.elevation.overlay.clear();
+        }
         kit.metrics.checkbox = Some(hobel_kit::CheckboxColors {
             fill: self.accent,
             border: self.accent,
@@ -27,6 +33,17 @@ impl FluentTheme {
             chevron_box: 16.0,
         });
         kit.metrics.divider_thickness = Some(1.0);
+        kit.metrics.field = Some(hobel_kit::FieldMetrics {
+            height: 32.0,
+            large_height: 40.0,
+            padding_x: 10.0,
+            radius: 4.0,
+            ..hobel_kit::FieldMetrics::kit(&kit)
+        });
+        kit.metrics.text_area = Some(hobel_kit::TextAreaMetrics {
+            style: Self::BODY,
+            padding: 10.0,
+        });
         kit.metrics.radio_dot_diameter = Some(5.0);
         kit.metrics.slider_colors = Some(hobel_kit::SliderColors {
             track: self.stroke,

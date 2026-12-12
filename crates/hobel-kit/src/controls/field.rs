@@ -137,3 +137,58 @@ impl Default for Field {
         Self::new()
     }
 }
+
+
+/// Associates a rendered form label and supporting text with the actual input node.
+/// Give each mounted field a unique key and put the returned relation keys on its visible text.
+#[derive(Clone, Debug)]
+pub struct FieldBinding {
+    key: String,
+    label: String,
+    description: Option<String>,
+    required: bool,
+    invalid: bool,
+}
+
+impl FieldBinding {
+    pub fn new(key: impl Into<String>, label: impl Into<String>) -> Self {
+        Self { key: key.into(), label: label.into(), description: None, required: false, invalid: false }
+    }
+
+    /// Key for input focus and selection requests.
+    pub fn key(&self) -> &str { &self.key }
+
+    pub fn label_key(&self) -> String { format!("{}-label", self.key) }
+
+    pub fn description_key(&self) -> String { format!("{}-description", self.key) }
+
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    pub fn required(mut self, required: bool) -> Self {
+        self.required = required;
+        self
+    }
+
+    pub fn invalid(mut self, invalid: bool) -> Self {
+        self.invalid = invalid;
+        self
+    }
+
+    /// Apply to the inner editor, with direct strings for accessibility backends that flatten relations.
+    pub fn bind(&self, editor: El) -> El {
+        let editor = editor.key(self.key.clone())
+            .label(self.label.clone())
+            .labelled_by(self.label_key())
+            .required(self.required)
+            .invalid(self.invalid);
+        match &self.description {
+            Some(description) => editor.description(description.clone()).described_by(self.description_key()),
+            None => editor,
+        }
+    }
+
+    pub(crate) fn is_invalid(&self) -> bool { self.invalid }
+}

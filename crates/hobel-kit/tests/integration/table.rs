@@ -39,9 +39,12 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
 }
 
 fn sized(s: &App, w: f32, h: f32) -> El {
+    sized_with_mode(s, w, h, false)
+}
+
+fn sized_with_mode(s: &App, w: f32, h: f32, read_only: bool) -> El {
     let k = Kit::neutral(true);
-    col().size(w, h).child(
-        Table::new(|s: &App| &s.table, |s: &mut App| &mut s.table, |s: &App| s.files.len(), |s: &App, i| Cow::Borrowed(s.files[i].id.as_str()))
+    let table = Table::new(|s: &App| &s.table, |s: &mut App| &mut s.table, |s: &App| s.files.len(), |s: &App, i| Cow::Borrowed(s.files[i].id.as_str()))
             .name("Files")
             .column(TableColumn::new("name", "Name").flex(1.0).min(120.0).sortable())
             .column(TableColumn::new("size", "Size").width(100.0).min(60.0).max(180.0).align(Align::End).sortable())
@@ -58,10 +61,9 @@ fn sized(s: &App, w: f32, h: f32) -> El {
                 }
             })
             .on_open(|s: &mut App, id, _| s.opened.push(id.to_owned()))
-            .zebra(true)
-            .build(s, &k)
-            .h(h),
-    )
+            .zebra(true);
+    let table = if read_only { table.read_only().logical_coordinates() } else { table };
+    col().size(w, h).child(table.build(s, &k).h(h))
 }
 
 fn runtime(app: App) -> Runtime<App> {
@@ -73,6 +75,13 @@ fn runtime(app: App) -> Runtime<App> {
 
 fn header(rt: &Runtime<App>, id: &str) -> ElementInfo {
     find(rt, |e| e.role == "columnheader" && e.key.as_deref() == Some(id)).remove(0)
+}
+
+fn find_a11y<'a>(node: &'a serde_json::Value, key: &str) -> Option<&'a serde_json::Value> {
+    if node["key"] == key {
+        return Some(node);
+    }
+    node["children"].as_array()?.iter().find_map(|child| find_a11y(child, key))
 }
 
 /// How assistive technology hears column `id` sorted: "ascending", "descending" or "".
@@ -97,6 +106,33 @@ fn click(rt: &mut Runtime<App>, x: f32, y: f32) {
     rt.pointer_down(x, y);
     rt.pointer_up(x, y);
     rt.frame(0.0);
+}
+
+#[test]
+fn read_only_table_exposes_cells_and_disables_column_and_row_actions() {
+    let mut rt = Runtime::new(
+        App::new(20, false),
+        |s, _| sized_with_mode(s, W, H, true),
+        (W, H),
+        Env::new(true, 1.0),
+    );
+    rt.frame(0.0);
+    rt.frame(1.0 / 60.0);
+    assert_eq!(find(&rt, |e| e.role == "table").len(), 1);
+    assert!(!find(&rt, |e| e.role == "cell").is_empty());
+    assert!(find(&rt, |e| e.role == "grid").is_empty());
+    let tree = rt.accessibility_json();
+    let first = find_a11y(&tree, "f0").expect("logical first row");
+    assert_eq!(first["rowIndex"], 1);
+    assert_eq!(first["children"][0]["columnIndex"], 1);
+    let [x, y, w, h] = header(&rt, "size").rect;
+    click(&mut rt, x + w / 2.0, y + h / 2.0);
+    let [x, y, w, h] = find(&rt, |e| e.key.as_deref() == Some("f0"))[0].rect;
+    click(&mut rt, x + w / 2.0, y + h / 2.0);
+    press(&mut rt, Key::Enter);
+    assert!(rt.state.sorts.is_empty());
+    assert!(rt.state.opened.is_empty());
+    assert_eq!(rt.state.table.selected_len(), 0);
 }
 
 #[test]
@@ -252,13 +288,24 @@ fn shift_extends_and_cmd_a_selects_all_in_a_multi_select_table() {
 }
 
 #[test]
-fn a_selection_follows_its_row_through_a_sort() {
-    let mut rt = runtime(App::new(50, false));
+fn a_selection_follows_its_row_through_a_sort_and_virtual_remount() {
+    let mut rt = runtime(App::new(10_000, false));
     rt.update(|s, tx| s.table.reveal("f7", tx));
-    rt.frame(0.0);
+    settle(&mut rt, 1.0 / 60.0, 80);
+    let row_height = find(&rt, |e| e.role == "row" && e.item_selected)[0].rect[3];
     let r = header(&rt, "size").rect;
     click(&mut rt, r[0] + 20.0, r[1] + r[3] * 0.5);
+    rt.update(|_, tx| tx.scroll_to_instant("table/viewport", 0.0, 0.0));
+    settle(&mut rt, 1.0 / 60.0, 80);
+    assert!(find(&rt, |e| e.key.as_deref() == Some("f7") && e.role == "row").is_empty());
     assert_eq!(rt.state.table.selected().collect::<Vec<_>>(), ["f7"]);
+
+    let row_index = rt.state.files.iter().position(|file| file.id == "f7").expect("sorted row");
+    rt.update(|_, tx| tx.scroll_to_instant("table/viewport", 0.0, row_index as f32 * row_height));
+    settle(&mut rt, 1.0 / 60.0, 80);
+    let selected = find(&rt, |e| e.role == "row" && e.item_selected);
+    assert_eq!(selected.len(), 1);
+    assert_eq!(selected[0].key.as_deref(), Some("f7"));
 }
 
 #[test]
@@ -428,10 +475,6 @@ fn row_hook_fires_secondary_press_across_full_row_and_preserves_cells_and_handle
     assert!(!help.iter().any(|h| h == "short.rs"), "untruncated text still has no tooltip");
 
     // 7. Accessibility: rows with on_secondary_press expose ShowContextMenu and execute it.
-    fn find_a11y<'a>(v: &'a serde_json::Value, key: &str) -> Option<&'a serde_json::Value> {
-        if v["key"] == key { return Some(v); }
-        v["children"].as_array()?.iter().find_map(|c| find_a11y(c, key))
-    }
     let tree = rt.accessibility_json();
     let row_a11y = find_a11y(&tree, "f4").expect("row f4 in a11y tree");
     let actions = row_a11y["actions"].as_array().expect("row actions");
@@ -472,6 +515,7 @@ fn row_hook_runs_only_for_mounted_virtual_rows_and_handles_empty_table() {
                 |_: &CountApp, i| Cow::Owned(format!("r{i}")),
             )
             .column(TableColumn::new("name", "Name").flex(1.0))
+            .cell_navigation()
             .cell(|_: &CountApp, i, _| Cell::text(format!("row {i}")))
             .row(move |_: &CountApp, _, r| {
                 calls.set(calls.get() + 1);

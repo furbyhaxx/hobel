@@ -2,12 +2,12 @@ use std::borrow::Cow;
 use std::f32::consts::FRAC_PI_2;
 use std::rc::Rc;
 
-use hobel::{Color, El, GrowthSpec, Icon, Key, KeyEvent, PointerPress, ScrollSpec, Span, TextStyle, Tx, col, el, icon, rich, row, text};
+use hobel::{Color, El, GrowthSpec, Icon, Key, KeyEvent, PointerPress, ScrollSpec, Span, Tx, col, el, icon, rich, row, text};
 
 use crate::list_nav::allows_list_mods;
 use crate::{Checkbox, Kit, ScrollBarStyle};
 
-use super::{FileNode, TreeKey, TreeModel, TreeRow};
+use super::{FileNode, TreeKey, TreeModel, TreeRow, TreeStyle};
 
 /// What a standard tree row shows after its indent and chevron: an optional leading element
 /// (such as a checkbox), an icon, a label and trailing content (change counts, a status dot, a
@@ -111,6 +111,16 @@ impl TreeItem {
     /// The row as [`Tree`] draws it, without handlers: indent guides, chevron, icon, label and
     /// trailing content, `style.row_height` tall. A sidebar can draw its rows with this.
     pub fn build(self, k: &Kit, r: &TreeRow, style: &TreeStyle) -> El {
+        self.build_with_chevron(k, r, style, |chevron| chevron)
+    }
+
+    fn build_with_chevron(
+        self,
+        k: &Kit,
+        r: &TreeRow,
+        style: &TreeStyle,
+        bind_chevron: impl FnOnce(El) -> El,
+    ) -> El {
         let c = &k.c;
         let pad = style.padding;
         let chevron_w = 16.0;
@@ -159,7 +169,7 @@ impl TreeItem {
         let chevron = el().key("chevron").size(chevron_w, chevron_w).center().a11y_hidden();
         if let Some(open) = r.expanded {
             e = e.child(
-                chevron.child(
+                bind_chevron(chevron.child(
                     icon(style.chevron.unwrap_or(k.glyph.chevron_down), 16.0)
                         .key("glyph")
                         .color(if r.selected { style.chevron_selected } else { style.chevron_rest })
@@ -168,7 +178,7 @@ impl TreeItem {
                         .mirror_in_rtl()
                         .motion(k.motion.control)
                         .offset(0.0, style.chevron_nudge),
-                ),
+                )),
             );
         } else if !icon_in_lane {
             e = e.child(chevron);
@@ -248,118 +258,6 @@ fn find_ci(s: &str, q: &str) -> Option<(usize, usize)> {
     sl.find(&ql).map(|a| (a, a + ql.len()))
 }
 
-/// A tree's metrics and colours. [`TreeStyle::from_kit`] takes them from the theme; the builder
-/// methods set the rest (an editor's file tree, say, with folders that show only a chevron).
-#[derive(Clone, Copy, Debug)]
-pub struct TreeStyle {
-    pub row_height: f32,
-    /// Points each level steps in.
-    pub indent: f32,
-    /// Space at the row's ends.
-    pub padding: f32,
-    /// Hairlines down each level's indent.
-    pub guides: bool,
-    pub guide: Color,
-    pub selected: Color,
-    hover: Color,
-    gap: f32,
-    radius: f32,
-    label: TextStyle,
-    label_rest: Color,
-    label_selected: Color,
-    label_fade: Option<f32>,
-    chevron_only: bool,
-    chevron: Option<&'static Icon>,
-    chevron_nudge: f32,
-    chevron_rest: Color,
-    chevron_selected: Color,
-    guides_hover: Option<f32>,
-}
-
-impl TreeStyle {
-    pub fn from_kit(k: &Kit) -> TreeStyle {
-        TreeStyle {
-            row_height: 24.0,
-            indent: 14.0,
-            padding: 6.0,
-            guides: true,
-            guide: k.c.border_muted,
-            selected: k.alpha(k.c.text_accent, if k.dark { 0.24 } else { 0.2 }),
-            hover: k.c.hover,
-            gap: 4.0,
-            radius: k.radius.sm,
-            label: k.ty.ui,
-            label_rest: k.c.text_base,
-            label_selected: k.c.text_base,
-            label_fade: None,
-            chevron_only: false,
-            chevron: None,
-            chevron_nudge: 0.0,
-            chevron_rest: k.c.icon_muted,
-            chevron_selected: k.c.icon_muted,
-            guides_hover: None,
-        }
-    }
-    /// The overlay a row shows under the pointer (the theme's hover colour by default). A
-    /// selected row keeps its selected fill instead.
-    pub fn hover(mut self, c: Color) -> Self {
-        self.hover = c;
-        self
-    }
-    /// Space between the chevron, the icon and the label (4 points by default).
-    pub fn gap(mut self, gap: f32) -> Self {
-        self.gap = gap;
-        self
-    }
-    /// The rows' corner radius (the theme's small radius by default).
-    pub fn radius(mut self, r: f32) -> Self {
-        self.radius = r;
-        self
-    }
-    /// The labels' font, and their colour at rest and on a selected row (the theme's UI font in
-    /// its text colour by default). A [`TreeItem::label_color`] still wins.
-    pub fn label(mut self, font: TextStyle, rest: Color, selected: Color) -> Self {
-        (self.label, self.label_rest, self.label_selected) = (font, rest, selected);
-        self
-    }
-    /// A label too long for its row fades out over its last `width` points instead of ending in
-    /// an ellipsis.
-    pub fn fade_long_labels(mut self, width: f32) -> Self {
-        self.label_fade = Some(width.max(0.0));
-        self
-    }
-    /// Folders show only their chevron, and a file's icon takes the chevron's place, as a file
-    /// tree whose folders need no glyph of their own does. Off, every row keeps a chevron lane
-    /// and folders show their folder icon ([`TreeItem::file`]).
-    pub fn chevron_only_folders(mut self, on: bool) -> Self {
-        self.chevron_only = on;
-        self
-    }
-    /// The disclosure glyph, drawn as it is on an open folder and turned a quarter
-    /// anticlockwise on a closed one (the theme's `chevron_down` by default).
-    pub fn chevron(mut self, glyph: &'static Icon) -> Self {
-        self.chevron = Some(glyph);
-        self
-    }
-    /// The chevron's colour at rest and on a selected row (the theme's muted icon colour for both
-    /// by default).
-    pub fn chevron_colors(mut self, rest: Color, selected: Color) -> Self {
-        (self.chevron_rest, self.chevron_selected) = (rest, selected);
-        self
-    }
-    /// Moves the chevron down `dy` points, open or closed, to sit on the label's baseline.
-    pub fn chevron_nudge(mut self, dy: f32) -> Self {
-        self.chevron_nudge = dy;
-        self
-    }
-    /// The indent guides hide until the pointer is over the tree, then show at `opacity`.
-    pub fn guides_on_hover(mut self, opacity: f32) -> Self {
-        self.guides_hover = Some(opacity.clamp(0.0, 1.0));
-        self
-    }
-}
-
-
 type RowFn<T> = Rc<dyn for<'a> Fn(&T, &TreeRow<'a>) -> TreeItem>;
 type IdFn<S> = Rc<dyn Fn(&mut S, &str, &mut Tx)>;
 type ToggleFn<S> = Rc<dyn Fn(&mut S, &str, bool, &mut Tx)>;
@@ -387,6 +285,7 @@ struct TreeHandlers<S, T> {
     on_toggle: Option<ToggleFn<S>>,
     on_menu: Option<MenuFn<S>>,
     checkboxes: Option<(CheckGetFn<S>, CheckSetFn<S>)>,
+    separate_expansion: bool,
 }
 
 impl<S: 'static, T: 'static> TreeBind for TreeHandlers<S, T> {
@@ -400,6 +299,7 @@ impl<S: 'static, T: 'static> TreeBind for TreeHandlers<S, T> {
             self.on_menu.clone(),
             self.checkboxes.clone(),
         );
+        let separate_expansion = self.separate_expansion;
         let build_row = move |s: &S, i: usize| -> El {
             let m = get(s);
             let Some((data, r)) = m.row(i) else { return el() };
@@ -428,7 +328,21 @@ impl<S: 'static, T: 'static> TreeBind for TreeHandlers<S, T> {
             } else {
                 None
             };
-            let mut e = item.build(&kit, &r, &style).key(r.id);
+            let mut e = item.build_with_chevron(&kit, &r, &style, |chevron| {
+                if !separate_expansion {
+                    return chevron;
+                }
+                let (target, lens, notify) = (id.clone(), get_mut.clone(), toggle.clone());
+                chevron.cursor(hobel::Cursor::Pointer).focusable(false).preserve_focus_on_press(true)
+                    .on_press_tx(move |s: &mut S, tx| {
+                        let tree = lens(s);
+                        let expanded = !tree.is_expanded(&target);
+                        tree.set_expanded(&target, expanded);
+                        if let Some(notify) = &notify {
+                            notify(s, &target, expanded, tx);
+                        }
+                    })
+            }).key(r.id);
             if let Some(state) = check_state {
                 e = match state {
                     Some(on) => e.checked(on),
@@ -436,10 +350,10 @@ impl<S: 'static, T: 'static> TreeBind for TreeHandlers<S, T> {
                 };
             }
             // A click selects the row (Shift extends and Cmd toggles, in a multi-select tree);
-            // on a folder it also opens or closes it, as a file tree's does.
+            // the default file tree also expands on a branch row press.
             let (pick, sel, toggle, get_mut) = (id.clone(), sel.clone(), toggle.clone(), get_mut.clone());
             e = e.on_press_tx(move |s: &mut S, tx: &mut Tx| {
-                let toggled = get_mut(s).meta.click_row(&pick, openable, tx.mods());
+                let toggled = get_mut(s).meta.click_row(&pick, openable && !separate_expansion, tx.mods());
                 if let Some(f) = &sel { f(s, &pick, tx); }
                 if let (Some(f), Some(open)) = (&toggle, toggled) { f(s, &pick, open, tx); }
             });
@@ -599,6 +513,7 @@ impl<S: 'static, T: 'static> Tree<S, T> {
                 on_toggle: None,
                 on_menu: None,
                 checkboxes: None,
+                separate_expansion: false,
             },
         }
     }
@@ -697,6 +612,18 @@ impl<S: 'static, T: 'static> Tree<S, T> {
         self.handlers.checkboxes = Some((Rc::new(get), Rc::new(set)));
         self
     }
+    /// Uses the model's cascading check state. Space and checkbox presses update the subtree
+    /// without changing which row is selected or expanded.
+    pub fn cascade_checks(mut self) -> Self {
+        self.handlers.separate_expansion = true;
+        let get = Rc::clone(&self.handlers.get);
+        let get_mut = Rc::clone(&self.handlers.get_mut);
+        self.checkboxes(
+            move |s, id| get(s).check_state(id).unwrap_or_default().checkbox_value(),
+            move |s, id, checked, _| { get_mut(s).set_checked(id, checked); },
+        )
+    }
+
     /// Draws a kit scroll bar on the tree's viewport using [`ScrollBarStyle::from_kit`] when
     /// `on` is true, following [`hobel::system_scroll_bars`]. Off by default.
     ///

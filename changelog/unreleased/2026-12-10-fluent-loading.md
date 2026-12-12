@@ -1,0 +1,1 @@
+- Add Fluent Skeleton and Spinner with shared placeholder geometry and a route summary exhibit that keeps focus and panel size through indeterminate progress, measurable progress, completion and failure.

@@ -1,41 +1,88 @@
 diff --git a/src/adapter.rs b/src/adapter.rs
-index 38044d3..b1158ef 100644
+index 38044d3c5..51e74fd2c 100644
 --- a/src/adapter.rs
 +++ b/src/adapter.rs
-@@ -10,14 +10,18 @@ use accesskit_consumer::{FilterResult, FullNodeId, NodeRef, Tree, TreeChangeHand
+@@ -9,17 +9,22 @@ use accesskit::{
+ use accesskit_consumer::{FilterResult, FullNodeId, NodeRef, Tree, TreeChangeHandler, TreeState};
  use hashbrown::{HashMap, HashSet};
  use std::fmt::{Debug, Formatter};
- use std::sync::{Arc, atomic::Ordering};
+-use std::sync::{Arc, atomic::Ordering};
 -use windows::Win32::{
 -    Foundation::*,
 -    UI::{Accessibility::*, WindowsAndMessaging::*},
++use std::sync::{Arc, OnceLock, atomic::Ordering};
 +use windows::{
 +    Win32::{
 +        Foundation::*,
++        System::LibraryLoader::{GetModuleHandleW, GetProcAddress},
 +        UI::{Accessibility::*, WindowsAndMessaging::*},
 +    },
-+    core::ComObject,
++    core::{BSTR, ComObject, HRESULT, Interface, s, w},
  };
- 
+
  use crate::{
      context::{ActionHandlerNoMut, ActionHandlerWrapper, Context},
      filters::filter,
 +    long_text::long_text,
      node::{NodeWrapper, PlatformNode},
-     util::{QueuedEvent, StringBuffer},
+-    util::{QueuedEvent, StringBuffer},
++    util::{QueuedEvent, StringBuffer, WideString},
      window_handle::WindowHandle,
-@@ -52,7 +56,7 @@ impl<'a> AdapterChangeHandler<'a> {
- 
+ };
+
+@@ -34,15 +39,17 @@ fn focus_event(context: &Arc<Context>, node_id: FullNodeId) -> QueuedEvent {
+
+ struct AdapterChangeHandler<'a> {
+     context: &'a Arc<Context>,
++    announcement_region: Option<&'static str>,
+     queue: Vec<QueuedEvent>,
+     text_changed: HashSet<FullNodeId>,
+     selection_changed: HashMap<FullNodeId, SelectionChanges>,
+ }
+
+ impl<'a> AdapterChangeHandler<'a> {
+-    fn new(context: &'a Arc<Context>) -> Self {
++    fn new(context: &'a Arc<Context>, announcement_region: Option<&'static str>) -> Self {
+         Self {
+             context,
++            announcement_region,
+             queue: Vec::new(),
+             text_changed: HashSet::new(),
+             selection_changed: HashMap::new(),
+@@ -51,8 +58,29 @@ impl<'a> AdapterChangeHandler<'a> {
+ }
+
  impl AdapterChangeHandler<'_> {
++    fn is_announcement_region(&self, node: &NodeRef) -> bool {
++        self.announcement_region.is_some() && node.author_id() == self.announcement_region
++    }
++
++    fn enqueue_live_event(
++        &mut self,
++        node: &NodeRef,
++        element: IRawElementProviderSimple,
++        name: WideString<'_>,
++    ) {
++        self.queue.push(if self.is_announcement_region(node) {
++            QueuedEvent::Announcement {
++                element,
++                text: name.into(),
++                important: node.live() == Live::Assertive,
++            }
++        } else {
++            QueuedEvent::Simple { element, event_id: UIA_LiveRegionChangedEventId }
++        });
++    }
++
      fn insert_text_change_if_needed_parent(&mut self, node: NodeRef) {
 -        if !node.supports_text_ranges() {
 +        if !node.supports_text_ranges() && long_text(&node).is_none() {
              return;
          }
          let id = node.id();
-@@ -75,6 +79,10 @@ impl AdapterChangeHandler<'_> {
+@@ -75,6 +103,10 @@ impl AdapterChangeHandler<'_> {
      }
- 
+
      fn insert_text_change_if_needed(&mut self, node: &NodeRef) {
 +        // Hobel: a long field's text is its value.
 +        if long_text(node).is_some() {
@@ -44,7 +91,89 @@ index 38044d3..b1158ef 100644
          if node.role() != Role::TextRun {
              return;
          }
-@@ -469,7 +477,7 @@ impl Adapter {
+@@ -253,13 +285,11 @@ impl TreeChangeHandler for AdapterChangeHandler<'_> {
+                 event_id: UIA_Window_WindowOpenedEventId,
+             });
+         }
+-        if wrapper.name().is_some() && node.live() != Live::Off {
++        if let Some(name) = wrapper.name()
++            && node.live() != Live::Off
++        {
+             let platform_node = self.context.get_or_create_platform_node(node.id());
+-            let element: IRawElementProviderSimple = platform_node.into_interface();
+-            self.queue.push(QueuedEvent::Simple {
+-                element,
+-                event_id: UIA_LiveRegionChangedEventId,
+-            });
++            self.enqueue_live_event(node, platform_node.into_interface(), name);
+         }
+         if wrapper.is_selection_item_pattern_supported() && wrapper.is_selected() {
+             self.handle_selection_state_change(node, true);
+@@ -304,23 +334,29 @@ impl TreeChangeHandler for AdapterChangeHandler<'_> {
+             node: new_node,
+             string_buffer: &mut new_buffer,
+         };
++        let first_property_event = self.queue.len();
+         new_wrapper.enqueue_property_changes(
+             &mut self.queue,
+             self.context,
+             &element,
+             &mut old_wrapper,
+         );
+-        let new_name = new_wrapper.name();
+-        if new_name.is_some()
++        if let Some(new_name) = new_wrapper.name()
+             && new_node.live() != Live::Off
+             && (new_node.live() != old_node.live()
+                 || old_node_was_filtered_out
+-                || new_name != old_wrapper.name())
++                || Some(&new_name) != old_wrapper.name().as_ref())
+         {
+-            self.queue.push(QueuedEvent::Simple {
+-                element,
+-                event_id: UIA_LiveRegionChangedEventId,
+-            });
++            // Send announcements through a dedicated UIA notification. Other properties
++            // and ordinary live regions keep their existing change events.
++            if self.is_announcement_region(new_node)
++                && let Some(index) = self.queue[first_property_event..].iter().position(|event| {
++                    matches!(event, QueuedEvent::PropertyChanged { property_id, .. } if *property_id == UIA_NamePropertyId)
++                })
++            {
++                self.queue.remove(first_property_event + index);
++            }
++            self.enqueue_live_event(new_node, element, new_name);
+         }
+         if old_node_was_filtered_out && new_node.is_dialog() {
+             let platform_node = self.context.get_or_create_platform_node(new_node.id());
+@@ -405,6 +441,7 @@ impl Debug for State {
+ #[derive(Debug)]
+ pub struct Adapter {
+     state: State,
++    announcement_region: Option<&'static str>,
+ }
+
+ impl Adapter {
+@@ -445,7 +482,17 @@ impl Adapter {
+             is_window_focused,
+             action_handler,
+         };
+-        Self { state }
++        Self {
++            state,
++            announcement_region: None,
++        }
++    }
++
++    /// Identifies an app-owned live region used only to speak announcements. Its content changes
++    /// raise a UI Automation notification, with a live event on builds that lack notifications.
++    pub fn with_announcement_region(mut self, author_id: &'static str) -> Self {
++        self.announcement_region = Some(author_id);
++        self
+     }
+
+     /// If and only if the tree has been initialized, call the provided function
+@@ -469,7 +516,7 @@ impl Adapter {
              State::Placeholder(context) => {
                  let is_window_focused = context.read_tree().state().is_host_focused();
                  let tree = Tree::new(update_factory(), is_window_focused);
@@ -53,32 +182,37 @@ index 38044d3..b1158ef 100644
                  context.is_placeholder.store(false, Ordering::SeqCst);
                  let result = context
                      .read_tree()
-@@ -481,7 +489,7 @@ impl Adapter {
+@@ -480,8 +527,8 @@ impl Adapter {
+                 result
              }
              State::Active(context) => {
-                 let mut handler = AdapterChangeHandler::new(context);
+-                let mut handler = AdapterChangeHandler::new(context);
 -                let mut tree = context.tree.write().unwrap();
++                let mut handler = AdapterChangeHandler::new(context, self.announcement_region);
 +                let mut tree = context.tree.write().unwrap_or_else(|e| e.into_inner());
                  tree.update_and_process_changes(update_factory(), &mut handler);
                  handler.enqueue_selection_changes(&tree);
                  Some(QueuedEvents(handler.queue))
-@@ -507,13 +515,13 @@ impl Adapter {
+@@ -506,14 +553,14 @@ impl Adapter {
+                 None
              }
              State::Placeholder(context) => {
-                 let mut handler = AdapterChangeHandler::new(context);
+-                let mut handler = AdapterChangeHandler::new(context);
 -                let mut tree = context.tree.write().unwrap();
++                let mut handler = AdapterChangeHandler::new(context, self.announcement_region);
 +                let mut tree = context.tree.write().unwrap_or_else(|e| e.into_inner());
                  tree.update_host_focus_state_and_process_changes(is_focused, &mut handler);
                  Some(QueuedEvents(handler.queue))
              }
              State::Active(context) => {
-                 let mut handler = AdapterChangeHandler::new(context);
+-                let mut handler = AdapterChangeHandler::new(context);
 -                let mut tree = context.tree.write().unwrap();
++                let mut handler = AdapterChangeHandler::new(context, self.announcement_region);
 +                let mut tree = context.tree.write().unwrap_or_else(|e| e.into_inner());
                  tree.update_host_focus_state_and_process_changes(is_focused, &mut handler);
                  Some(QueuedEvents(handler.queue))
              }
-@@ -572,12 +580,12 @@ impl Adapter {
+@@ -572,12 +619,12 @@ impl Adapter {
                      let placeholder_tree = Tree::new(placeholder_update, *is_window_focused);
                      let context =
                          Context::new(hwnd, placeholder_tree, Arc::clone(action_handler), true);
@@ -93,10 +227,10 @@ index 38044d3..b1158ef 100644
              State::Active(context) => {
                  let node_id = context.read_tree().state().root_id();
                  (context.hwnd, context.get_or_create_platform_node(node_id))
-@@ -593,6 +601,57 @@ impl Adapter {
+@@ -593,6 +640,57 @@ impl Adapter {
      }
  }
- 
+
 +fn disconnect_platform_node(node: ComObject<PlatformNode>) {
 +    let el: IRawElementProviderSimple = node.into_interface();
 +    // SAFETY: `el` is a live COM `IRawElementProviderSimple` backed by `PlatformNode`, and no
@@ -151,8 +285,129 @@ index 38044d3..b1158ef 100644
  fn init_uia() {
      // `UiaLookupId` is a cheap way of forcing UIA to initialize itself.
      unsafe {
+@@ -662,12 +760,38 @@ impl QueuedEvents {
+                     }
+                     .unwrap();
+                 }
++                QueuedEvent::Announcement { element, text, important } => {
++                    if !raise_announcement(&element, &text, important) {
++                        unsafe { UiaRaiseAutomationEvent(&element, UIA_LiveRegionChangedEventId) }.unwrap();
++                    }
++                }
+             }
+         }
+     }
+ }
+
++fn raise_announcement(element: &IRawElementProviderSimple, text: &BSTR, important: bool) -> bool {
++    type Raise = unsafe extern "system" fn(
++        *mut core::ffi::c_void, NotificationKind, NotificationProcessing, *const u16, *const u16,
++    ) -> HRESULT;
++    static RAISE: OnceLock<Option<Raise>> = OnceLock::new();
++    let Some(raise) = RAISE.get_or_init(|| unsafe {
++        // UIAutomationCore is already loaded for the ordinary UIA events. The notification
++        // export may not exist on older Windows builds.
++        let module = GetModuleHandleW(w!("UIAutomationCore.dll")).ok()?;
++        GetProcAddress(module, s!("UiaRaiseNotificationEvent")).map(|proc| std::mem::transmute::<_, Raise>(proc))
++    }) else { return false };
++    let priority = if important { NotificationProcessing_ImportantAll } else { NotificationProcessing_All };
++    let activity = BSTR::from("window-announcement");
++    // SAFETY: the resolved export and the provider and BSTR arguments match the UIA ABI.
++    unsafe { raise(element.as_raw(), NotificationKind_Other, priority, text.as_ptr(), activity.as_ptr()) }.is_ok()
++}
++
+ // We explicitly want to allow the queued events to be sent to the UI thread,
+ // so implement Send even though windows-rs doesn't implement it for all
+ // contained types. This is safe because we're not using COM threading.
+ unsafe impl Send for QueuedEvents {}
++
++#[cfg(test)]
++#[path = "adapter_announcement_tests.rs"]
++mod announcement_tests;
+diff --git a/src/adapter_announcement_tests.rs b/src/adapter_announcement_tests.rs
+new file mode 100644
+index 000000000..4353de506
+--- /dev/null
++++ b/src/adapter_announcement_tests.rs
+@@ -0,0 +1,76 @@
++use super::*;
++use accesskit::ActionRequest;
++
++struct Actions;
++
++impl ActionHandler for Actions {
++    fn do_action(&mut self, _: ActionRequest) {}
++}
++
++fn status(id: &'static str, name: &str) -> Node {
++    let mut node = Node::new(Role::Status);
++    node.set_author_id(id);
++    node.set_live(Live::Polite);
++    node.set_label(name);
++    node
++}
++
++#[test]
++fn speech_only_region_queues_one_notification() {
++    let root_id = NodeId(0);
++    let announcement_id = NodeId(1);
++    let visible_status_id = NodeId(2);
++    let mut root = Node::new(Role::Window);
++    root.set_children(vec![announcement_id, visible_status_id]);
++    let initial = TreeUpdate {
++        nodes: vec![
++            (root_id, root),
++            (announcement_id, status("announcer", "Finding notes")),
++            (visible_status_id, status("visible", "Finding notes")),
++        ],
++        tree: Some(TreeInfo::new(root_id)),
++        tree_id: TreeId::ROOT,
++        focus: root_id,
++    };
++    let context = Context::new(
++        HWND::default().into(),
++        Tree::new(initial, true),
++        Arc::new(ActionHandlerWrapper::new(Actions)),
++        false,
++    );
++    let update = TreeUpdate {
++        nodes: vec![
++            (announcement_id, status("announcer", "Summary ready")),
++            (visible_status_id, status("visible", "Summary ready")),
++        ],
++        tree: None,
++        tree_id: TreeId::ROOT,
++        focus: root_id,
++    };
++    let mut handler = AdapterChangeHandler::new(&context, Some("announcer"));
++    context
++        .tree
++        .write()
++        .unwrap()
++        .update_and_process_changes(update, &mut handler);
++    assert_eq!(
++        handler.queue.iter().filter(|event| {
++            matches!(event, QueuedEvent::Simple { event_id, .. } if *event_id == UIA_LiveRegionChangedEventId)
++        }).count(),
++        1,
++    );
++    assert_eq!(
++        handler
++            .queue
++            .iter()
++            .filter(|event| matches!(event, QueuedEvent::Announcement { .. }))
++            .count(),
++        1,
++    );
++    assert_eq!(
++        handler.queue.iter().filter(|event| {
++            matches!(event, QueuedEvent::PropertyChanged { property_id, .. } if *property_id == UIA_NamePropertyId)
++        }).count(),
++        1,
++    );
++}
 diff --git a/src/context.rs b/src/context.rs
-index 54cd3ed..0cef79b 100644
+index 54cd3edfb..0cef79b8a 100644
 --- a/src/context.rs
 +++ b/src/context.rs
 @@ -7,8 +7,11 @@ use accesskit::{ActionHandler, ActionRequest, Point};
@@ -166,18 +421,18 @@ index 54cd3ed..0cef79b 100644
 +    atomic::{AtomicBool, Ordering},
 +};
 +use windows::core::{ComObject, Result};
- 
+
  use crate::{node::PlatformNode, util::*, window_handle::WindowHandle};
- 
+
 @@ -26,7 +29,7 @@ impl<H: 'static + ActionHandler + Send> ActionHandlerWrapper<H> {
- 
+
  impl<H: ActionHandler + Send> ActionHandlerNoMut for ActionHandlerWrapper<H> {
      fn do_action(&self, request: ActionRequest) {
 -        self.0.lock().unwrap().do_action(request)
 +        self.0.lock().unwrap_or_else(|e| e.into_inner()).do_action(request)
      }
  }
- 
+
 @@ -35,7 +38,9 @@ pub(crate) struct Context {
      pub(crate) tree: RwLock<Tree>,
      pub(crate) action_handler: Arc<dyn ActionHandlerNoMut + Send + Sync>,
@@ -186,7 +441,7 @@ index 54cd3ed..0cef79b 100644
      platform_nodes: Mutex<HashMap<FullNodeId, ComObject<PlatformNode>>>,
 +    placeholder_root: Mutex<Option<ComObject<PlatformNode>>>,
  }
- 
+
  impl Debug for Context {
 @@ -61,12 +66,26 @@ impl Context {
              tree: RwLock::new(tree),
@@ -197,7 +452,7 @@ index 54cd3ed..0cef79b 100644
 +            placeholder_root: Mutex::new(None),
          })
      }
- 
+
 +    pub(crate) fn upgrade(weak: &Weak<Self>) -> Result<Arc<Self>> {
 +        let strong = upgrade(weak)?;
 +        if strong.disconnected.load(Ordering::Acquire) {
@@ -214,7 +469,7 @@ index 54cd3ed..0cef79b 100644
 -        self.tree.read().unwrap()
 +        self.tree.read().unwrap_or_else(|e| e.into_inner())
      }
- 
+
      pub(crate) fn client_top_left(&self) -> Point {
 @@ -81,7 +100,7 @@ impl Context {
          self: &Arc<Self>,
@@ -228,7 +483,7 @@ index 54cd3ed..0cef79b 100644
 @@ -91,8 +110,38 @@ impl Context {
          result
      }
- 
+
 +    pub(crate) fn get_or_create_placeholder_root(self: &Arc<Self>) -> ComObject<PlatformNode> {
 +        let mut placeholder_root = self
 +            .placeholder_root
@@ -266,11 +521,11 @@ index 54cd3ed..0cef79b 100644
 +    }
  }
 diff --git a/src/lib.rs b/src/lib.rs
-index 7aee09b..890b9b3 100644
+index 7aee09b3e..890b9b3a9 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -5,6 +5,7 @@
- 
+
  mod context;
  mod filters;
 +mod long_text;
@@ -279,7 +534,7 @@ index 7aee09b..890b9b3 100644
  mod util;
 diff --git a/src/long_text.rs b/src/long_text.rs
 new file mode 100644
-index 0000000..dcadab3
+index 000000000..dcadab3e6
 --- /dev/null
 +++ b/src/long_text.rs
 @@ -0,0 +1,796 @@
@@ -1079,12 +1334,219 @@ index 0000000..dcadab3
 +        self.from_utf16_with(units, 0)
 +    }
 +}
+diff --git a/src/node/table.rs b/src/node/table.rs
+new file mode 100644
+index 000000000..14c0187d8
+--- /dev/null
++++ b/src/node/table.rs
+@@ -0,0 +1,89 @@
++// Licensed under the Apache License, Version 2.0 or the MIT license.
++
++//! UI Automation table headers for mounted, logically indexed cells.
++
++use std::sync::Arc;
++
++use accesskit::Role;
++use accesskit_consumer::NodeRef;
++use windows::{
++    Win32::{System::Com::SAFEARRAY, UI::Accessibility::IRawElementProviderSimple},
++    core::{IUnknown, Interface, Result},
++};
++
++use super::{cell_row, containing_grid, filter};
++use crate::{context::Context, util::safe_array_from_com_slice};
++
++/// Collect only headers belonging to this table; a nested table has its own headers.
++fn headers<'a>(table: &NodeRef<'a>, role: Role, result: &mut Vec<NodeRef<'a>>) {
++    for child in table.filtered_children(&filter) {
++        if matches!(child.role(), Role::Table | Role::Grid | Role::TreeGrid) {
++            continue;
++        }
++        if child.role() == role {
++            result.push(child.clone());
++        }
++        headers(&child, role, result);
++    }
++}
++
++/// The axis a header covers. Column headers need no row index, and vice versa.
++fn axis(node: &NodeRef<'_>, role: Role) -> Option<(usize, usize)> {
++    let (start, span) = match role {
++        Role::ColumnHeader => (node.data().column_index()?, node.data().column_span()),
++        Role::RowHeader => (cell_row(node)?, node.data().row_span()),
++        _ => return None,
++    };
++    Some((start, start.saturating_add(span.unwrap_or(1).max(1))))
++}
++
++fn matching_headers<'a>(cell: &NodeRef<'a>, role: Role) -> Vec<NodeRef<'a>> {
++    let Some(table) = containing_grid(cell) else {
++        return Vec::new();
++    };
++    let Some((start, end)) = axis(cell, role) else {
++        return Vec::new();
++    };
++    let mut found = Vec::new();
++    headers(&table, role, &mut found);
++    found.retain(|header| {
++        header.id() != cell.id()
++            && axis(header, role).is_some_and(|(h_start, h_end)| h_start < end && start < h_end)
++    });
++    found
++}
++
++fn array(headers: Vec<NodeRef<'_>>, context: &Arc<Context>) -> Result<*mut SAFEARRAY> {
++    let providers = headers
++        .into_iter()
++        .map(|header| {
++            context
++                .get_or_create_platform_node(header.id())
++                .into_interface::<IRawElementProviderSimple>()
++                .cast::<IUnknown>()
++        })
++        .collect::<Result<Vec<_>>>()?;
++    Ok(safe_array_from_com_slice(&providers))
++}
++
++pub(super) fn all_headers(
++    table: &NodeRef<'_>,
++    context: &Arc<Context>,
++    role: Role,
++) -> Result<*mut SAFEARRAY> {
++    let mut found = Vec::new();
++    headers(table, role, &mut found);
++    array(found, context)
++}
++
++pub(super) fn item_headers(
++    cell: &NodeRef<'_>,
++    context: &Arc<Context>,
++    role: Role,
++) -> Result<*mut SAFEARRAY> {
++    array(matching_headers(cell, role), context)
++}
++
++#[cfg(test)]
++#[path = "table_tests.rs"]
++mod tests;
+diff --git a/src/node/table_tests.rs b/src/node/table_tests.rs
+new file mode 100644
+index 000000000..da35d8cf3
+--- /dev/null
++++ b/src/node/table_tests.rs
+@@ -0,0 +1,106 @@
++use accesskit::{Node, NodeId, Role, TreeId, TreeInfo, TreeUpdate};
++use accesskit_consumer::{NodeRef, Tree};
++
++use super::{headers, matching_headers};
++
++fn node(role: Role, key: &str, children: &[u64]) -> Node {
++    let mut node = Node::new(role);
++    node.set_author_id(key);
++    node.set_children(children.iter().copied().map(NodeId).collect::<Vec<_>>());
++    node
++}
++
++fn find<'a>(node: NodeRef<'a>, key: &str) -> Option<NodeRef<'a>> {
++    if node.author_id() == Some(key) {
++        return Some(node);
++    }
++    node.children().find_map(|child| find(child, key))
++}
++
++fn fixture(reordered: bool) -> Tree {
++    let mut grid = node(Role::Grid, "grid", &[1, 4, 8]);
++    grid.set_row_count(10000);
++    grid.set_column_count(4);
++    let group = node(Role::Row, "headings", &[2, 3, 10]);
++    let mut first = node(Role::ColumnHeader, "first", &[]);
++    first.set_column_index(if reordered { 2 } else { 0 });
++    let mut spanning = node(Role::ColumnHeader, "spanning", &[]);
++    spanning.set_column_index(if reordered { 0 } else { 1 });
++    spanning.set_column_span(2);
++    let unindexed = node(Role::ColumnHeader, "unindexed", &[]);
++    let mut row = node(Role::Row, "row", &[5, 6, 7]);
++    row.set_row_index(if reordered { 42 } else { 713 });
++    let mut row_header = node(Role::RowHeader, "row-header", &[]);
++    row_header.set_column_index(0);
++    let mut cell = node(Role::GridCell, "cell", &[]);
++    cell.set_column_index(2);
++    let mut other = node(Role::GridCell, "other", &[]);
++    other.set_column_index(3);
++    let nested = node(Role::Grid, "nested", &[9]);
++    let mut nested_header = node(Role::ColumnHeader, "nested-header", &[]);
++    nested_header.set_column_index(2);
++    Tree::new(
++        TreeUpdate {
++            nodes: vec![
++                (NodeId(0), grid),
++                (NodeId(1), group),
++                (NodeId(2), first),
++                (NodeId(3), spanning),
++                (NodeId(4), row),
++                (NodeId(5), row_header),
++                (NodeId(6), cell),
++                (NodeId(7), other),
++                (NodeId(8), nested),
++                (NodeId(9), nested_header),
++                (NodeId(10), unindexed),
++            ],
++            tree: Some(TreeInfo::new(NodeId(0))),
++            tree_id: TreeId::ROOT,
++            focus: NodeId(0),
++        },
++        false,
++    )
++}
++
++#[test]
++fn headers_follow_logical_indices_and_spans_without_crossing_tables() {
++    let tree = fixture(false);
++    let root = tree.state().root();
++    let named = |nodes: Vec<NodeRef<'_>>| {
++        nodes
++            .into_iter()
++            .map(|node| node.author_id().unwrap().to_owned())
++            .collect::<Vec<_>>()
++    };
++    let mut columns = Vec::new();
++    headers(&root, Role::ColumnHeader, &mut columns);
++    assert_eq!(named(columns), ["first", "spanning", "unindexed"]);
++
++    let cell = find(root.clone(), "cell").unwrap();
++    assert_eq!(
++        named(matching_headers(&cell, Role::ColumnHeader)),
++        ["spanning"]
++    );
++    assert_eq!(
++        named(matching_headers(&cell, Role::RowHeader)),
++        ["row-header"]
++    );
++    let other = find(root, "other").unwrap();
++    assert!(matching_headers(&other, Role::ColumnHeader).is_empty());
++    assert_eq!(
++        named(matching_headers(&other, Role::RowHeader)),
++        ["row-header"]
++    );
++}
++
++#[test]
++fn remounted_row_uses_current_column_positions() {
++    let tree = fixture(true);
++    let cell = find(tree.state().root(), "cell").unwrap();
++    let columns = matching_headers(&cell, Role::ColumnHeader);
++    assert_eq!(columns.len(), 1);
++    assert_eq!(columns[0].author_id(), Some("first"));
++    let rows = matching_headers(&cell, Role::RowHeader);
++    assert_eq!(rows.len(), 1);
++    assert_eq!(rows[0].author_id(), Some("row-header"));
++}
 diff --git a/src/node.rs b/src/node.rs
-index f4a97e3..4dc598b 100644
+index f4a97e303..0bf3fe01f 100644
 --- a/src/node.rs
 +++ b/src/node.rs
 @@ -12,7 +12,7 @@
- 
+
  use accesskit::{
      Action, ActionData, ActionRequest, AriaCurrent, HasPopup, Live, NodeId, Orientation, Point,
 -    Role, SortDirection, Toggled, TreeId,
@@ -1092,7 +1554,7 @@ index f4a97e3..4dc598b 100644
  };
  use accesskit_consumer::{FilterResult, FullNodeId, NodeRef, Tree, TreeState};
  use std::{
-@@ -31,6 +31,7 @@ use windows::{
+@@ -31,10 +31,14 @@ use windows::{
  use crate::{
      context::Context,
      filters::{filter, filter_with_root_exception},
@@ -1100,9 +1562,35 @@ index f4a97e3..4dc598b 100644
      text::PlatformRange as PlatformTextRange,
      util::*,
  };
-@@ -687,8 +688,13 @@ impl NodeWrapper<'_> {
+
++#[path = "node/table.rs"]
++mod table;
++
+ const RUNTIME_ID_SIZE: usize = 5;
+
+ fn runtime_id_from_node_id(id: FullNodeId) -> [i32; RUNTIME_ID_SIZE] {
+@@ -647,7 +651,6 @@ impl NodeWrapper<'_> {
+
+     pub(crate) fn is_selection_item_pattern_supported(&self) -> bool {
+         match self.node.role() {
+-            // TODO: tables (#29)
+             // https://www.w3.org/TR/core-aam-1.1/#mapping_state-property_table
+             // SelectionItem.IsSelected is exposed when aria-checked is True or
+             // False, for 'radio' and 'menuitemradio' roles.
+@@ -661,6 +664,10 @@ impl NodeWrapper<'_> {
+             | Role::MenuListOption
+             | Role::Tab
+             | Role::TreeItem => self.node.is_selected().is_some(),
++            Role::Row => self.node.is_selected().is_some()
++                && self.node.selection_container(&filter).is_some_and(|container| {
++                    matches!(container.role(), Role::Grid | Role::ListGrid | Role::TreeGrid)
++                }),
+             Role::GridCell => true,
+             _ => false,
+         }
+@@ -687,8 +694,13 @@ impl NodeWrapper<'_> {
      }
- 
+
      fn size_of_set(&self) -> Option<i32> {
 -        self.node
 -            .size_of_set_from_container(&filter)
@@ -1115,20 +1603,20 @@ index f4a97e3..4dc598b 100644
 +            .or_else(|| self.node.size_of_set_from_container(&filter))
              .and_then(|s| s.try_into().ok())
      }
- 
-@@ -708,7 +714,7 @@ impl NodeWrapper<'_> {
+
+@@ -708,7 +720,7 @@ impl NodeWrapper<'_> {
      }
- 
+
      fn is_text_pattern_supported(&self) -> bool {
 -        self.node.supports_text_ranges()
 +        self.node.supports_text_ranges() || long_text(&self.node).is_some()
      }
- 
+
      fn is_expand_collapse_pattern_supported(&self) -> bool {
-@@ -732,6 +738,41 @@ impl NodeWrapper<'_> {
+@@ -732,6 +744,41 @@ impl NodeWrapper<'_> {
          self.node.is_dialog()
      }
- 
+
 +    // Hobel (vendor/accesskit_windows.patch): headings and landmarks as UIA reports them, which
 +    // Narrator's and NVDA's heading and landmark navigation read, as Chromium maps ARIA's.
 +    fn heading_level(&self) -> Option<i32> {
@@ -1167,10 +1655,10 @@ index f4a97e3..4dc598b 100644
      fn is_window_pattern_supported(&self) -> bool {
          self.node.is_dialog()
      }
-@@ -770,6 +811,10 @@ impl NodeWrapper<'_> {
+@@ -770,6 +817,10 @@ impl NodeWrapper<'_> {
      }
  }
- 
+
 +fn long_value_unchanged(new: &NodeRef, old: &NodeRef) -> bool {
 +    long_text(new).is_some() && long_text(old).is_some() && new.raw_value() == old.raw_value()
 +}
@@ -1178,7 +1666,7 @@ index f4a97e3..4dc598b 100644
  fn enqueue_property_change(
      queue: &mut Vec<QueuedEvent>,
      element: &IRawElementProviderSimple,
-@@ -799,8 +844,11 @@ fn enqueue_property_change(
+@@ -799,8 +850,13 @@ fn enqueue_property_change(
      ISelectionItemProvider,
      ISelectionProvider,
      ITextProvider,
@@ -1187,20 +1675,22 @@ index f4a97e3..4dc598b 100644
 -    IWindowProvider
 +    IWindowProvider,
 +    IGridItemProvider,
-+    IGridProvider
++    IGridProvider,
++    ITableItemProvider,
++    ITableProvider
  )]
  pub(crate) struct PlatformNode {
      pub(crate) context: Weak<Context>,
-@@ -825,7 +873,7 @@ impl PlatformNode {
+@@ -825,7 +881,7 @@ impl PlatformNode {
      }
- 
+
      fn upgrade_context(&self) -> Result<Arc<Context>> {
 -        upgrade(&self.context)
 +        Context::upgrade(&self.context)
      }
- 
+
      fn with_tree_state_and_context<F, T>(&self, f: F) -> Result<T>
-@@ -839,9 +887,12 @@ impl PlatformNode {
+@@ -839,9 +895,12 @@ impl PlatformNode {
      where
          F: FnOnce(&Tree, &Arc<Context>) -> Result<T>,
      {
@@ -1214,12 +1704,12 @@ index f4a97e3..4dc598b 100644
 +        }))
 +        .unwrap_or_else(|_| Err(element_not_available()))
      }
- 
+
      fn node<'a>(&self, tree: &'a Tree) -> Result<NodeRef<'a>> {
-@@ -907,6 +958,18 @@ impl PlatformNode {
+@@ -907,6 +966,18 @@ impl PlatformNode {
          })
      }
- 
+
 +    /// Hobel: if this node is a long field ([`long_text`]), its range `f` picks, in its value's
 +    /// bytes.
 +    fn long_range(&self, f: impl FnOnce(Text, &TextSelection) -> (usize, usize)) -> Result<Option<ITextRangeProvider>> {
@@ -1235,7 +1725,7 @@ index f4a97e3..4dc598b 100644
      fn resolve_for_text_pattern<F, T>(&self, f: F) -> Result<T>
      where
          for<'a> F: FnOnce(NodeRef<'a>) -> Result<T>,
-@@ -918,17 +981,20 @@ impl PlatformNode {
+@@ -918,17 +989,20 @@ impl PlatformNode {
      where
          for<'a> F: FnOnce(NodeRef<'a>, NodeId, TreeId) -> Result<Option<ActionRequest>>,
      {
@@ -1265,9 +1755,20 @@ index f4a97e3..4dc598b 100644
 +        }))
 +        .unwrap_or_else(|_| Err(element_not_available()))
      }
- 
+
      fn do_action<F>(&self, f: F) -> Result<()>
-@@ -1272,7 +1338,10 @@ macro_rules! patterns {
+@@ -990,6 +1064,10 @@ impl PlatformNode {
+             if selected == wrapper.is_selected() {
+                 return Ok(None);
+             }
++            if !selected && node.role() == Role::Row {
++                // A row click selects it. AccessKit has no distinct clear-row action.
++                return Err(invalid_operation());
++            }
+             Ok(Some(ActionRequest {
+                 action: Action::Click,
+                 target_tree,
+@@ -1272,7 +1350,10 @@ macro_rules! patterns {
                  old: &mut NodeWrapper,
              ) {
                  $(if self.$is_supported() && old.$is_supported() {
@@ -1279,7 +1780,7 @@ index f4a97e3..4dc598b 100644
                          let old_value = old.$getter();
                          let new_value = self.$getter();
                          if old_value != new_value {
-@@ -1326,10 +1395,125 @@ properties! {
+@@ -1326,10 +1407,147 @@ properties! {
      (UIA_PositionInSetPropertyId, position_in_set),
      (UIA_SizeOfSetPropertyId, size_of_set),
      (UIA_AriaPropertiesPropertyId, aria_properties),
@@ -1373,9 +1874,31 @@ index f4a97e3..4dc598b 100644
 +    fn grid_column_count(&self) -> i32 {
 +        as_i32(self.node.data().column_count().unwrap_or(0))
 +    }
++
++    fn row_or_column_major(&self) -> RowOrColumnMajor {
++        RowOrColumnMajor_Indeterminate
++    }
  }
- 
+
  patterns! {
++    (UIA_TableItemPatternId, ITableItemProvider, ITableItemProvider_Impl, is_grid_item_pattern_supported, (), (
++        fn GetRowHeaderItems(&self) -> Result<*mut SAFEARRAY> {
++            self.resolve_with_context(|node, context| table::item_headers(&node, context, Role::RowHeader))
++        },
++        fn GetColumnHeaderItems(&self) -> Result<*mut SAFEARRAY> {
++            self.resolve_with_context(|node, context| table::item_headers(&node, context, Role::ColumnHeader))
++        }
++    )),
++    (UIA_TablePatternId, ITableProvider, ITableProvider_Impl, is_grid_pattern_supported, (
++        (UIA_TableRowOrColumnMajorPropertyId, RowOrColumnMajor, row_or_column_major, RowOrColumnMajor)
++    ), (
++        fn GetRowHeaders(&self) -> Result<*mut SAFEARRAY> {
++            self.resolve_with_context(|node, context| table::all_headers(&node, context, Role::RowHeader))
++        },
++        fn GetColumnHeaders(&self) -> Result<*mut SAFEARRAY> {
++            self.resolve_with_context(|node, context| table::all_headers(&node, context, Role::ColumnHeader))
++        }
++    )),
 +    (UIA_GridItemPatternId, IGridItemProvider, IGridItemProvider_Impl, is_grid_item_pattern_supported, (
 +        (UIA_GridItemRowPropertyId, Row, grid_row, i32),
 +        (UIA_GridItemColumnPropertyId, Column, grid_column, i32),
@@ -1406,7 +1929,26 @@ index f4a97e3..4dc598b 100644
      (UIA_TogglePatternId, IToggleProvider, IToggleProvider_Impl, is_toggle_pattern_supported, (
          (UIA_ToggleToggleStatePropertyId, ToggleState, toggle_state, ToggleState)
      ), (
-@@ -1431,6 +1615,9 @@ patterns! {
+@@ -1419,8 +1637,17 @@ patterns! {
+     ), (
+         fn GetSelection(&self) -> Result<*mut SAFEARRAY> {
+             self.resolve_with_context(|node, context| {
++                let row_selection = matches!(node.role(), Role::Grid | Role::ListGrid | Role::TreeGrid);
+                 let selection: Vec<_> = node
+-                    .items(&filter)
++                    .filtered_children(|child| match filter(child) {
++                        FilterResult::Include
++                            if child.is_item_like() || (row_selection && child.role() == Role::Row) =>
++                        {
++                            FilterResult::Include
++                        }
++                        FilterResult::Include => FilterResult::ExcludeNode,
++                        result => result,
++                    })
+                     .filter(|item| item.is_selected() == Some(true))
+                     .map(|item| context.get_or_create_platform_node(item.id()).into_interface::<IRawElementProviderSimple>())
+                     .filter_map(|item| item.cast::<IUnknown>().ok())
+@@ -1431,6 +1658,9 @@ patterns! {
      )),
      (UIA_TextPatternId, ITextProvider, ITextProvider_Impl, is_text_pattern_supported, (), (
          fn GetSelection(&self) -> Result<*mut SAFEARRAY> {
@@ -1416,9 +1958,9 @@ index f4a97e3..4dc598b 100644
              self.resolve_for_text_pattern(|node| {
                  if let Some(range) = node.text_selection() {
                      let platform_range: ITextRangeProvider = PlatformTextRange::new(&self.context, range).into();
-@@ -1455,6 +1642,21 @@ patterns! {
+@@ -1455,6 +1685,21 @@ patterns! {
          },
- 
+
          fn RangeFromPoint(&self, point: &UiaPoint) -> Result<ITextRangeProvider> {
 +            let hit = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
 +                self.resolve_with_context(|node, context| {
@@ -1438,9 +1980,9 @@ index f4a97e3..4dc598b 100644
              self.resolve_with_context_for_text_pattern(|node, context| {
                  let client_top_left = context.client_top_left();
                  let point = Point::new(point.x - client_top_left.x, point.y - client_top_left.y);
-@@ -1466,6 +1668,9 @@ patterns! {
+@@ -1466,6 +1711,9 @@ patterns! {
          },
- 
+
          fn DocumentRange(&self) -> Result<ITextRangeProvider> {
 +            if let Some(range) = self.long_range(|text, _| (0, text.len()))? {
 +                return Ok(range);
@@ -1448,9 +1990,9 @@ index f4a97e3..4dc598b 100644
              self.resolve_for_text_pattern(|node| {
                  let range = node.document_range();
                  Ok(PlatformTextRange::new(&self.context, range).into())
-@@ -1473,6 +1678,9 @@ patterns! {
+@@ -1473,6 +1721,9 @@ patterns! {
          },
- 
+
          fn SupportedTextSelection(&self) -> Result<SupportedTextSelection> {
 +            if self.long_range(|_, _| (0, 0))?.is_some() {
 +                return Ok(SupportedTextSelection_Single);
@@ -1458,7 +2000,7 @@ index f4a97e3..4dc598b 100644
              self.resolve_for_text_pattern(|node| {
                  if node.has_text_selection() {
                      Ok(SupportedTextSelection_Single)
-@@ -1482,6 +1690,36 @@ patterns! {
+@@ -1482,6 +1733,36 @@ patterns! {
              })
          }
      )),
@@ -1495,7 +2037,7 @@ index f4a97e3..4dc598b 100644
      (UIA_ExpandCollapsePatternId, IExpandCollapseProvider, IExpandCollapseProvider_Impl, is_expand_collapse_pattern_supported, (
          (UIA_ExpandCollapseExpandCollapseStatePropertyId, ExpandCollapseState, expand_collapse_state, ExpandCollapseState)
      ), (
-@@ -1537,3 +1775,91 @@ fn platform_node_impl_send_sync() {
+@@ -1537,3 +1818,97 @@ fn platform_node_impl_send_sync() {
      fn assert_send_sync<T: Send + Sync>() {}
      assert_send_sync::<PlatformNode>();
  }
@@ -1541,6 +2083,7 @@ index f4a97e3..4dc598b 100644
 +
 +    let mut row = Node::new(Role::Row);
 +    row.set_author_id("row");
++    row.set_selected(true);
 +    row.set_level(1);
 +    row.set_position_in_set(0);
 +    row.set_size_of_set(5);
@@ -1581,20 +2124,165 @@ index f4a97e3..4dc598b 100644
 +    assert_eq!(size_of("tree"), None, "tree container must not report its own children count");
 +    assert_eq!(size_of("level1"), Some(2), "level-1 treeitem reads its own size");
 +    assert_eq!(size_of("level2"), Some(3), "level-2 treeitem overrides the tree container's size");
++    let row = find(t.state().root(), "row").unwrap();
++    let mut buffer = Vec::new();
++    let wrapper = NodeWrapper { node: &row, string_buffer: &mut buffer };
++    assert!(wrapper.is_selection_item_pattern_supported());
++    assert!(wrapper.is_selected());
 +    assert_eq!(size_of("listbox"), None, "listbox container must not report its own children count");
 +    assert_eq!(size_of("option"), Some(4), "unlevelled option falls back to container size");
 +    assert_eq!(size_of("treegrid"), None, "treegrid container must not report its own children count");
 +    assert_eq!(size_of("row"), Some(5), "levelled treegrid row reads its own size");
 +    assert_eq!(size_of("group"), None, "group container must not report its own children count");
 +}
+diff --git a/src/tests/mod.rs b/src/tests/mod.rs
+index ff939e487..b7ae12c2d 100644
+--- a/src/tests/mod.rs
++++ b/src/tests/mod.rs
+@@ -335,3 +335,4 @@ impl IUIAutomationFocusChangedEventHandler_Impl for FocusEventHandler_Impl {
+
+ mod simple;
+ mod subclassed;
++mod table;
+diff --git a/src/tests/table.rs b/src/tests/table.rs
+new file mode 100644
+index 000000000..f51189c20
+--- /dev/null
++++ b/src/tests/table.rs
+@@ -0,0 +1,125 @@
++// Licensed under the Apache License, Version 2.0 or the MIT license.
++
++use accesskit::{
++    ActionHandler, ActionRequest, ActivationHandler, Node, NodeId, Role, TreeId, TreeInfo,
++    TreeUpdate,
++};
++use windows::{Win32::UI::Accessibility::*, core::Result};
++
++fn named(role: Role, label: &str, children: &[u64]) -> Node {
++    let mut node = Node::new(role);
++    node.set_label(label);
++    node.set_children(children.iter().copied().map(NodeId).collect::<Vec<_>>());
++    node
++}
++
++struct Activation;
++
++impl ActivationHandler for Activation {
++    fn request_initial_tree(&mut self) -> Option<TreeUpdate> {
++        let root = named(Role::Window, "Window", &[1, 5]);
++        let mut grid = named(Role::Grid, "Grid", &[2, 3]);
++        grid.set_row_count(10000);
++        grid.set_column_count(2);
++        let mut grid_header = named(Role::ColumnHeader, "Grid heading", &[]);
++        grid_header.set_column_index(1);
++        let mut grid_row = named(Role::Row, "Grid row", &[9, 4]);
++        grid_row.set_row_index(713);
++        let mut row_header = named(Role::RowHeader, "Grid row heading", &[]);
++        row_header.set_column_index(0);
++        let mut grid_cell = named(Role::GridCell, "Grid value", &[]);
++        grid_cell.set_column_index(1);
++
++        let mut table = named(Role::Table, "Table", &[6, 7]);
++        table.set_row_count(1);
++        table.set_column_count(1);
++        let mut table_header = named(Role::ColumnHeader, "Table heading", &[]);
++        table_header.set_column_index(0);
++        let mut table_row = named(Role::Row, "Table row", &[8]);
++        table_row.set_row_index(0);
++        let mut table_cell = named(Role::Cell, "Table value", &[]);
++        table_cell.set_column_index(0);
++        Some(TreeUpdate {
++            nodes: vec![
++                (NodeId(0), root),
++                (NodeId(1), grid),
++                (NodeId(2), grid_header),
++                (NodeId(3), grid_row),
++                (NodeId(4), grid_cell),
++                (NodeId(5), table),
++                (NodeId(6), table_header),
++                (NodeId(7), table_row),
++                (NodeId(8), table_cell),
++                (NodeId(9), row_header),
++            ],
++            tree: Some(TreeInfo::new(NodeId(0))),
++            tree_id: TreeId::ROOT,
++            focus: NodeId(0),
++        })
++    }
++}
++
++struct Actions;
++impl ActionHandler for Actions {
++    fn do_action(&mut self, _: ActionRequest) {}
++}
++
++#[test]
++fn uia_returns_the_correct_headers_for_grid_and_table_cells() -> Result<()> {
++    super::scope("Table header test", Activation, Actions, |scope| {
++        let root = unsafe { scope.uia.ElementFromHandle(scope.window.0) }?;
++        let condition = unsafe { scope.uia.CreateTrueCondition() }?;
++        let elements = unsafe { root.FindAll(TreeScope_Descendants, &condition) }?;
++        let find = |name: &str| -> Result<IUIAutomationElement> {
++            for index in 0..unsafe { elements.Length() }? {
++                let element = unsafe { elements.GetElement(index) }?;
++                if unsafe { element.CurrentName() }?.to_string() == name {
++                    return Ok(element);
++                }
++            }
++            panic!("missing element {name}");
++        };
++        for (table_name, cell_name, heading) in [
++            ("Grid", "Grid value", "Grid heading"),
++            ("Table", "Table value", "Table heading"),
++        ] {
++            let table: IUIAutomationTablePattern =
++                unsafe { find(table_name)?.GetCurrentPatternAs(UIA_TablePatternId) }?;
++            assert_eq!(
++                unsafe { table.CurrentRowOrColumnMajor() }?,
++                RowOrColumnMajor_Indeterminate
++            );
++            let headers = unsafe { table.GetCurrentColumnHeaders() }?;
++            assert_eq!(unsafe { headers.Length() }?, 1);
++            assert_eq!(
++                unsafe { headers.GetElement(0)?.CurrentName() }?.to_string(),
++                heading
++            );
++            let cell: IUIAutomationTableItemPattern =
++                unsafe { find(cell_name)?.GetCurrentPatternAs(UIA_TableItemPatternId) }?;
++            let headers = unsafe { cell.GetCurrentColumnHeaderItems() }?;
++            assert_eq!(unsafe { headers.Length() }?, 1);
++            assert_eq!(
++                unsafe { headers.GetElement(0)?.CurrentName() }?.to_string(),
++                heading
++            );
++        }
++        let grid: IUIAutomationTablePattern =
++            unsafe { find("Grid")?.GetCurrentPatternAs(UIA_TablePatternId) }?;
++        let rows = unsafe { grid.GetCurrentRowHeaders() }?;
++        assert_eq!(unsafe { rows.Length() }?, 1);
++        assert_eq!(
++            unsafe { rows.GetElement(0)?.CurrentName() }?.to_string(),
++            "Grid row heading"
++        );
++        let cell: IUIAutomationTableItemPattern =
++            unsafe { find("Grid value")?.GetCurrentPatternAs(UIA_TableItemPatternId) }?;
++        let rows = unsafe { cell.GetCurrentRowHeaderItems() }?;
++        assert_eq!(unsafe { rows.Length() }?, 1);
++        assert_eq!(
++            unsafe { rows.GetElement(0)?.CurrentName() }?.to_string(),
++            "Grid row heading"
++        );
++        Ok(())
++    })
++}
 diff --git a/src/text.rs b/src/text.rs
-index 6b18382..2848940 100644
+index 6b1838267..2848940d7 100644
 --- a/src/text.rs
 +++ b/src/text.rs
 @@ -5,9 +5,12 @@
- 
+
  #![allow(non_upper_case_globals)]
- 
+
 -use accesskit::{Action, ActionData, ActionRequest, ScrollHint, VerticalOffset};
 +use accesskit::{
 +    Action, ActionData, ActionRequest, ScrollHint, TextPosition as WeakPosition, TextSelection,
@@ -1609,7 +2297,7 @@ index 6b18382..2848940 100644
 @@ -19,7 +22,51 @@ use windows::{
      core::*,
  };
- 
+
 -use crate::{context::Context, util::*};
 +use crate::{
 +    context::Context,
@@ -1656,7 +2344,7 @@ index 6b18382..2848940 100644
 +        _ => Err(invalid_arg()),
 +    }
 +}
- 
+
  fn upgrade_range<'a>(weak: &WeakRange, tree_state: &'a TreeState) -> Result<Range<'a>> {
      if let Some(range) = weak.upgrade(tree_state) {
 @@ -209,28 +256,99 @@ fn move_position(
@@ -1666,7 +2354,7 @@ index 6b18382..2848940 100644
 -    state: RwLock<WeakRange>,
 +    state: RwLock<State>,
  }
- 
+
  impl PlatformRange {
      pub(crate) fn new(context: &Weak<Context>, range: Range) -> Self {
          Self {
@@ -1730,7 +2418,7 @@ index 6b18382..2848940 100644
 +            State::Runs(_) => None,
          }
      }
- 
+
 +    fn long_action(&self, action: Action, data: impl FnOnce(NodeRef, usize, usize) -> Option<ActionData>) -> Result<()> {
 +        uia_catch(|| {
 +            let context = self.upgrade_context()?;
@@ -1749,7 +2437,7 @@ index 6b18382..2848940 100644
 -        upgrade(&self.context)
 +        Context::upgrade(&self.context)
      }
- 
+
      fn with_tree_state_and_context<F, T>(&self, f: F) -> Result<T>
      where
          F: FnOnce(&TreeState, &Context) -> Result<T>,
@@ -1763,25 +2451,25 @@ index 6b18382..2848940 100644
 +            f(tree.state(), &context)
 +        })
      }
- 
+
      fn with_tree_state<F, T>(&self, f: F) -> Result<T>
 @@ -241,13 +359,13 @@ impl PlatformRange {
      }
- 
+
      fn upgrade_node<'a>(&self, tree_state: &'a TreeState) -> Result<NodeRef<'a>> {
 -        let state = self.state.read().unwrap();
 -        upgrade_range_node(&state, tree_state)
 +        let state = self.read_state();
 +        upgrade_range_node(runs(&state)?, tree_state)
      }
- 
+
      fn upgrade_for_read<'a>(&self, tree_state: &'a TreeState) -> Result<Range<'a>> {
 -        let state = self.state.read().unwrap();
 -        upgrade_range(&state, tree_state)
 +        let state = self.read_state();
 +        upgrade_range(runs(&state)?, tree_state)
      }
- 
+
      fn read_with_context<F, T>(&self, f: F) -> Result<T>
 @@ -272,10 +390,10 @@ impl PlatformRange {
          F: FnOnce(&mut Range) -> Result<T>,
@@ -1818,12 +2506,12 @@ index 6b18382..2848940 100644
 +            Ok(())
 +        })
      }
- 
+
      fn require_same_context(&self, other: &PlatformRange) -> Result<()> {
 @@ -302,11 +422,16 @@ impl PlatformRange {
      }
  }
- 
+
 +fn uia_catch<T>(f: impl FnOnce() -> Result<T>) -> Result<T> {
 +    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
 +        .unwrap_or_else(|_| Err(element_not_available()))
@@ -1845,7 +2533,7 @@ index 6b18382..2848940 100644
 -        Ok(self.this.clone().into())
 +        uia_catch(|| Ok(self.this.clone().into()))
      }
- 
+
      fn Compare(&self, other: Ref<ITextRangeProvider>) -> Result<BOOL> {
 -        let other = unsafe { required_param(&other)?.as_impl() };
 -        Ok((self.context.ptr_eq(&other.context)
@@ -1858,7 +2546,7 @@ index 6b18382..2848940 100644
 +            .into())
 +        })
      }
- 
+
      fn CompareEndpoints(
 @@ -335,42 +462,73 @@ impl ITextRangeProvider_Impl for PlatformRange_Impl {
          other: Ref<ITextRangeProvider>,
@@ -1927,7 +2615,7 @@ index 6b18382..2848940 100644
 +            })
          })
      }
- 
+
      fn ExpandToEnclosingUnit(&self, unit: TextUnit) -> Result<()> {
 +        if self.is_long() {
 +            return self.long(|text, node, _, start, end| {
@@ -1962,7 +2650,7 @@ index 6b18382..2848940 100644
          }
 @@ -417,6 +575,33 @@ impl ITextRangeProvider_Impl for PlatformRange_Impl {
      }
- 
+
      fn GetAttributeValue(&self, id: UIA_TEXTATTRIBUTE_ID) -> Result<VARIANT> {
 +        if self.is_long() {
 +            return self.long(|text, node, _, start, end| {
@@ -1996,7 +2684,7 @@ index 6b18382..2848940 100644
                  // TBD: do we ever want to support mixed read-only/editable text?
 @@ -492,6 +677,23 @@ impl ITextRangeProvider_Impl for PlatformRange_Impl {
      }
- 
+
      fn GetBoundingRectangles(&self) -> Result<*mut SAFEARRAY> {
 +        if self.is_long() {
 +            return self.long(|text, node, context, start, end| {
@@ -2019,7 +2707,7 @@ index 6b18382..2848940 100644
              let rects = range.bounding_boxes();
              if rects.is_empty() {
 @@ -511,13 +713,30 @@ impl ITextRangeProvider_Impl for PlatformRange_Impl {
- 
+
      fn GetEnclosingElement(&self) -> Result<IRawElementProviderSimple> {
          // Revisit this if we eventually support embedded objects.
 -        let context = self.upgrade_context()?;
@@ -2038,7 +2726,7 @@ index 6b18382..2848940 100644
 +            Ok(context.get_or_create_platform_node(id).into_interface())
 +        })
      }
- 
+
 -    fn GetText(&self, _max_length: i32) -> Result<BSTR> {
 +    fn GetText(&self, max_length: i32) -> Result<BSTR> {
 +        if self.is_long() {
@@ -2056,7 +2744,7 @@ index 6b18382..2848940 100644
          self.read(|range| {
 @@ -529,6 +748,27 @@ impl ITextRangeProvider_Impl for PlatformRange_Impl {
      }
- 
+
      fn Move(&self, unit: TextUnit, count: i32) -> Result<i32> {
 +        if self.is_long() {
 +            return self.long(|text, node, _, start, end| {
@@ -2161,7 +2849,7 @@ index 6b18382..2848940 100644
 +            })
          })
      }
- 
+
      fn Select(&self) -> Result<()> {
 +        if self.is_long() {
 +            return self.long_action(Action::SetTextSelection, |node, start, end| {
@@ -2175,7 +2863,7 @@ index 6b18382..2848940 100644
              ActionRequest {
 @@ -614,6 +896,9 @@ impl ITextRangeProvider_Impl for PlatformRange_Impl {
      }
- 
+
      fn ScrollIntoView(&self, align_to_top: BOOL) -> Result<()> {
 +        if self.is_long() {
 +            return self.long_action(Action::ScrollIntoView, |_, _, _| None);
@@ -2183,3 +2871,32 @@ index 6b18382..2848940 100644
          self.do_action(|range, tree| {
              let position = if align_to_top.into() {
                  range.start()
+diff --git a/src/util.rs b/src/util.rs
+index 45b1d4705..ff2e831b9 100644
+--- a/src/util.rs
++++ b/src/util.rs
+@@ -193,6 +193,12 @@ impl From<ToggleState> for Variant {
+     }
+ }
+
++impl From<RowOrColumnMajor> for Variant {
++    fn from(value: RowOrColumnMajor) -> Self {
++        Self(value.0.into())
++    }
++}
++
+ impl From<ExpandCollapseState> for Variant {
+     fn from(value: ExpandCollapseState) -> Self {
+         Self(value.0.into())
+@@ -343,6 +349,11 @@ pub(crate) enum QueuedEvent {
+         old_value: VARIANT,
+         new_value: VARIANT,
+     },
++    Announcement {
++        element: IRawElementProviderSimple,
++        text: BSTR,
++        important: bool,
++    },
+ }
+
+ pub(crate) fn not_implemented() -> Error {

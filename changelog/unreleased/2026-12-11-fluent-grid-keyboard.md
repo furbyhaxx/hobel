@@ -1,0 +1,1 @@
+- Clear row selection with Escape in cell-navigable grids while retaining the active cell. Scale Fluent table and grid text with the system text size.

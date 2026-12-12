@@ -6,7 +6,7 @@ use hobel_kit::headless;
 pub struct SettingsRow<'a> {
     label: &'a str,
     description: &'a str,
-    symbol: &'static Icon,
+    symbol: Option<&'static Icon>,
     unavailable: bool,
 }
 
@@ -15,10 +15,30 @@ impl<'a> SettingsRow<'a> {
         Self {
             label,
             description,
-            symbol,
+            symbol: Some(symbol),
             unavailable: false,
         }
     }
+    /// A label and description without a leading glyph.
+    pub fn plain(label: &'a str, description: &'a str) -> Self {
+        Self {
+            label,
+            description,
+            symbol: None,
+            unavailable: false,
+        }
+    }
+
+    pub fn description(mut self, description: &'a str) -> Self {
+        self.description = description;
+        self
+    }
+
+    pub fn icon(mut self, icon: &'static Icon) -> Self {
+        self.symbol = Some(icon);
+        self
+    }
+
     /// Dim the description and mark the row unavailable. The caller configures its trailing control.
     pub fn unavailable(mut self, unavailable: bool) -> Self {
         self.unavailable = unavailable;
@@ -44,12 +64,12 @@ impl<'a> SettingsRow<'a> {
             .center_y()
             .radius(5.0)
             .fill(theme.surface)
-            .child(
-                icon(self.symbol, 20.0)
+            .children(self.symbol.map(|symbol| {
+                icon(symbol, 20.0)
                     .color(ink)
                     .group_color(theme.button_active_text)
-                    .a11y_hidden(),
-            )
+                    .a11y_hidden()
+            }))
             .child(
                 col()
                     .min_w(0.0)

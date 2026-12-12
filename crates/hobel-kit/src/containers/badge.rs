@@ -1,6 +1,6 @@
 //! Badge / tag (`@opencode/ui` data-display/badge) and Divider (`layout/divider`).
 
-use hobel::{El, TextStyle, el, row, text};
+use hobel::{Color, El, Orientation, TextStyle, el, row, text};
 
 use crate::Kit;
 
@@ -76,8 +76,20 @@ impl Divider {
         Divider { vertical: true }
     }
     pub fn build(self, k: &Kit) -> El {
-        let thickness = k.divider_thickness();
-        let e = el().role("separator").fill(k.c.border_base);
+        self.visual(k.c.border_base, k.divider_thickness())
+    }
+
+    /// Paint the separator with a design system's own color and thickness.
+    pub fn build_with(self, color: Color, thickness: f32) -> El {
+        self.visual(color, thickness).orientation(if self.vertical {
+            Orientation::Vertical
+        } else {
+            Orientation::Horizontal
+        })
+    }
+
+    fn visual(&self, color: Color, thickness: f32) -> El {
+        let e = el().role("separator").fill(color);
         if self.vertical { e.w(thickness).h_full() } else { e.h(thickness).w_full() }
     }
 }

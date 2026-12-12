@@ -9,6 +9,7 @@ use hobel::{Color, El, Icon, col, el, icon, row, spacer, text};
 use crate::Kit;
 
 mod radar;
+pub mod skeleton;
 
 /// Soft Radar, the activity spinner (`Spinner`, `spinner-radar.ts`): a 5×5 grid of 2-unit dots
 /// on a 3-unit pitch in a 16-unit box, whose lit head sweeps clockwise around each square ring

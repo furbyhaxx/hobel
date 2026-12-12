@@ -16,7 +16,7 @@ mod tests;
 
 pub use item::MenuItem;
 
-use hobel::{Color, El, Key, KeyEvent, PointerPress, Tx, col, el, row, text};
+use hobel::{Color, El, Key, KeyEvent, PointerPress, Transition, Tx, col, el, row, text};
 
 use super::overlay::{Modal, Placement, anchor_trigger, dismissal_tx, push_anchored_modal, scrim_key, trigger_key};
 use super::popover::fit_scroll_bar;
@@ -130,6 +130,7 @@ struct RowHover {
 
 /// A dropdown menu: `Menu::new("file").trigger(button).item(..).open(s.open).build(&kit, &mut layer)`.
 pub struct Menu {
+    transition: Option<Transition>,
     key: String,
     label: Option<String>,
     trigger: Option<El>,
@@ -148,6 +149,7 @@ pub struct Menu {
     context: bool,
     modal_wheel_outside: bool,
     dismiss: Option<Dismiss>,
+    surface_key_handler: Option<Modal>,
     /// Override for `El::modal_secondary_repost` when the menu's modal closes on an outside
     /// secondary press (`None` keeps Hobel's per-OS policy).
     secondary_repost: Option<bool>,
@@ -177,6 +179,7 @@ struct MenuStyle {
 impl Menu {
     pub fn new(key: impl Into<String>) -> Menu {
         Menu {
+            transition: None,
             key: key.into(),
             label: None,
             trigger: None,
@@ -192,6 +195,7 @@ impl Menu {
             context: false,
             modal_wheel_outside: false,
             dismiss: None,
+            surface_key_handler: None,
             secondary_repost: None,
             look: Look::default(),
             sep_keys: Vec::new(),
@@ -211,6 +215,11 @@ impl Menu {
     }
     pub fn trigger(mut self, t: El) -> Self {
         self.trigger = Some(t);
+        self
+    }
+    /// Set the presence transition for the mounted menu surface.
+    pub fn presence(mut self, transition: Option<Transition>) -> Self {
+        self.transition = transition;
         self
     }
     pub fn item(mut self, i: MenuItem) -> Self {
@@ -410,6 +419,35 @@ impl Menu {
         self
     }
 
+    /// The open menu's key, for an existing trigger's control and focus associations.
+    pub fn surface_key(&self) -> String {
+        format!("{}-menu", self.key)
+    }
+
+    pub(crate) fn on_surface_key<S: 'static>(
+        mut self,
+        handler: impl Fn(&mut S, &KeyEvent, &mut Tx) -> bool + 'static,
+    ) -> Self {
+        self.surface_key_handler = Some(Box::new(move |surface| surface.on_key(handler)));
+        self
+    }
+
+    /// Menu bars keep their headers reachable while the flyout is open by supplying an
+    /// outside-press target that leaves the header band exposed.
+    pub(crate) fn light_dismiss<S: 'static>(
+        mut self,
+        scrim: El,
+        on_close: impl Fn(&mut S, &mut Tx) + 'static,
+    ) -> Self {
+        self.dismiss = Some(Box::new(move |closers| {
+            (scrim, Box::new(move |surface| surface.on_escape(move |s: &mut S, tx| {
+                close_submenus(&closers, s);
+                on_close(s, tx);
+            })))
+        }));
+        self
+    }
+
     fn surface(self, k: &Kit, tree: &Closers, layer: &mut Vec<El>) -> El {
         let c = &k.c;
         let standard = self.standard;
@@ -498,7 +536,7 @@ impl Menu {
         // A dropdown's trigger reads as open or closed; a context menu's is just where it opened.
         let open = self.open;
         let pointer = self.context || self.at.is_some();
-        let menu_key = format!("{}-menu", self.key);
+        let menu_key = self.surface_key();
         let trigger = anchor_trigger(
             anchor_key.clone(),
             self.trigger.take().map(|t| {
@@ -509,8 +547,14 @@ impl Menu {
                 }
             }),
         );
+        self.mount_at(&anchor_key, k, layer);
+        trigger
+    }
+
+    /// Mounts the open menu beside an already-rendered keyed element.
+    pub fn mount_at(mut self, anchor: &str, k: &Kit, layer: &mut Vec<El>) {
         if !self.open {
-            return trigger;
+            return;
         }
         let (placement, gutter, key) = match (self.anchor_rect, self.at) {
             (Some([x, y, w, h]), _) => {
@@ -523,7 +567,7 @@ impl Menu {
                 layer.push(el().key(point.clone()).absolute(x, y).size(0.0, 0.0).unmirrored().a11y_hidden());
                 (Placement::BottomStart, 0.0, point)
             }
-            (None, None) => (self.placement, self.gutter, anchor_key.clone()),
+            (None, None) => (self.placement, self.gutter, anchor.to_owned()),
         };
         // Submenus anchor to items inside this surface, so they mount after it.
         let mut subs = Vec::new();
@@ -539,12 +583,19 @@ impl Menu {
             };
             (scrim, modal)
         });
-        let return_to = self.focus_return.take().unwrap_or(anchor_key);
+        let return_to = self.focus_return.take().unwrap_or_else(|| anchor.to_owned());
         let wheel_outside = self.modal_wheel_outside;
-        let surface = self.surface(k, &tree, &mut subs).focus_return(return_to);
+        let handler = self.surface_key_handler.take();
+        let transition = self.transition.take();
+        let mut surface = self.surface(k, &tree, &mut subs).focus_return(return_to);
+        if let Some(transition) = transition {
+            surface = surface.transition(transition).token_motion(k.motion.overlay);
+        }
+        if let Some(handler) = handler {
+            surface = handler(surface);
+        }
         push_anchored_modal(k, layer, dismiss, surface, &key, placement, gutter, wheel_outside);
         layer.extend(subs);
-        trigger
     }
 
     /// Builds the trigger and mounts any open menu and submenus into `cx`'s view-scoped overlay

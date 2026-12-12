@@ -1,0 +1,1 @@
+- Expose table and grid headers to Windows UI Automation, so assistive technologies can associate mounted cells with their row and column headings.

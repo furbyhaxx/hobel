@@ -54,7 +54,7 @@ impl Default for SystemAccent {
 /// (`NSColor.controlAccentColor` and `keyboardFocusIndicatorColor`), read on the main thread
 /// and kept up to date while a window is open; on iOS, the active view's UIKit `tintColor`
 /// resolved for light and dark appearances; on Android, Material You or the Activity theme.
-/// Windows follows the light and dark accent brushes supplied by UISettings.
+/// Windows follows the applied accent palette and uses UISettings when the palette is unavailable.
 /// Elsewhere, returns [`SystemAccent::DEFAULT`].
 pub fn system_accent() -> SystemAccent {
     #[cfg(target_os = "macos")]

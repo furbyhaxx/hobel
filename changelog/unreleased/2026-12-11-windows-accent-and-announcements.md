@@ -1,0 +1,1 @@
+- Follow live Windows accent changes from the applied palette and deliver programmatic screen-reader announcements through a dedicated UI Automation notification.

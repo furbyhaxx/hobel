@@ -1,0 +1,9 @@
+{
+  "events": [
+    {"t": 0.8, "type": "tap", "key": "notebook", "hold": 0.08},
+    {"t": 1.8, "type": "tap", "key": "overview", "hold": 0.08},
+    {"t": 2.8, "type": "tap", "key": "notebook", "hold": 0.08},
+    {"t": 4.5, "type": "mark", "name": "idle-start"},
+    {"t": 7.5, "type": "mark", "name": "idle-end"}
+  ]
+}

@@ -14,6 +14,7 @@ pub(super) type HeadlessRenderArgs<'a> = crate::frame::compositor::CompositorArg
 pub(super) trait HeadlessApp {
     fn rt(&self) -> &RuntimeCore;
     fn rt_mut(&mut self) -> &mut RuntimeCore;
+    fn prewarm_effects(&self) -> crate::PrewarmEffects;
     fn with_driver(&mut self, f: &mut dyn FnMut(&mut RuntimeCore, &mut dyn AppDriver));
     fn run_reopen(&mut self);
     fn run_power(&mut self, event: crate::PowerEvent);
@@ -92,6 +93,10 @@ pub(super) struct TypedHeadlessApp<S: 'static> {
 }
 
 impl<S: 'static> HeadlessApp for TypedHeadlessApp<S> {
+    fn prewarm_effects(&self) -> crate::PrewarmEffects {
+        self.shared_defaults.as_ref().map_or(crate::PrewarmEffects::NONE, |defaults| defaults.prewarm_effects)
+    }
+
     fn rt(&self) -> &RuntimeCore { self.rt.core() }
     fn rt_mut(&mut self) -> &mut RuntimeCore { self.rt.core_mut() }
     fn with_driver(&mut self, f: &mut dyn FnMut(&mut RuntimeCore, &mut dyn AppDriver)) {

@@ -201,6 +201,7 @@ pub struct InputSpec {
     pub selection: Color,
     /// One unwrapped line that scrolls sideways to keep the caret visible, like `<input>`.
     pub single_line: bool,
+    pub(crate) enter_newline: bool,
     /// [`El::max_len`]: the most characters the field takes.
     pub(crate) max_len: Option<usize>,
     /// `placeholder_color`, `caret` and `selection` came from [`El::placeholder`], [`El::caret`]
@@ -277,8 +278,8 @@ impl std::fmt::Debug for InputSpec {
 ///
 /// Multi-line by default (see [`El::single_line`]). Plain Return in a paragraph submits (calling
 /// [`El::on_submit`], or pressing the [`El::default_button`] when none is set) while Shift+Return
-/// and Option+Return insert a line break; a document editor that wants plain Return to break
-/// paragraphs attaches `.on_submit(|s, _| s.field.insert("\n"))`.
+/// and Option+Return insert a line break. Use [`El::enter_inserts_newline`] for a multiline
+/// form input where plain Return starts a new paragraph.
 pub fn text_input(edit: &TextEdit, style: TextStyle) -> El {
     let model_flags = InputModelFlags::of(edit);
     // An app may have assigned `edit.text` directly: clamp stale marks, blocks and caret to it.
@@ -306,6 +307,7 @@ pub fn text_input(edit: &TextEdit, style: TextStyle) -> El {
         caret: Color::WHITE,
         selection: DEFAULT_SELECTION,
         single_line: false,
+        enter_newline: false,
         max_len: None,
         placeholder_inked: false,
         caret_inked: false,
@@ -438,6 +440,15 @@ impl El {
                     self.handlers.cursor = None;
                 }
             }
+        }
+        self
+    }
+
+    /// Use plain Enter to break a paragraph in a multiline editor. A single-line field still
+    /// submits, and rich-text blocks keep their usual Return behavior.
+    pub fn enter_inserts_newline(mut self) -> Self {
+        if let Some(input) = self.cold.get_mut_if_some().and_then(|c| c.input.as_deref_mut()) {
+            input.enter_newline = true;
         }
         self
     }

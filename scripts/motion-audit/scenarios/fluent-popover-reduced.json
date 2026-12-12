@@ -1,0 +1,9 @@
+{
+  "events": [
+    { "t": 0.35, "type": "tap", "key": "export-details-open", "expect": "instant", "scope": "export-details-content" },
+    { "t": 0.55, "type": "key", "name": "Escape", "expect": "instant", "scope": "export-details-content" },
+    { "t": 0.70, "type": "tap", "key": "export-details-open", "expect": "instant", "scope": "export-details-content" },
+    { "t": 1.35, "type": "tap", "key": "export-details-done", "expect": "instant", "scope": "export-details-content" },
+    { "t": 2.00, "type": "move", "x": 20, "y": 80 }
+  ]
+}

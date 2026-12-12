@@ -72,6 +72,7 @@ impl NavigationItem {
         };
         let indicator = el()
             .key("indicator")
+            .token_motion(theme.selection_motion())
             .w(3.0)
             .h(16.0)
             .radius(1.5)

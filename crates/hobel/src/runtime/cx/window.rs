@@ -332,6 +332,12 @@ impl<S> Cx<S> {
     pub fn caption_color(&mut self, color: Color) {
         self.core.caption_color(color);
     }
+    /// Sets hover and pressed fills and their foreground for the Windows minimize and
+    /// maximize/restore buttons. Close uses the Windows red and system contrast palettes
+    /// supply their own colors.
+    pub fn caption_highlight(&mut self, hover: Color, pressed: Color, foreground: Color) {
+        self.core.caption_highlight = Some(crate::titlebar::CaptionHighlight { hover, pressed, foreground });
+    }
     /// The height of the titlebar the app draws (`App::titlebar`), in window points, in place of
     /// `Titlebar::new`'s while the view keeps setting it: a band that scales with the app's UI
     /// zoom, as Electron's `setTitleBarOverlay({ height })` does. The Windows caption buttons
@@ -362,6 +368,10 @@ impl<S> Cx<S> {
     #[inline(always)]
     pub fn accent(&self) -> Color {
         self.core.accent()
+    }
+    /// The user's accent resolved for an explicit light or dark appearance.
+    pub fn accent_for_appearance(&self, dark: bool) -> Color {
+        self.core.accent_for_appearance(dark)
     }
     /// The keyboard focus ring colour for this window's appearance: AppKit's
     /// `keyboardFocusIndicatorColor`, the accent at 50% elsewhere. Elements with no ring of

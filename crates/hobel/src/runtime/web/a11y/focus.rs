@@ -82,7 +82,7 @@ impl RuntimeCore {
         {
             let role = roles::map(link.role, &roles::RoleCtx {
                 pressable: true, focusable: true, input: false, multiline: false, secure: false, scrolls: false, modal: false,
-                default_button: false, labelled: true, keyed: true, has_text: true, image: false,
+                default_button: false, labelled: true, keyed: true, has_text: true, oriented: false, image: false,
             }).map_or("link", roles::focus_role);
             let name = link.label.as_deref().filter(|s| !s.trim().is_empty()).map(str::to_owned)
                 .unwrap_or_else(|| clean_slice(spec, link.start as usize, link.end as usize));

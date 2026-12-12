@@ -7,6 +7,9 @@ use crate::render::{Gpu, Instance, KIND_INSET, KIND_SHADOW, NO_CLIP, Offscreen, 
 use crate::runtime::{Cx, Env, Runtime};
 use crate::text::Atlas;
 
+#[path = "image_reference_tests.rs"]
+mod image_reference;
+
 fn outer_shadow(rect: [f32; 4], radii: [f32; 4], sigma: f32) -> Instance {
     Instance {
         rect,
@@ -392,7 +395,7 @@ fn sub_texel_and_degenerate_image_never_panics() {
 }
 
 #[test]
-fn valid_image_matches_gpu_byte_for_byte() {
+fn valid_image_matches_independent_reference() {
     use crate::render::KIND_IMAGE;
 
     let (w, h) = (96u32, 64u32);
@@ -453,9 +456,12 @@ fn valid_image_matches_gpu_byte_for_byte() {
     renderer.submit(&gpu.queue, enc);
     let gpu_px = target.read(&gpu.device);
 
+    // Each renderer must be within one byte of the independently computed ideal at every pixel.
+    // Opposite rounding may put the two renderers two bytes apart; compare both to the oracle
+    // rather than requiring them to make the same permitted precision choices.
+    image_reference::assert_fixture_matches(&cpu_px, &gpu_px);
     let d = drift(Pixels::bgra(&cpu_px, w, h, w as usize * 4), Pixels::bgra(&gpu_px, w, h, w as usize * 4));
     assert_eq!(d.over_two, 0, "valid image CPU/GPU drift: {d:?}");
-    assert!(d.max <= 1, "valid image CPU/GPU max diff > 1: {d:?}");
 }
 
 #[test]

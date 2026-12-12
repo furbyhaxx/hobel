@@ -13,7 +13,7 @@ use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 #[cfg(feature = "windows-system-material")]
 use windows_sys::Win32::UI::WindowsAndMessaging::{WM_SYSCOLORCHANGE, WM_THEMECHANGED};
-use windows_sys::Win32::UI::WindowsAndMessaging::{WM_NCDESTROY, WM_SETTINGCHANGE};
+use windows_sys::Win32::UI::WindowsAndMessaging::{WM_DWMCOLORIZATIONCOLORCHANGED, WM_NCDESTROY, WM_SETTINGCHANGE};
 
 /// `PreferredAppMode`: follow the system's app mode, or force one.
 const ALLOW_DARK: i32 = 1;
@@ -426,6 +426,9 @@ unsafe extern "system" fn theme_subclass(
     _: usize,
 ) -> LRESULT {
     let refresh_theme = message == WM_SETTINGCHANGE && should_refresh_color_policy(lparam);
+    if refresh_theme || message == WM_DWMCOLORIZATIONCOLORCHANGED {
+        crate::platform::text_scale::refresh_windows_appearance();
+    }
     if message == WM_NCDESTROY {
         // SAFETY: removes this subclass from the window being destroyed.
         unsafe { RemoveWindowSubclass(hwnd, Some(theme_subclass), THEME_SUBCLASS); }

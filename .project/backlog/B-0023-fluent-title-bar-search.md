@@ -1,0 +1,43 @@
+---
+document:
+  type: "backlog-item"
+  id: "B-0023"
+  title: "Extract reusable Fluent title-bar search"
+  description: "Make the integrated search interaction reusable while applications own query sources and navigation."
+  status: "open"
+  revision: 3
+  created_at: "2026-12-11T08:09:02+01:00"
+  updated_at: "2026-12-12T17:17:49+01:00"
+  created_by: "codex"
+  updated_by: "nukii"
+  changelog:
+    - revision: 3
+      reason: "Keep the Fluent and inspector plans distinct"
+      changes: ["Assigned the Fluent follow-up PLAN-0015 and updated its links"]
+  kind: "feature"
+  priority: "P2"
+  scope: ["crates/hobel-fluent/**","crates/hobel-kit/**","crates/hobel/**"]
+---
+
+# Finish reusable Fluent title-bar search verification
+
+[PLAN-0015](../plans/0015-fluent-follow-up/plan.md#3-title-bar-search-b-0023) owns the execution sequence.
+
+## Current implementation and evidence
+
+`crates/hobel-fluent/src/search_suggestions.rs` exports `SuggestingSearchBox`, bindings, result states and query-aware results on Kit suggestion state. Field Notes uses it in the title bar and content. Existing tests cover stale responses, IME, Escape, selection and compact reflow. A native replay retained the query and correct UIA search nodes across available displays; native hit tests and programmatic maximize/restore passed. See the [verification log](../plans/0015-fluent-follow-up/evidence/verification.md).
+
+The current build has not passed a physical pointer drag, Snap Layouts selection and close-button replay, or a spoken Narrator search-result check on a foreground desktop. The available desktop rejected pointer movement and could not start Narrator.
+
+## Resolution
+
+1. Run the gallery replay on a foreground Windows desktop with the real pointer. Populate search, resize across wide and compact layouts, drag free title-bar space, open the maximize Snap Layouts flyout, choose a zone, and use the native close button. Repeat hit checks at 100% and 150% DPI; record whether a physical mixed-monitor transition was possible.
+2. Use Narrator Speech Recap to check the accessible field name, expanded state, result count, active option and committed result. Check no duplicate status announcements. Record speech separately from UIA properties.
+3. Fix any drag-region, caption inset, focus, announcement or editor-identity failure in Hobel, Kit or Fluent as appropriate; rerun the search integration tests and affected native replay.
+
+## Acceptance
+
+- The same editor and query survive reflow; IME, stale-result protection, selection and dismissal continue passing automated tests.
+- Real pointer drag, Snap Layouts and close behavior work alongside search at both tested DPI settings, and the spoken search interaction is verified.
+
+References: [Searchbox](https://fluent2.microsoft.design/components/web/react/core/searchbox/usage), [AutoSuggestBox](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/auto-suggest-box), [Windows title bar](https://learn.microsoft.com/en-us/windows/apps/develop/title-bar).

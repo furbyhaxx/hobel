@@ -97,6 +97,7 @@
       "setSize": 3
     },
     {
+      "key": "hobel-window-announcer",
       "role": "status",
       "states": [
         "live-polite"

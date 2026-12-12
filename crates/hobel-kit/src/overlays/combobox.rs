@@ -141,7 +141,8 @@ fn score(query: &str, value: &str) -> Option<i32> {
     }
     (n == needle.len()).then_some(score)
 }
-fn filtered(options: &[ComboboxOption], query: &str) -> Vec<usize> {
+/// Return option indices in fuzzy match order. An empty query keeps input order.
+pub fn rank_suggestions(options: &[ComboboxOption], query: &str) -> Vec<usize> {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
         return (0..options.len()).collect();
@@ -171,7 +172,7 @@ fn toggle_combobox(state: &mut ComboboxState, current: Option<&str>, key: &str, 
 
 fn on_search_change(state: &mut ComboboxState, options: &[ComboboxOption], key: &str, tx: &mut Tx) {
     state.step(ComboboxEvent::Edited);
-    if let Some(i) = filtered(options, &state.search.text).into_iter().find(|i| !options[*i].disabled) {
+    if let Some(i) = rank_suggestions(options, &state.search.text).into_iter().find(|i| !options[*i].disabled) {
         tx.scroll_into_view(format!("{key}-option-{}", options[i].id));
     }
 }
@@ -196,7 +197,7 @@ fn handle_search_key(
         }
         return SearchKeyOutcome::Handled;
     }
-    let choices = filtered(options, &state.search.text);
+    let choices = rank_suggestions(options, &state.search.text);
     let enabled: Vec<_> = choices.into_iter().filter(|i| !options[*i].disabled).collect();
     let active = state.active_index(options, &enabled);
     match action {
@@ -404,7 +405,7 @@ impl ComboboxCore {
         if !self.state.is_open() || self.disabled {
             return popover.build(k, layer);
         }
-        let choices: Rc<[usize]> = filtered(&self.options, &self.state.search.text).into();
+        let choices: Rc<[usize]> = rank_suggestions(&self.options, &self.state.search.text).into();
         let active = self.state.active_index(&self.options, &choices);
         let page = page_size(self.max_height, k.popup_row_metrics().height);
         // The search field sits borderless over a divider: the open popover is its frame, and the

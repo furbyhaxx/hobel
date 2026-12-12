@@ -9,13 +9,14 @@ use accesskit::{
 use accesskit_consumer::{FilterResult, FullNodeId, NodeRef, Tree, TreeChangeHandler, TreeState};
 use hashbrown::{HashMap, HashSet};
 use std::fmt::{Debug, Formatter};
-use std::sync::{Arc, atomic::Ordering};
+use std::sync::{Arc, OnceLock, atomic::Ordering};
 use windows::{
     Win32::{
         Foundation::*,
+        System::LibraryLoader::{GetModuleHandleW, GetProcAddress},
         UI::{Accessibility::*, WindowsAndMessaging::*},
     },
-    core::ComObject,
+    core::{BSTR, ComObject, HRESULT, Interface, s, w},
 };
 
 use crate::{
@@ -23,7 +24,7 @@ use crate::{
     filters::filter,
     long_text::long_text,
     node::{NodeWrapper, PlatformNode},
-    util::{QueuedEvent, StringBuffer},
+    util::{QueuedEvent, StringBuffer, WideString},
     window_handle::WindowHandle,
 };
 
@@ -38,15 +39,17 @@ fn focus_event(context: &Arc<Context>, node_id: FullNodeId) -> QueuedEvent {
 
 struct AdapterChangeHandler<'a> {
     context: &'a Arc<Context>,
+    announcement_region: Option<&'static str>,
     queue: Vec<QueuedEvent>,
     text_changed: HashSet<FullNodeId>,
     selection_changed: HashMap<FullNodeId, SelectionChanges>,
 }
 
 impl<'a> AdapterChangeHandler<'a> {
-    fn new(context: &'a Arc<Context>) -> Self {
+    fn new(context: &'a Arc<Context>, announcement_region: Option<&'static str>) -> Self {
         Self {
             context,
+            announcement_region,
             queue: Vec::new(),
             text_changed: HashSet::new(),
             selection_changed: HashMap::new(),
@@ -55,6 +58,27 @@ impl<'a> AdapterChangeHandler<'a> {
 }
 
 impl AdapterChangeHandler<'_> {
+    fn is_announcement_region(&self, node: &NodeRef) -> bool {
+        self.announcement_region.is_some() && node.author_id() == self.announcement_region
+    }
+
+    fn enqueue_live_event(
+        &mut self,
+        node: &NodeRef,
+        element: IRawElementProviderSimple,
+        name: WideString<'_>,
+    ) {
+        self.queue.push(if self.is_announcement_region(node) {
+            QueuedEvent::Announcement {
+                element,
+                text: name.into(),
+                important: node.live() == Live::Assertive,
+            }
+        } else {
+            QueuedEvent::Simple { element, event_id: UIA_LiveRegionChangedEventId }
+        });
+    }
+
     fn insert_text_change_if_needed_parent(&mut self, node: NodeRef) {
         if !node.supports_text_ranges() && long_text(&node).is_none() {
             return;
@@ -261,13 +285,11 @@ impl TreeChangeHandler for AdapterChangeHandler<'_> {
                 event_id: UIA_Window_WindowOpenedEventId,
             });
         }
-        if wrapper.name().is_some() && node.live() != Live::Off {
+        if let Some(name) = wrapper.name()
+            && node.live() != Live::Off
+        {
             let platform_node = self.context.get_or_create_platform_node(node.id());
-            let element: IRawElementProviderSimple = platform_node.into_interface();
-            self.queue.push(QueuedEvent::Simple {
-                element,
-                event_id: UIA_LiveRegionChangedEventId,
-            });
+            self.enqueue_live_event(node, platform_node.into_interface(), name);
         }
         if wrapper.is_selection_item_pattern_supported() && wrapper.is_selected() {
             self.handle_selection_state_change(node, true);
@@ -312,23 +334,29 @@ impl TreeChangeHandler for AdapterChangeHandler<'_> {
             node: new_node,
             string_buffer: &mut new_buffer,
         };
+        let first_property_event = self.queue.len();
         new_wrapper.enqueue_property_changes(
             &mut self.queue,
             self.context,
             &element,
             &mut old_wrapper,
         );
-        let new_name = new_wrapper.name();
-        if new_name.is_some()
+        if let Some(new_name) = new_wrapper.name()
             && new_node.live() != Live::Off
             && (new_node.live() != old_node.live()
                 || old_node_was_filtered_out
-                || new_name != old_wrapper.name())
+                || Some(&new_name) != old_wrapper.name().as_ref())
         {
-            self.queue.push(QueuedEvent::Simple {
-                element,
-                event_id: UIA_LiveRegionChangedEventId,
-            });
+            // Send announcements through a dedicated UIA notification. Other properties
+            // and ordinary live regions keep their existing change events.
+            if self.is_announcement_region(new_node)
+                && let Some(index) = self.queue[first_property_event..].iter().position(|event| {
+                    matches!(event, QueuedEvent::PropertyChanged { property_id, .. } if *property_id == UIA_NamePropertyId)
+                })
+            {
+                self.queue.remove(first_property_event + index);
+            }
+            self.enqueue_live_event(new_node, element, new_name);
         }
         if old_node_was_filtered_out && new_node.is_dialog() {
             let platform_node = self.context.get_or_create_platform_node(new_node.id());
@@ -413,6 +441,7 @@ impl Debug for State {
 #[derive(Debug)]
 pub struct Adapter {
     state: State,
+    announcement_region: Option<&'static str>,
 }
 
 impl Adapter {
@@ -453,7 +482,17 @@ impl Adapter {
             is_window_focused,
             action_handler,
         };
-        Self { state }
+        Self {
+            state,
+            announcement_region: None,
+        }
+    }
+
+    /// Identifies an app-owned live region used only to speak announcements. Its content changes
+    /// raise a UI Automation notification, with a live event on builds that lack notifications.
+    pub fn with_announcement_region(mut self, author_id: &'static str) -> Self {
+        self.announcement_region = Some(author_id);
+        self
     }
 
     /// If and only if the tree has been initialized, call the provided function
@@ -488,7 +527,7 @@ impl Adapter {
                 result
             }
             State::Active(context) => {
-                let mut handler = AdapterChangeHandler::new(context);
+                let mut handler = AdapterChangeHandler::new(context, self.announcement_region);
                 let mut tree = context.tree.write().unwrap_or_else(|e| e.into_inner());
                 tree.update_and_process_changes(update_factory(), &mut handler);
                 handler.enqueue_selection_changes(&tree);
@@ -514,13 +553,13 @@ impl Adapter {
                 None
             }
             State::Placeholder(context) => {
-                let mut handler = AdapterChangeHandler::new(context);
+                let mut handler = AdapterChangeHandler::new(context, self.announcement_region);
                 let mut tree = context.tree.write().unwrap_or_else(|e| e.into_inner());
                 tree.update_host_focus_state_and_process_changes(is_focused, &mut handler);
                 Some(QueuedEvents(handler.queue))
             }
             State::Active(context) => {
-                let mut handler = AdapterChangeHandler::new(context);
+                let mut handler = AdapterChangeHandler::new(context, self.announcement_region);
                 let mut tree = context.tree.write().unwrap_or_else(|e| e.into_inner());
                 tree.update_host_focus_state_and_process_changes(is_focused, &mut handler);
                 Some(QueuedEvents(handler.queue))
@@ -721,12 +760,38 @@ impl QueuedEvents {
                     }
                     .unwrap();
                 }
+                QueuedEvent::Announcement { element, text, important } => {
+                    if !raise_announcement(&element, &text, important) {
+                        unsafe { UiaRaiseAutomationEvent(&element, UIA_LiveRegionChangedEventId) }.unwrap();
+                    }
+                }
             }
         }
     }
+}
+
+fn raise_announcement(element: &IRawElementProviderSimple, text: &BSTR, important: bool) -> bool {
+    type Raise = unsafe extern "system" fn(
+        *mut core::ffi::c_void, NotificationKind, NotificationProcessing, *const u16, *const u16,
+    ) -> HRESULT;
+    static RAISE: OnceLock<Option<Raise>> = OnceLock::new();
+    let Some(raise) = RAISE.get_or_init(|| unsafe {
+        // UIAutomationCore is already loaded for the ordinary UIA events. The notification
+        // export may not exist on older Windows builds.
+        let module = GetModuleHandleW(w!("UIAutomationCore.dll")).ok()?;
+        GetProcAddress(module, s!("UiaRaiseNotificationEvent")).map(|proc| std::mem::transmute::<_, Raise>(proc))
+    }) else { return false };
+    let priority = if important { NotificationProcessing_ImportantAll } else { NotificationProcessing_All };
+    let activity = BSTR::from("window-announcement");
+    // SAFETY: the resolved export and the provider and BSTR arguments match the UIA ABI.
+    unsafe { raise(element.as_raw(), NotificationKind_Other, priority, text.as_ptr(), activity.as_ptr()) }.is_ok()
 }
 
 // We explicitly want to allow the queued events to be sent to the UI thread,
 // so implement Send even though windows-rs doesn't implement it for all
 // contained types. This is safe because we're not using COM threading.
 unsafe impl Send for QueuedEvents {}
+
+#[cfg(test)]
+#[path = "adapter_announcement_tests.rs"]
+mod announcement_tests;

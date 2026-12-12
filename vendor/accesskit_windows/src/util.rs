@@ -193,6 +193,12 @@ impl From<ToggleState> for Variant {
     }
 }
 
+impl From<RowOrColumnMajor> for Variant {
+    fn from(value: RowOrColumnMajor) -> Self {
+        Self(value.0.into())
+    }
+}
+
 impl From<ExpandCollapseState> for Variant {
     fn from(value: ExpandCollapseState) -> Self {
         Self(value.0.into())
@@ -342,6 +348,11 @@ pub(crate) enum QueuedEvent {
         property_id: UIA_PROPERTY_ID,
         old_value: VARIANT,
         new_value: VARIANT,
+    },
+    Announcement {
+        element: IRawElementProviderSimple,
+        text: BSTR,
+        important: bool,
     },
 }
 

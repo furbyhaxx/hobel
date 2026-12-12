@@ -203,7 +203,7 @@ impl RuntimeCore {
             }) else { continue };
             let role = crate::a11y::roles::map(l.role, &crate::a11y::roles::RoleCtx {
                 pressable: true, focusable: true, input: false, multiline: false, secure: false, scrolls: false, modal: false,
-                default_button: false, labelled: true, keyed: true, has_text: true, image: false,
+                default_button: false, labelled: true, keyed: true, has_text: true, oriented: false, image: false,
             }).unwrap_or(Role::Link);
             let mut link = AkNode::new(role);
             let words = spoken_slice(spec, l.start, l.end);

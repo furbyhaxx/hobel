@@ -344,3 +344,120 @@ fn selection_skins_keep_radio_bounds_and_use_the_window_accent() {
         assert_eq!(&dot.rect[2..], &[5.0, 5.0]);
     }
 }
+
+#[test]
+fn fluent_tabs_use_one_tab_stop_and_follow_rtl_in_manual_mode() {
+    use hobel_fluent::{TabActivation, TabBar, TabItem};
+
+    fn view(selected: &usize, cx: &mut Cx<usize>) -> El {
+        let t = FluentTheme::for_window(cx);
+        let (list, panel) = TabBar::new("settings", "Settings sections", *selected)
+            .tabs([
+                TabItem::new("account", "Account"),
+                TabItem::new("billing", "Billing").disabled(true),
+                TabItem::new("privacy", "Privacy"),
+            ])
+            .activation(TabActivation::Manual)
+            .build_parts(&t, |selected, index, _, _| *selected = index);
+        col().dir(Direction::Rtl).child(list).children(panel)
+    }
+    let mut app = Runtime::new(0usize, view, (400.0, 150.0), Env::default());
+    app.frame(0.0);
+    let focused = |app: &Runtime<usize>, key| {
+        app.elements()
+            .iter()
+            .any(|el| el.focused && el.key.as_deref() == Some(key))
+    };
+    let press = |app: &mut Runtime<usize>, key| {
+        app.key(KeyEvent {
+            key,
+            mods: Default::default(),
+        });
+        app.frame(0.016);
+    };
+    press(&mut app, Key::Tab);
+    assert!(focused(&app, "settings-tab-0"));
+    press(&mut app, Key::Left);
+    assert!(focused(&app, "settings-tab-2"));
+    assert_eq!(app.state, 0);
+    press(&mut app, Key::Enter);
+    assert_eq!(app.state, 2);
+    assert!(
+        app.elements()
+            .iter()
+            .any(|el| el.key.as_deref() == Some("settings-panel-2") && el.role == "tabpanel")
+    );
+    press(&mut app, Key::Home);
+    assert!(focused(&app, "settings-tab-0"));
+    assert_eq!(app.state, 2);
+}
+
+#[test]
+fn fluent_tooltip_uses_the_runtime_for_hover_focus_placement_and_escape() {
+    use hobel::Side;
+    use hobel_fluent::Tooltip;
+
+    fn view(_: &bool, cx: &mut Cx<bool>) -> El {
+        let theme = FluentTheme::for_window(cx);
+        let trigger = Button::new("target", "Copy link").build(&theme, |_: &mut bool, _| {});
+        hobel::el().w_full().h_full().child(
+            Tooltip::new("Copy a shareable link to the clipboard.")
+                .side(Side::Right)
+                .build(trigger)
+                .pin(None, Some(6.0), Some(4.0), None),
+        )
+    }
+
+    let mut runtime = Runtime::new(false, view, (256.0, 120.0), Env::default());
+    runtime.frame(0.0);
+    let target = runtime
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some("target"))
+        .unwrap();
+    let [x, y, w, h] = target.rect;
+    runtime.pointer_move(x + w / 2.0, y + h / 2.0);
+    runtime.frame(0.016);
+    runtime.frame(0.25);
+    assert!(runtime.help_tooltip().is_none());
+    runtime.frame(0.25);
+    let (_, tip) = runtime
+        .help_tooltip()
+        .expect("tooltip after the hover delay");
+    assert!(tip[0] < x);
+    assert!(tip[0] >= 0.0 && tip[1] >= 0.0 && tip[0] + tip[2] <= 256.0);
+
+    runtime.pointer_move(6.0, 110.0);
+    runtime.frame(0.12);
+    assert!(runtime.help_tooltip().is_none());
+    runtime.key(KeyEvent {
+        key: Key::Tab,
+        mods: Default::default(),
+    });
+    runtime.frame(0.016);
+    assert!(runtime.help_tooltip().is_some());
+
+    let tree = runtime.accessibility_tree();
+    let button = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.label() == Some("Copy link"))
+        .unwrap();
+    assert_eq!(
+        button.1.description(),
+        Some("Copy a shareable link to the clipboard.")
+    );
+
+    runtime.key(KeyEvent {
+        key: Key::Escape,
+        mods: Default::default(),
+    });
+    runtime.frame(0.12);
+    assert!(runtime.help_tooltip().is_none());
+    assert!(
+        runtime
+            .elements()
+            .iter()
+            .any(|el| el.key.as_deref() == Some("target") && el.focused)
+    );
+}

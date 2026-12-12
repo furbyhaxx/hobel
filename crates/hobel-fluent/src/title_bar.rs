@@ -101,6 +101,8 @@ impl TitleBar {
         } else {
             Self::HEIGHT
         };
+        let input_height = theme.scaled_height(34.0);
+        let below = self.below || (self.center_size.is_some() && input_height > height);
         let slot = |key, child| row().key(key).center_y().no_window_drag().child(child);
         let has_center = self.center.is_some();
         let centered = self.center_size.map(|(width, before, after)| {
@@ -108,8 +110,8 @@ impl TitleBar {
         });
         let floating = centered.and_then(|(offset, width)| {
             let window = cx.window_size().0;
-            let (left, top, width, h) = if self.below {
-                (14.0, height, (window - 28.0).max(0.0), 34.0)
+            let (left, top, width, h) = if below {
+                (14.0, height, (window - 28.0).max(0.0), input_height)
             } else {
                 let left = if self.direction == Direction::Rtl {
                     window - offset - width
@@ -145,7 +147,7 @@ impl TitleBar {
                     .truncate(),
             );
         let leading = match centered {
-            Some((offset, _)) if !self.below => leading.w((offset - start - 20.0).max(0.0)),
+            Some((offset, _)) if !below => leading.w((offset - start - 20.0).max(0.0)),
             _ => leading.grow(1.0).shrink(),
         };
         let mut band = row()
@@ -163,7 +165,7 @@ impl TitleBar {
                     .map(|child| slot("center", child).min_w(0.0).shrink()),
             )
             .children(
-                (has_center && !self.below).then(|| el().key("end-gutter").grow(1.0).min_w(0.0)),
+                (has_center && !below).then(|| el().key("end-gutter").grow(1.0).min_w(0.0)),
             )
             .children(self.trailing.map(|child| slot("trailing", child)));
         if insets.height > 0.0 {
@@ -175,7 +177,7 @@ impl TitleBar {
             .fill(self.fill.unwrap_or_else(|| theme.canvas()))
             .children((insets.top > 0.0).then(|| el().key("reveal").h(insets.top)))
             .child(band)
-            .children((self.below && floating.is_some()).then(|| el().h(46.0)))
+            .children((below && floating.is_some()).then(|| el().h(input_height + 12.0)))
             .children(floating)
     }
 }

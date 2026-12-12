@@ -6,7 +6,7 @@ Field Notes ran in a 1502 × 950 Windows client area at 96 DPI using the user's 
 
 The focused filter in the supplied Windows 11 Settings Fonts page measures about 280 × 32 pixels and has a trailing search glyph. At the center of the lower edge, Settings and the [running icon filter](empty-focus.png) both show two solid rows of `#40BDFF`. The dark field uses the sampled `#1F1F1F` fill, `#303030` stroke and `#969696` placeholder. The live focused filter also shows Hobel’s two-pixel caret at 96 DPI. The caret in the supplied capture is one pixel wide. Field Notes places the filter on a card. The [editor capture](editor.png) shows the brighter, hovered Notebook ancestor, a neutral current-page title, and the same lower focus edge on the active title field. Field Notes uses this treatment for pointer and keyboard editing.
 
-The [approved two-column Overview](../targets/overview.png) and [current Windows Overview](../running/windows-overview.png) use the same page structure and centered title-bar search. The updated window uses the accent for selection indicators and switches. Navigation changes from Regular to Filled for the current page. The maximize glyph in the inactive Overview capture samples neutral `#C6C6C6`. The active scratchpad’s maximize glyph samples `#40BDFF`.
+The [approved two-column Overview](../targets/overview.png) and [current Windows Overview](../running/windows-overview.png) use the same page structure and centered title-bar search. The window uses the accent for selection indicators and switches. Navigation changes from Regular to Filled for the current page. The current caption appearance is shown in the [window verification](../running/results.md#caption-button-states).
 
 ## Selection controls and button hover
 
@@ -26,7 +26,7 @@ Replay these three captures with `cargo run -p hobel-fluent --example gallery --
 | Menus and windows | Hover or focus Open scratchpad for help, then activate it. Each scratchpad has its own edit model and window caption. [Tooltip](tooltip.png) · [Second window](scratchpad.png) |
 | Icon catalog | Choose Regular or Filled, search by name and use Previous or Next. The catalog includes size-specific and localized glyph variants. [Filtered Filled icons](icons.png) |
 
-Windows supplies the accent brushes for light and dark appearances. The main window and scratchpad opt into accent-colored active caption glyphs. Hobel handles the actual minimize, maximize, restore and close targets and their hover and pressed states. The application's accent choice for active captions is distinct from the Windows personalization option to color the entire title-bar background. [Microsoft Windows color guidance](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/color)
+The main window and scratchpad use neutral resting caption glyphs. Minimize, maximize and restore use accent backgrounds on hover and press. Close uses the Windows red. Hobel handles the actual caption hit targets and actions. [Microsoft title-bar guidance](https://learn.microsoft.com/windows/apps/develop/title-bar)
 
 The live Flutter gallery and package informed which component families to expose. Hobel uses its own tree, menu, focus, window and calendar implementations. The two bundled icon fonts and lookup maps come directly from Microsoft. [Flutter gallery](https://bdlukaa.github.io/fluent_ui/) · [Package](https://pub.dev/packages/fluent_ui) · [Package source](https://github.com/bdlukaa/fluent_ui) · [Pinned icon upstream](../../../../../crates/hobel-fluent/assets/icons/README.md)
 

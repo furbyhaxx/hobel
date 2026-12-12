@@ -5,6 +5,10 @@ use hobel::{Color, Cx, SystemContrast, TextStyle};
 /// The Fluent palette resolved for the current window's appearance.
 #[derive(Clone, Copy, Debug, PartialEq, Hash)]
 pub struct FluentTheme {
+    pub(crate) density: FluentDensity,
+    pub(crate) overlay_elevation: FluentElevation,
+    pub(crate) reduced_motion: bool,
+    text_scale_percent: u16,
     pub(crate) forced_colors: bool,
     pub(crate) canvas: Color,
     pub(crate) surface: Color,
@@ -25,9 +29,26 @@ pub struct FluentTheme {
     pub(crate) accent_pressed: Color,
     pub(crate) on_accent: Color,
     pub(crate) on_active_accent: Color,
+    pub(crate) caption_hover: Color,
     pub(crate) focus: Color,
     pub(crate) disabled_fill: Color,
     pub(crate) disabled_text: Color,
+}
+
+/// Density of Fluent controls and their supporting content.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum FluentDensity {
+    #[default]
+    Standard,
+    Compact,
+}
+
+/// Shadow treatment for elevated Fluent surfaces.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum FluentElevation {
+    #[default]
+    Standard,
+    Flat,
 }
 
 impl FluentTheme {
@@ -37,10 +58,45 @@ impl FluentTheme {
     pub const TITLE: TextStyle = TextStyle::new(28.0, 600.0).lh(36.0);
     pub(crate) const BUTTON: TextStyle = Self::BODY;
 
+    pub fn body_style(self) -> TextStyle {
+        match self.density {
+            FluentDensity::Standard => Self::BODY,
+            FluentDensity::Compact => Self::CAPTION,
+        }
+    }
+
+    pub fn control_height(self) -> f32 {
+        match self.density {
+            FluentDensity::Standard => 32.0,
+            FluentDensity::Compact => 28.0,
+        }
+    }
+
+    pub fn surface_padding(self) -> f32 {
+        match self.density {
+            FluentDensity::Standard => 12.0,
+            FluentDensity::Compact => 8.0,
+        }
+    }
+
+    /// Expand fixed-height text surfaces along with the window's text scale.
+    pub fn scaled_height(self, height: f32) -> f32 {
+        height * f32::from(self.text_scale_percent) / 100.0
+    }
+
+    pub(crate) fn scaled_text(self, style: TextStyle) -> TextStyle {
+        TextStyle {
+            size: self.scaled_height(style.size),
+            line_height: self.scaled_height(style.line_height),
+            tracking: self.scaled_height(style.tracking),
+            ..style
+        }
+    }
+
     /// Resolves the current light, dark, or system contrast palette. Pass the resolved
     /// theme as part of the version of any memo that captures it.
     pub fn from_context<S>(cx: &Cx<S>) -> Self {
-        match cx.system_contrast() {
+        let mut theme = match cx.system_contrast() {
             Some(colors) => Self::system_contrast(colors),
             None => {
                 let accent = cx.accent();
@@ -49,26 +105,46 @@ impl FluentTheme {
                 } else {
                     Color::WHITE
                 };
-                Self::standard(cx.system_dark(), cx.system_increased_contrast())
-                    .with_accent(accent, ink)
+                let mut theme = Self::standard(cx.system_dark(), cx.system_increased_contrast())
+                    .with_accent(accent, ink);
+                theme.caption_hover =
+                    Self::caption_fill(cx.accent_for_appearance(false).mix(accent, 0.13));
+                theme
             }
-        }
+        };
+        theme.reduced_motion = cx.is_reduced_motion();
+        theme.text_scale_percent = (cx.system_text_scale().max(1.0) * 100.0).round() as u16;
+        theme
     }
 
-    /// Resolve the window theme and use a pointing hand for enabled press targets.
-    /// Hobel keeps explicit cursors and text editing cursors on their respective targets.
+    /// Resolve the window theme, style help tooltips and use a pointing hand for enabled press
+    /// targets. Hobel keeps explicit and text editing cursors on their respective targets.
     pub fn for_window<S>(cx: &mut Cx<S>) -> Self {
         cx.press_cursor(hobel::Cursor::Pointer);
-        Self::from_context(cx)
+        let theme = Self::from_context(cx);
+        cx.help_look(crate::tooltip::look(theme));
+        cx.focus_into_popovers();
+        theme
     }
 
-    /// Tint the host caption glyphs. The host owns their hit targets and close-button states.
+    /// Use neutral window glyphs and accent highlights for minimize and maximize/restore.
     pub fn apply_caption<S>(&self, cx: &mut Cx<S>, active: bool) {
-        cx.caption_color(if self.forced_colors || !active {
-            self.secondary_text
+        cx.caption_color(if active {
+            self.text
         } else {
-            self.accent
+            self.secondary_text
         });
+        cx.caption_highlight(
+            self.caption_hover,
+            self.caption_hover.mix(Color::BLACK, 0.18),
+            Color::WHITE,
+        );
+    }
+
+    fn caption_fill(accent: Color) -> Color {
+        // A white glyph stays legible over bright system or brand accents.
+        let strength = 0.17 / accent.luminance().max(0.17);
+        Color::BLACK.mix(accent, strength)
     }
 
     /// The main window's solid background.
@@ -126,6 +202,7 @@ impl FluentTheme {
             self.pressed = self.pressed.mix(accent, 0.022);
             self.on_accent = ink;
             self.on_active_accent = ink;
+            self.caption_hover = Self::caption_fill(accent);
         }
         self
     }
@@ -158,6 +235,10 @@ impl FluentTheme {
     /// The user-selected colors from a forced-colors or contrast theme.
     pub fn system_contrast(colors: SystemContrast) -> Self {
         Self {
+            density: FluentDensity::Standard,
+            overlay_elevation: FluentElevation::Standard,
+            reduced_motion: false,
+            text_scale_percent: 100,
             forced_colors: true,
             canvas: colors.window,
             surface: colors.window,
@@ -178,6 +259,7 @@ impl FluentTheme {
             accent_pressed: colors.button,
             on_accent: colors.highlight_text,
             on_active_accent: colors.button_text,
+            caption_hover: colors.highlight,
             focus: colors.text,
             disabled_fill: colors.button,
             disabled_text: colors.disabled,
@@ -201,6 +283,10 @@ impl FluentTheme {
         let surface = pick(0xfdfdfd, 0x2b2b2b);
         let on_accent = pick(0xffffff, 0x102535);
         Self {
+            density: FluentDensity::Standard,
+            overlay_elevation: FluentElevation::Standard,
+            reduced_motion: false,
+            text_scale_percent: 100,
             forced_colors: false,
             canvas: pick(0xf3f3f3, 0x202020),
             surface,
@@ -237,6 +323,7 @@ impl FluentTheme {
             accent_pressed: pick(0x0c3b66, 0x4aa5d9),
             on_accent,
             on_active_accent: on_accent,
+            caption_hover: pick(0x0f6cbd, 0x0f6cb5),
             focus: text,
             disabled_fill: pick(0xe0e0e0, 0x333333),
             disabled_text: pick(0x707070, 0x9e9e9e),

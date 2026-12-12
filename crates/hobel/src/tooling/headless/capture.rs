@@ -1,12 +1,26 @@
 //! Offscreen readback sink, dynamic capture-target rebinding, and end-of-run summaries for
 //! non-`--desktop` headless runs.
 
-use crate::render::{OFFSCREEN_FORMAT, OFFSCREEN_FORMAT_LINEAR, Offscreen};
+use crate::render::{OFFSCREEN_FORMAT, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer};
 use crate::tooling::{Args, Ev, Trace, die};
 
 use super::frame::{FrameShot, HeadlessLoop};
 use super::windows::{HostedWindow, WindowPool};
 use super::{Timeline, dims_px, paint_traffic_lights, publish_run};
+
+pub(super) fn bind_renderer(renderer: &mut Renderer, device: &wgpu::Device, win: &mut HostedWindow) {
+    renderer.attach_text(&mut win.app.rt_mut().text.atlas);
+    renderer.set_prewarm_effects(win.app.prewarm_effects());
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        // Virtual time can reach the first scripted interaction before a background job finishes.
+        // Complete opted-in warming at capture setup, outside measured frames.
+        renderer.bench_trigger_effect_warm(device);
+        renderer.bench_wait_effect_warm();
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = device;
+}
 
 /// Receives finished offscreen readbacks in frame order and owns the PNG/video writer and strip
 /// crops so the capture target can rebind cleanly when a dynamic `--window KEY` opens mid-run.
@@ -103,9 +117,8 @@ pub(super) fn rebind_capture_target(
     if state.target_format != new_format {
         state.target_format = new_format;
         crate::window::rebuild_renderer_core(&state.gpu.device, &mut state.renderer, new_format, win.app.rt_mut());
-    } else {
-        state.renderer.attach_text(&mut win.app.rt_mut().text.atlas);
     }
+    bind_renderer(&mut state.renderer, &state.gpu.device, win);
     state.target = Offscreen::with_format(&state.gpu.device, new_wp, new_hp, new_format);
     state.readback = crate::tooling::record::Readback::new(&state.gpu.device, &state.target, crate::tooling::record::DEPTH);
     state.alpha = win.transparent.then(|| crate::render::surface_alpha::AlphaSurface::new(&state.gpu.device, new_format, (new_wp, new_hp)));

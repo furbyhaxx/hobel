@@ -89,7 +89,10 @@
                   "key": "f0",
                   "name": "alpha.rs 1 KB",
                   "position": 1,
-                  "role": "row"
+                  "role": "row",
+                  "states": [
+                    "unselected"
+                  ]
                 },
                 {
                   "actions": [
@@ -184,7 +187,10 @@
                   "key": "f2",
                   "name": "gamma.rs 3 KB",
                   "position": 3,
-                  "role": "row"
+                  "role": "row",
+                  "states": [
+                    "unselected"
+                  ]
                 },
                 {
                   "actions": [
@@ -230,7 +236,10 @@
                   "key": "f3",
                   "name": "delta.rs 4 KB",
                   "position": 4,
-                  "role": "row"
+                  "role": "row",
+                  "states": [
+                    "unselected"
+                  ]
                 }
               ],
               "key": "rows",
@@ -250,6 +259,7 @@
       "role": "grid"
     },
     {
+      "key": "hobel-window-announcer",
       "role": "status",
       "states": [
         "live-polite"

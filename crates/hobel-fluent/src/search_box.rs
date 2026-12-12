@@ -54,6 +54,29 @@ impl SearchBox {
         access: fn(&mut S) -> &mut TextEdit,
         configure: impl FnOnce(El) -> El,
     ) -> El {
+        Self::with_clear_changed(
+            key,
+            placeholder,
+            clear_label,
+            edit,
+            theme,
+            access,
+            configure,
+            None,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn with_clear_changed<S: 'static>(
+        key: &str,
+        placeholder: &str,
+        clear_label: &str,
+        edit: &TextEdit,
+        theme: &FluentTheme,
+        access: fn(&mut S) -> &mut TextEdit,
+        configure: impl FnOnce(El) -> El,
+        changed: Option<fn(&mut S, &mut hobel::Tx)>,
+    ) -> El {
         let clear = (!edit.text.is_empty()).then(|| {
             let input = key.to_owned();
             let visual = el()
@@ -64,11 +87,18 @@ impl SearchBox {
                 .cursor(hobel::Cursor::Pointer)
                 .hover(theme.text().alpha(0.10))
                 .focus_ring(2.0, -1.0, theme.focus)
-                .child(icon(&hobel_icons::X, 13.0).color(theme.text()).a11y_hidden());
+                .child(
+                    icon(&hobel_icons::X, 13.0)
+                        .color(theme.text())
+                        .a11y_hidden(),
+                );
             headless::Button::new(visual)
                 .label(clear_label)
                 .on_press_tx(move |state: &mut S, tx| {
-                    *access(state) = TextEdit::new("");
+                    access(state).clear();
+                    if let Some(changed) = changed {
+                        changed(state, tx);
+                    }
                     tx.focus(&input, true);
                 })
                 .build()
@@ -76,7 +106,7 @@ impl SearchBox {
         row()
             .w_full()
             .min_w(0.0)
-            .h(34.0)
+            .h(theme.scaled_height(34.0))
             .px(10.0)
             .gap(8.0)
             .center_y()
@@ -111,7 +141,7 @@ impl SearchBox {
                             && edit.preedit().is_none()
                             && !edit.text.is_empty()
                         {
-                            *edit = TextEdit::new("");
+                            edit.clear();
                             return true;
                         }
                         false

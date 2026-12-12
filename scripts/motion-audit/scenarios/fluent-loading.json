@@ -1,0 +1,7 @@
+{
+  "events": [
+    { "t": 0.35, "type": "tap", "key": "route-summary-start" },
+    { "t": 3.25, "type": "tap", "key": "route-summary-unavailable" },
+    { "t": 4.35, "type": "move", "x": 22, "y": 74 }
+  ]
+}

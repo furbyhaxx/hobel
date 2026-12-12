@@ -6,6 +6,8 @@ use hobel::{El, Icon, TextEdit, TextStyle, Tx, col, el, icon, row, text, text_in
 use crate::Kit;
 
 pub struct ListItem {
+    key: Option<String>,
+    content: Option<El>,
     label: String,
     group: Option<String>,
     selected: bool,
@@ -14,7 +16,17 @@ pub struct ListItem {
 
 impl ListItem {
     pub fn new(label: impl Into<String>) -> ListItem {
-        ListItem { label: label.into(), group: None, selected: false, actions: Vec::new() }
+        ListItem { key: None, content: None, label: label.into(), group: None, selected: false, actions: Vec::new() }
+    }
+    /// A stable row identity within its group, independent of position and display label.
+    pub fn key(mut self, key: impl Into<String>) -> Self {
+        self.key = Some(key.into());
+        self
+    }
+    /// Custom visual content. The item label still supplies the accessible name.
+    pub fn content(mut self, content: El) -> Self {
+        self.content = Some(content);
+        self
     }
     pub fn group(mut self, g: impl Into<String>) -> Self {
         self.group = Some(g.into());
@@ -191,7 +203,7 @@ impl List {
             let active = self.active == Some(i);
             let pressable = !item.actions.is_empty();
             let mut r = row()
-                .key(format!("item{i}"))
+                .key(item.key.unwrap_or_else(|| format!("item{i}")))
                 .role(if listbox { "option" } else { "listitem" })
                 .label(item.label.clone())
                 .position_in_set(places[i].0, places[i].1)
@@ -201,7 +213,9 @@ impl List {
                 .center_y()
                 .radius(k.radius.md)
                 .gap(4.0)
-                .child(text(item.label).font(item_font).color(c.text_strong).shrink().truncate().a11y_hidden());
+                .child(item.content.map(|content| content.shrink().min_w(0.0)).unwrap_or_else(|| {
+                    text(item.label).font(item_font).color(c.text_strong).shrink().truncate()
+                }).a11y_hidden());
             if item.selected {
                 r = r.child(icon(k.glyph.check_small, 16.0).color(c.std_icon_strong));
             }

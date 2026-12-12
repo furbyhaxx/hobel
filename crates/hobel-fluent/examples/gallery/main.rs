@@ -1,4 +1,5 @@
 //! Field Notes, a session workspace built with Hobel Fluent.
+mod archive;
 mod catalog;
 mod search;
 mod state;
@@ -7,10 +8,12 @@ mod tests;
 mod workspace;
 
 use hobel::{
-    App, AppSpec, Color, ColorScheme, Cx, El, ImageCache, WindowBackdrop, WindowOptions, col, el,
-    icon, row, text,
+    App, AppSpec, Color, ColorScheme, Cx, El, ImageCache, PrewarmEffects, WindowBackdrop,
+    WindowOptions, col, el, icon, row, text,
 };
-use hobel_fluent::{Button, ButtonAppearance, FluentTheme, NavigationItem, PaneMode, TitleBar};
+use hobel_fluent::{
+    Button, ButtonAppearance, FluentTheme, NavigationItem, NavigationView, PaneMode, TitleBar,
+};
 use hobel_icons as glyph;
 use hobel_kit::headless::{self, DisclosureEvent};
 use state::{Page, State};
@@ -27,7 +30,9 @@ fn shade(rgb: u32) -> Color {
 }
 
 fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let dark = cx.system_dark();
+    if s.audit_reduce_motion {
+        cx.reduced_motion(true);
+    }
     let forced = cx.system_contrast().is_some();
     let theme = FluentTheme::for_window(cx);
     theme.apply_caption(cx, s.focused);
@@ -41,7 +46,9 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         theme.canvas()
     };
     let width = cx.window_size().0;
-    let mode = PaneMode::at(width / cx.system_text_scale().max(1.0));
+    let text_scale = cx.system_text_scale().max(1.0);
+    let mode = PaneMode::at(width / text_scale);
+    let nav = NavigationView::new(mode);
     let (search, popup) = search::build(s, &theme);
     let lead = if mode == PaneMode::Menu {
         Button::new("menu", "Menu")
@@ -80,7 +87,13 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         .build(cx, &theme);
     let offset = s.offset.clone();
     let mut layer = Vec::new();
-    let page = workspace::page(s, &theme, width - mode.width(), dark, forced, &mut layer);
+    let page = workspace::page(
+        s,
+        &theme,
+        width - mode.width(),
+        cx,
+        &mut layer,
+    );
     let mut root = col()
         .key("field-notes")
         .w_full()
@@ -88,14 +101,15 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         .fill(canvas)
         .child(header)
         .child(
-            mode.workspace(navigation(s, &theme, mode, forced), page, |viewport| {
+            nav.workspace(navigation(s, &theme, mode, forced), page, |viewport| {
                 viewport.on_scroll_offset(move |pos| {
                     offset.set(pos.offset[1]);
                 })
             }),
         )
         .children(popup)
-        .children(layer);
+        .children(layer)
+        .child(catalog::toaster(s, &theme, cx));
     if mode == PaneMode::Menu && s.menu.is_open() {
         let dismiss = |s: &mut State, tx: &mut hobel::Tx| {
             s.menu.step(DisclosureEvent::OutsidePress);
@@ -149,16 +163,8 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
                         .color(t.secondary_text()),
                 )
         }));
-    let mut pane = col()
-        .key("navigation")
-        .role("navigation")
-        .label("Workspace")
-        .px(if rail { 8.0 } else { 16.0 })
-        .pt(8.0)
-        .pb(16.0)
-        .gap(4.0)
-        .child(identity)
-        .child(el().h(12.0));
+    let nav = NavigationView::new(mode);
+    let mut pane = nav.pane("Workspace").child(identity).child(el().h(12.0));
     for (page, key, label, glyph, symbol, tint) in [
         (
             Page::Overview,
@@ -205,19 +211,21 @@ fn navigation(s: &State, t: &FluentTheme, mode: PaneMode, forced: bool) -> El {
             pane = pane.child(el().h(1.0).my(10.0).fill(t.text().alpha(0.1)));
         }
         pane = pane.child(
-            NavigationItem::new(key, label, glyph)
-                .fluent_icon(
-                    if s.section() == page {
-                        hobel_fluent::icons::IconSet::Filled
-                    } else {
-                        hobel_fluent::icons::IconSet::Regular
-                    },
-                    symbol,
-                )
-                .current(s.section() == page)
-                .compact(rail)
-                .icon_color(shade(tint))
-                .build(t, move |s: &mut State, tx| s.go(page, tx)),
+            nav.item(
+                NavigationItem::new(key, label, glyph)
+                    .fluent_icon(
+                        if s.section() == page {
+                            hobel_fluent::icons::IconSet::Filled
+                        } else {
+                            hobel_fluent::icons::IconSet::Regular
+                        },
+                        symbol,
+                    )
+                    .current(s.section() == page)
+                    .icon_color(shade(tint)),
+                t,
+                move |s: &mut State, tx| s.go(page, tx),
+            ),
         );
     }
     pane
@@ -230,6 +238,7 @@ fn main() {
         min_size: Some((330.0, 320.0)),
         setup: Some(|s: &mut State, waker| {
             let cache = ImageCache::new(waker);
+            s.catalog.prepare_media(&cache);
             s.covers = Some([
                 cache.load(&include_bytes!("art/river.png")[..]),
                 cache.load(&include_bytes!("art/ridge.png")[..]),
@@ -245,12 +254,72 @@ fn main() {
             }),
             ("preferences", |s: &mut State| s.open(Page::Preferences)),
             ("components", |s: &mut State| s.open(Page::Components)),
+            ("identity", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.open_identity_exhibit();
+            }),
+            ("surfaces", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.open_surfaces_exhibit();
+            }),
+            ("loading", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Media;
+                s.catalog.open_loading_exhibit();
+            }),
+            ("media", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Media;
+            }),
+            ("notifications", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Notifications;
+            }),
+            ("commands", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Commands;
+                s.catalog.open_command_exhibit();
+            }),
+            ("ratings", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Inputs;
+            }),
+            ("choices", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Editors;
+            }),
+            ("pickers", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Editors;
+                s.catalog.open_picker_exhibit();
+            }),
+            ("collections", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Library;
+                s.catalog.open_collections_exhibit();
+            }),
+            ("overlays", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Commands;
+                s.catalog.open_overlay_exhibit();
+            }),
+            ("overlays-reduced-motion", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Commands;
+                s.catalog.open_overlay_exhibit();
+                s.audit_reduce_motion = true;
+            }),
+            ("fields", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Fields;
+            }),
             ("search", |s: &mut State| {
                 s.open(Page::Preferences);
                 s.query.insert("river");
-                s.suggestions = search::Suggestions::Open { active: 0 };
+                s.suggestions = search::Suggestions::Open { highlight: None };
             }),
         ],
+        poll: Some(catalog::poll),
         ..AppSpec::new("Field Notes", (1280.0, 800.0), State::default, view)
     })
     .settle_ready(std::time::Duration::from_secs(4), |s| {
@@ -262,6 +331,8 @@ fn main() {
     })
     .color_scheme(ColorScheme::System)
     .titlebar(TitleBar::chrome())
+    .prewarm_effects(PrewarmEffects::ISOLATION)
+    .on_key_capture(catalog::command_shortcut)
     .on_focus(|s, f, _| s.focused = f);
     if hobel::extra_args().iter().any(|a| a == "--mica") {
         app = app

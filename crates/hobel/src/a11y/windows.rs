@@ -143,7 +143,8 @@ struct SharedState {
 impl SharedState {
     fn new(hwnd: isize, native: NativeFocus, activation: Activation, actions: Actions) -> Self {
         let focus = HostFocus::from_native(native);
-        let adapter = accesskit_windows::Adapter::new(HWND(hwnd as *mut _), focus.is_focused(), actions);
+        let adapter = accesskit_windows::Adapter::new(HWND(hwnd as *mut _), focus.is_focused(), actions)
+            .with_announcement_region(super::WINDOWS_ANNOUNCEMENT_REGION);
         Self {
             state: RefCell::new(State { adapter, activation, focus }),
             reconcile_pending: Cell::new(false),
