@@ -323,7 +323,7 @@ impl RuntimeCore {
     /// Web, mapped onto the runtime clock from `PointerEvent.timeStamp`). A host with touches
     /// calls this for every one; `id` tells fingers apart.
     pub(crate) fn touch(&mut self, app: &mut dyn AppDriver, id: u64, phase: TouchPhase, x: f32, y: f32, time: f64) {
-        self.touch_with_pointer(app, id, phase, x, y, time, cx::PrimaryPointer::Touch);
+        self.touch_with_pointer(app, id, phase, x, y, time, cx::PrimaryPointer::Touch, false);
     }
 
     /// Like [`Self::touch`], tagging the native pointer class (`Touch` for fingers, `Hover` for
@@ -338,13 +338,14 @@ impl RuntimeCore {
         y: f32,
         time: f64,
         pointer: cx::PrimaryPointer,
+        pen: bool,
     ) {
         self.sync_arena_tracing();
         if phase != TouchPhase::Cancelled {
             self.sync_primary_pointer(pointer);
         }
         match phase {
-            TouchPhase::Started => self.touch_down(app, id, x, y, time),
+            TouchPhase::Started => self.touch_down(app, id, x, y, time, pen),
             TouchPhase::Moved => self.touch_move(app, id, x, y, time),
             TouchPhase::Ended | TouchPhase::Cancelled => self.touch_up(app, id, x, y, time, phase == TouchPhase::Cancelled),
         }
@@ -391,9 +392,9 @@ impl RuntimeCore {
         let _ = self.apply_hold_effects(effects);
     }
 
-    fn touch_down(&mut self, app: &mut dyn AppDriver, id: u64, x: f32, y: f32, time: f64) {
+    fn touch_down(&mut self, app: &mut dyn AppDriver, id: u64, x: f32, y: f32, time: f64, pen: bool) {
         self.pointer.touch.in_touch = true;
-        self.touch_down_inner(app, id, x, y, time);
+        self.touch_down_inner(app, id, x, y, time, pen);
         self.pointer.touch.in_touch = false;
     }
 
@@ -486,7 +487,7 @@ impl RuntimeCore {
         }
     }
 
-    fn touch_down_inner(&mut self, app: &mut dyn AppDriver, id: u64, x: f32, y: f32, time: f64) {
+    fn touch_down_inner(&mut self, app: &mut dyn AppDriver, id: u64, x: f32, y: f32, time: f64, pen: bool) {
         if self.pointer.touch.state.is_active() {
             if let Some(mid) = self.pointer.touch.state.second_down_midpoint(id, (x, y)) {
                 let targets = self.two_finger_targets(mid);
@@ -553,7 +554,8 @@ impl RuntimeCore {
                 self.pointer.arena.hold_press(id, attempt, due);
             }
         }
-        let finger = Finger { id, origin: (x, y), pos: (x, y), last: 0.0, at: time, velocity: 0.0, mode };
+        let slop = if pen { super::touch_machine::PEN_SLOP } else { super::touch_machine::TOUCH_SLOP };
+        let finger = Finger { id, origin: (x, y), pos: (x, y), last: 0.0, at: time, velocity: 0.0, slop, mode };
         let effects = step_touch(&mut self.pointer.touch.state, TouchInput::StartSingle(finger));
         self.apply_touch_effects(app, effects);
     }
@@ -562,7 +564,7 @@ impl RuntimeCore {
         if let Some(finger) = self.pointer.touch.state.single()
             && finger.id == id && finger.mode == Mode::Drag
             && self.pointer.arena.contains(id) && !self.pointer.arena.is_resolved(id)
-            && (x - finger.origin.0).hypot(y - finger.origin.1) > super::touch_machine::TOUCH_SLOP
+            && (x - finger.origin.0).hypot(y - finger.origin.1) > finger.slop
         {
             let horizontal = (x - finger.origin.0).abs() > (y - finger.origin.1).abs();
             let axis = if horizontal { super::arena::Axis::Horizontal } else { super::arena::Axis::Vertical };
@@ -586,6 +588,23 @@ impl RuntimeCore {
 
     fn touch_up_inner(&mut self, app: &dyn ViewDriver, id: u64, x: f32, y: f32, time: f64, cancelled: bool) {
         let mut cancelled = cancelled;
+        if !cancelled && let Some(f) = self.pointer.touch.state.single()
+            && f.id == id && f.mode.hold_eligible()
+            && (x - f.origin.0).hypot(y - f.origin.1) > f.slop
+        {
+            if matches!(f.mode, Mode::Pending { .. }) {
+                self.apply_touch_effects(app, Effects::one(TouchEffect::ReleaseOutsideModal { origin: f.origin, pos: (x, y) }));
+            }
+            cancelled = true;
+        }
+        if !cancelled && let Some(f) = self.pointer.touch.state.single()
+            && f.id == id && f.mode == Mode::Drag && !self.pointer.arena.is_resolved(id)
+            && (x - f.origin.0).hypot(y - f.origin.1) > f.slop
+        {
+            let axis = if (x - f.origin.0).abs() > (y - f.origin.1).abs() { super::arena::Axis::Horizontal } else { super::arena::Axis::Vertical };
+            self.pointer.arena.accept(id, super::arena::RecognizerKind::Drag(axis));
+            if let Some(held) = self.pointer.press.held_mut() { held.moved = true; }
+        }
         if !cancelled && self.pointer.touch.state.single().is_some_and(|f| f.id == id && (f.mode.hold_eligible() || f.mode == Mode::Drag && !self.pointer.arena.is_resolved(id)))
             && self.pointer.arena.contains(id)
         {

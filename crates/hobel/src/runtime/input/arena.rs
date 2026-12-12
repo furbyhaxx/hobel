@@ -1,6 +1,7 @@
 use hobel_motion::NodeId;
 
 use crate::machine::{Attempt, Effects};
+use super::pointer::claim::{ClaimCandidates, ClaimEffect, ClaimEvent, DragClaim, step_claim};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Axis {
@@ -110,6 +111,7 @@ pub(super) enum ArenaEvent {
 pub(super) struct GestureArena {
     entries: Vec<ArenaState>,
     mouse: ArenaState,
+    mouse_claim: DragClaim,
     tracing: bool,
     traces: Vec<ArenaTrace>,
 }
@@ -182,14 +184,16 @@ impl GestureArena {
         })
     }
 
-    pub(super) fn begin_mouse(&mut self, node: NodeId, horizontal: Option<NodeId>, vertical: Option<NodeId>, mut depth: impl FnMut(NodeId) -> usize) {
+    pub(super) fn begin_mouse(&mut self, node: NodeId, candidates: ClaimCandidates, mut depth: impl FnMut(NodeId) -> usize) {
         self.mouse = ArenaState::default();
+        self.mouse_claim = DragClaim::Unchecked;
+        step_claim(&mut self.mouse_claim, ClaimEvent::Discover(candidates));
         self.step_mouse(ArenaEvent::Down { pointer: 0 });
         for (id, node, kind) in [
             (RecognizerId(1), Some(node), RecognizerKind::Tap),
             (RecognizerId(4), Some(node), RecognizerKind::DoubleTap),
-            (RecognizerId(2), horizontal, RecognizerKind::Drag(Axis::Horizontal)),
-            (RecognizerId(3), vertical, RecognizerKind::Drag(Axis::Vertical)),
+            (RecognizerId(2), candidates.horizontal.map(|c| c.node), RecognizerKind::Drag(Axis::Horizontal)),
+            (RecognizerId(3), candidates.vertical.map(|c| c.node), RecognizerKind::Drag(Axis::Vertical)),
         ] {
             if let Some(node) = node {
                 self.step_mouse(ArenaEvent::Add { pointer: 0, id, node, kind });
@@ -225,13 +229,32 @@ impl GestureArena {
             .into_iter().any(|effect| effect == ArenaEffect::Won(id)))
     }
 
-    pub(super) fn finish_mouse(&mut self) {
-        self.step_mouse(ArenaEvent::Finish(0));
+    pub(super) fn move_mouse(&mut self, dx: f32, dy: f32) -> (Option<(NodeId, bool)>, bool) {
+        if let DragClaim::Pending(mut candidates) = self.mouse_claim {
+            let live_axis = |id| match &self.mouse {
+                ArenaState::Open { members, .. } | ArenaState::Closed { members, .. } => members.iter().any(|m| m.id == id && live(m.disposition)),
+                _ => false,
+            };
+            if !live_axis(RecognizerId(2)) { candidates.horizontal = None; }
+            if !live_axis(RecognizerId(3)) { candidates.vertical = None; }
+            self.mouse_claim = DragClaim::Pending(candidates);
+        }
+        let old = self.mouse_claim;
+        let effects = step_claim(&mut self.mouse_claim, ClaimEvent::Move { dx, dy });
+        let claim = effects.into_iter().find_map(|effect| match effect {
+            ClaimEffect::Claim { node, horizontal } => self.accept_mouse(node, horizontal).then_some((node, horizontal)),
+        });
+        if claim.is_none() && let DragClaim::Pending(before) = old {
+            let after = match self.mouse_claim { DragClaim::Pending(c) => c, _ => ClaimCandidates::default() };
+            if before.horizontal.is_some() && after.horizontal.is_none() { self.step_mouse(ArenaEvent::Reject { pointer: 0, id: RecognizerId(2) }); }
+            if before.vertical.is_some() && after.vertical.is_none() { self.step_mouse(ArenaEvent::Reject { pointer: 0, id: RecognizerId(3) }); }
+        }
+        (claim, matches!(self.mouse_claim, DragClaim::Settled))
     }
 
-    pub(super) fn yield_mouse(&mut self) {
-        self.step_mouse(ArenaEvent::Reject { pointer: 0, id: RecognizerId(2) });
-        self.step_mouse(ArenaEvent::Reject { pointer: 0, id: RecognizerId(3) });
+    pub(super) fn finish_mouse(&mut self) {
+        self.step_mouse(ArenaEvent::Finish(0));
+        self.mouse_claim = DragClaim::Settled;
     }
 
     pub(super) fn release_mouse(&mut self, click: bool, double: bool) {

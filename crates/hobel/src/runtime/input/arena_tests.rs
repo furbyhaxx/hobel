@@ -1,5 +1,71 @@
 use super::*;
 
+#[test]
+fn steady_pending_mouse_moves_allocate_nothing() {
+    use super::super::pointer::claim::ClaimAxis;
+    let mut arena = GestureArena::default();
+    arena.begin_mouse(
+        NodeId(1),
+        ClaimCandidates {
+            horizontal: Some(ClaimAxis {
+                node: NodeId(2),
+                threshold: 100.0,
+            }),
+            vertical: None,
+        },
+        |_| 1,
+    );
+    let before = crate::tooling::test_alloc::allocs();
+    for _ in 0..1000 {
+        assert_eq!(arena.move_mouse(1.0, 0.5), (None, false));
+    }
+    let after = crate::tooling::test_alloc::allocs();
+    assert_eq!(after - before, 0);
+}
+
+#[test]
+fn steady_touch_arena_queries_allocate_nothing() {
+    let mut arena = GestureArena::default();
+    arena.begin_press(7, NodeId(1));
+    arena.add_candidate(7, NodeId(2), RecognizerKind::Drag(Axis::Horizontal));
+    arena.close(7);
+    assert!(arena.accept_on(7, RecognizerKind::Drag(Axis::Horizontal), Some(NodeId(2))));
+    let before = crate::tooling::test_alloc::allocs();
+    for _ in 0..1000 {
+        assert!(arena.contains(7));
+        assert!(arena.is_resolved(7));
+        assert!(arena.accept_on(7, RecognizerKind::Drag(Axis::Horizontal), Some(NodeId(2))));
+    }
+    let after = crate::tooling::test_alloc::allocs();
+    assert_eq!(after - before, 0);
+}
+
+#[test]
+fn unmounted_mouse_candidate_cannot_claim() {
+    use super::super::pointer::claim::ClaimAxis;
+    let mut arena = GestureArena::default();
+    arena.begin_mouse(
+        NodeId(1),
+        ClaimCandidates {
+            horizontal: Some(ClaimAxis {
+                node: NodeId(2),
+                threshold: 4.0,
+            }),
+            vertical: Some(ClaimAxis {
+                node: NodeId(3),
+                threshold: 12.0,
+            }),
+        },
+        |_| 1,
+    );
+    arena.step(ArenaEvent::NodeUnmounted(NodeId(2)), false);
+    assert_eq!(arena.move_mouse(6.0, 0.0), (None, false));
+    assert_eq!(
+        arena.move_mouse(0.0, 13.0),
+        (Some((NodeId(3), false)), true)
+    );
+}
+
 fn arena() -> ArenaState {
     let mut state = ArenaState::default();
     step(&mut state, ArenaEvent::Down { pointer: 7 }, false);
@@ -484,7 +550,17 @@ fn mouse_and_touch_zero_have_independent_arenas() {
     let mut arena = GestureArena::default();
     arena.begin_press(0, NodeId(1));
     arena.close(0);
-    arena.begin_mouse(NodeId(2), Some(NodeId(3)), None, |_| 0);
+    arena.begin_mouse(
+        NodeId(2),
+        ClaimCandidates {
+            horizontal: Some(super::super::pointer::claim::ClaimAxis {
+                node: NodeId(3),
+                threshold: 4.0,
+            }),
+            vertical: None,
+        },
+        |_| 0,
+    );
     assert!(arena.accept_mouse(NodeId(3), true));
     arena.finish_mouse();
     assert!(arena.accept(0, RecognizerKind::Tap));

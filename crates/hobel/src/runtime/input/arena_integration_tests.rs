@@ -286,6 +286,44 @@ fn keyed_pressed_node_follows_an_unkeyed_ancestor_shift() {
 }
 
 #[test]
+fn pen_release_only_motion_marks_immediate_drag_as_moved() {
+    fn immediate(_: &State, _: &mut Cx<State>) -> El {
+        el().size(100.0, 100.0)
+            .on_press(|s: &mut State| s.presses += 1)
+            .on_drag(|s: &mut State, d: &mut Drag, _| s.drags.push((d.phase, d.cancelled())))
+            .touch_drags_at_once()
+    }
+    let mut rt = Runtime::new(State::default(), immediate, (100.0, 100.0), Env::default());
+    rt.frame(0.0);
+    {
+        let (core, mut app) = rt.split_mut();
+        core.touch_with_pointer(
+            &mut app,
+            3,
+            TouchPhase::Started,
+            20.0,
+            20.0,
+            0.0,
+            crate::runtime::PrimaryPointer::Hover,
+            true,
+        );
+        core.touch_with_pointer(
+            &mut app,
+            3,
+            TouchPhase::Ended,
+            25.0,
+            20.0,
+            0.01,
+            crate::runtime::PrimaryPointer::Hover,
+            true,
+        );
+    }
+    rt.frame(0.0);
+    assert_eq!(rt.state.presses, 0);
+    assert!(rt.state.drags.contains(&(Phase::Up, false)));
+}
+
+#[test]
 fn mouse_ancestor_claim_resolves_in_its_own_arena() {
     fn view(_: &State, _: &mut Cx<State>) -> El {
         row()
@@ -339,6 +377,85 @@ fn mouse_cross_axis_yield_keeps_a_short_click() {
     rt.pointer_down(30.0, 30.0);
     rt.pointer_move(30.0, 32.0);
     rt.pointer_up(30.0, 32.0);
+    rt.frame(0.0);
+    assert_eq!(rt.state.presses, 1);
+}
+
+#[test]
+fn identified_pen_uses_its_own_slop_without_changing_touch() {
+    fn view(_: &State, _: &mut Cx<State>) -> El {
+        el().size(100.0, 100.0)
+            .on_drag(|s: &mut State, d: &mut Drag, _| s.drags.push((d.phase, d.cancelled())))
+    }
+    let mut rt = Runtime::new(State::default(), view, (100.0, 100.0), Env::default());
+    rt.frame(0.0);
+    {
+        let (core, mut app) = rt.split_mut();
+        core.touch_with_pointer(
+            &mut app,
+            1,
+            TouchPhase::Started,
+            20.0,
+            20.0,
+            0.0,
+            crate::runtime::PrimaryPointer::Hover,
+            true,
+        );
+        core.touch_with_pointer(
+            &mut app,
+            1,
+            TouchPhase::Moved,
+            25.0,
+            20.0,
+            0.01,
+            crate::runtime::PrimaryPointer::Hover,
+            true,
+        );
+    }
+    assert_eq!(
+        rt.pointer.arena.winner(1).map(|winner| winner.0),
+        Some(RecognizerKind::Drag(Axis::Horizontal))
+    );
+    rt.touch(1, TouchPhase::Ended, 25.0, 20.0, 0.02);
+    rt.touch(2, TouchPhase::Started, 20.0, 20.0, 1.0);
+    rt.touch(2, TouchPhase::Moved, 25.0, 20.0, 1.01);
+    assert_eq!(rt.pointer.arena.winner(2), None);
+    rt.touch(2, TouchPhase::Ended, 25.0, 20.0, 1.02);
+}
+
+#[test]
+fn release_only_motion_past_contact_slop_cancels_the_pending_press() {
+    fn view(_: &State, _: &mut Cx<State>) -> El {
+        el().size(100.0, 100.0)
+            .on_press(|s: &mut State| s.presses += 1)
+    }
+    let mut rt = Runtime::new(State::default(), view, (100.0, 100.0), Env::default());
+    rt.frame(0.0);
+    {
+        let (core, mut app) = rt.split_mut();
+        core.touch_with_pointer(
+            &mut app,
+            1,
+            TouchPhase::Started,
+            20.0,
+            20.0,
+            0.0,
+            crate::runtime::PrimaryPointer::Hover,
+            true,
+        );
+        core.touch_with_pointer(
+            &mut app,
+            1,
+            TouchPhase::Ended,
+            25.0,
+            20.0,
+            0.01,
+            crate::runtime::PrimaryPointer::Hover,
+            true,
+        );
+    }
+    rt.touch(2, TouchPhase::Started, 20.0, 20.0, 1.0);
+    rt.touch(2, TouchPhase::Ended, 25.0, 20.0, 1.01);
     rt.frame(0.0);
     assert_eq!(rt.state.presses, 1);
 }

@@ -14,6 +14,7 @@ use crate::machine::Effects;
 
 /// How far (points) a single finger travels before its touch is a drag or a pan, not a tap.
 pub(super) const TOUCH_SLOP: f32 = 8.0;
+pub(super) const PEN_SLOP: f32 = super::pointer::CLICK_SLOP;
 /// Midpoint travel (points) before a two-finger pan emits `Began` (subtracted on activation).
 pub(super) const PAN_SLOP: f32 = TOUCH_SLOP;
 /// Span change (points) two fingers travel before a pinch emits `Began` (Chromium/Android
@@ -100,6 +101,7 @@ pub(super) struct Finger {
     pub(super) at: f64,
     /// Points per second along the pan's axis.
     pub(super) velocity: f32,
+    pub(super) slop: f32,
     pub(super) mode: Mode,
 }
 
@@ -248,7 +250,7 @@ impl TouchState {
         if f.id != id { return None; }
         let Mode::Pending { scroll, edge, .. } = f.mode else { return None };
         let (dx, dy) = (pos.0 - f.origin.0, pos.1 - f.origin.1);
-        if dx.hypot(dy) <= TOUCH_SLOP {
+        if dx.hypot(dy) <= f.slop {
             return None;
         }
         if super::edge_drag::moves_away_edge(dx, dy).is_some_and(|e| edge[e.index()].is_some()) {
@@ -423,12 +425,12 @@ fn step_single_move(
     f.pos = pos;
     let (dx, dy) = (pos.0 - f.origin.0, pos.1 - f.origin.1);
     let mut effects = Effects::none();
-    if f.mode == Mode::WindowDragPending && dx.hypot(dy) > TOUCH_SLOP {
+    if f.mode == Mode::WindowDragPending && dx.hypot(dy) > f.slop {
         f.mode = Mode::WindowDragging;
         effects.push(TouchEffect::StartWindowDrag);
         effects.push(TouchEffect::CancelHold);
     } else if let Mode::Pending { scroll, edge, .. } = f.mode
-        && dx.hypot(dy) > TOUCH_SLOP
+        && dx.hypot(dy) > f.slop
         && let Some((node, swipe_edge)) = super::edge_drag::moves_away_edge(dx, dy)
             .and_then(|e| edge[e.index()].map(|node| (node, e)))
     {
@@ -445,7 +447,7 @@ fn step_single_move(
             cancelled: false,
         });
     } else if let Mode::Pending { scroll, tap_focus, .. } = f.mode
-        && dx.hypot(dy) > TOUCH_SLOP
+        && dx.hypot(dy) > f.slop
     {
         let horizontal_bias = dx.abs() > dy.abs();
         f.mode = match slop.unwrap_or(SlopResolution::FreeDrag) {
