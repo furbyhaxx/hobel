@@ -1,13 +1,8 @@
 //! Local inspector client.
 
-use crate::args::InspectArgs;
-#[cfg(unix)]
-use crate::args::InspectQuery;
 use crate::CliError;
-
-#[cfg(unix)]
-use serde_json::{json, Value};
-#[cfg(unix)]
+use crate::args::{InspectArgs, InspectQuery};
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 #[cfg(unix)]
 use std::os::unix::fs::FileTypeExt;
@@ -15,17 +10,35 @@ use std::os::unix::fs::FileTypeExt;
 use std::os::unix::net::UnixStream;
 #[cfg(unix)]
 use std::path::PathBuf;
-#[cfg(unix)]
 use std::time::Duration;
 
-#[cfg(unix)]
 pub(crate) fn run(args: &InspectArgs) -> Result<(), CliError> {
-    let socket = match &args.socket {
-        Some(path) => path.clone(),
-        None => discover()?,
+    #[cfg(unix)]
+    let mut stream = {
+        let socket = match &args.socket {
+            Some(path) => path.clone(),
+            None => discover()?,
+        };
+        UnixStream::connect(&socket)
+            .map_err(|e| CliError::new(format!("{}: {e}", socket.display())))?
     };
-    let mut stream = UnixStream::connect(&socket)
-        .map_err(|e| CliError::new(format!("{}: {e}", socket.display())))?;
+    #[cfg(not(unix))]
+    let mut stream = {
+        let port: u16 = args
+            .socket
+            .as_ref()
+            .and_then(|p| p.to_str())
+            .and_then(|s| s.parse().ok())
+            .filter(|p| *p != 0)
+            .ok_or_else(|| CliError::usage("--socket needs a loopback port between 1 and 65535"))?;
+        let token = std::env::var("HOBEL_INSPECT_TOKEN").map_err(|_| {
+            CliError::new("set HOBEL_INSPECT_TOKEN to the token printed by the app")
+        })?;
+        let mut stream = std::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port))
+            .map_err(|e| CliError::new(format!("127.0.0.1:{port}: {e}")))?;
+        authenticate(&mut stream, &token)?;
+        stream
+    };
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .map_err(|e| CliError::new(e.to_string()))?;
@@ -35,14 +48,71 @@ pub(crate) fn run(args: &InspectArgs) -> Result<(), CliError> {
     let reader = stream
         .try_clone()
         .map_err(|e| CliError::new(e.to_string()))?;
-    let mut reader = BufReader::new(reader);
-    let result = match &args.query {
+    let result = session(args, &mut stream, &mut BufReader::new(reader))?;
+    println!(
+        "{}",
+        serde_json::to_string(&result).map_err(|e| CliError::new(e.to_string()))?
+    );
+    Ok(())
+}
+
+#[cfg(any(not(unix), test))]
+fn authenticate(stream: &mut impl Write, token: &str) -> Result<(), CliError> {
+    if token.is_empty() || token.contains(['\r', '\n']) {
+        return Err(CliError::new("invalid HOBEL_INSPECT_TOKEN"));
+    }
+    stream
+        .write_all(token.as_bytes())
+        .and_then(|()| stream.write_all(b"\n"))
+        .map_err(|e| CliError::new(e.to_string()))
+}
+
+fn session<W: Write, R: BufRead>(
+    args: &InspectArgs,
+    stream: &mut W,
+    reader: &mut R,
+) -> Result<Value, CliError> {
+    let mut ack = None;
+    for (kind, key) in [("Highlight", &args.highlight), ("Hover", &args.hover)] {
+        if let Some(key) = key {
+            ack = Some(request(
+                stream,
+                reader,
+                json!({"version": 1, "type": kind, "key": key}),
+                "Ack",
+            )?);
+        }
+    }
+    if let Some(scale) = &args.motion_scale {
+        let scale: f32 = scale
+            .parse()
+            .map_err(|_| CliError::usage("invalid --motion-scale"))?;
+        ack = Some(request(
+            stream,
+            reader,
+            json!({"version": 1, "type": "SetMotionScale", "scale": scale}),
+            "Ack",
+        )?);
+    }
+    if let InspectQuery::Record(max_frames) = args.query {
+        request(
+            stream,
+            reader,
+            json!({"version": 1, "type": "RecordFrames", "enabled": true, "max_frames": max_frames}),
+            "Ack",
+        )?;
+    }
+    let held = ack.is_some() || matches!(args.query, InspectQuery::Record(_));
+    if held {
+        std::thread::sleep(Duration::from_millis(args.duration_ms));
+    }
+    match &args.query {
         InspectQuery::Snapshot => request(
-            &mut stream,
-            &mut reader,
+            stream,
+            reader,
             json!({"version": 1, "type": "Snapshot"}),
             "TreeSnapshot",
-        )?,
+        ),
         InspectQuery::Pick { x, y } => {
             let x: f32 = x
                 .parse()
@@ -51,58 +121,61 @@ pub(crate) fn run(args: &InspectArgs) -> Result<(), CliError> {
                 .parse()
                 .map_err(|_| CliError::usage("invalid --pick coordinate"))?;
             request(
-                &mut stream,
-                &mut reader,
+                stream,
+                reader,
                 json!({"version": 1, "type": "PickAt", "x": x, "y": y}),
                 "PickedNode",
-            )?
+            )
         }
-        InspectQuery::Frames => {
-            let mut frames = Vec::new();
-            for index in 0..240 {
-                let response = exchange(
-                    &mut stream,
-                    &mut reader,
-                    json!({"version": 1, "type": "GetFrame", "index": index}),
-                )?;
-                match response.get("type").and_then(Value::as_str) {
-                    Some("FrameRecord") => frames.push(
-                        response
-                            .get("frame")
-                            .ok_or_else(|| {
-                                CliError::new("inspector returned a frame without data")
-                            })?
-                            .clone(),
-                    ),
-                    Some("Error")
-                        if response.get("message").and_then(Value::as_str)
-                            == Some("frame index out of range") =>
-                    {
-                        break
-                    }
-                    Some("Error") => return Err(server_error(&response)),
-                    _ => {
-                        return Err(CliError::new(
-                            "inspector returned an unexpected frame response",
-                        ))
-                    }
-                }
-            }
-            Value::Array(frames)
+        InspectQuery::Record(max_frames) => {
+            request(
+                stream,
+                reader,
+                json!({"version": 1, "type": "RecordFrames", "enabled": false, "max_frames": max_frames}),
+                "Ack",
+            )?;
+            frames(stream, reader)
         }
-    };
-    println!(
-        "{}",
-        serde_json::to_string(&result).map_err(|e| CliError::new(e.to_string()))?
-    );
-    Ok(())
+        InspectQuery::Frames => frames(stream, reader),
+        InspectQuery::Controls => {
+            ack.ok_or_else(|| CliError::new("no inspector controls requested"))
+        }
+    }
 }
 
-#[cfg(not(unix))]
-pub(crate) fn run(_: &InspectArgs) -> Result<(), CliError> {
-    Err(CliError::new(
-        "inspector connections are not yet supported on this platform",
-    ))
+fn frames<W: Write, R: BufRead>(stream: &mut W, reader: &mut R) -> Result<Value, CliError> {
+    let mut frames = Vec::new();
+    for index in 0..=240 {
+        let response = exchange(
+            stream,
+            reader,
+            json!({"version": 1, "type": "GetFrame", "index": index}),
+        )?;
+        match response.get("type").and_then(Value::as_str) {
+            Some("FrameRecord") if index == 240 => {
+                return Err(CliError::new("inspector returned more than 240 frames"));
+            }
+            Some("FrameRecord") => frames.push(
+                response
+                    .get("frame")
+                    .ok_or_else(|| CliError::new("inspector returned a frame without data"))?
+                    .clone(),
+            ),
+            Some("Error")
+                if response.get("message").and_then(Value::as_str)
+                    == Some("frame index out of range") =>
+            {
+                break;
+            }
+            Some("Error") => return Err(server_error(&response)),
+            _ => {
+                return Err(CliError::new(
+                    "inspector returned an unexpected frame response",
+                ));
+            }
+        }
+    }
+    Ok(Value::Array(frames))
 }
 
 #[cfg(unix)]
@@ -143,10 +216,9 @@ fn discover() -> Result<PathBuf, CliError> {
     }
 }
 
-#[cfg(unix)]
-fn request(
-    stream: &mut UnixStream,
-    reader: &mut BufReader<UnixStream>,
+fn request<W: Write, R: BufRead>(
+    stream: &mut W,
+    reader: &mut R,
     value: Value,
     expected: &str,
 ) -> Result<Value, CliError> {
@@ -157,12 +229,14 @@ fn request(
     if response.get("type").and_then(Value::as_str) != Some(expected) {
         return Err(CliError::new("inspector returned an unexpected response"));
     }
-    let field = if expected == "TreeSnapshot" {
-        "tree"
-    } else {
-        "node"
+    let field = match expected {
+        "TreeSnapshot" => Some("tree"),
+        "PickedNode" => Some("node"),
+        _ => None,
     };
-    if response.get(field).is_none() {
+    if let Some(field) = field
+        && response.get(field).is_none()
+    {
         return Err(CliError::new(format!(
             "inspector response is missing {field}"
         )));
@@ -170,10 +244,9 @@ fn request(
     Ok(response)
 }
 
-#[cfg(unix)]
-fn exchange(
-    stream: &mut UnixStream,
-    reader: &mut BufReader<UnixStream>,
+fn exchange<W: Write, R: BufRead>(
+    stream: &mut W,
+    reader: &mut R,
     value: Value,
 ) -> Result<Value, CliError> {
     serde_json::to_writer(&mut *stream, &value).map_err(|e| CliError::new(e.to_string()))?;
@@ -198,7 +271,6 @@ fn exchange(
     Ok(response)
 }
 
-#[cfg(unix)]
 fn server_error(response: &Value) -> CliError {
     match response.get("message").and_then(Value::as_str) {
         Some(message) => CliError::new(format!("inspector: {message}")),

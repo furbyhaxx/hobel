@@ -326,10 +326,18 @@ pub struct WebArgs {
 /// Options for a local inspector query.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InspectArgs {
-    /// Explicit local socket path, or automatic discovery when absent.
+    /// Unix socket path, or loopback port on non-Unix platforms.
     pub socket: Option<PathBuf>,
     /// The requested inspector operation.
     pub query: InspectQuery,
+    /// Duration to hold recording and temporary controls, in milliseconds.
+    pub duration_ms: u64,
+    /// Key to highlight until disconnect.
+    pub highlight: Option<String>,
+    /// Key to hover until disconnect.
+    pub hover: Option<String>,
+    /// Motion scale to hold until disconnect, as a decimal string.
+    pub motion_scale: Option<String>,
 }
 
 /// One operation requested from a local inspector.
@@ -346,6 +354,10 @@ pub enum InspectQuery {
     },
     /// Return recorded frames.
     Frames,
+    /// Record up to this many frames, then return them.
+    Record(usize),
+    /// Apply temporary controls without querying the tree.
+    Controls,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

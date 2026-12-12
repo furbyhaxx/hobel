@@ -130,10 +130,18 @@ Usage:
 Usage:
   hobel screenshot [-o <out.png>] [--scene <name>] [--size <WxH>] [--tree] [--script <path>]
 ",
-        Some("inspect") => "Query a compatible local inspector socket (Unix only; the live server is not yet integrated).
+        Some("inspect") => "Inspect a running debug or tooling desktop app started with HOBEL_INSPECT=1.
 
 Usage:
-  hobel inspect [--socket <path>] [--snapshot | --pick <x,y> | --frames]
+  hobel inspect [--socket <path|port>] [--snapshot | --pick <x,y> | --frames | --record <frames>]
+                [--highlight <key>] [--hover <key>] [--motion-scale <0.1..1>]
+                [--duration-ms <0..59000>]
+
+Print JSON. --snapshot is the default unless only temporary controls are given.
+--record captures 1..240 frames. Controls and recording last --duration-ms
+(default 1000); controls reset on disconnect. --frames reads retained frames.
+Unix discovers a single socket in XDG_RUNTIME_DIR (or /tmp). On other
+platforms, pass --socket <port> and set HOBEL_INSPECT_TOKEN to the app's token.
 ",
         Some("completions") => "Print shell completion script for `hobel` and `cargo-hobel`.
 
@@ -160,7 +168,7 @@ Commands:
   doctor            Diagnose local Rust, `dx`, web, Android, and iOS toolchains
   clean             Clean Cargo and Hobel build staging directories
   screenshot        Render a headless PNG screenshot or dump the element tree
-  inspect           Query a compatible local inspector socket (Unix only)
+  inspect           Inspect a running local Hobel app
   completions       Print shell completions (`bash`, `zsh`, `fish`, `powershell`)
   help [command]    Show help for a command
 

@@ -63,7 +63,7 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
             COMPREPLY=( $(compgen -W "-o --out --scene --size --tree --script -p --package --bin --example -F --features --manifest-path --help" -- "$cur") )
             ;;
         inspect)
-            COMPREPLY=( $(compgen -W "--socket --snapshot --pick --frames --help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "--socket --snapshot --pick --frames --record --highlight --hover --motion-scale --duration-ms --help" -- "$cur") )
             ;;
         *)
             COMPREPLY=( $(compgen -W "--help" -- "$cur") )
@@ -140,7 +140,7 @@ _hobel() {
                 '*--define[Compile-time HOBEL_DEFINE_<KEY>]:kv:'
             ;;
         inspect)
-            _arguments '--socket[Inspector socket]:path:_files' '--snapshot[Read tree]' '--pick[Pick point]:x,y:' '--frames[Read recorded frames]'
+            _arguments '--socket[Socket path or loopback port]:path or port:' '--snapshot[Read tree]' '--pick[Pick point]:x,y:' '--frames[Read recorded frames]' '--record[Record frames]:frames:' '--highlight[Highlight key]:key:' '--hover[Hover key]:key:' '--motion-scale[Set motion scale]:scale:' '--duration-ms[Hold duration in milliseconds]:milliseconds:'
             ;;
         completions)
             _describe 'shell' shells
@@ -175,6 +175,11 @@ complete -c hobel -n "__fish_seen_subcommand_from inspect" -l socket -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l snapshot
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l pick -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l frames
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l record -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l highlight -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l hover -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l motion-scale -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l duration-ms -r
 "#;
 
 const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandName hobel,cargo-hobel -ScriptBlock {
@@ -196,7 +201,7 @@ const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandNam
             @('bash','zsh','fish','powershell') | Where-Object { $_ -like "$wordToComplete*" }
         }
         'inspect' {
-            @('--socket','--snapshot','--pick','--frames','--help') | Where-Object { $_ -like "$wordToComplete*" }
+            @('--socket','--snapshot','--pick','--frames','--record','--highlight','--hover','--motion-scale','--duration-ms','--help') | Where-Object { $_ -like "$wordToComplete*" }
         }
     }
 }
