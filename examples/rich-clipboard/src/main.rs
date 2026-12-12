@@ -553,14 +553,17 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     root
 }
 
+fn selected_scene(s: &mut State) {
+    s.field = TextEdit::new("Hobel copies bold, italic and coloured text.").rich();
+    s.field.focused = true;
+    let start = s.field.text.find("bold, italic").unwrap();
+    s.field.set_selection(start, start + "bold, italic".len());
+}
+
 fn main() {
     hobel::run(AppSpec::<State> {
         scenes: &[
-            ("selected", |s| {
-                s.field = TextEdit::new("Hobel copies bold, italic and coloured text.").rich();
-                s.field.focused = true;
-                s.field.set_selection(12, 24);
-            }),
+            ("selected", selected_scene),
             ("decorations", State::decorations_scene),
             ("pill-copy", State::pill_copy_scene),
             ("ime-option-as-alt", State::ime_option_as_alt_scene),
@@ -627,9 +630,7 @@ mod tests {
 
         // Select text in the field: the floating bar mounts over the selection's line boxes.
         rt.update(|s, tx| {
-            s.field = TextEdit::new("Hobel copies bold, italic and coloured text.").rich();
-            s.field.focused = true;
-            s.field.set_selection(12, 24);
+            selected_scene(s);
             tx.instant();
         });
         rt.frame(0.0);

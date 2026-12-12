@@ -464,14 +464,14 @@ fn styled_links_inside_paragraphs_and_headings_stay_inline_while_link_containers
                         "See the setup guide and hobel_export docs for details.",
                         vec![
                             crate::Span::new(8, 19).color(accent).underline(accent),
-                            crate::Span::new(24, 35).mono(),
-                            crate::Span::new(36, 40).weight(700.0),
+                            crate::Span::new(24, 36).mono(),
+                            crate::Span::new(37, 41).weight(700.0),
                         ],
                     )
                     .key("prose")
                     .font(crate::tok::type_::BODY)
                     .link(crate::Link::new(8..19, "https://example.com/setup"))
-                    .link(crate::Link::new(24..40, "https://example.com/export")),
+                    .link(crate::Link::new(24..41, "https://example.com/export")),
                 )
                 .child(
                     crate::rich("Read the API", vec![crate::Span::new(9, 12).color(accent)])

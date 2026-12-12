@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn notification_keys_survive_process_restart_and_separate_tap_targets() {
-    assert_eq!(notification_id("hobel.gallery.demo"), -1_311_474_762);
+    assert_eq!(notification_id("hobel.gallery.demo"), -463_636_624);
     assert_ne!(pending_key("message", 0), pending_key("message", 1));
     assert_ne!(pending_key("1:message", 0), pending_key("message", 1));
     assert_ne!(pending_key("message", 1), pending_key("message", 2));

@@ -4,7 +4,7 @@
 //! working directory, and raw `OsString` arguments as length-prefixed TLV records:
 //!
 //! ```text
-//! MAGIC_V3 (16 bytes) | body_len: u32 LE | record*
+//! MAGIC_V3 | body_len: u32 LE | record*
 //! record = tag: u8 | len: u32 LE | payload: [u8; len]
 //! ```
 //!
@@ -59,7 +59,7 @@ pub(super) const MAGIC_V2: &[u8] = b"hobel-instance 2\0";
 pub(super) const MAGIC_V3: &[u8] = b"hobel-instance 3\0";
 /// Shared byte length of `MAGIC_V2` and `MAGIC_V3`.
 #[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
-pub(super) const MAGIC_LEN: usize = 16;
+pub(super) const MAGIC_LEN: usize = MAGIC_V3.len();
 /// Byte length of the v2/v3 header (`MAGIC_*` plus little-endian `u32` body length).
 #[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
 pub(super) const HEAD_LEN: usize = MAGIC_LEN + 4;

@@ -621,7 +621,10 @@ fn link_hover_alone_exposes_link_a11y_role_and_web_mirror_without_click_action()
                 .key("doc")
                 .font(TextStyle::new(14.0, 400.0).lh(20.0))
                 .w(240.0)
-                .link(Link::new(6..15, "https://example.com/hobel"))
+                .link(Link::new(
+                    6.."Visit Hobel docs".len(),
+                    "https://example.com/hobel",
+                ))
                 .on_link_hover(|_: &mut (), _, _, _| {}),
         )
     }

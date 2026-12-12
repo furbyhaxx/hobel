@@ -179,17 +179,20 @@ struct App {
 
 fn scene_view(s: &App, _: &mut Cx<App>) -> El {
     let body = "Read Hobel Docs or open key or bad scheme or chip here.";
-    // "Hobel Docs" = 5..14, "open key" = 18..26, "bad scheme" = 30..40, "chip" = 44..48
+    let span = |name: &str| {
+        let start = body.find(name).unwrap();
+        start..start + name.len()
+    };
     let mut t = text(body)
         .key("doc")
         .font(TextStyle::new(14.0, 400.0).lh(20.0))
         .w(420.0)
         .selectable(s.selectable)
         .link_menu(s.link_menu_on)
-        .link(Link::new(5..14, "https://example.com/docs"))
-        .link(Link::new(18..26, "doc-42").href("https://example.com/doc-42"))
-        .link(Link::new(30..40, "internal-key"))
-        .link(Link::new(44..48, "https://example.com/chip").role("button"));
+        .link(Link::new(span("Hobel Docs"), "https://example.com/docs"))
+        .link(Link::new(span("open key"), "doc-42").href("https://example.com/doc-42"))
+        .link(Link::new(span("bad scheme"), "internal-key"))
+        .link(Link::new(span("chip"), "https://example.com/chip").role("button"));
     if s.with_on_link {
         t = t.on_link(|s: &mut App, id, tx| s.opened.push((id.to_owned(), tx.link_rect())));
     }
@@ -271,7 +274,7 @@ fn right_click_opens_default_link_menu_runs_open_copy_link_and_preserves_selecti
 
     // 3. With an active selection spanning the link, right-clicking keeps the selection intact;
     // Copy copies selected text + HTML, and Copy Link copies the link URL.
-    rt.update(|_, tx| tx.select_text("doc", 0..14));
+    rt.update(|_, tx| tx.select_text("doc", 0.."Read Hobel Docs".len()));
     rt.frame(0.0);
     assert_eq!(rt.selected_text().as_deref(), Some("Read Hobel Docs"));
     rt.secondary_down(x, y);
@@ -479,9 +482,9 @@ fn keyboard_touch_accesskit_and_labels_drive_the_default_link_menu() {
         ("copy", "Copier", false),
     ]);
     rt.resolve_popup(None).unwrap();
+
     rt.frame(0.0);
 }
-
 
 #[test]
 fn accesskit_and_context_menu_reject_unsafe_href_and_id_schemes() {
