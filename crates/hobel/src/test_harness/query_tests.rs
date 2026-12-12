@@ -110,6 +110,147 @@ fn role_and_name_uses_accessibility_labelled_by() {
 }
 
 #[test]
+fn names_and_actions_use_element_identity_without_unique_keys() {
+    fn view(_: &Vec<&'static str>, _: &mut Cx<Vec<&'static str>>) -> El {
+        col()
+            .size(200.0, 200.0)
+            .child(text("Unkeyed name").key("unkeyed-label"))
+            .child(
+                el().role("button")
+                    .labelled_by("unkeyed-label")
+                    .size(80.0, 30.0)
+                    .on_press(|events: &mut Vec<&'static str>| events.push("unkeyed")),
+            )
+            .child(
+                col().child(text("First name").key("first-label")).child(
+                    el().key("duplicate")
+                        .role("button")
+                        .labelled_by("first-label")
+                        .size(80.0, 30.0)
+                        .on_press(|events: &mut Vec<&'static str>| events.push("first")),
+                ),
+            )
+            .child(
+                col().child(text("Second name").key("second-label")).child(
+                    el().key("duplicate")
+                        .role("button")
+                        .labelled_by("second-label")
+                        .size(80.0, 30.0)
+                        .on_press(|events: &mut Vec<&'static str>| events.push("second")),
+                ),
+            )
+    }
+    let mut app = TestApp::new((200.0, 200.0), Vec::new(), view);
+    for name in ["Unkeyed name", "First name", "Second name"] {
+        assert_eq!(
+            app.query(By::role_and_name("button", name)).count(),
+            1,
+            "{name}"
+        );
+        assert!(app.invoke_a11y_action(
+            By::role_and_name("button", name),
+            accesskit::Action::Click,
+            None
+        ));
+    }
+    assert_eq!(app.state().as_slice(), &["unkeyed", "first", "second"]);
+    assert!(!app.invoke_a11y_action(
+        By::role_and_name("button", "Second name"),
+        accesskit::Action::Expand,
+        None
+    ));
+}
+
+#[test]
+fn queries_clip_to_viewport_and_click_visible_portion() {
+    fn view(_: &usize, _: &mut Cx<usize>) -> El {
+        el().size(200.0, 200.0)
+            .child(
+                el().key("outside")
+                    .absolute(120.0, 0.0)
+                    .size(20.0, 20.0)
+                    .rotate(0.4),
+            )
+            .child(
+                el().key("corner")
+                    .absolute(100.0, 100.0)
+                    .size(40.0, 40.0)
+                    .rotate(std::f32::consts::FRAC_PI_4),
+            )
+            .child(
+                el().key("partial")
+                    .absolute(80.0, 10.0)
+                    .size(80.0, 40.0)
+                    .on_press(|count: &mut usize| *count += 1),
+            )
+    }
+    let mut app = TestApp::new((100.0, 100.0), 0, view);
+    assert!(app.query(By::key("outside")).absent());
+    assert!(app.query(By::key("corner")).absent());
+    assert_eq!(app.query(By::key("outside").include_hidden()).count(), 1);
+    app.click_by(By::key("partial"));
+    assert_eq!(*app.state(), 1);
+}
+
+#[test]
+fn rotated_clip_uses_the_visible_polygon() {
+    fn view(_: &usize, _: &mut Cx<usize>) -> El {
+        el().size(150.0, 150.0).child(
+            el().absolute(50.0, 50.0)
+                .size(40.0, 40.0)
+                .rotate(std::f32::consts::FRAC_PI_4)
+                .clip_rounded(0.0)
+                .child(
+                    el().key("inside")
+                        .absolute(30.0, 10.0)
+                        .size(20.0, 20.0)
+                        .on_press(|count: &mut usize| *count += 1),
+                )
+                .child(el().key("outside").absolute(45.0, 0.0).size(10.0, 10.0)),
+        )
+    }
+    let mut app = TestApp::new((150.0, 150.0), 0, view);
+    assert!(app.query(By::key("outside")).absent());
+    assert_eq!(app.query(By::key("outside").include_hidden()).count(), 1);
+    app.click(By::key("inside"));
+    assert_eq!(*app.state(), 1);
+}
+
+#[test]
+fn semantic_flow_focuses_types_and_submits() {
+    #[derive(Default)]
+    struct Form {
+        edit: crate::TextEdit,
+        submitted: String,
+    }
+    fn view(state: &Form, _: &mut Cx<Form>) -> El {
+        col()
+            .size(200.0, 100.0)
+            .child(
+                crate::text_input(&state.edit, crate::TextStyle::new(14.0, 400.0))
+                    .role("textbox")
+                    .label("Name")
+                    .single_line()
+                    .size(180.0, 40.0)
+                    .on_edit(|state: &mut Form| &mut state.edit),
+            )
+            .child(
+                el().role("button")
+                    .label("Submit")
+                    .size(100.0, 40.0)
+                    .on_press(|state: &mut Form| state.submitted = state.edit.text.clone()),
+            )
+    }
+    let mut app = TestApp::new((200.0, 100.0), Form::default(), view);
+    app.click(By::role_and_name("textbox", "Name"));
+    app.type_text("Hobel");
+    app.press_key(crate::Key::Backspace);
+    app.type_text("l");
+    app.click(By::role_and_name("button", "Submit"));
+    assert_eq!(app.state().submitted, "Hobel");
+}
+
+#[test]
 fn settle_timeout_lists_each_timer() {
     fn timers(_: &(), _: &mut Cx<()>) -> El {
         el().size(50.0, 50.0).on_mount(|_: &mut (), tx| {
