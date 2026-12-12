@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 16
+  revision: 17
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-12T17:17:49+01:00"
+  updated_at: "2026-12-12T17:39:03+01:00"
   created_by: "codex"
   updated_by: "nukii"
   changelog:
-    - revision: 16
-      reason: "Keep the Fluent and inspector plans distinct"
-      changes: ["Assigned the Fluent follow-up PLAN-0015 and updated its links"]
+    - revision: 17
+      reason: "Separate Linux renderer verification from the remaining Windows checks"
+      changes: ["Record the independent image test result and the adapters still to check"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -22,7 +22,7 @@ Finish the existing Fluent 2 follow-up using the implemented Field Notes gallery
 
 ## Current state and execution order
 
-The [verification log](evidence/verification.md) records the exact existing commands, captures and host limitations. Button variants, command/breadcrumb overflow and standalone tags have focused automated coverage and gallery examples. Fluent Table/DataGrid, reusable title-bar search, scoped themes and motion policy are implemented; their remaining work is detailed below. Package tests, gallery tests, WebAssembly builds and workspace compilation have passed. The Hobel core suite still has a reproducible image comparison failure.
+The [verification log](evidence/verification.md) records commands, captures and host limitations. Button variants, command/breadcrumb overflow and standalone tags have focused automated coverage and gallery examples. Fluent Table/DataGrid, reusable title-bar search, scoped themes and motion policy are implemented; their remaining work is detailed below. Package tests, gallery tests, WebAssembly builds and workspace compilation have passed. The independent image comparison passes on Linux. Windows adapter verification remains open.
 
 | Order | Item | Start and remaining outcome |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ The [verification log](evidence/verification.md) records the exact existing comm
 | 3 | [B-0023](../../backlog/B-0023-fluent-title-bar-search.md) | Finish physical title-bar, Snap Layouts and spoken search checks. |
 | 4 | [B-0025](../../backlog/B-0025-fluent-motion-policy.md) | Investigate the intermittent loading timing finding and finish motion audits and native visual checks. |
 | 5 | [B-0026](../../backlog/B-0026-fluent-accessibility-verification.md) | Run the cross-control keyboard, speech, appearance, actual text scaling, DPI and browser zoom matrix after relevant fixes. |
-| 6 | [B-0027](../../backlog/B-0027-cpu-gpu-image-parity.md) | Diagnose the independent core image comparison failure and restore the full core test gate. |
+| 6 | [B-0027](../../backlog/B-0027-cpu-gpu-image-parity.md) | Verify the independent image comparison and core suite on Windows. |
 | 7 | Integration | Re-run affected suites, the full required gates and native checks; update evidence and close each resolved item with the implementation that resolves it. |
 
 Items 1–4 and 6 can be investigated independently. The final matrix depends on the relevant product fixes; it need not wait to collect evidence for unaffected components. A missing foreground desktop is a host constraint, not a passed check.
@@ -78,7 +78,7 @@ If an environment cannot run a scenario, leave the row and its backlog item open
 
 ## 6. Core renderer test gate (B-0027)
 
-The original one-byte CPU/GPU cross-comparison fails on Intel DX12 while WARP passes. The replacement fixture compares both outputs independently to an f64 ideal with a one-byte per-channel bound, including alpha, rounded edges and fractional crops; the cross-renderer bound follows as two bytes. The standalone oracle passed on both adapters, but the focused Cargo test and complete Hobel suite must still run. Reproduce any remaining failures and preserve the independent reference and strict per-renderer bound.
+The original one-byte CPU/GPU cross-comparison failed on Intel DX12 while WARP passed. The replacement fixture compares both outputs independently to an f64 ideal with a one-byte per-channel bound, including alpha, rounded edges and fractional crops; the cross-renderer bound follows as two bytes. The standalone oracle passed on both Windows adapters and the focused Cargo test passed on Linux. Run the Cargo test on Intel DX12 and WARP and the complete Hobel suite on Windows. Preserve the independent reference and strict per-renderer bound.
 
 ## 7. Integration, evidence and closeout
 

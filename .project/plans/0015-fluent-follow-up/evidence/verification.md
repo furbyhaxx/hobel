@@ -82,6 +82,8 @@ On Windows, the former image test reproduced with Intel DX12: 1,020 of 6,144 pix
 
 A separate f64 reference checked every pixel, including the rounded corners and fractional crop. Both the CPU and each GPU result stayed within one byte per channel of the reference on Intel and WARP. A mutation of the same channel in both outputs was rejected. This is a standalone probe using the public image draw path; the focused Cargo test using the current fixture remains to be run. The new test retains the per-renderer one-byte oracle and therefore allows an at-most-two-byte cross-renderer difference only when both outputs separately satisfy that bound. Direct3D's [conversion and blending precision specification](https://microsoft.github.io/DirectX-Specs/d3d/archive/D3D11_3_FunctionalSpec.htm) explains why sRGB decoding and fixed-point blending need not make identical rounding choices.
 
+The Linux integration run on 2026-12-12 passed `render::cpu_boot::shade::tests::valid_image_matches_independent_reference` with strict paint checks enabled. The test ran with the default GPU backend. The Windows probe above used captured output; a native Cargo run on Intel DX12 and WARP remains open.
+
 To reproduce the current fixture on the default adapter and then WARP on Windows:
 
 ```powershell
