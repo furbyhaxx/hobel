@@ -854,3 +854,6 @@ mod tests;
 #[cfg(test)]
 #[path = "keep_modal_tests.rs"]
 mod modal_tests;
+#[cfg(test)]
+#[path = "keep_text_tests.rs"]
+mod text_tests;
