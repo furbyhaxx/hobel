@@ -1,1 +1,0 @@
-- Hobel Fluent adds NavigationView for adaptive panes and icon rails, keyboard-operable TabBar, and breadcrumb overflow. Field Notes uses them for workspace navigation, gallery categories, and its note editor.

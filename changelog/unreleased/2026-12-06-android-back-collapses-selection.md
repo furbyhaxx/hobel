@@ -1,1 +1,0 @@
-- On Android, Back closing the text toolbar now also collapses the selection, as in Android's own text fields: a field keeps a caret at the selection's moving end, and selected static text is deselected.

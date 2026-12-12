@@ -1,1 +1,0 @@
-- Finish a running entrance when an element changes its transition to immediate, so an open Fluent popover responds to a live reduced-motion change.

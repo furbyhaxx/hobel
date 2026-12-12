@@ -1,1 +1,0 @@
-- On Android, Hobel now tries Vulkan before loading GLES, avoiding GLES device-limit warnings when Vulkan works and retaining GLES for devices that need it.

@@ -1,1 +1,0 @@
-- Android apps now receive live system text size, reduced motion, high contrast, and accent colors, plus visibility, focus, rest, and memory-warning callbacks. Hobel releases disposable render caches in the background while preserving app state, and reports approximate keyboard overlap on Android 8–10.

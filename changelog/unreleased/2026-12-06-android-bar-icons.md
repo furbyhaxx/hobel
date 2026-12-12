@@ -1,1 +1,0 @@
-- On Android, `HobelActivity`'s status and navigation bar icons now follow the system's light or dark mode, as Hobel's content does, so they stay readable over a light page even when the manifest uses a dark theme such as `Theme.DeviceDefault.NoActionBar`.

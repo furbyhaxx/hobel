@@ -1,1 +1,0 @@
-- Expose selected and unselected grid rows to Windows UI Automation through SelectionItem, and report selected rows from the grid's Selection pattern.

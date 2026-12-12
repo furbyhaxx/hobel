@@ -1,1 +1,0 @@
-- `process_age` (and the debug first-frame warning built on it) measures from when the app's code first ran when started by `cargo run` on macOS and Linux, where cargo execs the app in its own process: the build no longer counts as "setup in `main` before `run`", so `cargo run` and `hobel dev` stop warning about launches the app never spent.

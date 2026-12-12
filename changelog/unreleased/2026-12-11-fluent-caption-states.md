@@ -1,1 +1,0 @@
-- Use neutral resting glyphs in Fluent window chrome, accent fills on minimize and maximize hover and press, and Windows red on close hover.

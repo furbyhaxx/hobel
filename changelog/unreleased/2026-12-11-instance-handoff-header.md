@@ -1,1 +1,0 @@
-- Derive the single-instance launch header length from the protocol prefix so Hobel can decode launches from a second instance after the rename.

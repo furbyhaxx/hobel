@@ -1,1 +1,0 @@
-- Fluent tooltips use Hobel’s hover timing, placement, keyboard focus and Escape dismissal.

@@ -1,1 +1,0 @@
-- Android now supports mouse hover, smooth wheel scrolling, and right-click menus, plus pen hover and predictive Back. Text selected with a mouse shows the text toolbar without touch handles. Hobel handles Back when there is a local target and otherwise lets Android animate the return to the previous screen or Home; an open text toolbar closes first, before the keyboard.

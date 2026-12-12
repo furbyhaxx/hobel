@@ -1,1 +1,0 @@
-- Fix second-launch argument handoff with the Hobel header. Pin PsychoScript 0.2.1 from crates.io and use `hobel-tiny-skia-path` for the local text dependency. Update the macOS and Windows AccessKit patches together with Hobel so long text fields keep their line metadata. GPU and text caches rebuild once under the new identifiers.

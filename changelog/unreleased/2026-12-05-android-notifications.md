@@ -1,1 +1,0 @@
-- `hobel-notify` supports native Android notifications, including the permission prompt, optional sound, and taps on the notification or its buttons even after Android stops the app process.

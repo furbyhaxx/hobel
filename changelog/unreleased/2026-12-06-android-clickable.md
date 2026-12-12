@@ -1,1 +1,0 @@
-- Android: Hobel vendors `accesskit_android` with a patch so controls that support a click report `isClickable`, which UiAutomator's `By.clickable`, Espresso and Accessibility Scanner read. Apps that build Hobel for Android add `accesskit_android` to their `[patch.crates-io]` list at the same rev.

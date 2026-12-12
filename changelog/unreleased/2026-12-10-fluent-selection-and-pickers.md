@@ -1,1 +1,0 @@
-- Hobel Fluent gives enabled actions a pointing hand, uses regular-weight button labels and clearer hover fills, and styles radio, checkbox and slider indicators with the current accent. Field Notes adds reusable breadcrumbs, circular progress, dropdowns, fuzzy note selection and editable color, time and number controls.

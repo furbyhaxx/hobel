@@ -1,1 +1,0 @@
-- Android apps can use `Player`, `Video`, and `Thumbnails` for video playback, seeking, and extracting still frames. The Android gallery includes a sample clip, test tone, and microphone meter.

@@ -1,1 +1,0 @@
-- **Skip `.git` pointer files in `hobel-cli` file watching:** `watch::is_ignored_file` and `watch::walk_files` now skip regular `.git` files (used by git submodules and linked worktrees) as well as `.git` directories, preventing Git metadata pointers from entering `hobel dev` source snapshots and mirrors while keeping `.gitignore` and `.gitmodules` tracked.

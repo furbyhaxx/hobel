@@ -1,1 +1,0 @@
-- Add `TreeItem::leading(El)` for vertically centred, press-isolated leading content between a tree row's disclosure chevron and icon/label, and `Tree::checkboxes(get, set)` for tri-state checkbox trees with Space toggling and `treeitem` accessibility `checked`/`unchecked`/`mixed` states.

@@ -1,1 +1,0 @@
-- Android apps can use `AppDirs`, `Prefs`, `hobel_i18n::system_languages()` and `Cx::system_languages` at startup without setting environment variables. Hobel uses the app's sandbox and refreshes the preferred languages, and redraws pages that read them, when the Android configuration changes.

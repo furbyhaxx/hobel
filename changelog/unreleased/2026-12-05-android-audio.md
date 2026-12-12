@@ -1,1 +1,0 @@
-- Android apps can play streaming PCM and record the microphone to AAC or WAV. `Recorder` requests microphone access through the Android permission prompt.

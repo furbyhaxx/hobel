@@ -1,1 +1,0 @@
-- Add Fluent Carousel, Image, Icon, Text and Link. Kit shares carousel rotation state, and Hobel makes reduced-motion settings available to input handlers and window polls.

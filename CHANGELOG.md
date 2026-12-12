@@ -1,11 +1,399 @@
 # Changelog
 
-Hobel has no releases yet; consumers pin `dev` revs. This lists changes that can move an app's output
-without a code change (goldens, layout, input), newest first, with the rev that introduced each.
+Release tags identify workspace snapshots. Apps can also pin a `dev` revision.
+Check these notes before updating: layout, input and golden output can change without app edits.
 
 ## dev
 
-- Hot reload (`hobel/hot`, `hobel dev`, and `scripts/hobel-dev`): allow value-only `const` edits (primitives, `&str`, fixed arrays, slices, tuples, and literal values in pure value constructors when not used in layout/type/discriminant/`const fn`/`static` contracts) to patch live without a restart, and re-run `AppSpec::setup` / `OverlaySpec::setup` through the patch table on each live edit before the view recommits.
+## v0.0.8 — 2026-12-12
+
+- The window's live region now has the same `hobel-window-announcer` key in accessibility trees on every platform. Debug paint checks read their settings during warm-up so the first reused frame stays allocation-free.
+
+- Show the Standard and Compact menus side by side in Kit Gallery without covering either popup.
+
+- Fix second-launch argument handoff with the Hobel header. Pin PsychoScript 0.2.1 from crates.io and use `hobel-tiny-skia-path` for the local text dependency. Update the macOS and Windows AccessKit patches together with Hobel so long text fields keep their line metadata. GPU and text caches rebuild once under the new identifiers.
+
+- **Nested gestures.** Touch presses, axis-constrained drags, scroll views and active text
+  selection now compete per pointer; a second finger cancels the single-finger gesture before a
+  pinch, and removing a candidate cancels its pending gesture. Competing mouse drags use the same
+  arena, and Windows pen contacts use a smaller movement threshold than fingers.
+
+- Expose table and grid headers to Windows UI Automation, so assistive technologies can associate mounted cells with their row and column headings.
+
+- Field Notes uses the Fluent motion preference for progress and result transitions. Reduced motion shows the loading state immediately, and normal motion fades each result as a single surface.
+
+- Derive the single-instance launch header length from the protocol prefix so Hobel can decode launches from a second instance after the rename.
+
+- Headless capture now honors an app's effect pipeline warmup setting before running scripted interactions, so the first use of an opted-in effect can reuse its compiled pipeline.
+
+- Provide shared Fluent motion presets for selection feedback and page layout, and use them for navigation indicators and gallery pages. Reduced motion and forced colors resolve both presets to immediate changes.
+
+- Finish a running entrance when an element changes its transition to immediate, so an open Fluent popover responds to a live reduced-motion change.
+
+- Expose selected and unselected grid rows to Windows UI Automation through SelectionItem, and report selected rows from the grid's Selection pattern.
+
+- Clear row selection with Escape in cell-navigable grids while retaining the active cell. Scale Fluent table and grid text with the system text size.
+
+- Scale Fluent buttons and tags with the system text size, wrap compound button text, keep toast layers mounted when popovers open, and warm the gallery's overlay isolation pipeline after startup.
+
+- Use shared Fluent presence transitions for overlays, drawers and disclosures, with immediate changes under reduced motion and system contrast.
+
+- Add Fluent menu and split buttons that use shared command menus, and use width-based overflow in Fluent command bars and breadcrumbs. Keep keyboard focus on the overflow trigger when a focused command moves into the menu.
+
+- Add Fluent theme scopes for local accent, surface, density and elevation, including scoped popovers and a Field Notes preview that can change accent while open.
+
+- Add Fluent SuggestingSearchBox with keyboard navigation and an anchored result list, and use it in the Field Notes title bar.
+
+- Add Fluent Tag and TagGroup for informational, selectable and dismissible chips, and reuse their chip styling in TagPicker.
+
+- Add Fluent Table and DataGrid over Hobel Kit's virtualized table and CompoundButton with accessible supporting text. Try the sortable archive and note preview in Field Notes.
+
+- Use neutral resting glyphs in Fluent window chrome, accent fills on minimize and maximize hover and press, and Windows red on close hover.
+
+- Follow live Windows accent changes from the applied palette and deliver programmatic screen-reader announcements through a dedicated UI Automation notification.
+
+- Add Fluent Skeleton and Spinner with shared placeholder geometry and a route summary exhibit that keeps focus and panel size through indeterminate progress, measurable progress, completion and failure.
+
+- Add Fluent Carousel, Image, Icon, Text and Link. Kit shares carousel rotation state, and Hobel makes reduced-motion settings available to input handlers and window polls.
+
+- Add Fluent Avatar, Persona and AvatarGroup with presence markers and keyboard-accessible overflow. Kit keeps image fallbacks and preserves whole graphemes when deriving initials.
+
+- Add Fluent Expander, Accordion, Card and Divider. Hobel Kit shares keyed expansion state, and Hobel exposes explicitly oriented separators to assistive technology.
+
+- Add Fluent InfoBar, MessageBar, InfoBadge and Toaster. Hobel Kit shares a window notification queue with timed dismissal, announcements and one-shot actions.
+
+- Add Fluent MenuBar, CommandBar, Toolbar and Ribbon with shared Hobel Kit commands, keyboard navigation, shortcut dispatch and adaptive overflow.
+
+- Add Fluent RatingControl with whole and half-star steps, optional clearing, and read-only and disabled states. Hobel Kit shares its keyboard, pointer, touch and accessibility behavior.
+
+- Add Fluent CalendarView, TimePicker and ColorPicker. Hobel Kit shares the calendar model, transactional time choices and editable RGB, HSV, hex and opacity values with the Field Notes showcase.
+
+- Add Fluent list rows, sortable groups, a desktop file-drop zone, and a checked TreeView backed by cascading Kit tree state.
+
+- Add Fluent Popover, Flyout, TeachingTip, and Drawer with a shared Kit side panel for inline and modal layouts.
+
+- Fluent tooltips use Hobel’s hover timing, placement, keyboard focus and Escape dismissal.
+
+- Inspect a running desktop window with `HOBEL_INSPECT=1` and `hobel inspect`: pick elements, highlight them, slow motion and record frames. `TestApp` adds scoped semantic queries and virtual-clock settling diagnostics. Paint reuse counts each copied node once.
+
+- Add Fluent Field, Label, InfoLabel, PasswordBox, TextArea, NumberBox and SpinButton. Hobel Kit editors support shared field semantics, custom field surfaces and a secure password reveal that restores editor focus. Multiline editors can opt into inserting a paragraph on Enter.
+
+- Custom element shaders can opt into the visibility-gated runtime clock with `ShaderSpec::uses_time(true)`, supply plain-data parameters with `ShaderParams`, verify WGSL and parameter descriptors in tests or build scripts with `check_shader!`, and declare neighborhood sampling with `ShaderSpec::filter_reach`. Compatible consecutive backdrop blurs can share a capture with `El::backdrop_group`; blur captures include the neighboring texels needed for edge sampling.
+
+- Hobel Fluent adds editable ComboBox, AutoSuggestBox and TagPicker controls. The Field Notes gallery demonstrates fuzzy choices, free-text queries and tag removal, and uses the same Kit suggestion navigation in its title-bar search.
+
+- Hobel Fluent adds NavigationView for adaptive panes and icon rails, keyboard-operable TabBar, and breadcrumb overflow. Field Notes uses them for workspace navigation, gallery categories, and its note editor.
+
+## v0.0.7 and earlier
+
+- CI: run `hobel-cli` unit and integration tests (`cargo test -p hobel-cli --all-targets --no-fail-fast`) in the scheduled and manual Linux, Windows, and macOS test workflows.
+
+- Fix `scripts/hobel-dev` `staged_workspace()` to match CRLF (`\r\n`) `[workspace]` headers so mirrored workspace manifests prune unstaged `members` and `default-members` on Windows-origin `Cargo.toml` files.
+
+- `scripts/hobel-dev`: exclude Git submodule gitlinks (`160000`), directory entries from `git ls-files`, and non-regular files in `inputs()` so nested submodule crates no longer abort source collection.
+
+- `hobel-edit`: rebase surviving `TextEdit` replacement and concealed display ranges on `undo` and `redo` (including across coalesced typing, newlines, undo groups, and multi-caret edits) so edits before an untouched transform no longer leave its range shifted (#3277).
+
+- `hobel-kit`: added composable headless primitives under `hobel_kit::headless` (`Button`, `Toggle`, `Switch`, `Checkbox`, `Disclosure`, `DisclosureState`, `Listbox`, `Menu`, `Tabs`, `Popover`, `RovingFocus`/`ListNav`, `FloatingPlacement`, and `Dismiss` helpers) and exposed reusable styling/interaction utilities (`Kit` surface/focus/disabled helpers, `ButtonSkin`, `Acts`, `Grip`, `list_nav`, `over`, `press_over`, and `Placement::{split, from_parts, opposite_side}`) while keeping existing styled components unchanged.
+
+- **iOS native shell (`HobelView`, `hobel::run`, and Swift/ObjC embedding).** Added `crates/hobel/src/platform/ios/` with a `UIView`/`CAMetalLayer`-backed `HobelView`, `CADisplayLink` frame pacing driven by a pure `hobel::machine` state machine (pausing at rest and in the background), `UITouch` forwarding, `safeAreaInsets` -> `Cx::safe_area()`, trait-collection dark mode -> `Cx::system_dark()`, `hobel::run` / `App::run` -> `UIApplicationMain` startup, `hobel::ios::view` / `view_app` and `hobel_ios_view_*` C FFI hooks for UIKit/SwiftUI embedding, shared Apple `main_queue::on_main_after` and `hobel-text` CoreFoundation collation/fallback tables on iOS, and the `examples/ios-hello` example and `IOS.md` guide. (#803)
+
+- `hobel-fx`: replace cross-crate `include_str!("../../hobel/src/shaders/clip.wgsl")` in `pipes.rs` with a crate-local `src/shaders/clip.wgsl` kept byte-identical to `hobel::render::CLIP_WGSL` by tests, fixing builds under name-version vendoring (such as Nix `importCargoLock`) and `cargo package` without adding a runtime dependency on `hobel`.
+
+- **Browser notifications:** `hobel-notify` can now post and dismiss system notifications on secure sites after the user grants permission. It uses the app's service worker when one is active, including on Android Chrome, and falls back to page notifications on desktop. Apps can handle notification clicks with `on_click`.
+
+- The workspace now uses **Hobel** names (`hobel`, `hobel-*`, Android `dev.hobel.*` / `HobelActivity`, iOS `HobelView` / `CHobelView`, `[profile.hobel-hot]` and `HOBEL_*` environment variables). Configure apps in one `Hobel.toml` (`[app]`, `[app.capabilities]`, `[assets]`, `[run]`, `[build.*]`, `[flavors.*]`). Use `hobel` or `cargo hobel` with `create`, `run` (including a localhost web server), `build` (`desktop`, `web`, `apk`, `aab`, `macos`, `ios`, `ipa`), `install`, `devices`, `emulators`, `logs`, `test`, `check`, `audit`, `doctor`, `clean`, `screenshot`, and `completions`.
+
+- Hobel Fluent gives enabled actions a pointing hand, uses regular-weight button labels and clearer hover fills, and styles radio, checkbox and slider indicators with the current accent. Field Notes adds reusable breadcrumbs, circular progress, dropdowns, fuzzy note selection and editable color, time and number controls.
+
+- Hobel follows changes to the Windows system accent and supports a bottom-edge focus indicator. Hobel Fluent uses them for editable fields, selection and caption controls. Field Notes adds breadcrumb interaction, selection and range controls, a tree, calendar, menus, modal dialog, tooltip, scratchpad window and a searchable catalog of Microsoft's Regular and Filled Fluent System Icons.
+
+- Add `hobel-fluent` with Fluent-themed buttons, switches, panels, navigation, search, and a custom window title bar. The Field Notes showcase demonstrates them in a responsive desktop app. Hobel's Windows caption buttons now follow the system contrast palette.
+
+- Hobel Fluent's Field Notes showcase now has an adaptive navigation pane, a two-column overview, editable and archived notes, and keyboard-driven suggestions over the current page. Hobel can center a title-bar control around native caption reservations and size an anchored dropdown to its field.
+
+- Added `FileHandle::uri()`, `FileHandle::modified_ms()`, `FileHandle::from_uri()`, and Android SAF tree `COLUMN_SIZE`/`COLUMN_LAST_MODIFIED` metadata so apps can persist and incrementally diff Storage Access Framework files across launches.
+
+- Android: added `hobel::android::install_apk` (`HobelView.installApk` + read-only `/apk/` route in `HobelCaptureProvider`) to stage local APK updates into `cacheDir/hobel-updates/`, prompt for `REQUEST_INSTALL_PACKAGES` if needed, and launch Android's package installer via `content://`.
+
+- Android: kept Vulkan command pools warm across frames in `wgpu-hal` (avoiding per-frame Adreno `kgsl` page churn and `vkAllocateCommandBuffers` stalls), compiled Android per-kind pinned pipelines for `Rgba16Float` isolated layers and `Kind::Layer` composites, skipped expensive per-button `TopAppBar::overlay` backdrop blurs and unnecessary `BottomSheet`/`ProgressButton` offscreen layers on Android, and added `BottomSheetState::open_with` plus improved single-detent and scroll-pull downward dismissal in `hobel-kit`.
+
+- Out-of-the-box mobile and large-app performance: Android and iOS default `FontSmoothing` to `Off` (staying on the Classic CPU R8 glyph atlas without a frame-1 Windfoil shader switch); Vulkan backends persist a `wgpu::PipelineCache` on disk and load build-time precompiled SPIR-V 1.0 uber shaders via `PASSTHROUGH_SHADERS` (falling back to WGSL if refused); Android uses 8-bit `Rgba8Unorm` isolated layers, adds swapchain `COPY_SRC` lazily on first backdrop blur, uses compact pinned shaders (including 3-vec4 plain-rect and simple-glyph fast paths) inside layers, batches `MotionEvent` history via `nativeTouchBatch`, hands Choreographer `frameTimeNanos` into `FrameClock`, steps CPU layout/paint before `vkAcquireNextImageKHR`, runs Vulkan `finish`/`submit`/`present` off the UI thread on a display-priority `PresentWorker`, skips unnecessary post-encoder `device.poll(Poll)`, applies selective `<15%`-area partial damage with `VK_KHR_incremental_present`, and wires `App::on_frame_encoded`; `hobel-kit` adds virtualized-by-default `ListView::builder`, auto-memoizes `Navigator`'s hidden previous route across top-route commits, defaults `NavigationBar` and `TopAppBar` to translucent elevated fills without live backdrop blur (opt in with `.frosted(true)`), and omits full-screen group opacity on `Navigator` `Slide`; `PaintKeep` copies in dev/debug app runs unless `HOBEL_PAINT_KEEP_STRICT=1` / `HOBEL_PAINT_KEEP_VERIFY=1` is set and shifts visible and offscreen rounded-clipped and `.hit()` cards across fractional scales; `LayoutStore::compute_layout` skips Taffy on visual-only commits and isolates fixed-size clipped/scrolling relayout boundaries; and `examples/perf-lighthouse` provides a cross-platform benchmark app.
+
+- Android: added `FolderHandle::from_uri` to reopen persisted SAF tree URIs across launches, updated `HobelFolders` to request persistable URI permissions regardless of picker result flags, guarded API-version-dependent runtime permissions in `HobelPermissions`, acquired a bounded partial wake lock during background playback in `HobelMediaService`, fixed AAudio/Bluetooth A2DP underruns by pacing ring buffers on queued PCM frames and tuning shared-mode AAudio FIFO buffering with fallback on route disconnect, and capped consecutive Symphonia packet decode errors so corrupted audio streams fail fast instead of spinning silently.
+
+- Wear OS support: Android forwards `Configuration.isScreenRound` into `Cx::is_round_screen()` / `Runtime::set_round_screen` and routes `SOURCE_ROTARY_ENCODER` `AXIS_SCROLL` events to the viewport center; `hobel-kit` adds `WearScaffold`, `round_screen_insets`, `round_list_insets`, and automatic round-screen inset clamping in `Scaffold`; `TestApp::watch` and `--mobile watch` simulate a `227×227` dp circular watch.
+
+- Android: `App::turn_scope` now wraps frames, input, shared handle updates, close hooks, presentation changes, and memory-trim callbacks on Android pages, matching desktop.
+
+- On Android, Back closing the text toolbar now also collapses the selection, as in Android's own text fields: a field keeps a caret at the selection's moving end, and selected static text is deselected.
+
+- `hobel android run` and `scripts/android-app --launch` now start the app's resolved launcher activity by name, so launching works on Android 17 devices, where the implicit launcher intent the packager sent failed to resolve after a successful install.
+
+- On Android, `HobelActivity`'s status and navigation bar icons now follow the system's light or dark mode, as Hobel's content does, so they stay readable over a light page even when the manifest uses a dark theme such as `Theme.DeviceDefault.NoActionBar`.
+
+- A finger now dismisses a click-outside modal (`El::modal(true, ..)`) when it lifts outside the modal, as Android and iOS dialogs do, instead of when it touches down. A cancelled touch, such as an Android Back swipe that starts over a dialog's backdrop, leaves the modal open for Back to handle, and a drag that starts inside the modal and ends outside keeps it open. A mouse still dismisses on the press.
+
+- Android: TalkBack and UI test tools get the top page's accessibility tree after a page is pushed or popped. Before, the view kept serving the tree of the page that was on top when TalkBack first asked.
+
+- Android: Hobel vendors `accesskit_android` with a patch so controls that support a click report `isClickable`, which UiAutomator's `By.clickable`, Espresso and Accessibility Scanner read. Apps that build Hobel for Android add `accesskit_android` to their `[patch.crates-io]` list at the same rev.
+
+- Android now supports mouse hover, smooth wheel scrolling, and right-click menus, plus pen hover and predictive Back. Text selected with a mouse shows the text toolbar without touch handles. Hobel handles Back when there is a local target and otherwise lets Android animate the return to the previous screen or Home; an open text toolbar closes first, before the keyboard.
+
+- Android apps can use `Player`, `Video`, and `Thumbnails` for video playback, seeking, and extracting still frames. The Android gallery includes a sample clip, test tone, and microphone meter.
+
+- Android accessibility clients such as TalkBack and UI Automator now see Hobel's controls on their first query, without waiting for another frame.
+
+- Android apps now receive live system text size, reduced motion, high contrast, and accent colors, plus visibility, focus, rest, and memory-warning callbacks. Hobel releases disposable render caches in the background while preserving app state, and reports approximate keyboard overlap on Android 8–10.
+
+- Keep dialogs, anchored overlays, and toasts out of system bars and above the soft keyboard. Dialog actions can stay fixed below the scrolling body, and Android 11 and later follow the keyboard's movement as it opens or closes. A safe-area or keyboard change moves content at rest at once, as a window resize step does, so overlays track each keyboard sample instead of easing behind it.
+
+- `hobel-notify` supports native Android notifications, including the permission prompt, optional sound, and taps on the notification or its buttons even after Android stops the app process.
+
+- Build, sign, install, and launch Hobel Android apps with `hobel android` or `scripts/android-app`. Package both 64-bit ABIs in one APK or App Bundle, add launcher icons and deep links, or use the Kotlin host as a Gradle AAR. Local builds reuse the Android debug key, so reinstalling keeps app data.
+
+- Android apps can receive custom-scheme links and verified App Links in `App::on_open_url`, both at launch and while running. A custom host can forward the same links through `HobelView.handleOpenUrl` or `hobel::android::handle_open_url`.
+
+- Android apps can play streaming PCM and record the microphone to AAC or WAV. `Recorder` requests microphone access through the Android permission prompt.
+
+- Android apps can show a native `MessageDialog` with `show_then`. It follows the system theme, reports button choices without blocking the UI, and treats Back and outside taps as Cancel when a cancel button is set.
+
+- On Android, Hobel now tries Vulkan before loading GLES, avoiding GLES device-limit warnings when Vulkan works and retaining GLES for devices that need it.
+
+- Android apps can use `AppDirs`, `Prefs`, `hobel_i18n::system_languages()` and `Cx::system_languages` at startup without setting environment variables. Hobel uses the app's sandbox and refreshes the preferred languages, and redraws pages that read them, when the Android configuration changes.
+
+- Examples run from this repository with `cargo run` or `hobel run` no longer panic on a paint-reuse self-check mismatch: `.cargo/config.toml` stopped setting `HOBEL_PAINT_KEEP_STRICT=1` for every cargo command, so a mismatch only logs and the frame paints fresh. `hobel`'s own unit tests still panic, and the CI test workflows and `scripts/check-local.sh --tests` set the variable for the rest.
+
+- `process_age` (and the debug first-frame warning built on it) measures from when the app's code first ran when started by `cargo run` on macOS and Linux, where cargo execs the app in its own process: the build no longer counts as "setup in `main` before `run`", so `cargo run` and `hobel run` stop warning about launches the app never spent.
+
+- Fix debug builds panicking with `paint keep (scroll): ... would have copied what differs: drawn rects` when scrolling a long list at a fractional scale such as 1.1: the scroll self-check now compares sizes and hit rects within a few ulps of the coordinate that produced them, since a row's drawn height far down a list moves by one ulp of its far edge as it scrolls.
+
+- iOS: connect `text_input` and `El::ime_cursor` editors to the system software keyboard and IME through per-target `UITextInput` sessions (`HobelTextInput`) with keyboard traits (`InputMode`, `single_line`, `secure`), live `UIKeyboardWillChangeFrameNotification` updates for `Cx::keyboard_inset()`, and a focusable note field in `examples/ios-hello` (`HOBEL_IOS_HELLO_FOCUS`).
+
+- Replace `crates/hobel-luau` (`mlua`/C++ Luau) and `examples/luau-panel` with pure-Rust `crates/hobel-psychoscript` (`psychoscript`) and `examples/psychoscript-panel` backed by native `psychoscript::LiveSession`, supporting direct `hobel::El` UI building, native JS `Promise`/`async`/`await` tasks and `setTimeout`/`setInterval` timers, live heap memory reporting, signals, hot reload, and zero-WASI-SDK `wasm32-unknown-unknown` builds.
+
+- Added `Tx::launch_gated`, slot-clipped `Tx::launch` handling for scrolled/overflowing editors, geometry-driven placeholder clearance, and `commit` / `launches` / `F::FLYING` motion trace telemetry (`ElementInfo::flying`).
+
+- On macOS, `TextSystem` defers reading the `AppleFontSmoothing` user preference until a live `FontSmoothing::On` text system actually resolves its pipeline, and standalone `Runtime::new` and `--html` exports join `App::headless_runtime` in skipping it—avoiding CoreFoundation's `CFBundleGetMainBundle` executable-directory scan in headless tests and layout-only runs while keeping live windows honouring `AppleFontSmoothing = 0`.
+
+- iOS: implemented outgoing `Tx::open_url` via `UIApplication.openURL:options:completionHandler:`, incoming URL scheme and universal link dispatch to `App::on_open_url` (from `HobelIosAppDelegate`, `HobelIosSceneDelegate`, embedded `HobelView`, and `hobel_ios_open_url` / `HobelViewHandle.openURL`), and native document pickers (`Tx::open_file`, `Tx::open_files`, `Tx::open_folder`, `Tx::save_file`, `Tx::pick_file`, `Tx::pick_files`, `Tx::pick_save_file`) via `UIDocumentPickerViewController` with `UTType` filter mapping and security-scoped URL access.
+
+- **iOS accessibility (VoiceOver, Switch Control, Voice Control):** exposed Hobel's AccessKit tree on `HobelView` via `UIAccessibilityElement`s (`a11y/ios.rs` and `platform/ios/accessibility.rs`) with semantic `UIAccessibilityTraits`, labels, values, hints, Voice Control user input labels, view-space frames, activate/increment/decrement/scroll/escape/custom actions, `UIAccessibilityPostNotification` announcements and focus updates, and 100 ms scroll-throttled tree sync.
+
+- iOS: dispatch `Tx::haptic` requests to UIKit `UIImpactFeedbackGenerator`, `UISelectionFeedbackGenerator`, and `UINotificationFeedbackGenerator`, pace `HobelView` frames from `CADisplayLink.targetTimestamp` through `LayerHost::frame_at`, and stamp `UITouch.timestamp` onto input arrival timing for touch-to-frame latency tracking.
+
+- Add `El::hanging_indent`, `El::set_hanging_indent`, `El::hanging_indent_chars`, and `El::set_hanging_indent_chars` to indent every wrapped continuation line (in points or by the shaped width of each paragraph's first N characters) across multi-paragraph LTR and RTL selectable text, `by_line`, `dir_by_paragraph`, `max_lines`, accessibility runs, and CSS export (#3322).
+
+- Linux `login_item`: prefer `$APPIMAGE` over `std::env::current_exe()` when writing the XDG autostart `Exec=` entry so launch-at-login registrations made from an AppImage survive reboots instead of pointing at the temporary FUSE mount.
+
+- **iOS system integration: lifecycle hooks, memory-warning cache trim, Reduce Motion, Dynamic Type, accent tint, and status-bar scroll-to-top.** Wired `UIApplication` active/background/foreground/terminate notifications into `App::on_focus`, `App::on_visibility`, `App::on_rest`, `App::on_close`, and `App::on_quit`; added `App::on_memory_warning` and `LayerHost::trim_memory` backed by `UIApplicationDidReceiveMemoryWarningNotification`; wired `UIAccessibilityIsReduceMotionEnabled`, `UIContentSizeCategory` / `traitCollection.preferredContentSizeCategory`, and `UIView.tintColor` (`tintColorDidChange`) into `Cx::system_reduced_motion()`, `Cx::system_text_scale()`, and `Cx::accent()`; and added `Runtime::scroll_to_top()` driven by a transparent `UIScrollView` status-bar tap sentinel on `HobelView` plus `hobel_ios_view_memory_warning` and `hobel_ios_view_scroll_to_top` FFI helpers. (#3334)
+
+- iOS clipboard (`UIPasteboard.generalPasteboard`): add text, HTML, RTF, PNG, custom MIME, and metadata-only `changeCount` revision support (`hobel::clipboard::revision()`), write `SecretCopy` values with `UIPasteboardOptionLocalOnly` and `UIPasteboardOptionExpirationDate` without reading pasteboard contents in the background (avoiding iOS 16+ paste banners), add `LayerHost::with_system_clipboard()`, and wire `HobelView` responder `copy:`, `cut:`, `paste:`, `selectAll:`, and `canPerformAction:withSender:` actions.
+
+- **iOS hardware keyboard support.** Added `crates/hobel/src/platform/ios/keys.rs` mapping UIKit `UIKey` (`UIKeyboardHIDUsage`, `UIKeyModifierFlags`, `characters`, `charactersIgnoringModifiers`, and `UIKeyInput*` fallbacks) to Hobel `PhysicalKeyCode`, `Key`, `Mods`, and `KeyModifierState`, wired `canBecomeFirstResponder` and `pressesBegan/Changed/Ended/Cancelled:withEvent:` on `HobelView` with a pure `Attempt`-fenced held-key auto-repeat state machine and background/detach `KeysLost` cleanup, and aligned iOS `⌘` shortcut, edit-command, and caret-motion routing with macOS. (#3330)
+
+- **iOS `HobelView` lifetime across callbacks, queued wakes, and reentrant teardown.** `HobelView` now holds a strong Objective-C retain across event dispatches, `layoutSubviews`, window/inset/trait hooks, and multi-touch batches so dropping the last external owner during a callback cannot run `dealloc` under an active `RefCell` borrow; `hobel_ios_view_wake` and `WakeSlot` use an atomic lifecycle gate plus a zeroing Objective-C weak reference instead of a raw pointer on the main queue; reentrant `hobel_ios_view_destroy` and `didMoveToWindow` events are deferred in FIFO order by `EventPump` instead of being dropped; and `Destroy` / `dealloc` close the wake gate and detach lifecycle observers before touch-cancel or surface-detach callbacks run.
+
+- Linux overlays: support incoming file drops (`El::on_drop_hover`, `El::on_drop_files`) and outgoing `El::drag_out` sessions on Wayland layer-shell surfaces via `wl_data_device` / `wl_data_source` (with `wp_viewport` fractional-scale drag icons and v1 client-side `wl_data_device` teardown), enable `El::drag_out` (with `WindowGuard`) and file drops on X11 overlay windows, and keep XWayland and Wayland toplevel fallback overlays ignoring `drag_out`.
+
+- iOS Simulator (`target_abi = "sim"`): add a 250 ms `CADisplayLink` watchdog in `platform::ios::display_link` backed by a pure host-tested `platform::ios::pacing` state machine that falls back to 60 Hz main-queue pacing when a headless simulator never fires `CADisplayLink`, preserves the next eligible 60 Hz deadline across short pause/resume cycles, keeps pacing across unwound frame panics, and yields back to `CADisplayLink` immediately if a native callback arrives; device builds stay on `CADisplayLink` only.
+
+- **iOS (`hobel-text`): colour emoji rasterization, iOS system font families, and Apple CJK fallback chain.**
+  - On iOS, `sbix` colour glyphs in non-PNG formats (such as Apple Color Emoji's `emjc` strikes) fall back to Core Text rasterization from the in-memory font bytes (`CFData::with_bytes_no_copy` + `CGBitmapContext`), cached under the existing 16 MB colour glyph budget with at most 4 open Core Text faces.
+  - Apple system UI font resolution now derives files from Core Text's system UI font (`SFUI.ttf` / `SFUIMono.ttf` on iOS, `SFNS.ttf` / `SFNSMono.ttf` on macOS) and includes `.SF UI` / `.SF UI Mono` in Apple slot, symbol, and `Family::SystemMono` family lists; non-system hidden `.`-prefixed families are loaded from their own file and never queried by name.
+  - Apple Chinese fallback verifies each candidate (`Hiragino Sans GB`, `Heiti SC`, `Heiti TC`; Traditional order for `TC`/`HK`/`MO`/`Hant`/`TW`) against its resolved family and file name so PingFang (`hvgl` outlines) is never loaded under an alias, and falls back through Core Text's default cascade list (bounded to 8 locales × 64 fonts) when no candidate exists.
+
+- **iOS packaging scripts, Swift package, and CI.** Added `scripts/ios-lib` (builds and packages `HobelView.xcframework` with headers and `module.modulemap`), `scripts/ios-app` (builds and bundles standalone `.app` and `.ipa` archives with `Info.plist`, `PrivacyInfo.xcprivacy`, optional icon processing, and optional `codesign`), the `ios/HobelView` Swift package (`CHobelView`, `HobelViewHandle`, `HobelViewController`, `HobelHostView`), `.github/workflows/ios.yml` on `macos-15`, and expanded `IOS.md`. (#3336)
+
+- iOS standalone launch (`hobel::run` / `App::run`): initialize `HobelAppDelegate`'s ivars in `init` and mark the delegate `MainThreadOnly` so `UIApplicationMain` no longer panics in `application:didFinishLaunchingWithOptions:` on uninitialized ivars.
+
+- Windows swap-chain frame-latency wait (`win32::slot`): preserve backpressure when `RegisterWaitForSingleObject` times out instead of drawing on every 100 ms timeout while the GPU is saturated, ignore stale `FrameSlot` wakes for already-replaced waits, release waiting overlays promptly when `gpu.is_lost()`, and back off unconfirmed fallback probe draws exponentially (`5 s`, `10 s`, `20 s`, ...) until the semaphore signals or the swap chain resets.
+
+- `hobel-kit` `Menu` / `context_menu` / `Menu::from_popup_menu`: reserve a matching 16 pt trailing accessory column on plain rows whenever any item in the same menu surface has a check indicator or submenu chevron (and two columns if an item carries both), so shortcut labels end on one vertical edge across mixed checkable, plain and submenu rows.
+
+- **Relayout invalidates cached text layouts and `PaintKeep` epochs after font/fallback changes**: `Node` now records the `TextSystem::text_epoch` that shaped its `text_layout`, so `Measurement::relayout`, Taffy live-text measurement, and `LivePlaceholder::single_line_size` re-shape and re-measure text whenever `drop_shaped()` advances the epoch (such as when async CJK fallbacks arrive or font families change) and bump each affected node's `PaintKeep` epoch so static chrome and sidebars never keep stale `.notdef` quads.
+
+- Overlays: a non-prewarmed overlay configured with `release_gpu_when_hidden()` or `release_gpu_after()` now also releases its CPU glyph and icon mask pages, outline records, cached glyph runs, colour glyphs/icons, animated icon slots, in-flight text flights and cached text quads when its GPU surface is given back (and after any hidden commit that rebuilds the view), placing what it draws again on the next show; prewarmed overlays (`OverlayOptions::prewarm`) keep their masks.
+
+- **`RollingText` now rolls like `kitlangton/rolling-number`.** Each digit is a wheel keyed by its place on a critically damped spring (ω = 10 / duration, 500 ms by default) that keeps its velocity when the value changes mid-roll and always turns the way the number is going. New places open their gap and the digit rises in after a short hold, cascading outward; separators wait for their digit; leaving digits fade over 0.65 × duration; replaced signs and units crossfade with a small scale. Slots clip only top and bottom with a 0.12 em soft edge and pad 0.15 em each side. New builders: `.duration(secs)`, `.cascade(Cascade)`, `.motion_blur(bool)` (off by default) and `.reduced_motion(bool)`; `RollingText::DURATION` is 0.5 and `RollingText::SPRING` is the matching spring. `.value()` is kept for compatibility and no longer changes direction (the trend of the number does). Right-to-left labels draw plainly without animation.
+
+- Headless `Runtime::frame` steps that split at an intermediate timer deadline no longer hold already-queued layout, visibility, scroll-boundary, or selection observer reports behind newer reports emitted by the timer sub-step, so `El::on_layout` and sibling observers always hear reports in chronological order.
+
+- **Built-in keyboard scrolling no longer rebuilds the app view**: arrow keys, `Space`/`Shift+Space`, `PageUp`/`PageDown`, `Home`, and `End` handled by Hobel's built-in scroll fallback now update the scroll offset, fire `on_scroll_offset`, and remount virtual rows without triggering a full view commit or false `on_key` scroll-commit diagnostics, while still marking the key consumed.
+
+- Modal focus return: when a closing modal returns focus to nowhere (either because nothing had focus before it opened or because its restore target can no longer take focus), settle and drop focus handoff like `Tx::blur` so an exiting text field inside the modal cannot trigger `focus_fallback` onto a control behind it on a later commit.
+
+- Fix X11 XDND drag-out ending immediately as `DragOutcome::Cancelled`: map the dedicated off-screen `InputOnly` override-redirect source window before calling `GrabPointer` and `GrabKeyboard` so X11 marks it viewable, and unmap it when grabs release on drop or cancel while keeping the window alive for post-drop selection transfers.
+
+- Wayland layer-shell overlays cache the seat's last compiled XKB keymap and resolved modifier masks per UI thread, avoiding a full `xkb::Keymap::new_from_string` recompile on every recreated keyboard surface while invalidating whenever the compositor sends a new keymap payload.
+
+- Windows CPU-first handover (`SurfaceMode::HandingOver`): keep the previous CPU frame when a frame hits `NeedsGpu` (such as compositor `Effect` slots) instead of painting a degraded frame with blank slots before the GPU commits, unpause a paused handover when the CPU holds the frame so the GPU draws it immediately, and skip handover pixel-drift counting when the last CPU frame was held.
+
+- Added `App::task_pool_keep_threads(usize)` (default `2`, ignored on the web) to choose how many idle worker threads Hobel's shared native task pool retains between bursts; `0` lets every worker retire 10 seconds after its last task and spawn again on demand. Retiring task-pool workers now run `task::on_idle` on exit whenever they ran work since their last tidy (whether or not the periodic tidy was due), and the 10-second linger counts from each worker's last task rather than its last wake.
+
+- **Vulkan pooled command encoders now destroy and recreate the command pool on shrink (`vendor/wgpu-hal`).** In `CommandEncoder::reset_all`, when the last submission used fewer command buffers than the pool holds or discarded any, the encoder creates a fresh `TRANSIENT` command pool on the same queue family and destroys the old pool so drivers whose `vkTrimCommandPool` retains peak host memory (such as NVIDIA) return it; if creating the new pool fails, it falls back cleanly to freeing unused buffers, resetting, and trimming the existing pool. Steady-state and growing submissions continue to reuse the existing pool without recreation. Apps pinning `[patch.crates-io]` for `wgpu-hal` should update to this rev.
+
+- Web: `App::on_frame_encoded` runs in a browser, reporting each frame the page draws (CPU canvas or GPU) as `Drawn`, with its sequence number, start and encode time. It was never called there, so an app waiting on its first drawn frame (to start deferred work, or to show what it rendered) waited forever.
+
+- Web: `scripts/web-build.sh` takes `--features LIST` and `--no-default-features` and passes them to the app's cargo build, so an app can turn off for the web what a browser can't do (its filesystem, threads, native integrations) without a build script of its own.
+
+- Web: `hobel::process_age` works in a browser, as how long the page has existed since the start of its navigation (fetching and compiling the module included), so launch marks are placed from the same start as natively. It was native-only, so an app calling it didn't build for the web.
+
+- Paint keep: include the parent's dissolve state (`additive_parent`) in each node's `own_key` so memoized children repaint with the right layer isolation and blend when an enclosing `El::dissolve()` parent starts or stops dissolving.
+
+- Linux: `process_age` (and the launch timings and ready signal built on it) reads to a fraction of a millisecond where it read in 10 ms steps: the start's clock tick bounds it, and the main thread's scheduler time places it within the tick until the thread first blocks.
+
+- Fixed debug builds' `Tx::live_only` stale-view check falsely warning when a same-frame follow-up `poll` requested via `Tx::request_poll` returned `true` and committed in that frame (#3283).
+
+- Wayland compositors without data-control (GNOME): copy and paste work, through the window's `wl_data_device`, where builds without the `x11` feature lost every copy and default builds lost them without `DISPLAY`. A window binds the device before its first frame (two registry round trips per display, about 0.12 ms).
+
+- **Skip `.git` pointer files in `hobel-cli` file watching:** `watch::is_ignored_file` and `watch::walk_files` now skip regular `.git` files (used by git submodules and linked worktrees) as well as `.git` directories, preventing Git metadata pointers from entering `hobel run` source snapshots and mirrors while keeping `.gitignore` and `.gitmodules` tracked.
+
+- Windows DX12: `hobel::set_dxc_path` names the `dxcompiler.dll` to compile shaders with when an app keeps it somewhere other than beside its executable (a single-file app unpacking it into its cache folder), under the same absolute-path and file checks, before the GPU starts. Apps that don't call it are unchanged.
+
+- X11 without `libxkbcommon-x11.so.0` (Ubuntu installs `libxkbcommon0` without it): the event loop's creation fails with an error naming the library and its `libxkbcommon-x11-0` package, instead of a panic in xkbcommon-dl at start.
+
+- macOS: `std::process::exit` in an app with native menu items no longer aborts (`thread local panicked on drop`): the menu bar's thread-local leaves its items to the process at exit.
+
+- Add `El::conic_gradient(center, from_angle, stops)` for CSS-convention conic (sweep) gradient fills (`0` radians at 12 o'clock increasing clockwise, applied directly without springing, up to 16 stops with `P_RADIAL` Oklab colour springs, rounded-corner clipping, `CpuPainter` parity, and CSS `conic-gradient(from <angle>rad at <cx>% <cy>%, ...)` export).
+
+- Fix `PaintKeep` scroll-shifted `drawn` bounds rounding unsnapped (`El::pixel_snap(false)`) off-screen elements onto the 1/64 device-pixel grid at fractional display scales (such as 4/3), keeping shifted `drawn` rects identical to fresh paint.
+
+- Web & file dialogs: `FileDialogOptions::filter` now accepts MIME patterns (such as `"image/*"` and `"image/png"`) alongside file extensions (`FileDialogOptions::new()` added); web passes MIME patterns through to `<input type="file" accept>` and `showSaveFilePicker` `types`, gives the hidden `<input type="file">` an accessible `aria-label` from `FileDialogOptions::title` (falling back to `"Choose file"` / `"Choose files"`), Linux XDG portal forwards MIME patterns natively as type `1`, and Windows/macOS extension-only pickers skip MIME entries cleanly.
+
+- `hobel-kit`: added sideways pointer scrubbing to `NumberField` via `.scrub(bool)`, `.scrub_whole_field(bool)`, `.scrub_rate(f32)`, and `.on_scrub(|s, value, phase, tx| ...)` with `ScrubPhase::{Began, Changed, Ended, Cancelled}` (inline `.prefix(...)` drag handle, unfocused whole-field scrubbing fallback/opt-in, Shift 10× / Alt 0.1× incremental modifiers, 3 pt click-to-focus dead zone, Escape cancel restore, `ResizeEw` cursor, `Grip` lost-release handling, and horizontal touch-axis passthrough) (#3264).
+
+- Add `TreeItem::leading(El)` for vertically centred, press-isolated leading content between a tree row's disclosure chevron and icon/label, and `Tree::checkboxes(get, set)` for tri-state checkbox trees with Space toggling and `treeitem` accessibility `checked`/`unchecked`/`mixed` states.
+
+- Add `Tx::read_primary_selection`, `Tx::read_primary_selection_format`, `clipboard::clipboard_read_primary`, and `clipboard::clipboard_read_primary_format` so custom views can read Linux's `PRIMARY` selection on Wayland (retaining `PrimarySelection` offers in data-control and falling back to Hobel's own owned primary selection) and X11 (`PRIMARY` selection conversion), while returning `None` on platforms without a primary selection.
+
+- Web: allow a single Hobel app or WASM module to mount into multiple `<canvas>` islands on one DOM page via `App::web_island` / `App::web_island_with` / `AppHandle::mount_web_island` (shared state `S` with cross-island dirty fan-out), `WindowSpec::canvas_id`, `hobel::web::mount_island`, and `IslandHandle::unmount`, with per-canvas scoped `bridge.js` listeners, focus proxies, `ResizeObserver`, and `[data-hobel-a11y]` mirrors while keeping single-canvas `App::run` unchanged.
+
+- Consolidated all glyph outline, hinting, metrics, variation-axis, COLR v0/v1, and embedded bitmap (`sbix`/`CBDT`/`EBDT`) paths in `hobel-text` onto `skrifa` and standalone `zeno`, removing the redundant `swash` (and `yazi`) font stack from the workspace.
+
+- **Per-element custom WGSL fragment shaders (`El::shader`).** Added `ElementShader`, `ShaderSpec`, `ShaderUniforms`, and `ELEMENT_SHADER_PRELUDE_WGSL` in `hobel` to isolate an element's rendered subtree into an offscreen premultiplied linear `Rgba16Float` texture, run a content-cached WGSL fragment shader with built-in size/scale/opt-in clock uniforms, sRGB conversion helpers, and static or `Live`-backed caller parameters (animating without view rebuilds), and fall back cleanly to drawing the element unshaded on `CpuPainter`, unsupported backends, or invalid WGSL.
+
+- **Block widgets in multi-line text fields (`El::line_widget`).** Added
+  `El::line_widget(at, height, child)` to reserve a full-width display-only vertical gap of
+  `height` points immediately below the visual line holding UTF-8 byte offset `at` of a
+  `text_input` and lay out and paint `child` inside that gap (for images, diagrams, tables, or
+  interactive controls in live-preview editors). Subsequent lines, carets, selection rectangles,
+  and hit-testing shift down cleanly across single-line and wrapped paragraphs, pointer presses
+  inside the gap reach `child` instead of moving the caret, Up/Down arrow navigation skips across
+  the gap, and widget offsets track concealed ranges and active IME preedits.
+
+- **Range replacement text and byte-order (LTR) drawing (`El::replace_range`, `El::replace_ranges`, `TextEdit::set_replacements`, `El::text_byte_order`, `TextEdit::byte_order`).** Extended `DisplayMap` and `TextEdit` so arbitrary replacement strings draw at their own width in place of model byte ranges with atomic caret stepping, hit-testing, selection, styling, AccessKit/web mirror mapping, concealed-range composition, and Copy preserving original model bytes; and added strict left-to-right byte-order layout (`El::text_byte_order(bool)`, `TextEdit::byte_order(bool)`, `RichLayoutOptions::byte_order(bool)`) that bypasses UAX #9 bidi reordering for RTL scripts and explicit bidi controls such as U+202E.
+
+- **Positioned text layers (`PositionedText` / `positioned_text`).** Added `hobel::PositionedText` and `hobel::positioned_text(&PositionedText)` for glyph-less selectable, copyable, and accessible text over app-placed character boxes (such as PDF page bitmaps), with `view_box` / `live_scale` zoom, drag/double-click/triple-click/keyboard selection, multi-page `selection_group` and `virtual_rows` copy, `caret_browsing`, `Cx::selection_rects`, `text_offset_at`, inline `Link`s, AccessKit `Role::TextRun` + `SetTextSelection` with a bounded word-start cache, and positioned web DOM mirror runs. (#542)
+
+- Wayland: bound `zwp_pointer_gestures_v1` in vendored winit and layer-shell overlays so touchpad pinch and rotation gestures reach `El::on_magnify` and `El::on_rotate` (converting cumulative Wayland scale into incremental deltas and negating clockwise rotation to counterclockwise), and enabled `on_magnify` on all platforms in `hobel-kit`'s `Preview`, `Stage`, and `Canvas`.
+
+- Fix CJK glyphs inside inline `Span::mono()` and `SpanFamily::Mono` spans rendering as `.notdef` boxes when the surrounding `sans` stack covers CJK and `mono` does not: `TextSystem::load_fallbacks` now checks CJK coverage against the active mono or per-span family stack instead of the paragraph's sans stack, and `sync_cjk_fallbacks`/`register_system_cjk_ids` keep CJK-capable `sans` and system CJK families registered for mono fallbacks unless shared by both slots.
+
+- **Shared-state secondary windows (`App::shared_window`, `Tx::open_shared_window`, `AppHandle::open_shared_window`, `SharedWindowSpec<S>`).** Secondary native windows can now render and mutate the primary app's `S` directly—at startup or opened/closed/reopened dynamically—with independent retained trees, views, titles, sizes, focus, and AccessKit trees, automatic cross-window dirty marking and wake fan-out on any state mutation, and full native, headless `--window KEY`, `--desktop`, and Android page-stack support while keeping `App::window` and `open_window` unchanged. (#3121)
+
+- Added cross-target `El::on_drop_file_handles` and `El::on_drop_rejected_file_handles` (plus `FileHandle::extension`, `FileHandle::mime`, `FileHandle::size`, and `FileHandle::with_mime`), and wired web canvas `dragenter`/`dragover`/`dragleave`/`drop` routing so hit-tested drop targets receive `on_drop_hover`, `on_drop_move`, `drop_feedback`, `accepts_extensions`, `Tx::drop_point`, and browser `FileHandle` payloads without needing a focused text field, falling back to focused-field paste only when no drop target claims the drop.
+
+- Android: implemented `InputConnection` directly on `HobelInputConnection` (removing `BaseInputConnection` dummy mode, adding `TextUtils.getCapsMode` capitalization queries, and making `commitCorrection` a non-inserting acknowledgement) and preserved the active `ImeWindow` anchor in `edit_finish_composing_text` so Gboard autocorrect chips and space-bar corrections apply cleanly without duplicating or misplacing text (#3203).
+
+- Add `LoopSpec::scale`, `ShadowBeat`/`ShadowSequence` (`LoopSpec::shadow`, `El::shadow_sequence`), `Sequence::fps` / `LoopSpec::fps` pacing for scale, sequence and shadow loops, and sRGB `El::brightness` / `El::hover_brightness` / `El::press_brightness` / `El::brightness_motion` / `Color::brightness` filters.
+
+- `kit-gallery` now targets `wasm32-unknown-unknown` with an interactive explorer shell (searchable story sidebar, light/dark appearance toggle, OpenCode/Neutral/Palette theme switcher, reduced-motion toggle, and URL hash deep-linking) and deploys live at `/hobel/components/` via `www/` (`--explorer` enables the same shell on desktop).
+
+- Add per-range font family and OpenType feature overrides (`SpanFamily`, `SpanStyle`, `El::span_family`, `El::span_feature`, `El::span_features`, `El::span_features_css`, `El::span_style`, `El::font_features`, `TextSystem::layout_rich_styled`, `measure_styled`) and per-script fallback font registration (`ScriptTag`, `text::set_script_fonts`, `TextSystem::set_script_fallback`, `TextSystem::add_script_fallback`, `App::script_fallback`, `Tx::set_script_fallback`, `Runtime::set_script_fallback`) tried after a run's own families and before monospace, symbol, math, and system fallbacks, keeping `Span` and `TextStyle` literal-constructible.
+
+- Added isolated element-subtree pixel capture (`Tx::capture_subtree`, `Runtime::capture_subtree_pixels`, `CpuPainter::capture_subtree`, and `Renderer::capture_subtree_pixels`) to render a single keyed element and its descendants translated to `(0, 0)` over a transparent background without surrounding siblings, ancestor backgrounds, ancestor clips, or overlapping overlays, using non-blocking GPU readback on live GPU hosts and CPU rasterization on CPU-first and headless runtimes (#1392).
+
+- In-app drag and drop with typed non-file payloads: added `DragPayload`, `AppDragId`, `AppDragPreview`, `PayloadDragOutcome`, `PayloadHover`, `PayloadHoverPhase`, and `ActiveAppDragInfo`, source builders (`El::on_drag_payload`, `El::draggable`, `El::drag_payload`, `El::drag_preview_label`, `El::drag_ghost_offset`, `El::on_payload_drag_start`, `El::on_payload_drag_end`), target builders (`El::accepts_payload`, `El::on_payload_hover`, `El::on_payload_drop`, `El::on_payload_drop_as`), runtime queries (`Runtime::is_app_dragging`, `Runtime::active_app_drag`, `Runtime::app_drag_hovered`), and cross-window delivery across windows of the same Hobel process.
+
+- **Concealed byte ranges on text fields (`El::conceal`, `TextEdit::set_concealed`, `DisplayMap`).** Added
+  per-frame `El::conceal(ranges)` on `text_input`, `TextInput`, and `TextArea` (plus
+  `TextEdit::set_concealed` / `with_concealed` / `concealed` and bidirectional `DisplayMap` /
+  `DisplaySpan`) to hide byte ranges (including whole-line folds with `\n`) from visual shaping,
+  caret stops, pointer hit-testing, and AccessKit while keeping the full model intact in
+  `TextEdit::text` for copy, cut, undo, and IME preedit shifting.
+
+- **Scroll bar track paging excludes `track_offset`'s top offset.** `hobel-kit` scroll bar track presses now page by `(viewport - top).max(0.0)` on both steered (`ScrollBarStyle::row_pitch`) and linear paths (vertical and horizontal), so short viewports with a sticky header do not skip past rows under the header. (#3202)
+
+- **Horizontal virtualization, 2D wrapped virtual grids, and wide `virtual_rows` in `scroll_xy`.**
+  Added `El::virtual_cols` for index-built horizontal virtual lists inside `scroll_x()` / `scroll_xy()`
+  and fixed `.virtualize(..)` on horizontal rows inside `scroll_x()` / `scroll_xy()` so items lay out
+  horizontally along X without diagonal stacking, mount only the visible horizontal slice with overscan,
+  and take `CommitKind::Remount` with zero `view` runs. Added `El::virtual_grid` (and optional
+  `El::virtual_grid_cols`) to virtualize wrapped tile grids by mounting only visible rows of tiles with
+  width-derived reflow and stable tile keys across resize. Preserved natural `max-content` width for
+  wide unwrapped rows inside vertical `El::virtual_rows` + `scroll_xy()` (including `.grow(1.0)` scroll
+  children) so wide rows are not cut horizontally (#1384).
+
+- Added Wayland `ext_session_lock_v1` session locking via `AppHandle::lock_session`, `AppHandle::unlock_session`, `SessionLockHandle`, `SessionLockEvent`, `session_lock_supported`, and `ConfiguredOverlay::wayland(WaylandSurface::SessionLock)` (reporting `SessionLockEvent::Unsupported` off Wayland).
+
+- **Frame pixel readback for screenshots.** `Tx::capture_frame` and `Tx::capture_frame_rect`
+  read back the next rendered frame (full window or a window-points rectangle clamped and rounded
+  out to whole device pixels) and deliver straight sRGB RGBA8 `FramePixels` (with
+  `FramePixels::to_png()`) or `CaptureError` on a later frame without stalling the UI thread.
+  Copies the rendered frame texture (including any custom `Compositor` output) across wgpu,
+  native Metal, CPU-first, overlay, headless, and web hosts, and answers pending requests with
+  `CaptureError::WindowClosed` or `CaptureError::DeviceLost` on teardown or device loss.
+
+- `Shape` now supports linear and radial `Gradient` fills (`Gradient::linear`, `Gradient::linear_angle`, `Gradient::vertical`, `Gradient::radial`, `Shape::fill_gradient`, `Shape::fill_path_gradient`, `Shape::fill_path_gradient_with`, `Shape::fill_area_gradient`, `Shape::fill_svg_gradient`, `Shape::fill_svg_gradient_with`, `Shape::rect_gradient`, `Shape::rounded_rect_gradient`, `Shape::rounded_rect_corners_gradient`) and direct rotation (`Path::rotated`, `Area::rotated`, `Shape::rotated`), and rotating a pure vector-shape element with `El::rotate` or `El::live_rotation` now transforms its geometry directly without allocating an offscreen `Kind::Layer`. (#421)
+
+- Added opt-in web automation mode (`globalThis.HOBEL_AUTOMATION = true` read at mount and `App::web_automation(bool)`, off by default) making `[data-hobel-a11y]` mirror controls pointer-actionable (`pointer-events: auto`) with pointer, double-click, and right-click forwarding to `canvas[data-hobel-canvas]` without double-firing `a11y_press`, rendering mirrored text fields as `<input>` / `<textarea>` controls with synced values (keeping password values empty) and direct `a11y_value` replacement for Playwright `fill()`, `inputValue()`, and `toHaveValue()`, and documenting both automation and default Playwright patterns in `WEB.md`.
+
+- Added Wayland layer-shell bar and dock support: `WaylandLayer` (`Background`, `Bottom`, `Top`, `Overlay`), `ExclusiveZone` (`Auto`, `None`, `Reserve(u32)`, `Ignore`), `ScreenEdge::Left`/`Right`, `ConfiguredOverlay::{wayland_layer, exclusive_zone, span_edge}` builders and live `OverlayHandle::{set_wayland_layer, set_exclusive_zone, set_span_edge}` setters (using `zwlr_layer_surface_v1.set_layer` in place on v2+ and recreating on v1), plus per-axis compositor sizing in `overlay/sizing.rs` so full-width bars and full-height docks fit their free axis against the compositor-assigned span without fighting the stretched axis (#138).
+
+- Added zero-copy `Pixels::from_rgba`, `Pixels::from_shared`, and `Pixels::set_shared` (sharing an `Arc<[u8]>` directly through GPU-backed atlas uploads without CPU copies), one-shot `Frame::request_redraw` for compositors without keeping `Compositor::animating` true, and `hobel::shutdown_gpu` to drain background GPU warm-up threads before `std::process::exit`.
+
+- Add `Gradient` (in `hobel-core`, re-exported from `hobel`) and `El::text_gradient` / `El::set_text_gradient` to clip multi-stop linear gradients to text glyphs across wrapped lines, matching CSS `background-clip: text`, with bounded RGBA glyph caching, `CpuPainter` and GPU parity, `El::text_stroke` / `El::text_shadow` / `El::opacity` composition, and web CSS export.
+
+- **Multi-MIME clipboard offers, typed reads, and ownership-loss notices.** Added `ClipboardOffer` (`.mime`, `.mime_lazy`, `.text`, `.html`, `.rtf`, `.image`, `.files`, `.on_lost`), `ClipboardContent::with_type` / `custom_type` / `custom_types` / `offered_types`, `Tx::copy_formats` / `copy_formats_then` / `clipboard_formats` / `read_clipboard_format`, and `hobel::clipboard::{clipboard_write_formats, clipboard_available_formats, clipboard_read_format}`, backed by native Wayland `ext_data_control_v1` / `zwlr_data_control_v1`, X11 `TARGETS` / `MULTIPLE` / `INCR` / `SelectionClear` / `SAVE_TARGETS` (gated behind `#[cfg(x11)]`), Windows `RegisterClipboardFormatW` atomic multi-format writes, and macOS `NSPasteboard` custom pasteboard types while keeping all existing clipboard APIs unchanged. (#523)
+
+- **Cross-platform document and image printing.** Added `PrintJob`, `PrintOptions`, `PrintSource` (`Pixels`, `Pages`, `RasterPages`, `Pdf`, `Html`), `PrintPage`, `PageOrientation`, `PaperSize`, `PrintMargins`, `PrintOutcome`, `PrintError`, `print_pdf`, `print_pixels`, `print_pages`, `print_supported`, and a zero-dependency pure-Rust multi-page PDF 1.4 encoder (`encode_pages_to_pdf`), wired to AppKit `NSPrintOperation`/`PDFKit` on macOS, Win32 `PrintDlgW` + GDI `StretchDIBits` / `ShellExecuteW` on Windows, XDG Desktop Portal `org.freedesktop.portal.Print` with `lp`/`lpr` fallback on Linux, and hidden-`<iframe>` `window.print()` on Web (`wasm32`). (#368)
+
+- Added `CodeBlockStyle` and additive `El` / `hobel-kit` field builders (`code_line_numbers`, `code_padding`, `code_spacing`, `code_line_number_color`, `code_gutter_divider`, `code_block_style`) to configure `Block::Code` inner padding, outer vertical spacing, and 1-based right-aligned monospace line-number gutters with aligned caret, selection, wrapped-line, and pointer hit-test geometry while keeping `RichStyle` literal-safe.
+
+- **Opt-in per-window panic recovery for release and debug builds (`App::recover_panics`, `App::recover_panics_with`, `App::on_panic`, and `WindowSpec` forwarders).** Off by default so ordinary panic semantics and stack traces stay untouched; when opted in under `panic = "unwind"`, panics in a window's `view`, virtual row builders, `poll`, event handlers, or update callbacks are caught per window without replacing the app's panic hook, discard the failed build or handler `Tx`, keep other windows running, render either an app-provided fallback view or Hobel's built-in Reload / Copy details fallback, latch on rapid repeat panics instead of looping, and resume healthy rendering via `Tx::recover_panic` or `Runtime::recover_panic`. (#1003)
+
+- **Apps on Linux can opt out of Hobel reading desktop preferences with `hobel::leave_preferences_to_app()`.** Called once before `run`, it keeps Hobel's defaults without spawning the six fallback preference-reader threads or loading `libgio-2.0.so.0` (when `dbus` is disabled) and skips starting the XDG Settings portal worker or its fallbacks (when `dbus` is enabled), starting the portal worker lazily only if the app calls `hobel::desktop_setting`. Per-view overrides such as `Cx::reduced_motion` keep working, and the call is a no-op on non-Linux platforms. (#3064)
+
+- Global shortcuts: added opt-in press/release phase delivery (`ShortcutPhase`, `GlobalShortcutEvent`, `App::global_shortcut_hold`, `App::global_shortcut_hold_named`, `AppHandle::register_hold_shortcut`, `AppHandle::register_hold_shortcut_named`) and modifier double-press triggers (`ShortcutModifier`, `DoublePress`, `DEFAULT_DOUBLE_PRESS_INTERVAL`, `App::global_double_press`, `App::global_double_press_hold`, `AppHandle::register_double_press`, `AppHandle::register_double_press_hold`). Existing press-only shortcut APIs are unchanged; unregistering a held shortcut synthesizes `ShortcutPhase::Released`. Backed by Carbon `kEventHotKeyPressed`/`kEventHotKeyReleased` and lazy `NSEvent` monitors on macOS, lazy `WH_KEYBOARD_LL` alongside `RegisterHotKey` on Windows, `XGrabKey` autorepeat-flushed releases and lazy XInput2 raw key events on X11, and the GlobalShortcuts portal's `Activated`/`Deactivated` signals on Wayland (modifier double-press returns `ShortcutError::Unsupported` on Wayland).
+
+- **Sticky section headers across `El::virtual_rows` and `El::virtualize`.** Added
+  `El::virtual_sticky_headers` to mark section header row indices in a flat virtual list so the
+  active section header stays mounted out of flow and pinned at the top of the scroll viewport even
+  after scrolling past the top overscan, smoothly pushes out as the next section header rises from
+  below, preserves the `virtual_only` remount fast path without re-running `view`, and layers
+  and hit-tests above scrolled rows.
+
+- Added a general-purpose sortable list (`hobel_kit::sortable`, re-exported from `hobel_kit`) with `SortableList`, `SortableGroup`, `SortableItem`, `SortableState`, and `SortableMove` supporting arbitrary keyed `El` rows of mixed heights, pointer drag with edge auto-scroll, accessible keyboard reordering (lift-move-drop via `Space`/`Enter`/`ArrowUp`/`ArrowDown`/`Escape`, direct `Alt+Arrow` moves, AccessKit `Move up`/`Move down` actions, and polite live ARIA announcements), and cross-group moves including empty groups and group headers, while keeping `Reorder` and `SidebarRow::reorder` unchanged.
+
+- On macOS, `panel_bridge` now forwards `convertRectToScreen:` to the panel for both overlay and adopted panel hosts so IME candidate windows open at the caret instead of near the hidden winit source window.
+
+- **Linux transient parent and modal dialog windows (`WindowOptions::transient_for`, `App::transient_for`, `WindowSpec::transient_for`, `.modal(bool)`):** added `TransientParent` (`WaylandXdgForeign`, `X11Window`, `Window`, and `TransientParent::parse_foreign` for XDG Desktop Portal `wayland:<handle>` and `x11:<xid>` strings) and `TransientOutcome` (`WindowHandle::transient_outcome`). Applied before the window maps on every native creation (including recreations): Wayland imports foreign handles via cached `zxdg_importer_v2` + `set_parent_of`, parents in-process windows via `xdg_toplevel.set_parent`, and sets modal hints via `xdg_wm_dialog_v1` before the first buffer commit; X11 creates the window hidden, commits and syncs `WM_TRANSIENT_FOR` and `_NET_WM_STATE_MODAL`, and maps afterward.
+
+- Wayland & overlays: added per-display last-pointer and focused-window output tracking across Hobel windows and layer-shell overlays so `DisplayTarget::UnderPointer` resolves to the tracked pointer output (falling back to the focused window's output, then primary/compositor default), and added `OverlayPlacement::AtPointer { offset }` with edge-clamped logical positioning across Wayland layer-shell, XWayland, X11, Windows, macOS, and headless runs (#974).
+
+- Added cross-platform display idle inhibition (`App::keep_awake`, `WindowSpec::keep_awake`, `Tx::set_keep_awake`, `WindowHandle::set_keep_awake`, `WindowHandle::keeps_awake`, `Cx::keep_awake`), backed by IOKit `IOPMAssertionCreateWithName` on macOS, per-thread refcounted `SetThreadExecutionState` on Windows, `zwp_idle_inhibit_manager_v1` on Wayland, D-Bus `org.freedesktop.ScreenSaver` on X11 when `dbus` is enabled, and the Screen Wake Lock API on web (#719).
+
+- **Play video and audio on the web.** `Player` uses browser media elements and draws video through the WebGPU or WebGL2 surface pass. Disable the default `web-video` feature to omit the browser backend and video shader. Cross-origin clips require CORS, and requests with custom headers report a playback error.
+
+- **Audio input device enumeration and live PCM capture (`hobel-media`).** Added `AudioInputDevice` and `list_audio_input_devices()` (CoreAudio on macOS, WASAPI on Windows, runtime-`dlopen` ALSA hints on Linux, empty on web/headless), `Recorder::device_id()` / `selected_device_id()` while keeping existing file-recording APIs source-compatible, and `AudioInputStream` / `AudioInputConfig` / `AudioInputFeeder` for live interleaved `f32` PCM microphone capture with a bounded drop-oldest ring buffer (`try_read_samples`), optional real-time `on_samples` callback, lock-free RMS/peak/`Level` metering, clean `stop()`/`Drop` teardown, and deterministic `open_silent()` / `open_synthetic()` test backends (re-exported on `hobel::*`). (#2903)
+
+- Added `CodeEditor` and `IndentStyle` in `hobel-kit` (`hobel_kit::code_editor`): a multi-line code editor built on `TextEdit` with a toggleable line-number gutter aligned to logical and soft-wrapped lines, active-line highlight, cached per-revision syntax highlighting via `hobel-highlights` or custom callbacks (`highlight_with` / `highlight_spans`), `Tab` / `Shift+Tab` indent and outdent for single and multi-line selections, auto-indent on `Enter`, matching-bracket highlight with opt-in `auto_close_pairs`, unwrapped horizontal scrolling with opt-in `.wrap(true)`, and `.read_only(true)` support.
+
+- **Glyph outline strokes and drop shadows on text.** `El::text_stroke(width, color)` (and
+  `El::set_text_stroke`, `TextStroke`) outlines each glyph via `tiny-skia-path`'s stroker and
+  analytic scan converter up to `16` pt behind the glyph fills (as CSS `paint-order: stroke fill`),
+  so neighbouring glyphs never cover each other's fills. `El::text_shadow(dx, dy, blur, color)`
+  (and `El::text_shadows`, `El::add_text_shadow`, `El::clear_text_shadows`, `TextShadow`) draws
+  hard (`blur = 0`) or Gaussian-blurred (`blur = 2σ`, up to `32` pt) drop shadows behind the
+  stroke and fills, cached in the glyph atlas and expanding paint and damage bounds so partial
+  redraws never clip shadows or outlines. State lives in `TextCold`, so plain text pays nothing.
+
+- Shown `KeyPolicy::None` non-activating overlays now blink the caret of a focused `text_input` (or `El::caret_browsing` text) at the platform blink timing without needing OS window focus, while hidden/occluded overlays, headless runtimes, regular windows, and `KeyPolicy::OnDemand`/`Exclusive` overlays keep their existing gating.
+
+- Distinguish Linux XKB virtual `Super`, `Hyper`, and `Meta` modifiers (`Mod3`/`Mod4`) in vendored `winit` and Wayland layer-shell so `Hyper` and `Meta` no longer falsely set `Mods::logo`, add `Modifier::{HyperLeft, HyperRight, MetaLeft, MetaRight}`, expose `KeyModifierState::{hyper, xkb_meta}` via `Tx::key_modifier_state()`, and add `ChordMod::Hyper` (`"hyper+..."` in `Chord::parse`, matched via `Chord::matches_tx`) while keeping `Mods` literal-safe and `"meta+..."` aliased to `Super`.
+
+- Hot reload (`hobel/hot`, `hobel run`, and `scripts/hobel-dev`): allow value-only `const` edits (primitives, `&str`, fixed arrays, slices, tuples, and literal values in pure value constructors when not used in layout/type/discriminant/`const fn`/`static` contracts) to patch live without a restart, and re-run `AppSpec::setup` / `OverlaySpec::setup` through the patch table on each live edit before the view recommits.
 
 - Added application-controlled playback (`AnimPlayback`, `AnimLoop`, `PlaybackClock`) for animated monochrome SVG icons via `El::icon_playback`, `El::icon_progress`, `El::live_icon_progress` (120 Hz `Live<f32>` scrubbing with `Tx::live_only()`), `InlineIcon::playback`/`progress`, and `PillStyle::icon_playback`/`icon_progress`, composing with `AnimRate` and respecting reduced motion.
 
@@ -46,7 +434,7 @@ without a code change (goldens, layout, input), newest first, with the rev that 
 
 - Added cross-platform Spotlight indexing (`SpotlightItem`, `SpotlightError`, `spotlight_available`, `spotlight_index`, `spotlight_delete`, `spotlight_delete_domain`, `spotlight_delete_all`) and `App::on_spotlight_open` / `WindowSpec::on_spotlight_open`, backed by macOS CoreSpotlight (`CSSearchableIndex`) and `NSApplicationDelegate` `application:continueUserActivity:restorationHandler:` (safe `SpotlightError::Unsupported` / no-op on other platforms).
 
-- Wired `App::dev_state(save, restore)` on desktop dev builds (`scripts/hobel-dev --local`/`--desk`, `scripts/hobel-hot`, `hobel dev`, and standalone `HOBEL_DEV_STATE_FILE` launches): launchers request an off-thread atomic snapshot flush over loopback `HOBEL_DEV_STATE_CONTROL` (with Unix `SIGTERM` and clean-exit fallbacks) before stopping the process, and the relaunched app consumes the snapshot once right after `init` (before `setup` and the first `view`), remaining a no-op in release builds and when `HOBEL_DEV_STATE_FILE` is unset.
+- Wired `App::dev_state(save, restore)` on desktop dev builds (`scripts/hobel-dev --local`/`--desk`, `scripts/hobel-hot`, `hobel run`, and standalone `HOBEL_DEV_STATE_FILE` launches): launchers request an off-thread atomic snapshot flush over loopback `HOBEL_DEV_STATE_CONTROL` (with Unix `SIGTERM` and clean-exit fallbacks) before stopping the process, and the relaunched app consumes the snapshot once right after `init` (before `setup` and the first `view`), remaining a no-op in release builds and when `HOBEL_DEV_STATE_FILE` is unset.
 
 - **Wayland: keep winit's key repeat scoped to live focused winit windows (updates `vendor/winit.patch`; apps pinning `dev` must update their `[patch.crates-io]` `winit` rev) (#3158).** In vendored `winit`, `WlKeyboard` previously armed its calloop repeat timer on `Key::Pressed` even when no winit window held keyboard focus (such as keys pressed on a layer-shell overlay sharing the Wayland connection) and kept firing every repeat interval after a window closed without a release or `wl_keyboard.leave`, waking an idle app ~25 times a second. Previously, a focused winit window also kept its `data.window_id` when the keyboard entered a layer surface without a prior `leave`, so keys typed in the overlay were also delivered to that window as `KeyboardInput`; they no longer are. `WlKeyboard` now clears repeat and focus on foreign-surface `Enter` and absent-window `Leave`, checks that `data.window_id` names a live non-closed window before delivering key/modifier events or arming repeat, and drops the repeat timer without waking `AboutToWait` once its window is gone or unfocused; layer-shell overlays continue using their own repeat state.
 
@@ -679,7 +1067,7 @@ without a code change (goldens, layout, input), newest first, with the rev that 
 
 - **Native video surfaces reuse timestamp buffers, skip unchanged uniform uploads, and batch shared copies.** `SurfaceRenderer` now pools deferred GPU timestamp resolve/readback buffers (up to `TIMING_SLOTS`) instead of creating two buffers per timed frame, skips redundant `write_buffer` uploads when uniform bytes and `Staging::lost()` are unchanged (staying coherent with `SurfaceRenderer::target`), caches `max_texture_dimension_2d` once on importer init, and batches shared-texture and dmabuf copies per `prepare()` call into a single `queue.submit` on Windows and Linux. Windows Media Foundation video playback also replaces its parallel inbox/decoder flags and sentinel floats with explicit `LayerChannel`, `EosPhase`, `StreamTrack`, `Landing`, and `AudioSkip` state machines so seek flushes and layer blit/present refusals clear stale presentation state atomically.
 
-- **Motion, knobs, perf and `hobel dev` fixes.** `Scene` presents dirty nodes in one walk, and a parent animating only its fill or corner radius presents alone, no longer re-presenting its subtree each frame (`Presented` values are unchanged; children are left out of `FrameOutput::changed` for those frames). `Release::DecayClamped` takes bounds in either order instead of panicking, and a fling whose bound rounds onto the decay's stop now hands over and settles, instead of running forever or for seconds after it stops moving. The knobs panel reads each region only for whether it shows, and reads every region's rect only while picking, so scrolling the page under an open panel no longer rebuilds the app every frame; moving within one region while picking builds nothing. `hobel-perf` writes a full backlog of 256 lines mid-burst instead of holding a sustained burst in memory, and `Recorder::shutdown` and drop wake a worker waiting on another process's lock at once. `hobel dev` in hot mode refuses an app argument that is empty or holds whitespace (dx splits `--args` on whitespace), and auto mode falls back to watch-and-restart for one.
+- **Motion, knobs, perf and `hobel run` fixes.** `Scene` presents dirty nodes in one walk, and a parent animating only its fill or corner radius presents alone, no longer re-presenting its subtree each frame (`Presented` values are unchanged; children are left out of `FrameOutput::changed` for those frames). `Release::DecayClamped` takes bounds in either order instead of panicking, and a fling whose bound rounds onto the decay's stop now hands over and settles, instead of running forever or for seconds after it stops moving. The knobs panel reads each region only for whether it shows, and reads every region's rect only while picking, so scrolling the page under an open panel no longer rebuilds the app every frame; moving within one region while picking builds nothing. `hobel-perf` writes a full backlog of 256 lines mid-burst instead of holding a sustained burst in memory, and `Recorder::shutdown` and drop wake a worker waiting on another process's lock at once. `hobel run` in hot mode refuses an app argument that is empty or holds whitespace (dx splits `--args` on whitespace), and auto mode falls back to watch-and-restart for one.
 
 - **hobel-kit: `PopupList` and `Combobox` build only their mounted rows.** Both lists now use `El::virtual_rows`, so a 500-option list builds the rows in its window plus overscan on each commit instead of all 500. Row height, highlight, keyboard navigation, the active row scrolling into view and each option's role and position in its set are unchanged.
 
@@ -766,7 +1154,7 @@ without a code change (goldens, layout, input), newest first, with the rev that 
 
 - Updated Windows preferred language detection in `hobel_i18n::system_languages()` and `Cx::system_languages()` to read the Windows Preferred languages list (`Windows.System.UserProfile.GlobalizationPreferences.Languages`, Settings -> Time & language -> Language & region) before falling back to `GetUserPreferredUILanguages`, and to refresh `Cx::system_languages()` live on `WM_SETTINGCHANGE` (`"Intl"`).
 
-- `hobel-cli`: enable `dx serve --interactive true` automatically when `hobel dev` runs in an interactive TTY (keeping `--interactive false` on non-TTY stdio), add `--interactive[=<bool>]` / `--no-interactive` flags and `[dev] interactive` config overrides, and snapshot/restore terminal modes (and Unix foreground process groups) in `ChildGuard::spawn_interactive` across guarded restarts.
+- `hobel-cli`: enable `dx serve --interactive true` automatically when `hobel run` runs in an interactive TTY (keeping `--interactive false` on non-TTY stdio), add `--interactive[=<bool>]` / `--no-interactive` flags and `[run] interactive` config overrides, and snapshot/restore terminal modes (and Unix foreground process groups) in `ChildGuard::spawn_interactive` across guarded restarts.
 
 - **Wayland IME: keep `zwp_text_input_v3` alive across `wl_seat` capability changes (updates `vendor/winit.patch`; apps pinning `dev` must update their `[patch.crates-io]` `winit` rev) (#2746).** In vendored `winit`, `SeatHandler::remove_capability` destroyed the seat's `zwp_text_input_v3` proxy whenever any capability (such as a virtual touch device) was removed, leaving windows sending discarded `enable()` requests and breaking IME until restart. `zwp_text_input_v3` is now kept across capability changes and detached from windows and destroyed only in `SeatHandler::remove_seat`.
 
@@ -776,7 +1164,7 @@ without a code change (goldens, layout, input), newest first, with the rev that 
 
 - `hobel-kit`: add opt-in `SplitView::grip_tab_stop`, `SplitView::grip_step`, and `SplitView::grip_labels` for focusable keyboard-resizable split grips (with inset focus rings, fine/coarse Shift arrows, inspector/RTL direction inversion, and Home/End/Enter/Space shortcuts), plus `TabItem::window_drag` for dragging the window from a tab slot while preserving close, hover, keyboard focus, and `decorate` context menus (all defaults unchanged).
 
-- `hobel-cli`: resolve `hobel new`'s default git pin from verified upstream `furbyhaxx/hobel` tracking refs (or live `git ls-remote` fallback) instead of raw `git rev-parse HEAD` so fork and local-branch builds never pin unreachable commits; generate `Cargo.lock` best-effort in `hobel new` (opt out with `--no-lockfile`) and ensure `Cargo.lock` exists via `cargo generate-lockfile` before spawning `dx` in `hobel dev` hot mode so cold git-dependency projects do not hit `dx`'s `cargo metadata` timeout.
+- `hobel-cli`: resolve `hobel create`'s default git pin from verified upstream `furbyhaxx/hobel` tracking refs (or live `git ls-remote` fallback) instead of raw `git rev-parse HEAD` so fork and local-branch builds never pin unreachable commits; generate `Cargo.lock` best-effort in `hobel create` (opt out with `--no-lockfile`) and ensure `Cargo.lock` exists via `cargo generate-lockfile` before spawning `dx` in `hobel run` hot mode so cold git-dependency projects do not hit `dx`'s `cargo metadata` timeout.
 
 - `InlineImage` now keeps fractional point metrics (width, ascent, descent, draw origin) without device-pixel rounding, adds `.rise(points)` and `.label(text)` (substituted into accessibility `TextRun`s, node values/labels, name-from-content, and fingerprints without emitting a sibling `Role::Image`), and includes replaced inline-image boxes in `range_boxes(..., false)` so highlights and links cover the image. `hobel-mermaid` adds static self-contained framed-card SVG export via `render_svg`, `render_svg_bare`, `Drawing::to_svg`, `Drawing::to_svg_bare`, `DrawingModel::to_svg`, and `DrawingModel::to_svg_bare` (plus `hobel_kit::mermaid::svg` / `svg_bare` and re-exports).
 
@@ -1051,7 +1439,7 @@ without a code change (goldens, layout, input), newest first, with the rev that 
 
 - `hobel-kit`: `Kit::metrics` adds `icon_button: Option<BySize<IconButtonMetrics>>` (`size`, `radius`, `icon`) so `IconButton` dimensions, corner radii, and glyph sizes per `ControlSize` (and `SplitView`'s sidebar toggle sizing) can be themed alongside `ButtonMetrics`. `None` keeps today's built-in table (`IconButtonMetrics::kit(&k)`). Code constructing `Metrics` as a full struct literal without `..Metrics::default()` needs the new field.
 
-- **Added `hobel-cli` (`hobel` binary) for project scaffolding, pin checks, diagnostics, and cross-platform dev/hot reload** (`crates/hobel-cli`): `hobel new <name>` generates an app pinned to Hobel's `dev` rev and `[patch.crates-io]` list (or `--path` for a local checkout) with `hot = ["hobel/hot"]`, `[profile.hobel-hot]`, `hobel.toml`, and a live-patchable `src/view.rs`; `hobel dev` runs guarded `dx` 0.7.10 hot patching with the AST syntax-contract guard embedded in Rust (no Bash/Python required) and falls back automatically to cross-platform watch-and-restart `cargo run` when `dx` is absent or by default on Windows; `hobel check` verifies Hobel git/`[patch.crates-io]`/`Cargo.lock` pins and runs `cargo check`; `hobel doctor` checks toolchain, platform prerequisites, `dx` status, and project config.
+- **Added `hobel-cli` (`hobel` binary) for project scaffolding, pin checks, diagnostics, and cross-platform dev/hot reload** (`crates/hobel-cli`): `hobel create <name>` generates an app pinned to Hobel's `dev` rev and `[patch.crates-io]` list (or `--path` for a local checkout) with `hot = ["hobel/hot"]`, `[profile.hobel-hot]`, `Hobel.toml`, and a live-patchable `src/view.rs`; `hobel run` runs guarded `dx` 0.7.10 hot patching with the AST syntax-contract guard embedded in Rust (no Bash/Python required) and falls back automatically to cross-platform watch-and-restart `cargo run` when `dx` is absent or by default on Windows; `hobel check` verifies Hobel git/`[patch.crates-io]`/`Cargo.lock` pins and runs `cargo check`; `hobel doctor` checks toolchain, platform prerequisites, `dx` status, and project config.
 
 - Add `MaterialParams` and `El::system_material_with` (plus `MaterialDraw::params`) to tune Windows 11 `windows-system-material` Acrylic tint colour, tint opacity, luminosity opacity, and backdrop saturation (`0.0..=4.0`, including over-saturation boosts via `CLSID_D2D1ColorMatrix`), leaving all existing `El::system_material` presets unchanged and ignored on platforms that cannot honour a field.
 

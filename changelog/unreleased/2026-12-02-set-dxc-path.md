@@ -1,1 +1,0 @@
-- Windows DX12: `hobel::set_dxc_path` names the `dxcompiler.dll` to compile shaders with when an app keeps it somewhere other than beside its executable (a single-file app unpacking it into its cache folder), under the same absolute-path and file checks, before the GPU starts. Apps that don't call it are unchanged.

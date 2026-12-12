@@ -1,1 +1,0 @@
-- `hobel android run` and `scripts/android-app --launch` now start the app's resolved launcher activity by name, so launching works on Android 17 devices, where the implicit launcher intent the packager sent failed to resolve after a successful install.

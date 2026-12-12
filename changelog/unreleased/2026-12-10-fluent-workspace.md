@@ -1,1 +1,0 @@
-- Hobel Fluent's Field Notes showcase now has an adaptive navigation pane, a two-column overview, editable and archived notes, and keyboard-driven suggestions over the current page. Hobel can center a title-bar control around native caption reservations and size an anchored dropdown to its field.

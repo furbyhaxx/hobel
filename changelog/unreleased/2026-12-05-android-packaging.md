@@ -1,1 +1,0 @@
-- Build, sign, install, and launch Hobel Android apps with `hobel android` or `scripts/android-app`. Package both 64-bit ABIs in one APK or App Bundle, add launcher icons and deep links, or use the Kotlin host as a Gradle AAR. Local builds reuse the Android debug key, so reinstalling keeps app data.

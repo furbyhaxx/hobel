@@ -1,1 +1,0 @@
-- Fixed debug builds' `Tx::live_only` stale-view check falsely warning when a same-frame follow-up `poll` requested via `Tx::request_poll` returned `true` and committed in that frame (#3283).

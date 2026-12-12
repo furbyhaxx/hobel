@@ -1,1 +1,0 @@
-- Android apps can show a native `MessageDialog` with `show_then`. It follows the system theme, reports button choices without blocking the UI, and treats Back and outside taps as Cancel when a cancel button is set.

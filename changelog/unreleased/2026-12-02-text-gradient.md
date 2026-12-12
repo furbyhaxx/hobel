@@ -1,1 +1,0 @@
-- Add `Gradient` (in `hobel-core`, re-exported from `hobel`) and `El::text_gradient` / `El::set_text_gradient` to clip multi-stop linear gradients to text glyphs across wrapped lines, matching CSS `background-clip: text`, with bounded RGBA glyph caching, `CpuPainter` and GPU parity, `El::text_stroke` / `El::text_shadow` / `El::opacity` composition, and web CSS export.

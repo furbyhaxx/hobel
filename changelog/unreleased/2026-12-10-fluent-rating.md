@@ -1,1 +1,0 @@
-- Add Fluent RatingControl with whole and half-star steps, optional clearing, and read-only and disabled states. Hobel Kit shares its keyboard, pointer, touch and accessibility behavior.

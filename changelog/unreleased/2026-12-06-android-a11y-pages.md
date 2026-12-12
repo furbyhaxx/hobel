@@ -1,1 +1,0 @@
-- Android: TalkBack and UI test tools get the top page's accessibility tree after a page is pushed or popped. Before, the view kept serving the tree of the page that was on top when TalkBack first asked.
