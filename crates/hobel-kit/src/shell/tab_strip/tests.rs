@@ -591,7 +591,15 @@ fn tab_item_window_drag_moves_and_zooms_window_while_keeping_close_middle_hover_
     rt.frame(1.0 / 60.0);
     assert_eq!(rt.state.selected, ["tab1"], "normal tab still selects");
 
-    // Rapid second press on normal tab triggers on_double_click, not TitlebarAction::DoubleClick.
+    // Moving past drag slop cancels the click sequence. Start a fresh pair after that drag.
+    if DEFER_MOUSE_DRAG {
+        assert!(rt.state.doubled.is_empty());
+        rt.pointer_move(x1, y1);
+        rt.pointer_down(x1, y1);
+        rt.pointer_up(x1, y1);
+        rt.frame(1.0 / 60.0);
+        assert!(rt.state.doubled.is_empty(), "the drag must not count as a click");
+    }
     rt.pointer_down(x1, y1);
     assert_eq!(rt.take_titlebar_action(), None);
     rt.pointer_up(x1, y1);

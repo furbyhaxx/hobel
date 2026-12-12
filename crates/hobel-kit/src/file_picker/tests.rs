@@ -288,9 +288,7 @@ fn path_edit_suggestions_and_new_folder_flow() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn local_fs_helpers_round_trip() {
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    let unique = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let unique = hobel::time::system_now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let root = std::env::temp_dir().join(format!("hobel_kit_fp_test_{unique}"));
     std::fs::create_dir_all(&root).expect("create temp root");
     let root_str = root.to_string_lossy().into_owned();

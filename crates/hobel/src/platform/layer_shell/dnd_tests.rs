@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -14,8 +14,11 @@ use super::{Input, LayerSurface};
 use crate::drag_out::{DragImage, DragItem, DragOutStart, DragOutcome};
 use crate::el::Align;
 use crate::overlay::{Placement, ScreenEdge};
-use crate::platform::wayland::pipe::unix::make_pipe;
-use crate::platform::wayland::wire_test_support::{host_read_once, push_str, push_u32, send_msg, u32_at};
+use crate::platform::wayland::pipe::unix::{make_pipe, read_fd_bounded, CancelToken};
+use crate::platform::wayland::pipe::ReadOutcome;
+use crate::platform::wayland::wire_test_support::{
+    host_read_once, push_str, push_u32, send_msg, u32_at,
+};
 use crate::window::FileStep;
 use crate::{KeyPolicy, OverlayInput, OverlayOptions};
 
@@ -227,7 +230,7 @@ fn spawn_dnd_compositor(
         let mut sources = HashSet::<u32>::new();
         let mut viewporters = HashSet::<u32>::new();
         let mut viewports = HashSet::<u32>::new();
-        let mut offer_ids: HashSet<u32> = HashSet::from([0xff00_0001, 0xff00_0002, 0xff00_0003]);
+        let mut offer_ids: HashSet<u32> = HashSet::from([0xff00_0000, 0xff00_0001]);
         let mut layer_surfaces = HashMap::<u32, u32>::new();
 
         while let Ok(n) = recv_chunk(&server, &mut buf, &mut fds) {
@@ -462,8 +465,14 @@ fn layer_shell_file_drop_delivers_hover_move_and_drop_and_rejects_non_uri_offers
     let display = RawDisplayHandle::Wayland(WaylandDisplayHandle::new(
         NonNull::new(conn.backend().display_ptr().cast()).unwrap(),
     ));
-    let opts = OverlayOptions { input: OverlayInput::All, ..Default::default() };
-    let mut layer = LayerSurface::new(display, "dnd-drop", placement(), true, &opts, None, false).unwrap();
+    let opts = OverlayOptions {
+        input: OverlayInput::All,
+        ..Default::default()
+    };
+    let mut layer =
+        LayerSurface::new(display, "dnd-drop", placement(), true, &opts, None, false).unwrap();
+    conn.roundtrip().unwrap();
+    let _ = layer.dispatch();
 
     log.wait_for(|s| s.data_device_id != 0 && s.surface_id != 0);
     let (dev_id, surface_id) = {
@@ -472,7 +481,8 @@ fn layer_shell_file_drop_delivers_hover_move_and_drop_and_rejects_non_uri_offers
     };
 
     // 1. Send a non-URI offer (text/plain only) -> rejected with accept(None) + set_actions(0, 0).
-    let bad_offer = 0xff00_0001u32;
+    // Each display allocates server objects consecutively from WL_SERVER_ID_START.
+    let bad_offer = 0xff00_0000u32;
     send_msg(&mut tx, dev_id, 0, &bad_offer.to_ne_bytes()).unwrap(); // data_offer
     let mut p = Vec::new();
     push_str(&mut p, "text/plain");
@@ -489,6 +499,7 @@ fn layer_shell_file_drop_delivers_hover_move_and_drop_and_rejects_non_uri_offers
     assert!(!changes.input.iter().any(|i| matches!(i, Input::FileDrop(_))));
     let events = log.wait_for(|s| {
         s.events.iter().any(|e| matches!(e, DndWire::OfferAccept { offer_id, mime: None, .. } if *offer_id == bad_offer))
+            && s.events.iter().any(|e| matches!(e, DndWire::OfferSetActions { offer_id, .. } if *offer_id == bad_offer))
     });
     assert!(events.iter().any(|e| matches!(
         e,
@@ -496,7 +507,7 @@ fn layer_shell_file_drop_delivers_hover_move_and_drop_and_rejects_non_uri_offers
     )));
 
     // 2. Send a text/uri-list offer with Copy action -> Enter, Motion, Drop.
-    let good_offer = 0xff00_0002u32;
+    let good_offer = 0xff00_0001u32;
     send_msg(&mut tx, dev_id, 0, &good_offer.to_ne_bytes()).unwrap(); // data_offer
     let mut p = Vec::new();
     push_str(&mut p, "text/uri-list");
@@ -570,7 +581,11 @@ fn layer_shell_drag_out_uses_press_serial_viewport_icon_streams_pipe_and_reports
         keys: KeyPolicy::OnDemand,
         ..Default::default()
     };
-    let mut layer = LayerSurface::new(display, "dnd-src", placement(), true, &opts, None, false).unwrap();
+    let mut layer =
+        LayerSurface::new(display, "dnd-src", placement(), true, &opts, None, false).unwrap();
+    // Seat capabilities must reach the layer queue before it requests input devices.
+    conn.roundtrip().unwrap();
+    let _ = layer.dispatch();
 
     log.wait_for(|s| s.data_device_id != 0 && s.surface_id != 0 && s.pointer_id != 0 && s.keyboard_id != 0);
     let (surface_id, pointer_id, keyboard_id) = {
@@ -642,9 +657,12 @@ fn layer_shell_drag_out_uses_press_serial_viewport_icon_streams_pipe_and_reports
     host_read_once(&conn);
     let _ = layer.dispatch();
 
-    let mut received = Vec::new();
-    std::fs::File::from(read_fd).read_to_end(&mut received).unwrap();
-    assert_eq!(received, b"file:///tmp/export.txt\r\n");
+    let cancel = CancelToken::new().expect("cancel token");
+    let received = read_fd_bounded(read_fd, &cancel, 1024, Duration::from_secs(3));
+    assert_eq!(
+        received,
+        Some(ReadOutcome::Bytes(b"file:///tmp/export.txt\r\n".to_vec()))
+    );
 
     send_msg(&mut tx, source_id, 5, &2u32.to_ne_bytes()).unwrap(); // action(Move)
     send_msg(&mut tx, source_id, 3, &[]).unwrap(); // dnd_drop_performed
@@ -669,10 +687,36 @@ fn layer_shell_foreign_enter_does_not_reject_and_drop_cancels_active_drag() {
     let display = RawDisplayHandle::Wayland(WaylandDisplayHandle::new(
         NonNull::new(conn.backend().display_ptr().cast()).unwrap(),
     ));
-    let opts = OverlayOptions { input: OverlayInput::All, ..Default::default() };
-    let mut layer = LayerSurface::new(display, "dnd-foreign", placement(), true, &opts, None, false).unwrap();
-    let other_opts = OverlayOptions { input: OverlayInput::None, ..Default::default() };
-    let _other = LayerSurface::new(display, "dnd-sibling", placement(), false, &other_opts, None, false).unwrap();
+    let opts = OverlayOptions {
+        input: OverlayInput::All,
+        ..Default::default()
+    };
+    let mut layer = LayerSurface::new(
+        display,
+        "dnd-foreign",
+        placement(),
+        true,
+        &opts,
+        None,
+        false,
+    )
+    .unwrap();
+    let other_opts = OverlayOptions {
+        input: OverlayInput::None,
+        ..Default::default()
+    };
+    let other = LayerSurface::new(
+        display,
+        "dnd-sibling",
+        placement(),
+        false,
+        &other_opts,
+        None,
+        false,
+    )
+    .unwrap();
+    conn.roundtrip().unwrap();
+    let _ = layer.dispatch();
 
     log.wait_for(|s| s.data_device_id != 0 && s.surface_ids.len() >= 2 && s.pointer_id != 0);
     let (dev_id, surface_id, other_surface_id, pointer_id) = {
@@ -682,7 +726,7 @@ fn layer_shell_foreign_enter_does_not_reject_and_drop_cancels_active_drag() {
 
     // Foreign surface (a real sibling wl_surface on the same display): enter must NOT send
     // accept(None) or set_actions(0, 0) so sibling drop acceptance is never clobbered.
-    let foreign_offer = 0xff00_0003u32;
+    let foreign_offer = 0xff00_0000u32;
     send_msg(&mut tx, dev_id, 0, &foreign_offer.to_ne_bytes()).unwrap();
     let mut p = Vec::new();
     push_str(&mut p, "text/uri-list");
@@ -735,6 +779,7 @@ fn layer_shell_foreign_enter_does_not_reject_and_drop_cancels_active_drag() {
     drop(layer);
     assert_eq!(*outcomes.lock().unwrap(), vec![DragOutcome::Cancelled]);
 
+    drop(other);
     drop(conn);
     drop(tx);
     handle.join().ok();

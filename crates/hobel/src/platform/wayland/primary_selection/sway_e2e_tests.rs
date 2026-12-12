@@ -142,7 +142,9 @@ impl Dispatch<WlSeat, ()> for DriverState {
 
 struct ClientState {
     configured: bool,
+    size: (i32, i32),
     pointer: Option<WlPointer>,
+    pointer_inside: bool,
     latest_serial: Option<u32>,
     owned_payload: Arc<[u8]>,
     cancelled: bool,
@@ -156,7 +158,9 @@ impl ClientState {
     fn new(payload: Arc<[u8]>) -> Self {
         Self {
             configured: false,
+            size: (0, 0),
             pointer: None,
+            pointer_inside: false,
             latest_serial: None,
             owned_payload: payload,
             cancelled: false,
@@ -191,16 +195,22 @@ impl Dispatch<XdgWmBase, ()> for ClientState {
         if let xdg_wm_base::Event::Ping { serial } = ev { wm.pong(serial); }
     }
 }
-impl Dispatch<XdgSurface, ()> for ClientState {
-    fn event(s: &mut Self, xdg: &XdgSurface, ev: xdg_surface::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+impl Dispatch<XdgSurface, WlSurface> for ClientState {
+    fn event(s: &mut Self, xdg: &XdgSurface, ev: xdg_surface::Event, surface: &WlSurface, _: &Connection, _: &QueueHandle<Self>) {
         if let xdg_surface::Event::Configure { serial } = ev {
             xdg.ack_configure(serial);
+            // Sway waits for a surface commit before applying a tiling transaction.
+            if s.configured { surface.commit(); }
             s.configured = true;
         }
     }
 }
 impl Dispatch<XdgToplevel, ()> for ClientState {
-    fn event(_: &mut Self, _: &XdgToplevel, _: xdg_toplevel::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    fn event(s: &mut Self, _: &XdgToplevel, ev: xdg_toplevel::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        if let xdg_toplevel::Event::Configure { width, height, .. } = ev {
+            s.size = (width, height);
+        }
+    }
 }
 impl Dispatch<WlSeat, ()> for ClientState {
     fn event(s: &mut Self, seat: &WlSeat, ev: wl_seat::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
@@ -214,8 +224,11 @@ impl Dispatch<WlSeat, ()> for ClientState {
 }
 impl Dispatch<WlPointer, ()> for ClientState {
     fn event(s: &mut Self, _: &WlPointer, ev: wl_pointer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
-        if let wl_pointer::Event::Button { serial, .. } = ev {
-            s.latest_serial = Some(serial);
+        match ev {
+            wl_pointer::Event::Enter { .. } => s.pointer_inside = true,
+            wl_pointer::Event::Leave { .. } => s.pointer_inside = false,
+            wl_pointer::Event::Button { serial, .. } => s.latest_serial = Some(serial),
+            _ => {}
         }
     }
 }
@@ -294,7 +307,7 @@ fn map_window(
     st: &mut ClientState,
 ) -> Mapped {
     let surface = comp.create_surface(qh, ());
-    let xdg = wm.get_xdg_surface(&surface, qh, ());
+    let xdg = wm.get_xdg_surface(&surface, qh, surface.clone());
     let top = xdg.get_toplevel(qh, ());
     surface.commit();
     let deadline = crate::time::now() + Duration::from_secs(3);
@@ -372,9 +385,26 @@ fn headless_sway_two_client_zwp_primary_selection_over_64kib_and_replacement_can
         &mut st_b,
     );
 
+    let deadline = crate::time::now() + Duration::from_secs(3);
+    while (st_a.size != (400, 600) || st_b.size != (400, 600)) && crate::time::now() < deadline {
+        pump_queue(&mut q_a, &mut st_a);
+        pump_queue(&mut q_b, &mut st_b);
+    }
+    assert_eq!((st_a.size, st_b.size), ((400, 600), (400, 600)));
+    q_a.roundtrip(&mut st_a).unwrap();
+    q_b.roundtrip(&mut st_b).unwrap();
+
     // 3. Click left half (Client A) so Client A has focus and a valid seat serial.
     vptr.motion_absolute(10, 150, 300, 800, 600);
     vptr.frame();
+    drv_q.roundtrip(&mut drv_st).unwrap();
+    // Sway applies tiling asynchronously. Dispatch both clients until the intended one has focus.
+    let deadline = crate::time::now() + Duration::from_secs(3);
+    while !st_a.pointer_inside && crate::time::now() < deadline {
+        pump_queue(&mut q_a, &mut st_a);
+        pump_queue(&mut q_b, &mut st_b);
+    }
+    assert!(st_a.pointer_inside, "pointer did not enter client A");
     vptr.button(20, BTN_LEFT, wl_pointer::ButtonState::Pressed);
     vptr.frame();
     vptr.button(30, BTN_LEFT, wl_pointer::ButtonState::Released);
@@ -396,6 +426,13 @@ fn headless_sway_two_client_zwp_primary_selection_over_64kib_and_replacement_can
     // 5. Click right half (Client B) so Client B gets focus and receives the offer.
     vptr.motion_absolute(40, 600, 300, 800, 600);
     vptr.frame();
+    drv_q.roundtrip(&mut drv_st).unwrap();
+    let deadline = crate::time::now() + Duration::from_secs(3);
+    while !st_b.pointer_inside && crate::time::now() < deadline {
+        pump_queue(&mut q_b, &mut st_b);
+        pump_queue(&mut q_a, &mut st_a);
+    }
+    assert!(st_b.pointer_inside, "pointer did not enter client B");
     vptr.button(50, BTN_LEFT, wl_pointer::ButtonState::Pressed);
     vptr.frame();
     vptr.button(60, BTN_LEFT, wl_pointer::ButtonState::Released);

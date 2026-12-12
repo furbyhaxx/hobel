@@ -126,7 +126,12 @@ fn rtl_mirrors_positive_and_negative_indent_to_inline_start_edge() {
     let n0_right = n0.offset + n0.advance;
     let n1_right = n1.offset + n1.advance;
     assert!((n0_right - (max_w + 28.0)).abs() < 1.5, "RTL hanging right edge={n0_right}, expected {}", max_w + 28.0);
-    assert!(n0.offset >= -1.0, "RTL hanging line 0 left edge should stay within container: {}", n0.offset);
+    // Trailing whitespace hangs on the left in RTL, just as it hangs on the right in LTR.
+    let left_edge = n0.offset + n0.hanging_advance;
+    assert!(
+        left_edge >= -1.0,
+        "RTL hanging line 0 left edge should stay within container: {left_edge}"
+    );
     assert!((n1_right - max_w).abs() < 1.5, "RTL hanging line 1 right edge={n1_right}, expected {max_w}");
     assert!(neg.get(0).unwrap().text_range().end > pos.get(0).unwrap().text_range().end);
 }
