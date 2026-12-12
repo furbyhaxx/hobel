@@ -200,8 +200,7 @@ impl RuntimeCore {
                 // Always there, so its first words are a change a reader announces, not a node
                 // that appeared.
                 let mut node = AkNode::new(Role::Status);
-                #[cfg(target_os = "windows")]
-                node.set_author_id(super::super::WINDOWS_ANNOUNCEMENT_REGION);
+                node.set_author_id(super::super::ANNOUNCEMENT_REGION);
                 let (words, how) = self.host.announcement.words().unwrap_or_default();
                 if !words.is_empty() && !hold_words { node.set_label(words); }
                 node.set_live(if how == crate::LiveRegion::Assertive { accesskit::Live::Assertive } else { accesskit::Live::Polite });

@@ -58,8 +58,7 @@ mod unix;
 #[cfg(all(feature = "accessibility", target_os = "windows"))]
 mod windows;
 
-#[cfg(target_os = "windows")]
-const WINDOWS_ANNOUNCEMENT_REGION: &str = "hobel-window-announcer";
+const ANNOUNCEMENT_REGION: &str = "hobel-window-announcer";
 
 /// `Tx::announce`'s last words: the window's own live region, which draws nothing. `said`
 /// counts the calls, so the same words said again still change what a reader is told.
