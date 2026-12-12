@@ -121,3 +121,46 @@ impl Turn {
         [a * dx + c * dy, b * dx + d * dy]
     }
 }
+
+impl RuntimeCore {
+    pub(crate) fn query_turned_visibility(&self, i: usize) -> Option<([f32; 4], [f32; 2])> {
+        let turn_index = self.paint.inh_scratch.get(i)?.turn.checked_sub(1)?;
+        let turn = *self.paint.turn_scratch.get(turn_index as usize)?;
+        let scale = self.env.scale;
+        let (bounds, _) = *self.paint.unturned_drawn.get(i)?;
+        let clip = self.tree.nodes[i].parent
+            .filter(|&p| self.paint.inh_scratch.get(p).is_some_and(|h| h.turn == turn_index + 1))
+            .and_then(|p| self.paint.unturned_drawn.get(p))
+            .map_or(NO_CLIP, |u| u.1).map(|v| v / scale);
+        let [x0, y0, x1, y1] = intersect(bounds, clip);
+        if x1 <= x0 || y1 <= y0 { return Some(([0.0; 4], [0.0; 2])); }
+        let [a, b, c, d, tx, ty] = turn.mat;
+        let mut polygon: Vec<[f32; 2]> = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].into_iter()
+            .map(|[x, y]| [a * x + b * y + tx / scale, c * x + d * y + ty / scale]).collect();
+        let [left, top, right, bottom] = intersect(turn.outer_clip.map(|v| v / scale), [0.0, 0.0, self.viewport.0, self.viewport.1]);
+        for (axis, edge, lower) in [(0, left, true), (0, right, false), (1, top, true), (1, bottom, false)] {
+            let input = std::mem::take(&mut polygon);
+            if input.is_empty() { break; }
+            let inside = |p: [f32; 2]| if lower { p[axis] >= edge } else { p[axis] <= edge };
+            let mut previous = *input.last().unwrap();
+            for point in input {
+                if inside(point) != inside(previous) {
+                    let t = (edge - previous[axis]) / (point[axis] - previous[axis]);
+                    polygon.push([previous[0] + t * (point[0] - previous[0]), previous[1] + t * (point[1] - previous[1])]);
+                }
+                if inside(point) { polygon.push(point); }
+                previous = point;
+            }
+        }
+        if polygon.is_empty() { return Some(([0.0; 4], [0.0; 2])); }
+        let mut edges = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
+        let mut center = [0.0, 0.0];
+        for &[x, y] in &polygon {
+            edges = [edges[0].min(x), edges[1].min(y), edges[2].max(x), edges[3].max(y)];
+            center[0] += x;
+            center[1] += y;
+        }
+        center = center.map(|v| v / polygon.len() as f32);
+        Some(([edges[0], edges[1], edges[2] - edges[0], edges[3] - edges[1]], center))
+    }
+}
