@@ -335,6 +335,36 @@ pub fn build_android_packager_args(
     if cap.background_jobs {
         args.push("--background-jobs".to_string());
     }
+    for (enabled, flag) in [
+        (cap.alarms, "--alarms"),
+        (cap.exact_alarms, "--exact-alarms"),
+        (cap.alarm_clock, "--alarm-clock"),
+        (cap.full_screen_alarms, "--full-screen-alarms"),
+    ] {
+        if enabled {
+            args.push(flag.to_string());
+        }
+    }
+    for shortcut in &hobel_cfg.build.android.shortcuts {
+        args.push("--app-shortcut".to_string());
+        args.push(
+            serde_json::json!({
+                "id": shortcut.id, "label": shortcut.label,
+                "icon": shortcut.icon, "url": shortcut.url,
+            })
+            .to_string(),
+        );
+    }
+    for widget in &hobel_cfg.build.android.widgets {
+        args.push("--home-widget".to_string());
+        args.push(
+            serde_json::json!({
+                "id": widget.id, "label": widget.label,
+                "empty": widget.empty, "url": widget.url,
+            })
+            .to_string(),
+        );
+    }
     for mime in &cap.share_targets {
         args.push("--share-target".to_string());
         args.push(mime.clone());

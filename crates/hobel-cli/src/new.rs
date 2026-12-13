@@ -277,7 +277,7 @@ pub fn render_hobel_toml(
         out.push_str("\n[build.web]\nout = \"target/web\"\nopt = true\n");
     }
     if platforms.contains(&Platform::Android) {
-        out.push_str("\n[build.android]\nabis = [\"arm64-v8a\"]\n");
+        out.push_str("\n[build.android]\nabis = [\"arm64-v8a\"]\n# See the hobel-cli README for optional shortcuts, widgets and alarms.\n");
     }
     if platforms.contains(&Platform::Ios) {
         out.push_str("\n[build.ios]\ndeployment_target = \"15.0\"\n");

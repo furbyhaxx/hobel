@@ -68,6 +68,10 @@ biometrics = false
 microphone = false
 media_playback = false
 background_jobs = false
+alarms = false
+exact_alarms = false
+alarm_clock = false
+full_screen_alarms = false
 share_targets = []
 android_permissions = []
 
@@ -112,3 +116,30 @@ define = { API_URL = "https://staging.example.com" }
 ```
 
 Values in `define` (and `--define KEY=VALUE` on `hobel run` / `hobel build`) are exported to Cargo builds as `HOBEL_DEFINE_<KEY>`, readable at compile time with `option_env!("HOBEL_DEFINE_API_URL")`.
+
+### Android launcher and alarms
+
+Add app resources and opt in to launcher entries in `Hobel.toml`:
+
+```toml
+[app]
+schemes = ["myapp"]
+
+[[build.android.shortcuts]]
+id = "new"
+label = "@string/new_session"
+icon = "@drawable/ic_new_session"
+url = "myapp://home/new"
+
+[[build.android.widgets]]
+id = "sessions"
+label = "@string/recent_sessions"
+empty = "@string/open_app"
+url = "myapp://home/list"
+```
+
+Place the named resources in the app's Android resources. IDs are unique within each kind and match `[a-z][a-z0-9_]{0,47}`. Labels and empty text must be `@string` references; icons must be `@drawable` or `@mipmap` references. Routes use the first configured scheme. The launcher activity must handle these routes; a custom manifest must provide a matching `VIEW` filter.
+
+All entries and capabilities are off by default. Set `alarms = true` for reminders and additionally `exact_alarms = true` for exact reminders. Set `alarm_clock = true` for an independent alarm clock; it does not require the reminder options. `full_screen_alarms = true` requires `alarm_clock` and is for qualifying alarm apps. Android controls access to exact alarms and full-screen presentation; Play distribution may require declarations for these capabilities.
+
+`hobel run -d android`, `hobel build apk` and `hobel build aab` apply the same configuration. The direct Android script does not read `Hobel.toml`: pass each entry as JSON with repeatable `--app-shortcut` or `--home-widget`, and select capabilities with `--alarms`, `--exact-alarms`, `--alarm-clock` and `--full-screen-alarms`.

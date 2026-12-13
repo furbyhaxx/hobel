@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::args::DevMode;
 use crate::cargo_meta::PackageMeta;
-use crate::config::{parse_hobel_toml_str, resolve_app_identity, CONFIG_FILE_NAME};
+use crate::config::{CONFIG_FILE_NAME, parse_hobel_toml_str, resolve_app_identity};
 
 #[test]
 fn parses_full_hobel_toml_schema_and_merges_flavors_and_cli_defines() {
@@ -177,4 +177,188 @@ fn rejects_unknown_keys_and_unknown_flavors_with_actionable_errors() {
     )
     .unwrap_err();
     assert!(err3.message.contains("unknown --flavor 'prod'"));
+}
+
+#[test]
+fn android_home_and_alarm_config_rejects_invalid_input() {
+    let parse = |text: &str| parse_hobel_toml_str(text, Path::new("project/Hobel.toml"));
+    for (text, key) in [
+        ("[app.capabilities]\nexact_alarms = true", "exact_alarms"),
+        (
+            "[app.capabilities]\nfull_screen_alarms = true",
+            "full_screen_alarms",
+        ),
+        ("[app.capabilities]\nalarms = 'yes'", "alarms"),
+    ] {
+        let err = parse(text).unwrap_err().message;
+        assert!(
+            err.contains("project/Hobel.toml") && err.contains(key),
+            "{err}"
+        );
+    }
+    for capabilities in [
+        "",
+        "alarms = true",
+        "alarms = true\nexact_alarms = true",
+        "alarm_clock = true",
+        "alarm_clock = true\nfull_screen_alarms = true",
+        "alarms = true\nalarm_clock = true\nexact_alarms = true\nfull_screen_alarms = true",
+    ] {
+        parse(&format!("[app.capabilities]\n{capabilities}\n")).unwrap();
+    }
+    let entry = "id = 'new'\nlabel = '@string/new_session'\nicon = '@drawable/new_session'\nurl = 'demo://home/new'\n";
+    let prefix = "[app]\nschemes = ['demo']\n[[build.android.shortcuts]]\n";
+    for (bad, field) in [
+        (entry.replace("id = 'new'", "id = 'New'"), "id"),
+        (
+            entry.replace("id = 'new'", &format!("id = '{}'", "a".repeat(49))),
+            "id",
+        ),
+        (entry.replace("@string/new_session", "New session"), "label"),
+        (
+            entry.replace("@drawable/new_session", "@string/new_session"),
+            "icon",
+        ),
+        (entry.replace("demo://home/new", "other://home/new"), "url"),
+        (entry.replace("demo://home/new", "demo://home/%xx"), "url"),
+        (format!("{entry}typo = true\n"), "typo"),
+        (
+            entry.replace("icon = '@drawable/new_session'\n", ""),
+            "icon",
+        ),
+        (format!("{entry}[[build.android.shortcuts]]\n{entry}"), "id"),
+    ] {
+        let err = parse(&format!("{prefix}{bad}")).unwrap_err().message;
+        assert!(
+            err.contains("project/Hobel.toml") && err.contains(field),
+            "{err}"
+        );
+    }
+    let widget = "[app]\nschemes = ['demo']\n[[build.android.widgets]]\nid = 'sessions'\nlabel = '@string/sessions'\nempty = '@string/open'\nurl = 'demo://home/list'\n";
+    assert!(parse(widget).is_ok());
+    assert!(
+        parse(&widget.replace("@string/open", "open"))
+            .unwrap_err()
+            .message
+            .contains("empty")
+    );
+    assert!(parse(&format!("{widget}[[build.android.widgets]]\nid = 'sessions'\nlabel = '@string/a'\nempty = '@string/b'\nurl = 'demo://home/list'\n")).unwrap_err().message.contains("id"));
+}
+
+#[test]
+fn android_packager_arguments_preserve_flavor_order_and_opt_ins() {
+    use crate::args::{self, Command};
+    use crate::build_cmd::build_android_packager_args;
+
+    let text = r#"
+[app]
+id = "dev.example.app"
+schemes = ["demo"]
+[app.capabilities]
+alarms = true
+exact_alarms = true
+alarm_clock = true
+full_screen_alarms = true
+[[build.android.shortcuts]]
+id = "new"
+label = "@string/new_session"
+icon = "@drawable/new_session"
+url = "demo://home/new"
+[[build.android.shortcuts]]
+id = "list"
+label = "@string/list"
+icon = "@mipmap/icon"
+url = "demo://home/list"
+[[build.android.widgets]]
+id = "sessions"
+label = "@string/sessions"
+empty = "@string/open"
+url = "demo://home/list"
+[flavors.staging]
+id_suffix = ".staging"
+"#;
+    let cfg = parse_hobel_toml_str(text, Path::new("Hobel.toml")).unwrap();
+    let pkg = PackageMeta {
+        name: "demo".into(),
+        version: "1.0.0".into(),
+        manifest_path: "Cargo.toml".into(),
+        crate_dir: ".".into(),
+        default_run: None,
+        features: Default::default(),
+        targets: vec![],
+        workspace_deps: vec![],
+    };
+    let (identity, features) =
+        resolve_app_identity(&cfg, Path::new("."), &pkg, Some("staging"), None, None, &[]).unwrap();
+    let Command::Build(opts) =
+        args::parse(&["hobel".into(), "build".into(), "apk".into()]).unwrap()
+    else {
+        panic!("expected build")
+    };
+    for (bundle, install) in [(false, Some(Some("device"))), (false, None), (true, None)] {
+        let args = build_android_packager_args(
+            &opts,
+            bundle,
+            install,
+            "demo",
+            Path::new("Cargo.toml"),
+            &cfg,
+            Path::new("."),
+            &identity,
+            &features,
+        );
+        assert!(
+            args.windows(2)
+                .any(|p| p == ["--app-id", "dev.example.app.staging"])
+        );
+        for flag in [
+            "--alarms",
+            "--exact-alarms",
+            "--alarm-clock",
+            "--full-screen-alarms",
+        ] {
+            assert!(args.iter().any(|a| a == flag));
+        }
+        let objects = |flag: &str| {
+            args.windows(2)
+                .filter(|pair| pair[0] == flag)
+                .map(|pair| serde_json::from_str::<serde_json::Value>(&pair[1]).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let shortcuts = objects("--app-shortcut");
+        assert_eq!(
+            shortcuts
+                .iter()
+                .map(|s| s["id"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            ["new", "list"]
+        );
+        assert_eq!(shortcuts[0]["url"], "demo://home/new");
+        assert_eq!(objects("--home-widget")[0]["empty"], "@string/open");
+        assert_eq!(args.iter().any(|s| s == "--aab"), bundle);
+    }
+    let empty = crate::config::HobelConfig::default();
+    let (identity, _) =
+        resolve_app_identity(&empty, Path::new("."), &pkg, None, None, None, &[]).unwrap();
+    let args = build_android_packager_args(
+        &opts,
+        false,
+        None,
+        "demo",
+        Path::new("Cargo.toml"),
+        &empty,
+        Path::new("."),
+        &identity,
+        &[],
+    );
+    for flag in [
+        "--alarms",
+        "--exact-alarms",
+        "--alarm-clock",
+        "--full-screen-alarms",
+        "--app-shortcut",
+        "--home-widget",
+    ] {
+        assert!(!args.iter().any(|a| a == flag));
+    }
 }

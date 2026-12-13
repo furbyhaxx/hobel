@@ -47,6 +47,14 @@ pub struct CapabilitiesConfig {
     pub microphone: bool,
     pub media_playback: bool,
     pub background_jobs: bool,
+    /// Enable Android notification reminders.
+    pub alarms: bool,
+    /// Allow exact reminder timing; requires `alarms`.
+    pub exact_alarms: bool,
+    /// Enable the independent Android alarm clock.
+    pub alarm_clock: bool,
+    /// Allow full-screen alarm presentation; requires `alarm_clock`.
+    pub full_screen_alarms: bool,
     pub share_targets: Vec<String>,
     pub android_permissions: Vec<String>,
 }
@@ -108,6 +116,36 @@ pub struct AndroidBuildConfig {
     pub keystore: Option<PathBuf>,
     pub key_alias: Option<String>,
     pub features: Vec<String>,
+    /// Static launcher shortcuts, in launcher order.
+    pub shortcuts: Vec<AndroidShortcut>,
+    /// Home widget kinds.
+    pub widgets: Vec<AndroidWidget>,
+}
+
+/// A static Android launcher shortcut with resource references and an app route.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AndroidShortcut {
+    /// Stable shortcut identifier.
+    pub id: String,
+    /// Android string resource for the short label.
+    pub label: String,
+    /// Android drawable or mipmap resource for the icon.
+    pub icon: String,
+    /// App route opened by the shortcut.
+    pub url: String,
+}
+
+/// An Android home widget kind with resource references and an app route.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AndroidWidget {
+    /// Stable widget kind identifier.
+    pub id: String,
+    /// Android string resource for the picker label.
+    pub label: String,
+    /// Android string resource for the empty state.
+    pub empty: String,
+    /// App route opened by the empty widget.
+    pub url: String,
 }
 
 /// `[build.ios]` section in `Hobel.toml`.

@@ -11,6 +11,9 @@ use super::{
     RunConfig,
 };
 
+#[path = "android.rs"]
+mod android;
+
 /// Parses and strictly validates a `Hobel.toml` string.
 pub fn parse_hobel_toml_str(text: &str, path: &Path) -> Result<HobelConfig, CliError> {
     let doc = parse_toml(text, path)?;
@@ -48,6 +51,7 @@ pub fn parse_hobel_toml_str(text: &str, path: &Path) -> Result<HobelConfig, CliE
         }
     }
 
+    android::validate(&cfg, path)?;
     Ok(cfg)
 }
 
@@ -105,6 +109,10 @@ fn parse_capabilities_table(
             "microphone",
             "media_playback",
             "background_jobs",
+            "alarms",
+            "exact_alarms",
+            "alarm_clock",
+            "full_screen_alarms",
             "share_targets",
             "android_permissions",
         ],
@@ -129,6 +137,16 @@ fn parse_capabilities_table(
     }
     if let Some(v) = tbl.get("background_jobs") {
         cap.background_jobs = expect_bool(v, "app.capabilities.background_jobs", path)?;
+    }
+    for (key, target) in [
+        ("alarms", &mut cap.alarms),
+        ("exact_alarms", &mut cap.exact_alarms),
+        ("alarm_clock", &mut cap.alarm_clock),
+        ("full_screen_alarms", &mut cap.full_screen_alarms),
+    ] {
+        if let Some(v) = tbl.get(key) {
+            *target = expect_bool(v, &format!("app.capabilities.{key}"), path)?;
+        }
     }
     if let Some(v) = tbl.get("share_targets") {
         cap.share_targets = parse_string_array(v, "app.capabilities.share_targets", path)?;
@@ -259,6 +277,8 @@ fn parse_build_table(tbl: &dyn TableLike, path: &Path) -> Result<BuildSections, 
                 "keystore",
                 "key_alias",
                 "features",
+                "shortcuts",
+                "widgets",
             ],
             "[build.android]",
             path,
@@ -293,6 +313,12 @@ fn parse_build_table(tbl: &dyn TableLike, path: &Path) -> Result<BuildSections, 
         }
         if let Some(v) = t.get("features") {
             out.android.features = parse_string_array(v, "build.android.features", path)?;
+        }
+        if let Some(v) = t.get("shortcuts") {
+            out.android.shortcuts = android::shortcuts(v, path)?;
+        }
+        if let Some(v) = t.get("widgets") {
+            out.android.widgets = android::widgets(v, path)?;
         }
     }
 

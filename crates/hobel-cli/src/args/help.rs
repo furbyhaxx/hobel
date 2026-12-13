@@ -30,6 +30,8 @@ Devices (-d / --device):
   android | <adb-serial>       Build, install, launch APK, and stream device logs
   ios | <sim-udid>             Build, install, and launch on iOS Simulator (macOS host)
 
+Android shortcuts, widgets and alarms are configured in Hobel.toml.
+
 Options:
   -d, --device <target>        Target device or platform (default: desktop)
   --hot / --restart            Shortcut for --mode hot or --mode restart
@@ -58,6 +60,8 @@ Options:
 
 Usage:
   hobel build <desktop|web|apk|aab|macos|ios|ipa> [options]
+
+Android shortcuts, widgets and alarms are configured in Hobel.toml.
 
 Options:
   --release / --debug / --perf Select optimization profile (or `--profile <name>`)
