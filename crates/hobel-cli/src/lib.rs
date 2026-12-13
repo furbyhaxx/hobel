@@ -25,6 +25,7 @@ mod inspect;
 pub mod new;
 pub mod ops;
 pub mod pins;
+pub mod skill;
 pub mod watch;
 pub mod web;
 pub mod web_server;
@@ -136,6 +137,7 @@ pub fn run(argv: &[String]) -> Result<(), CliError> {
         args::Command::Clean(opts) => ops::run_clean(&opts),
         args::Command::Screenshot(opts) => ops::run_screenshot(&opts),
         args::Command::Inspect(opts) => inspect::run(&opts),
+        args::Command::Skill(opts) => skill::run(&opts),
         args::Command::Completions(shell) => completions::run(shell),
     }
 }

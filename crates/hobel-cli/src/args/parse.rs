@@ -99,6 +99,7 @@ pub(super) fn parse_create(args: &[String]) -> Result<Command, CliError> {
     let mut force = false;
     let mut no_git = false;
     let mut no_lockfile = false;
+    let mut with_skill = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -126,6 +127,7 @@ pub(super) fn parse_create(args: &[String]) -> Result<Command, CliError> {
             "--force" => force = true,
             "--no-git" => no_git = true,
             "--no-lockfile" => no_lockfile = true,
+            "--with-skill" | "--with-skills" => with_skill = true,
             other if other.starts_with('-') => {
                 return Err(CliError::usage(format!(
                     "unknown flag for `hobel create`: {other}"
@@ -168,6 +170,7 @@ pub(super) fn parse_create(args: &[String]) -> Result<Command, CliError> {
         force,
         no_git,
         no_lockfile,
+        with_skill,
     }))
 }
 

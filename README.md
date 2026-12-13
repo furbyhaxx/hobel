@@ -76,7 +76,7 @@ This repository ships portable Agent Skills under `.agents/skills/` (with `.clau
 - **`hobel-graphics`** — `Compositor`, `hobel-fx`, `hobel-light`, WGSL `El::shader`, vector `canvas`, and video/camera surfaces.
 - **`hobel-performance`** — `hobel audit`, `--profile perf`, `--trace`, `HOBEL_PAINT_KEEP_STRICT=1`, and 120 Hz / cold-start optimization.
 
-Give your coding agent this repo (or copy `.agents/skills/hobel*` into your app repo), start from [`examples/hello`](examples/hello), and have it verify its work headlessly with `hobel screenshot` or `--snap` / `--tree`.
+Give your coding agent this repo, install the skills from `hobel-cli` (`hobel skill install --global` or `hobel create my-app --with-skill`), start from [`examples/hello`](examples/hello), and have it verify its work headlessly with `hobel screenshot` or `--snap` / `--tree`.
 
 > Build me a <thing> with Hobel (github.com/furbyhaxx/hobel). Use the `hobel` skill, start from examples/hello, and check your work headlessly.
 

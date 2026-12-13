@@ -4,12 +4,35 @@ Read this reference when scaffolding a new Hobel project, aligning `[patch.crate
 
 ## Install and scaffold
 
+Install `hobel` and `cargo-hobel` (both binaries come from `hobel-cli`):
+
 ```sh
+# Latest dev branch from GitHub:
+cargo install --git https://github.com/furbyhaxx/hobel --branch dev hobel-cli
+
+# Or pinned to an exact dev commit (reproducible):
 cargo install --git https://github.com/furbyhaxx/hobel --rev <dev-rev> hobel-cli
-hobel create my-app --platforms desktop,android,web
+
+# Or from a local Hobel checkout:
+cargo install --path crates/hobel-cli
+
+# Or prebuilt release binary via cargo-binstall:
+cargo binstall hobel-cli
+```
+
+Scaffold an app and optionally copy Hobel's Agent Skills into the new repo (or `~/.agents/skills`):
+
+```sh
+hobel create my-app --platforms desktop,android,web --with-skill
 cd my-app
 hobel doctor
 hobel run
+
+# Install or refresh skills separately (copies self-contained files — safe on shared/network mounts):
+hobel skill list
+hobel skill install --claude-symlink             # into ./.agents/skills (+ .claude/skills symlink)
+hobel skill install --global                     # into ~/.agents/skills
+hobel skill install --only hobel,hobel-mobile    # subset only
 ```
 
 Every subcommand works identically as `hobel <cmd>` or `cargo hobel <cmd>`.
@@ -140,7 +163,7 @@ define = { API_URL = "https://staging.example.com" }
 
 | Command | Purpose |
 | --- | --- |
-| `hobel create <path>` | Scaffold an app (`--platforms desktop,android,web,ios`, `--name`, `--app-id`, `--rev`, `--path`). |
+| `hobel create <path>` | Scaffold an app (`--platforms desktop,android,web,ios`, `--name`, `--app-id`, `--rev`, `--path`, `--with-skill`). |
 | `hobel run [-d <device>]` | Run on `desktop` (guarded live fn-body hot patching or restart), `--mobile phone\|tablet`, `-d web --open`, `-d android`, or `-d ios`. |
 | `hobel build <target>` | Build `desktop`, `web`, `apk`, `aab`, `macos`, `ios`, or `ipa` (`--release`, `--flavor`, `--abi`, `--build-name`, `--build-number`, `--out`). |
 | `hobel install [-d <device>]` | Install a built APK, iOS Simulator `.app`, or macOS bundle without rebuilding. |
@@ -154,6 +177,7 @@ define = { API_URL = "https://staging.example.com" }
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus hot-reload mirror. |
 | `hobel screenshot [-o out.png] [--tree]` | Headless PNG render (`--scene`, `--size`, `--script`) and element tree dump. |
 | `hobel inspect [--snapshot \| --pick <x,y> \| --frames \| --record <n>]` | Query a running local desktop app started with `HOBEL_INSPECT=1`. |
+| `hobel skill <list\|install>` | List or install embedded Hobel Agent Skills (`--dir`, `--global`, `--only`, `--claude-symlink`). |
 | `hobel completions <shell>` | Generate shell completions (`bash`, `zsh`, `fish`, `powershell`). |
 | `hobel help [cmd]` / `hobel version` | Print command help or CLI version. |
 

@@ -277,8 +277,14 @@ fn hobel_create_multiplatform_scaffolds_desktop_android_and_web_targets() {
         force: false,
         no_git: true,
         no_lockfile: true,
+        with_skill: true,
     })
     .unwrap();
+
+    assert!(app_dir.join(".agents/skills/hobel/SKILL.md").is_file());
+    assert!(app_dir
+        .join(".agents/skills/hobel-mobile/SKILL.md")
+        .is_file());
 
     let manifest = fs::read_to_string(app_dir.join("Cargo.toml")).unwrap();
     let hobel_toml = fs::read_to_string(app_dir.join(CONFIG_FILE_NAME)).unwrap();

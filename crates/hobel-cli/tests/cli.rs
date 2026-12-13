@@ -78,6 +78,7 @@ fn args_parse_all_verb_first_commands_and_cargo_subcommand_prefix() {
             force: false,
             no_git: true,
             no_lockfile: true,
+            with_skill: false,
         })
     );
 
@@ -405,6 +406,7 @@ fn hobel_create_scaffolds_valid_pinned_project_with_capital_hobel_toml_and_passe
         force: false,
         no_git: true,
         no_lockfile: true,
+        with_skill: false,
     })
     .unwrap();
 
@@ -439,6 +441,7 @@ fn hobel_create_scaffolds_valid_pinned_project_with_capital_hobel_toml_and_passe
         force: false,
         no_git: true,
         no_lockfile: true,
+        with_skill: false,
     })
     .is_err());
 

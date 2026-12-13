@@ -17,6 +17,7 @@ Options:
   --force                      Write into a non-empty target directory
   --no-git                     Do not run `git init` in the new project
   --no-lockfile                Do not run `cargo generate-lockfile` after creating the project
+  --with-skill                 Install embedded Hobel agent skills into `.agents/skills/` (+ `.claude/skills` symlink)
   -h, --help                   Show this help message
 ",
         Some("run") => "Run a Hobel application on desktop (hot reload), web (built-in dev server), Android, or iOS.
@@ -147,6 +148,19 @@ Print JSON. --snapshot is the default unless only temporary controls are given.
 Unix discovers a single socket in XDG_RUNTIME_DIR (or /tmp). On other
 platforms, pass --socket <port> and set HOBEL_INSPECT_TOKEN to the app's token.
 ",
+        Some("skill") => "List or install Hobel's embedded Agent Skills (`hobel` hub + `hobel-*` satellites).
+
+Usage:
+  hobel skill list
+  hobel skill install [--dir <path> | --global] [--only <name,name,...>] [--claude-symlink]
+
+Options:
+  --dir <path>                 Install copies into a custom skills directory (default: ./.agents/skills)
+  --global                     Install copies into ~/.agents/skills (portable across shared home/network mounts)
+  --only <a,b,...>             Install only the named skills (default: all embedded skills)
+  --claude-symlink             Also link .claude/skills -> ../.agents/skills for Claude Code
+  -h, --help                   Show this help message
+",
         Some("completions") => "Print shell completion script for `hobel` and `cargo-hobel`.
 
 Usage:
@@ -173,6 +187,7 @@ Commands:
   clean             Clean Cargo and Hobel build staging directories
   screenshot        Render a headless PNG screenshot or dump the element tree
   inspect           Inspect a running local Hobel app
+  skill             List or install Hobel's bundled Agent Skills (`hobel`, `hobel-*`)
   completions       Print shell completions (`bash`, `zsh`, `fish`, `powershell`)
   help [command]    Show help for a command
 

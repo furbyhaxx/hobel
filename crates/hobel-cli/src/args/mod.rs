@@ -94,6 +94,7 @@ pub struct CreateArgs {
     pub force: bool,
     pub no_git: bool,
     pub no_lockfile: bool,
+    pub with_skill: bool,
 }
 
 impl CreateArgs {
@@ -361,6 +362,22 @@ pub enum InspectQuery {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkillArgs {
+    pub action: SkillAction,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SkillAction {
+    List,
+    Install {
+        dir: Option<PathBuf>,
+        global: bool,
+        only: Vec<String>,
+        claude_symlink: bool,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Create(CreateArgs),
     Run(RunArgs),
@@ -376,6 +393,7 @@ pub enum Command {
     Clean(CleanArgs),
     Screenshot(ScreenshotArgs),
     Inspect(InspectArgs),
+    Skill(SkillArgs),
     Completions(ShellKind),
     Help(Option<String>),
     Version,
@@ -417,6 +435,7 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
         "clean" => parse::parse_clean(&slice[1..]),
         "screenshot" => parse::parse_screenshot(&slice[1..]),
         "inspect" => inspect::parse(&slice[1..]),
+        "skill" => skill::parse(&slice[1..]),
         "completions" => parse::parse_completions(&slice[1..]),
         other => Err(CliError::usage(format!(
             "unknown command '{other}'. Run `hobel --help` to see available commands."
@@ -428,4 +447,5 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
 mod help;
 mod inspect;
 mod parse;
+mod skill;
 pub use help::help_text;

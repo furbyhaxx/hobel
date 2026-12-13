@@ -9,4 +9,3 @@
 - B-0036 feature P3 — Add optional Android remote push notifications (FCM / UnifiedPush) companion seam → .project/backlog/B-0036-android-remote-push.md
 - B-0037 feature P1 — Forward live hobel inspect over Android and iOS dev tunnels → .project/backlog/B-0037-mobile-live-inspector.md
 - B-0038 feature P3 — Extract full Material You tonal palette on Android 12+ → .project/backlog/B-0038-android-dynamic-color-palette.md
-- B-0039 feature P1 — Ship the hobel skill family (hub + focused hobel-* satellites) with anti-drift CI → .project/backlog/B-0039-hobel-agent-skill.md

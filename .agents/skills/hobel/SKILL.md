@@ -19,9 +19,11 @@ Hobel is a native GPU-rendered Rust UI framework (Taffy layout, Parley text, Acc
 
 This skill sits on top of the `rust` skill and pairs with `ui-ux-design`, `ui-ux-implementation`, and `ui-ux-testing` when available. It teaches **building apps with Hobel**; framework-contributor rules live in the Hobel repository's `AGENTS.md`.
 
+- **Installing Hobel CLI & skills:** install `hobel` / `cargo-hobel` once with `cargo install --git https://github.com/furbyhaxx/hobel --branch dev hobel-cli` (or `--rev <dev-rev>` / `--path <checkout>/crates/hobel-cli`, or `cargo binstall hobel-cli`). Install the matching skills into a project with `hobel skill install --claude-symlink` (or `hobel create my-app --with-skill`), or user-wide with `hobel skill install --global`.
+
 ## Workflow
 
-1. **Inspect or scaffold first.** For a new app, scaffold with `hobel create <path> --platforms desktop,android,web`. For an existing app, check `Hobel.toml`, `[patch.crates-io]` pin alignment (`hobel check --pins-only`), and existing theme/shell patterns before editing.
+1. **Install CLI if missing, then inspect or scaffold.** Check `command -v hobel`; if absent, install `hobel-cli` from git (`cargo install --git https://github.com/furbyhaxx/hobel --branch dev hobel-cli`) or a local checkout (`cargo install --path crates/hobel-cli`). For a new app, scaffold with `hobel create <path> --platforms desktop,android,web` (add `--with-skill` to copy the Hobel skills into the new repo). For an existing app, check `Hobel.toml`, `[patch.crates-io]` pin alignment (`hobel check --pins-only`), and existing theme/shell patterns before editing.
 2. **Model plain state `S` and explicit state machines.** Keep app state in one plain Rust struct `S`. Model modal or timed behavior (drags, retries, delays, sheets) as `hobel::machine` (`enum State` + `fn step(&mut State, Event) -> Effects<Effect>` fenced by `Attempt`). Move slow or blocking work off the UI thread with `App::on_ready`, `hobel::task::spawn`, `hobel::task::serve`, and `hobel::Latest<T>`.
 3. **Choose the design system and shell for the target.**
    - Custom-branded or cross-platform apps: use `hobel-kit` (`Kit::for_cx`, `Kit::from_palette`, `Kit::neutral`).

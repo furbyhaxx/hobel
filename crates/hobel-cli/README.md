@@ -34,6 +34,7 @@ Installing `hobel-cli` puts both `hobel` and `cargo-hobel` on `PATH`, so `hobel 
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus the hot-reload staging mirror. |
 | `hobel screenshot [-o out.png] [--tree]` | Run the app headlessly to render a PNG screenshot (`--scene`, `--size`, `--script`) or dump the element tree. |
 | `hobel inspect [--socket <path\|port>] [--snapshot \| --pick <x,y> \| --frames \| --record <frames>]` | Query or record a running local Hobel app and print JSON. |
+| `hobel skill <list\|install>` | List or install Hobel's embedded Agent Skills (`--dir`, `--global`, `--only`, `--claude-symlink`). |
 | `hobel completions <shell>` | Print shell completions for `bash`, `zsh`, `fish`, or `powershell`. |
 
 ## Inspect a running app

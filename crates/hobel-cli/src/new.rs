@@ -183,6 +183,11 @@ pub fn run(opts: &CreateArgs) -> Result<(), CliError> {
         &render_readme(&pkg_name, &source, android, web, ios),
     )?;
 
+    if opts.with_skill {
+        let skills_dir = target_dir.join(".agents").join("skills");
+        crate::skill::install_skills(&skills_dir, &[], true)?;
+    }
+
     if !opts.no_git && !inside_git_repo(&target_dir) {
         Command::new("git")
             .args(["init", "-q"])

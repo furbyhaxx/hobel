@@ -57,6 +57,78 @@ fn main() {
 
     println!("cargo:rustc-env=HOBEL_BUILD_REV={build_rev}");
     println!("cargo:rustc-env=HOBEL_DEFAULT_REV={default_rev}");
+
+    embed_skills(&manifest_dir);
+}
+
+fn embed_skills(manifest_dir: &std::path::Path) {
+    let skills_root = manifest_dir.join("../../.agents/skills");
+    let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR not set"));
+    let dest = out_dir.join("embedded_skills.rs");
+
+    let mut entries: Vec<(String, String, PathBuf)> = Vec::new();
+    if skills_root.is_dir() {
+        println!("cargo:rerun-if-changed={}", skills_root.display());
+        let mut skill_dirs: Vec<PathBuf> = fs::read_dir(&skills_root)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .filter(|p| {
+                p.file_name()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|n| n == "hobel" || n.starts_with("hobel-"))
+            })
+            .collect();
+        skill_dirs.sort();
+
+        for dir in skill_dirs {
+            let name = dir
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_string();
+            let skill_md = dir.join("SKILL.md");
+            if skill_md.is_file() {
+                println!("cargo:rerun-if-changed={}", skill_md.display());
+                entries.push((name.clone(), "SKILL.md".to_string(), skill_md));
+            }
+            let refs_dir = dir.join("references");
+            if refs_dir.is_dir() {
+                println!("cargo:rerun-if-changed={}", refs_dir.display());
+                let mut ref_files: Vec<PathBuf> = fs::read_dir(&refs_dir)
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_file() && p.extension().and_then(|s| s.to_str()) == Some("md"))
+                    .collect();
+                ref_files.sort();
+                for rf in ref_files {
+                    println!("cargo:rerun-if-changed={}", rf.display());
+                    let rel = format!(
+                        "references/{}",
+                        rf.file_name().and_then(|s| s.to_str()).unwrap_or("")
+                    );
+                    entries.push((name.clone(), rel, rf));
+                }
+            }
+        }
+    }
+
+    let mut out = String::from(
+        "pub struct EmbeddedSkillFile {\n    pub skill: &'static str,\n    pub rel_path: &'static str,\n    pub content: &'static str,\n}\n\npub const EMBEDDED_SKILL_FILES: &[EmbeddedSkillFile] = &[\n",
+    );
+    for (skill, rel, abs) in &entries {
+        let canonical = fs::canonicalize(abs).unwrap_or_else(|_| abs.clone());
+        let path_str = canonical.to_string_lossy().replace('\\', "/");
+        out.push_str(&format!(
+            "    EmbeddedSkillFile {{ skill: {skill:?}, rel_path: {rel:?}, content: include_str!({path_str:?}) }},\n"
+        ));
+    }
+    out.push_str("];\n");
+    fs::write(&dest, out).expect("failed to write embedded_skills.rs");
 }
 
 fn parse_patch_keys(toml_text: &str) -> Vec<String> {
