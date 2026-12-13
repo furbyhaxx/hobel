@@ -17,6 +17,6 @@ Verb-first CLI and Cargo subcommand (`hobel` and `cargo-hobel`) driven by `Hobel
 ## Invariants & cross-updates
 - Workspace lint enforces `deny(unsafe_code)`; keep `unsafe` isolated to leaf OS process-group code in `src/dev/proc.rs`.
 - `Hobel.toml` (capital `H`) is the only config file; reject unknown keys and lowercase `hobel.toml` with actionable messages.
-- Change CLI commands or flags in `src/args/` -> update `src/args/help.rs`, `src/completions.rs`, and `README.md`.
-- Change `Hobel.toml` schema -> update `src/config/parse.rs`, `src/config_tests.rs`, `src/new.rs`, and `README.md`.
-- Keep `src/pins.rs` aligned with root `Cargo.toml` `[patch.crates-io]` vendor rules.
+- Change CLI commands or flags in `src/args/` -> update `src/args/help.rs`, `src/completions.rs`, `README.md`, and `.agents/skills/hobel/references/setup-and-cli.md`.
+- Change `Hobel.toml` schema -> update `src/config/parse.rs`, `src/config_tests.rs`, `src/new.rs`, `README.md`, and `.agents/skills/hobel/references/setup-and-cli.md` (verified by `python3 scripts/check_skills.py .`).
+- Keep `src/pins.rs` aligned with root `Cargo.toml` `[patch.crates-io]` vendor rules and `.agents/skills/hobel/references/setup-and-cli.md`.

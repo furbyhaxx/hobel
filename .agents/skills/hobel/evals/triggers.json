@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "description": "Trigger routing evaluation queries for the hobel skill family (hub + 4 satellites), split 60/40 into train and validation.",
+  "train": [
+    {
+      "query": "Scaffold a new cross-platform Rust note-taking app with Hobel targeting desktop and web, and set up Hobel.toml and Cargo.toml pins.",
+      "expected_skills": ["hobel"]
+    },
+    {
+      "query": "My hobel-kit Select popover is getting clipped inside a scrollable card. How do I mount overlays properly in Hobel?",
+      "expected_skills": ["hobel"]
+    },
+    {
+      "query": "Write a headless TestApp widget test for my Hobel counter screen and capture light and dark PNGs with hobel screenshot.",
+      "expected_skills": ["hobel"]
+    },
+    {
+      "query": "Build a custom OKLCH brand theme with Kit::from_palette and streaming Markdown + Mermaid blocks in hobel-kit.",
+      "expected_skills": ["hobel"]
+    },
+    {
+      "query": "Add an Android BottomSheet with Half and Full detents, PullToRefresh, and proper safe_area + keyboard_inset handling to our Hobel mobile app.",
+      "expected_skills": ["hobel", "hobel-mobile"]
+    },
+    {
+      "query": "Wire Hobel Direct Boot alarms, a home screen widget, and SAF folder picking in Hobel.toml and build a signed release AAB.",
+      "expected_skills": ["hobel", "hobel-mobile"]
+    },
+    {
+      "query": "Adapt our Hobel app for a round Wear OS watch screen using WearScaffold and rotary crown scrolling.",
+      "expected_skills": ["hobel", "hobel-mobile"]
+    },
+    {
+      "query": "Build a Windows Fluent 2 settings and archive workspace using hobel-fluent TitleBar, NavigationView, DataGrid, and Mica fallback.",
+      "expected_skills": ["hobel", "hobel-fluent"]
+    },
+    {
+      "query": "Our FluentScope accent override isn't propagating into an open hobel-fluent Flyout popover; fix the scoping and verify forced colors.",
+      "expected_skills": ["hobel", "hobel-fluent"]
+    },
+    {
+      "query": "Add a hobel-fx aurora glow and hobel-light 2D SDF soft shadows behind our hero card using a custom Compositor.",
+      "expected_skills": ["hobel", "hobel-graphics"]
+    },
+    {
+      "query": "Render a hardware-decoded video clip with Player and a custom SVG waveform canvas in Hobel.",
+      "expected_skills": ["hobel", "hobel-graphics"]
+    },
+    {
+      "query": "Our Hobel list drops frames when scrolling 20,000 items and hobel audit flags layout rect reads and missing live_only. Profile and fix it.",
+      "expected_skills": ["hobel", "hobel-performance"]
+    },
+    {
+      "query": "Cold start on our Hobel app takes 600ms and the idle window keeps submitting GPU frames. Run a performance pass with --trace and --profile perf.",
+      "expected_skills": ["hobel", "hobel-performance"]
+    },
+    {
+      "query": "Build a Flutter 3.50 Android app with Riverpod, go_router, and Material 3 bottom sheets.",
+      "expected_skills": []
+    },
+    {
+      "query": "Write a pure Rust CLI with clap and reqwest that downloads RSS feeds and prints JSON to stdout.",
+      "expected_skills": []
+    },
+    {
+      "query": "Update vendor/wgpu-hal.patch in the Hobel framework repo after bumping wgpu to 30.1.",
+      "expected_skills": []
+    },
+    {
+      "query": "Create a Next.js + Tailwind dashboard with dark mode and server actions.",
+      "expected_skills": []
+    },
+    {
+      "query": "Optimize a tokio + sqlx PostgreSQL API server that is allocating too much memory under load.",
+      "expected_skills": []
+    }
+  ],
+  "validation": [
+    {
+      "query": "Port our Hobel desktop app to wasm32 so it runs in Chrome with CpuFirst and preserves state on --dev --watch reloads.",
+      "expected_skills": ["hobel"]
+    },
+    {
+      "query": "Cargo prints 'Patch winit was not used in the crate graph' when I bump Hobel to a newer dev commit.",
+      "expected_skills": ["hobel"]
+    },
+    {
+      "query": "Our Hobel Android app crashes right after launch because we blocked after App::run() inside android_main!, and predictive back isn't dismissing our drawer.",
+      "expected_skills": ["hobel", "hobel-mobile"]
+    },
+    {
+      "query": "Build an iOS XCFramework with scripts/ios-lib so we can embed a Hobel view inside an existing SwiftUI app.",
+      "expected_skills": ["hobel", "hobel-mobile"]
+    },
+    {
+      "query": "Add a hobel-fluent Ribbon, CommandBar overflow, and CalendarView picker to our desktop notebook app.",
+      "expected_skills": ["hobel", "hobel-fluent"]
+    },
+    {
+      "query": "Write a custom WGSL El::shader distortion pass and verify its output against a virtual-clock --strip capture.",
+      "expected_skills": ["hobel", "hobel-graphics"]
+    },
+    {
+      "query": "HOBEL_PAINT_KEEP_STRICT=1 is panicking on our animated sidebar and scripts/motion-audit reports hitches.",
+      "expected_skills": ["hobel", "hobel-performance"]
+    },
+    {
+      "query": "Make our Hobel app's Android frame rate stay locked at 120 Hz without disabling UBWC compression from backdrop blur.",
+      "expected_skills": ["hobel", "hobel-mobile", "hobel-performance"]
+    },
+    {
+      "query": "Build a Tauri v2 + Leptos desktop app with system tray and SQLite.",
+      "expected_skills": []
+    },
+    {
+      "query": "Fix a borrow checker error in a standalone serde deserialization crate.",
+      "expected_skills": []
+    },
+    {
+      "query": "Review vendor/accesskit_android.patch and update scripts/file-size-exceptions.txt in this repository.",
+      "expected_skills": []
+    },
+    {
+      "query": "Write an Android Jetpack Compose screen with Material 3 Expressive navigation bar in Kotlin.",
+      "expected_skills": []
+    }
+  ]
+}

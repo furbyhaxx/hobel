@@ -1,0 +1,95 @@
+---
+name: "hobel-mobile"
+description: "Build and ship polished Android, iOS, and Wear OS mobile apps with Hobel: mobile Scaffold, NavigationBar, TopAppBar, BottomSheet detents, PullToRefresh, SwipeActionRow, WearScaffold, Navigator with predictive back and edge swipe, safe-area vs animated keyboard insets, haptics, IME, Android OS capabilities (SAF pickers, camera, AAudio/MediaControls, Keystore, biometrics, location, share, Custom Tabs OAuth, Direct Boot alarms, home widgets, app shortcuts, JobScheduler), and APK/AAB/AAR or iOS IPA/XCFramework packaging. Use on top of the hobel skill whenever building mobile UI, touching android_main!, AndroidManifest.xml, mobile capabilities in Hobel.toml, Wear OS screens, or Android/iOS builds."
+license: "MIT"
+compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot"
+metadata:
+  version: "1.0.0"
+  created: "2026-12-13T20:48:00+01:00"
+  updated: "2026-12-13T20:48:00+01:00"
+  verified: "2026-12-13"
+  owner: "hobel"
+  delete-when: "Hobel mobile hosts or APIs materially change without refreshing this skill."
+  keywords: "hobel,mobile,android,ios,wear-os,scaffold,bottom-sheet,predictive-back,insets,ime,apk,aab,aar,ipa,xcframework"
+---
+
+# Hobel Mobile (Android, iOS, Wear OS)
+
+General Hobel architecture, layout, theming, and headless verification live in the `hobel` skill. Load this skill alongside `hobel` (and `android-testing` for device/emulator QA) whenever building mobile UI, mobile OS integrations, or Android/iOS release packages.
+
+## Workflow
+
+1. **Scaffold mobile targets cleanly:** `hobel create my-app --platforms desktop,android,ios` (or add `crate-type = ["cdylib", "rlib"]` + `hobel::android_main!(start)` and declare `[app]` / `[app.capabilities]` / `[build.android]` / `[build.ios]` in `Hobel.toml`).
+2. **Use touch-adaptive tokens and mobile shells:** build components with `Kit::for_cx(cx.system_dark(), cx)` so touch devices automatically get >=44 pt hit targets. Compose screens with `Scaffold`, `TopAppBar`, `NavigationBar` (`Floating` or `Docked`), `FloatingActionButton`, `ListTile`, `Chip`, `Avatar`, `ProgressButton`, `EmptyState`, `BottomSheet`, `PullToRefresh`, `SwipeActionRow`, and `Navigator` / `NavStack` / `TabNav` — or `WearScaffold` when `cx.is_round_screen()` is true.
+3. **Handle insets, keyboard, and back navigation properly:**
+   - Keep `Cx::safe_area()` (`[top, right, bottom, left]` in dp) separate from `Cx::keyboard_inset()`.
+   - Never add them together; compute `let bottom = bottom.max(cx.keyboard_inset());` when opting into manual keyboard placement (otherwise Hobel automatically pads fixed-height content above the soft keyboard).
+   - Mount dismissible panels with `El::on_escape` or `BottomSheet::mount` / `Navigator` so Android 14+ predictive back (`OnBackAnimationCallback`) claims back only when a target exists and hands root back to the OS cleanly.
+4. **Respect mobile lifecycle & GPU constraints:**
+   - Return immediately from the `hobel::android_main!` entry function after `App::run()`; never block or call `std::process::exit`.
+   - Wire `App::on_visibility`, `App::on_focus`, `App::on_rest`, `App::on_memory_warning`, `App::on_open_url`, and `App::on_receive_share`.
+   - Keep `TopAppBar::frosted(false)` (the default) unless justified, because live `backdrop_blur` splits mobile TBDR render passes and enables `COPY_SRC` (disabling UBWC/AFBC compression).
+   - Keep flex and Markdown nesting shallow (Android and iOS run without Taffy stack continuation).
+5. **Verify across phone, tablet, watch, and real emulator/device:**
+   - Fast loop: `hobel test --headless` (`TestApp::phone`, `TestApp::tablet`, `TestApp::watch` + `a11y_issues()`), `hobel run --mobile phone` (`F8` toggles 300 pt soft keyboard), and `--snap` with `--mobile phone --safe-area ... --keyboard 300`.
+   - Real Android check: `hobel doctor --android`, `hobel run -d android`, `hobel logs`, and TalkBack / rotation / keyboard verification.
+
+### Read on demand
+
+| Task | Read |
+| --- | --- |
+| Android OS APIs (SAF pickers, camera, audio/video/`MediaControls`, notifications, Keystore, biometrics, location, share, Custom Tabs OAuth, alarms, home widgets, app shortcuts, `JobScheduler`) | [references/android-capabilities.md](./references/android-capabilities.md) |
+| Packaging (`hobel build apk/aab`, Gradle AAR, iOS `.app`/`.ipa`/XCFramework, `configChanges`, signing, and current platform limits) | [references/ios-and-packaging.md](./references/ios-and-packaging.md) |
+
+## Minimal mobile shell pattern
+
+```rust,hobel-skill-check
+use hobel::{Cx, El, col, text};
+use hobel_kit::{
+    BottomSheet, BottomSheetState, Kit, ListTile, NavDestination, NavigationBar, Scaffold,
+    SheetDetent, TopAppBar, glyphs,
+};
+
+#[derive(Default)]
+pub struct MobileState {
+    settings: bool,
+    sheet: BottomSheetState,
+}
+
+pub fn mobile_view(s: &MobileState, cx: &mut Cx<MobileState>) -> El {
+    let k = Kit::for_cx(cx.system_dark(), cx);
+    BottomSheet::new("details", &s.sheet)
+        .title("Item details")
+        .bind(|s: &mut MobileState| &mut s.sheet)
+        .max_width(640.0)
+        .child(col().w_full().padding(16.0).child(text("Sheet body").color(k.c.text_base)))
+        .mount(&k, cx);
+
+    let body = col().w_full().child(
+        ListTile::new("Field Notes")
+            .subtitle("Tap to open sheet")
+            .on_press(|s: &mut MobileState| s.sheet.open(SheetDetent::Half))
+            .build(&k),
+    );
+
+    Scaffold::new(body)
+        .top_app_bar(TopAppBar::new("Notes"))
+        .navigation(
+            NavigationBar::new("Sections", if s.settings { "settings" } else { "home" })
+                .destination(NavDestination::new("home", "Home", &glyphs::SEARCH))
+                .destination(NavDestination::new("settings", "Settings", &glyphs::COPY))
+                .on_select(|s: &mut MobileState, key| s.settings = key == "settings"),
+        )
+        .build(&k, cx)
+}
+```
+
+## Honest current platform limits (do not promise these without checking backlog/plans)
+
+- **No embedded native `PlatformView` yet** (cannot embed Android `WebView` or Google Maps inside a Hobel layout; tracked in `PLAN-0008`).
+- **No `onSaveInstanceState` process-death restoration yet** (persist critical drafts off-thread via `AppDirs`/`Prefs`; restoration tracked in `PLAN-0008`).
+- **Android ABI & minSdk:** `arm64-v8a` and `x86_64` only (`armeabi-v7a` unsupported), `minSdk = 26`.
+- **Android IME & forms:** native selection handles, magnifier, floating Cut/Copy/Paste toolbar, `InputMode`, and BiDi work; Android `AutofillManager` (`B-0028`), system `SpellCheckerSession` (`B-0029`), and IME `commitContent` (`B-0034`) are not wired yet.
+- **No built-in FCM remote push or BLE/NFC/sensors/payments** (`B-0036`, `B-0004`); add app-local Kotlin under `<crate>/android/src/` (`build.android.kotlin_src`) when required.
+- **No mobile hot reload or mobile `hobel inspect` yet** (`PLAN-0009`, `B-0037`): iterate rapidly on desktop with `hobel run --mobile phone`, then verify on device with `hobel run -d android`.
+- **iOS gaps:** `hobel-media` and `hobel-notify` compile to unsupported/no-op stubs on iOS (`B-0003`); `app_shortcuts`, `home_widgets`, and `alarms` are Android-only.

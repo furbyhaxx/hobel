@@ -21,3 +21,5 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: bash scripts/file-size.sh
+      - run: python3 scripts/check_artifacts.py .
+      - run: python3 scripts/check_skills.py .

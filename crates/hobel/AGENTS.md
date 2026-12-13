@@ -20,6 +20,6 @@ Main UI framework crate and public facade re-exporting all core crates (`hobel-c
 - `Runtime<S>` and `RuntimeCore` share prefix layout via `runtime_core_fields!` + `offset_of!` checks; add runtime state to the owning capability struct (`tree`, `hit`, `paint`, `motion`, `scroll`, `frame`, `commit`, `pointer`, `kbd`, `edit`, `host`), not flat `Runtime` fields.
 - Keep `src/lib.rs` `mod` and `pub use` lists sorted, one item per line.
 - Change `Instance` layout or `src/shaders/*.wgsl` -> update `crates/hobel-ref` scalar oracle and precompiled `.metallib`/DXBC bytecode.
-- Change platform host APIs or lifecycle hooks -> mirror across desktop, `platform/ios/`, `platform/android/`, `platform/web.rs`, and update `IOS.md` / `ANDROID.md` / `WEB.md`.
+- Change platform host APIs or lifecycle hooks -> mirror across desktop, `platform/ios/`, `platform/android/`, `platform/web.rs`, update `IOS.md` / `ANDROID.md` / `WEB.md`, and update `.agents/skills/hobel/` or `.agents/skills/hobel-mobile/`.
 - Don't call `std::fs` in persistence/web-shared paths; keep `wasm32` (`cargo check-wasm`, `cargo check-webgl`) clean.
 - Test paint-reuse changes with `HOBEL_PAINT_KEEP_STRICT=1`.

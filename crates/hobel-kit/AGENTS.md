@@ -30,3 +30,4 @@ Generic, brand-free, themable UI component library above `hobel`. Components rea
 - Respect `Cx::safe_area()` and `Cx::keyboard_inset()` in overlays and touch-friendly controls.
 - Markdown nesting caps (`src/markdown/parser/builder.rs`) must stay safe on targets without `hobel-taffy` stack continuation (`wasm32`, iOS, Android).
 - Test with `cargo test -p hobel-kit --features markdown,mermaid` (and check `--all-features` via `scripts/check-local.sh --features`).
+- Change public components, builders, or mobile widgets -> update `.agents/skills/hobel/` (and `.agents/skills/hobel-mobile/` for `src/mobile/`) and run `python3 scripts/check_skills.py .`.

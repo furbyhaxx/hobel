@@ -68,9 +68,17 @@ From a checkout, run `cargo run -p hobel-fluent --example gallery` to explore th
 
 ## Use it with your agent
 
-Give your coding agent this repo. Have it start from [`examples/hello`](examples/hello), the [examples index](examples/README.md), and [`crates/hobel/README.md`](crates/hobel/README.md), then check its own work headlessly with `hobel screenshot` or `--snap` / `--tree`.
+This repository ships portable Agent Skills under `.agents/skills/` (with `.claude/skills` symlinked for Claude Code), auto-discovered by OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, and GitHub Copilot:
 
-> Build me a <thing> with Hobel (github.com/furbyhaxx/hobel). Start from examples/hello and check your work headlessly.
+- **`hobel`** — complete app-building skill (scaffolding, `Hobel.toml`, `[patch.crates-io]` pins, `El`/`Tx`/`Cx`, `hobel-kit`, springs, accessibility, desktop/web basics, and headless verification).
+- **`hobel-mobile`** — Android, iOS, and Wear OS shells, insets, predictive back, native OS APIs, and APK/AAB/IPA packaging.
+- **`hobel-fluent`** — Fluent 2 desktop workspaces (`hobel-fluent`, `TitleBar`, `NavigationView`, `DataGrid`, Mica).
+- **`hobel-graphics`** — `Compositor`, `hobel-fx`, `hobel-light`, WGSL `El::shader`, vector `canvas`, and video/camera surfaces.
+- **`hobel-performance`** — `hobel audit`, `--profile perf`, `--trace`, `HOBEL_PAINT_KEEP_STRICT=1`, and 120 Hz / cold-start optimization.
+
+Give your coding agent this repo (or copy `.agents/skills/hobel*` into your app repo), start from [`examples/hello`](examples/hello), and have it verify its work headlessly with `hobel screenshot` or `--snap` / `--tree`.
+
+> Build me a <thing> with Hobel (github.com/furbyhaxx/hobel). Use the `hobel` skill, start from examples/hello, and check your work headlessly.
 
 ## Add it manually to `Cargo.toml`
 

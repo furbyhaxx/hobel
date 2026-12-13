@@ -1,0 +1,50 @@
+# Hobel Mobile Packaging (Android APK/AAB/AAR & iOS IPA/XCFramework)
+
+Read this reference when configuring manifests, signing, building release APKs/AABs, embedding the Android AAR in Gradle, or bundling iOS `.app`/`.ipa`/XCFramework artifacts.
+
+## Android packaging (`hobel-cli` — Gradle-free)
+
+Prerequisites: JDK 17+, Kotlin CLI (`kotlinc`), Python 3.10+, Android SDK (`ANDROID_HOME`, platform 35+, build-tools 36.0.0, NDK 28+), and Rust targets (`aarch64-linux-android`, `x86_64-linux-android`). Verify with `hobel doctor --android`.
+
+```sh
+hobel run -d android                                         # build, install, launch, stream logcat
+hobel run -d <serial>                                        # target a specific ADB device
+hobel logs -d <serial>                                       # stream Hobel logcat tag
+hobel build apk --abi all --release --build-name 1.0.1 --build-number 2
+hobel build aab --abi all --release --build-name 1.0.1 --build-number 2
+```
+
+- `--abi all` packages `arm64-v8a` and `x86_64` (`armeabi-v7a` is unsupported). Release builds strip `.so` files, check `JNI_OnLoad`/symbols, and apply 16 KiB alignment.
+- **Signing:** local builds default to `~/.android/debug.keystore`. For release distribution, set `HOBEL_ANDROID_KS`, `HOBEL_ANDROID_KS_ALIAS`, `HOBEL_ANDROID_KS_PASS` (and optional `HOBEL_ANDROID_KEY_PASS`).
+- **Custom `AndroidManifest.xml`:** place beside `Cargo.toml` (with sibling `res/`). Keep `android:windowSoftInputMode="adjustNothing"`, `android:enableOnBackInvokedCallback="true"` on `<application>`, and preserve the Rust app across rotation/split-screen/theme/font changes via:
+  ```xml
+  android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+  ```
+- **Translucent overlays:** pass `WindowOptions { transparent: true, .. }` and configure translucent Activity/Window flags (`PixelFormat.TRANSLUCENT`).
+
+## Embedding Hobel in a Gradle Android app (AAR)
+
+```sh
+gradle -p crates/hobel/android assembleRelease
+# Output: crates/hobel/android/build/outputs/aar/hobel-android-release.aar
+```
+
+Copy the AAR into `libs/`, add `org.jetbrains.kotlin:kotlin-stdlib`, place Cargo-built `lib<name>.so` under `src/main/jniLibs/<abi>/`, and build the AAR from the **exact same Hobel revision** as the Rust crate. If hosting `HobelView` in a custom `Activity`, forward lifecycle callbacks (`onStart`, `onResume`, `onPause`, `onStop`, `onDestroy`, `onTrimMemory`, `onLowMemory`, `onHostConfigurationChanged`), permissions (`HobelPermissions`), document/camera/location results, and deep links (`handleOpenUrl`).
+
+## iOS bundling and embedding
+
+Prerequisites: macOS with Xcode + iOS SDK (`aarch64-apple-ios`, `aarch64-apple-ios-sim`). Verify with `hobel doctor --ios`.
+
+```sh
+hobel run -d ios
+hobel build ios --release
+hobel build ipa --release
+# Inside a Hobel checkout:
+scripts/ios-app examples/ios-hello --target sim --install
+scripts/ios-lib examples/ios-hello       # produces target/ios/HobelView.xcframework
+```
+
+- `scripts/ios-app` sets `CADisableMinimumFrameDurationOnPhone` for 120 Hz ProMotion and emits `PrivacyInfo.xcprivacy`.
+- Standalone apps use `hobel::run` / `App::run`; embedded UIKit/SwiftUI views use `hobel::ios::view` / `ios/HobelView/` Swift package over `CAMetalLayer` + `CADisplayLink`.
+- iOS supports `Cx::safe_area()`, `system_dark()`, `system_text_scale()`, `accent()`, VoiceOver (`UIAccessibilityElement`), status-bar scroll-to-top, haptics, `UIDocumentPickerViewController`, and universal links (`App::on_open_url`).
+- Note current iOS gaps: `hobel-media` and `hobel-notify` are stubbed (`B-0003`), and iOS `UITextInput` handles/loupe/floating cursor polish is in progress (`PLAN-0008`).

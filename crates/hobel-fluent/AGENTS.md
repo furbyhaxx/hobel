@@ -19,3 +19,4 @@ Fluent 2-inspired app components above `hobel` and `hobel-kit`. Depends on Hobel
 - `src/loading.rs` styles Kit placeholder shapes and uses the shared progress ring for spinning activity.
 - `src/rating.rs` supplies star paint and a visible score for Kit's headless rating.
 - `examples/gallery/`: Field Notes showcase and named headless scenes. Check with `cargo check -p hobel-fluent --all-targets` and `cargo test -p hobel-fluent`.
+- Change public Fluent components, theme, or scope APIs -> update `.agents/skills/hobel-fluent/` (and `tests/skill_snippets.rs` if the starter snippet changes) and run `python3 scripts/check_skills.py .`.

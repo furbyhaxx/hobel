@@ -14,8 +14,9 @@ Default steps:
   1. scripts/file-size.sh (includes scripts/folder-shape.sh)
   2. Public-repo hygiene scan on staged + unstaged diff (git diff HEAD)
   3. scripts/check_artifacts.py (dot-project artifact tree)
-  4. cargo check (default workspace members)
-  5. cargo clippy --lib --bins (default workspace members)
+  4. scripts/check_skills.py (canonical .agents/skills/hobel* spec & anti-drift checks)
+  5. cargo check (default workspace members)
+  6. cargo clippy --lib --bins (default workspace members)
 
 Options:
   --wasm        Also run cargo check-wasm and cargo check-webgl (warnings warn)
@@ -127,6 +128,7 @@ total_start="$SECONDS"
 run_step "file-size" bash scripts/file-size.sh
 run_step "public-repo hygiene" check_hygiene
 run_step "dot-project artifacts" python3 scripts/check_artifacts.py .
+run_step "agent skills" python3 scripts/check_skills.py .
 
 if [ "$run_all" -eq 1 ]; then
   run_step "cargo check --workspace --all-targets" cargo check --workspace --all-targets

@@ -26,7 +26,7 @@ A Rust GPU UI framework (wgpu, winit) for apps that feel like SwiftUI on iOS at 
 
 - `cargo test -p hobel -p hobel-mermaid -p hobel-kit --features hobel-kit/markdown,hobel-kit/mermaid`
 - `cargo check --workspace --all-targets`
-- `bash scripts/check-local.sh` runs opt-in local checks (file sizes, folder shape, public-repo hygiene, `.project/` artifacts via `python3 scripts/check_artifacts.py .`, `cargo check`, `cargo clippy --lib --bins`; supports `--wasm`, `--hot`, `--features`, `--all`, `--tests`).
+- `bash scripts/check-local.sh` runs opt-in local checks (file sizes, folder shape, public-repo hygiene, `.project/` artifacts via `python3 scripts/check_artifacts.py .`, bundled Agent Skills via `python3 scripts/check_skills.py .`, `cargo check`, `cargo clippy --lib --bins`; supports `--wasm`, `--hot`, `--features`, `--all`, `--tests`).
 - Cargo aliases in `.cargo/config.toml`: `cargo lint`, `cargo lint-all`, `cargo check-wasm`, `cargo check-webgl`, `cargo check-hot`, `cargo check-gpu-tests`, `cargo check-win-material`, `cargo check-linux-noop`, and `cargo test-fast`.
 - Workspace-wide commands (`cargo check --workspace --all-targets`, `cargo test --workspace`, `cargo lint-all`, `scripts/check-local.sh --all`) also build `crates/hobel-psychoscript` and `examples/psychoscript-panel` (pure Rust, no C++ compiler or WASI SDK required); default-member commands (`cargo check`, `cargo test`, `cargo lint`, `scripts/check-local.sh`) and per-package commands (`-p hobel ...`, `cargo test-fast`) check only the core default members.
 - Web checks: `cargo check-wasm` and `cargo check-webgl` (or `scripts/check-local.sh --wasm`) treat warnings as warnings for everyday development.
@@ -49,6 +49,7 @@ A Rust GPU UI framework (wgpu, winit) for apps that feel like SwiftUI on iOS at 
 - A feature owns its state, keys and registrations so it plugs in with one line. New runtime state goes in the owning subsystem's struct, not a flat `Runtime` field.
 - In `lib.rs`, keep `mod` and `pub use` lists one item per line, sorted.
 - Apps build these types as literals, so adding a pub field breaks them: `AppSpec`, `Env`, `Elevation`, `PaletteSeed`, `OverlaySpec`, `TextStyle`, `RunOptions`, `ScrollSpec`, `Span`, `ByteFrame`, `SurfaceDraw`, `LayerSpec`. Add a builder method instead.
+- **Bundled Agent Skills (`.agents/skills/hobel*`):** Canonical skills live under `.agents/skills/` (`.claude/skills` is a relative symlink — never edit it separately). Whenever you change public app-facing APIs, `hobel-cli` commands/flags, `Hobel.toml` keys, `[patch.crates-io]`, platform capabilities/limits, or headless tooling flags, update the owning skill in the same commit (`hobel` for core/Kit/CLI/pins/web/verification; `hobel-mobile` for Android/iOS/Wear; `hobel-fluent` for `hobel-fluent`; `hobel-graphics` for `hobel-fx`/`hobel-light`/shaders/canvas/media; `hobel-performance` for perf/audit/motion-audit) and run `python3 scripts/check_skills.py .` (plus `cargo test -p hobel-fluent --test skill_snippets` when checked snippets change).
 
 ## State
 

@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "description": "End-to-end app-building evaluation cases for comparing without_skill vs with_skill baselines across the hobel skill family.",
+  "cases": [
+    {
+      "id": "desktop-kit-workspace",
+      "skills": ["hobel"],
+      "prompt": "Build a Hobel desktop workspace with hobel-kit: a SplitView with a Sidebar of 500 virtualized notes, a main Markdown preview + editor pane, a Dialog for creating a note mounted via hobel_kit::root, and a TestApp widget test verifying creation, accessibility, and headless PNG rendering.",
+      "assertions": [
+        "Cargo.toml aligns all root [patch.crates-io] crates at one rev and passes `hobel check --pins-only`",
+        "Overlays mount through `hobel_kit::root`",
+        "Note list uses `El::virtual_rows` instead of materializing all 500 `El` nodes",
+        "`hobel audit --strict` reports zero findings",
+        "`TestApp` passes with `HOBEL_PAINT_KEEP_STRICT=1` and empty `a11y_issues()`",
+        "Headless PNG screenshot renders cleanly in both light and dark themes"
+      ]
+    },
+    {
+      "id": "android-mobile-shell",
+      "skills": ["hobel", "hobel-mobile"],
+      "prompt": "Create a mobile Hobel app targeting Android with Hobel.toml, android_main!, Scaffold + TopAppBar + NavigationBar + BottomSheet with Half/Full detents, proper safe_area vs keyboard_inset handling, and a TestApp::phone accessibility and interaction test.",
+      "assertions": [
+        "android_main! returns immediately after App::run() without blocking",
+        "Uses Kit::for_cx for >=44 pt touch targets",
+        "Does not add safe_area bottom and keyboard_inset together",
+        "BottomSheet mounts via BottomSheet::mount and responds to open/close",
+        "TestApp::phone passes with zero a11y_issues() and HOBEL_PAINT_KEEP_STRICT=1"
+      ]
+    },
+    {
+      "id": "fluent-desktop-app",
+      "skills": ["hobel", "hobel-fluent"],
+      "prompt": "Build a Fluent 2 desktop app using hobel-fluent with TitleBar::chrome(), NavigationView, a DataGrid/Table, a scoped FluentScope popover, and a headless test verifying light, dark, and keyboard navigation.",
+      "assertions": [
+        "Resolves theme via FluentTheme::for_window(cx) and configures App::titlebar(TitleBar::chrome())",
+        "Passes the same resolved FluentScope to trigger and popup overlay",
+        "Compiles cleanly and passes `cargo test` with HOBEL_PAINT_KEEP_STRICT=1"
+      ]
+    },
+    {
+      "id": "graphics-fx-compositor",
+      "skills": ["hobel", "hobel-graphics"],
+      "prompt": "Add a Compositor with hobel-fx glow and procedural MeshGradient fill on an El::effect slot that settles cleanly to zero idle GPU frames and respects Cx::is_reduced_motion().",
+      "assertions": [
+        "Compositor::animating returns false when effect intensity is 0 or settled",
+        "Respects cx.is_reduced_motion() with a static settled pose",
+        "Renders deterministically at `--snap out.png --at 0.5` with zero panics"
+      ]
+    },
+    {
+      "id": "perf-120hz-scroll-pass",
+      "skills": ["hobel", "hobel-performance"],
+      "prompt": "Diagnose and fix a Hobel view that reads full `.layout()` rects on scroll, stores hover state in `S`, builds 5,000 rows eagerly, and runs synchronous std::fs::read_to_string inside init().",
+      "assertions": [
+        "Replaces full `.layout()` with `Cx::layout_size`",
+        "Removes hover state from `S` in favor of `.hover_fill` or `Live<T>` + `Tx::live_only()`",
+        "Switches eager row Vec to `El::virtual_rows`",
+        "Moves file I/O out of init/frame loop into `App::on_ready` + `hobel::task::spawn`",
+        "`hobel audit --strict` passes with zero findings"
+      ]
+    }
+  ]
+}

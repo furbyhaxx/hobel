@@ -1,0 +1,63 @@
+# Hobel Core Architecture, Layout, State, and Async
+
+Read this reference when designing app state `S`, writing Taffy layouts, handling input/keys, using `Live<T>`, `memo`, `virtual_rows`, `hobel::machine`, background tasks, or persistence.
+
+## Element tree and Taffy layout rules
+
+Hobel runs Taffy 0.15 (`hobel-taffy::LayoutStore`) supporting **Flexbox**, **CSS Grid**, and **Block** layout.
+
+- **Constructors:** `el()`, `row()`, `col()`, `grid(columns)`, `spacer()`, `hairline(color)`, `rule()`, `text(s)`, `rich(s, spans)`, `icon(glyph, size)`, `text_input(&edit, style)`, `canvas(draw)`.
+- **Defaults:** every element starts as `display: flex`, `position: relative`, `flex-shrink: 0`, `box-sizing: border-box` (`col()` is `column`; `row()`, `el()`, `text()` are `row`). Borders paint inside the box with zero layout thickness unless `.border_layout()` is called.
+- **Scroll containers in flex columns:** `.grow(1.0)` sets `flex: 1 1 0`. Put a bounded height (`.h(..)` or `.h_full()`) on an ancestor and `.min_h(0.0)` on every flex column between that ancestor and `.scroll(ScrollSpec::vertical())`, or the scroll container collapses to `0 pt`.
+- **Truncation:** `.shrink()`, `.truncate()`, `.truncate_middle()`, `.truncate_head()`, and `.truncate_fade()` enable `flex-shrink: 1` and lower `min-width` to `0` so text does not overflow rows.
+- **Sticky & anchored elements:** `.sticky_top`, `.sticky_bottom`, `.sticky_left` pin headers at paint/hit-test time without re-laying out; `.anchored*` / `.anchored_fit` place popovers/menus against a leader key while flipping inside viewport bounds.
+- **Keys:** attach stable `.key("domain/id")` strings to every element that animates, scrolls, holds focus, or appears in a dynamic list. Never use list indices as keys when items reorder or delete.
+
+## State ownership, `Tx`, and `Cx`
+
+- **Plain state `S`:** `Runtime<S>` owns one struct `S`. Event closures (`on_press`, `on_press_tx`, `on_drag`, `on_key`, `on_change`) run queued between frames with `&mut S` and `&mut Tx` — no re-entrant borrow panics.
+- **`Cx<S>` (read during `view`):**
+  - Window/environment: `cx.window_size()`, `cx.system_dark()`, `cx.system_text_scale()`, `cx.is_reduced_motion()`, `cx.system_increased_contrast()`, `cx.system_reduced_transparency()`, `cx.accent()`, `cx.touch_controls()`, `cx.safe_area()`, `cx.keyboard_inset()`, `cx.is_round_screen()`, `cx.locale()`, `cx.system_languages()`.
+  - Layout reads: **prefer `cx.layout_size(key)` or `cx.layout_with(key, ..)`** over full rects (`.layout(key)` / `.window_layout(key)`), because size reads do not invalidate `view` on scroll.
+- **`Tx` (mutate during handlers / `poll`):**
+  - `tx.instant()` suppresses animation on the current commit (essential for post-launch data arriving in `on_ready`).
+  - `tx.live_only()` tells the runtime only `Live<T>` values changed — skips `view` rebuild and Taffy layout completely.
+  - `tx.wake_at(instant)` / `tx.wake_after(duration)` schedules the next `poll` deadline on the runtime clock.
+  - `tx.focus(key)`, `tx.blur()`, `tx.announce(msg, LiveRegion::Polite | Assertive)`, `tx.haptic(Haptic::Selection | ...)`, `tx.copy(..)`, `tx.open_url(..)`, `tx.scroll_to(..)`.
+
+## Zero-rebuild updates: `Live<T>`, `memo`, `Tracked<T>`, `virtual_rows`
+
+- **`Live<T>` and `LiveText`:** bind continuous 120 Hz values (scroll-linked headers, pan/zoom offsets, drag transforms, audio levels, timers) directly to `El::live_offset`, `El::live_scale`, `El::live_opacity`, `El::live_fill`, `El::live_rect`, `El::live_text`. Call `live.snap(v)` during active drags and `live.set(v)` on release to spring smoothly, pairing handlers with `tx.live_only()`. Clip scaled children on an **unscaled** parent (`.clip_soft(0.0)` or `.clip_rounded(r)`).
+- **`hobel::memo(key, version, || ...)`:** caches unchanged `El` subtrees and Taffy layout across commits. Always include theme/dark/accent/scale version bits in `version` when the subtree depends on them.
+- **`El::virtual_rows` / `El::virtual_list`:** constructs only mounted viewport rows + overscan inside its closure. Never materialize a `Vec<El>` of thousands of rows before passing to a scroll view.
+
+## Explicit state machines (`hobel::machine`)
+
+Use `hobel::machine` for every modal, timed, or multi-step interaction (hover delays, drags, sheets, search debouncing, multi-stage requests):
+
+- One `enum State` carrying **only** the fields valid in each phase (no clusters of booleans + `Option`s + timestamps).
+- One pure `fn step(state: &mut State, event: Event) -> Effects<Effect>` returning effects instead of performing side effects.
+- Fence timers and async replies with `hobel::machine::Attempt` from a `Seq`; ignore any reply whose `Attempt` no longer matches the active state.
+
+## Background work and off-thread updates
+
+- **`App::on_ready`:** start initial fetches, file loads, and subscriptions here (after frame 1). Keep a cloned `AppHandle<S>` to deliver results via `handle.update(|s, tx| ...)` or `handle.update_if(...)`.
+- **`hobel::task::spawn` / `hobel::task::serve`:** run one-off tasks on the shared worker pool (and JSPI fibers on `wasm32`) and long-lived services on dedicated threads.
+- **`hobel::Latest<T>`:** debounced latest-wins background queries (search, autocomplete, live previews) that drop stale results and wake `poll` once with the newest answer.
+
+## Key routing order (summary)
+
+Keys route in fixed priority order until consumed:
+1. Active IME composition (`Return`/`Escape` stay in IME).
+2. `App::on_key_capture` (window-wide capture).
+3. Topmost active `El::key_layer`.
+4. `El::on_key_preview` (outermost-first capture to focused element).
+5. `El::on_key` / `El::on_key_any` (innermost-first bubble, skipped while text input focused).
+6. Default button (`Return`) -> focused field `on_input_key` -> topmost `El::on_escape` -> unfocused `App::on_key`.
+7. Built-in focus navigation (`Escape` modal dismiss, `Tab`/`Shift+Tab`, arrows on sliders/`focus_group`, `Space` activate) -> focused `TextEdit` -> focused `App::on_key` fallback -> selectable text copy (`Cmd/Ctrl+A/C`) -> viewport paging (`PageUp`/`PageDown`/`Home`/`End`).
+
+## Persistence, directories, and secrets
+
+- **`hobel::dirs::AppDirs::new("ch.example.app")`:** cross-platform sandboxed `config()`, `data()`, `state()`, `cache()`, `logs()`, `home()`, `downloads()` (works automatically on desktop and Android sandbox).
+- **`hobel::Prefs`:** lightweight app preferences backed by `AppDirs`. Keep persistence interfaces free of `std::fs`/`PathBuf` in code shared with `wasm32`.
+- **`hobel::credentials::Credentials::system()`:** OS Keychain (macOS), Credential Manager (Windows), Secret Service (Linux), Android Keystore AES-256-GCM. Always call off the UI thread.

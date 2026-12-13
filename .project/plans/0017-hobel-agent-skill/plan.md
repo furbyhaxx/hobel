@@ -5,15 +5,15 @@ document:
   title: "Author, validate, and drift-guard the hobel skill family (hub + hobel-* satellites)"
   description: "Build the portable .agents/skills/hobel hub skill and 4 focused hobel-* satellite skills (hobel-mobile, hobel-fluent, hobel-graphics, hobel-performance) with automated anti-drift CI, compile-checked snippets, AGENTS.md cross-update rules, and baseline evals."
   status: "draft"
-  revision: 2
+  revision: 3
   created_at: "2026-12-13T20:41:37+01:00"
-  updated_at: "2026-12-13T20:48:00+01:00"
+  updated_at: "2026-12-13T21:04:48+01:00"
   created_by: "nukii"
   updated_by: "nukii"
   changelog:
-    - revision: 2
-      reason: "Align with the user's proven rust / rust-* hub-and-satellite skill architecture"
-      changes: ["Structured PLAN-0017 around one complete hobel hub skill plus 4 focused satellites (hobel-mobile, hobel-fluent, hobel-graphics, hobel-performance) with cross-skill trigger disambiguation"]
+    - revision: 3
+      reason: "Record completed Slices 1-4 and eval fixtures; keep Slice 5 live baseline runs and Slice 6 CLI install open"
+      changes: ["Updated progress after shipping .agents/skills/hobel*, .claude/skills symlink, scripts/check_skills.py, skill_snippets test, AGENTS.md rules, and eval JSON fixtures"]
 ---
 
 # Author, validate, and drift-guard the `hobel` skill family (`hobel` + `hobel-*`)
@@ -38,10 +38,9 @@ Keeping the family small (5 skills total, non-overlapping triggers) avoids the c
 
 ## Progress
 
-- **Done** — Researched Agent Skills spec (`agentskills.io`), cross-harness portability matrix (`/mnt/shared/.agents/knowledge-base/agent-skills/ARTICLE.md`), 2026 skill-CI drift patterns, and inspected the user's `rust` / `rust-*` & `flutter` skills as structural benchmarks.
-- **Now** — Slice 1: Author the canonical **`hobel`** hub skill (`.agents/skills/hobel/` + `.claude/skills` symlink).
-- **Next** — Slice 2: Author the 4 focused **`hobel-*`** satellite skills (`hobel-mobile`, `hobel-fluent`, `hobel-graphics`, `hobel-performance`).
-- **Later** — Slice 3: Build `scripts/check_skills.py` anti-drift validator + Rust snippet compile checks + wire into `scripts/check-local.sh` & CI; Slice 4: Update `AGENTS.md` cross-update rules & `README.md`; Slice 5: Run hub/satellite trigger & baseline with/without evals; Slice 6: Add `hobel skill install` / `hobel create --with-skill` distribution.
+- **Done** — Slices 1–4 implemented and verified: canonical `.agents/skills/hobel/` hub + 4 satellites (`hobel-mobile`, `hobel-fluent`, `hobel-graphics`, `hobel-performance`), `.claude/skills -> ../.agents/skills` symlink, `scripts/check_skills.py` + `scripts/check_skills_tests.py` (8 tests) wired into `scripts/check-local.sh` and `.github/workflows/file-size.yml`, `crates/hobel-fluent/tests/skill_snippets.rs` compile+runtime test passing, `AGENTS.md` cross-update rules + `README.md` docs updated, and `evals/triggers.json` (30 train/val queries) + `evals/evals.json` (5 app tasks) authored.
+- **Now** — Slice 5: run live trigger and without-skill vs with-skill baseline evaluations against the eval fixtures and record deltas in `evidence/benchmark.json`.
+- **Next** — Slice 6: add `hobel skill install` / `hobel create --with-skill` CLI distribution, then close and delete `PLAN-0017` and `B-0039`.
 
 ## Design principles (grounded in 2026 Agent Skills evidence + `rust`/`rust-*` style)
 
