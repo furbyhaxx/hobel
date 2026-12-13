@@ -1,0 +1,10 @@
+<resources>
+    <color name="hobel_widget_background">#fffaf9</color>
+    <color name="hobel_widget_foreground">#201b1b</color>
+    <color name="hobel_widget_action">#493b9b</color>
+    <string name="hobel_widget_initial_title">Home</string>
+    <string name="hobel_widget_initial_action">Open app</string>
+    <string name="hobel_widget_preview_row_one">Orchard</string>
+    <string name="hobel_widget_preview_row_two">Field notes</string>
+    <string name="hobel_widget_preview_row_three">Sketches</string>
+</resources>

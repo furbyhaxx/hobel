@@ -1,0 +1,9 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:padding="12dp" android:background="@drawable/hobel_widget_background">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hobel_widget_initial_title" android:textStyle="bold" android:textColor="@color/hobel_widget_foreground" android:textSize="16sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:text="@string/hobel_widget_preview_row_one" android:textColor="@color/hobel_widget_foreground" android:textSize="14sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:text="@string/hobel_widget_preview_row_two" android:textColor="@color/hobel_widget_foreground" android:textSize="14sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:text="@string/hobel_widget_preview_row_three" android:textColor="@color/hobel_widget_foreground" android:textSize="14sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:text="@string/hobel_widget_initial_action" android:textColor="@color/hobel_widget_action" android:textSize="14sp" />
+</LinearLayout>

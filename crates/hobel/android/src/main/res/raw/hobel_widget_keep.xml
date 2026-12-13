@@ -1,0 +1,1 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@layout/hobel_widget_*,@id/hobel_widget_*,@color/hobel_widget_*,@drawable/hobel_widget_*,@string/hobel_widget_*" />
