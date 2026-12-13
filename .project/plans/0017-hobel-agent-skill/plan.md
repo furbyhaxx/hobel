@@ -2,45 +2,56 @@
 document:
   type: "plan"
   id: "PLAN-0017"
-  title: "Author, validate, and drift-guard the canonical hobel Agent Skill"
-  description: "Build the portable .agents/skills/hobel skill with progressive-disclosure UI/UX and platform references, compile-checked snippets, automated anti-drift CI checks, AGENTS.md cross-update rules, and baseline with/without evaluations."
+  title: "Author, validate, and drift-guard the hobel skill family (hub + hobel-* satellites)"
+  description: "Build the portable .agents/skills/hobel hub skill and 4 focused hobel-* satellite skills (hobel-mobile, hobel-fluent, hobel-graphics, hobel-performance) with automated anti-drift CI, compile-checked snippets, AGENTS.md cross-update rules, and baseline evals."
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-13T20:41:37+01:00"
-  updated_at: "2026-12-13T20:41:37+01:00"
+  updated_at: "2026-12-13T20:48:00+01:00"
   created_by: "nukii"
   updated_by: "nukii"
   changelog:
-    - revision: 1
-      reason: "Initial executable resolution plan for B-0039 grounded in Agent Skills spec and 2026 authoring/CI best practices"
-      changes: ["Created PLAN-0017 with 5 slices covering skill authoring, anti-drift validator, repo rules, evals, and distribution"]
+    - revision: 2
+      reason: "Align with the user's proven rust / rust-* hub-and-satellite skill architecture"
+      changes: ["Structured PLAN-0017 around one complete hobel hub skill plus 4 focused satellites (hobel-mobile, hobel-fluent, hobel-graphics, hobel-performance) with cross-skill trigger disambiguation"]
 ---
 
-# Author, validate, and drift-guard the canonical `hobel` Agent Skill
+# Author, validate, and drift-guard the `hobel` skill family (`hobel` + `hobel-*`)
 
 Resolves [B-0039](../../backlog/B-0039-hobel-agent-skill.md).
 
 ## Outcome
 
-Any coding agent (OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot) can load a single portable `hobel` skill from `.agents/skills/hobel/` and immediately build fast, accessible, visually verified Hobel applications with platform-appropriate UI and UX across Desktop (macOS/Windows/Linux), Mobile (Android/iOS/Wear OS), and Web (`wasm32`). Every factual claim in the skill (CLI flags, `Hobel.toml` schema, `[patch.crates-io]` list, symbol/module names, paths, and Rust code snippets) is mechanically checked in `scripts/check-local.sh` and CI so the skill cannot silently drift as Hobel evolves.
+Any coding agent (OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot) can load the complete **`hobel`** hub skill from `.agents/skills/hobel/` to build fast, accessible, visually verified cross-platform Hobel apps out of the box, and pull in one of **4 narrow `hobel-*` satellite skills** (`hobel-mobile`, `hobel-fluent`, `hobel-graphics`, `hobel-performance`) when deep specialist workflows apply — mirroring the proven `rust` + `rust-*` pattern. Every volatile fact across the entire family (CLI commands, `Hobel.toml` schema, `[patch.crates-io]` list, paths, and Rust snippets) is mechanically validated in `scripts/check-local.sh` and CI so skills cannot drift as Hobel evolves.
+
+## Skill family map (hub + 4 satellites)
+
+Keeping the family small (5 skills total, non-overlapping triggers) avoids the catalog shadowing penalty measured at scale while keeping the hub crisp and self-sufficient:
+
+| Skill | Role | Trigger boundary | Pairs with |
+| --- | --- | --- | --- |
+| **`hobel`** (hub) | Complete end-to-end app-building skill: scaffolding (`Hobel.toml`, `[patch.crates-io]`), plain state `S` + `hobel::machine`, Taffy layout & `El` tree, `hobel-kit` components & overlays, `Kit` / `Kit::from_palette` theming, springs & transitions, desktop/web/mobile fundamentals, accessibility/i18n/RTL, efficient-by-construction budgets, and headless visual verification (`hobel screenshot`, `--snap`, `--tree`, `TestApp`, `hobel audit`). | Default skill whenever creating, editing, styling, reviewing, or testing any Hobel app, `Hobel.toml`, or `hobel-kit` UI. | `rust`, `ui-ux-design` / `ui-ux-implementation` / `ui-ux-testing` |
+| **`hobel-mobile`** (satellite) | Deep Android, iOS, and Wear OS mobile UX/UI & native capabilities: mobile `Scaffold`/`NavigationBar`/`BottomSheet`/`PullToRefresh`/`SwipeActionRow`/`WearScaffold`, `Navigator` + predictive back + edge swipe, `safe_area` vs `WindowInsetsAnimation` keyboard avoidance, IME/haptics/touch targets, Android OS bridges (SAF pickers, Camera2/capture, AAudio/`MediaControls`, Keystore, biometrics, location, connectivity, share, Custom Tabs OAuth, Direct Boot alarms, home widgets, app shortcuts, `JobScheduler`), APK/AAB/AAR & iOS `.app`/`.ipa`/XCFramework packaging, and current platform limits. | Use on top of `hobel` when building mobile-specific UX, Android/iOS capabilities, Wear OS screens, `android_main!`, `AndroidManifest.xml`, AAR/XCFramework embedding, or packaging APKs/AABs/IPAs. | `hobel`, `android-testing` |
+| **`hobel-fluent`** (satellite) | Fluent 2 desktop & productivity app UI over `crates/hobel-fluent`: `FluentTheme`/`FluentScope`/`FluentDensity`/`FluentElevation`, `TitleBar`, `NavigationView`, `MenuBar`/`CommandBar`/`Ribbon`, `DataGrid`/`Table`, `CalendarView`/`TimePicker`/`ColorPicker`, `Toaster`/`TeachingTip`/`Flyout`, Windows Mica/Acrylic, and forced-colors/contrast verification. | Use on top of `hobel` when building or styling an app using `hobel-fluent` or targeting Windows / Fluent 2 desktop design conventions. | `hobel` |
+| **`hobel-graphics`** (satellite) | Custom GPU effects, shaders, lighting, vector canvases, and media surfaces: `Compositor<S>` + `El::effect`, `hobel-fx` (glow, pulse, aurora, liquid metal, mesh gradients), `hobel-light` (2D SDF GI/glass), custom WGSL `El::shader`, vector `Shape`/`Path`/SVG `canvas`, `NativeSurface` / `Player` / `CameraStream`, and `hobel-ref` differential checks. | Use on top of `hobel` when adding custom shaders, lighting/glass, `hobel-fx`/`hobel-light`, custom `Compositor` passes, vector canvas art, or live video/camera surfaces. | `hobel` |
+| **`hobel-performance`** (satellite) | Hobel-specific measurement and optimization passes (analogous to `rust-performance` for Hobel's frame pipeline): `hobel audit --strict`, `HOBEL_PAINT_KEEP_STRICT=1`, `scripts/motion-audit`, `--trace`/`--strip`/`--profile perf` paired medians, `Live<T>` + `Tx::live_only()`, `Cx::layout_size`, `memo`/`Tracked<T>`, `virtual_rows`, `on_ready` + `tx.instant()` + `CpuFirst` cold-start tuning, zero idle GPU submissions, bounded pixel caches, and Android TBDR/`PipelineCache` tuning. | Use on top of `hobel` (and alongside `rust-performance`) for a Hobel optimization pass, jank/stutter diagnosis, slow startup, idle CPU/GPU drain, or pre-release performance gate. | `hobel`, `rust-performance` |
 
 ## Progress
 
-- **Done** — Researched Agent Skills spec (`agentskills.io`), cross-harness portability matrix (`/mnt/shared/.agents/knowledge-base/agent-skills/ARTICLE.md`), 2026 skill-CI drift patterns, and audited Hobel's existing docs/CLI/check scripts.
-- **Now** — Slice 1: Create canonical `.agents/skills/hobel/` router + `.claude/skills` symlink + focused `references/` modules.
-- **Next** — Slice 2: Build `scripts/check_skills.py` (spec + link + anti-drift cross-checks + Rust snippet compile check) and wire into `scripts/check-local.sh` and CI.
-- **Later** — Slice 3: Add `AGENTS.md` cross-update rules & docs; Slice 4: Build trigger + with/without baseline eval suite and tune description/body; Slice 5: Add distribution docs and `hobel create` skill scaffolding option.
+- **Done** — Researched Agent Skills spec (`agentskills.io`), cross-harness portability matrix (`/mnt/shared/.agents/knowledge-base/agent-skills/ARTICLE.md`), 2026 skill-CI drift patterns, and inspected the user's `rust` / `rust-*` & `flutter` skills as structural benchmarks.
+- **Now** — Slice 1: Author the canonical **`hobel`** hub skill (`.agents/skills/hobel/` + `.claude/skills` symlink).
+- **Next** — Slice 2: Author the 4 focused **`hobel-*`** satellite skills (`hobel-mobile`, `hobel-fluent`, `hobel-graphics`, `hobel-performance`).
+- **Later** — Slice 3: Build `scripts/check_skills.py` anti-drift validator + Rust snippet compile checks + wire into `scripts/check-local.sh` & CI; Slice 4: Update `AGENTS.md` cross-update rules & `README.md`; Slice 5: Run hub/satellite trigger & baseline with/without evals; Slice 6: Add `hobel skill install` / `hobel create --with-skill` distribution.
 
-## Design principles (grounded in 2026 Agent Skills evidence)
+## Design principles (grounded in 2026 Agent Skills evidence + `rust`/`rust-*` style)
 
-1. **Portable subset only in `SKILL.md` frontmatter:** `name`, `description`, `license`, `compatibility`, and string-only `metadata` (`owner`, `last_verified`, `hobel_surface_version`). No vendor-only frontmatter (`allowed-tools`, `hooks`, `paths`, `context`, `model`) in the canonical file so it works cleanly across all 9+ harnesses.
-2. **One canonical tree, zero duplicated prose:** Canonical files live at `.agents/skills/hobel/`. Symlink `.claude/skills -> ../.agents/skills` so Claude Code reads the exact same files without divergence. Never duplicate `AGENTS.md` repo-contributor rules inside the app-authoring skill.
-3. **Router + one-level progressive disclosure:**
-   - Keep `SKILL.md` **under 350–450 lines** (hard CI cap 500 lines) acting as an end-to-end **workflow router + gotchas + verification gate**, not an encyclopedia.
-   - Split deep topics into flat `references/*.md` files (max depth 1 — no `references/a.md -> references/b.md` chains) and state explicit **when-to-read** load conditions in `SKILL.md`.
-4. **Description is the routing surface:** <= 1,024 chars (aim for 350–600 chars so it survives Codex 2% / Claude 1,536-char truncation cleanly), concrete user intents + triggers ("building, styling, optimizing, or porting a Rust UI app with Hobel, hobel-kit, hobel-fluent, or Hobel.toml across desktop, Android, iOS, or WebAssembly"), and explicit negative boundaries (not for modifying Hobel's own compiler/vendor internals, which belong to repo `AGENTS.md`).
-5. **Calibrate control to fragility:** Rigid exact commands for fragile steps (`[patch.crates-io]` alignment, `hobel check --pins-only`, `hobel audit`, `HOBEL_PAINT_KEEP_STRICT=1`, `hobel screenshot`); principles + minimal runnable examples for creative UI/UX layout and theming. Explain *why* behind each rule.
-6. **Mechanically enforce anti-drift:** Prose reminders alone rot. Every volatile fact in the skill must either (a) be checked mechanically by `scripts/check_skills.py` against live repo sources, or (b) point the agent to the authoritative command (`hobel check`, `hobel audit`, `hobel build --help`, `cargo doc`).
+1. **Hub is complete, satellites are deep and non-overlapping:** An agent loading *only* `hobel` can ship a clean, fast, verified desktop/web/mobile Hobel app without needing a satellite. Each `hobel-*` satellite starts with a one-line scope boundary ("General Hobel conventions live in `hobel`; this skill owns X") and never duplicates hub rules.
+2. **Portable frontmatter only in canonical `.agents/skills/`:** `name`, `description`, `license`, `compatibility`, and string-only `metadata` (`version`, `created`, `updated`, `verified`, `owner`, `delete-when`, `keywords`). No vendor-only frontmatter (`hooks`, `allowed-tools`, `paths`, `context`, `model`) in the repo-shipped canonical skills so they load cleanly on OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, and Copilot.
+3. **One canonical tree, zero copies:** Canonical skills live at `.agents/skills/hobel*`; `.claude/skills -> ../.agents/skills` relative symlink keeps Claude Code in lockstep with zero drift.
+4. **Progressive disclosure & line discipline:** Keep `hobel/SKILL.md` `<= 450` lines (500-line hard cap) and each satellite `SKILL.md` `<= 250` lines. Move bulky reference tables into flat, one-level `references/*.md` files with explicit *when-to-read* rows in the workflow table.
+5. **Clear routing descriptions:** Each `description` stays concise (350–650 chars, `<= 1,024` spec cap), states what + when + concrete user triggers, and names sibling satellites in the hub description (just like `rust/SKILL.md` names `rust-performance`, `rust-port`, `rust-storage`, `rust-openapi-utoipa`).
+6. **Never duplicate repo `AGENTS.md`:** Hobel framework-contributor rules (file-size caps, vendoring patches, `dev` fast-forward policy) stay in `AGENTS.md`. Skills teach **building apps with Hobel**.
+7. **Mechanical anti-drift beats prose:** Every volatile fact (CLI commands, `Hobel.toml` keys, `[patch.crates-io]` entries, repo paths, Rust code snippets) is validated by `scripts/check_skills.py` in `scripts/check-local.sh` and PR CI.
 
 ## Current behavior and entry points
 
@@ -49,15 +60,15 @@ Any coding agent (OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-p
 | Framework & component docs | `README.md`, `crates/hobel/README.md`, `crates/hobel-kit/README.md`, `crates/hobel-fluent/README.md`, `crates/hobel-cli/README.md` |
 | Platform guides | `ANDROID.md`, `IOS.md`, `WEB.md` |
 | Authoritative sources for drift checks | `Cargo.toml` (`[patch.crates-io]`), `crates/hobel-cli/src/args/mod.rs`, `crates/hobel-cli/src/config/parse.rs`, `crates/hobel/src/lib.rs`, `crates/hobel-kit/src/lib.rs`, `crates/hobel-fluent/src/lib.rs`, `examples/README.md` |
-| Local & CI check gates | `scripts/check-local.sh`, `scripts/check_artifacts.py`, `scripts/check_hobel_pins.py`, `.github/workflows/file-size.yml`, `.github/workflows/check.yml` |
+| Local & CI check gates | `scripts/check-local.sh`, `scripts/check_artifacts.py`, `scripts/check_hobel_pins.py`, `.github/workflows/file-size.yml` |
 | Repo agent rules | `AGENTS.md`, `crates/hobel/AGENTS.md`, `crates/hobel-kit/AGENTS.md`, `crates/hobel-fluent/AGENTS.md`, `crates/hobel-cli/AGENTS.md` |
 | App scaffolder | `crates/hobel-cli/src/new.rs` |
 
 ---
 
-## Slice 1 — Canonical `.agents/skills/hobel/` router and `references/`
+## Slice 1 — Canonical `hobel` hub skill (`.agents/skills/hobel/`)
 
-**Goal:** Write a tight, high-signal, runnable `hobel` skill covering the full app-building workflow, per-platform UI/UX craft, performance invariants, and verification loop.
+**Goal:** Write the complete, self-sufficient `hobel` hub skill that covers 80% of cross-platform Hobel app work cleanly and routes specialist tasks to its `references/` and `hobel-*` satellites.
 
 **Writable paths:**
 - `.agents/skills/hobel/SKILL.md`
@@ -65,87 +76,98 @@ Any coding agent (OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-p
 - `.agents/skills/hobel/references/core-architecture.md`
 - `.agents/skills/hobel/references/ui-ux-craft.md`
 - `.agents/skills/hobel/references/platform-desktop.md`
-- `.agents/skills/hobel/references/platform-mobile.md`
 - `.agents/skills/hobel/references/platform-web.md`
 - `.agents/skills/hobel/references/verification.md`
 - `.claude/skills` (relative symlink `../.agents/skills`)
 
 **Tasks:**
-- [ ] Write `.agents/skills/hobel/SKILL.md` (`<= 420` lines, portable frontmatter only: `name: hobel`, `description`, `license: MIT`, `metadata` with `owner` & `last_verified`):
-  1. **When to load which reference** (compact routing table with explicit triggers).
-  2. **End-to-end build workflow** (6 ordered checkpoints):
-     - Step 1: Scaffold or pin (`hobel create`, `[patch.crates-io]` alignment, `hobel check --pins-only`).
-     - Step 2: Model plain state `S` + explicit `hobel::machine` state machines + off-UI `task::spawn`/`Latest<T>` work.
-     - Step 3: Pick design system & shell per target (custom brand on `Kit` / `Kit::from_palette` vs Windows/desktop productivity on `hobel-fluent`; Desktop `SplitView`/`Sidebar`/`Titlebar` vs Mobile `Scaffold`/`TopAppBar`/`NavigationBar`/`BottomSheet` vs Wear `WearScaffold` vs Web responsive shell).
-     - Step 4: Apply UI/UX craft & 120 Hz motion (`Spring` presets, `Live<T>` + `Tx::live_only()`, `Cx::layout_size`, `virtual_rows`, `memo`, `hobel_kit::root` for overlays, accessible `role`/`label`, reduced motion, RTL/i18n).
-     - Step 5: Enforce performance & launch invariants (slow work in `on_ready`, `tx.instant()` for initial arrivals, zero idle frames, zero file I/O in frame loop, bounded pixel caches, no `std::fs` in web-shared code).
-     - Step 6: Verify visually & mechanically (`hobel audit`, `hobel test --headless`, `hobel screenshot -o ... --tree`, `--mobile` / `--script` / `--strip` / `TestApp::a11y_issues`, inspect the rendered PNG before finishing).
-  3. **Minimal runnable starter example** (one clean, compiling snippet showing `AppSpec`, keyed `El`, `Kit::for_cx`, `hobel_kit::root`, `Spring`, `on_ready`).
-  4. **High-signal Gotchas** (every trap agents actually hit):
-     - Cargo does not inherit `[patch.crates-io]` — must copy all 10 patched crates at the exact same URL + `rev`.
-     - `Hobel.toml` (capital `H`) rejects unknown keys and lowercase `hobel.toml`.
-     - `hobel::android_main!` must return immediately after `App::run()`; never block or call `std::process::exit`.
-     - Read `Cx::layout_size` (not full rect) in views so scrolling does not rebuild every frame; call `Tx::live_only()` on live-only handlers.
-     - Never add `safe_area()[2] + keyboard_inset()`; take `bottom.max(cx.keyboard_inset())`.
-     - Mount all `hobel-kit` overlays via `hobel_kit::root(body, layer)` or they clip and mis-order hit testing.
-     - Never construct struct literals with invented fields on builder-extended types (`AppSpec`, `Env`, `Elevation`, `PaletteSeed`, `OverlaySpec`, `TextStyle`, `RunOptions`, `ScrollSpec`, `Span`, `ByteFrame`, `SurfaceDraw`, `LayerSpec`).
-     - Keep markdown/flex nesting shallow on `wasm32`, iOS, and Android (no Taffy stack continuation).
-- [ ] Write each of the 7 focused `references/*.md` modules (keep each concise, scannable, example-backed, zero cross-chains between reference files):
-  - `references/setup-and-cli.md`: `hobel create`, `Hobel.toml` schema, flavors, `--define`, `[patch.crates-io]` sync & `hobel check`, `hobel run`/`build`/`doctor`/`audit`/`screenshot`/`inspect`.
-  - `references/core-architecture.md`: `AppSpec`, `El` constructors & Taffy defaults (`flex-shrink: 0`, `border-box`), keys, `Tx`/`Cx`, `Live<T>`, `Tracked<T>`/`memo`, `virtual_rows`/`virtual_list`, `hobel::machine`, `Latest<T>`, `task::spawn`/`serve`, `AppDirs`/`Prefs`, `Credentials`.
-  - `references/ui-ux-craft.md`: Choosing `Kit` vs `Kit::from_palette` vs `hobel-fluent`; typography, spacing, elevation, contrast, forced-colors; complete component selection map (`hobel-kit` controls, overlays, `Markdown`/`Mermaid`/`Math`/`CodeEditor`/`DiffView`/`Tree`/`Table`/`Chart`); motion choreography (`Spring`, `Scene`, `Transition`, `El::matched`, `GrowTrack`, reduced motion); `hobel-fx` & `hobel-light` via `Compositor`; accessibility (`role`/`label`/`LiveRegion`, >=44 pt touch targets, `Kit::for_cx`); `hobel-i18n` & RTL (`El::dir`, logical padding).
-  - `references/platform-desktop.md`: Multi-window `run_windows`, `WindowTitlebar`, `SplitView`/`SplitPane`/`Sidebar`/`TabStrip`, native menus, system trays, global shortcuts, `SystemMaterial` (macOS Glass/Popover/Sidebar, Windows Mica/Acrylic, Wayland blur), `OverlaySpec` (non-activating `NSPanel`/layer-shell), `drag_out`/`on_drop_files`, native file/message dialogs.
-  - `references/platform-mobile.md`: Android & iOS lifecycle (`android_main!`, `on_visibility`/`on_focus`/`on_rest`/`on_memory_warning`), `Scaffold`/`TopAppBar`/`NavigationBar`/`BottomSheet`/`PullToRefresh`/`SwipeActionRow`/`FloatingActionButton`/`ListTile`/`WearScaffold`, `Navigator` + predictive back + edge swipe, `safe_area` vs `keyboard_inset`, `InputMode`/IME/haptics, Android capabilities (SAF pickers, camera, audio/video, `MediaControls`, notifications, Keystore, biometrics, location, connectivity, share, Custom Tabs OAuth, alarms, home widgets, app shortcuts, `JobScheduler`), and explicit honest limits (no `PlatformView` WebView/Maps yet, no `armeabi-v7a`, no Android Autofill/FCM yet, iOS media/notify stubbed).
-  - `references/platform-web.md`: `wasm32` setup (`wasm-bindgen-cli` version match), `hobel run -d web`, `scripts/web-build.sh`, `CpuFirst`, `App::dev_state`, avoiding `std::fs`/`PathBuf`, canvas mounting (`App::canvas_id`), DOM a11y mirror, WebGPU/WebGL2 caveats.
-  - `references/verification.md`: Headless verification ladder (`hobel screenshot`, `--snap`, `--tree`, `--script`, `--trace`, `--strip`, `--video`, `--html`), desktop mobile preview (`hobel run --mobile=phone|tablet|watch` + `F8`), live desktop inspector (`HOBEL_INSPECT=1` + `hobel inspect`), in-process `TestApp::{phone,tablet,watch}` + `a11y_issues`, `hobel audit --strict`, `hobel test --headless`, `HOBEL_PAINT_KEEP_STRICT=1`, `scripts/motion-audit`.
+- [ ] Write `.agents/skills/hobel/SKILL.md` (`<= 450` lines, portable frontmatter naming the 4 sibling satellites `hobel-mobile`, `hobel-fluent`, `hobel-graphics`, `hobel-performance`):
+  1. **Foundation note**: sits on top of `rust` (and pairs with `ui-ux-design` / `ui-ux-implementation` / `ui-ux-testing` when available).
+  2. **Workflow & routing table**: ordered 6-step build loop (scaffold/pin -> state & machines -> shell & design system -> layout/motion/a11y -> efficient-by-construction invariants -> headless/visual verification) + table mapping tasks to `references/*.md` and the 4 `hobel-*` satellites.
+  3. **Minimal compiling starter** showing `AppSpec`, keyed `El`, `Kit::for_cx`, `hobel_kit::root`, `Spring`, `on_ready`.
+  4. **Efficient-by-construction defaults & guide budgets** (zero idle GPU submissions, `on_ready` + `tx.instant()`, `Cx::layout_size`, `Live<T>` + `Tx::live_only()`, `virtual_rows`, `memo`, bounded pixel caches, no frame-loop file I/O, no `std::fs` in web-shared code; link to `hobel-performance` for profiling passes).
+  5. **High-signal Gotchas**: `[patch.crates-io]` non-inheritance (all 10 crates at one URL + `rev`), capital-`H` `Hobel.toml`, `android_main!` immediate return, `bottom.max(cx.keyboard_inset())`, `hobel_kit::root` overlay mounting, builder-only types (`AppSpec`, `Env`, `Elevation`, `PaletteSeed`, `OverlaySpec`, `TextStyle`, `RunOptions`, `ScrollSpec`, `Span`, `ByteFrame`, `SurfaceDraw`, `LayerSpec`), and shallow markdown/flex nesting on `wasm32`/iOS/Android.
+  6. **Required verification gate**: `hobel check --pins-only`, `hobel audit --strict`, `hobel test --headless` (`HOBEL_PAINT_KEEP_STRICT=1`), `hobel screenshot -o ... --tree`, and inspecting the rendered PNG.
+- [ ] Write the 6 flat `references/*.md` files under `.agents/skills/hobel/references/` (one level deep, no cross-chains):
+  - `setup-and-cli.md`: `hobel create`, `Hobel.toml`, flavors, `--define`, `[patch.crates-io]` pin table, `hobel run`/`build`/`check`/`audit`/`doctor`/`screenshot`/`inspect`.
+  - `core-architecture.md`: `AppSpec`, Taffy defaults (`flex-shrink: 0`, `border-box`), keys, `Tx`/`Cx`, `Live<T>`, `Tracked<T>`/`memo`, `virtual_rows`/`virtual_list`, `hobel::machine`, `Latest<T>`, `task::spawn`/`serve`, `AppDirs`/`Prefs`, `Credentials`.
+  - `ui-ux-craft.md`: `Kit` vs `Kit::from_palette` vs `hobel-fluent`, typography/spacing/elevation/contrast/forced-colors, complete `hobel-kit` component picker (controls, overlays, streaming `Markdown`/`Mermaid`/`Math`/`CodeEditor`/`DiffView`/`Tree`/`Table`/`Chart`), `Spring`/`Scene`/`Transition`/`El::matched`/`GrowTrack`/reduced motion, accessibility (`role`/`label`/`LiveRegion`, >=44 pt touch targets, `Kit::for_cx`), `hobel-i18n` & RTL (`El::dir`).
+  - `platform-desktop.md`: `run_windows`, `WindowTitlebar`, `SplitView`/`SplitPane`/`Sidebar`/`TabStrip`, native menus/trays/shortcuts, `SystemMaterial` (macOS Glass/Popover/Sidebar, Windows Mica/Acrylic, Wayland blur), `OverlaySpec`, `drag_out`/`on_drop_files`, native dialogs.
+  - `platform-web.md`: `wasm32`, `wasm-bindgen-cli` lock match, `hobel run -d web`, `scripts/web-build.sh`, `CpuFirst`, `App::dev_state`, no `std::fs`, `App::canvas_id`, DOM a11y mirror, WebGPU/WebGL2 caveats.
+  - `verification.md`: `hobel screenshot`, `--snap`/`--tree`/`--script`/`--trace`/`--strip`/`--video`/`--html`, `hobel run --mobile`, `HOBEL_INSPECT=1` + `hobel inspect`, `TestApp::{phone,tablet,watch}` + `a11y_issues`, `hobel audit`, `HOBEL_PAINT_KEEP_STRICT=1`, `scripts/motion-audit`.
 - [ ] Create relative symlink `.claude/skills -> ../.agents/skills`.
 
-**Done when:** Every file exists, `.claude/skills/hobel/SKILL.md` resolves to `.agents/skills/hobel/SKILL.md`, `SKILL.md` is `<= 450` lines, and every workflow step points to real commands and APIs.
+**Done when:** `.agents/skills/hobel/SKILL.md` (`<= 450` lines) and all 6 references exist, `.claude/skills/hobel/SKILL.md` resolves via symlink, and every command/path is real.
 
 ---
 
-## Slice 2 — Automated skill validator & anti-drift CI (`scripts/check_skills.py`)
+## Slice 2 — Four focused `hobel-*` satellite skills
 
-**Goal:** Make skill drift fail fast locally and in CI with zero third-party Python dependencies.
+**Goal:** Author the 4 specialist satellite skills with crisp triggers, explicit boundaries back to `hobel`, and concise `references/` where needed.
+
+**Writable paths:**
+- `.agents/skills/hobel-mobile/SKILL.md` + `references/android-capabilities.md` + `references/ios-and-packaging.md`
+- `.agents/skills/hobel-fluent/SKILL.md` + `references/components-and-theming.md`
+- `.agents/skills/hobel-graphics/SKILL.md` + `references/fx-light-and-media.md`
+- `.agents/skills/hobel-performance/SKILL.md` + `references/culprits-and-profiling.md`
+
+**Tasks:**
+- [ ] **`hobel-mobile`** (`<= 250` lines `SKILL.md` + 2 references):
+  - Mobile shell & UX patterns (`Scaffold`, `TopAppBar`, `NavigationBar`, `BottomSheet` detents, `PullToRefresh`, `SwipeActionRow`, `FloatingActionButton`, `ListTile`, `WearScaffold`, `Navigator` + predictive back + edge swipe, `Kit::for_cx` >=44 pt touch targets, haptics, `InputMode`).
+  - Safe area vs `keyboard_inset` (`WindowInsetsAnimation`), lifecycle (`android_main!` immediate return, `on_visibility`/`on_focus`/`on_rest`/`on_memory_warning`), Android capabilities matrix (SAF pickers, Camera2/capture, AAudio/`MediaControls`, Keystore, biometrics, location, connectivity, share, Custom Tabs OAuth, Direct Boot alarms, home widgets, app shortcuts, `JobScheduler`), Gradle-free APK/AAB + optional AAR + iOS `scripts/ios-app`/`ios-lib`, mobile testing (`--mobile`, `TestApp::{phone,tablet,watch}`, emulator/TalkBack), and explicit honest limits (no `PlatformView` WebView/Maps yet, no `armeabi-v7a`, no Android Autofill/FCM yet, iOS media/notify stubbed).
+- [ ] **`hobel-fluent`** (`<= 200` lines `SKILL.md` + 1 reference):
+  - Fluent 2 architecture over `hobel-kit::headless` (`default-features = false` on `hobel-kit`), `FluentTheme`/`FluentScope`/`FluentDensity`/`FluentElevation`, `TitleBar`, `NavigationView`, `MenuBar`/`CommandBar`/`Ribbon`, `DataGrid`/`Table`, `CalendarView`/`TimePicker`/`ColorPicker`, `Toaster`/`TeachingTip`/`Flyout`, `Avatar`/`Persona`, Windows Mica/Acrylic (`windows-system-material`), forced-colors/high-contrast verification, `cargo run -p hobel-fluent --example gallery` scenes.
+- [ ] **`hobel-graphics`** (`<= 200` lines `SKILL.md` + 1 reference):
+  - `Compositor<S>` + `El::effect` slots, `hobel-fx` (`FxLayer`/`FxRenderer`, glow, pulse, electric, fire, distort, shimmer, aurora, procedural `FillStyle`s), `hobel-light` (`GlassRenderer`/`LightRenderer` 2D SDF GI/glass), custom per-element WGSL `El::shader`, vector `Shape`/`Path`/SVG `canvas`, `NativeSurface` / `Player` / `CameraStream`, `backdrop_blur` & `SystemMaterial`, and `hobel-ref` differential verification.
+- [ ] **`hobel-performance`** (`<= 220` lines `SKILL.md` + 1 reference):
+  - Measure-first workflow matching `rust-performance` tailored to Hobel's frame pipeline: baseline with `--profile perf` paired alternating medians + `--trace` + `hobel audit --strict` + `HOBEL_PAINT_KEEP_STRICT=1` + `scripts/motion-audit`; symptom -> Hobel culprit table (view rebuilds on scroll -> `Cx::layout_size`/`Live<T>`/`Tx::live_only()`, unbounded lists -> `virtual_rows`/`memo`, slow cold start -> `on_ready`/`tx.instant()`/`CpuFirst`/prewarm, idle drain -> `poll` returning false + stopped loops, memory growth -> bounded decoded-pixel caches, frame-loop file I/O -> worker tasks, Android TBDR/shader stalls -> `PipelineCache`/Classic atlas/avoiding unnecessary `COPY_SRC`).
+
+**Done when:** All 4 satellite skills exist with clear non-overlapping boundaries back to `hobel`, each `SKILL.md <= 250` lines, and all references are flat (depth 1).
+
+---
+
+## Slice 3 — Automated skill validator & anti-drift CI (`scripts/check_skills.py`)
+
+**Goal:** Fail fast locally and in CI whenever any skill in the `hobel` family violates the Agent Skills spec or drifts from live Hobel code.
 
 **Writable paths:**
 - `scripts/check_skills.py`
 - `scripts/check_skills_tests.py`
 - `scripts/check-local.sh`
-- `.github/workflows/file-size.yml` (add fast skill check step alongside `file-size.sh`, or dedicated fast step in existing PR workflow)
-- `crates/hobel-kit/tests/skill_snippets.rs` (or `crates/hobel/tests/` smoke test compiling tagged skill snippets)
+- `.github/workflows/file-size.yml`
+- `crates/hobel-kit/tests/skill_snippets.rs` (or `crates/hobel/tests/skill_snippets.rs`)
 
 **Tasks:**
-- [ ] Implement `scripts/check_skills.py` (Python 3.11+ stdlib only, matching `scripts/check_artifacts.py` style):
-  1. **Spec & portability gate (hard fail):**
-     - Discover `.agents/skills/*/SKILL.md` and verify `.claude/skills` symlink points to `../.agents/skills`.
-     - Parse YAML frontmatter; require `name` (1–64 chars, `^[a-z0-9]+(-[a-z0-9]+)*$`, equals parent directory name) and `description` (1–1,024 chars, includes concrete trigger condition).
-     - Reject non-portable vendor frontmatter keys (`allowed-tools`, `hooks`, `paths`, `globs`, `context`, `model`, `effort`, `user-invocable`, `alwaysApply`) in canonical `.agents/skills/`.
-     - Enforce `SKILL.md` line budget (`<= 500` lines; warn `> 450`), allowed top-level subdirs (`references/`, `scripts/`, `assets/`, `evals/`), no orphan unlinked files under `references/`, and one-level reference depth (files inside `references/` must not link to other `references/` files).
-  2. **Security & hygiene gate (hard fail):**
-     - Reject absolute host paths (macOS/Linux home/temp paths, Windows drive letters), tailnet hostnames (except `host.example.ts.net`), session IDs, secrets, and unreviewed `curl|sh` / `chmod 777` patterns (same hygiene rules as `scripts/check-local.sh`).
-  3. **Hobel anti-drift cross-checks (hard fail):**
-     - Parse `[patch.crates-io]` keys from root `Cargo.toml` and verify every patched crate is listed identically in the skill's `setup-and-cli.md` patch block (zero missing, zero stale).
-     - Parse top-level `hobel` CLI subcommands from `crates/hobel-cli/src/args/mod.rs` and verify every `hobel <cmd>` invocation documented in the skill exists, and no primary subcommand is silently dropped without updating the skill.
-     - Parse `Hobel.toml` section/capability keys from `crates/hobel-cli/src/config/parse.rs` and verify documented `Hobel.toml` keys in the skill match real parser keys.
-     - Verify every repo-relative path cited in the skill (e.g. `examples/hello`, `ANDROID.md`, `scripts/web-build.sh`, `crates/hobel-kit`) exists on disk.
-     - Verify every `hobel::` / `hobel_kit::` / `hobel_fluent::` type/module symbol tagged in the skill's checked symbol manifest (or extracted from fenced `rust` blocks) still compiles.
-- [ ] Add a lightweight Rust snippet compile check (either `scripts/check_skills.py --compile` invoking `rustc`/doc-test harness or a `cargo test` integration test reading fenced `rust` blocks marked `hobel-skill-check` from `.agents/skills/hobel/`) so API signature renames immediately break the test.
-- [ ] Add unit tests in `scripts/check_skills_tests.py` covering: bad frontmatter, name/dir mismatch, vendor key rejection, broken relative link, nested reference chain, missing `[patch.crates-io]` entry, unknown `hobel <cmd>`, and stale path.
-- [ ] Wire `python3 scripts/check_skills.py .` into `scripts/check-local.sh` (right next to `dot-project artifacts`) and into `.github/workflows/file-size.yml` (runs in seconds on every PR and push to `dev`).
+- [ ] Implement `scripts/check_skills.py` (Python 3.11+ stdlib only, matching `scripts/check_artifacts.py`):
+  1. **Spec & portability gate (hard fail across all `.agents/skills/*/SKILL.md`):**
+     - Verify `.claude/skills` symlink points to `../.agents/skills`.
+     - Parse YAML frontmatter; require `name` (1–64 chars, `^[a-z0-9]+(-[a-z0-9]+)*$`, equals parent directory) and `description` (1–1,024 chars, concrete trigger phrasing).
+     - Reject vendor-only frontmatter keys (`allowed-tools`, `hooks`, `paths`, `globs`, `context`, `model`, `effort`, `user-invocable`, `alwaysApply`) in canonical `.agents/skills/`.
+     - Enforce line budgets (`hobel/SKILL.md <= 500`, warn `> 450`; satellite `SKILL.md <= 300`, warn `> 250`), allowed subdirs (`references/`, `scripts/`, `assets/`, `evals/`), zero orphan unlinked files in `references/`, and max reference depth 1.
+     - Verify cross-links between `hobel` and every `hobel-*` satellite exist (every `hobel-*` satellite must be listed in `hobel/SKILL.md`, and every satellite listed in `hobel/SKILL.md` must exist).
+  2. **Security & public-repo hygiene gate (hard fail):**
+     - Reject host-specific absolute paths, tailnet hostnames (except `host.example.ts.net`), session IDs, secrets, and `curl|sh` / `chmod 777` patterns (same hygiene rules as `scripts/check-local.sh`).
+  3. **Live Hobel anti-drift cross-checks (hard fail):**
+     - Parse `[patch.crates-io]` keys from root `Cargo.toml` and assert exact set equality with the `[patch.crates-io]` block in `.agents/skills/hobel/references/setup-and-cli.md`.
+     - Parse top-level CLI subcommands from `crates/hobel-cli/src/args/mod.rs` and assert every `hobel <cmd>` cited across all skills is valid and no primary subcommand is missing from `setup-and-cli.md`.
+     - Parse `Hobel.toml` section/capability keys from `crates/hobel-cli/src/config/parse.rs` and assert documented keys in `setup-and-cli.md` and `hobel-mobile` match real parser keys.
+     - Verify every repo-relative path cited in any skill exists on disk.
+- [ ] Add compile-checked Rust snippet verification (`skill_snippets.rs` test or extractor) for fenced blocks marked ```` ```rust,hobel-skill-check ```` so public API signature changes break tests immediately.
+- [ ] Add unit tests in `scripts/check_skills_tests.py` covering every failure mode (bad frontmatter, name/dir mismatch, vendor key, broken link, nested ref, orphan ref, missing satellite cross-link, stale `[patch.crates-io]`, unknown `hobel <cmd>`, stale path).
+- [ ] Wire `python3 scripts/check_skills.py .` into `scripts/check-local.sh` and `.github/workflows/file-size.yml`.
 
 **Tests:**
 - `python3 -m unittest scripts/check_skills_tests.py`
 - `python3 scripts/check_skills.py .`
 - `bash scripts/check-local.sh`
 
-**Done when:** Mutating a `[patch.crates-io]` entry, renaming a CLI subcommand, deleting a referenced file, or breaking a skill Rust snippet causes `scripts/check_skills.py` / tests to fail with an exact file:line diagnostic.
+**Done when:** Changing `[patch.crates-io]`, renaming a `hobel` CLI subcommand, adding a `Hobel.toml` capability without documenting it, deleting a referenced file, or breaking a checked Rust snippet fails `scripts/check_skills.py` / tests with an exact file:line error.
 
 ---
 
-## Slice 3 — Repo anti-drift rules (`AGENTS.md`) & documentation updates
+## Slice 4 — Repo anti-drift rules (`AGENTS.md`) & `README.md`
 
-**Goal:** Ensure every contributor and coding agent modifying Hobel knows when and how to update `.agents/skills/hobel/` in the same commit.
+**Goal:** Make every contributor and coding agent update the matching skill in the same commit as any user-facing change.
 
 **Writable paths:**
 - `AGENTS.md`
@@ -156,50 +178,47 @@ Any coding agent (OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-p
 - `README.md`
 
 **Tasks:**
-- [ ] Add an explicit **Agent Skill (`hobel`)** cross-update rule to root `AGENTS.md` under `## Changes` and `## Commands`:
-  - Changing public APIs (`hobel`, `hobel-kit`, `hobel-fluent`, `hobel-motion`), `Hobel.toml` schema, `hobel-cli` commands/flags, `[patch.crates-io]` list, platform capabilities/limits, or headless tooling flags -> update `.agents/skills/hobel/` in the same PR and run `python3 scripts/check_skills.py .`.
-  - Never edit `.claude/skills` directly (it is a symlink to `.agents/skills`).
-- [ ] Add concise one-line skill cross-update bullets to `crates/hobel/AGENTS.md`, `crates/hobel-kit/AGENTS.md`, `crates/hobel-fluent/AGENTS.md`, and `crates/hobel-cli/AGENTS.md` under their existing `Invariants & cross-updates` sections.
-- [ ] Update `README.md` ("Use it with your agent") to document the bundled `.agents/skills/hobel/` skill (how to use it directly from a checkout or install it across OpenCode, Claude Code, Codex, Cursor, and `npx skills`).
+- [ ] Add an **Agent Skills (`.agents/skills/hobel*`)** cross-update rule to root `AGENTS.md` under `## Changes` and `## Commands`:
+  - Map changes to owning skill: core/Kit/CLI/pins/web -> `hobel`; Android/iOS/Wear -> `hobel-mobile`; Fluent -> `hobel-fluent`; `hobel-fx`/`hobel-light`/shaders/media -> `hobel-graphics`; perf/audit/motion-audit -> `hobel-performance`.
+  - Run `python3 scripts/check_skills.py .` after any change touching user-facing APIs, CLI, `Hobel.toml`, or `[patch.crates-io]`.
+  - Never edit `.claude/skills` directly (symlink to `.agents/skills`).
+- [ ] Add concise one-line skill cross-update rules to `crates/hobel/AGENTS.md`, `crates/hobel-kit/AGENTS.md`, `crates/hobel-fluent/AGENTS.md`, and `crates/hobel-cli/AGENTS.md`.
+- [ ] Update `README.md` ("Use it with your agent") to point users at `.agents/skills/hobel*` (checkout discovery or installing across OpenCode, Claude Code, Codex, Cursor, `npx skills`).
 
-**Done when:** Every crate `AGENTS.md` covering user-facing APIs points at `.agents/skills/hobel/` and `python3 scripts/check_skills.py .` passes cleanly.
+**Done when:** Every user-facing crate `AGENTS.md` routes changes to the right skill and `python3 scripts/check_skills.py .` passes.
 
 ---
 
-## Slice 4 — Trigger optimization & baseline with/without skill evaluation
+## Slice 5 — Hub + satellite trigger optimization & baseline evals
 
-**Goal:** Prove the skill actually improves agent output over a no-skill baseline and triggers accurately without false positives.
+**Goal:** Verify that the hub and satellites route cleanly without shadowing each other and measurably beat a no-skill baseline.
 
 **Writable paths:**
-- `.agents/skills/hobel/evals/evals.json`
 - `.agents/skills/hobel/evals/triggers.json`
-- `evidence/` inside this plan directory (created during Slice 4 for transient eval transcripts & benchmark summary; deleted when `PLAN-0017` closes)
+- `.agents/skills/hobel/evals/evals.json`
+- `evidence/` inside this plan directory (created during Slice 5 for transient eval transcripts & `benchmark.json`; deleted when `PLAN-0017` closes)
 
 **Tasks:**
-- [ ] Author `.agents/skills/hobel/evals/triggers.json` with 20 realistic queries split 60/40 train/validation:
-  - 10 `should_trigger: true` (varied phrasing: building a new desktop+Android Rust UI app with Hobel, fixing 120 Hz scroll jank in a Hobel app, adding a `BottomSheet` and safe areas in `hobel-kit`, setting up `Hobel.toml` and `[patch.crates-io]` pins, building a Fluent 2 Windows app with `hobel-fluent`, verifying a UI headlessly with `hobel screenshot`).
-  - 10 `should_trigger: false` near-misses (building a Flutter or Tauri app, writing a pure-Rust CLI with no UI, modifying Hobel's own `vendor/wgpu-hal.patch` or compiler internals, editing a React/Tailwind web app, diagnosing an unrelated Cargo workspace bug).
-- [ ] Author `.agents/skills/hobel/evals/evals.json` with 4 realistic end-to-end app-building prompts:
-  1. **Desktop productivity app** (`hobel-kit` or `hobel-fluent` `SplitView` + `Sidebar` + `Table`/`Markdown` + overlay `Dialog`/`Menu` + headless `--snap`/`--tree` verification).
-  2. **Android mobile app** (`Scaffold` + `TopAppBar` + `NavigationBar` + `BottomSheet` + `PullToRefresh` + `safe_area`/`keyboard_inset` + `android_main!` + `TestApp::phone` + `a11y_issues`).
-  3. **High-craft 120 Hz interactive surface** (`Live<T>` + `Tx::live_only()` + `Spring` + `El::matched` + `virtual_rows` + `hobel audit --strict` clean).
-  4. **Cross-platform Desktop + Web app** (`Hobel.toml`, no `std::fs`, `Latest<T>` / `on_ready`, `cargo check-wasm` clean).
-- [ ] Run each eval prompt **without** the skill (baseline) and **with** the skill, grade objective assertions (compiles, `hobel check --pins-only`, `hobel audit --strict`, `HOBEL_PAINT_KEEP_STRICT=1` tests pass, `a11y_issues` empty, visual PNG rendered and inspected), record deltas in `evidence/benchmark.json`, and prune/tighten any instruction that caused wasted tool calls or regressions.
-- [ ] Run the trigger train/validation loop (up to 3–5 iterations) and lock the `description` with the highest validation pass rate.
+- [ ] Author `triggers.json` with 30 realistic queries split 60/40 train/validation covering:
+  - Hub-only triggers (`hobel` loads, satellites stay quiet).
+  - Hub + specific satellite triggers (`hobel` + `hobel-mobile`, `hobel` + `hobel-fluent`, `hobel` + `hobel-graphics`, `hobel` + `hobel-performance`).
+  - Near-miss negatives (Flutter/Tauri app, pure-Rust non-UI CLI, modifying Hobel's own `vendor/` patches, React app).
+- [ ] Author `evals.json` with 5 realistic end-to-end app tasks (desktop `hobel-kit`, Android mobile app, Fluent 2 Windows/desktop app, `hobel-fx`/shader surface, and 120 Hz scroll/cold-start perf optimization).
+- [ ] Run each eval **without** vs **with** skills, grade objective assertions (compiles, `hobel check --pins-only`, `hobel audit --strict`, `HOBEL_PAINT_KEEP_STRICT=1` tests, `a11y_issues` empty, visual PNG verified), record deltas in `evidence/benchmark.json`, and prune any over-prescriptive or wasted instructions.
 
-**Done when:** Validation trigger accuracy >= 90% with zero obvious near-miss false triggers, and `with_skill` beats `without_skill` on compilation, `hobel audit`, a11y, and visual polish without regressions.
+**Done when:** Validation routing accuracy >= 90% with zero hub/satellite confusion, and `with_skill` beats `without_skill` across compilation, `hobel audit`, a11y, and visual quality without regressions.
 
 ---
 
-## Slice 5 — Distribution & `hobel create` ergonomics (sparse)
+## Slice 6 — Distribution & `hobel create` integration (sparse)
 
-- Optionally add a `--with-skill` flag (or default template pointer) to `hobel create` (`crates/hobel-cli/src/new.rs`) or a `hobel skill install [--dir .agents/skills/hobel]` subcommand that emits the embedded skill into a downstream app repo with a pinned Hobel rev check, so downstream users outside a Hobel checkout get the exact skill matching their installed `hobel-cli` version.
-- Document `hobel skill` / `npx skills` usage in `crates/hobel-cli/README.md` and `README.md`.
+- Add `hobel skill install [--dir .agents/skills] [--all | --only hobel,hobel-mobile]` (and/or `hobel create --with-skill`) in `crates/hobel-cli` embedding the canonical `.agents/skills/hobel*` tree so downstream apps outside a Hobel checkout receive the exact skill family matching their installed CLI/rev.
+- Document `hobel skill` and `npx skills` install paths in `crates/hobel-cli/README.md` and `README.md`.
 
 ## What not to do
 
-- Do **not** dump all of `crates/hobel/README.md`, `ANDROID.md`, `IOS.md`, `WEB.md`, and `ARCHITECTURE.md` verbatim into `SKILL.md`; keep `SKILL.md` a lean workflow router (`<= 450` lines) with conditional `references/`.
-- Do **not** put Hobel framework-contributor rules (file-size caps, vendoring patches, `dev` fast-forward rules) into the app-building skill; those belong in repo `AGENTS.md`.
-- Do **not** commit vendor-specific frontmatter (`hooks`, `allowed-tools`, `paths`, `context: fork`) into `.agents/skills/hobel/SKILL.md`.
-- Do **not** put LLM-based eval scoring in `scripts/check-local.sh` or PR CI; keep PR checks 100% deterministic and fast (< 5 s), and run behavioral evals manually or on a schedule.
-- Do **not** ship unverified Rust snippets or claims without a baseline with/without run.
+- Do **not** spawn a satellite per widget or crate — keep the family capped at 1 hub (`hobel`) + 4 high-signal satellites (`hobel-mobile`, `hobel-fluent`, `hobel-graphics`, `hobel-performance`) to avoid catalog shadowing.
+- Do **not** duplicate hub rules inside satellites; satellites state their scope boundary in one line and add only specialist workflows.
+- Do **not** put Hobel repo-contributor rules (file-size caps, vendoring patches, `dev` fast-forward policy) inside app-building skills; those stay in `AGENTS.md`.
+- Do **not** commit vendor-specific frontmatter (`hooks`, `allowed-tools`, `paths`, `context: fork`) into canonical `.agents/skills/hobel*`.
+- Do **not** put LLM-based eval scoring in `scripts/check-local.sh` or PR CI; keep PR checks deterministic and fast (< 5 s).
