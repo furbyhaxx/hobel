@@ -1,0 +1,5 @@
+<resources>
+    <color name="hobel_widget_background">#272226</color>
+    <color name="hobel_widget_foreground">#f3edef</color>
+    <color name="hobel_widget_action">#cec3ff</color>
+</resources>
