@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.hobel.alarmclock" android:versionCode="1" android:versionName="0.1.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+    <application android:enableOnBackInvokedCallback="true"
+        android:label="Hobel Alarm Clock"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:hasCode="true">
+        <activity android:name="dev.hobel.HobelActivity" android:exported="true"
+            android:launchMode="singleTask" android:windowSoftInputMode="adjustNothing"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode">
+            <meta-data android:name="dev.hobel.lib_name" android:value="android_alarm_clock" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hobel-alarm" android:host="show" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
