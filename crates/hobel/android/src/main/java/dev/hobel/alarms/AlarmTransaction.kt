@@ -20,6 +20,20 @@ internal interface AlarmPlatformScheduler {
 
 internal class AlarmRetirementException(cause: Exception) : Exception("replacement committed but old registration could not be retired", cause)
 
+internal object AlarmReplacement {
+    fun run(stage: () -> Unit, register: () -> Unit, promote: () -> Unit, rollback: () -> Unit, retire: () -> Unit) {
+        stage()
+        try {
+            register()
+            promote()
+        } catch (failure: Exception) {
+            try { rollback() } catch (rollbackFailure: Exception) { failure.addSuppressed(rollbackFailure) }
+            throw failure
+        }
+        try { retire() } catch (failure: Exception) { throw AlarmRetirementException(failure) }
+    }
+}
+
 internal class AlarmTransaction(
     private val store: AlarmJournalStore,
     private val scheduler: AlarmPlatformScheduler,
@@ -29,27 +43,21 @@ internal class AlarmTransaction(
         val old = store.read(key) ?: AlarmJournal(null, null)
         check(old.staged == null && old.retiring == null) { "unrecovered alarm transaction" }
         require(old.committed?.token != candidate.token) { "replacement must have a fresh token" }
-        store.write(key, old.copy(staged = candidate))
-        try {
-            scheduler.register(candidate)
-            store.write(key, AlarmJournal(candidate, null, old.committed))
-        } catch (failure: Exception) {
-            try {
+        AlarmReplacement.run(
+            stage = { store.write(key, old.copy(staged = candidate)) },
+            register = { scheduler.register(candidate) },
+            promote = { store.write(key, AlarmJournal(candidate, null, old.committed)) },
+            rollback = {
                 scheduler.cancel(candidate)
                 store.write(key, old)
-            } catch (rollback: Exception) {
-                failure.addSuppressed(rollback)
-            }
-            throw failure
-        }
-        try {
-            old.committed?.let {
-                scheduler.cancel(it)
-                store.write(key, AlarmJournal(candidate, null))
-            }
-        } catch (failure: Exception) {
-            throw AlarmRetirementException(failure)
-        }
+            },
+            retire = {
+                old.committed?.let {
+                    scheduler.cancel(it)
+                    store.write(key, AlarmJournal(candidate, null))
+                }
+            },
+        )
     }
 
     fun cancel(key: String) {

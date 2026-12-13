@@ -71,6 +71,15 @@ class AlarmEngineTest {
         assertEquals(Occurrence.Finished("a", Outcome.MISSED), AlarmOccurrence.step(starting, OccurrenceEvent.Ready("a", 150)).state)
     }
 
+    @Test fun overlappingRingsKeepIndependentDeadlines() {
+        val a = AlarmOccurrence.step(Occurrence.Armed("a", 10), OccurrenceEvent.Fire("a", 100, 50)).state
+        val b = AlarmOccurrence.step(Occurrence.Armed("b", 11), OccurrenceEvent.Fire("b", 110, 50)).state
+        val dismissed = AlarmOccurrence.step(a, OccurrenceEvent.Dismiss("a")).state
+        assertEquals(Occurrence.Finished("a", Outcome.DISMISSED), dismissed)
+        assertEquals(b, AlarmOccurrence.step(b, OccurrenceEvent.Expire("b", 159)).state)
+        assertEquals(Occurrence.Finished("b", Outcome.MISSED), AlarmOccurrence.step(b, OccurrenceEvent.Expire("b", 160)).state)
+    }
+
     private class Store : AlarmJournalStore {
         val records = mutableMapOf<String, AlarmJournal>()
         var failPromotion = false
@@ -135,5 +144,35 @@ class AlarmEngineTest {
         transaction.recover("id")
         assertEquals(AlarmJournal(registration("new"), null), store.read("id"))
         assertEquals(setOf("new"), scheduler.registered)
+    }
+
+    @Test fun interruptedRollbackKeepsJournalForLaterRecovery() {
+        val store = Store()
+        val scheduler = Scheduler()
+        val transaction = AlarmTransaction(store, scheduler)
+        transaction.replace("id", registration("old"))
+        scheduler.failRegistration = true
+        scheduler.failCancel = "new"
+        expectFailure<IllegalStateException> { transaction.replace("id", registration("new")) }
+        assertEquals(AlarmJournal(registration("old"), registration("new")), store.read("id"))
+        scheduler.failRegistration = false
+        scheduler.failCancel = null
+        transaction.recover("id")
+        assertEquals(AlarmJournal(registration("old"), null), store.read("id"))
+        assertEquals(setOf("old"), scheduler.registered)
+    }
+
+    @Test fun failedDurableStageDoesNotRegisterCandidate() {
+        val actions = mutableListOf<String>()
+        expectFailure<IllegalStateException> {
+            AlarmReplacement.run(
+                stage = { actions.add("stage"); throw IllegalStateException("disk") },
+                register = { actions.add("register") },
+                promote = { actions.add("promote") },
+                rollback = { actions.add("rollback") },
+                retire = { actions.add("retire") },
+            )
+        }
+        assertEquals(listOf("stage"), actions)
     }
 }
