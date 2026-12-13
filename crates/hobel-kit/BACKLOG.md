@@ -1,0 +1,1 @@
+- B-0031 feature P2 — Add finger-tracked horizontal Pager and swipeable TabView in hobel-kit → .project/backlog/B-0031-mobile-swipeable-pager.md
