@@ -1,7 +1,7 @@
 //! Android launcher actions. Published shortcuts and pinned shortcuts are separate: removing
 //! an action from recents does not remove a user's pin.
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::{collections::HashSet, fmt};
 
 /// An app-owned launcher action identified independently of its label.
@@ -285,5 +285,4 @@ pub fn pinned(reply: impl FnOnce(Result<Vec<String>, Error>) + Send + 'static) {
 }
 
 #[cfg(test)]
-#[path = "app_shortcuts/tests.rs"]
 mod tests;
