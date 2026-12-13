@@ -1,0 +1,9 @@
+[app]
+name = "Hobel Alarm Clock"
+id = "dev.hobel.alarmclock"
+icon = "assets/icon.png"
+schemes = ["hobel-alarm"]
+
+[app.capabilities]
+alarm_clock = true
+full_screen_alarms = true
