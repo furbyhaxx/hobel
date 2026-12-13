@@ -4,14 +4,22 @@ use hobel::app_shortcuts::{self, Action};
 use hobel::home_widgets::{self, Card};
 use hobel::{AppHandle, Cx, El, TextEdit, Tx, col, row, text};
 use hobel_kit::{Button, ButtonVariant, Kit, TextInput};
+use std::sync::mpsc::SyncSender;
 
 use crate::hub::Hub;
+
+mod persistence;
+mod store;
+
+#[cfg(test)]
+use persistence::loaded;
+pub(crate) use persistence::ready;
 
 const BASE: &str = "hobel-gallery://home/";
 const KINDS: [&str; 2] = ["sessions", "favorites"];
 const SAMPLE: [(&str, &str); 3] = [("a7", "Orchard"), ("b2", "Field notes"), ("c9", "Sketches")];
 
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Session {
     id: &'static str,
     title: String,
@@ -31,6 +39,46 @@ enum Route<'a> {
     Session(&'a str),
     Invalid,
     Other,
+}
+
+enum PendingRoute {
+    New,
+    List,
+    Session(String),
+    Invalid,
+}
+
+impl PendingRoute {
+    fn from_route(route: Route<'_>) -> Option<Self> {
+        match route {
+            Route::New => Some(Self::New),
+            Route::List => Some(Self::List),
+            Route::Session(id) => Some(Self::Session(id.to_owned())),
+            Route::Invalid => Some(Self::Invalid),
+            Route::Other => None,
+        }
+    }
+
+    fn route(&self) -> Route<'_> {
+        match self {
+            Self::New => Route::New,
+            Self::List => Route::List,
+            Self::Session(id) => Route::Session(id),
+            Self::Invalid => Route::Invalid,
+        }
+    }
+}
+
+enum Storage {
+    Loading(Vec<PendingRoute>),
+    Ready,
+    Failed,
+}
+
+struct Save {
+    snapshot: store::Snapshot,
+    revision: u64,
+    reset: bool,
 }
 
 fn parse_route(url: &str) -> Route<'_> {
@@ -71,6 +119,10 @@ fn parse_route(url: &str) -> Route<'_> {
 
 pub(crate) struct Home {
     handle: Option<AppHandle<Hub>>,
+    storage: Storage,
+    writer: Option<SyncSender<Save>>,
+    revision: u64,
+    storage_status: String,
     signed_in: bool,
     sessions: Vec<Session>,
     recents: Vec<&'static str>,
@@ -91,6 +143,10 @@ impl Default for Home {
     fn default() -> Self {
         Self {
             handle: None,
+            storage: Storage::Loading(Vec::new()),
+            writer: None,
+            revision: 0,
+            storage_status: "Loading sample account…".into(),
             signed_in: false,
             sessions: SAMPLE
                 .iter()
@@ -105,8 +161,7 @@ impl Default for Home {
             rename: TextEdit::default(),
             events: 0,
             epoch: 0,
-            launch_status:
-                "New composer is available. Restore the sample account to open sessions.".into(),
+            launch_status: "Loading sample account…".into(),
             publication_status: "Recents have not been published.".into(),
             shortcuts_status: "Recents have not been published.".into(),
             widget_status: "Choose a widget kind, then preview or place it.".into(),
@@ -285,25 +340,66 @@ fn refresh(home: &mut Home) {
     });
 }
 
-pub(crate) fn ready(s: &mut Hub, _tx: &mut Tx) {
-    refresh(&mut s.home);
+fn snapshot(home: &Home) -> store::Snapshot {
+    store::Snapshot {
+        signed_in: home.signed_in,
+        sessions: home.sessions.clone(),
+        recents: home.recents.clone(),
+    }
+}
+
+fn save(home: &mut Home, reset: bool) {
+    home.revision = home.revision.wrapping_add(1);
+    let item = Save {
+        snapshot: if reset {
+            store::Snapshot::fresh()
+        } else {
+            snapshot(home)
+        },
+        revision: home.revision,
+        reset,
+    };
+    home.storage_status = "Saving account…".into();
+    if let Some(writer) = &home.writer {
+        if let Err(error) = writer.try_send(item) {
+            home.storage_status = format!("Account not saved: {error}. Try Save account again.");
+        }
+    } else {
+        home.storage_status = "Account storage is unavailable; changes are not saved.".into();
+    }
+}
+
+fn dispatch(home: &mut Home, route: Route<'_>) {
+    if let Route::Session(id) = route {
+        if home.session(id).is_none() && SAMPLE.iter().any(|&(known, _)| known == id) {
+            app_shortcuts::disable(id, reply(home, false, "Disable unavailable pin"));
+        }
+    }
+    if let Some(id) = home.open(route) {
+        save(home, false);
+        app_shortcuts::report_used(id, reply(home, false, "Report use"));
+        publish(home);
+    }
+}
+
+fn receive(home: &mut Home, url: &str) -> bool {
+    let Some(route) = PendingRoute::from_route(parse_route(url)) else {
+        return false;
+    };
+    if let Storage::Loading(pending) = &mut home.storage {
+        if pending.len() < 64 {
+            pending.push(route);
+        } else {
+            home.launch_status = "Too many home links while loading; try again.".into();
+        }
+    } else {
+        dispatch(home, route.route());
+    }
+    true
 }
 
 pub(crate) fn route(s: &mut Hub, url: &str, _tx: &mut Tx) -> bool {
-    let parsed = parse_route(url);
-    if parsed == Route::Other {
-        return false;
-    }
-    if let Route::Session(id) = parsed {
-        if s.home.session(id).is_none() && SAMPLE.iter().any(|&(known, _)| known == id) {
-            app_shortcuts::disable(id, reply(&s.home, false, "Disable unavailable pin"));
-        }
-    }
-    if let Some(id) = s.home.open(parsed) {
-        app_shortcuts::report_used(id, reply(&s.home, false, "Report use"));
-        publish(&mut s.home);
-    }
-    true
+    receive(&mut s.home, url)
 }
 
 fn instances(home: &mut Home) {
@@ -341,9 +437,10 @@ fn sign_out(home: &mut Home) {
     home.drafts.clear();
     home.rename = TextEdit::default();
     home.launch_status = "Signed out. Session links are unavailable.".into();
+    save(home, false);
     publish(home);
-    for session in &home.sessions {
-        app_shortcuts::disable(session.id, reply(home, false, "Disable pin"));
+    for &(id, _) in &SAMPLE {
+        app_shortcuts::disable(id, reply(home, false, "Disable pin"));
     }
     invalidate_widgets(home);
 }
@@ -351,15 +448,8 @@ fn sign_out(home: &mut Home) {
 fn restore(home: &mut Home) {
     home.epoch = home.epoch.wrapping_add(1);
     home.signed_in = true;
-    home.sessions = SAMPLE
-        .iter()
-        .map(|&(id, title)| Session {
-            id,
-            title: title.into(),
-        })
-        .collect();
-    home.recents = SAMPLE.iter().map(|&(id, _)| id).collect();
     home.launch_status = "Sample account restored. Publish widgets again to show content.".into();
+    save(home, false);
     refresh(home);
 }
 
@@ -370,6 +460,7 @@ fn delete(home: &mut Home, id: &'static str) {
     home.destination = Destination::List;
     home.launch_status =
         "Session deleted locally. Disabling its shortcut and clearing widgets…".into();
+    save(home, false);
     app_shortcuts::disable(id, reply(home, false, "Disable deleted pin"));
     publish(home);
     invalidate_widgets(home);
@@ -378,6 +469,62 @@ fn delete(home: &mut Home, id: &'static str) {
 pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
     let k = Kit::neutral(cx.system_dark());
     let home = &s.home;
+    if matches!(home.storage, Storage::Loading(_)) {
+        return col()
+            .key("home-demo")
+            .w_full()
+            .gap(10.0)
+            .padding(16.0)
+            .radius(12.0)
+            .fill(k.c.layer_01)
+            .child(
+                text("Home screen")
+                    .font(k.ty.body_medium)
+                    .color(k.c.text_base),
+            )
+            .child(
+                text(home.storage_status.clone())
+                    .font(k.ty.ui)
+                    .color(k.c.text_muted)
+                    .wrap(),
+            );
+    }
+    if matches!(home.storage, Storage::Failed) {
+        let recovery = if home.writer.is_some() {
+            Button::new("Reset sample account")
+                .on_press(|s: &mut Hub| save(&mut s.home, true))
+                .build(&k)
+        } else {
+            Button::new("Retry account storage")
+                .on_press_tx(|s: &mut Hub, tx: &mut Tx| ready(s, tx))
+                .build(&k)
+        };
+        return col()
+            .key("home-demo")
+            .w_full()
+            .gap(10.0)
+            .padding(16.0)
+            .radius(12.0)
+            .fill(k.c.layer_01)
+            .child(
+                text("Home screen")
+                    .font(k.ty.body_medium)
+                    .color(k.c.text_base),
+            )
+            .child(
+                text(home.storage_status.clone())
+                    .font(k.ty.ui)
+                    .color(k.c.text_muted)
+                    .wrap(),
+            )
+            .child(
+                text("Reset replaces the damaged sample account and its saved session changes.")
+                    .font(k.ty.small)
+                    .color(k.c.text_muted)
+                    .wrap(),
+            )
+            .child(recovery.w_full().min_h(48.0));
+    }
     let label = |value: String| {
         text(value)
             .font(k.ty.ui)
@@ -456,10 +603,7 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
                     Button::new(format!("Open {}", session.title))
                         .variant(ButtonVariant::Outline)
                         .on_press(move |s: &mut Hub| {
-                            if let Some(id) = s.home.open(Route::Session(id)) {
-                                app_shortcuts::report_used(id, reply(&s.home, false, "Report use"));
-                                publish(&mut s.home);
-                            }
+                            dispatch(&mut s.home, Route::Session(id));
                         })
                         .build(&k)
                         .w_full()
@@ -481,6 +625,8 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
                         let title = s.home.rename.text.trim().to_owned();
                         if title.is_empty() {
                             s.home.launch_status = "Enter a session name first.".into();
+                        } else if title.len() > 256 {
+                            s.home.launch_status = "Session names must be at most 256 bytes.".into();
                         } else if let Some(session) =
                             s.home.sessions.iter_mut().find(|session| session.id == id)
                         {
@@ -488,6 +634,7 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
                             s.home.launch_status =
                                 "Renamed. Clearing widget content; publish it again after the result.".into();
                             s.home.epoch = s.home.epoch.wrapping_add(1);
+                            save(&mut s.home, false);
                             if let Some(action) = s.home.action(id) {
                                 app_shortcuts::update(action, reply(&s.home, false, "Update pin"));
                             }
@@ -520,6 +667,7 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
                                 s.home.recents.retain(|&recent| recent != id);
                                 s.home.launch_status =
                                     "Removed from recents; any pin remains available.".into();
+                                save(&mut s.home, false);
                                 publish(&mut s.home);
                             }
                         })
@@ -549,7 +697,9 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
     } else {
         content = content.child(button("Restore sample account", |s| restore(&mut s.home)));
     }
-    content = content.child(small(home.publication_status.clone())).child(small(home.shortcuts_status.clone()))
+    content = content.child(small(home.storage_status.clone()))
+        .child(button("Save account now", |s| save(&mut s.home, false)))
+        .child(small(home.publication_status.clone())).child(small(home.shortcuts_status.clone()))
         .child(text("Widgets").font(k.ty.ui_medium).color(k.c.text_base))
         .child(small(format!("Kind: {}. Pinning opens the launcher request; if unavailable, use your launcher's Widgets picker.", home.kind)))
         .child(row().w_full().gap(8.0)
