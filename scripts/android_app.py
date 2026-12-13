@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import TypedDict
 from zipfile import ZIP_DEFLATED, ZipFile
 
+import android_capabilities as capabilities
+from android_capabilities import AndroidError
 from check_android_so import verify_android_so
 
 ABIS = {"arm64-v8a": "aarch64-linux-android", "x86_64": "x86_64-linux-android"}
@@ -39,10 +41,6 @@ MEDIA_PLAYBACK_PERMISSIONS = (
 BUILD_TOOLS = ("aapt2", "d8", "zipalign", "apksigner")
 NDK_TOOLS = ("llvm-ar", "llvm-nm", "llvm-readelf", "llvm-strip")
 ET.register_namespace("android", ANDROID_NS)
-
-
-class AndroidError(Exception):
-    """A packaging or development-tool failure with a user-facing explanation."""
 
 
 @dataclass(frozen=True)
@@ -585,17 +583,26 @@ def manifest_for(
                 activity, "meta-data", {A + "name": "dev.hobel.lib_name"}
             )
         meta.set(A + "value", app.lib)
-    if args.scheme:
+    for scheme in dict.fromkeys(
+        [
+            *([args.scheme] if args.scheme else []),
+            *(["hobel-alarm"] if args.alarm_clock else []),
+        ]
+    ):
         if activity is None:
-            raise AndroidError(f"--scheme requires a {ACTIVITY} entry in {supplied}")
+            raise AndroidError(
+                f"scheme {scheme} requires a {ACTIVITY} entry in {supplied}"
+            )
         activity.set(A + "launchMode", "singleTask")
+        if capabilities.has_scheme(activity, scheme):
+            continue
         intent = ET.SubElement(activity, "intent-filter")
         ET.SubElement(intent, "action", {A + "name": "android.intent.action.VIEW"})
         for category in ("DEFAULT", "BROWSABLE"):
             ET.SubElement(
                 intent, "category", {A + "name": f"android.intent.category.{category}"}
             )
-        ET.SubElement(intent, "data", {A + "scheme": args.scheme})
+        ET.SubElement(intent, "data", {A + "scheme": scheme})
     if activity is not None:
         queries = root.find("queries")
         service_action = "android.support.customtabs.action.CustomTabsService"
@@ -631,7 +638,9 @@ def manifest_for(
             )
             for mime in types:
                 ET.SubElement(intent, "data", {A + "mimeType": mime})
-    if (app.kotlin / "dev/hobel/HobelCaptureProvider.kt").is_file() and application.find(
+    if (
+        app.kotlin / "dev/hobel/HobelCaptureProvider.kt"
+    ).is_file() and application.find(
         f"provider[@{A}name='{CAPTURE_PROVIDER}']"
     ) is None:
         ET.SubElement(
@@ -660,7 +669,9 @@ def manifest_for(
         job.set(A + "permission", "android.permission.BIND_JOB_SERVICE")
         library = job.find(f"meta-data[@{A}name='dev.hobel.lib_name']")
         if library is None:
-            library = ET.SubElement(job, "meta-data", {A + "name": "dev.hobel.lib_name"})
+            library = ET.SubElement(
+                job, "meta-data", {A + "name": "dev.hobel.lib_name"}
+            )
         library.set(A + "value", app.lib)
     for permission in permissions:
         name = permission if "." in permission else f"android.permission.{permission}"
@@ -680,6 +691,7 @@ def manifest_for(
                     A + "foregroundServiceType": "mediaPlayback",
                 },
             )
+    capabilities.apply(root, app, args, app_id)
     for element in root.iter():
         for key, value in element.attrib.items():
             if "${applicationId}" in value:
@@ -1054,6 +1066,11 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
         ).with_name("res")
         if app_res.is_dir():
             resources.append(app_res)
+        capability_res, generated_kotlin = capabilities.stage_resources(
+            app, args, stage, app_id, app_res
+        )
+        if capability_res is not None:
+            resources.append(capability_res)
         if args.icon:
             src, icons = stage / "HobelIcon.java", stage / "icons"
             src.write_text(ICON_GENERATOR, encoding="utf-8")
@@ -1089,7 +1106,7 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
             )
             for name in names
         ]
-        extra_kotlin = extra_kotlin_sources(app, args)
+        extra_kotlin = [*extra_kotlin_sources(app, args), *generated_kotlin]
         dex = compile_host(toolchain, app, stage, api, extra_kotlin)
         print(f"Packaging {app_id} ({', '.join(names)})…", flush=True)
         apk, aab = package_app(
@@ -1237,6 +1254,40 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         "--scheme",
         type=scheme_name,
         help="custom deep-link URI scheme for HobelActivity",
+    )
+    parser.add_argument(
+        "--app-shortcut",
+        type=capabilities.shortcut,
+        action="append",
+        default=[],
+        metavar="JSON",
+        help='static launcher shortcut JSON: {"id":"new","label":"@string/new","icon":"@drawable/new","url":"myapp://home/new"} (repeatable; requires a matching VIEW scheme)',
+    )
+    parser.add_argument(
+        "--home-widget",
+        type=capabilities.widget,
+        action="append",
+        default=[],
+        metavar="JSON",
+        help='home widget JSON: {"id":"sessions","label":"@string/sessions","empty":"@string/open","url":"myapp://home/list"} (repeatable; requires a matching VIEW scheme)',
+    )
+    parser.add_argument(
+        "--alarms", action="store_true", help="enable scheduled notification reminders"
+    )
+    parser.add_argument(
+        "--exact-alarms",
+        action="store_true",
+        help="enable exact reminders (requires --alarms)",
+    )
+    parser.add_argument(
+        "--alarm-clock",
+        action="store_true",
+        help="enable independent exact alarm clocks and Direct Boot ringing",
+    )
+    parser.add_argument(
+        "--full-screen-alarms",
+        action="store_true",
+        help="request full-screen alarm presentation (requires --alarm-clock)",
     )
     parser.add_argument(
         "--share-target",

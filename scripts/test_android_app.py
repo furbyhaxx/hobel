@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 from dataclasses import replace
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -71,7 +73,7 @@ class CapabilityManifestTests(unittest.TestCase):
     def make_app(self, root: Path) -> android_app.AppCrate:
         manifest = root / "Cargo.toml"
         manifest.write_text("[package]\nname = 'demo'\n", encoding="utf-8")
-        kotlin = root / "hobel-kotlin"
+        kotlin = root / "host" / "java"
         provider = kotlin / "dev/hobel/HobelCaptureProvider.kt"
         provider.parent.mkdir(parents=True)
         provider.touch()
@@ -88,6 +90,253 @@ class CapabilityManifestTests(unittest.TestCase):
             lib="demo",
             kotlin=kotlin,
         )
+
+    def feature_host(self, app: android_app.AppCrate) -> None:
+        source = app.kotlin / "dev/hobel/Features.kt"
+        source.write_text(
+            "\n".join(
+                "class " + name
+                for name in (
+                    "HobelShortcutActivity",
+                    "HobelWidgetProvider",
+                    "HobelAlarmBootReceiver",
+                    "HobelAlarmReceiver",
+                    "HobelAlarmControlReceiver",
+                    "HobelAlarmService",
+                    "HobelAlarmActivity",
+                )
+            ),
+            encoding="utf-8",
+        )
+        for name in (
+            "layout/hobel_widget_empty.xml",
+            "layout/hobel_widget_preview.xml",
+            "raw/hobel_alarm_bell.ogg",
+        ):
+            path = app.kotlin.parent / "res" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("fixture", encoding="utf-8")
+
+    def test_launcher_entries_manifest_and_staging(self) -> None:
+        template = Path(__file__).with_name("android-manifest.xml").read_text()
+        shortcut = {
+            "id": "new",
+            "label": "@string/new",
+            "icon": "@drawable/new",
+            "url": "demo://home/new?a=é&b=2",
+        }
+        widget = {
+            "id": "sessions",
+            "label": "@string/sessions",
+            "empty": "@string/open",
+            "url": "demo://home/list",
+        }
+        for app_id in ("dev.example.one", "org.example.two"):
+            with self.subTest(app_id=app_id), tempfile.TemporaryDirectory() as tmp:
+                app = self.make_app(Path(tmp))
+                self.feature_host(app)
+                args = android_app.build_parser("android-app").parse_args(
+                    [
+                        "--app-id",
+                        app_id,
+                        "--scheme",
+                        "demo",
+                        "--app-shortcut",
+                        json.dumps(shortcut),
+                        "--home-widget",
+                        json.dumps(widget),
+                    ]
+                )
+                root, final_id, _ = android_app.manifest_for(app, args, template)
+                res, kotlin = android_app.capabilities.stage_resources(
+                    app, args, Path(tmp), final_id, Path(tmp) / "res"
+                )
+                self.assertIsNotNone(res)
+                shortcut_xml = ET.parse(res / "xml/hobel_shortcuts.xml").getroot()
+                intent = shortcut_xml.find("shortcut/intent")
+                self.assertEqual(intent.get(android_app.A + "targetPackage"), app_id)
+                app_node = root.find("application")
+                forward = app_node.find(
+                    f"activity[@{android_app.A}name='dev.hobel.HobelShortcutActivity']"
+                )
+                self.assertEqual(
+                    forward.find("meta-data").get(android_app.A + "value"),
+                    shortcut["url"],
+                )
+                receiver = app_node.find(
+                    f"receiver[@{android_app.A}name='dev.hobel.HobelWidget_sessions']"
+                )
+                self.assertEqual(
+                    receiver.find(
+                        f"meta-data[@{android_app.A}name='dev.hobel.widget.empty']"
+                    ).get(android_app.A + "resource"),
+                    "@string/open",
+                )
+                self.assertEqual(
+                    ET.parse(res / "xml/hobel_widget_sessions.xml")
+                    .getroot()
+                    .get(android_app.A + "updatePeriodMillis"),
+                    "0",
+                )
+                self.assertIn(
+                    "class HobelWidget_sessions : HobelWidgetProvider()",
+                    kotlin[0].read_text(),
+                )
+                self.assertTrue((res / "layout/hobel_widget_empty.xml").exists())
+                self.assertFalse((res / "raw/hobel_alarm_bell.ogg").exists())
+
+    def test_alarm_capabilities_and_validation(self) -> None:
+        template = Path(__file__).with_name("android-manifest.xml").read_text()
+        parser = android_app.build_parser("android-app")
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self.make_app(Path(tmp))
+            self.feature_host(app)
+            for flags, has_clock, has_exact, has_full in [
+                ([], False, False, False),
+                (["--alarms"], False, False, False),
+                (["--alarms", "--exact-alarms"], False, True, False),
+                (["--alarm-clock"], True, True, False),
+                (
+                    [
+                        "--alarm-clock",
+                        "--full-screen-alarms",
+                        "--alarms",
+                        "--exact-alarms",
+                    ],
+                    True,
+                    True,
+                    True,
+                ),
+            ]:
+                with self.subTest(flags=flags):
+                    args = parser.parse_args(flags)
+                    root, _, _ = android_app.manifest_for(app, args, template)
+                    names = [
+                        el.get(android_app.A + "name")
+                        for el in root.findall("uses-permission")
+                    ]
+                    self.assertEqual(
+                        names.count("android.permission.SCHEDULE_EXACT_ALARM"),
+                        int(has_exact),
+                    )
+                    self.assertEqual(
+                        "android.permission.USE_FULL_SCREEN_INTENT" in names, has_full
+                    )
+                    self.assertEqual(
+                        root.find(
+                            f"application/service[@{android_app.A}name='dev.hobel.alarms.HobelAlarmService']"
+                        )
+                        is not None,
+                        has_clock,
+                    )
+                    if flags:
+                        self.assertIsNotNone(
+                            root.find(
+                                f"application/receiver[@{android_app.A}name='dev.hobel.alarms.HobelAlarmBootReceiver']"
+                            )
+                        )
+                        self.assertEqual(
+                            root.find(
+                                f"application/meta-data[@{android_app.A}name='dev.hobel.alarm_clock']"
+                            )
+                            is not None,
+                            has_clock,
+                        )
+            for flags in (["--exact-alarms"], ["--full-screen-alarms"]):
+                with self.assertRaises(android_app.AndroidError):
+                    android_app.manifest_for(app, parser.parse_args(flags), template)
+            args = parser.parse_args(["--alarm-clock"])
+            resources, generated = android_app.capabilities.stage_resources(
+                app, args, Path(tmp), "dev.example.demo", Path(tmp) / "res"
+            )
+            self.assertTrue((resources / "raw/hobel_alarm_bell.ogg").exists())
+            self.assertFalse((resources / "layout/hobel_widget_empty.xml").exists())
+            self.assertEqual(generated, [])
+
+            conflict = template.replace(
+                "</application>",
+                '<service android:name="dev.hobel.alarms.HobelAlarmService" android:exported="true" /></application>',
+            )
+            with self.assertRaisesRegex(android_app.AndroidError, "HobelAlarmService"):
+                android_app.manifest_for(app, args, conflict)
+
+    def test_rejects_invalid_and_conflicting_entries_and_old_hosts(self) -> None:
+        template = Path(__file__).with_name("android-manifest.xml").read_text()
+        parser = android_app.build_parser("android-app")
+        shortcut = {
+            "id": "new",
+            "label": "@string/new",
+            "icon": "@drawable/new",
+            "url": "demo://home/new",
+        }
+        for change in ({"id": "Bad"}, {"label": "New"}, {"extra": "unknown"}):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                android_app.capabilities.shortcut(json.dumps(shortcut | change))
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self.make_app(Path(tmp))
+            opts = ["--scheme", "demo", "--app-shortcut", json.dumps(shortcut)]
+            with self.assertRaisesRegex(android_app.AndroidError, "newer Hobel"):
+                android_app.manifest_for(app, parser.parse_args(opts), template)
+            self.feature_host(app)
+            with self.assertRaisesRegex(android_app.AndroidError, "duplicate"):
+                android_app.manifest_for(
+                    app,
+                    parser.parse_args(opts + ["--app-shortcut", json.dumps(shortcut)]),
+                    template,
+                )
+            with self.assertRaisesRegex(android_app.AndroidError, "url"):
+                android_app.manifest_for(
+                    app,
+                    parser.parse_args(
+                        ["--scheme", "other", "--app-shortcut", json.dumps(shortcut)]
+                    ),
+                    template,
+                )
+            conflict = template.replace(
+                "<intent-filter>",
+                '<meta-data android:name="android.app.shortcuts" android:resource="@xml/other" /><intent-filter>',
+                1,
+            )
+            with self.assertRaisesRegex(
+                android_app.AndroidError, "android.app.shortcuts"
+            ):
+                android_app.manifest_for(app, parser.parse_args(opts), conflict)
+            args = parser.parse_args(opts)
+            path = Path(tmp) / "res/xml/hobel_shortcuts.xml"
+            path.parent.mkdir(parents=True)
+            path.touch()
+            with self.assertRaisesRegex(android_app.AndroidError, "resource conflict"):
+                android_app.capabilities.stage_resources(
+                    app, args, Path(tmp), "dev.example.app", Path(tmp) / "res"
+                )
+
+    def test_existing_scheme_filter_is_not_widened_or_duplicated(self) -> None:
+        template = Path(__file__).with_name("android-manifest.xml").read_text()
+        extra = '<intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="demo" android:host="home"/></intent-filter>'
+        template = template.replace("</activity>", extra + "</activity>")
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self.make_app(Path(tmp))
+            self.feature_host(app)
+            shortcut = {
+                "id": "new",
+                "label": "@string/new",
+                "icon": "@drawable/new",
+                "url": "demo://other/new",
+            }
+            args = android_app.build_parser("android-app").parse_args(
+                ["--scheme", "demo", "--app-shortcut", json.dumps(shortcut)]
+            )
+            with self.assertRaisesRegex(android_app.AndroidError, "url"):
+                android_app.manifest_for(app, args, template)
+            shortcut["url"] = "demo://home/new"
+            args = android_app.build_parser("android-app").parse_args(
+                ["--scheme", "demo", "--app-shortcut", json.dumps(shortcut)]
+            )
+            root, _, _ = android_app.manifest_for(app, args, template)
+            activity = root.find(
+                f"application/activity[@{android_app.A}name='{android_app.ACTIVITY}']"
+            )
+            self.assertEqual(len(android_app.capabilities.view_filters(activity)), 1)
 
     def test_media_playback_flag_adds_permissions_and_service(self) -> None:
         template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
@@ -204,7 +453,9 @@ class CapabilityManifestTests(unittest.TestCase):
         a = android_app.A
         app_el = root.find("application")
         assert app_el is not None
-        self.assertIsNone(app_el.find(f"service[@{a}name='dev.hobel.HobelMediaService']"))
+        self.assertIsNone(
+            app_el.find(f"service[@{a}name='dev.hobel.HobelMediaService']")
+        )
 
     def test_generated_manifest_delegates_camera_without_declaring_camera_permission(
         self,
