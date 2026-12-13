@@ -34,5 +34,28 @@ internal object AlarmRecords {
     }
 
     fun repeat(record: JSONObject) = record.getString("when") in listOf("daily", "weekly")
+
+    fun wallFor(item: JSONObject, now: AlarmTimePoint): Long = AlarmTime.wallFor(
+        AlarmDue(item.getLong("wall"), if (item.has("elapsed")) item.getLong("elapsed") else null,
+            item.optString("boot"), null), now)
+
+    fun restoreSnooze(item: JSONObject, now: AlarmTimePoint, lost: Boolean): JSONObject? {
+        val original = item.getLong("wall")
+        val due = wallFor(item, now)
+        if (due <= now.wall && (lost || now.wall - due > AlarmTime.GRACE)) {
+            if (!AlarmTime.recoverable(due, now.wall, item.optBoolean("recovered"))) return null
+            return copy(item).put("wall", now.wall + 1000).put("recovered", true).apply {
+                remove("elapsed"); remove("boot")
+            }
+        }
+        if (item.has("elapsed") && item.optString("boot") != now.boot) return copy(item).apply { remove("elapsed"); remove("boot") }
+        return if (kotlin.math.abs(original - due) < 1000) item else copy(item).put("wall", due)
+    }
+
+    fun earliest(record: JSONObject): Long {
+        val next = record.optJSONObject("next")?.getLong("wall") ?: Long.MAX_VALUE
+        val live = record.optJSONArray("live") ?: return next
+        return array(live).filter { it.optString("state") == "Snoozed" }.fold(next) { due, alarm -> minOf(due, alarm.getLong("wall")) }
+    }
     fun array(value: JSONArray): List<JSONObject> = (0 until value.length()).map { value.getJSONObject(it) }
 }

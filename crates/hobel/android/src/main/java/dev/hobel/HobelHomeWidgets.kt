@@ -83,7 +83,7 @@ object HobelHomeWidgets {
     private fun route(url: String, base: String): Boolean {
         val uri = Uri.parse(url)
         val root = Uri.parse(base)
-        return uri.isHierarchical && !uri.scheme.isNullOrEmpty() && uri.scheme == root.scheme && uri.userInfo == null
+        return uri.isHierarchical && !uri.host.isNullOrEmpty() && uri.scheme == root.scheme && uri.userInfo == null && uri.fragment == null
     }
     private fun validate(card: JSONObject, base: String) {
         require(card.toString().toByteArray(Charsets.UTF_8).size <= MAX_CARD)
@@ -124,7 +124,6 @@ object HobelHomeWidgets {
             val id = if (op.endsWith("_instance")) request.getInt("id") else 0
             if (op.endsWith("_instance") && id !in ids) return failure("Missing")
             val data = load(context, kind)
-            val previous = JSONObject(data.toString())
             prune(data, ids)
             val overrides = data.getJSONObject("overrides")
             when (op) {
@@ -138,7 +137,6 @@ object HobelHomeWidgets {
                 else -> return failure("Invalid", "unknown widget operation")
             }
             save(context, kind, data)
-            ids.forEach { cancelTokens(context, provider, it, previous) }
             renderAll(context, provider, data)
             return JSONObject()
         } catch (e: PackageManager.NameNotFoundException) { return failure("Missing") }
@@ -161,38 +159,41 @@ object HobelHomeWidgets {
         try {
             val kind = kind(type); val provider = component(context, kind); val data = load(context, kind)
             val current = live(context, provider).toSet()
-            ids.filter { it !in current }.forEach { cancelTokens(context, provider, it, data) }
-            ids.filter { it !in current }.forEach { data.getJSONObject("overrides").remove(it.toString()) }
+            ids.forEach {
+                cancelTokens(context, provider, it)
+                data.getJSONObject("overrides").remove(it.toString())
+            }
             prune(data, current.toIntArray()); save(context, kind, data)
+            if (ids.any { it in current }) renderAll(context, provider, data)
         } catch (_: Exception) { Log.w(TAG, "Widget deletion failed") }
     }
     internal fun restored(context: Context, type: Class<*>, oldIds: IntArray, newIds: IntArray) {
         try {
             val kind = kind(type); val provider = component(context, kind); val data = load(context, kind)
-            oldIds.forEach { cancelTokens(context, provider, it, data) }
+            oldIds.forEach { cancelTokens(context, provider, it) }
             val current = live(context, provider).toSet()
             HobelWidgetState.restore(data, oldIds, newIds, current); save(context, kind, data)
-            newIds.filter { it in current }.forEach {
+            if (Build.VERSION.SDK_INT >= 30) newIds.filter { it in current }.forEach {
                 AppWidgetManager.getInstance(context).updateAppWidgetOptions(it, Bundle().apply { putBoolean(AppWidgetManager.OPTION_APPWIDGET_RESTORE_COMPLETED, true) })
             }
             renderAll(context, provider, data)
         } catch (_: Exception) { Log.w(TAG, "Widget restore failed") }
     }
 
-    private fun intent(context: Context, provider: ComponentName, id: Int, slot: Int, url: String): Intent {
+    private fun intent(context: Context, provider: ComponentName, id: Int, slot: Int): Intent {
         val launcher = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: error("missing launcher activity")
-        return Intent(Intent.ACTION_VIEW, Uri.parse(url)).setComponent(launcher.component)
+        return Intent(WIDGET_TAP).setComponent(launcher.component)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("hobel.widget.instance", id)
             .addCategory("dev.hobel.widget.${provider.className}.$id.$slot")
     }
-    private fun cancelTokens(context: Context, provider: ComponentName, id: Int, data: JSONObject) {
-        val card = data.getJSONObject("overrides").optJSONObject(id.toString()) ?: data.optJSONObject("default")
-        val urls = mutableListOf(card?.optString("url") ?: base(context, provider))
-        val rows = card?.optJSONArray("rows") ?: JSONArray()
-        for (i in 0 until rows.length()) urls.add(rows.getJSONObject(i).getString("url"))
-        urls.forEachIndexed { slot, url ->
-            PendingIntent.getActivity(context, 0, intent(context, provider, id, slot, url), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)?.cancel()
+    internal const val WIDGET_TAP = "dev.hobel.action.WIDGET"
+    internal const val ROUTE = "dev.hobel.widget.route"
+
+    private fun cancelTokens(context: Context, provider: ComponentName, id: Int, firstSlot: Int = 0) {
+        // Slot identity must be recoverable even when the snapshot was lost.
+        for (slot in firstSlot..3) {
+            PendingIntent.getActivity(context, slot, intent(context, provider, id, slot), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)?.cancel()
         }
     }
 
@@ -209,34 +210,35 @@ object HobelHomeWidgets {
             val safe = try { if (card != null) validate(card, url); card } catch (_: Exception) { null }
             val options = manager.getAppWidgetOptions(id)
             val expanded = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 220 && options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) >= 256
+            val responsive = Build.VERSION.SDK_INT >= 31
+            val count = HobelWidgetState.visibleRows(safe?.getJSONArray("rows")?.length() ?: 0,
+                responsive || expanded, context.resources.configuration.fontScale)
+            // Launchers can retain a previous RemoteViews during a configuration change.
+            cancelTokens(context, provider, id, count + 1)
+            fun layout(large: Boolean) = render(context, provider, id, safe, label, empty, url, large, count)
             val views = if (Build.VERSION.SDK_INT >= 31) {
-                RemoteViews(mapOf(SizeF(120f, 96f) to render(context, provider, id, safe, label, empty, url, false), SizeF(220f, 256f) to render(context, provider, id, safe, label, empty, url, true)))
-            } else render(context, provider, id, safe, label, empty, url, expanded)
+                RemoteViews(mapOf(SizeF(120f, 96f) to layout(false), SizeF(220f, 256f) to layout(true)))
+            } else layout(expanded)
             if (id in live(context, provider)) manager.updateAppWidget(id, views)
         }
     }
-    private fun render(context: Context, provider: ComponentName, id: Int, card: JSONObject?, label: String, empty: String, base: String, expanded: Boolean): RemoteViews {
+    private fun render(context: Context, provider: ComponentName, id: Int, card: JSONObject?, label: String, empty: String, base: String, expanded: Boolean, maxRows: Int): RemoteViews {
         val views = RemoteViews(context.packageName, resource(context, "layout", if (expanded) "hobel_widget_expanded" else "hobel_widget_compact"))
         fun view(name: String) = resource(context, "id", "hobel_widget_$name")
         views.setTextViewText(view("title"), card?.optString("title") ?: label)
         views.setTextViewText(view("action"), card?.optString("action") ?: empty)
         fun tap(slot: Int, url: String): PendingIntent {
-            return PendingIntent.getActivity(context, 0, intent(context, provider, id, slot, url), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            return PendingIntent.getActivity(context, slot, intent(context, provider, id, slot).putExtra(ROUTE, url), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
         views.setOnClickPendingIntent(view("action"), tap(0, card?.optString("url") ?: base))
         if (expanded) {
             val rows = card?.optJSONArray("rows") ?: JSONArray()
-            val maxRows = when {
-                context.resources.configuration.fontScale >= 2f -> 1
-                context.resources.configuration.fontScale >= 1.4f -> 2
-                else -> 3
-            }
             for (i in 0..2) {
                 val target = view("row${i + 1}")
                 val row = if (i < maxRows) rows.optJSONObject(i) else null
                 views.setViewVisibility(target, if (row == null) View.GONE else View.VISIBLE)
                 views.setTextViewText(target, row?.optString("label") ?: "")
-                if (row != null) views.setOnClickPendingIntent(target, tap(i + 1, row.getString("url")))
+                views.setOnClickPendingIntent(target, row?.let { tap(i + 1, it.getString("url")) })
             }
         }
         return views

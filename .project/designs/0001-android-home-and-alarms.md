@@ -5,22 +5,22 @@ document:
   title: "Android home screen and alarms in Hobel"
   description: "Launcher shortcuts, home widgets and an independent alarm clock that rings before first unlock."
   status: "draft"
-  revision: 2
+  revision: 3
   created_at: "2026-12-12T20:39:27+01:00"
-  updated_at: "2026-12-12T21:03:46+01:00"
+  updated_at: "2026-12-13T09:15:57+01:00"
   created_by: "nukii"
   updated_by: "nukii"
   changelog:
-    - revision: 2
-      reason: "The app must own the complete alarm lifecycle, even before first unlock"
-      changes: ["Specify exact scheduling, Direct Boot, ringing, concurrent alarms, lock-screen controls and recovery"]
+    - revision: 3
+      reason: "Match the Android host and Rust examples"
+      changes: ["Document delivery, recovery, saved definition limits and the bundled alarm tone"]
 ---
 
 # Android home screen and alarms in Hobel
 
 Let a Rust app offer **New session**, reopen recent sessions, show a resizable card and run its own **alarm clock**. The app schedules, rings, vibrates, snoozes and dismisses alarms under its own identity. It needs neither a running Hobel window nor another clock app.
 
-This is a proposal. The examples below are drafts for app authors, not available APIs. They use fictional gallery data. Android controls menu size, ordering within its ranking rules, pin confirmation and notification presentation.
+The examples use fictional gallery data. Android controls menu size, ordering within its ranking rules, pin confirmation and notification presentation. See [Android integration](../../ANDROID.md) for the app-author guide.
 
 ## What the user sees
 
@@ -42,8 +42,8 @@ This is a proposal. The examples below are drafts for app authors, not available
 | `scripts/android_app.py` (`manifest_for`, `compile_host`), `scripts/android-manifest.xml` and `crates/hobel/android/build.gradle.kts` | Minimum API 26, generated target 35, optional AAR compile SDK 36. The script compiles Kotlin against `android.jar` before linking resources. There is no generated app `R` class on that classpath. |
 | `crates/hobel-cli/src/{android,build_cmd}.rs`, `scripts/test_android_app.py` | The installed CLI embeds the Python driver. Generate resources there, beside staged launcher icons, using the final package ID. Keep direct script builds working. |
 | `crates/hobel/src/lib.rs`, `src/background.rs` under that crate | `shortcuts` already means keyboard shortcuts. `background` runs deferrable periodic jobs at intervals of at least 15 minutes. Neither is the right API for launcher actions or timed reminders. |
-| `HobelActivity.kt`, `crates/hobel/src/platform/android/links.rs`, `crates/hobel/src/open_url/incoming.rs` | `ACTION_VIEW` already reaches `App::on_open_url` on launch and reuse. The first listening page receives it. Auth callbacks have first refusal. The current activity also forwards on recreation. |
-| `HobelNotify.kt` and `crates/hobel-notify/src/android_payload.rs` | Existing notification channels, immutable content intents and click decoding work through an attached host. A cold receiver needs the posting code with an application context and no JNI startup. |
+| `HobelActivity.kt`, `crates/hobel/src/platform/android/links.rs`, `crates/hobel/src/open_url/incoming.rs` | `ACTION_VIEW` reaches `App::on_open_url` on launch and reuse. Auth callbacks have first refusal. Activity recreation skips consumed intents. |
+| `HobelNotify.kt` and `crates/hobel-notify/src/android_payload.rs` | A cold receiver posts with an application context and no JNI startup. It shares channels and click handling with the attached host. |
 | `HobelJobService.kt`, `crates/hobel/src/platform/android/host/mod.rs` | Job bootstrap checks the job handler and may call the app entry. A widget resize or alarm must not run that entry, create a surface or depend on a job registration. |
 
 Research checked 2026-12-12. `javap` on Android SDK 35 confirmed the framework methods for dynamic publication, both pin requests, widget resize/restore, responsive `RemoteViews` and exact/idle alarm scheduling. A Kotlin/JVM probe confirmed the Zurich date cases below. These checks establish signatures and time arithmetic only. Launcher, reboot, idle and permission behavior still need device tests.
@@ -131,7 +131,7 @@ Example generated `res/xml/hobel_shortcuts.xml` for the gallery. The forwarding 
 </shortcuts>
 ```
 
-Proposed Rust call from the gallery after loading authorized sessions:
+Publish after loading authorized sessions:
 
 ```rust
 use hobel::app_shortcuts::{self, Action};
@@ -219,7 +219,7 @@ use hobel::alarms::{self, AlarmClock, Tone, When};
 use std::time::Duration;
 
 let wake = AlarmClock::new("morning", When::daily_local(7, 15), "Wake up")
-    .tone(Tone::Bundled("morning_bell"))
+    .tone(Tone::Bundled("hobel_alarm_bell".into()))
     .vibrate(true)
     .snooze_for(Duration::from_secs(10 * 60))
     .ring_for(Duration::from_secs(15 * 60));
@@ -332,7 +332,7 @@ let review = Alarm::new("review", When::daily_local(8, 30), "Review notes")
 alarms::schedule(review, |result| eprintln!("{result:?}"));
 ```
 
-`schedule` returns the ID, resolved next fire time and applied timing. `cancel(id)` is idempotent. Removing a posted reminder is separate. Bound the combined store to 128 active definitions and 8 KiB per record, with a separate last 32 terminal outcomes. These are proposed Hobel limits. Surface OS limits independently.
+`schedule` returns an `Entry` with the ID and resolved next fire time. `cancel(id, reply)` is idempotent. Removing a posted reminder is separate. The combined store holds 128 saved definitions with the last outcome per definition. New requests are limited to 8 KiB per record including private details. Surface OS limits independently.
 
 | Timing | Android operation | Meaning |
 |---|---|---|
@@ -359,7 +359,7 @@ Use wakeup types to wake the CPU, never to unlock the screen. `When::at` takes a
 5. On matching delivery, durably consume the occurrence and stage the next one before posting. Reject duplicate and stale broadcasts. Arm the next even when the channel became blocked. Use a context-only posting function shared with `HobelNotify` and a stable reserved notification tag per alarm. Keep the normal `on_click` path and include the opaque alarm ID. Record posted, blocked, failed or interrupted. An interrupted post may be missed; never promise exactly-once sound across a crash.
 6. Reconcile on first foreground after startup, `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, time/zone change and exact-access grant. Check current access again. Revocation can stop the process and cancel exact alarms. Keep affected requests blocked until granted or canceled. Normal delayed system delivery still posts once. Recovery after loss skips missed calendar occurrences and marks expired one-shots missed; do not replay a backlog. Distinguish a pending delayed broadcast from recovery by cause; foreground refresh alone must not discard overdue armed work.
 
-Keep receiver work below the [broadcast deadline](https://developer.android.com/develop/background-work/background-tasks/broadcasts). A wakeup covers `onReceive`, not arbitrary later work. For asynchronous alarm delivery acquire a short, timeout-bounded partial wake lock before returning and release in `finally`; add `WAKE_LOCK` only to the alarm capability. Chunk recovery through a private one-off `JobScheduler` job if necessary, separate from app periodic jobs. No background activity launch or arbitrary Rust callback at fire time.
+Keep receiver work below the [broadcast deadline](https://developer.android.com/develop/background-work/background-tasks/broadcasts). A wakeup covers `onReceive`, not arbitrary later work. For asynchronous alarm delivery acquire a short, timeout-bounded partial wake lock before returning and release in `finally`. Process the earliest deadlines first. A private explicit broadcast continues long recovery passes with the remaining opaque keys. No background activity launch or arbitrary Rust callback at fire time.
 
 **Boundaries:** Android [force-stop](https://developer.android.com/about/versions/15/behavior-changes-all) differs from process death. Android 15 cancels pending intents and disables widgets until the user reactivates the app. No app can promise delivery while powered off, force-stopped or denied scheduling access. Reconcile after reactivation. Ordinary reminders resume after unlock; wake-up alarms use Direct Boot.
 

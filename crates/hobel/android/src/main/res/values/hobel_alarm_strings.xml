@@ -8,4 +8,5 @@
     <string name="hobel_alarm_dismiss">Dismiss</string>
     <string name="hobel_alarm_others">Other active alarms: %1$d</string>
     <string name="hobel_alarm_action_failed">Could not complete the alarm action. Try again.</string>
+    <string name="hobel_alarm_snooze_failed">Could not snooze. The alarm is still ringing.</string>
 </resources>

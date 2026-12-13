@@ -3,11 +3,14 @@
 //! notifications and media), exercising touch, insets, links and lifecycle through
 //! `HobelView` / `HobelActivity`.
 //!
-//! Build an APK with `scripts/android-run.sh --build-only examples/android-gallery`.
+//! Run `hobel run -d android` here to include the gallery's home and alarm configuration.
 
 #![forbid(unsafe_code)]
 
+#[cfg(target_os = "android")]
+mod alarm_scene;
 mod dialog_scene;
+mod home;
 mod hub;
 mod keyboard_dialog;
 #[cfg(target_os = "android")]

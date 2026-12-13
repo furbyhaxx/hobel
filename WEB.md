@@ -6,6 +6,8 @@ marked `data-hobel-canvas`; a full-window page shows a CPU canvas first (see
 views, layout, glyph atlas and shaders as native. GPU initialization is asynchronous; the
 runtime stays on the browser's main thread and requests frames only while work is pending.
 
+Android launcher actions, home widgets and alarms (`app_shortcuts`, `home_widgets`, `alarms`) report `Unsupported` in browser builds.
+
 ## Build the example
 
 Install the wasm target, Python 3.11 or newer, and the wasm-bindgen CLI version in Cargo.lock:

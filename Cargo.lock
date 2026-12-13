@@ -144,6 +144,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "android-alarm-clock"
+version = "0.1.0"
+dependencies = [
+ "hobel",
+ "hobel-kit",
+ "hobel-notify",
+]
+
+[[package]]
 name = "android-gallery"
 version = "0.0.5"
 dependencies = [

@@ -24,6 +24,7 @@ enum Operation {
 }
 
 struct Clock {
+    rings: Option<alarms::Subscription>,
     handle: Option<AppHandle<Clock>>,
     page: Page,
     entries: Vec<Entry>,
@@ -40,6 +41,7 @@ struct Clock {
 impl Default for Clock {
     fn default() -> Self {
         Self {
+            rings: None,
             handle: None,
             page: Page::List,
             entries: Vec::new(),
@@ -75,6 +77,10 @@ fn app() -> App<Clock> {
     app.on_ready(move |_| {
         let h = handle.clone();
         handle.update(move |s, tx| {
+            let listener = h.clone();
+            s.rings = Some(alarms::subscribe(move || {
+                listener.update(|s, _| refresh(s))
+            }));
             s.handle = Some(h);
             tx.instant();
             refresh(s);
@@ -113,33 +119,42 @@ fn refresh(s: &mut Clock) {
     let h = handle.clone();
     alarms::list(move |result| {
         h.update(move |s, tx| {
-        if request != s.list_request { return; }
-        tx.instant();
-        match result {
-            Ok(entries) => {
-                s.entries = entries;
-                if s.entries.iter().any(|entry| entry.occurrence.is_some()) {
-                    alarms::stop_preview(|_| {});
-                    s.page = Page::List;
+            if request != s.list_request {
+                return;
+            }
+            tx.instant();
+            s.entries = match result {
+                Ok(entries) => entries,
+                Err(error) => {
+                    s.status = format!("Could not load alarms: {error}");
+                    return;
                 }
-                if let Some(key) = s.show_key.take() {
-                    if s.entries.iter().any(|entry| entry.occurrence.is_some()) {
-                        s.status = "An alarm is ringing. Use the controls above.".into();
-                    } else if let Some(entry) = s.entries.iter().find(|e| e.key == key) {
-                        if entry.id.starts_with("timer-") {
-                            s.page = Page::List;
-                            s.status = "One-minute alarm selected. Its time cannot be edited; delete it and schedule another.".into();
-                        } else {
-                            s.page = Page::Editor(Draft::from_entry(entry));
-                        }
+            };
+            let ringing = s.entries.iter().any(|entry| entry.occurrence.is_some());
+            if ringing || s.show_key.is_some() {
+                alarms::stop_preview(|_| {});
+                s.page = Page::List;
+                tx.scroll_to_instant("alarm-scroll", 0.0, 0.0);
+            }
+            if let Some(key) = s.show_key.take() {
+                s.next.clear();
+                s.status.clear();
+                if ringing {
+                    return;
+                }
+                if let Some(index) = s.entries.iter().position(|e| e.key == key) {
+                    if s.entries[index].id.starts_with("timer-") {
+                        s.entries[..=index].rotate_right(1);
+                        s.status =
+                            "One-minute alarm selected. To change it, schedule another.".into();
                     } else {
-                        s.status = "Alarm no longer available.".into();
+                        s.page = Page::Editor(Draft::from_entry(&s.entries[index]));
                     }
+                } else {
+                    s.status = "Alarm no longer available.".into();
                 }
             }
-            Err(error) => s.status = format!("Could not load alarms: {error}"),
-        }
-    })
+        })
     });
     let h = handle.clone();
     alarms::exact_access(move |result| h.update(move |s, _| s.exact = access(result)));

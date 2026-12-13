@@ -6,6 +6,7 @@
 compile_error!("web does not support Hobel's hot or native-file-dialog features; disable them for wasm32");
 
 mod a11y;
+mod android_request;
 mod app;
 mod flight;
 mod frame;
@@ -30,7 +31,9 @@ mod testing;
 mod web_image;
 mod window;
 
+pub mod alarms;
 pub mod app_drag;
+pub mod app_shortcuts;
 pub mod auth_session;
 pub mod background;
 pub mod biometrics;
@@ -42,6 +45,7 @@ pub mod credentials;
 pub mod drag_out;
 pub mod el;
 pub mod file_dialog;
+pub mod home_widgets;
 #[cfg(feature = "hot")]
 pub mod hot;
 pub mod jump_list;

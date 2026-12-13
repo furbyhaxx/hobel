@@ -72,16 +72,23 @@ object HobelAlarms {
         JSONObject().put("error", "Failed").put("message", error.message ?: "alarm operation failed")
     }
 
-    internal fun active(context: Context): List<Ring> = try { AlarmEngine(context).active() } catch (error: Exception) {
+    internal fun active(context: Context): List<Ring> = try { AlarmEngine(context, clocksOnly = true).active() } catch (error: Exception) {
         android.util.Log.e("Hobel", "could not read active alarms", error)
         emptyList()
     }
-    internal fun event(context: Context, token: String, event: String): Boolean = try { AlarmEngine(context).event(token, event) } catch (error: Exception) {
+    internal fun event(context: Context, token: String, event: String): Boolean = try { AlarmEngine(context, clocksOnly = true).event(token, event) } catch (error: Exception) {
         android.util.Log.e("Hobel", "alarm event failed", error)
         false
     }
     internal fun fire(context: Context, token: String) { AlarmEngine(context).fire(token) }
-    internal fun recover(context: Context, reason: String) { AlarmEngine(context).reconcile(reason) }
+    internal const val CONTINUE = "dev.hobel.alarm.CONTINUE"
+    internal fun continueRecovery(context: Context, reason: String, keys: ArrayList<String>?) {
+        context.sendBroadcast(Intent(context, HobelAlarmBootReceiver::class.java).setAction(CONTINUE)
+            .putExtra("reason", reason).putStringArrayListExtra("keys", keys))
+    }
+    internal fun recover(context: Context, reason: String, keys: Set<String>? = null) {
+        AlarmEngine(context).reconcile(reason, keys)
+    }
     fun resume(context: Context) {
         try {
             if (!capability(context, "alarms") && !capability(context, "alarm_clock")) return

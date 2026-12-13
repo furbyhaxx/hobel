@@ -88,8 +88,10 @@ open class HobelActivity : Activity() {
         hobelView.onDocumentPick = { requestId, intent ->
             launchDocumentPicker(requestId, intent)
         }
-        forwardOpenUrl(intent)
-        if (savedInstanceState == null) HobelShare.receive(hobelView, intent)
+        if (savedInstanceState == null) {
+            forwardOpenUrl(intent)
+            HobelShare.receive(hobelView, intent)
+        }
         setContentView(hobelView)
         applyBarAppearance(resources.configuration)
         actionBar?.hide()
@@ -167,6 +169,10 @@ open class HobelActivity : Activity() {
     private fun forwardOpenUrl(intent: Intent?) {
         if (intent?.action == Intent.ACTION_VIEW) {
             intent.dataString?.let(hobelView::handleOpenUrl)
+        } else if (intent?.action == HobelHomeWidgets.WIDGET_TAP) {
+            try {
+                intent.getStringExtra(HobelHomeWidgets.ROUTE)?.let(hobelView::handleOpenUrl)
+            } catch (_: android.os.BadParcelableException) { return }
         }
     }
 

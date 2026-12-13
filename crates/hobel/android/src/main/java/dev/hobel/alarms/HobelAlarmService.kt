@@ -24,7 +24,8 @@ import java.util.concurrent.TimeUnit
 class HobelAlarmService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var wake: PowerManager.WakeLock? = null
-    private var serial = 0L
+    private var refreshPending = false
+    private var dirty = false
     private val output = HobelAlarmOwnership { ring ->
         stopPreviewOnMain()
         HobelAlarmOutput(this, ring.tone, ring.vibrate) { event ->
@@ -42,7 +43,7 @@ class HobelAlarmService : Service() {
         val token = intent?.getStringExtra("token")
         try {
             channel(this)
-            val notice = notification(this, null, 0)
+            val notice = notification(this, null, 0, flags and START_FLAG_REDELIVERY == 0)
             if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(NOTICE_ID, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
             } else startForeground(NOTICE_ID, notice)
@@ -53,33 +54,37 @@ class HobelAlarmService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        val accepted = HobelRequests.enqueue("alarms") {
-            if (token != null) HobelAlarms.event(applicationContext, token, "ready")
-            snapshot()
-        }
-        if (!accepted) stopSelf(startId)
+        refresh()
         return START_REDELIVER_INTENT
     }
 
     private fun refresh() {
-        if (!HobelRequests.enqueue("alarms") { snapshot() }) {
+        if (refreshPending) {
+            dirty = true
+            return
+        }
+        refreshPending = true
+        if (!HobelRequests.enqueue("alarms") {
+            val snapshot = try {
+                AlarmEngine(applicationContext, clocksOnly = true).active(ready = true)
+            } catch (error: Exception) {
+                android.util.Log.e("Hobel", "Alarm state unavailable: ${error.javaClass.simpleName}")
+                emptyList()
+            }
+            main.post {
+                if (current !== this) return@post
+                refreshPending = false
+                if (dirty || snapshot.any { it.deadline <= SystemClock.elapsedRealtime() }) {
+                    dirty = false
+                    refresh()
+                } else apply(snapshot)
+            }
+        }) {
+            refreshPending = false
             output.clear()
             releaseWake()
             stopSelf()
         }
-    }
-
-    private fun snapshot() {
-        val now = SystemClock.elapsedRealtime()
-        var rings = HobelAlarms.active(applicationContext)
-        for (ring in rings) if (ring.deadline <= now) {
-            HobelAlarms.event(applicationContext, ring.token, "missed")
-        } else {
-            HobelAlarms.event(applicationContext, ring.token, "ready")
-        }
-        rings = HobelAlarms.active(applicationContext).filter { it.deadline > now }
-        val version = synchronized(this) { ++serial }
-        main.post { if (current === this && synchronized(this) { serial == version }) apply(rings) }
     }
 
     private fun apply(rings: List<Ring>) {
@@ -89,7 +94,7 @@ class HobelAlarmService : Service() {
             output.update(owner)
         } catch (_: RuntimeException) {
             if (owner != null) HobelRequests.enqueue("alarms") {
-                HobelAlarms.event(applicationContext, owner.token, "audio_failed")
+                HobelAlarms.event(applicationContext, owner.token, "failed")
             }
         }
         releaseWake()
@@ -101,17 +106,19 @@ class HobelAlarmService : Service() {
             try {
                 wake = getSystemService(PowerManager::class.java)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:alarm").also { it.acquire(duration) }
+                getSystemService(NotificationManager::class.java).notify(NOTICE_ID, notification(this, owner, rings.size - 1, true))
             } catch (_: RuntimeException) {
                 HobelRequests.enqueue("alarms") { HobelAlarms.event(applicationContext, owner.token, "failed") }
                 output.clear()
+                releaseWake()
                 stopSelf()
                 return
             }
-            getSystemService(NotificationManager::class.java).notify(NOTICE_ID, notification(this, owner, rings.size - 1))
             val delay = (rings.minOf { it.deadline } - SystemClock.elapsedRealtime()).coerceAtLeast(1)
             main.postDelayed(timeout, delay)
         }
         HobelAlarmActivity.changed()
+        HobelRequests.alarmChanged()
     }
 
     private fun releaseWake() {
@@ -165,6 +172,7 @@ class HobelAlarmService : Service() {
                         if (previewGeneration == generation) stopPreviewOnMain()
                     }
                 }
+                main.postDelayed({ if (previewGeneration == generation) stopPreviewOnMain() }, 10_000)
                 true
             }
         }
@@ -209,7 +217,7 @@ class HobelAlarmService : Service() {
             return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
 
-        private fun notification(context: Context, ring: Ring?, others: Int): Notification {
+        private fun notification(context: Context, ring: Ring?, others: Int, present: Boolean): Notification {
             val open = PendingIntent.getActivity(context, 0, Intent(context, HobelAlarmActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -217,13 +225,13 @@ class HobelAlarmService : Service() {
             val builder = Notification.Builder(context, CHANNEL).setSmallIcon(icon)
                 .setContentTitle(HobelAlarmResources.text(context, "hobel_alarm_title"))
                 .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open).setPriority(Notification.PRIORITY_HIGH)
+                .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             @Suppress("DEPRECATION")
             val metadata = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA).metaData
             val optedIn = metadata?.getBoolean("dev.hobel.full_screen_alarms", false) == true
             val canFullScreen = optedIn && (Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent())
-            if (canFullScreen) builder.setFullScreenIntent(open, true)
+            if (present && canFullScreen) builder.setFullScreenIntent(open, true)
             if (ring != null) {
                 builder.setContentText(if (others > 0) HobelAlarmResources.text(context, "hobel_alarm_others", others) else HobelAlarmResources.text(context, "hobel_alarm_ringing"))
                 builder.addAction(Notification.Action.Builder(null, HobelAlarmResources.text(context, "hobel_alarm_snooze", ring.snoozeMinutes), control(context, ring.token, "snooze")).build())

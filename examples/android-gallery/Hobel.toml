@@ -1,0 +1,33 @@
+[app]
+id = "dev.hobel.gallery"
+name = "Hobel Gallery"
+schemes = ["hobel-gallery"]
+
+[app.capabilities]
+location = true
+connectivity = true
+biometrics = true
+microphone = true
+media_playback = true
+background_jobs = true
+alarms = true
+exact_alarms = true
+alarm_clock = true
+
+[[build.android.shortcuts]]
+id = "new"
+label = "@string/new_session"
+icon = "@drawable/ic_new_session"
+url = "hobel-gallery://home/new"
+
+[[build.android.widgets]]
+id = "sessions"
+label = "@string/recent_sessions"
+empty = "@string/open_app"
+url = "hobel-gallery://home/list"
+
+[[build.android.widgets]]
+id = "favorites"
+label = "@string/favorite_sessions"
+empty = "@string/open_app"
+url = "hobel-gallery://home/list"

@@ -8,7 +8,7 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -19,7 +19,9 @@ internal class HobelAlarmOutput(
     vibrate: Boolean,
     private val report: (String) -> Unit,
 ) : AutoCloseable {
-    private val handler = Handler(Looper.getMainLooper())
+    // Local media providers and raw resource descriptors can block even with prepareAsync.
+    private val thread = HandlerThread("hobel-alarm-output").apply { start() }
+    private val handler = Handler(thread.looper)
     private val audio = context.getSystemService(AudioManager::class.java)
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -30,7 +32,7 @@ internal class HobelAlarmOutput(
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     }
     private var player: MediaPlayer? = null
-    private var closed = false
+    @Volatile private var closed = false
     private var focused = false
     private var prepared = false
     private var fallback = false
@@ -44,12 +46,12 @@ internal class HobelAlarmOutput(
                 }
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                     focused = false
-                    try { player?.pause() } catch (_: IllegalStateException) { }
+                    if (prepared) try { player?.pause() } catch (_: IllegalStateException) { }
                     report("focus_lost")
                 }
                 AudioManager.AUDIOFOCUS_LOSS -> {
                     focused = false
-                    try { player?.pause() } catch (_: IllegalStateException) { }
+                    if (prepared) try { player?.pause() } catch (_: IllegalStateException) { }
                     abandonFocus()
                     report("focus_lost")
                 }
@@ -62,7 +64,8 @@ internal class HobelAlarmOutput(
                 vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 500), 0), attributes)
             } catch (_: RuntimeException) { }
         }
-        if (tone != "silent") {
+        if (tone != "silent") handler.post {
+            if (closed) return@post
             try {
                 focused = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
                 if (focused) prepare(false) else report("focus_lost")
@@ -79,7 +82,9 @@ internal class HobelAlarmOutput(
             next.setAudioAttributes(attributes)
             next.isLooping = true
             val uri = if (!useFallback && tone == "system") {
-                RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM)
+                if (context.getSystemService(android.os.UserManager::class.java).isUserUnlocked)
+                    RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM)
+                else null
             } else null
             if (uri != null) {
                 next.setDataSource(context, uri)
@@ -118,6 +123,7 @@ internal class HobelAlarmOutput(
     }
 
     private fun startPlayer() {
+        if (closed) return
         try {
             val current = player ?: return
             current.start()
@@ -130,9 +136,12 @@ internal class HobelAlarmOutput(
     override fun close() {
         if (closed) return
         closed = true
-        try { player?.release() } catch (_: RuntimeException) { }
-        player = null
         try { vibrator.cancel() } catch (_: RuntimeException) { }
-        if (tone != "silent") try { audio.abandonAudioFocusRequest(focus) } catch (_: RuntimeException) { }
+        handler.post {
+            try { player?.release() } catch (_: RuntimeException) { }
+            player = null
+            if (tone != "silent") try { abandonFocus() } catch (_: RuntimeException) { }
+            thread.quitSafely()
+        }
     }
 }

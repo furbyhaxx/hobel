@@ -48,8 +48,10 @@ fn editing_rejects_invalid_times_and_silent_output_without_losing_the_draft() {
 fn add_and_repeat_days_are_user_operable() {
     let mut app = TestApp::new((390.0, 844.0), Clock::default(), crate::view::view);
     app.click(By::role_and_name("button", "+ Add alarm"));
+    app.settle();
     assert!(matches!(app.state().page, Page::Editor(_)));
     app.click(By::role_and_name("button", "Monday: not selected"));
+    app.settle();
     let Page::Editor(d) = &app.state().page else {
         panic!("editor closed")
     };

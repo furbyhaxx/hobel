@@ -37,6 +37,8 @@ On Android, declare `POST_NOTIFICATIONS` and target Android API 33 or higher
 to show the runtime prompt. The system can show up to three buttons; tapping one opens
 the app and reports its id in `Click::action()`. Inline text replies are not shown.
 See [Hobel's Android guide](../../ANDROID.md#notifications) for the manifest and sample code.
+Android [scheduled reminders](../../ANDROID.md#schedule-a-reminder) also arrive through `on_click`,
+with `click.get("alarm_id")` and a `hobel.reminder.` ID prefix. Wake-up clocks have separate controls.
 
 ## Receive remote push messages
 

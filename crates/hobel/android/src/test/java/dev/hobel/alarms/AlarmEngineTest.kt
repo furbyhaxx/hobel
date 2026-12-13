@@ -3,6 +3,7 @@ package dev.hobel.alarms
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -46,6 +47,42 @@ class AlarmEngineTest {
         assertEquals(due.wall, AlarmTime.wallFor(due, changed.copy(boot = "new")))
     }
 
+    @Test fun earlyRtcDeliveryAfterClockJumpKeepsTheElapsedDeadline() {
+        val start = point("2027-01-01T00:00:00Z")
+        val item = AlarmRecords.due(AlarmTime.next(AlarmWhen.After(60_000), start, zurich))
+        val jump = start.copy(wall = start.wall + 3600_000, elapsed = start.elapsed + 20_000)
+        assertTrue(item.getLong("wall") < jump.wall)
+        assertEquals(jump.wall + 40_000, AlarmRecords.wallFor(item, jump))
+        assertEquals(item.getLong("wall"), AlarmRecords.wallFor(item, jump.copy(boot = "new")))
+    }
+
+    @Test fun recoveryAllowsOneWakeWithinFiveMinutesOnly() {
+        val wall = point("2027-01-01T00:00:00Z").wall
+        assertTrue(AlarmTime.recoverable(wall, wall + 240_000, false))
+        assertTrue(AlarmTime.recoverable(wall, wall + 300_000, false))
+        assertFalse(AlarmTime.recoverable(wall, wall + 360_000, false))
+        assertFalse(AlarmTime.recoverable(wall, wall + 240_000, true))
+        assertFalse(AlarmTime.recoverable(wall, wall - 1, false))
+    }
+
+    @Test fun snoozeFollowsElapsedTimeAndRecoversOnlyOnceAfterReboot() {
+        val start = point("2027-01-01T00:00:00Z")
+        val item = AlarmRecords.due(AlarmTime.next(AlarmWhen.After(60_000), start, zurich))
+            .put("state", "Snoozed")
+        val repeat = JSONObject().put("next", JSONObject().put("wall", start.wall + 86_400_000))
+            .put("live", org.json.JSONArray().put(item))
+        assertEquals(start.wall + 60_000, AlarmRecords.earliest(repeat))
+        val changed = start.copy(wall = start.wall + 3600_000, elapsed = start.elapsed + 10_000)
+        assertEquals(changed.wall + 50_000, AlarmRecords.restoreSnooze(item, changed, true)!!.getLong("wall"))
+        val boot = start.copy(wall = start.wall + 300_000, boot = "next")
+        val restored = AlarmRecords.restoreSnooze(item, boot, true)!!
+        assertEquals(boot.wall + 1000, restored.getLong("wall"))
+        assertFalse(restored.has("elapsed"))
+        assertEquals(item.getString("token"), restored.getString("token"))
+        assertNull(AlarmRecords.restoreSnooze(restored, boot.copy(wall = boot.wall + 2000), true))
+        assertNull(AlarmRecords.restoreSnooze(item, boot.copy(wall = boot.wall + 120_000), true))
+    }
+
     @Test fun invalidAndOverflowingRulesAreRejected() {
         val now = point("2027-01-01T00:00:00Z")
         for (rule in listOf(AlarmWhen.Daily(24, 0), AlarmWhen.Weekly(1, 0, 0), AlarmWhen.After(0), AlarmWhen.At(now.wall))) {
@@ -80,86 +117,90 @@ class AlarmEngineTest {
         assertEquals(Occurrence.Finished("b", Outcome.MISSED), AlarmOccurrence.step(b, OccurrenceEvent.Expire("b", 160)).state)
     }
 
-    private class Store : AlarmJournalStore {
-        val records = mutableMapOf<String, AlarmJournal>()
+    private class Store {
+        val root = JSONObject().put("records", JSONObject())
         var failPromotion = false
-        override fun read(key: String) = records[key]
-        override fun write(key: String, journal: AlarmJournal) {
-            if (failPromotion && journal.committed?.token == "new" && journal.staged == null) throw IllegalStateException("disk")
-            records[key] = journal
-        }
-        override fun remove(key: String) { records.remove(key) }
-    }
-    private class Scheduler : AlarmPlatformScheduler {
         val registered = mutableSetOf<String>()
         var failRegistration = false
         var failCancel: String? = null
-        override fun register(registration: AlarmRegistration) {
-            registered.add(registration.token)
+        fun token(section: String) = root.optJSONObject(section)?.optJSONObject("id")?.getJSONObject("next")?.getString("token")
+        val transaction = AlarmTransaction(root, {
+            if (failPromotion && token("records") == "new" && token("staged") == null) throw IllegalStateException("disk")
+        }, { _, due, _ ->
+            registered.add(due.getString("token"))
             if (failRegistration) throw IllegalStateException("platform")
-        }
-        override fun cancel(registration: AlarmRegistration) {
-            if (registration.token == failCancel) throw IllegalStateException("cancel")
-            registered.remove(registration.token)
-        }
+        }, { due ->
+            if (due.getString("token") == failCancel) throw IllegalStateException("cancel")
+            registered.remove(due.getString("token"))
+        })
     }
-    private fun registration(token: String) = AlarmRegistration(token, AlarmDue(123, null, null, null), true, "Exact")
+    private fun registration(token: String) = JSONObject().put("timing", "Exact")
+        .put("next", AlarmRecords.due(AlarmDue(123, null, null, null), token))
 
     @Test fun failedReplacementRetainsOldRegistration() {
         for (promotion in listOf(false, true)) {
             val store = Store()
-            val scheduler = Scheduler()
-            val transaction = AlarmTransaction(store, scheduler)
+            val transaction = store.transaction
             transaction.replace("id", registration("old"))
-            scheduler.failRegistration = !promotion
+            store.failRegistration = !promotion
             store.failPromotion = promotion
             expectFailure<IllegalStateException> { transaction.replace("id", registration("new")) }
-            assertEquals("old", store.read("id")!!.committed!!.token)
-            assertEquals(setOf("old"), scheduler.registered)
+            assertEquals("old", store.token("records"))
+            assertEquals(setOf("old"), store.registered)
         }
     }
 
     @Test fun recoveryDiscardsStagedCandidateAndKeepsCommitted() {
         val store = Store()
-        val scheduler = Scheduler()
-        val old = registration("old")
-        val candidate = registration("new")
-        store.write("id", AlarmJournal(old, candidate))
-        scheduler.register(old)
-        scheduler.register(candidate)
-        AlarmTransaction(store, scheduler).recover("id")
-        assertEquals(AlarmJournal(old, null), store.read("id"))
-        assertEquals(setOf("old"), scheduler.registered)
+        store.transaction.replace("id", registration("old"))
+        store.root.getJSONObject("staged").put("id", registration("new"))
+        store.registered.add("new")
+        store.transaction.recover()
+        assertEquals("old", store.token("records"))
+        assertNull(store.token("staged"))
+        assertEquals(setOf("old"), store.registered)
     }
 
     @Test fun retirementFailureDoesNotRollBackCommittedReplacement() {
         val store = Store()
-        val scheduler = Scheduler()
-        val transaction = AlarmTransaction(store, scheduler)
+        val transaction = store.transaction
         transaction.replace("id", registration("old"))
-        scheduler.failCancel = "old"
+        store.failCancel = "old"
         expectFailure<AlarmRetirementException> { transaction.replace("id", registration("new")) }
-        assertEquals(AlarmJournal(registration("new"), null, registration("old")), store.read("id"))
-        scheduler.failCancel = null
-        transaction.recover("id")
-        assertEquals(AlarmJournal(registration("new"), null), store.read("id"))
-        assertEquals(setOf("new"), scheduler.registered)
+        assertEquals("old", store.token("retiring"))
+        store.failCancel = null
+        transaction.recover()
+        assertEquals("new", store.token("records"))
+        assertNull(store.token("retiring"))
+        assertEquals(setOf("new"), store.registered)
     }
 
     @Test fun interruptedRollbackKeepsJournalForLaterRecovery() {
         val store = Store()
-        val scheduler = Scheduler()
-        val transaction = AlarmTransaction(store, scheduler)
+        val transaction = store.transaction
         transaction.replace("id", registration("old"))
-        scheduler.failRegistration = true
-        scheduler.failCancel = "new"
+        store.failRegistration = true
+        store.failCancel = "new"
         expectFailure<IllegalStateException> { transaction.replace("id", registration("new")) }
-        assertEquals(AlarmJournal(registration("old"), registration("new")), store.read("id"))
-        scheduler.failRegistration = false
-        scheduler.failCancel = null
-        transaction.recover("id")
-        assertEquals(AlarmJournal(registration("old"), null), store.read("id"))
-        assertEquals(setOf("old"), scheduler.registered)
+        assertEquals("new", store.token("staged"))
+        store.failRegistration = false
+        store.failCancel = null
+        transaction.recover()
+        assertEquals("old", store.token("records"))
+        assertNull(store.token("staged"))
+        assertEquals(setOf("old"), store.registered)
+    }
+
+    @Test fun cancellationSurvivesProcessDeathBeforePlatformCleanup() {
+        val store = Store()
+        store.transaction.replace("id", registration("old"))
+        store.failCancel = "old"
+        expectFailure<IllegalStateException> { store.transaction.cancel("id") }
+        assertNull(store.token("records"))
+        assertEquals("old", store.token("retiring"))
+        store.failCancel = null
+        store.transaction.recover()
+        assertTrue(store.registered.isEmpty())
     }
 
     @Test fun failedDurableStageDoesNotRegisterCandidate() {

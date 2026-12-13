@@ -60,7 +60,10 @@ class HobelJobService : JobService() {
     companion object {
         @Volatile private var app: Context? = null
 
-        internal fun attach(context: Context) { app = context.applicationContext }
+        internal fun attach(context: Context) {
+            app = context.applicationContext
+            HobelRequests.attach(context)
+        }
 
         @JvmStatic private external fun nativeBootstrap()
         @JvmStatic private external fun nativeRun(id: Int): Boolean

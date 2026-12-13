@@ -2,6 +2,8 @@
 
 Hobel runs natively on iOS with a UIKit shell (`crates/hobel/src/platform/ios/`) that hosts a `CAMetalLayer`-backed `HobelView` over `hobel::embed::LayerHost` and paces frames with `CADisplayLink`.
 
+Android launcher actions, home widgets and alarms (`app_shortcuts`, `home_widgets`, `alarms`) report `Unsupported` on iOS.
+
 ## Architecture
 
 - **`HobelView` (`crates/hobel/src/platform/ios/view.rs`)**:

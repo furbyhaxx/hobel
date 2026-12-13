@@ -83,6 +83,10 @@ object HobelNotify {
 
     @JvmStatic private fun permission(): Int {
         val host = host ?: return UNAVAILABLE
+        return permission(host)
+    }
+
+    private fun permission(host: Host): Int {
         val manager = host.manager ?: return UNAVAILABLE
         if (Build.VERSION.SDK_INT >= 33 &&
             host.context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -116,10 +120,32 @@ object HobelNotify {
         buttons: Array<String>,
     ): Boolean {
         val host = host ?: return false
+        return postTo(host, tag, id, title, body, sound, channelId, channelName, info, bodyKey, buttons)
+    }
+
+    private fun channel(sound: Boolean) = if (sound) "hobel.notifications.sound" else "hobel.notifications.silent"
+
+    internal fun allowed(context: Context, sound: Boolean): Boolean {
+        val host = Host(context.applicationContext)
+        return permission(host) == ALLOWED &&
+            host.manager?.getNotificationChannel(channel(sound))?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    internal fun postReminder(context: Context, id: String, title: String, body: String, sound: Boolean): Boolean {
+        val tag = "hobel.reminder.$id"
+        val hash = tag.toByteArray().fold(0x811c9dc5.toInt()) { h, b -> (h xor (b.toInt() and 255)) * 0x01000193 }
+        return postTo(Host(context.applicationContext), tag, hash, title, body, sound, channel(sound), null,
+            arrayOf("alarm_id", id), "0:$tag", emptyArray())
+    }
+
+    private fun postTo(
+        host: Host, tag: String, id: Int, title: String, body: String, sound: Boolean,
+        channelId: String, channelName: String?, info: Array<String>, bodyKey: String, buttons: Array<String>,
+    ): Boolean {
         val context = host.context
         val manager = host.manager ?: return false
         val launcher = host.launcher ?: return false
-        if (permission() != ALLOWED) return false
+        if (permission(host) != ALLOWED) return false
         val label = channelName ?: host.label
         val name = if (sound) "$label (sound)" else label
         val channel = manager.getNotificationChannel(channelId)

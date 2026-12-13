@@ -14,6 +14,7 @@
     <application
         android:enableOnBackInvokedCallback="true"
         android:label="Hobel Gallery"
+        android:icon="@drawable/ic_new_session"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hasCode="true">
         <activity

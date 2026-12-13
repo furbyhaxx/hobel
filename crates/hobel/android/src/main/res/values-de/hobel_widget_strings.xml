@@ -1,0 +1,7 @@
+<resources>
+    <string name="hobel_widget_initial_title">Startseite</string>
+    <string name="hobel_widget_initial_action">App öffnen</string>
+    <string name="hobel_widget_preview_row_one">Obstgarten</string>
+    <string name="hobel_widget_preview_row_two">Feldnotizen</string>
+    <string name="hobel_widget_preview_row_three">Skizzen</string>
+</resources>

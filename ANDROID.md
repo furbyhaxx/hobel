@@ -26,10 +26,11 @@ Hobel runs natively on Android without `winit`'s event loop at runtime: a small 
 
 ## Build and run an APK
 
-From a Hobel checkout, build and run the gallery on a connected Android device or emulator:
+From a Hobel checkout, use the CLI to include the gallery's launcher, widget and alarm settings:
 
 ```sh
-scripts/android-app examples/android-gallery --install --launch
+cd examples/android-gallery
+hobel run -d android
 ```
 
 The gallery opens on a page that shows what Android reports to Hobel (app data folder,
@@ -279,6 +280,142 @@ Plain text, HTML, sensitive secret copy, and image paste work out of the box. To
 
 The Hobel packager replaces `${applicationId}` with the final application ID. If you invoke `aapt2` yourself, substitute the ID before linking. Without this provider, image copy returns `CopyImageError::Failed` without modifying the clipboard.
 
+## Launcher actions and home widgets
+
+Start with [the gallery configuration](examples/android-gallery/Hobel.toml) and its [resources](examples/android-gallery/res).
+`hobel run` and `hobel build apk` / `aab` register providers, generate shortcut XML and merge the manifest.
+Resource references resolve beside the app's `AndroidManifest.xml`, in `res/`. Without the CLI, run this at the repository root:
+
+```sh
+scripts/android-app examples/android-gallery --install --launch \
+  --scheme hobel-gallery --alarms --exact-alarms --alarm-clock --background-jobs \
+  --app-shortcut '{"id":"new","label":"@string/new_session","icon":"@drawable/ic_new_session","url":"hobel-gallery://home/new"}' \
+  --home-widget '{"id":"sessions","label":"@string/recent_sessions","empty":"@string/open_app","url":"hobel-gallery://home/list"}' \
+  --home-widget '{"id":"favorites","label":"@string/favorite_sessions","empty":"@string/open_app","url":"hobel-gallery://home/list"}'
+```
+
+### Open a session from the launcher
+
+Long-press the gallery icon. **New session** is a manifest shortcut. It works before the first app launch.
+After opening the gallery, publish recents and long-press again. The launcher decides how many entries to show.
+
+```rust,ignore
+use hobel::app_shortcuts::{self, Action};
+
+let orchard = Action::new("a7", "Orchard", "hobel-gallery://home/session/a7");
+app_shortcuts::publish(vec![orchard], |result| match result {
+    Ok(list) => eprintln!("{} published, {} omitted", list.published.len(), list.omitted.len()),
+    Err(error) => eprintln!("{error}"),
+});
+```
+
+Use stable opaque IDs. Anyone who sees the home screen can read labels. Validate the whole URL and the current account
+in `App::on_open_url`, even for a cold start. Opening a composer must leave any existing draft intact.
+Call `report_used` after a successful open. Publish the new order after a change. A throttled publication returns
+the actual manager state and retries the latest list on resume. Removing a recent leaves its pin intact.
+Use `update` for a pinned-only rename, `disable` for deletion or sign-out, and `enable` after authorization.
+Call `request_pin` on a tap. `Requested` means the launcher received the request. Check `pinned` for the result.
+
+### Put a card on the home screen
+
+```rust,ignore
+use hobel::home_widgets::{self, Card};
+
+let card = Card::new("Recent sessions", "New session", "hobel-gallery://home/new")
+    .row("Orchard", "hobel-gallery://home/session/a7");
+home_widgets::publish("sessions", card, |result| {
+    if let Err(error) = result { eprintln!("{error}"); }
+});
+```
+
+1. Publish a default, then add two copies from the launcher's Widgets picker. `request_pin` offers placement on supporting launchers.
+2. Query `instances("sessions", reply)` and pass a live ID to `publish_instance`. Resize one copy. A compact card shows the primary action. An expanded card adds up to three linked rows. Large text can reduce the row count. Keep labels short.
+3. Use `clear_instance` to fall back to the default. On sign-out call `clear` for **each** kind and reject links to signed-out data.
+
+The launcher hosts Android `RemoteViews`, so cards contain native text and links rather than arbitrary `El` trees.
+Cards are limited to 16 KiB of encoded JSON. Content is saved privately on the device. A resize loads the snapshot
+without starting Rust. There is no periodic widget timer. After a background sync, publish from `background::on_run`
+and wait for completion on that job's worker before returning. Never block the UI thread.
+
+All three Android APIs call the supplied closure once, sometimes inline. Send UI changes through `AppHandle::update`.
+Other platforms and headless hosts report `Unsupported` for valid requests.
+
+## Build an alarm clock
+
+Run [Hobel Alarm Clock](examples/android-alarm-clock/README.md) or build it directly:
+
+```sh
+scripts/android-app examples/android-alarm-clock --alarm-clock --full-screen-alarms \
+  --icon examples/android-alarm-clock/assets/icon.png --install --launch
+```
+
+In `Hobel.toml`, set `alarm_clock = true` under `[app.capabilities]`. Only qualifying apps should also set
+`full_screen_alarms = true`. Review [Play declarations](https://support.google.com/googleplay/android-developer/answer/13392821).
+Ask for notifications with `hobel_notify::request_permission`. Check `alarms::exact_access` separately.
+Let the user open `open_exact_settings` and recheck on focus return. Missing exact access fails the request.
+`full_screen_access` and `open_full_screen_settings` affect presentation only. Android can show a notification instead.
+
+```rust,ignore
+use hobel::alarms::{self, AlarmClock, Tone, When};
+use std::time::Duration;
+
+let wake = AlarmClock::new("morning", When::weekly_local(7, 15, 0b001_1111), "Wake up")
+    .tone(Tone::Bundled("hobel_alarm_bell".into()))
+    .vibrate(true)
+    .snooze_for(Duration::from_secs(600))
+    .ring_for(Duration::from_secs(900));
+alarms::arm(wake, |result| match result {
+    Ok(entry) => eprintln!("Next: {} {}", entry.next, entry.warning),
+    Err(error) => eprintln!("Could not save: {error}"),
+});
+```
+
+Use `once_local` for the next matching time. Weekly masks start at Monday. `daily_local` and `weekly_local`
+follow the device zone, shift through daylight-saving gaps and use the first occurrence in an overlap.
+Use `at` for Unix milliseconds and `after` for an elapsed timer. `next` previews the local date and time.
+Re-arm the same ID to edit it. `set_enabled` retains the definition; `cancel` deletes it.
+
+Read `list` at startup and on resume. Keep an `alarms::subscribe` handle to refresh active controls while open.
+Pass `Entry.occurrence` to `snooze` or `dismiss`, **never the definition ID**. A stale control cannot silence a newer attempt.
+For `hobel-alarm://show/<key>`, look up `Entry.key` in the current list. Never change a schedule on a link alone.
+
+`AlarmManager.setAlarmClock` wakes the app. Its private foreground service loops the alarm tone and vibrates.
+The notification and lock screen share controls. Android volume, focus and Do Not Disturb still apply.
+Choose `Tone::Silent` with vibration for a silent alarm. If a tone cannot be opened the service tries the offline bell.
+Before first unlock, only scheduling and output data are available. Labels remain in credential-protected storage.
+After reboot, a wake-up overdue by up to five minutes gets one recovery attempt. Older wake-ups are marked missed.
+If alarms overlap, the earliest one owns the player. Dismissing it leaves the others' original stop times intact.
+Power-off, force-stop and permission revocation can prevent delivery. Inspect outcomes and warnings after reopening.
+
+**Test on a phone before relying on it.** Set a PIN and allow notifications and exact alarms. Arm a wake-up,
+reboot without unlocking, turn off the display and listen. Confirm vibration, snooze while locked, hear the next ring
+and dismiss it. Unlock and check for duplicate playback. Repeat with full-screen access denied.
+An emulator, a posted notification and a successful player call cannot establish audibility.
+
+## Schedule a reminder
+
+Use `alarms = true` for a notification without a ringing service. Add `exact_alarms = true` only for exact reminders.
+For deferrable periodic sync use `background` instead.
+
+```rust,ignore
+use hobel::alarms::{self, Alarm, Timing, When};
+let review = Alarm::new("review", When::daily_local(8, 30), "Review notes")
+    .body("Open your notebook").timing(Timing::WhileIdle).sound(true);
+alarms::schedule(review, |result| {
+    if let Err(error) = result { eprintln!("{error}"); }
+});
+```
+
+`Flexible` can wait through idle. `WhileIdle` permits inexact idle delivery. `Exact` can be delayed by Doze;
+`ExactWhileIdle` is still subject to idle quotas. Reminders use the usual silent or sound channel and resume after unlock.
+Reschedule the ID to replace it. `cancel` leaves already posted notifications alone. In `hobel_notify::on_click`,
+check the `hobel.reminder.` tag and `click.get("alarm_id")`. Treat the ID as untrusted input.
+
+Clocks and reminders share a limit of 128 saved definitions, including disabled ones. Cancel unused IDs to make room.
+Each stored request including its private details must fit in 8 KiB. A replacement can reuse its existing slot.
+`list` shows the latest outcome. `Posted` means Android accepted the notification. `Blocked` means posting failed.
+`Interrupted` means the receiver consumed the reminder but could not confirm posting. It won't replay it on restart.
+
 ## Use `dev.hobel` in a Gradle app
 
 Build the Kotlin host as an Android library archive (AAR) with Gradle 8.13, JDK 17+, Android SDK platform 36, and Build Tools 36.0.0:
@@ -291,6 +428,58 @@ gradle -p crates/hobel/android assembleRelease
 The AAR includes the Kotlin host, clipboard provider, and rules that keep JNI names intact when shrinking. It does not include your app's Rust library. Copy the AAR to your Android app module's `libs/` and add `implementation(files("libs/hobel-android-release.aar"))` and `implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.21")` in the `dependencies` block. A local AAR does not carry Maven dependency metadata.
 
 Add your Cargo-built `lib<name>.so` files under `src/main/jniLibs/<abi>/` and register `HobelActivity` and its `dev.hobel.lib_name` meta-data in your app manifest as shown above. Build the AAR from the same Hobel revision your Rust crate uses.
+
+### Register the same capabilities in an AAR host
+
+The AAR supplies native components and templates. Your manifest opts in. Forward `onResume` and `onPause` to
+`HobelView` and pass fresh incoming links once to `handleOpenUrl` if you replace `HobelActivity`. For
+`dev.hobel.action.WIDGET`, forward the `dev.hobel.widget.route` string extra the same way. Validate it as an external link.
+Use the same `dev.hobel.*` class names. Keep raw tones and custom shortcut drawables referenced only by name through shrinking.
+Package tones uncompressed so `openRawResourceFd` can open them before unlock. Check the APK generated from the bundle
+with `unzip -lv`: the `.wav` entry must say `Stored`. For custom extensions add them to Gradle's `androidResources.noCompress`.
+
+- Add `<meta-data android:name="android.app.shortcuts" android:resource="@xml/hobel_shortcuts" />` to the launcher.
+  Register `dev.hobel.HobelShortcutActivity` with `android:exported="false"`, `android:taskAffinity=""`,
+  `android:excludeFromRecents="true"` and `android:theme="@android:style/Theme.NoDisplay"`. Inside it, map the action:
+  `<meta-data android:name="hobel.static.new" android:value="hobel-gallery://home/new" />`.
+  Use your installed package in `res/xml/hobel_shortcuts.xml`:
+
+```xml
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="hobel.static.new" android:shortcutShortLabel="@string/new_session" android:icon="@drawable/ic_new_session">
+        <intent android:action="hobel.static.new" android:targetPackage="dev.hobel.gallery" android:targetClass="dev.hobel.HobelShortcutActivity" />
+    </shortcut>
+</shortcuts>
+```
+
+- For each widget kind, add `class HobelWidget_sessions : HobelWidgetProvider()` in package `dev.hobel`, changing `sessions`
+  to the stable kind ID. Register it as a non-exported receiver with `android:label="@string/recent_sessions"`,
+  `android.appwidget.action.APPWIDGET_UPDATE` and `android.intent.action.LOCALE_CHANGED`. Set receiver metadata
+  `android.appwidget.provider` to `android:resource="@xml/hobel_widget_sessions"`, `dev.hobel.widget.empty` to
+  `android:resource="@string/open_app"` and `dev.hobel.widget.url` to `android:value="hobel-gallery://home/list"`.
+  Put this in `res/xml/hobel_widget_sessions.xml`:
+
+```xml
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/hobel_widget_empty" android:previewLayout="@layout/hobel_widget_preview"
+    android:minWidth="120dp" android:minHeight="96dp" android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" android:updatePeriodMillis="0" />
+```
+
+- For clocks or reminders set application metadata `dev.hobel.alarm_clock` or `dev.hobel.alarms` to `android:value="true"`.
+  Add `dev.hobel.exact_alarms` for exact reminders and `dev.hobel.full_screen_alarms` for full-screen clocks.
+  Declare `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, plus `SCHEDULE_EXACT_ALARM` for either exact path.
+  Under `dev.hobel.alarms`, register `HobelAlarmReceiver` and `HobelAlarmBootReceiver`. The latter listens for
+  `android.intent.action.{LOCKED_BOOT_COMPLETED,BOOT_COMPLETED,MY_PACKAGE_REPLACED,TIME_SET,TIMEZONE_CHANGED}`
+  and `android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` as individual actions.
+- For clocks, add `VIBRATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` and, only if opted in,
+  `USE_FULL_SCREEN_INTENT`. Add `HobelAlarmControlReceiver`, `HobelAlarmService` with `android:foregroundServiceType="systemExempted"`,
+  and `HobelAlarmActivity` with empty task affinity and exclusion from Recents. All alarm components are non-exported
+  and `android:directBootAware="true"`. Keep your `Application` safe to start before unlock. Route `hobel-alarm://show/`
+  to the normal launcher after unlock. Inspect the merged manifest and check channel and special access settings if delivery fails.
+- Keep bundled tones uncompressed in the installed APK. `MediaPlayer` needs a seekable file descriptor.
+  For a custom Gradle host, add `android { androidResources { noCompress += "wav" } }` and list any other tone extensions.
+  Check the APK generated from the bundle, including the offline bell, after resource shrinking.
 
 ### Native message dialogs
 

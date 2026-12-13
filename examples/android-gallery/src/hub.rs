@@ -9,6 +9,9 @@ const EVENTS: usize = 6;
 
 #[derive(Default)]
 pub(crate) struct Hub {
+    pub(crate) home: crate::home::Home,
+    #[cfg(target_os = "android")]
+    pub(crate) alarms: crate::alarm_scene::Panel,
     data_dir: Option<String>,
     last_url: Option<String>,
     events: Vec<&'static str>,
@@ -22,32 +25,59 @@ impl Hub {
 }
 
 pub(crate) fn app() -> App<Hub> {
-    App::new(AppSpec::new("Hobel on Android", (390.0, 844.0), init, view))
-        .on_open_url(|s, url, _| {
-            eprintln!("Android gallery received URL: {url}");
-            s.last_url = Some(url.to_owned());
-            s.log("link");
+    let app = App::new(AppSpec::new("Hobel on Android", (390.0, 844.0), init, view));
+    let handle = app.handle();
+    app.on_ready(move |_| {
+        let h = handle.clone();
+        handle.update(move |s, tx| {
+            #[cfg(target_os = "android")]
+            s.alarms.ready(h.clone());
+            crate::home::set_handle(s, h);
+            crate::home::ready(s, tx);
+        });
+    })
+    .on_open_url(|s, url, tx| {
+        if crate::home::route(s, url, tx) {
+            #[cfg(target_os = "android")]
+            s.alarms.hide_details();
+            tx.scroll_to_instant("hub-scroll", 0.0, 0.0);
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if let Some(key) = url.strip_prefix("hobel-alarm://show/") {
+            s.alarms.show(key);
+            tx.scroll_to_instant("hub-scroll", 0.0, 0.0);
+            return;
+        }
+        s.last_url = Some(url.to_owned());
+        s.log("link");
+    })
+    .on_receive_share(|s, content, _| {
+        crate::platform_apis::on_receive_share(&content);
+        s.log("share");
+    })
+    .on_visibility(|s, visible, _| {
+        s.log(if visible { "visible" } else { "hidden" });
+        #[cfg(target_os = "android")]
+        if visible {
+            s.alarms.refresh();
+        }
+    })
+    .on_focus(|s, focused, _| {
+        s.log(if focused {
+            "focus gained"
+        } else {
+            "focus lost"
         })
-        .on_receive_share(|s, content, _| {
-            crate::platform_apis::on_receive_share(&content);
-            s.log("share");
-        })
-        .on_visibility(|s, visible, _| s.log(if visible { "visible" } else { "hidden" }))
-        .on_focus(|s, focused, _| {
-            s.log(if focused {
-                "focus gained"
-            } else {
-                "focus lost"
-            })
-        })
-        .on_rest(|_, _| {
-            eprintln!("Android gallery rested");
-            false
-        })
-        .on_memory_warning(|s, _| {
-            s.log("memory warning");
-            true
-        })
+    })
+    .on_rest(|_, _| {
+        eprintln!("Android gallery rested");
+        false
+    })
+    .on_memory_warning(|s, _| {
+        s.log("memory warning");
+        true
+    })
 }
 
 fn init() -> Hub {
@@ -145,15 +175,15 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
             .build(&k)
             .grow(1.0)
     };
-    let body = col()
-        .w_full()
-        .gap(12.0)
-        .padding(16.0)
-        .child(
-            text("Hobel on Android")
-                .font(k.ty.body_medium)
-                .color(k.c.text_base),
-        )
+    let body = col().w_full().gap(12.0).padding(16.0).child(
+        text("Hobel on Android")
+            .font(k.ty.body_medium)
+            .color(k.c.text_base),
+    );
+    #[cfg(target_os = "android")]
+    let body = body.child(s.alarms.view(&k));
+    let body = body
+        .child(crate::home::view(s, cx))
         .child(facts)
         .children(DEMOS.iter().map(|&(label, open)| {
             Button::new(label)

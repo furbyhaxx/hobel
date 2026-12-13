@@ -1196,6 +1196,7 @@ open class HobelView(
     }
 
     fun onResume() {
+        HobelRequests.resume(context)
         authSession.resume()
         syncLongPressTimeout()
         syncSystemPreferences()
@@ -1204,6 +1205,7 @@ open class HobelView(
     }
 
     fun onPause() {
+        HobelRequests.pause(context)
         authSession.pause()
         selectionOverlay.dismissAll()
         cancelFrame()

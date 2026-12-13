@@ -39,6 +39,20 @@ pub(crate) fn on_background_job(id: u32) {
     if let Ok(mut runs) = JOB_RUNS.lock() {
         runs.push(id);
     }
+    if id == 4242 {
+        // A cold job has no account session. Publish only a public action.
+        let card = hobel::home_widgets::Card::new(
+            "Sync complete",
+            "Open app",
+            "hobel-gallery://home/list",
+        );
+        let (send, receive) = std::sync::mpsc::sync_channel(1);
+        hobel::home_widgets::publish("favorites", card, move |result| {
+            let _ = send.send(result);
+        });
+        let result = receive.recv_timeout(std::time::Duration::from_secs(5));
+        eprintln!("Gallery widget sync: {result:?}");
+    }
 }
 
 struct PlatformScene {

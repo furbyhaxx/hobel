@@ -1,22 +1,6 @@
 package dev.hobel.alarms
 
-internal data class AlarmRegistration(val token: String, val due: AlarmDue, val clock: Boolean, val timing: String)
-internal data class AlarmJournal(
-    val committed: AlarmRegistration?,
-    val staged: AlarmRegistration?,
-    val retiring: AlarmRegistration? = null,
-)
-
-internal interface AlarmJournalStore {
-    fun read(key: String): AlarmJournal?
-    fun write(key: String, journal: AlarmJournal)
-    fun remove(key: String)
-}
-
-internal interface AlarmPlatformScheduler {
-    fun register(registration: AlarmRegistration)
-    fun cancel(registration: AlarmRegistration)
-}
+import org.json.JSONObject
 
 internal class AlarmRetirementException(cause: Exception) : Exception("replacement committed but old registration could not be retired", cause)
 
@@ -35,51 +19,70 @@ internal object AlarmReplacement {
 }
 
 internal class AlarmTransaction(
-    private val store: AlarmJournalStore,
-    private val scheduler: AlarmPlatformScheduler,
+    root: JSONObject,
+    private val save: () -> Unit,
+    private val register: (String, JSONObject, String) -> Unit,
+    private val cancel: (JSONObject) -> Unit,
 ) {
-    fun replace(key: String, candidate: AlarmRegistration) {
-        require(key.isNotEmpty() && candidate.token.isNotEmpty())
-        val old = store.read(key) ?: AlarmJournal(null, null)
-        check(old.staged == null && old.retiring == null) { "unrecovered alarm transaction" }
-        require(old.committed?.token != candidate.token) { "replacement must have a fresh token" }
+    private val records = root.getJSONObject("records")
+    private val staged = AlarmRecords.objectAt(root, "staged")
+    private val retiring = AlarmRecords.objectAt(root, "retiring")
+
+    fun replace(key: String, candidate: JSONObject) {
+        check(!staged.has(key) && !retiring.has(key)) { "alarm transaction needs recovery" }
+        val old = records.optJSONObject(key)
+        val next = candidate.optJSONObject("next")
+        val fresh = next?.takeUnless { it.getString("token") == old?.optJSONObject("next")?.getString("token") }
         AlarmReplacement.run(
-            stage = { store.write(key, old.copy(staged = candidate)) },
-            register = { scheduler.register(candidate) },
-            promote = { store.write(key, AlarmJournal(candidate, null, old.committed)) },
+            stage = { staged.put(key, candidate); save() },
+            register = { if (fresh != null) register(key, fresh, candidate.getString("timing")) },
+            promote = {
+                records.put(key, candidate)
+                staged.remove(key)
+                if (old != null) retiring.put(key, old)
+                save()
+            },
             rollback = {
-                scheduler.cancel(candidate)
-                store.write(key, old)
+                if (old == null) records.remove(key) else records.put(key, old)
+                retiring.remove(key)
+                staged.put(key, candidate)
+                fresh?.let(cancel)
+                staged.remove(key)
+                save()
             },
-            retire = {
-                old.committed?.let {
-                    scheduler.cancel(it)
-                    store.write(key, AlarmJournal(candidate, null))
-                }
-            },
+            retire = { if (old != null) retire(key, old) },
         )
     }
 
     fun cancel(key: String) {
-        val old = store.read(key) ?: return
-        store.remove(key)
-        old.staged?.let { scheduler.cancel(it) }
-        old.retiring?.let { scheduler.cancel(it) }
-        old.committed?.let { scheduler.cancel(it) }
+        val old = records.optJSONObject(key) ?: return
+        check(!staged.has(key) && !retiring.has(key)) { "alarm transaction needs recovery" }
+        retiring.put(key, old)
+        records.remove(key)
+        save()
+        retire(key, old)
     }
 
-    fun recover(key: String) {
-        val journal = store.read(key) ?: return
-        var remaining = journal
-        journal.staged?.let {
-            scheduler.cancel(it)
-            remaining = remaining.copy(staged = null)
-            store.write(key, remaining)
+    private fun retire(key: String, old: JSONObject) {
+        val keep = records.optJSONObject(key)
+        val retained = mutableSetOf<String>()
+        keep?.optJSONObject("next")?.let { retained.add(it.getString("token")) }
+        keep?.optJSONArray("live")?.let { lives -> AlarmRecords.array(lives).forEach { retained.add(it.getString("token")) } }
+        old.optJSONObject("next")?.takeUnless { it.getString("token") in retained }?.let(cancel)
+        old.optJSONArray("live")?.let { lives -> AlarmRecords.array(lives).filter {
+            it.optString("state") == "Snoozed" && it.getString("token") !in retained
+        }.forEach(cancel) }
+        retiring.remove(key)
+        save()
+    }
+
+    fun recover() {
+        for ((key, candidate) in AlarmRecords.entries(staged)) {
+            val committed = records.optJSONObject(key)?.optJSONObject("next")
+            candidate.optJSONObject("next")?.takeUnless { it.getString("token") == committed?.getString("token") }?.let(cancel)
+            staged.remove(key)
+            save()
         }
-        remaining.retiring?.let {
-            scheduler.cancel(it)
-            remaining = remaining.copy(retiring = null)
-            store.write(key, remaining)
-        }
+        for ((key, old) in AlarmRecords.entries(retiring)) retire(key, old)
     }
 }

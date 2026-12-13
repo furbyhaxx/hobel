@@ -905,6 +905,7 @@ def package_app(
     libs: list[Path],
     key: Signing,
     bundle: list[str] | None,
+    alarm_clock: bool,
 ) -> tuple[Path, Path | None]:
     assert toolchain.platform is not None and toolchain.tools is not None
     tools = toolchain.tools
@@ -967,10 +968,18 @@ def package_app(
         for lib in libs:
             dst.write(lib, lib.relative_to(stage).as_posix())
     config = stage / "BundleConfig.json"
-    config.write_text(
-        '{"optimizations":{"uncompressNativeLibraries":{"enabled":true,"alignment":"PAGE_ALIGNMENT_16K"}}}',
-        encoding="utf-8",
-    )
+    options = {
+        "optimizations": {
+            "uncompressNativeLibraries": {
+                "enabled": True,
+                "alignment": "PAGE_ALIGNMENT_16K",
+            }
+        }
+    }
+    if alarm_clock:
+        # MediaPlayer needs a seekable descriptor for the bundled bell and app tones.
+        options["compression"] = {"uncompressedGlob": ["res/raw*/*"]}
+    config.write_text(json.dumps(options), encoding="utf-8")
     command(
         [
             *bundle,
@@ -1110,7 +1119,15 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
         dex = compile_host(toolchain, app, stage, api, extra_kotlin)
         print(f"Packaging {app_id} ({', '.join(names)})…", flush=True)
         apk, aab = package_app(
-            toolchain, stage, manifest_path, res_args, dex, libs, key, bundle
+            toolchain,
+            stage,
+            manifest_path,
+            res_args,
+            dex,
+            libs,
+            key,
+            bundle,
+            args.alarm_clock,
         )
         if aab:
             aab_out = out / f"{basename}.aab"

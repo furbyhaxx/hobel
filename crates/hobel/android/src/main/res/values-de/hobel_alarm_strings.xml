@@ -8,4 +8,5 @@
     <string name="hobel_alarm_dismiss">Ausschalten</string>
     <string name="hobel_alarm_others">Weitere aktive Wecker: %1$d</string>
     <string name="hobel_alarm_action_failed">Aktion fehlgeschlagen. Bitte erneut versuchen.</string>
+    <string name="hobel_alarm_snooze_failed">Schlummern fehlgeschlagen. Der Wecker klingelt weiter.</string>
 </resources>

@@ -14,7 +14,7 @@ Use the home-screen controls to allow notifications and exact alarms. Full-scree
 
 Android controls the alarm volume, Do Not Disturb, notifications and lock-screen presentation. Exact access may be revoked and force-stopping the app can prevent scheduled delivery until it is opened again. Full-screen presentation is subject to Android and distribution policy. Never rely on this example as a wake-up clock without testing the target device, including a locked reboot. After reboot, private labels are not shown before unlock.
 
-Run focused host tests after adding this package to the workspace:
+Run the editor and route tests on the host:
 
 ```sh
 cargo test -p android-alarm-clock --lib

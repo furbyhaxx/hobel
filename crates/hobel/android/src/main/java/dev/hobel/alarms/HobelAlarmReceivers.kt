@@ -9,6 +9,7 @@ import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import dev.hobel.HobelRequests
+import java.util.concurrent.atomic.AtomicBoolean
 
 private fun BroadcastReceiver.dispatch(context: Context, work: () -> Unit) {
     val pending = goAsync()
@@ -18,12 +19,21 @@ private fun BroadcastReceiver.dispatch(context: Context, work: () -> Unit) {
         Log.e("Hobel", "alarm wake lock unavailable", error)
         null
     }
+    val main = Handler(Looper.getMainLooper())
+    val finished = AtomicBoolean()
+    fun finish() {
+        if (!finished.compareAndSet(false, true)) return
+        try { if (lock?.isHeld == true) lock.release() } finally { pending.finish() }
+    }
+    val timeout = Runnable { finish() }
+    main.postDelayed(timeout, 8500)
     if (!HobelRequests.enqueue("alarms") {
         try { work() } catch (error: Exception) { Log.e("Hobel", "alarm receiver failed", error) }
-        finally { if (lock?.isHeld == true) lock.release(); pending.finish() }
+        finally { main.removeCallbacks(timeout); finish() }
     }) {
-        if (lock?.isHeld == true) lock.release()
-        pending.finish()
+        HobelRequests.recoverOverflow(context.applicationContext)
+        main.removeCallbacks(timeout)
+        finish()
         Log.e("Hobel", "alarm worker is full")
     }
 }
@@ -40,6 +50,12 @@ class HobelAlarmReceiver : BroadcastReceiver() {
 /** Restores registrations without starting playback from a boot broadcast. */
 class HobelAlarmBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == HobelAlarms.CONTINUE) {
+            val reason = intent.getStringExtra("reason") ?: return
+            val keys = intent.getStringArrayListExtra("keys")?.toSet()
+            dispatch(context) { HobelAlarms.recover(context.applicationContext, reason, keys) }
+            return
+        }
         val reason = when (intent.action) {
             Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED -> "boot"
             Intent.ACTION_MY_PACKAGE_REPLACED -> "package"

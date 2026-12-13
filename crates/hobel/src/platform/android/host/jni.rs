@@ -102,6 +102,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         crate::platform::android::permissions::register(env);
         bridge::device_requests::register(env);
         bridge::jobs::register(env);
+        bridge::requests::register(env);
         system_api::register_connectivity(env);
         crate::credentials::android::register(env);
         JNI_VERSION_1_6

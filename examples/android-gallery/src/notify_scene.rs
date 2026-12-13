@@ -2,8 +2,8 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use hobel::tok::{self, Theme, radius, space, type_};
-use hobel::{App, AppSpec, Cx, El, Waker, WindowHandle, WindowOptions, WindowSpec, col, el, text};
+use hobel::tok::{self, radius, space, type_, Theme};
+use hobel::{col, el, text, App, AppSpec, Cx, El, Waker, WindowHandle, WindowOptions, WindowSpec};
 use hobel_notify::{Notification, Permission};
 
 const ID: &str = "hobel.gallery.demo";
@@ -27,7 +27,12 @@ pub(crate) fn install<S: 'static>(mut root: App<S>) -> App<S> {
     let app = App::new(AppSpec::<Scene> {
         setup: Some(|s, wake| s.wake = Some(wake)),
         poll: Some(|s, _, tx| {
-            let Some(permission) = s.reply.lock().unwrap_or_else(PoisonError::into_inner).take() else {
+            let Some(permission) = s
+                .reply
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take()
+            else {
                 return false;
             };
             tx.instant();
@@ -42,11 +47,18 @@ pub(crate) fn install<S: 'static>(mut root: App<S>) -> App<S> {
             handle.update(move |s, _| s.permission = Some(permission));
         });
     });
-    let page = WindowSpec::from_app("android-notifications", app)
-        .options(WindowOptions { visible: false, ..WindowOptions::default() });
+    let page = WindowSpec::from_app("android-notifications", app).options(WindowOptions {
+        visible: false,
+        ..WindowOptions::default()
+    });
     let (handle, window) = root.window(page);
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
     hobel_notify::on_click(move |click| {
+        if click.id == "hobel.reminder.review" && click.get("alarm_id") == Some("review") {
+            handle.update(|s, _| s.click = Some("Review notes · scheduled reminder".into()));
+            window.show();
+            return;
+        }
         if click.id != ID {
             return;
         }
@@ -61,7 +73,11 @@ pub(crate) fn install<S: 'static>(mut root: App<S>) -> App<S> {
 }
 
 pub(crate) fn open() {
-    WINDOW.with(|w| if let Some(window) = &*w.borrow() { window.show() });
+    WINDOW.with(|w| {
+        if let Some(window) = &*w.borrow() {
+            window.show()
+        }
+    });
 }
 
 fn request(s: &mut Scene) {
@@ -78,7 +94,10 @@ fn request(s: &mut Scene) {
 fn post(s: &mut Scene, sound: bool) {
     s.posts += 1;
     let notification = Notification::new(ID, "Hobel notification demo")
-        .body(format!("Post #{}. Tap this notification or Open demo.", s.posts))
+        .body(format!(
+            "Post #{}. Tap this notification or Open demo.",
+            s.posts
+        ))
         .info("source", "android-gallery")
         .action(ACTION, "Open demo")
         .sound(sound);
@@ -122,16 +141,37 @@ pub(crate) fn view(s: &Scene, cx: &mut Cx<Scene>) -> El {
         .pl(left + space::S6)
         .gap(space::S3)
         .fill(theme.bg)
-        .child(text("Android notifications").font(type_::TITLE).color(theme.text))
-        .child(text(permission).font(type_::BODY).color(theme.text_secondary))
+        .child(
+            text("Android notifications")
+                .font(type_::TITLE)
+                .color(theme.text),
+        )
+        .child(
+            text(permission)
+                .font(type_::BODY)
+                .color(theme.text_secondary),
+        )
         .child(button("Request permission", theme).on_press(request))
         .child(button("Post notification", theme).on_press(|s: &mut Scene| post(s, false)))
         .child(button("Post with sound", theme).on_press(|s: &mut Scene| post(s, true)))
-        .child(button("Remove notification", theme).on_press(|s: &mut Scene| {
-            hobel_notify::remove(&[ID]);
-            s.status = Some("Removed the demo notification.");
-        }))
-        .child(button("Return to component gallery", theme).on_press_tx(|_: &mut Scene, tx| tx.close_window()))
-        .child(text(s.status.unwrap_or("No notification posted yet.")).font(type_::BODY).color(theme.text_secondary))
-        .child(text(s.click.as_deref().unwrap_or("No tap received yet.")).font(type_::BODY).color(theme.text))
+        .child(
+            button("Remove notification", theme).on_press(|s: &mut Scene| {
+                hobel_notify::remove(&[ID]);
+                s.status = Some("Removed the demo notification.");
+            }),
+        )
+        .child(
+            button("Return to component gallery", theme)
+                .on_press_tx(|_: &mut Scene, tx| tx.close_window()),
+        )
+        .child(
+            text(s.status.unwrap_or("No notification posted yet."))
+                .font(type_::BODY)
+                .color(theme.text_secondary),
+        )
+        .child(
+            text(s.click.as_deref().unwrap_or("No tap received yet."))
+                .font(type_::BODY)
+                .color(theme.text),
+        )
 }

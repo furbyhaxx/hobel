@@ -7,15 +7,15 @@
         android:maxLines="2" android:ellipsize="end" android:text="@string/hobel_widget_initial_title"
         android:textColor="@color/hobel_widget_foreground" android:textSize="16sp" android:textStyle="bold" />
     <TextView android:id="@+id/hobel_widget_row1" android:layout_width="match_parent" android:layout_height="48dp"
-        android:gravity="center_vertical|start" android:maxLines="2" android:ellipsize="end"
+        android:gravity="center_vertical|start" android:maxLines="1" android:ellipsize="end"
         android:visibility="gone" android:textColor="@color/hobel_widget_foreground" android:textSize="14sp" />
     <TextView android:id="@+id/hobel_widget_row2" android:layout_width="match_parent" android:layout_height="48dp"
-        android:gravity="center_vertical|start" android:maxLines="2" android:ellipsize="end"
+        android:gravity="center_vertical|start" android:maxLines="1" android:ellipsize="end"
         android:visibility="gone" android:textColor="@color/hobel_widget_foreground" android:textSize="14sp" />
     <TextView android:id="@+id/hobel_widget_row3" android:layout_width="match_parent" android:layout_height="48dp"
-        android:gravity="center_vertical|start" android:maxLines="2" android:ellipsize="end"
+        android:gravity="center_vertical|start" android:maxLines="1" android:ellipsize="end"
         android:visibility="gone" android:textColor="@color/hobel_widget_foreground" android:textSize="14sp" />
     <TextView android:id="@+id/hobel_widget_action" android:layout_width="match_parent" android:layout_height="48dp"
-        android:gravity="center_vertical|start" android:maxLines="2" android:ellipsize="end"
+        android:gravity="center_vertical|start" android:maxLines="1" android:ellipsize="end"
         android:text="@string/hobel_widget_initial_action" android:textColor="@color/hobel_widget_action" android:textSize="14sp" />
 </LinearLayout>

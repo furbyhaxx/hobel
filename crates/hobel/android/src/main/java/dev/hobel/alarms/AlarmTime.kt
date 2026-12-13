@@ -17,6 +17,11 @@ internal data class AlarmTimePoint(val wall: Long, val elapsed: Long, val boot: 
 internal data class AlarmDue(val wall: Long, val elapsed: Long?, val boot: String?, val civil: LocalDate?)
 
 internal object AlarmTime {
+    const val GRACE = 300_000L
+
+    fun recoverable(wall: Long, now: Long, recovered: Boolean) =
+        !recovered && wall <= now && now - wall <= GRACE
+
     fun next(rule: AlarmWhen, now: AlarmTimePoint, zone: ZoneId, consumed: LocalDate? = null): AlarmDue {
         return when (rule) {
             is AlarmWhen.At -> {

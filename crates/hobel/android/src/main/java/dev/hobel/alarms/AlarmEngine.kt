@@ -9,19 +9,22 @@ import java.util.Date
 
 internal class AlarmFailure(val code: String, message: String = code) : Exception(message)
 
-internal class AlarmEngine(private val context: Context) {
+internal class AlarmEngine(private val context: Context, private val clocksOnly: Boolean = false) {
     private val storage = AlarmStorage(context)
     private val scheduler = AndroidAlarmScheduler(context)
     private val device = storage.device()
-    private val privateRoot = if (storage.unlocked()) storage.privateData() else null
+    private val credentials = lazy { if (!clocksOnly && storage.unlocked()) storage.privateData() else null }
+    private val privateRoot get() = credentials.value
     private val deviceRecords = device.getJSONObject("records")
-    private val privateRecords = privateRoot?.getJSONObject("records")
-    private val details = privateRoot?.let { AlarmRecords.objectAt(it, "details") }
+    private val privateRecords get() = privateRoot?.getJSONObject("records")
+    private val details get() = privateRoot?.let { AlarmRecords.objectAt(it, "details") }
 
     private data class Row(val key: String, val record: JSONObject, val clock: Boolean)
 
-    private fun rows(): List<Row> = AlarmRecords.entries(deviceRecords).map { Row(it.first, it.second, true) } +
-        (privateRecords?.let { AlarmRecords.entries(it).map { entry -> Row(entry.first, entry.second, false) } } ?: emptyList())
+    private fun rows(): Sequence<Row> = sequence {
+        for ((key, record) in AlarmRecords.entries(deviceRecords)) yield(Row(key, record, true))
+        privateRecords?.let { for ((key, record) in AlarmRecords.entries(it)) yield(Row(key, record, false)) }
+    }
     private fun save(clock: Boolean) = if (clock) storage.writeDevice(device) else storage.writePrivate(privateRoot!!)
     private fun records(clock: Boolean) = if (clock) deviceRecords else privateRecords ?: throw AlarmFailure("Failed", "device locked")
     private fun root(clock: Boolean) = if (clock) device else privateRoot ?: throw AlarmFailure("Failed", "device locked")
@@ -40,7 +43,7 @@ internal class AlarmEngine(private val context: Context) {
         require(id.isNotBlank() && id.toByteArray(StandardCharsets.UTF_8).size <= 1024) { "invalid id" }
         val old = byId(id)
         require(old == null || old.clock == clock) { "id already used by another alarm kind" }
-        if (old == null && rows().size >= 128) throw AlarmFailure("Invalid", "alarm limit reached")
+        if (old == null && rows().count() >= 128) throw AlarmFailure("Invalid", "alarm limit reached")
         val timing = if (clock) "ExactWhileIdle" else request.optString("timing", "Flexible")
         require(timing in listOf("Flexible", "WhileIdle", "Exact", "ExactWhileIdle")) { "invalid timing" }
         if ((clock || timing.startsWith("Exact")) && !scheduler.exactAllowed()) throw AlarmFailure("ExactAccessRequired")
@@ -66,11 +69,13 @@ internal class AlarmEngine(private val context: Context) {
         require(candidate.toString().toByteArray(StandardCharsets.UTF_8).size + info.toString().toByteArray(StandardCharsets.UTF_8).size <= 8192) { "alarm record too large" }
         val key = old?.key ?: AlarmRecords.token()
         val detailKey = key + ":" + candidate.getString("revision")
-        details!!.put(detailKey, info)
-        storage.writePrivate(privateRoot!!)
+        val details = checkNotNull(details)
+        val privateRoot = checkNotNull(privateRoot)
+        details.put(detailKey, info)
+        storage.writePrivate(privateRoot)
         if (!root(clock).has("boot")) root(clock).put("boot", AlarmPlatform.boot(context))
         try {
-            replace(key, candidate, old?.record, clock)
+            transaction(clock).replace(key, candidate)
         } catch (error: Exception) {
             if (error is AlarmRetirementException && clock) HobelAlarmService.changed(context)
             if (error !is AlarmRetirementException) {
@@ -84,58 +89,17 @@ internal class AlarmEngine(private val context: Context) {
         return entry(Row(key, candidate, clock))
     }
 
-    private fun replace(key: String, candidate: JSONObject, old: JSONObject?, clock: Boolean) {
-        val staged = AlarmRecords.objectAt(root(clock), "staged")
-        check(!staged.has(key) && !AlarmRecords.objectAt(root(clock), "retiring").has(key)) { "alarm transaction needs recovery" }
-        val next = candidate.optJSONObject("next")
-        val previousNext = old?.optJSONObject("next")
-        val same = next != null && previousNext?.optString("token") == next.optString("token")
-        AlarmReplacement.run(
-            stage = { staged.put(key, candidate); save(clock) },
-            register = { if (!same) next?.let { scheduler.register(key, it, clock, candidate.getString("timing")) } },
-            promote = {
-                records(clock).put(key, candidate)
-                staged.remove(key)
-                if (old != null) AlarmRecords.objectAt(root(clock), "retiring").put(key, old)
-                save(clock)
-            },
-            rollback = {
-                if (old == null) records(clock).remove(key) else records(clock).put(key, old)
-                AlarmRecords.objectAt(root(clock), "retiring").remove(key)
-                if (!same) scheduler.cancel(next)
-                staged.remove(key)
-                save(clock)
-            },
-            retire = {
-                if (old != null) {
-                    cancelRegistrations(old, candidate)
-                    AlarmRecords.objectAt(root(clock), "retiring").remove(key)
-                    save(clock)
-                }
-            },
-        )
-    }
-
-    private fun cancelRegistrations(record: JSONObject, keep: JSONObject? = null) {
-        val retained = mutableSetOf<String>()
-        keep?.optJSONObject("next")?.let { retained.add(it.getString("token")) }
-        keep?.optJSONArray("live")?.let { lives -> AlarmRecords.array(lives).forEach { retained.add(it.getString("token")) } }
-        record.optJSONObject("next")?.takeUnless { retained.contains(it.getString("token")) }?.let { scheduler.cancel(it) }
-        record.optJSONArray("live")?.let { lives -> AlarmRecords.array(lives).filter {
-            it.optString("state") == "Snoozed" && !retained.contains(it.getString("token"))
-        }.forEach { scheduler.cancel(it) } }
-    }
+    private fun transaction(clock: Boolean) = AlarmTransaction(root(clock), { save(clock) },
+        { key, due, timing -> scheduler.register(key, due, clock, timing) }, scheduler::cancel)
 
     fun cancel(id: String) {
         val row = byId(id) ?: return
-        records(row.clock).remove(row.key)
-        save(row.clock)
-        if (row.clock) HobelAlarmService.changed(context)
+        try { transaction(row.clock).cancel(row.key) }
+        finally { if (row.clock) HobelAlarmService.changed(context) }
         details?.let { values ->
             values.keys().asSequence().toList().filter { it.startsWith(row.key + ":") }.forEach { values.remove(it) }
             storage.writePrivate(privateRoot!!)
         }
-        cancelRegistrations(row.record)
     }
 
     fun enabled(id: String, enabled: Boolean): JSONObject {
@@ -150,7 +114,7 @@ internal class AlarmEngine(private val context: Context) {
             if (!row.clock && !dev.hobel.HobelNotify.allowed(context, changed.optBoolean("sound"))) throw AlarmFailure("NotificationsBlocked")
             changed.put("next", AlarmRecords.next(changed, AlarmPlatform.now(context)))
         } else changed.remove("next")
-        try { replace(row.key, changed, row.record, row.clock) }
+        try { transaction(row.clock).replace(row.key, changed) }
         catch (error: AlarmRetirementException) {
             if (row.clock) HobelAlarmService.changed(context)
             throw error
@@ -159,17 +123,20 @@ internal class AlarmEngine(private val context: Context) {
         return entry(Row(row.key, changed, row.clock))
     }
 
-    fun active(): List<Ring> {
+    fun active(ready: Boolean = false): List<Ring> {
         val now = AlarmPlatform.now(context)
+        val stopped by lazy { AlarmPlatform.lastUserStop(context) }
         val result = mutableListOf<Pair<String, Ring>>()
         for (row in rows().filter { it.clock }) {
             val lives = AlarmRecords.array(row.record.getJSONArray("live"))
             for (live in lives) {
                 if (live.optString("state") !in listOf("Starting", "Ringing")) continue
-                if (live.optString("boot") != now.boot || live.getLong("deadline") <= now.elapsed) {
+                if (live.optString("boot") != now.boot || live.getLong("deadline") <= now.elapsed ||
+                    live.optLong("started", live.getLong("wall")) <= stopped) {
                     event(live.getString("token"), "missed")
                     continue
                 }
+                if (ready && live.getString("state") == "Starting" && !event(live.getString("token"), "ready")) continue
                 result.add(row.key to Ring(live.getString("token"), live.getLong("wall"), live.getLong("deadline"),
                     row.record.getString("tone"), row.record.getBoolean("vibrate"), row.record.getInt("snooze_minutes")))
             }
@@ -193,12 +160,24 @@ internal class AlarmEngine(private val context: Context) {
             else retained.put(item)
         }
         val occurrence = fired ?: return
+        // A wall-clock jump can deliver an RTC alarm before TIME_SET reaches us.
+        val wall = AlarmRecords.wallFor(occurrence, now)
+        if (wall > now.wall) {
+            occurrence.put("wall", wall)
+            scheduler.register(row.key, occurrence, row.clock, record.getString("timing"))
+            save(row.clock)
+            return
+        }
+        occurrence.put("wall", wall)
         if (occurrence.has("civil")) record.put("consumed", occurrence.getString("civil"))
         if (record.optJSONObject("next")?.optString("token") == token) record.remove("next")
         record.put("live", retained)
         if (row.clock) {
-            val deadline = Math.addExact(now.elapsed, record.getInt("ring_minutes") * 60_000L)
-            occurrence.put("state", "Starting").put("deadline", deadline).put("boot", now.boot)
+            val due = occurrence.getLong("wall")
+            val before = if (occurrence.optString("state") == "Snoozed") Occurrence.Snoozed(token, due) else Occurrence.Armed(token, due)
+            val started = AlarmOccurrence.step(before, OccurrenceEvent.Fire(token, now.elapsed,
+                record.getInt("ring_minutes") * 60_000L)).state as Occurrence.Starting
+            occurrence.put("state", "Starting").put("deadline", started.deadline).put("boot", now.boot).put("started", now.wall)
             retained.put(occurrence)
             record.put("state", "Starting")
         } else {
@@ -219,7 +198,7 @@ internal class AlarmEngine(private val context: Context) {
             try {
                 val candidate = AlarmRecords.copy(record)
                 candidate.put("next", AlarmRecords.next(candidate, now, record.optString("consumed")))
-                replace(row.key, candidate, record, row.clock)
+                transaction(row.clock).replace(row.key, candidate)
             } catch (_: Exception) {
                 record.put("warning", "Next occurrence could not be armed")
                 save(row.clock)
@@ -231,6 +210,7 @@ internal class AlarmEngine(private val context: Context) {
             val current = records(false).optJSONObject(row.key) ?: return
             current.put("outcome", if (posted) "Posted" else "Blocked")
             save(false)
+            dev.hobel.HobelRequests.alarmChanged()
         }
     }
 
@@ -255,7 +235,7 @@ internal class AlarmEngine(private val context: Context) {
                 item.put("state", "Ringing")
                 record.put("state", "Ringing")
             }
-            "snooze" -> return snooze(row, item, now)
+            "snooze" -> return snooze(row, occurrence, token, now)
             "dismiss", "missed", "failed" -> {
                 val input = when (event) {
                     "dismiss" -> OccurrenceEvent.Dismiss(token)
@@ -269,9 +249,10 @@ internal class AlarmEngine(private val context: Context) {
                 record.put("state", if (record.has("next")) "Armed" else if (remaining.length() > 0) "Snoozed" else record.getString("outcome"))
                 if (!AlarmRecords.repeat(record) && remaining.length() == 0 && !record.has("next")) record.put("enabled", false)
             }
-            "audio_failed", "fallback", "focus_lost", "playing" -> record.put("warning", when (event) {
-                "audio_failed" -> "Audio failed"; "fallback" -> "Using fallback tone"; "focus_lost" -> "Audio focus lost"; else -> ""
-            })
+            "playing" -> if (record.optString("warning") == "Audio focus lost") record.put("warning", "") else return true
+            "audio_failed" -> record.put("warning", "Audio failed")
+            "fallback" -> record.put("warning", "Using fallback tone")
+            "focus_lost" -> record.put("warning", "Audio focus lost")
             else -> return false
         }
         save(true)
@@ -280,7 +261,7 @@ internal class AlarmEngine(private val context: Context) {
         return true
     }
 
-    private fun snooze(row: Row, item: JSONObject, now: AlarmTimePoint): Boolean {
+    private fun snooze(row: Row, occurrence: Occurrence, token: String, now: AlarmTimePoint): Boolean {
         if (!scheduler.exactAllowed()) return false
         val record = row.record
         if (AlarmRecords.objectAt(device, "staged_snooze").has(row.key) || AlarmRecords.objectAt(device, "retiring").has(row.key)) return false
@@ -299,8 +280,11 @@ internal class AlarmEngine(private val context: Context) {
         save(true)
         try {
             scheduler.register(row.key, snoozed, true, record.getString("timing"))
+            val transition = AlarmOccurrence.step(occurrence, OccurrenceEvent.SnoozeCommitted(token,
+                snoozed.getString("token"), snoozed.getLong("wall")))
+            check(transition.state is Occurrence.Snoozed)
             val lives = JSONArray()
-            AlarmRecords.array(record.getJSONArray("live")).filter { it.getString("token") != item.getString("token") }.forEach { lives.put(it) }
+            AlarmRecords.array(record.getJSONArray("live")).filter { it.getString("token") != token }.forEach { lives.put(it) }
             lives.put(snoozed)
             record.put("live", lives).put("state", "Snoozed")
             if (next != null && next.getLong("wall") <= due.wall) {
@@ -328,24 +312,12 @@ internal class AlarmEngine(private val context: Context) {
         return true
     }
 
-    fun reconcile(reason: String) {
+    fun reconcile(reason: String, keys: Set<String>? = null) {
+        val until = android.os.SystemClock.elapsedRealtime() + 3500
         for (clock in listOf(true, false)) {
             if (!clock && privateRoot == null) continue
             val root = root(clock)
-            val staged = AlarmRecords.objectAt(root, "staged")
-            for ((key, candidate) in AlarmRecords.entries(staged)) {
-                val next = candidate.optJSONObject("next")
-                val committed = records(clock).optJSONObject(key)?.optJSONObject("next")
-                if (next?.optString("token") != committed?.optString("token")) scheduler.cancel(next)
-                staged.remove(key)
-                save(clock)
-            }
-            val retiring = AlarmRecords.objectAt(root, "retiring")
-            for ((key, previous) in AlarmRecords.entries(retiring)) {
-                cancelRegistrations(previous, records(clock).optJSONObject(key))
-                retiring.remove(key)
-                save(clock)
-            }
+            transaction(clock).recover()
             if (clock) {
                 val stagedSnooze = AlarmRecords.objectAt(root, "staged_snooze")
                 for ((key, candidate) in AlarmRecords.entries(stagedSnooze)) {
@@ -356,31 +328,42 @@ internal class AlarmEngine(private val context: Context) {
             }
         }
         val now = AlarmPlatform.now(context)
-        for (row in rows().sortedBy { it.record.optJSONObject("next")?.optLong("wall", Long.MAX_VALUE) ?: Long.MAX_VALUE }) {
+        val alarms = rows().toList()
+        details?.let { info ->
+            val valid = alarms.mapTo(mutableSetOf()) { it.key + ":" + it.record.getString("revision") }
+            val orphans = info.keys().asSequence().filterNot { it in valid }.toList()
+            if (orphans.isNotEmpty()) { orphans.forEach { info.remove(it) }; save(false) }
+        }
+        val pending = alarms.filter { it.record.optBoolean("enabled") && (keys == null || it.key in keys) }
+            .sortedBy { AlarmRecords.earliest(it.record) }
+        for ((index, row) in pending.withIndex()) {
+            if (index > 0 && android.os.SystemClock.elapsedRealtime() >= until) {
+                HobelAlarms.continueRecovery(context, reason, pending.drop(index).mapTo(ArrayList()) { it.key })
+                return
+            }
             val record = row.record
-            if (!record.optBoolean("enabled")) continue
             val root = root(row.clock)
             val bootChanged = root.optString("boot") != now.boot
-            val lost = bootChanged || reason == "package" || reason == "time"
-            if (row.clock && bootChanged) {
+            val lost = bootChanged || reason == "overflow" || reason == "package" || reason == "time" || reason == "grant" || record.optString("state") == "Blocked"
+            if (row.clock && record.getJSONArray("live").length() > 0) {
                 val keep = JSONArray()
+                var changed = false
                 for (item in AlarmRecords.array(record.getJSONArray("live"))) {
-                    if (item.optString("state") == "Snoozed") {
-                        val wall = item.getLong("wall")
-                        if (wall > now.wall || now.wall - wall <= 300_000) {
-                            if (wall <= now.wall) item.put("wall", now.wall + 1000).put("recovered", true)
-                            item.remove("elapsed")
-                            item.remove("boot")
-                            keep.put(item)
-                        } else record.put("outcome", "Missed")
-                    } else record.put("outcome", "Missed")
+                    if (item.optString("state") != "Snoozed") {
+                        if (item.optString("boot") == now.boot) keep.put(item)
+                        else { changed = true; record.put("outcome", "Missed") }
+                    } else {
+                        val restored = AlarmRecords.restoreSnooze(item, now, lost)
+                        if (restored !== item) changed = true
+                        if (restored == null) record.put("outcome", "Missed") else keep.put(restored)
+                    }
                 }
                 record.put("live", keep)
-                if (keep.length() == 0 && !record.has("next")) {
-                    record.put("state", "Missed")
+                if (keep.length() == 0) {
+                    record.put("state", if (record.has("next")) "Armed" else "Missed")
                     if (!AlarmRecords.repeat(record)) record.put("enabled", false)
                 }
-                save(true)
+                if (changed) save(true)
             }
             if (!record.optBoolean("enabled")) continue
             if ((row.clock || record.getString("timing").startsWith("Exact")) && !scheduler.exactAllowed()) {
@@ -393,11 +376,11 @@ internal class AlarmEngine(private val context: Context) {
             if (row.clock) {
                 for (item in AlarmRecords.array(record.getJSONArray("live"))) {
                     if (item.optString("state") == "Snoozed") {
-                        if (reason == "time" && item.has("elapsed") && item.optString("boot") == now.boot) {
-                            item.put("wall", Math.addExact(now.wall, Math.subtractExact(item.getLong("elapsed"), now.elapsed)))
+                        scheduler.register(row.key, item, true, record.getString("timing"))
+                        if (record.optString("state") == "Blocked") {
+                            record.put("state", "Snoozed").put("warning", "")
                             save(true)
                         }
-                        scheduler.register(row.key, item, true, record.getString("timing"))
                     }
                 }
             }
@@ -408,25 +391,19 @@ internal class AlarmEngine(private val context: Context) {
                     val candidate = AlarmRecords.copy(record)
                     candidate.put("next", AlarmRecords.next(record, now, record.optString("consumed")))
                     candidate.put("state", "Armed")
-                    replace(row.key, candidate, record, row.clock)
+                    transaction(row.clock).replace(row.key, candidate)
                 }
-                continue
-            }
-            if (reason == "foreground" && !bootChanged && record.optString("state") != "Blocked") {
-                scheduler.register(row.key, old, row.clock, record.getString("timing"))
                 continue
             }
             val candidate = AlarmRecords.copy(record)
             var due = AlarmRecords.copy(old)
             val rule = record.getString("when")
-            val wall = if (old.has("elapsed") && old.optString("boot") == now.boot) {
-                Math.addExact(now.wall, Math.subtractExact(old.getLong("elapsed"), now.elapsed))
-            } else old.getLong("wall")
+            val wall = AlarmRecords.wallFor(old, now)
             val overdue = wall <= now.wall
             if (reason == "zone" && !bootChanged && rule in listOf("once", "daily", "weekly")) {
                 due = AlarmRecords.next(record, now, record.optString("consumed"))
-            } else if (lost && overdue) {
-                if (row.clock && now.wall - wall <= 300_000 && !old.optBoolean("recovered")) {
+            } else if (overdue && (lost || (row.clock && now.wall - wall > AlarmTime.GRACE))) {
+                if (row.clock && AlarmTime.recoverable(wall, now.wall, old.optBoolean("recovered"))) {
                     due.put("wall", now.wall + 1000).put("token", AlarmRecords.token()).put("recovered", true)
                     due.remove("elapsed")
                 } else {
@@ -435,7 +412,7 @@ internal class AlarmEngine(private val context: Context) {
                     else {
                         candidate.remove("next")
                         candidate.put("enabled", false).put("state", "Missed")
-                        replace(row.key, candidate, record, row.clock)
+                        transaction(row.clock).replace(row.key, candidate)
                         if (row.clock) HobelAlarmService.missed(context, old.getString("token"))
                         continue
                     }
@@ -445,10 +422,14 @@ internal class AlarmEngine(private val context: Context) {
             } else if (old.has("elapsed") && old.optString("boot") == now.boot) {
                 due.put("wall", wall)
             }
+            if (due.getString("token") == old.getString("token") && kotlin.math.abs(due.getLong("wall") - old.getLong("wall")) < 1000 && record.optString("state") != "Blocked") {
+                scheduler.register(row.key, old, row.clock, record.getString("timing"))
+                continue
+            }
             if (due.optString("token") == old.optString("token")) due.put("token", AlarmRecords.token())
             candidate.put("next", due).put("state", "Armed").put("warning", "")
             try {
-                replace(row.key, candidate, record, row.clock)
+                transaction(row.clock).replace(row.key, candidate)
             } catch (_: SecurityException) {
                 record.put("state", "Blocked").put("warning", "Exact alarm access required")
                 save(row.clock)
@@ -458,7 +439,8 @@ internal class AlarmEngine(private val context: Context) {
             device.put("boot", now.boot)
             storage.writeDevice(device)
         }
-        privateRoot?.let {
+        // Unlock can happen between chunks of a device-only boot pass.
+        if (keys == null || pending.any { !it.clock }) privateRoot?.let {
             if (it.optString("boot") != now.boot) {
                 it.put("boot", now.boot)
                 storage.writePrivate(it)
@@ -477,7 +459,8 @@ internal class AlarmEngine(private val context: Context) {
             .put("state", live?.optString("state") ?: record.optString("state"))
             .put("outcome", record.optString("outcome")).put("warning", record.optString("warning"))
             .put("enabled", record.optBoolean("enabled")).put("clock", row.clock)
-            .put("hour", record.optInt("hour")).put("minute", record.optInt("minute")).put("days", record.optInt("days"))
+            .put("hour", record.optInt("hour")).put("minute", record.optInt("minute"))
+            .put("days", if (record.getString("when") == "daily") 127 else record.optInt("days"))
             .put("tone", record.optString("tone", "system")).put("vibrate", record.optBoolean("vibrate"))
             .put("snooze_minutes", record.optInt("snooze_minutes", 10)).put("ring_minutes", record.optInt("ring_minutes", 15))
             .apply { if (live != null) put("occurrence", live.getString("token")) }

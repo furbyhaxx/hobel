@@ -9,8 +9,8 @@ pub(crate) fn view(s: &Clock, cx: &mut Cx<Clock>) -> El {
     let k = Kit::neutral(cx.system_dark());
     let [top, right, bottom, left] = cx.safe_area();
     let content = match &s.page {
-        Page::List => list(s, &k),
-        Page::Editor(draft) => edit(s, draft, &k),
+        Page::List => list(s, &k).key("alarms"),
+        Page::Editor(draft) => edit(s, draft, &k).key("editor"),
     };
     root(
         col()
@@ -23,6 +23,7 @@ pub(crate) fn view(s: &Clock, cx: &mut Cx<Clock>) -> El {
             .pl(left)
             .child(
                 col()
+                    .key("alarm-scroll")
                     .w_full()
                     .grow(1.0)
                     .min_h(0.0)
@@ -67,8 +68,7 @@ fn list(s: &Clock, k: &Kit) -> El {
         .padding(20.0)
         .gap(14.0)
         .child(copy("HOBEL  /  CLOCK", k))
-        .child(title("Your alarms", k))
-        .child(copy("Wake up on your terms.", k));
+        .child(title("Your alarms", k));
     if !s.status.is_empty() {
         body = body.child(card(copy(&s.status, k), k));
     }
@@ -122,7 +122,9 @@ fn list(s: &Clock, k: &Kit) -> El {
     body = body
         .child(
             Button::new("+ Add alarm")
-                .on_press(|s: &mut Clock| {
+                .on_press_tx(|s: &mut Clock, tx| {
+                    tx.instant();
+                    tx.scroll_to_instant("alarm-scroll", 0.0, 0.0);
                     s.page = Page::Editor(Draft::new(crate::new_id()));
                     s.status.clear();
                     s.next.clear();
@@ -184,8 +186,15 @@ fn list(s: &Clock, k: &Kit) -> El {
                             .min_h(48.0),
                     ),
             )
-            .child(copy(format!("{} · {}", entry.next, entry.state), k));
-        if !entry.outcome.is_empty() {
+            .child(copy(
+                if entry.next.is_empty() {
+                    entry.state.clone()
+                } else {
+                    format!("{} · {}", entry.next, entry.state)
+                },
+                k,
+            ));
+        if !entry.outcome.is_empty() && entry.outcome != entry.state {
             details = details.child(copy(format!("Last outcome: {}", entry.outcome), k));
         }
         if !entry.warning.is_empty() {
@@ -198,8 +207,10 @@ fn list(s: &Clock, k: &Kit) -> El {
                 .child(
                     Button::new("Edit")
                         .variant(ButtonVariant::Outline)
-                        .on_press(move |s: &mut Clock| {
+                        .on_press_tx(move |s: &mut Clock, tx| {
                             if let Some(e) = s.entries.iter().find(|e| e.id == edit_id) {
+                                tx.instant();
+                                tx.scroll_to_instant("alarm-scroll", 0.0, 0.0);
                                 if e.id.starts_with("timer-") {
                                     s.status = "One-minute alarms cannot be edited. Delete this alarm and schedule another.".into();
                                 } else {
@@ -260,7 +271,7 @@ fn edit(s: &Clock, d: &Draft, k: &Kit) -> El {
         .padding(20.0)
         .gap(14.0)
         .child(copy("HOBEL  /  EDIT ALARM", k))
-        .child(title("Make it yours", k))
+        .child(title("Label", k))
         .child(
             TextInput::new(&d.label)
                 .label("Label")
@@ -268,6 +279,7 @@ fn edit(s: &Clock, d: &Draft, k: &Kit) -> El {
                 .build(k)
                 .w_full(),
         )
+        .child(title("Time · hour (0–23) and minute (0–59)", k))
         .child(
             row()
                 .w_full()
@@ -312,7 +324,7 @@ fn edit(s: &Clock, d: &Draft, k: &Kit) -> El {
         ][i];
         let selected = d.days & (1 << i) != 0;
         days = days.child(
-            Button::new(format!("{day}{}", if selected { " ✓" } else { "" }))
+            Button::new(*day)
                 .variant(if selected {
                     ButtonVariant::Contrast
                 } else {
@@ -323,6 +335,8 @@ fn edit(s: &Clock, d: &Draft, k: &Kit) -> El {
                     s.next.clear();
                 })
                 .build(k)
+                .key(full)
+                .px(0.0)
                 .label(format!(
                     "{full}: {}",
                     if selected { "selected" } else { "not selected" }
@@ -403,7 +417,7 @@ fn edit(s: &Clock, d: &Draft, k: &Kit) -> El {
                                 alarms::preview(tone, move |r| {
                                     h.update(move |s, _| {
                                         s.status = match r {
-                                            Ok(()) => "Preview playing.".into(),
+                                            Ok(()) => "Preview requested.".into(),
                                             Err(e) => format!("Preview unavailable: {e}"),
                                         };
                                     })
@@ -433,6 +447,7 @@ fn edit(s: &Clock, d: &Draft, k: &Kit) -> El {
                 .build(k)
                 .min_h(48.0),
         )
+        .child(title("Snooze minutes (1–60)", k))
         .child(
             TextInput::new(&d.snooze)
                 .label("Snooze minutes (1–60)")
@@ -440,6 +455,7 @@ fn edit(s: &Clock, d: &Draft, k: &Kit) -> El {
                 .build(k)
                 .w_full(),
         )
+        .child(title("Auto-silence after minutes (1–60)", k))
         .child(
             TextInput::new(&d.ring)
                 .label("Auto-silence after minutes (1–60)")

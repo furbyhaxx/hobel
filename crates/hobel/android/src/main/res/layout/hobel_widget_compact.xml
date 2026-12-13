@@ -4,10 +4,10 @@
     android:paddingTop="4dp" android:paddingBottom="4dp" android:background="@drawable/hobel_widget_background">
     <TextView android:id="@+id/hobel_widget_title" android:layout_width="match_parent"
         android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical|start"
-        android:maxLines="2" android:ellipsize="end" android:text="@string/hobel_widget_initial_title"
+        android:maxLines="1" android:ellipsize="end" android:text="@string/hobel_widget_initial_title"
         android:textColor="@color/hobel_widget_foreground" android:textSize="16sp" android:textStyle="bold" />
     <TextView android:id="@+id/hobel_widget_action" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center_vertical|start"
-        android:maxLines="2" android:ellipsize="end" android:text="@string/hobel_widget_initial_action"
+        android:maxLines="1" android:ellipsize="end" android:text="@string/hobel_widget_initial_action"
         android:textColor="@color/hobel_widget_action" android:textSize="14sp" />
 </LinearLayout>

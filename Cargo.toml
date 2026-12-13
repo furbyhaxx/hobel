@@ -30,6 +30,7 @@ members = [
     "crates/hobel-psychoscript",
     "crates/hobel-taffy",
     "themes/opencode",
+    "examples/android-alarm-clock",
     "examples/android-gallery",
     "examples/android-hello",
     "examples/hello",

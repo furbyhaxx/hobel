@@ -5,24 +5,44 @@ document:
   title: "Implement Android launcher shortcuts, home widgets and an independent alarm clock"
   description: "Build and verify app-owned alarms through locked reboot, launcher integrations, examples and distribution."
   status: "draft"
-  revision: 2
+  revision: 4
   created_at: "2026-12-12T20:42:49+01:00"
-  updated_at: "2026-12-12T21:03:46+01:00"
+  updated_at: "2026-12-13T16:58:40+01:00"
   created_by: "nukii"
   updated_by: "nukii"
   changelog:
-    - revision: 2
-      reason: "Require an independent wake-up alarm, including before first unlock"
-      changes: ["Plan a standalone clock example, durable scheduling, ring service, controls and physical-device acceptance tests"]
+    - revision: 4
+      reason: "Record implementation, emulator verification and remaining device-matrix gaps"
+      changes: ["Update progress with observed test, build and API 37 emulator results; list unavailable physical-device and older-API checks"]
 ---
 
 # Implement Android launcher shortcuts, home widgets and alarms
 
 Build the [proposed Android APIs](../../designs/0001-android-home-and-alarms.md) in the gallery and a standalone `examples/android-alarm-clock` app. An app author should be able to ship all three using Rust, app resources and `Hobel.toml`, without writing Kotlin or adopting Gradle. The AAR must offer the same behavior to custom hosts.
 
-- **Done:** source review, Android API research, SDK signature and JVM daylight-saving probes. No implementation or device verification yet.
-- **Now:** settle shared packaging for steps 1 and 4A. Build the static shortcut and the clock's locked-boot path independently. The first clock milestone is an audible one-shot with a working Dismiss button after a locked reboot.
-- **Next:** complete snooze, repeats, overlapping alarms, editor and recovery. In parallel deliver recents and widgets. Finish with combined app and distribution checks.
+- **Done:** CLI/packager support, shared JNI transport (`HobelRequests`), `hobel::app_shortcuts`, `hobel::home_widgets`, `hobel::alarms`, Direct Boot alarm engine/service/lock-screen activity, context-only reminder posting, `examples/android-gallery` home/alarm panels, `examples/android-alarm-clock`, docs (`ANDROID.md`, `IOS.md`, `WEB.md`, `crates/hobel-notify/README.md`, changelog), host unit/JVM tests, release APK/AAB/universal APK and minified AAR consumer builds, and API 37 phone emulator checks (targetSdk 35 and 37).
+- **Now:** run the remaining physical-device acceptance (audible ringing, physical haptics, file-encrypted locked reboot, second launcher) and older Android API matrix (API 26–34).
+- **Next:** close and delete `PLAN-0016` once the physical-device and older-API matrix passes.
+
+## Integration contracts
+
+Use the design's names and resource/manifest conventions. All worktrees start from the same revision. Integration owns root Cargo files, lib.rs, Android shared bridge, activity lifecycle, Gradle test dependencies (JUnit 4.13.2 and org.json JVM), HobelNotify, gallery hub and alarm scene, alarm Rust module, docs and changelog. Each slice writes its own files only. Resources from `crates/hobel/android/src/main/res` have filenames prefixed `hobel_widget_` or `hobel_alarm_`, including keep files. Python stages only the opted-in prefixes. Kotlin never uses generated R. Additional Kotlin provider class per widget: `package dev.hobel; class HobelWidget_sessions : HobelWidgetProvider()`; provider metadata `dev.hobel.widget.empty` is a string resource via android:resource and `dev.hobel.widget.url` via android:value. Use receiver label, derive ID from class, include locale change action. Alarm receiver and boot receiver as named in design for both alarms and clocks, other components clock only. Application metadata `dev.hobel.alarms`, `dev.hobel.exact_alarms`, `dev.hobel.alarm_clock`, `dev.hobel.full_screen_alarms` boolean true for each selected flag. CLI emits flags exactly as designed, Python helper files if any belong to packaging slice including wiring `crates/hobel-cli/src/android.rs`.
+
+### Shared JNI transport (integration owner)
+
+`crate::android_request::send(feature: &str, request: serde_json::Value, reply: impl FnOnce(Result<serde_json::Value, String>) + Send + 'static)` available on all targets; feature is `shortcuts`, `widgets` or `alarms`. Transport Err string codes `Unsupported`, `Busy`, `Superseded`, `Failed`. Request and response are JSON objects; each feature chooses its own payload with `op` request key and `error` response string code if failed (otherwise no error field). Kotlin objects `dev.hobel.HobelAppShortcuts`, `dev.hobel.HobelHomeWidgets`, `dev.hobel.alarms.HobelAlarms` implement `fun request(context: Context, activity: Activity?, request: JSONObject): JSONObject` called by my `dev.hobel.HobelRequests` on a separate bounded serial worker per feature. I provide `HobelRequests.enqueue(feature: String, task: () -> Unit): Boolean` for receivers/lifecycle to use the same worker. I coalesce queued shortcuts publish calls and return Superseded; shortcuts object provides `fun resume(context: Context)` for throttle retry, alarms object provides `fun resume(context: Context)` reconciliation, both on worker. I provide `HobelRequests.foreground(activity: Activity?, block: (Activity) -> JSONObject): JSONObject` for user prompts on main, blocks worker with timeout. Callbacks in Rust use owned results. Integration handles opt-out host wiring. No duplicate JNI.
+
+### Rust API for gallery and clock
+
+All operations take a final callback `impl FnOnce(Result<T, Error>) + Send + 'static` and return (). All feature errors implement Display, Debug. Shortcuts `publish(Vec<Action>) -> Publication` with `published, omitted: Vec<String>`, `pinned() -> Vec<String>`, `update(Action)`, `report_used(&str)`, `enable(&str)`, `disable(&str)` each -> (), `request_pin(&str)` -> Requested success (Debug). Widget `publish(&str, Card)`, `publish_instance(&str, i32, Card)`, `clear(&str)`, `clear_instance(&str,i32)` -> (), `instances(&str) -> Vec<Instance>` with `id: i32, width: i32, height: i32`, `request_pin(&str)` -> Requested (Debug). Gallery home slice provides `home::app` if needed but integrate into `hub::Hub` via `home::Home: Default`, `home::route(s: &mut crate::hub::Hub, url: &str, tx: &mut hobel::Tx) -> bool`, `home::view(s: &crate::hub::Hub, cx: &mut hobel::Cx<crate::hub::Hub>) -> hobel::El`, `home::ready(s: &mut crate::hub::Hub, tx: &mut hobel::Tx)`, `s.home: home::Home` in hub. Display view as inline section within hub's scroll. Use its AppHandle pattern; report any further wiring. I add gallery Hobel.toml per design plus second widget kind `favorites` and gallery resources.
+
+Clock API `hobel::alarms` provides `When::{at(i64), after(Duration), daily_local(u8,u8), weekly_local(u8,u8,u8), once_local(u8,u8)}` (weekday mask Monday bit 0). `Tone::{System, Silent, Bundled(String)}`. `AlarmClock::new(id: impl Into<String>, when: When, label: impl Into<String>)` with design builders. `arm(AlarmClock)`, `set_enabled(&str,bool)` -> Entry, `list()` -> `Vec<Entry>`, `cancel(&str)`, `snooze(&str)`, `dismiss(&str)`, `preview(Tone)`, `stop_preview()`, `open_exact_settings()`, `open_full_screen_settings()` -> (), `exact_access()`, `full_screen_access()` -> bool, `next(When)` -> String (localized). `Entry` public fields `id, label, next, state, outcome, warning: String`, `enabled, clock, vibrate: bool`, `hour, minute, days: u8`, `snooze_minutes, ring_minutes: u16`, `tone: Tone`, `occurrence: Option<String>` (active ring token). Types Clone+Debug. Use `hobel_notify` for notification permission. Bundled tone name `hobel_alarm_bell`. `showIntent` opens launcher VIEW `hobel-alarm://show/<opaque>`; editor refresh list and show details by `Entry.key: String` opaque. Standalone Cargo package `android-alarm-clock`.
+
+### Alarm wire and ringing interface
+
+`HobelAlarms.request` ops `arm`, `schedule` (reminder), `list`, `set_enabled`, `cancel`, `snooze`, `dismiss`, `preview`, `stop_preview`, `open_exact_settings`, `open_full_screen_settings`, `exact_access`, `full_screen_access`, `next`. Flat request fields: `id, label, body, timing, tone, occurrence, when: String`, `hour, minute, days, millis, snooze_minutes, ring_minutes: number`, `sound, vibrate, enabled: boolean` as relevant. when is `at|after|once|daily|weekly`, tone is `system|silent|<raw name>`, timing `Flexible|WhileIdle|Exact|ExactWhileIdle`. Entry JSON matches Rust fields above with occurrence omitted if inactive, strings default empty, label never in device store. Replies `{entry:...}` for arm/schedule/set_enabled, `{entries:[...]}` list, `{allowed:bool}` access, `{next:string}` next, `{}` for unit, `{error:code, message:detail}` failure with `ExactAccessRequired`, `NotificationsBlocked`, `Unsupported`, `Invalid`, `Missing`, `Busy`, `Stale`, `Failed`. I provide Kotlin `dev.hobel.HobelNotify.postReminder(context: Context, id: String, title: String, body: String, sound: Boolean): Boolean` and `HobelNotify.allowed(context: Context, sound: Boolean): Boolean`.
+
+Alarm engine owns `HobelAlarms`, `HobelAlarmBootReceiver`, `HobelAlarmReceiver`, `HobelAlarmControlReceiver` and `internal data class Ring(val token:String, val due:Long, val deadline:Long, val tone:String, val vibrate:Boolean, val snoozeMinutes:Int)` in `dev.hobel.alarms`; due wall ms, deadline elapsed realtime ms. It supplies `HobelAlarms.active(context:Context): List<Ring>` sorted including Starting; `HobelAlarms.event(context:Context, token:String, event:String): Boolean` events `ready`, `missed`, `failed`, `snooze`, `dismiss`, `audio_failed`, `fallback`, `focus_lost`, `playing`. Both called only on shared alarms worker. `event` returns false for failed/stale. Engine validates service redelivery by token and deadline, starts service via `context.startForegroundService(Intent(context,HobelAlarmService::class.java).putExtra("token", token))` after claim. On any live change including cancel, snooze, dismiss and timeout engine calls `HobelAlarmService.changed(context)` (refresh already-running service and activity; never start new service for this). Immutable control receiver intents use `action="snooze"` or `"dismiss"`, `data=Uri.fromParts("hobel-alarm-control",token,null)`. On failed snooze keep live and notify user. Ringing slice supplies `HobelAlarmService`, `HobelAlarmActivity`, static Kotlin companion methods `HobelAlarmService.changed(context:Context)`, `HobelAlarmService.allowed(context:Context):Boolean` (check channel and notifications), `HobelAlarmService.preview(context:Context,tone:String):Boolean`, `HobelAlarmService.stopPreview()` callable on any thread. I call stopPreview on pause. Ringing slice delivers missed/failed notifications via `HobelAlarmService.missed(context:Context, token:String)` called by engine. Service uses `dev.hobel.HobelRequests.enqueue("alarms") { ... }` for engine ops. Shared serial worker must not wait for itself.
 
 ## Starting points and boundaries
 
@@ -169,3 +189,32 @@ Use the configuration and Rust examples in the design as the starting text. Repl
 | **Embed the Android host** | Give equivalent script flags and AAR manifest, resources, generated subclass example, callbacks, shrinker rules, consumer build and a troubleshooting checklist. |
 
 At integration run `scripts/file-size.sh`, `python3 scripts/check_artifacts.py .` and `cargo check --workspace --all-targets` once. Confirm a non-Android build and a headless invocation return typed unsupported results. Close the plan only once the examples, device matrix, docs and distribution checks pass. Keep the design current with the delivered APIs.
+
+## Observed results (2026-12-13, CET)
+
+### Automated and packaging checks
+
+- `python3 scripts/test_android_app.py`: 15/15 passed.
+- `cargo test -q -p hobel-cli --lib android`: 2/2 passed.
+- `cargo test -q -p hobel --lib -- app_shortcuts home_widgets alarms background open_url`: 99/99 passed.
+- `cargo test -q -p android-alarm-clock --lib`: 4/4 passed.
+- `cargo test -q -p hobel-notify --lib android_payload`: 4/4 passed.
+- `cargo test -q -p android-gallery --lib`: 11/11 passed.
+- `gradle -p crates/hobel/android testDebugUnitTest assembleRelease`: 23/23 JVM tests passed (16 `AlarmEngineTest`, 5 `HobelWidgetStateTests`, 2 `HobelAlarmOwnershipTest`) and built `hobel-android-release.aar`.
+- `cargo check --workspace --all-targets -q`: passed (pre-existing `unused_mut` warning in `vendor/winit`).
+- `scripts/file-size.sh`: 0 errors (pre-existing warnings only).
+- Release AAB (`android-gallery-all.aab`) and bundletool universal APK (`universal.apk`): both `arm64-v8a` and `x86_64` native libraries, `res/xml/hobel_shortcuts.xml`, and uncompressed (`Stored`, 88,244 bytes) `res/raw/hobel_alarm_bell.wav`.
+- Minified, resource-shrunk Gradle AAR consumer (`dev.hobel.consumer`, `minifyEnabled true`, `shrinkResources true`): JNI startup, uncompressed `res/Xz.wav` bell, dynamic shortcuts, cold reminder and cold notification-only alarm verified on emulator.
+- Opted-out `examples/android-hello` direct-script APK: manifest contains none of the shortcut, widget, reminder or clock permissions/components.
+
+### API 37 emulator observations (`emulator-5556`, 1080×2400@420, Nexus Launcher)
+
+- **Launcher shortcuts** (`dev.hobel.gallery`, targetSdk 35): static **New session** before first launch (`evidence/static.png`), warm reuse preserving `OrchardDraft` (`evidence/restored.png`), dynamic recents Orchard/Field notes/Sketches (`evidence/recents.png`), pin confirmation (`evidence/pin.png`), eviction preserving pin and deletion disabling pin (`[DisPinIc-rStr]`, `evidence/deleted.png`).
+- **Home widgets** (`dev.hobel.gallery`, targetSdk 35): two simultaneous copies, compact/expanded layouts, per-instance Sketches override, dark mode (`evidence/dark.png`), font scale 1.6× ellipsized layout (`evidence/scaled.png`) and working tap routing after font-scale change (`evidence/font-tap.png`).
+- **Alarm clock** (`dev.hobel.alarmclock`, targetSdk 35 and targetSdk 37): denial/grant flow (`evidence/denied.png`, `evidence/grants.png`), alarm editor with weekday repeat, next-occurrence preview and tone preview (`evidence/weekly.png`), PIN-locked reboot before first unlock (`RUNNING_LOCKED`, `evidence/locked.png`), two overlapping alarms firing 1 s apart at `09:35:37`/`09:35:38` CET (`evidence/overlap.png`) with single `USAGE_ALARM` `MediaPlayer` (`mutedState:none`), `USAGE_ALARM` vibration and `FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED`, handover on dismissing first (`evidence/handover.png`), full player/focus/vibrator/wake-lock/service cleanup on dismissing second, no duplicate playback on unlock, and Monday weekly alarm preserved.
+- **AAR consumer & reminders** (`dev.hobel.consumer`, targetSdk 35): cold exact reminder posted **Review notes** (`evidence/posted.png`) and opened the notification demo on tap (`evidence/clicked.png`); cold wake-up without full-screen opt-in rang with notification controls (`evidence/controls.png`) and released player/service on Dismiss.
+
+### Unverified (unavailable on this host)
+
+- Physical file-encrypted phone: audible alarm sound (emulator uses `-no-audio`), physical vibration, real hardware locked reboot, Doze/force-stop and a second launcher.
+- Android API 26–34 phone images (only API 37 phone and API 35 Wear images are installed on this host).

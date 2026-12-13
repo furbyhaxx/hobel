@@ -1,6 +1,9 @@
 package dev.hobel.alarms
 
 import android.content.Context
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
+import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import java.time.ZoneId
@@ -14,4 +17,12 @@ internal object AlarmPlatform {
     }
     fun now(context: Context) = AlarmTimePoint(System.currentTimeMillis(), SystemClock.elapsedRealtime(), boot(context))
     fun zone(): ZoneId = ZoneId.systemDefault()
+
+    // A foreground-service stop from Active apps kills the process without onDestroy.
+    fun lastUserStop(context: Context): Long {
+        if (Build.VERSION.SDK_INT < 30) return -1
+        return context.getSystemService(ActivityManager::class.java)
+            .getHistoricalProcessExitReasons(context.packageName, 0, 8)
+            .firstOrNull { it.reason == ApplicationExitInfo.REASON_USER_REQUESTED }?.timestamp ?: -1
+    }
 }
