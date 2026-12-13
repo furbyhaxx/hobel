@@ -1,0 +1,11 @@
+<resources>
+    <string name="hobel_alarm_title">Alarm</string>
+    <string name="hobel_alarm_ringing">Alarm is ringing</string>
+    <string name="hobel_alarm_channel">Ringing alarms</string>
+    <string name="hobel_alarm_missed_channel">Missed alarms</string>
+    <string name="hobel_alarm_missed">Missed alarm</string>
+    <string name="hobel_alarm_snooze">Snooze %1$d min</string>
+    <string name="hobel_alarm_dismiss">Dismiss</string>
+    <string name="hobel_alarm_others">Other active alarms: %1$d</string>
+    <string name="hobel_alarm_action_failed">Could not complete the alarm action. Try again.</string>
+</resources>

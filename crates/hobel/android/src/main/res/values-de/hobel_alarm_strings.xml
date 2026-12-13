@@ -1,0 +1,11 @@
+<resources>
+    <string name="hobel_alarm_title">Wecker</string>
+    <string name="hobel_alarm_ringing">Der Wecker klingelt</string>
+    <string name="hobel_alarm_channel">Klingelnde Wecker</string>
+    <string name="hobel_alarm_missed_channel">Verpasste Wecker</string>
+    <string name="hobel_alarm_missed">Wecker verpasst</string>
+    <string name="hobel_alarm_snooze">%1$d Min. schlummern</string>
+    <string name="hobel_alarm_dismiss">Ausschalten</string>
+    <string name="hobel_alarm_others">Weitere aktive Wecker: %1$d</string>
+    <string name="hobel_alarm_action_failed">Aktion fehlgeschlagen. Bitte erneut versuchen.</string>
+</resources>

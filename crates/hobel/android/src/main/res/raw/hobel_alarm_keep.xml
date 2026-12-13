@@ -1,0 +1,1 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/hobel_alarm_icon,@raw/hobel_alarm_bell,@string/hobel_alarm_*" />
