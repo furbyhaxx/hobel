@@ -14,6 +14,8 @@ fn length(raw: CompactLength) -> Value {
 
 impl RuntimeCore {
     pub(crate) fn inspection_details(&self, elements: &[ElementInfo], tree: &mut Value) {
+        tree["safeArea"] = json!(self.host.safe_area.unwrap_or_default());
+        tree["keyboardInset"] = self.host.keyboard_inset.into();
         let rows = tree["elements"].as_array_mut().unwrap();
         let mut indices = vec![None; self.tree.nodes.len()];
         let presented = self

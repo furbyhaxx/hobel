@@ -71,7 +71,7 @@ impl RuntimeCore {
         let hold_windows = self.checking_live_only();
         self.tree.nodes_changed();
         let time_scale = self.time_scale;
-        #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))))]
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
         let time_scale = self.inspector_app_scale().unwrap_or(time_scale);
         let m = Measurement {
             app,

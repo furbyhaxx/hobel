@@ -78,6 +78,8 @@ pub(super) struct ViewBridge {
     cancel_frame: jmethodID,
     schedule_wake_after: jmethodID,
     post_wake: jmethodID,
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    post_inspect_wake: jmethodID,
     perform_haptic: jmethodID,
     set_ime_state: jmethodID,
     update_ime_selection: jmethodID,

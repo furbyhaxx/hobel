@@ -3,6 +3,8 @@ package dev.hobel
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.ComponentName
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
@@ -41,7 +43,12 @@ open class HobelActivity : Activity() {
     /** Override to supply the Rust cdylib name without manifest meta-data. */
     protected open fun nativeLibraryName(): String {
         @Suppress("DEPRECATION")
-        val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
+        val component = if (componentName.className == INSPECT_ACTIVITY) {
+            ComponentName(packageName, "dev.hobel.HobelActivity")
+        } else {
+            componentName
+        }
+        val info = packageManager.getActivityInfo(component, PackageManager.GET_META_DATA)
         return info.metaData?.getString(META_LIB_NAME) ?: DEFAULT_LIB_NAME
     }
 
@@ -85,6 +92,13 @@ open class HobelActivity : Activity() {
         HobelCapture.attach(this)
         HobelLocation.attach(this)
         hobelView = HobelView(this, nativeLibraryName())
+        val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (debuggable && intent?.component?.className == INSPECT_ACTIVITY) {
+            // The debug manifest protects this alias with android.permission.DUMP.
+            val port = intent.getIntExtra("hobel.inspect.port", 0)
+            val token = intent.getStringExtra("hobel.inspect.token")
+            if (token != null) hobelView.startInspector(debuggable, port, token)
+        }
         hobelView.onDocumentPick = { requestId, intent ->
             launchDocumentPicker(requestId, intent)
         }
@@ -308,6 +322,8 @@ open class HobelActivity : Activity() {
     }
 
     companion object {
+        private const val INSPECT_ACTIVITY = "dev.hobel.HobelInspect"
+
         const val META_LIB_NAME: String = "dev.hobel.lib_name"
         const val DEFAULT_LIB_NAME: String = "hobel_app"
         private const val REQUEST_CODE_DOCUMENT_PICK: Int = 0x5255

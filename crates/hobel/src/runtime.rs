@@ -75,7 +75,7 @@ mod frame;
 mod hot_state;
 mod init;
 mod input;
-#[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))))]
+#[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
 #[path = "inspector/mod.rs"]
 pub(crate) mod inspector;
 #[cfg(any(target_os = "ios", test))]

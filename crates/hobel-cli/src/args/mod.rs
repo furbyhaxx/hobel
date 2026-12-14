@@ -1,6 +1,7 @@
 //! Argument parser and help text for the `hobel` and `cargo hobel` CLI.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU16;
 use std::path::PathBuf;
 
 use crate::CliError;
@@ -327,8 +328,14 @@ pub struct WebArgs {
 /// Options for a local inspector query.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InspectArgs {
-    /// Unix socket path, or loopback port on non-Unix platforms.
+    /// Unix socket path, numeric TCP port, or `127.0.0.1:<port>`.
     pub socket: Option<PathBuf>,
+    /// Android serial or iOS device identifier.
+    pub device: Option<String>,
+    /// Remote inspector port when connecting through a mobile device.
+    pub port: Option<NonZeroU16>,
+    /// Token for an authenticated TCP session.
+    pub token: Option<InspectToken>,
     /// The requested inspector operation.
     pub query: InspectQuery,
     /// Duration to hold recording and temporary controls, in milliseconds.
@@ -339,6 +346,31 @@ pub struct InspectArgs {
     pub hover: Option<String>,
     /// Motion scale to hold until disconnect, as a decimal string.
     pub motion_scale: Option<String>,
+}
+
+/// A nonempty inspector token that is hidden in debug output.
+#[derive(Clone, PartialEq, Eq)]
+pub struct InspectToken(String);
+
+impl InspectToken {
+    pub(crate) fn new(token: String) -> Result<Self, CliError> {
+        if token.is_empty() || token.contains(['\r', '\n']) {
+            return Err(CliError::usage(
+                "inspector token must be nonempty and single-line",
+            ));
+        }
+        Ok(Self(token))
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for InspectToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<redacted>")
+    }
 }
 
 /// One operation requested from a local inspector.
@@ -411,6 +443,7 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
         if stem == "cargo-hobel" && slice.first().is_some_and(|a| a == "hobel") {
             slice = &slice[1..];
         }
+
     }
 
     let Some(first) = slice.first().map(String::as_str) else {
@@ -442,7 +475,6 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
         ))),
     }
 }
-
 
 mod help;
 mod inspect;

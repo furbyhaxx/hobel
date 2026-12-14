@@ -79,6 +79,10 @@ pub(super) trait IosApp {
     fn queue_keyboard_edit(&mut self, target: KeyboardTarget, edit: KeyboardEdit);
     fn queue_keyboard_closed(&mut self, target: KeyboardTarget);
     fn frame_at(&mut self, at: Instant) -> Option<EmbedFrame>;
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    fn start_inspector(&mut self, wake: Box<dyn Fn() -> bool + Send + Sync>);
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    fn inspect_request(&mut self) -> bool;
     fn take_haptics(&mut self) -> Vec<Haptic>;
     #[cfg(feature = "accessibility")]
     fn runtime_core_mut(&mut self) -> Option<(&mut RuntimeCore, &str)>;
@@ -494,6 +498,39 @@ impl<S: 'static> IosApp for BoxedApp<S> {
             }
         }
         Some(out)
+    }
+
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    fn start_inspector(&mut self, wake: Box<dyn Fn() -> bool + Send + Sync>) {
+        let Some(host) = self.host.as_mut() else {
+            return;
+        };
+        let Some(port) = std::env::var("HOBEL_INSPECT_PORT")
+            .ok()
+            .and_then(|v| v.parse().ok())
+        else {
+            return;
+        };
+        let token = std::env::var("HOBEL_INSPECT_TOKEN").ok();
+        if let Some(config) = crate::runtime::inspector::TcpConfig::new(port, token) {
+            host.runtime_mut().core_mut().start_inspector_tcp(
+                config.port.get(),
+                config.token,
+                wake,
+            );
+        }
+    }
+
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    fn inspect_request(&mut self) -> bool {
+        self.host.as_mut().is_some_and(|host| {
+            let rt = host.runtime_mut().core_mut();
+            let redraw = rt.inspect_request();
+            if redraw {
+                rt.invalidate();
+            }
+            redraw
+        })
     }
 
     fn take_haptics(&mut self) -> Vec<Haptic> {

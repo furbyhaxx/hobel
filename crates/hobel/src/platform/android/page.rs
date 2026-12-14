@@ -91,6 +91,8 @@ enum PendingPage<S: 'static> {
 
 pub(super) trait AndroidPage {
     fn key(&self) -> &str;
+    #[cfg(all(target_os = "android", any(debug_assertions, feature = "tooling")))]
+    fn inspector_runtime(&mut self) -> Option<&mut crate::runtime::RuntimeCore>;
     fn keep_running(&self) -> bool;
     fn start_visible(&self) -> bool;
     fn transparent(&self) -> bool;
@@ -276,6 +278,11 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         }
         self.shared.connect(wake);
         self.links.listen(links, &self.shared);
+    }
+
+    #[cfg(all(target_os = "android", any(debug_assertions, feature = "tooling")))]
+    fn inspector_runtime(&mut self) -> Option<&mut crate::runtime::RuntimeCore> {
+        Some(self.rt.as_mut()?.core_mut())
     }
 
     fn ensure_runtime(&mut self, env: StackEnv, wake: &Waker) {

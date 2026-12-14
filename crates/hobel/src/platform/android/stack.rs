@@ -38,6 +38,8 @@ use super::surface::AndroidSurface;
 mod autofill;
 #[cfg(target_os = "android")]
 mod file_picker;
+#[cfg(all(target_os = "android", any(debug_assertions, feature = "tooling")))]
+mod inspect;
 #[cfg(target_os = "android")]
 mod selection;
 
@@ -72,6 +74,8 @@ pub(crate) struct PageStack {
     /// Slot whose page tree the view's accessibility adapter holds.
     #[cfg(all(target_os = "android", feature = "accessibility"))]
     a11y_slot: Option<usize>,
+    #[cfg(all(target_os = "android", any(debug_assertions, feature = "tooling")))]
+    inspector: Option<crate::runtime::inspector::AndroidServer>,
 }
 
 impl PageStack {
@@ -87,6 +91,8 @@ impl PageStack {
             pending_pick_owner: None,
             #[cfg(all(target_os = "android", feature = "accessibility"))]
             a11y_slot: None,
+            #[cfg(all(target_os = "android", any(debug_assertions, feature = "tooling")))]
+            inspector: None,
         }
     }
 

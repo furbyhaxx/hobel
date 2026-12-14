@@ -54,6 +54,20 @@ rustup target add aarch64-linux-android x86_64-linux-android
 
 Use `hobel devices` to get a serial, then `hobel run -d SERIAL` to target that device. `hobel logs -d SERIAL` streams the `Hobel` tag. The legacy `scripts/android-run.sh` still defaults to building, installing, and launching `examples/android-hello` for `x86_64`; use `--build-only` to skip the device.
 
+## Inspect a running debug app
+
+Choose a fresh token and launch the debug APK through its inspector-only activity alias. `serial` is the ID from `hobel devices` and `app_id` is your Android application ID.
+
+```sh
+export HOBEL_INSPECT_TOKEN="$(openssl rand -hex 24)"
+adb -s "$serial" shell am force-stop "$app_id"
+adb -s "$serial" shell am start -n "$app_id/dev.hobel.HobelInspect" \
+  --ei hobel.inspect.port 19847 --es hobel.inspect.token "$HOBEL_INSPECT_TOKEN"
+hobel inspect -d "$serial" --snapshot
+```
+
+The debug APK builder adds the alias with `android.permission.DUMP`, which the adb shell holds, and `android.permission.INTERNET` for the app's loopback listener. The standard launcher ignores inspector extras, and release APKs do not get the alias. In a custom Gradle host, declare the same alias and network permission in the **debug** manifest only, with the alias targeting `dev.hobel.HobelActivity` and requiring `android.permission.DUMP`.
+
 ## Build for distribution
 
 ```sh

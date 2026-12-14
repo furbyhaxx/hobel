@@ -22,6 +22,7 @@ pub mod git_rev;
 pub mod glob;
 pub mod guard;
 mod inspect;
+mod inspect_tunnel;
 pub mod new;
 pub mod ops;
 pub mod pins;

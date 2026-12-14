@@ -176,10 +176,30 @@ define = { API_URL = "https://staging.example.com" }
 | `hobel doctor [--android] [--web] [--ios]` | Diagnose Rust, platform libs, `dx`, `wasm32`/`wasm-bindgen`, Android SDK/NDK, Xcode, and pins. |
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus hot-reload mirror. |
 | `hobel screenshot [-o out.png] [--tree]` | Headless PNG render (`--scene`, `--size`, `--script`) and element tree dump. |
-| `hobel inspect [--snapshot \| --pick <x,y> \| --frames \| --record <n>]` | Query a running local desktop app started with `HOBEL_INSPECT=1`. |
+| `hobel inspect [--snapshot \| --pick <x,y> \| --frames \| --record <n>]` | Query a running debug app. Use `--device` for a mobile app or `--socket` for a local endpoint. |
 | `hobel skill <list\|install>` | List or install embedded Hobel Agent Skills (`--dir`, `--global`, `--only`, `--claude-symlink`). |
 | `hobel completions <shell>` | Generate shell completions (`bash`, `zsh`, `fish`, `powershell`). |
 | `hobel help [cmd]` / `hobel version` | Print command help or CLI version. |
+
+### Attach the live inspector
+
+Desktop: launch with `HOBEL_INSPECT=1`, then run `hobel inspect --snapshot`. On Unix, the CLI discovers a single desktop socket; use `--socket <path>` to choose one explicitly. On Windows, the app prints its port and token. For an existing TCP listener, pass `--socket <port>` (or `--socket 127.0.0.1:<port>`) and set `HOBEL_INSPECT_TOKEN` to the app's token.
+
+Android: install a debug APK, choose a fresh token, and cold-launch the inspector alias over adb:
+
+```sh
+export HOBEL_INSPECT_TOKEN="$(openssl rand -hex 24)"
+adb -s "$serial" shell am force-stop "$app_id"
+adb -s "$serial" shell am start -n "$app_id/dev.hobel.HobelInspect" \
+  --ei hobel.inspect.port 19847 --es hobel.inspect.token "$HOBEL_INSPECT_TOKEN"
+hobel inspect -d "$serial" --snapshot
+```
+
+iOS Simulator: launch the debug app with `SIMCTL_CHILD_HOBEL_INSPECT_PORT=19847` and `SIMCTL_CHILD_HOBEL_INSPECT_TOKEN="$HOBEL_INSPECT_TOKEN"` in the environment of `xcrun simctl launch`; attach using `hobel inspect -d ios-simulator --snapshot` or the simulator's ID. On a USB-connected iPhone or iPad, set `HOBEL_INSPECT_PORT` and `HOBEL_INSPECT_TOKEN` in the Xcode Run scheme, then use `hobel inspect -d ios:<udid> --snapshot` with `iproxy` or `pymobiledevice3` installed on the host.
+
+`--port` overrides the remote port (default `19847`); it must match the app launch. `--token` can override the environment token, but using the environment keeps it out of the inspector CLI's process arguments. The app listens only on loopback. On ordinary command exit or a query error, the CLI tears down its forward.
+
+A snapshot includes the presented element tree, accessibility, and insets in logical points (`safeArea` is top, right, bottom, left; `keyboardInset` is the keyboard's bottom overlap). Use `--record` while interacting with the app to capture frames; recording alone does not make an idle app redraw.
 
 ## Linux build prerequisites
 
