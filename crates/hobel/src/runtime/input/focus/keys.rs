@@ -52,6 +52,29 @@ impl RuntimeCore {
         took
     }
 
+    pub(in crate::runtime) fn dispatch_press(
+        &mut self,
+        app: &mut dyn AppDriver,
+        tx: &mut Tx,
+        path: &str,
+        button: crate::PointerButton,
+        touch: bool,
+        point: Option<crate::PointerEvent>,
+    ) -> bool {
+        let Some(i) = self.node_index(path) else { return false };
+        let Some(f) = self.tree.nodes[i].handlers.on_press.clone() else { return false };
+        log_event!(self, "press {path}");
+        tx.button = button;
+        tx.touch_tap = touch;
+        tx.press_point = point;
+        #[cfg(any(target_os = "android", test))]
+        if button == crate::PointerButton::Primary && self.tree.nodes[i].focus.default {
+            self.record_android_autofill_submit(app, i);
+        }
+        f(app.states(), tx);
+        true
+    }
+
     /// Return with no modifiers presses the window's default button (`El::default_button`)
     /// unless the focused element takes Return itself. Text fields decide in `with_focused`.
     pub(in crate::runtime) fn default_button_key(&mut self, app: &mut dyn AppDriver, ev: &KeyEvent, tx: &mut Tx, layer_scope: Option<usize>) -> bool {
@@ -72,6 +95,8 @@ impl RuntimeCore {
         if tx.key_repeat { return true; }
         let f = self.tree.nodes[i].handlers.on_press.clone().unwrap();
         log_event!(self, "default {}", self.tree.nodes[i].path);
+        #[cfg(any(target_os = "android", test))]
+        self.record_android_autofill_submit(app, i);
         f(app.states(), tx);
         true
     }

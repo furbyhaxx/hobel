@@ -32,6 +32,7 @@ use super::system_api;
 use self::emit::post_wake_from_any_thread;
 
 mod app_context;
+mod autofill;
 mod emit;
 mod jni;
 mod message_dialog;
@@ -80,6 +81,7 @@ pub(super) struct ViewBridge {
     perform_haptic: jmethodID,
     set_ime_state: jmethodID,
     update_ime_selection: jmethodID,
+    autofill: autofill::Methods,
     schedule_a11y_wake_after: jmethodID,
     cancel_a11y_wake: jmethodID,
     pub(super) api_level: i32,
@@ -101,6 +103,7 @@ unsafe impl Sync for ViewBridge {}
 pub(super) struct Host {
     state: State,
     selection: super::selection::State,
+    autofill: super::autofill::State,
     started_at: crate::time::Instant,
     pub(super) stack: PageStack,
     surface: Option<AndroidSurface>,
@@ -138,6 +141,7 @@ impl Host {
         Self {
             state,
             selection: super::selection::State::default(),
+            autofill: super::autofill::State::default(),
             started_at: crate::time::now(),
             stack,
             surface: None,

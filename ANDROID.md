@@ -216,6 +216,19 @@ visible area. Use `Dialog::footer` for actions that should stay visible while th
 body scrolls, or `Dialog::bottom_aligned` for a sheet. On Android 11 and later,
 overlays follow the system keyboard animation.
 
+### Autofill text fields
+
+Set `.autofill(Autofill::Username)` on the sign-in field and
+`.secure().autofill(Autofill::CurrentPassword)` on the password field. Bind both fields to their
+`TextEdit` with `.on_edit(...)`. Android 8.0 and later can fill them together when the user has an
+autofill service enabled. Use `Autofill::NewPassword` for sign-up or password changes and
+`Autofill::OneTimeCode` for verification codes.
+
+Only explicitly hinted fields are shared. `Autofill::Off` excludes a field. To separate forms on
+the same page, wrap each in `.role("form")`; dialogs also define a separate scope. Use
+`El::on_submit` on a field or `.default_button()` on the form's submit button to let Android
+offer to save the submitted values.
+
 ### Notifications
 
 To ask for permission and post notifications with [`hobel-notify`](crates/hobel-notify), target

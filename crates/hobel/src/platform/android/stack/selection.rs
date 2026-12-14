@@ -10,7 +10,7 @@ impl PageStack {
     }
 
     /// Runs `f` on the top page's runtime; `None` when there is no top page or runtime.
-    fn top_core<R>(
+    pub(super) fn top_core<R>(
         &mut self,
         f: impl FnOnce(&mut RuntimeCore, &mut dyn AppDriver) -> R,
     ) -> Option<R> {

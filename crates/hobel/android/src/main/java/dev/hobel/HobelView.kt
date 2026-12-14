@@ -18,6 +18,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.text.InputType
+import android.util.SparseArray
 import android.view.Choreographer
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -26,10 +27,12 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewConfiguration
+import android.view.ViewStructure
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
+import android.view.autofill.AutofillValue
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -122,6 +125,7 @@ open class HobelView(
 
     private val authSession = HobelAuthSession(::nativeAuthSessionResult)
     private var destroyed = false
+    private val autofillBridge = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) HobelAutofill(this) else null
 
     init {
         System.loadLibrary(libName)
@@ -142,6 +146,7 @@ open class HobelView(
         isFocusable = true
         isFocusableInTouchMode = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) importantForAutofill = IMPORTANT_FOR_AUTOFILL_YES
         if (Build.VERSION.SDK_INT >= 30) {
             HobelImeAnimation.install(this, ::dispatchInsets)
         } else {
@@ -184,6 +189,33 @@ open class HobelView(
         super.onWindowFocusChanged(hasWindowFocus)
         nativeFocusChanged(hasWindowFocus)
     }
+
+    override fun onProvideAutofillVirtualStructure(structure: ViewStructure, flags: Int) {
+        super.onProvideAutofillVirtualStructure(structure, flags)
+        if (!destroyed && autofillBridge?.enabled == true) nativeProvideAutofillStructure(structure)
+    }
+
+    override fun autofill(values: SparseArray<AutofillValue>) {
+        if (!destroyed) autofillBridge?.apply(values) { ids, text ->
+            if (!destroyed) nativeApplyAutofill(ids, text)
+        }
+    }
+
+    private fun addAutofillField(
+        structure: ViewStructure, index: Int, count: Int, id: Int,
+        left: Int, top: Int, right: Int, bottom: Int, inputType: Int,
+        focused: Boolean, visible: Boolean, hints: Array<String>, value: String,
+    ) {
+        autofillBridge?.addField(structure, index, count, id, left, top, right, bottom, inputType, focused, visible, hints, value)
+    }
+
+    private fun autofillEntered(id: Int, left: Int, top: Int, right: Int, bottom: Int) {
+        autofillBridge?.entered(id, left, top, right, bottom)
+    }
+
+    private fun autofillExited(id: Int) { autofillBridge?.exited(id) }
+    private fun autofillValueChanged(id: Int, value: String) { autofillBridge?.valueChanged(id, value) }
+    private fun autofillCommit() { autofillBridge?.commit() }
 
     override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = a11yProvider
 
@@ -1277,6 +1309,9 @@ open class HobelView(
         cancelFrame()
         nativeDestroy()
     }
+
+    private external fun nativeProvideAutofillStructure(structure: ViewStructure)
+    private external fun nativeApplyAutofill(virtualIds: IntArray, values: Array<String>)
 
     private external fun nativeBiometricResult(id: Long, code: Int, message: String?)
     private external fun nativeAttachMediaContext(context: Context)

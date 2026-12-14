@@ -80,6 +80,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
             jni_method(c"nativeAttachMediaContext", c"(Landroid/content/Context;)V", native_attach_media_context as *const () as *mut c_void),
         ];
         methods.extend(input::jni::native_methods());
+        methods.extend(super::autofill::native_methods());
         methods.extend(a11y::native_methods());
         methods.extend(selection_jni::native_methods());
         methods.extend(super::preferences_jni::native_methods());
@@ -135,6 +136,7 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
         let perform_haptic = get_method(c"performHaptic", c"(I)V");
         let set_ime_state = get_method(c"setImeState", c"(ZZII)V");
         let update_ime_selection = get_method(c"updateImeSelection", c"(IIII)V");
+        let autofill = super::autofill::Methods::new(get_method);
         let schedule_a11y_wake_after = get_method(c"scheduleA11yWakeAfter", c"(JJ)V");
         let cancel_a11y_wake = get_method(c"cancelA11yWake", c"()V");
         let start_document_pick = get_method(
@@ -155,6 +157,7 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
             || cancel_a11y_wake.is_null()
             || start_document_pick.is_null()
             || open_document_fd.is_null()
+            || autofill.is_none()
         {
             if let Some(del) = (**env).DeleteLocalRef { del(env, cls); }
             return None;
@@ -190,6 +193,7 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
             perform_haptic,
             set_ime_state,
             update_ime_selection,
+            autofill: autofill?,
             schedule_a11y_wake_after,
             cancel_a11y_wake,
             api_level,

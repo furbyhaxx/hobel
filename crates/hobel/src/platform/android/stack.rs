@@ -35,6 +35,8 @@ use super::picker::PickStep;
 use super::surface::AndroidSurface;
 
 #[cfg(target_os = "android")]
+mod autofill;
+#[cfg(target_os = "android")]
 mod file_picker;
 #[cfg(target_os = "android")]
 mod selection;
@@ -702,7 +704,7 @@ impl PageStack {
         &mut self,
         surface: &mut AndroidSurface,
         frame_time_nanos: i64,
-    ) -> Option<(EmbedFrame, Vec<Haptic>, PickStep, (EditorSnapshot, WindowSync))> {
+    ) -> Option<(EmbedFrame, Vec<Haptic>, PickStep, (EditorSnapshot, WindowSync), Option<(usize, super::autofill::Submission)>)> {
         let _ = self.pump();
         let top_slot = *self.visible_stack.last()?;
         let env = self.env;
@@ -721,13 +723,14 @@ impl PageStack {
                 return None;
             }
         };
+        let autofill_submission = self.take_autofill_submission();
         if self.pump() {
             frame.animating = true;
         }
         let editor = self
             .top_page_mut()
             .map_or((EditorSnapshot::default(), WindowSync::NONE), |p| p.sample_editor());
-        Some((frame, haptics, pick_step, editor))
+        Some((frame, haptics, pick_step, editor, autofill_submission))
     }
 
     /// Runs `on_close` on all visible pages (top-to-bottom) and drops every page.

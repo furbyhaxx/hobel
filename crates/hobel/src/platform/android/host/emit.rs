@@ -180,6 +180,7 @@ pub(super) fn dispatch(
     let mut pending_picks: Vec<(Arc<Mutex<Option<ViewBridge>>>, PickRequest)> = Vec::new();
     let mut shutdown_bridge = ShutdownBridgeGuard { env, bridge: None };
     let mut pending_ui: Option<(Arc<Mutex<Option<ViewBridge>>>, f32, Presentation)> = None;
+    let mut pending_autofill = None;
     #[cfg(feature = "accessibility")]
     let mut queued_a11y_events: Option<accesskit_android::QueuedEvents> = None;
     let is_suspend = matches!(event, Event::Paused | Event::VisibilityChanged(false) | Event::SurfaceDestroyed | Event::Destroy);
@@ -188,7 +189,9 @@ pub(super) fn dispatch(
     HOST.with(|slot| {
         let mut borrow = slot.borrow_mut();
         let Some(host) = borrow.as_mut() else { return };
+        let mut autofill_events = Vec::new();
         if is_suspend {
+            host.autofill.clear(&mut autofill_events);
             let (apply, _) = step_selection(host, selection::Event::Suspend);
             if let Some(p) = apply {
                 pending_ui = Some((Arc::clone(&host.bridge), host.current_scale(), p));
@@ -344,7 +347,11 @@ pub(super) fn dispatch(
                     let frame_result = host.surface.as_mut().and_then(|surface| {
                         host.stack.draw_top(surface, frame_time_nanos)
                     });
-                    if let Some((outcome, pending_haptics, pick_step, (editor, window_sync))) = frame_result {
+                    if let Some((outcome, pending_haptics, pick_step, (editor, window_sync), autofill_submission)) = frame_result {
+                        if let Some((page, submission)) = autofill_submission {
+                            host.autofill.submit(page, submission, &mut autofill_events);
+                        }
+                        host.stack.sync_autofill(&mut host.autofill, &mut autofill_events);
                         if !pending_haptics.is_empty()
                             && let Some(v) = host.bridge.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
                         {
@@ -429,6 +436,7 @@ pub(super) fn dispatch(
                 pending_keep_awake = Some(keep_awake);
             }
         }
+        pending_autofill = super::autofill::Pending::new(env, host, autofill_events);
         if shutdown {
             let keep_awake = host.keep_awake;
             shutdown_bridge.bridge = host.take_bridge_for_shutdown(env);
@@ -436,6 +444,10 @@ pub(super) fn dispatch(
             *borrow = None;
         }
     });
+
+    if let Some(autofill) = pending_autofill {
+        autofill.dispatch(env);
+    }
 
     if let Some(keep_awake) = pending_keep_awake {
         if let Some(view) = shutdown_bridge.bridge.as_ref() {

@@ -64,6 +64,9 @@ impl InputMode {
 /// Password Manager, Firefox Lockwise, and third-party password managers can offer and fill
 /// credentials into both fields simultaneously.
 ///
+/// Android 8.0 and later expose explicitly hinted, editable fields to the device's autofill
+/// service. Pair a username and a password in the same form to fill them together.
+///
 /// ```
 /// # use hobel::{Autofill, InputMode, TextEdit, TextStyle, text_input};
 /// # let edit = TextEdit::default();
@@ -74,7 +77,7 @@ impl InputMode {
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Autofill {
-    /// Disables browser autofill (`autocomplete="off"`).
+    /// Disables autofill for the field (`autocomplete="off"` on the web).
     Off,
     /// Account username or sign-in identifier (`autocomplete="username"`).
     Username,

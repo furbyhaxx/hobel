@@ -10,6 +10,7 @@
 
 #[cfg(target_os = "android")]
 mod a11y;
+pub(crate) mod autofill;
 mod back;
 #[cfg(target_os = "android")]
 pub(crate) mod bridge;
