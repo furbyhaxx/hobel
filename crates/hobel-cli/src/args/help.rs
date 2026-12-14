@@ -135,18 +135,21 @@ Usage:
 Usage:
   hobel screenshot [-o <out.png>] [--scene <name>] [--size <WxH>] [--tree] [--script <path>]
 ",
-        Some("inspect") => "Inspect a running debug or tooling desktop app started with HOBEL_INSPECT=1.
+        Some("inspect") => "Inspect a running desktop or mobile debug app.
 
 Usage:
-  hobel inspect [--socket <path|port>] [--snapshot | --pick <x,y> | --frames | --record <frames>]
+  hobel inspect [--socket <path|port> | --device <serial|id> [--port <port>]] [--token <token>]
+                [--snapshot | --pick <x,y> | --frames | --record <frames>]
                 [--highlight <key>] [--hover <key>] [--motion-scale <0.1..1>]
                 [--duration-ms <0..59000>]
 
 Print JSON. --snapshot is the default unless only temporary controls are given.
 --record captures 1..240 frames. Controls and recording last --duration-ms
 (default 1000); controls reset on disconnect. --frames reads retained frames.
-Unix discovers a single socket in XDG_RUNTIME_DIR (or /tmp). On other
-platforms, pass --socket <port> and set HOBEL_INSPECT_TOKEN to the app's token.
+Unix can discover one desktop socket in XDG_RUNTIME_DIR (or /tmp).
+For TCP, pass --socket <port> and HOBEL_INSPECT_TOKEN (or --token).
+For mobile, --device (also -d) uses an adb or iOS USB tunnel, or simulator
+loopback. --port defaults to 19847. Launch the app with the same port and token.
 ",
         Some("skill") => "List or install Hobel's embedded Agent Skills (`hobel` hub + `hobel-*` satellites).
 

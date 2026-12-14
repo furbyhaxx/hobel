@@ -27,6 +27,12 @@ mod ime_window_tests;
 pub(crate) mod input;
 #[cfg(test)]
 mod input_tests;
+#[cfg(all(
+    any(target_os = "android", test),
+    any(debug_assertions, feature = "tooling"),
+    not(target_arch = "wasm32")
+))]
+mod inspect;
 #[cfg(target_os = "android")]
 mod jni_strings;
 #[cfg(target_os = "android")]

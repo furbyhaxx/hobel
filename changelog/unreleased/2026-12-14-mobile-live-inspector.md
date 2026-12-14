@@ -1,0 +1,1 @@
+- `hobel inspect` can now attach to Android and iOS debug apps through authenticated loopback connections, without redrawing an idle app for read-only queries. Use `--device` for adb, an iOS simulator, or an iOS USB tunnel.

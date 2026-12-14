@@ -54,6 +54,8 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
 
         let mut methods = vec![
             jni_method(c"nativeInit", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", native_init as *const () as *mut c_void),
+            jni_method(c"nativeStartInspector", c"(ZILjava/lang/String;)V", native_start_inspector as *const () as *mut c_void),
+            jni_method(c"nativeInspectWake", c"()V", native_inspect_wake as *const () as *mut c_void),
             jni_method(c"nativeSurfaceCreated", c"(Landroid/view/Surface;IIFZ)V", native_surface_created as *const () as *mut c_void),
             jni_method(c"nativeSurfaceChanged", c"(IIF)V", native_surface_changed as *const () as *mut c_void),
             jni_method(c"nativeSurfaceDestroyed", c"()V", native_surface_destroyed as *const () as *mut c_void),
@@ -132,6 +134,8 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
         let cancel_frame = get_method(c"cancelFrame", c"()V");
         let schedule_wake_after = get_method(c"scheduleWakeAfter", c"(J)V");
         let post_wake = get_method(c"postWake", c"()V");
+        #[cfg(any(debug_assertions, feature = "tooling"))]
+        let post_inspect_wake = get_method(c"postInspectWake", c"()V");
         let perform_haptic = get_method(c"performHaptic", c"(I)V");
         let set_ime_state = get_method(c"setImeState", c"(ZZII)V");
         let update_ime_selection = get_method(c"updateImeSelection", c"(IIII)V");
@@ -187,6 +191,8 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
             cancel_frame,
             schedule_wake_after,
             post_wake,
+            #[cfg(any(debug_assertions, feature = "tooling"))]
+            post_inspect_wake,
             perform_haptic,
             set_ime_state,
             update_ime_selection,
@@ -297,6 +303,47 @@ unsafe extern "system" fn native_init(
             unsafe { bridge::call_void_bool(env, obj.obj(), method, translucent) };
         }
     })
+}
+
+unsafe extern "system" fn native_start_inspector(
+    _env: *mut JNIEnv,
+    _: jobject,
+    _debuggable: jboolean,
+    _port: jint,
+    _token: jstring,
+) {
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    jni_guard((), || {
+        if _debuggable != JNI_TRUE {
+            return;
+        }
+        // SAFETY: the string and environment belong to this call on the Android UI thread.
+        let token = unsafe { bridge::from_jstring(_env, _token) };
+        let Some(config) = super::super::inspect::config(true, _port, token) else {
+            return;
+        };
+        HOST.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(host) = borrow.as_mut() else { return };
+            let bridge = Arc::clone(&host.bridge);
+            host.stack
+                .start_inspector(config, move || super::emit::post_inspect_wake(&bridge));
+        });
+    });
+}
+
+unsafe extern "system" fn native_inspect_wake(_env: *mut JNIEnv, _this: jobject) {
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    jni_guard((), || {
+        let redraw = HOST.with(|slot| {
+            slot.borrow_mut()
+                .as_mut()
+                .is_some_and(|host| host.stack.inspect_request())
+        });
+        if redraw {
+            let _ = dispatch(_env, _this, Event::Wake, ptr::null_mut());
+        }
+    });
 }
 
 unsafe extern "system" fn native_surface_created(

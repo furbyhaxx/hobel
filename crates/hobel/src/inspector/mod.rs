@@ -10,10 +10,36 @@ use crate::time::Instant;
 use probe::Probe;
 use protocol::{Request, Response};
 use serde_json::json;
-use server::{Message, Server};
+use server::Message;
+#[cfg(not(target_os = "android"))]
+use server::Server;
+#[cfg(target_os = "android")]
+pub(crate) use server::{Message as AndroidMessage, Server as AndroidServer};
 
+#[cfg(any(test, target_os = "android", target_os = "ios"))]
+pub(crate) struct TcpConfig {
+    pub(crate) port: std::num::NonZeroU16,
+    pub(crate) token: String,
+}
+
+#[cfg(any(test, target_os = "android", target_os = "ios"))]
+impl TcpConfig {
+    pub(crate) fn new(port: u16, token: Option<String>) -> Option<Self> {
+        Some(Self {
+            port: std::num::NonZeroU16::new(port)?,
+            token: token.filter(|token| valid_token(token))?,
+        })
+    }
+}
+
+fn valid_token(token: &str) -> bool {
+    !token.is_empty() && !token.contains(['\r', '\n'])
+}
+
+#[derive(Default)]
 pub(super) struct Inspector {
-    server: Server,
+    #[cfg(not(target_os = "android"))]
+    server: Option<Server>,
     probe: Probe,
     highlight: Option<(u64, String)>,
     hover: Option<(u64, String)>,
@@ -34,43 +60,57 @@ struct FrameStart {
 }
 
 impl RuntimeCore {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub(crate) fn start_inspector(
         &mut self,
         slot: usize,
         wake: impl Fn() -> bool + Send + Sync + 'static,
     ) {
-        match Server::start(slot, wake) {
+        self.install_inspector(Server::start(slot, wake));
+    }
+
+    #[cfg(any(all(test, not(target_os = "android")), target_os = "ios"))]
+    pub(crate) fn start_inspector_tcp(
+        &mut self,
+        port: u16,
+        token: String,
+        wake: impl Fn() -> bool + Send + Sync + 'static,
+    ) {
+        if self.host.inspector.is_some() {
+            return;
+        }
+        self.install_inspector(Server::start_tcp(port, token, wake));
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn install_inspector(&mut self, server: std::io::Result<Server>) {
+        match server {
             Ok(server) => {
                 self.host.inspector = Some(Box::new(Inspector {
-                    server,
-                    probe: Probe::default(),
-                    highlight: None,
-                    hover: None,
-                    scale: None,
-                    start: None,
-                }))
+                    server: Some(server),
+                    ..Inspector::default()
+                }));
             }
             Err(e) => eprintln!("hobel inspect: {e}"),
         }
     }
 
+    #[cfg(not(target_os = "android"))]
     pub(crate) fn inspect_request(&mut self) -> bool {
-        let Some(inspector) = self.host.inspector.as_mut() else {
-            return false;
-        };
-        match inspector.server.inbox.try_recv() {
-            Ok(Message::Closed(id)) => {
-                inspector.probe.disconnect(id);
-                let mut redraw = false;
-                for target in [&mut inspector.highlight, &mut inspector.hover] {
-                    redraw |= target.take_if(|(owner, _)| *owner == id).is_some();
-                }
-                if let Some(scale) = inspector.scale.take_if(|s| s.owner == id) {
-                    self.time_scale = scale.app;
-                }
-                redraw
-            }
-            Ok(Message::Query(id, request, reply)) => {
+        let message = self
+            .host
+            .inspector
+            .as_ref()
+            .and_then(|inspector| inspector.server.as_ref())
+            .and_then(|server| server.inbox.try_recv().ok());
+        message.is_some_and(|message| self.inspect_message(message))
+    }
+
+    pub(crate) fn inspect_message(&mut self, message: Message) -> bool {
+        match message {
+            Message::Closed(id) => self.inspect_disconnect(id),
+            Message::Query(id, request, reply) => {
+                let inspector = self.host.inspector.get_or_insert_with(Box::default);
                 let mut redraw = false;
                 let response = match request {
                     Request::Snapshot => {
@@ -136,8 +176,22 @@ impl RuntimeCore {
                 reply.send(response).ok();
                 redraw
             }
-            Err(_) => false,
         }
+    }
+
+    pub(crate) fn inspect_disconnect(&mut self, id: u64) -> bool {
+        let Some(inspector) = self.host.inspector.as_mut() else {
+            return false;
+        };
+        inspector.probe.disconnect(id);
+        let mut redraw = false;
+        for target in [&mut inspector.highlight, &mut inspector.hover] {
+            redraw |= target.take_if(|(owner, _)| *owner == id).is_some();
+        }
+        if let Some(scale) = inspector.scale.take_if(|s| s.owner == id) {
+            self.time_scale = scale.app;
+        }
+        redraw
     }
 
     pub(super) fn inspector_app_scale(&self) -> Option<f32> {

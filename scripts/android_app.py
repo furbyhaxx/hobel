@@ -30,6 +30,7 @@ SDK_INSTALL = 'sdkmanager "platforms;android-35" "build-tools;36.0.0" "ndk;28.2.
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 A = f"{{{ANDROID_NS}}}"
 ACTIVITY = "dev.hobel.HobelActivity"
+INSPECT_ALIAS = "dev.hobel.HobelInspect"
 JOB_SERVICE = "dev.hobel.HobelJobService"
 CLIPBOARD = "dev.hobel.HobelClipboardProvider"
 CAPTURE_PROVIDER = "dev.hobel.HobelCaptureProvider"
@@ -526,6 +527,32 @@ def rust_library(
     return destination
 
 
+def enable_debug_inspector(root: ET.Element, application: ET.Element) -> None:
+    if any(
+        child.get(A + "name") == INSPECT_ALIAS
+        for child in application
+        if child.tag in ("activity", "activity-alias")
+    ):
+        raise AndroidError(f"{INSPECT_ALIAS} is reserved for Hobel debug APKs")
+    application.attrib.setdefault(A + "debuggable", "true")
+    internet = "android.permission.INTERNET"
+    permission = root.find(f"uses-permission[@{A}name='{internet}']")
+    if permission is None:
+        permission = ET.Element("uses-permission", {A + "name": internet})
+        root.insert(list(root).index(application), permission)
+    permission.attrib.pop(A + "maxSdkVersion", None)
+    ET.SubElement(
+        application,
+        "activity-alias",
+        {
+            A + "name": INSPECT_ALIAS,
+            A + "targetActivity": ACTIVITY,
+            A + "exported": "true",
+            A + "permission": "android.permission.DUMP",
+        },
+    )
+
+
 def manifest_for(
     app: AppCrate, args: argparse.Namespace, template: str
 ) -> tuple[ET.Element, str, int]:
@@ -576,6 +603,12 @@ def manifest_for(
         application.set(A + "icon", "@mipmap/hobel_launcher")
         application.set(A + "roundIcon", "@mipmap/hobel_launcher")
     activity = application.find(f"activity[@{A}name='{ACTIVITY}']")
+    if (
+        activity is not None
+        and not args.release
+        and application.get(A + "debuggable") != "false"
+    ):
+        enable_debug_inspector(root, application)
     if activity is not None:
         meta = activity.find(f"meta-data[@{A}name='dev.hobel.lib_name']")
         if meta is None:

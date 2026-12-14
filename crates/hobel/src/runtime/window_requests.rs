@@ -8,7 +8,7 @@ use super::*;
 pub(crate) struct HostState {
     #[cfg(all(
         any(debug_assertions, feature = "tooling"),
-        not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))
+        not(target_arch = "wasm32")
     ))]
     pub(in crate::runtime) inspector: Option<Box<inspector::Inspector>>,
     /// The view's UI zoom and the window it applies to (`Cx::zoom`).
@@ -226,7 +226,7 @@ impl HostState {
         Self {
             #[cfg(all(
                 any(debug_assertions, feature = "tooling"),
-                not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))
+                not(target_arch = "wasm32")
             ))]
             inspector: None,
             zoom: zoom::Zoom {

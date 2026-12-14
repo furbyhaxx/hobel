@@ -42,6 +42,8 @@ use super::text::input::{self as text_input_host, TextInputHost};
 use super::text::session::{ActiveSession, SessionEffect, SessionId, SessionManager};
 use super::touch;
 
+#[cfg(any(debug_assertions, feature = "tooling"))]
+mod inspect;
 mod lifecycle;
 mod tint;
 mod top;
@@ -490,6 +492,8 @@ unsafe fn run_event(
                         eprintln!("hobel: iOS CAMetalLayer attach failed: {err}");
                         queue.push_back(Event::WindowDetached);
                     } else {
+                        #[cfg(any(debug_assertions, feature = "tooling"))]
+                        inspect::start(inner.app.as_mut(), Arc::clone(slot));
                         #[cfg(feature = "accessibility")]
                         if accessibility::is_assistive_running() {
                             inner.a11y.activate();
@@ -1196,7 +1200,8 @@ pub(super) unsafe fn destroy_view(view: *mut c_void) {
     // SAFETY: `view` is a strongly retained live `HobelView` on the main thread.
     unsafe { step_view_retained(&view, Event::Destroy) };
 }
-#[cfg(feature = "accessibility")]
+
+#[cfg(any(feature = "accessibility", debug_assertions, feature = "tooling"))]
 pub(super) unsafe fn with_inner_mut<R>(
     view: *mut AnyObject,
     f: impl FnOnce(&AnyObject, &Arc<WakeSlot>, &mut ViewInner) -> R,

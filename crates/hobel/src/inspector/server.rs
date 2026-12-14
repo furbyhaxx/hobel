@@ -1,7 +1,7 @@
 //! One sleeping acceptor per inspected window. Each client has at most one outstanding request.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::Shutdown;
+use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
@@ -10,10 +10,8 @@ use mio::{Events, Interest, Poll, Token, Waker};
 use serde_json::Value;
 
 use super::protocol::{Request, Response};
-#[cfg(not(unix))]
-use std::net::{TcpListener as Listener, TcpStream as Stream};
-#[cfg(unix)]
-use std::os::unix::net::{UnixListener as Listener, UnixStream as Stream};
+#[cfg(all(unix, not(any(target_os = "android", target_os = "ios"))))]
+use std::os::unix::net::{UnixListener, UnixStream};
 
 const MAX_CLIENTS: usize = 8;
 const MAX_INPUT: u64 = 64 * 1024;
@@ -21,40 +19,119 @@ const MAX_OUTPUT: usize = 16 * 1024 * 1024;
 const LISTEN: Token = Token(0);
 const STOP: Token = Token(1);
 
-pub(super) enum Message {
+pub(crate) enum Message {
     Query(u64, Request, mpsc::Sender<Response>),
     Closed(u64),
 }
 
-pub(super) struct Server {
-    #[cfg(all(test, unix))]
-    pub(super) ready: mpsc::Receiver<std::path::PathBuf>,
-    pub(super) inbox: mpsc::Receiver<Message>,
+pub(crate) struct Server {
+    #[cfg(all(test, unix, not(any(target_os = "android", target_os = "ios"))))]
+    pub(super) ready: Option<mpsc::Receiver<std::path::PathBuf>>,
+    #[cfg(test)]
+    pub(super) tcp_port: Option<u16>,
+    pub(crate) inbox: mpsc::Receiver<Message>,
     stop: Waker,
     worker: Option<thread::JoinHandle<()>>,
 }
 
 impl Server {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub(super) fn start(
         slot: usize,
         wake: impl Fn() -> bool + Send + Sync + 'static,
     ) -> io::Result<Self> {
+        #[cfg(not(unix))]
+        {
+            let mut bytes = [0; 16];
+            getrandom::fill(&mut bytes).map_err(io::Error::other)?;
+            let secret = format!("{:032x}", u128::from_ne_bytes(bytes));
+            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+            let port = listener.local_addr()?.port();
+            let server = Self::tcp(listener, secret.clone(), wake)?;
+            eprintln!(
+                "hobel inspect window {slot}: HOBEL_INSPECT_TOKEN={secret} hobel inspect --socket {port}"
+            );
+            Ok(server)
+        }
+        #[cfg(unix)]
+        {
+            #[cfg(test)]
+            let (bound, ready) = mpsc::channel();
+            let server = Self::spawn(wake, move |poll, send| {
+                let (listener, published) = local::bind(slot)?;
+                listener.set_nonblocking(true)?;
+                let mut source = mio::net::UnixListener::from_std(listener);
+                poll.registry()
+                    .register(&mut source, LISTEN, Interest::READABLE)?;
+                #[cfg(test)]
+                bound.send(published.0.clone()).ok();
+                let _published = published;
+                listen(poll, send, None, || {
+                    source.accept().map(|(peer, _)| UnixStream::from(peer))
+                })
+            })?;
+            #[cfg(test)]
+            let server = {
+                let mut server = server;
+                server.ready = Some(ready);
+                server
+            };
+            Ok(server)
+        }
+    }
+
+    #[cfg_attr(not(any(test, target_os = "android", target_os = "ios")), allow(dead_code))]
+    pub(crate) fn start_tcp(
+        port: u16,
+        token: String,
+        wake: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> io::Result<Self> {
+        if !super::valid_token(&token) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid inspector token",
+            ));
+        }
+        Self::tcp(TcpListener::bind((Ipv4Addr::LOCALHOST, port))?, token, wake)
+    }
+
+    fn tcp(
+        listener: TcpListener,
+        token: String,
+        wake: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> io::Result<Self> {
+        #[cfg(test)]
+        let port = listener.local_addr()?.port();
+        listener.set_nonblocking(true)?;
+        let mut source = mio::net::TcpListener::from_std(listener);
+        let server = Self::spawn(wake, move |poll, send| {
+            poll.registry()
+                .register(&mut source, LISTEN, Interest::READABLE)?;
+            listen(poll, send, Some(Arc::from(token)), || {
+                source.accept().map(|(peer, _)| TcpStream::from(peer))
+            })
+        })?;
+        #[cfg(test)]
+        let server = {
+            let mut server = server;
+            server.tcp_port = Some(port);
+            server
+        };
+        Ok(server)
+    }
+
+    fn spawn(
+        wake: impl Fn() -> bool + Send + Sync + 'static,
+        run: impl FnOnce(Poll, SendMessage) -> io::Result<()> + Send + 'static,
+    ) -> io::Result<Self> {
         let poll = Poll::new()?;
         let stop = Waker::new(poll.registry(), STOP)?;
         let (tx, inbox) = mpsc::sync_channel(MAX_CLIENTS * 2);
-        #[cfg(all(test, unix))]
-        let (bound, ready) = mpsc::channel();
         let send = Arc::new(move |msg| tx.send(msg).is_ok() && wake());
         let worker = thread::Builder::new()
             .name("hobel-inspect".into())
             .spawn(move || {
-                if let Err(err) = listen(
-                    slot,
-                    poll,
-                    send,
-                    #[cfg(all(test, unix))]
-                    bound,
-                ) {
+                if let Err(err) = run(poll, send) {
                     eprintln!("hobel inspect: {err}");
                 }
             })?;
@@ -62,8 +139,10 @@ impl Server {
             inbox,
             stop,
             worker: Some(worker),
-            #[cfg(all(test, unix))]
-            ready,
+            #[cfg(all(test, unix, not(any(target_os = "android", target_os = "ios"))))]
+            ready: None,
+            #[cfg(test)]
+            tcp_port: None,
         })
     }
 }
@@ -80,39 +159,13 @@ impl Drop for Server {
 
 type SendMessage = Arc<dyn Fn(Message) -> bool + Send + Sync>;
 
-fn listen(
-    slot: usize,
+fn listen<S: Socket>(
     mut poll: Poll,
     send: SendMessage,
-    #[cfg(all(test, unix))] bound: mpsc::Sender<std::path::PathBuf>,
+    token: Option<Arc<str>>,
+    mut accept: impl FnMut() -> io::Result<S>,
 ) -> io::Result<()> {
-    #[cfg(unix)]
-    let (listener, _path) = local::bind(slot)?;
-    #[cfg(not(unix))]
-    let listener = Listener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
-    listener.set_nonblocking(true)?;
-    #[cfg(unix)]
-    let mut source = mio::net::UnixListener::from_std(listener);
-    #[cfg(not(unix))]
-    let mut source = mio::net::TcpListener::from_std(listener);
-    poll.registry()
-        .register(&mut source, LISTEN, Interest::READABLE)?;
-    #[cfg(all(test, unix))]
-    bound.send(_path.0.clone()).ok();
-    #[cfg(unix)]
-    let token: Option<String> = None;
-    #[cfg(not(unix))]
-    let token = {
-        let mut bytes = [0; 16];
-        getrandom::fill(&mut bytes).map_err(io::Error::other)?;
-        let secret = u128::from_ne_bytes(bytes);
-        let port = source.local_addr()?.port();
-        eprintln!(
-            "hobel inspect window {slot}: HOBEL_INSPECT_TOKEN={secret:032x} hobel inspect --socket {port}"
-        );
-        Some(format!("{secret:032x}"))
-    };
-    let peers = Arc::new(Mutex::new(Vec::<(u64, Stream)>::new()));
+    let peers = Arc::new(Mutex::new(Vec::<(u64, S)>::new()));
     let mut events = Events::with_capacity(2);
     let mut id = 0;
     loop {
@@ -124,8 +177,8 @@ fn listen(
             break;
         }
         loop {
-            let stream = match source.accept() {
-                Ok((peer, _)) => Stream::from(peer),
+            let stream = match accept() {
+                Ok(peer) => peer,
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
                 Err(e) => return Err(e),
@@ -151,7 +204,8 @@ fn listen(
                             return None;
                         }
                         rx.recv_timeout(Duration::from_secs(10)).ok()
-                    }).ok();
+                    })
+                    .ok();
                     if active {
                         send(Message::Closed(id));
                     }
@@ -165,22 +219,59 @@ fn listen(
     Ok(())
 }
 
-pub(super) fn serve(
-    mut stream: Stream,
+trait Socket: Read + Write + Send + Sized + 'static {
+    fn try_clone(&self) -> io::Result<Self>;
+    fn configure(&self) -> io::Result<()>;
+    fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()>;
+    fn shutdown(&self, how: Shutdown) -> io::Result<()>;
+}
+
+macro_rules! socket {
+    ($ty:ty) => {
+        impl Socket for $ty {
+            fn try_clone(&self) -> io::Result<Self> {
+                self.try_clone()
+            }
+
+            fn configure(&self) -> io::Result<()> {
+                self.set_nonblocking(false)?;
+                self.set_write_timeout(Some(Duration::from_secs(5)))
+            }
+
+            fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
+                self.set_read_timeout(timeout)
+            }
+
+            fn shutdown(&self, how: Shutdown) -> io::Result<()> {
+                self.shutdown(how)
+            }
+        }
+    };
+}
+
+socket!(TcpStream);
+#[cfg(all(unix, not(any(target_os = "android", target_os = "ios"))))]
+socket!(UnixStream);
+
+fn serve(
+    mut stream: impl Socket,
     token: Option<&str>,
     mut query: impl FnMut(Request) -> Option<Response>,
 ) -> io::Result<()> {
-    stream.set_nonblocking(false)?;
-    stream.set_read_timeout(Some(Duration::from_secs(60)))?;
-    stream.set_write_timeout(Some(Duration::from_secs(5)))?;
+    stream.configure()?;
     let mut input = BufReader::new(stream.try_clone()?);
     let mut line = Vec::new();
     if let Some(token) = token {
-        input.by_ref().take(34).read_until(b'\n', &mut line)?;
+        stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+        input
+            .by_ref()
+            .take(token.len() as u64 + 1)
+            .read_until(b'\n', &mut line)?;
         if line.strip_suffix(b"\n") != Some(token.as_bytes()) {
             return Ok(());
         }
     }
+    stream.set_read_timeout(Some(Duration::from_secs(60)))?;
     let mut previous = None;
     loop {
         line.clear();
@@ -218,7 +309,7 @@ pub(super) fn serve(
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(any(target_os = "android", target_os = "ios"))))]
 mod local {
     use super::*;
     use std::fs;
@@ -235,7 +326,7 @@ mod local {
         }
     }
 
-    pub(super) fn bind(slot: usize) -> io::Result<(Listener, Published)> {
+    pub(super) fn bind(slot: usize) -> io::Result<(UnixListener, Published)> {
         let base = std::env::var_os("XDG_RUNTIME_DIR")
             .filter(|s| !s.is_empty())
             .map(PathBuf::from)
@@ -266,7 +357,7 @@ mod local {
         fs::DirBuilder::new().mode(0o700).create(&private)?;
         let tmp = private.join("s");
         let result = (|| {
-            let listener = Listener::bind(&tmp)?;
+            let listener = UnixListener::bind(&tmp)?;
             fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600))?;
             let meta = fs::symlink_metadata(&tmp)?;
             fs::hard_link(&tmp, &path)?;

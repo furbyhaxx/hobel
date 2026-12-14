@@ -70,7 +70,7 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
             COMPREPLY=( $(compgen -W "-o --out --scene --size --tree --script -p --package --bin --example -F --features --manifest-path --help" -- "$cur") )
             ;;
         inspect)
-            COMPREPLY=( $(compgen -W "--socket --snapshot --pick --frames --record --highlight --hover --motion-scale --duration-ms --help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "--socket -d --device --port --token --snapshot --pick --frames --record --highlight --hover --motion-scale --duration-ms --help" -- "$cur") )
             ;;
         *)
             COMPREPLY=( $(compgen -W "--help" -- "$cur") )
@@ -148,7 +148,7 @@ _hobel() {
                 '*--define[Compile-time HOBEL_DEFINE_<KEY>]:kv:'
             ;;
         inspect)
-            _arguments '--socket[Socket path or loopback port]:path or port:' '--snapshot[Read tree]' '--pick[Pick point]:x,y:' '--frames[Read recorded frames]' '--record[Record frames]:frames:' '--highlight[Highlight key]:key:' '--hover[Hover key]:key:' '--motion-scale[Set motion scale]:scale:' '--duration-ms[Hold duration in milliseconds]:milliseconds:'
+            _arguments '--socket[Socket path or loopback port]:path or port:' '(-d --device)'{-d,--device}'[Android serial or iOS device ID]:device:' '--port[Remote inspector port]:port:' '--token[Inspector token]:token:' '--snapshot[Read tree]' '--pick[Pick point]:x,y:' '--frames[Read recorded frames]' '--record[Record frames]:frames:' '--highlight[Highlight key]:key:' '--hover[Hover key]:key:' '--motion-scale[Set motion scale]:scale:' '--duration-ms[Hold duration in milliseconds]:milliseconds:'
             ;;
         skill)
             if (( CURRENT == 3 )); then
@@ -183,7 +183,7 @@ complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "audit" 
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "doctor" -d "Diagnose local toolchains"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "clean" -d "Clean Cargo and Hobel build outputs"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "screenshot" -d "Render headless PNG or dump element tree"
-complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "inspect" -d "Query a compatible local inspector socket"
+complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "inspect" -d "Query a running desktop or mobile debug app"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "skill" -d "List or install bundled Hobel Agent Skills"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "completions" -d "Print shell completions"
 complete -c hobel -n "__fish_seen_subcommand_from skill" -a "list install"
@@ -191,6 +191,9 @@ complete -c hobel -n "__fish_seen_subcommand_from build" -a "desktop web apk aab
 complete -c hobel -n "__fish_seen_subcommand_from completions" -a "bash zsh fish powershell"
 complete -c hobel -n "__fish_seen_subcommand_from run" -s d -l device -a "desktop web android ios"
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l socket -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -s d -l device -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l port -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l token -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l snapshot
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l pick -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l frames
@@ -220,7 +223,7 @@ const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandNam
             @('bash','zsh','fish','powershell') | Where-Object { $_ -like "$wordToComplete*" }
         }
         'inspect' {
-            @('--socket','--snapshot','--pick','--frames','--record','--highlight','--hover','--motion-scale','--duration-ms','--help') | Where-Object { $_ -like "$wordToComplete*" }
+            @('--socket','-d','--device','--port','--token','--snapshot','--pick','--frames','--record','--highlight','--hover','--motion-scale','--duration-ms','--help') | Where-Object { $_ -like "$wordToComplete*" }
         }
         'skill' {
             @('list','install','--dir','--global','--only','--claude-symlink','--help') | Where-Object { $_ -like "$wordToComplete*" }

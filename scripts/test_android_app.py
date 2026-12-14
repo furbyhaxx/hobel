@@ -117,6 +117,40 @@ class CapabilityManifestTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("fixture", encoding="utf-8")
 
+    def test_inspector_alias_is_protected_and_debug_only(self) -> None:
+        template = Path(__file__).with_name("android-manifest.xml").read_text()
+        a = android_app.A
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self.make_app(Path(tmp))
+            parser = android_app.build_parser("android-app")
+            release, _, _ = android_app.manifest_for(
+                app, parser.parse_args(["--release"]), template
+            )
+            debug, _, _ = android_app.manifest_for(app, parser.parse_args([]), template)
+            for root, enabled in ((release, False), (debug, True)):
+                with self.subTest(debug=enabled):
+                    application = root.find("application")
+                    alias = application.find(
+                        f"activity-alias[@{a}name='dev.hobel.HobelInspect']"
+                    )
+                    self.assertEqual(alias is not None, enabled)
+                    self.assertEqual(application.get(a + "debuggable") == "true", enabled)
+                    self.assertEqual(
+                        root.find(f"uses-permission[@{a}name='android.permission.INTERNET']")
+                        is not None,
+                        enabled,
+                    )
+                    launcher = application.find(
+                        f"activity[@{a}name='dev.hobel.HobelActivity']"
+                    )
+                    self.assertIsNotNone(launcher.find("intent-filter"))
+                    self.assertIsNone(launcher.get(a + "permission"))
+                    if alias is not None:
+                        self.assertEqual(alias.get(a + "targetActivity"), android_app.ACTIVITY)
+                        self.assertEqual(alias.get(a + "permission"), "android.permission.DUMP")
+                        self.assertEqual(alias.get(a + "exported"), "true")
+                        self.assertIsNone(alias.find("intent-filter"))
+
     def test_launcher_entries_manifest_and_staging(self) -> None:
         template = Path(__file__).with_name("android-manifest.xml").read_text()
         shortcut = {
@@ -438,6 +472,7 @@ class CapabilityManifestTests(unittest.TestCase):
             [
                 "android.permission.RECEIVE_BOOT_COMPLETED",
                 "android.permission.ACCESS_NETWORK_STATE",
+                "android.permission.INTERNET",
             ],
         )
 
@@ -471,7 +506,7 @@ class CapabilityManifestTests(unittest.TestCase):
                 self.make_app(Path(tmp)), args, template
             )
         a = android_app.A
-        self.assertEqual(root.findall("uses-permission"), [])
+        self.assertIsNone(root.find(f"uses-permission[@{a}name='android.permission.CAMERA']"))
         provider = root.find(
             f"application/provider[@{a}name='dev.hobel.HobelCaptureProvider']"
         )

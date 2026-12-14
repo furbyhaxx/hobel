@@ -63,6 +63,7 @@ open class HobelView(
     private var imeInputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
     private var imeOptions: Int = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
     private val wakeRunnable = Runnable { nativeWake() }
+    private val inspectWakeRunnable = Runnable { nativeInspectWake() }
     private val timerWakeRunnable = Runnable { nativeWake() }
     private var a11yWakeRunnable: Runnable? = null
     private val clipboard: HobelClipboard
@@ -796,6 +797,15 @@ open class HobelView(
         mainHandler.post(wakeRunnable)
     }
 
+    @Suppress("unused") // Called by the inspector worker through JNI.
+    fun postInspectWake() {
+        mainHandler.post(inspectWakeRunnable)
+    }
+
+    internal fun startInspector(debuggable: Boolean, port: Int, token: String) {
+        nativeStartInspector(debuggable, port, token)
+    }
+
     /**
      * Called by Rust (UI thread) after a drawn frame to play one
      * [android.view.HapticFeedbackConstants] effect on this view without override flags, requiring
@@ -1292,6 +1302,8 @@ open class HobelView(
         downloadsDir: String?,
         languageTags: String,
     )
+    private external fun nativeStartInspector(debuggable: Boolean, port: Int, token: String)
+    private external fun nativeInspectWake()
     private external fun nativeLocalesChanged(languageTags: String)
     private external fun nativeOpenUrl(url: String): Boolean
     private external fun nativeSurfaceCreated(

@@ -87,21 +87,15 @@ fn pick_uses_runtime_paint_order() {
     );
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(any(target_os = "android", target_os = "ios"))))]
 #[test]
 fn unix_socket_queries_runtime_without_committing_a_frame() {
-    use std::io::{BufRead, BufReader, Write};
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixStream;
     use std::sync::mpsc;
     use std::time::Duration;
 
-    fn view(_: &(), _: &mut crate::Cx<()>) -> crate::El {
-        crate::el()
-            .size(100.0, 100.0)
-            .child(crate::el().key("target").size(80.0, 80.0))
-    }
-    let mut runtime = crate::Runtime::new((), view, (100.0, 100.0), crate::Env::new(true, 1.0));
+    let mut runtime = sample_runtime();
     let (wake, events) = mpsc::channel();
     runtime
         .core_mut()
@@ -113,20 +107,86 @@ fn unix_socket_queries_runtime_without_committing_a_frame() {
         .as_ref()
         .unwrap()
         .server
+        .as_ref()
+        .unwrap()
         .ready
+        .as_ref()
+        .unwrap()
         .recv_timeout(Duration::from_secs(2))
         .unwrap();
     assert_eq!(
         std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
         0o600
     );
-    runtime.frame(0.0);
-    let commits = runtime.stats.commits;
-    let mut client = UnixStream::connect(&path).unwrap();
+    let client = UnixStream::connect(&path).unwrap();
+    let reader = std::io::BufReader::new(client.try_clone().unwrap());
     client
         .set_read_timeout(Some(Duration::from_secs(2)))
         .unwrap();
-    let mut reader = BufReader::new(client.try_clone().unwrap());
+    check_inspector(&mut runtime, client, reader, &events);
+    drop(runtime);
+    assert!(!path.exists());
+}
+
+#[cfg(not(target_os = "android"))]
+#[test]
+fn loopback_queries_runtime_without_committing_a_frame() {
+    use std::io::{BufReader, Write};
+    use std::net::{Ipv4Addr, TcpStream};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let mut runtime = sample_runtime();
+    let (wake, events) = mpsc::channel();
+    let token = "my single-line development token longer than 32 bytes";
+    runtime
+        .core_mut()
+        .start_inspector_tcp(0, token.into(), move || wake.send(()).is_ok());
+    let inspector = runtime.core().host.inspector.as_ref().unwrap();
+    let port = inspector.server.as_ref().unwrap().tcp_port.unwrap();
+    let mut client = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+    client
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    writeln!(client, "{token}").unwrap();
+    let reader = BufReader::new(client.try_clone().unwrap());
+    check_inspector(&mut runtime, client, reader, &events);
+}
+
+#[cfg(not(target_os = "android"))]
+fn sample_runtime() -> crate::Runtime<()> {
+    fn view(_: &(), _: &mut crate::Cx<()>) -> crate::El {
+        crate::el()
+            .size(100.0, 100.0)
+            .child(crate::el().key("target").size(80.0, 80.0))
+    }
+    crate::Runtime::new((), view, (100.0, 100.0), crate::Env::new(true, 1.0))
+}
+
+#[cfg(not(target_os = "android"))]
+#[test]
+fn inspector_snapshot_includes_viewport_insets() {
+    let mut runtime = sample_runtime();
+    runtime.set_safe_area([4.0, 8.0, 12.0, 16.0]);
+    runtime.set_keyboard_inset(64.0);
+    runtime.frame(0.0);
+
+    let tree = crate::tooling::tree_json_core(runtime.core(), runtime.core().clock);
+    assert_eq!(tree["safeArea"], json!([4.0, 8.0, 12.0, 16.0]));
+    assert_eq!(tree["keyboardInset"], json!(64.0));
+}
+
+#[cfg(not(target_os = "android"))]
+fn check_inspector(
+    mut runtime: &mut crate::Runtime<()>,
+    mut client: impl std::io::Write,
+    mut reader: impl std::io::BufRead,
+    events: &std::sync::mpsc::Receiver<()>,
+) {
+    use std::time::Duration;
+
+    runtime.frame(0.0);
+    let commits = runtime.stats.commits;
     let mut exchange = |runtime: &mut crate::Runtime<()>, request: Request, redraw: bool| {
         writeln!(client, "{}", request.json()).unwrap();
         events.recv_timeout(Duration::from_secs(2)).unwrap();
@@ -176,12 +236,22 @@ fn unix_socket_queries_runtime_without_committing_a_frame() {
         exchange(&mut runtime, Request::SetMotionScale { scale: 0.4 }, false),
         Response::Ack
     );
+    assert_eq!(
+        exchange(
+            &mut runtime,
+            Request::Hover {
+                key: Some("target".into())
+            },
+            true,
+        ),
+        Response::Ack
+    );
     runtime.invalidate();
     runtime.core_mut().begin_inspector_frame(false, false);
     runtime.frame(0.01);
     let now = crate::time::now();
     runtime.core_mut().finish_inspector_frame(now, now, 0.0);
-    assert_eq!(runtime.instances.len(), count + 1);
+    assert_eq!(runtime.instances.len(), count + 2);
     assert_eq!(runtime.time_scale, 0.4);
     assert!(
         matches!(exchange(&mut runtime, Request::GetFrame {index: 0}, false), Response::FrameRecord(v) if v["rebuilds"] == 1)
@@ -203,25 +273,55 @@ fn unix_socket_queries_runtime_without_committing_a_frame() {
             .probe
             .recording()
     );
-    drop(runtime);
-    assert!(!path.exists());
 }
 
-#[cfg(unix)]
 #[test]
-fn token_is_checked_before_dispatch() {
-    use std::io::Write;
-    use std::os::unix::net::UnixStream;
-    for (token, allowed) in [("wrong", false), ("secret", true)] {
-        let (mut client, peer) = UnixStream::pair().unwrap();
-        writeln!(client, "{token}\n{}", Request::Snapshot.json()).unwrap();
-        client.shutdown(std::net::Shutdown::Write).unwrap();
-        let mut seen = false;
-        super::server::serve(peer, Some("secret"), |_| {
-            seen = true;
-            Some(Response::Ack)
-        })
-        .unwrap();
-        assert_eq!(seen, allowed);
+fn invalid_loopback_credentials_never_reach_the_runtime() {
+    use std::io::{Read, Write};
+    use std::net::{Ipv4Addr, Shutdown, TcpStream};
+    use std::time::Duration;
+
+    use super::server::Server;
+
+    for token in ["", "line\nbreak", "line\rbreak"] {
+        assert_eq!(
+            Server::start_tcp(0, token.into(), || unreachable!())
+                .err()
+                .unwrap()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
+    }
+    let server = Server::start_tcp(0, "expected token".into(), || {
+        panic!("an unauthenticated peer woke the runtime")
+    })
+    .unwrap();
+    let port = server.tcp_port.unwrap();
+    for prefix in [
+        "",
+        "\n",
+        "wrong token\n",
+        "expected token\r\n",
+        "expected token",
+    ] {
+        let mut client = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        let request = format!("{prefix}{}\n", Request::Snapshot.json());
+        client.write_all(request.as_bytes()).unwrap();
+        let _ = client.shutdown(Shutdown::Write);
+        let mut bytes = Vec::new();
+        match client.read_to_end(&mut bytes) {
+            Ok(_) => {}
+            // TCP may reset rather than send EOF if the peer still has unread request bytes.
+            Err(err) if err.kind() == std::io::ErrorKind::ConnectionReset => {}
+            Err(err) => panic!("invalid credentials did not close the connection: {err}"),
+        }
+        assert!(bytes.is_empty());
+        assert!(matches!(
+            server.inbox.try_recv(),
+            Err(std::sync::mpsc::TryRecvError::Empty)
+        ));
     }
 }

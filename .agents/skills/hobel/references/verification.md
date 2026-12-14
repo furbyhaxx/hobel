@@ -80,4 +80,5 @@ $APP --trace run.jsonl
   hobel inspect --highlight save-btn --duration-ms 3000
   hobel inspect --record 60 --duration-ms 2000
   ```
+- **Live mobile inspector:** launch a debug app with a port and session token, then attach with `hobel inspect -d <device-id>`. See “Attach the live inspector” in the CLI reference. Snapshots and picks do not redraw an idle app.
 - **Motion audit (inside a Hobel checkout):** `scripts/motion-audit` checks frame traces for smoothness, snapping, and hitches.

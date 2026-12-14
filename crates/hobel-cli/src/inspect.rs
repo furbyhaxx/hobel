@@ -1,7 +1,8 @@
 //! Local inspector client.
 
 use crate::CliError;
-use crate::args::{InspectArgs, InspectQuery};
+use crate::args::{InspectArgs, InspectQuery, InspectToken};
+use crate::inspect_tunnel::{Connection, Target};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 #[cfg(unix)]
@@ -13,43 +14,64 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 pub(crate) fn run(args: &InspectArgs) -> Result<(), CliError> {
-    #[cfg(unix)]
-    let mut stream = {
-        let socket = match &args.socket {
-            Some(path) => path.clone(),
-            None => discover()?,
-        };
-        UnixStream::connect(&socket)
-            .map_err(|e| CliError::new(format!("{}: {e}", socket.display())))?
+    let result = match Target::resolve(args)? {
+        #[cfg(unix)]
+        Target::Unix(socket) => {
+            let discovered;
+            let socket = if let Some(path) = socket {
+                path
+            } else {
+                discovered = discover()?;
+                &discovered
+            };
+            let stream = UnixStream::connect(socket)
+                .map_err(|e| CliError::new(format!("{}: {e}", socket.display())))?;
+            stream
+                .set_read_timeout(Some(IO_TIMEOUT))
+                .map_err(io_error)?;
+            stream
+                .set_write_timeout(Some(IO_TIMEOUT))
+                .map_err(io_error)?;
+            session(args, &mut &stream, &mut BufReader::new(&stream))?
+        }
+        Target::Tcp(port) => tcp_session(args, port, None)?,
+        Target::Mobile { port, device } => tcp_session(args, port, Some(device))?,
     };
-    #[cfg(not(unix))]
-    let mut stream = {
-        let port: u16 = args
-            .socket
-            .as_ref()
-            .and_then(|p| p.to_str())
-            .and_then(|s| s.parse().ok())
-            .filter(|p| *p != 0)
-            .ok_or_else(|| CliError::usage("--socket needs a loopback port between 1 and 65535"))?;
-        let token = std::env::var("HOBEL_INSPECT_TOKEN").map_err(|_| {
-            CliError::new("set HOBEL_INSPECT_TOKEN to the token printed by the app")
-        })?;
-        let mut stream = std::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port))
-            .map_err(|e| CliError::new(format!("127.0.0.1:{port}: {e}")))?;
-        authenticate(&mut stream, &token)?;
-        stream
-    };
-    stream
-        .set_read_timeout(Some(Duration::from_secs(5)))
-        .map_err(|e| CliError::new(e.to_string()))?;
-    stream
-        .set_write_timeout(Some(Duration::from_secs(5)))
-        .map_err(|e| CliError::new(e.to_string()))?;
-    let reader = stream
-        .try_clone()
-        .map_err(|e| CliError::new(e.to_string()))?;
-    let result = session(args, &mut stream, &mut BufReader::new(reader))?;
     write_result(std::io::stdout().lock(), &result)
+}
+
+const IO_TIMEOUT: Duration = Duration::from_secs(5);
+
+fn io_error(error: std::io::Error) -> CliError {
+    CliError::new(error.to_string())
+}
+
+fn tcp_session(
+    args: &InspectArgs,
+    port: std::num::NonZeroU16,
+    device: Option<&str>,
+) -> Result<Value, CliError> {
+    let from_env;
+    let token = if let Some(token) = &args.token {
+        token
+    } else {
+        let value = std::env::var("HOBEL_INSPECT_TOKEN").map_err(|_| {
+            CliError::usage("provide the inspector token via HOBEL_INSPECT_TOKEN or --token")
+        })?;
+        from_env = InspectToken::new(value)?;
+        &from_env
+    };
+    let connection = Connection::connect(port, device)?;
+    let stream = &connection.stream;
+    stream
+        .set_read_timeout(Some(IO_TIMEOUT))
+        .map_err(io_error)?;
+    stream
+        .set_write_timeout(Some(IO_TIMEOUT))
+        .map_err(io_error)?;
+    let mut writer = stream;
+    authenticate(&mut writer, token)?;
+    session(args, &mut writer, &mut BufReader::new(stream))
 }
 
 fn write_result(mut output: impl Write, result: &Value) -> Result<(), CliError> {
@@ -62,13 +84,9 @@ fn write_result(mut output: impl Write, result: &Value) -> Result<(), CliError> 
     }
 }
 
-#[cfg(any(not(unix), test))]
-fn authenticate(stream: &mut impl Write, token: &str) -> Result<(), CliError> {
-    if token.is_empty() || token.contains(['\r', '\n']) {
-        return Err(CliError::new("invalid HOBEL_INSPECT_TOKEN"));
-    }
+fn authenticate(stream: &mut impl Write, token: &InspectToken) -> Result<(), CliError> {
     stream
-        .write_all(token.as_bytes())
+        .write_all(token.as_str().as_bytes())
         .and_then(|()| stream.write_all(b"\n"))
         .map_err(|e| CliError::new(e.to_string()))
 }

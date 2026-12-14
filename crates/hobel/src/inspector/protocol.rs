@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 pub(super) const VERSION: u64 = 1;
 
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Request {
+pub(crate) enum Request {
     Snapshot,
     PickAt { x: f64, y: f64 },
     Highlight { key: Option<String> },
@@ -96,7 +96,7 @@ impl Request {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Response {
+pub(crate) enum Response {
     TreeSnapshot(Value),
     PickedNode(Option<Value>),
     FrameRecord(Value),

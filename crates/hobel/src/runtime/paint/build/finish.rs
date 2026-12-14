@@ -487,7 +487,7 @@ impl RuntimeCore {
             self.commit.dirty = true;
             self.paint.videos_active = true;
         }
-        #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))))]
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
         self.paint_inspector();
         if self.track_marks { self.marks.resize(self.instances.len(), 0); }
         self.stats.glyphs = glyph_count;

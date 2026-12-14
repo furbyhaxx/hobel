@@ -91,5 +91,5 @@ pub fn mobile_view(s: &MobileState, cx: &mut Cx<MobileState>) -> El {
 - **Android ABI & minSdk:** `arm64-v8a` and `x86_64` only (`armeabi-v7a` unsupported), `minSdk = 26`.
 - **Android IME & forms:** native selection handles, magnifier, floating Cut/Copy/Paste toolbar, `InputMode`, and BiDi work; Android `AutofillManager` (`B-0028`), system `SpellCheckerSession` (`B-0029`), and IME `commitContent` (`B-0034`) are not wired yet.
 - **No built-in FCM remote push or BLE/NFC/sensors/payments** (`B-0036`, `B-0004`); add app-local Kotlin under `<crate>/android/src/` (`build.android.kotlin_src`) when required.
-- **No mobile hot reload or mobile `hobel inspect` yet** (`PLAN-0009`, `B-0037`): iterate rapidly on desktop with `hobel run --mobile phone`, then verify on device with `hobel run -d android`.
+- **No mobile hot reload yet** (`PLAN-0009`): iterate on desktop with `hobel run --mobile phone`. For live Android and iOS inspection, see “Attach the live inspector” in the Hobel skill's CLI reference.
 - **iOS gaps:** `hobel-media` and `hobel-notify` compile to unsupported/no-op stubs on iOS (`B-0003`); `app_shortcuts`, `home_widgets`, and `alarms` are Android-only.

@@ -163,6 +163,11 @@ impl<E: EmbedSurface> FrameHost for EmbedFrameHost<'_, E> {
         let compositing = self.surface.compositor_animating();
         let preserve_shell = self.surface.preserve_shell_requests();
         let (animating, dt, update_ms) = self.surface.with_driver(|clock, rt, app| {
+            #[cfg(all(
+                any(debug_assertions, feature = "tooling"),
+                any(target_os = "android", target_os = "ios")
+            ))]
+            rt.begin_inspector_frame(false, false);
             step_and_flush_at(
                 clock,
                 rt,
@@ -256,6 +261,11 @@ impl<E: EmbedSurface> FrameHost for EmbedFrameHost<'_, E> {
             .step(EmbedSurfaceEvent::Presented);
         let (_, rt) = self.surface.clock_and_rt_mut();
         self.summary = frame_summary_presented(rt, submitted, t0, info.animating);
+        #[cfg(all(
+            any(debug_assertions, feature = "tooling"),
+            any(target_os = "android", target_os = "ios")
+        ))]
+        rt.finish_inspector_frame(t0, submitted, info.update_ms);
     }
 }
 

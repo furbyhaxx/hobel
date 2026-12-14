@@ -59,12 +59,27 @@ unsafe fn cancel_a11y_wake(env: *mut JNIEnv, host: &Host) {
 }
 
 pub(super) fn post_wake_from_any_thread(view_bridge: &Mutex<Option<ViewBridge>>) {
-    let _ = bridge::with_jni_env(|env| {
+    post_view_wake(view_bridge, |view| view.post_wake);
+}
+
+#[cfg(any(debug_assertions, feature = "tooling"))]
+pub(super) fn post_inspect_wake(view_bridge: &Mutex<Option<ViewBridge>>) -> bool {
+    post_view_wake(view_bridge, |view| view.post_inspect_wake)
+}
+
+fn post_view_wake(
+    view_bridge: &Mutex<Option<ViewBridge>>,
+    method: impl FnOnce(&ViewBridge) -> jmethodID,
+) -> bool {
+    bridge::with_jni_env(|env| {
         let guard = view_bridge.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(view) = guard.as_ref() else { return };
+        let Some(view) = guard.as_ref() else { return false };
+        let method = method(view);
+        if method.is_null() { return false; }
         // SAFETY: `env` is attached to this thread and `view` is held alive under `guard`.
-        unsafe { call_void_0(env, view.obj, view.post_wake) };
-    });
+        unsafe { call_void_0(env, view.obj, method) };
+        true
+    }).unwrap_or(false)
 }
 
 pub(super) fn apply_view_schedule(env: *mut JNIEnv, bridge: &Mutex<Option<ViewBridge>>, effect: Effect) {

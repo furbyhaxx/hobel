@@ -103,6 +103,9 @@ fn records_frames_and_holds_controls_on_one_connection() {
     });
     let args = InspectArgs {
         socket: None,
+        device: None,
+        port: None,
+        token: None,
         query: InspectQuery::Record(2),
         duration_ms: 20,
         highlight: Some("button".into()),
@@ -119,10 +122,10 @@ fn records_frames_and_holds_controls_on_one_connection() {
 #[test]
 fn inspector_token_precedes_the_first_json_request() {
     let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
-    let mut client = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let port = std::num::NonZeroU16::new(listener.local_addr().unwrap().port()).unwrap();
     let server = std::thread::spawn(move || {
-        let (stream, _) = listener.accept().unwrap();
-        let mut reader = BufReader::new(stream);
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(&stream);
         let mut line = String::new();
         reader.read_line(&mut line).unwrap();
         assert_eq!(line, "example-token\n");
@@ -132,11 +135,66 @@ fn inspector_token_precedes_the_first_json_request() {
             serde_json::from_str::<Value>(&line).unwrap(),
             json!({"version":1,"type":"Snapshot"})
         );
+        writeln!(
+            stream,
+            "{}",
+            json!({"version":1,"type":"TreeSnapshot","tree":{}})
+        )
+        .unwrap();
     });
-    assert!(authenticate(&mut Vec::new(), "bad\ntoken").is_err());
-    authenticate(&mut client, "example-token").unwrap();
-    writeln!(client, "{}", json!({"version":1,"type":"Snapshot"})).unwrap();
+    let args = parse(&[
+        "hobel",
+        "inspect",
+        "--socket",
+        &port.to_string(),
+        "--token",
+        "example-token",
+    ]);
+    assert_eq!(tcp_session(&args, port, None).unwrap()["tree"], json!({}));
     server.join().unwrap();
+}
+
+fn parse(words: &[&str]) -> InspectArgs {
+    let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+    let crate::args::Command::Inspect(args) = crate::args::parse(&words).unwrap() else {
+        panic!("expected inspector arguments");
+    };
+    args
+}
+
+#[test]
+fn mobile_options_select_a_remote_and_do_not_echo_the_token() {
+    let args = parse(&[
+        "hobel",
+        "inspect",
+        "-d",
+        "android:device",
+        "--port",
+        "39049",
+        "--token",
+        "example-token",
+    ]);
+    assert_eq!(
+        Target::resolve(&args).unwrap(),
+        Target::Mobile {
+            device: "android:device",
+            port: 39049.try_into().unwrap(),
+        }
+    );
+    assert!(!format!("{args:?}").contains("example-token"));
+    for options in [
+        &["--device", "phone", "--socket", "19847"][..],
+        &["--port", "19847"],
+        &["--device", "phone", "--port", "0"],
+        &["--token", "bad\ntoken"],
+    ] {
+        let words: Vec<_> = ["hobel", "inspect"]
+            .into_iter()
+            .chain(options.iter().copied())
+            .map(str::to_owned)
+            .collect();
+        assert!(crate::args::parse(&words).is_err());
+    }
 }
 
 #[test]
