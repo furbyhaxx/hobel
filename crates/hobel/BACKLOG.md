@@ -1,4 +1,3 @@
-- B-0028 feature P1 — Wire Android AutofillManager to El::autofill → .project/backlog/B-0028-android-autofill.md
 - B-0030 feature P2 — Add Android-native stretch/clamp overscroll physics → .project/backlog/B-0030-android-overscroll-stretch.md
 - B-0032 feature P2 — Expose Android foldable hinge and display-feature posture → .project/backlog/B-0032-android-foldable-posture.md
 - B-0033 feature P3 — Expose stylus tool identity, pressure, and tilt on Android → .project/backlog/B-0033-android-stylus-pressure-tilt.md
