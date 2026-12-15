@@ -23,6 +23,8 @@ Hobel's Android host (`dev.hobel.HobelActivity` + `dev.hobel.HobelView`) is **An
 | **Home screen widgets** | `hobel::home_widgets::{publish, publish_instance, clear, clear_instance, instances, request_pin}` | `[[build.android.widgets]]` | `RemoteViews` cards (<= 16 KiB JSON); resizes load snapshots without starting Rust. |
 | **Alarms & reminders** | `hobel::alarms::{arm, schedule, list, set_enabled, cancel, snooze, dismiss, exact_access, full_screen_access}` | `alarms`, `exact_alarms`, `alarm_clock`, `full_screen_alarms` | Direct Boot `AlarmManager.setAlarmClock` + foreground ringing service + lock-screen Activity; snooze/dismiss by `Entry.occurrence` token, never definition ID. |
 | **Periodic background jobs** | `hobel::background::{on_run, schedule, cancel}` | `background_jobs = true` | Register `background::on_run` inside `android_main!` *before* starting UI — `HobelJobService` can cold-start Rust with no Activity. Minimum interval 15 min. |
+| **Foldable hinge & posture** | `Cx::display_features`, `Cx::fold_posture`, `DisplayFeature`, `FoldPosture` | `<uses-library android:name="androidx.window.extensions" android:required="false"/>` (auto-added) | Reflection-based Window Extensions bridge (AndroidX-free); reports hinge rect in logical dp, orientation, separation, and `Flat`/`HalfOpened` posture live on resize/config change. |
+| **System spellcheck** | `hobel_spell` (`preferred`, `check`, `suggest`, `learn`) + floating toolbar | None required | Uses `TextServicesManager` / `SpellCheckerSession` off the UI thread, surfacing replacements and Learn Spelling in the floating toolbar; falls back to `hobel_spell::registered` Hunspell dictionaries when unavailable. |
 
 ## Haptics, input, and Wear OS
 

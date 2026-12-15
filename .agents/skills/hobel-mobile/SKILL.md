@@ -6,8 +6,8 @@ compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi,
 metadata:
   version: "1.0.0"
   created: "2026-12-13T20:48:00+01:00"
-  updated: "2026-12-13T20:48:00+01:00"
-  verified: "2026-12-13"
+  updated: "2026-12-15T16:40:00+01:00"
+  verified: "2026-12-15"
   owner: "hobel"
   delete-when: "Hobel mobile hosts or APIs materially change without refreshing this skill."
   keywords: "hobel,mobile,android,ios,wear-os,scaffold,bottom-sheet,predictive-back,insets,ime,apk,aab,aar,ipa,xcframework"
@@ -20,10 +20,12 @@ General Hobel architecture, layout, theming, and headless verification live in t
 ## Workflow
 
 1. **Scaffold mobile targets cleanly:** `hobel create my-app --platforms desktop,android,ios` (or add `crate-type = ["cdylib", "rlib"]` + `hobel::android_main!(start)` and declare `[app]` / `[app.capabilities]` / `[build.android]` / `[build.ios]` in `Hobel.toml`).
-2. **Use touch-adaptive tokens and mobile shells:** build components with `Kit::for_cx(cx.system_dark(), cx)` so touch devices automatically get >=44 pt hit targets. Compose screens with `Scaffold`, `TopAppBar`, `NavigationBar` (`Floating` or `Docked`), `FloatingActionButton`, `ListTile`, `Chip`, `Avatar`, `ProgressButton`, `EmptyState`, `BottomSheet`, `PullToRefresh`, `SwipeActionRow`, and `Navigator` / `NavStack` / `TabNav` — or `WearScaffold` when `cx.is_round_screen()` is true.
-3. **Handle insets, keyboard, and back navigation properly:**
+2. **Use touch-adaptive tokens and mobile shells:** build components with `Kit::for_cx(cx.system_dark(), cx)` so touch devices automatically get >=44 pt hit targets. Compose screens with `Scaffold`, `TopAppBar`, `NavigationBar` (`Floating` or `Docked`), `FloatingActionButton`, `ListTile`, `Chip`, `Avatar`, `ProgressButton`, `EmptyState`, `BottomSheet`, `PullToRefresh`, `SwipeActionRow`, `Pager` / `SwipeableTabView`, and `Navigator` / `NavStack` / `TabNav` — or `WearScaffold` when `cx.is_round_screen()` is true.
+3. **Handle insets, foldables, overscroll, keyboard, and back navigation properly:**
    - Keep `Cx::safe_area()` (`[top, right, bottom, left]` in dp) separate from `Cx::keyboard_inset()`.
    - Never add them together; compute `let bottom = bottom.max(cx.keyboard_inset());` when opting into manual keyboard placement (otherwise Hobel automatically pads fixed-height content above the soft keyboard).
+   - Read `Cx::display_features()` and `Cx::fold_posture()` (`Flat` / `HalfOpened`) to keep panes and dialogs off foldable hinges; test with `TestApp::foldable_book()` and `TestApp::foldable_tabletop()`.
+   - Touch scroll defaults to `Overscroll::Auto` (Material edge stretch on Android, rubber-band on Apple; respects `Cx::is_reduced_motion()` by clamping). Override per viewport with `El::scroll_overscroll(Overscroll::Stretch | Clamp | RubberBand)`.
    - Mount dismissible panels with `El::on_escape` or `BottomSheet::mount` / `Navigator` so Android 14+ predictive back (`OnBackAnimationCallback`) claims back only when a target exists and hands root back to the OS cleanly.
 4. **Respect mobile lifecycle & GPU constraints:**
    - Return immediately from the `hobel::android_main!` entry function after `App::run()`; never block or call `std::process::exit`.
@@ -31,7 +33,7 @@ General Hobel architecture, layout, theming, and headless verification live in t
    - Keep `TopAppBar::frosted(false)` (the default) unless justified, because live `backdrop_blur` splits mobile TBDR render passes and enables `COPY_SRC` (disabling UBWC/AFBC compression).
    - Keep flex and Markdown nesting shallow (Android and iOS run without Taffy stack continuation).
 5. **Verify across phone, tablet, watch, and real emulator/device:**
-   - Fast loop: `hobel test --headless` (`TestApp::phone`, `TestApp::tablet`, `TestApp::watch` + `a11y_issues()`), `hobel run --mobile phone` (`F8` toggles 300 pt soft keyboard), and `--snap` with `--mobile phone --safe-area ... --keyboard 300`.
+   - Fast loop: `hobel test --headless` (`TestApp::phone`, `TestApp::tablet`, `TestApp::watch`, `TestApp::foldable_book`, `TestApp::foldable_tabletop` + `a11y_issues()`), `hobel run --mobile phone` (`F8` toggles 300 pt soft keyboard), and `--snap` with `--mobile phone --safe-area ... --keyboard 300`.
    - Real Android check: `hobel doctor --android`, `hobel run -d android`, `hobel logs`, and TalkBack / rotation / keyboard verification.
    - Live app evidence: after attaching to the debug app, run `hobel inspect -d "$serial" --tap key:editor --type 'Sample' --settle --screenshot after.png`. Use `--burst motion.png` with a tap or swipe for motion, or `--script flow.json` for multiple steps on one connection. On iOS Simulator, use `-d ios-simulator`.
 
