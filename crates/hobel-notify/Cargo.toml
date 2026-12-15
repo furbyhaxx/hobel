@@ -1,6 +1,6 @@
 [package]
 name = "hobel-notify"
-version = "0.0.12"
+version = "0.0.13"
 edition.workspace = true
 license.workspace = true
 description = "System notifications for Android, Linux, macOS, Windows, and web browsers."
