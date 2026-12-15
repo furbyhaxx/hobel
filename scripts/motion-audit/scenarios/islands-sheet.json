@@ -1,0 +1,7 @@
+{
+  "events": [
+    { "t": 0.35, "type": "tap", "key": "open", "expect": "smooth", "element": "sheet" },
+    { "t": 1.3, "type": "tap", "key": "sheet-close" },
+    { "t": 1.85, "type": "move", "x": 20, "y": 80 }
+  ]
+}

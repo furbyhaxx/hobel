@@ -1,0 +1,7 @@
+{
+  "events": [
+    { "t": 0.35, "type": "tap", "key": "open", "expect": "instant", "scope": "drawer" },
+    { "t": 1.3, "type": "tap", "key": "drawer-close", "expect": "instant", "scope": "drawer" },
+    { "t": 1.85, "type": "move", "x": 20, "y": 80 }
+  ]
+}

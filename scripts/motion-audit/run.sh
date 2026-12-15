@@ -6,17 +6,6 @@
 set -e
 O=${1:-target/motion-audit}
 mkdir -p "$O"
-MOTION_GATE_OUT="$O/live-tail.gate.txt" sh scripts/motion-audit/scenarios/live-tail.sh
-MOTION_GATE_OUT="$O/matched-offset.gate.txt" sh scripts/motion-audit/scenarios/matched-offset.sh
-MOTION_GATE_OUT="$O/matched-rotation.gate.txt" sh scripts/motion-audit/scenarios/matched-rotation.sh
-cargo build --release -p todo -p settings -p kit-gallery -p odometer -p matched -p playground
-cargo build --release -p hobel-kit --features hobel/tooling --example shell --example tab_strip
-cargo build --release -p hobel --features tooling --example growth_reorder --example keep_stuck --example sticky --example scroll_keys --example scroll_anchor --example text_glide --example one_snap --example matched_zoom --example hold_layout
-cargo build --release -p hobel-fluent --features hobel/tooling --example gallery
-B=${CARGO_TARGET_DIR:-target}/release
-SH=$B/examples/shell
-GR=$B/examples/growth_reorder
-KS=$B/examples/keep_stuck
 S=scripts/motion-audit/scenarios
 FPS=120
 
@@ -28,6 +17,43 @@ run() {
   HOBEL_MOTION_GATE="$O/$name.gate.txt" "$@" --fps $FPS --frames "$frames" --trace-all --trace "$O/$name.jsonl" --tree "$O/$name-end.json"
 }
 
+cargo build --profile perf -p hobel-islands --features hobel/tooling --example motion_lab
+lab=${CARGO_TARGET_DIR:-target}/perf/examples/motion_lab
+for scene in drawer sheet dock-morph maximise; do
+  case "$scene" in
+    drawer|sheet) size=390x844; duration=4.5; touch=--touch ;;
+    dock-morph) size=1280x800; duration=7.5; touch= ;;
+    maximise) size=1280x800; duration=4.5; touch= ;;
+  esac
+  for suffix in '' -reduced; do
+    case_name=islands-$scene$suffix
+    run "$case_name" "$duration" "$lab" --scene "$scene$suffix" --size "$size" ${touch:+"$touch"} --script "$S/$case_name.json"
+    if [ "${2:-}" = islands ] && [ -s "$O/$case_name.gate.txt" ]; then
+      cat "$O/$case_name.gate.txt" >&2
+      exit 1
+    fi
+  done
+done
+if [ "${2:-}" = islands ]; then
+  set --
+  for script in "$S"/islands-*.json; do
+    base=${script##*/}
+    set -- "$@" --script "$script" "$O/${base%.json}.jsonl"
+  done
+  exec python3 scripts/motion-audit/analyze.py --fail "$@"
+fi
+
+MOTION_GATE_OUT="$O/live-tail.gate.txt" sh scripts/motion-audit/scenarios/live-tail.sh
+MOTION_GATE_OUT="$O/matched-offset.gate.txt" sh scripts/motion-audit/scenarios/matched-offset.sh
+MOTION_GATE_OUT="$O/matched-rotation.gate.txt" sh scripts/motion-audit/scenarios/matched-rotation.sh
+cargo build --release -p todo -p settings -p kit-gallery -p odometer -p matched -p playground
+cargo build --release -p hobel-kit --features hobel/tooling --example shell --example tab_strip
+cargo build --release -p hobel --features tooling --example growth_reorder --example keep_stuck --example sticky --example scroll_keys --example scroll_anchor --example text_glide --example one_snap --example matched_zoom --example hold_layout
+cargo build --release -p hobel-fluent --features hobel/tooling --example gallery
+B=${CARGO_TARGET_DIR:-target}/release
+SH=$B/examples/shell
+GR=$B/examples/growth_reorder
+KS=$B/examples/keep_stuck
 run todo-add-remove   4.4 $B/todo --script $S/todo-add-remove.json
 run settings-toggle-retarget 1.5 $B/settings --script examples/settings/scripts/toggle-retarget.json
 run settings-segmented-retarget 1.5 $B/settings --script examples/settings/scripts/segmented-retarget.json

@@ -119,8 +119,13 @@ fn maximise_leaf_and_tool_restore_exact_layout() {
         a.runtime_mut().pointer_move(x + 12., y + 12.);
         a.settle();
         assert_eq!(a.key(&key).opacity, 1.);
+        let pane_key = format!("desk-{pane}");
+        let before = a.key(&pane_key).rect[2];
         a.tap_key(&key);
+        a.advance(0.08);
+        let during = a.key(&pane_key).rect[2];
         a.settle();
+        assert!(before < during && during < a.key(&pane_key).rect[2]);
         assert!(
             matches!(a.state().workspace.model.maximise_state(),MaximiseState::Maximised{target:t,..} if *t==target)
         );

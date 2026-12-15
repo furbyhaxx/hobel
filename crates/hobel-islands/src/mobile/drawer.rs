@@ -120,7 +120,10 @@ impl<'a, S: 'static> IslandsDrawer<'a, S> {
             .w_full()
             .min_h(48.0)
             .autofocus()
-            .on_press(move |s| close(s).close());
+            .on_press_tx(move |s, tx| {
+                theme.commit_presence(tx);
+                close(s).close();
+            });
         let render = |route: Route<S>, pill: bool| {
             let access = access.clone();
             let Route {
@@ -155,6 +158,7 @@ impl<'a, S: 'static> IslandsDrawer<'a, S> {
                 .fill(if active { t.selection } else { t.island })
                 .on_press_tx(move |s, tx| {
                     if policy == RouteTapPolicy::CloseDrawer {
+                        theme.commit_presence(tx);
                         access(s).close();
                     }
                     activate(s, tx);
@@ -201,10 +205,13 @@ impl<'a, S: 'static> IslandsDrawer<'a, S> {
                 DrawerViewport::from_context(cx),
                 self.trigger,
                 &mut layer,
-                move |s, _| access(s).close(),
+                move |s, tx| {
+                    theme.commit_presence(tx);
+                    access(s).close();
+                },
             );
         for overlay in layer {
-            cx.push_overlay(overlay);
+            cx.push_overlay(theme.presence(overlay));
         }
         page.inert()
     }
