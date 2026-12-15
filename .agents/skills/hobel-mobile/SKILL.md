@@ -6,7 +6,7 @@ compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi,
 metadata:
   version: "1.0.0"
   created: "2026-12-13T20:48:00+01:00"
-  updated: "2026-12-15T16:40:00+01:00"
+  updated: "2026-12-15T17:05:00+01:00"
   verified: "2026-12-15"
   owner: "hobel"
   delete-when: "Hobel mobile hosts or APIs materially change without refreshing this skill."
@@ -20,7 +20,7 @@ General Hobel architecture, layout, theming, and headless verification live in t
 ## Workflow
 
 1. **Scaffold mobile targets cleanly:** `hobel create my-app --platforms desktop,android,ios` (or add `crate-type = ["cdylib", "rlib"]` + `hobel::android_main!(start)` and declare `[app]` / `[app.capabilities]` / `[build.android]` / `[build.ios]` in `Hobel.toml`).
-2. **Use touch-adaptive tokens and mobile shells:** build components with `Kit::for_cx(cx.system_dark(), cx)` so touch devices automatically get >=44 pt hit targets. Compose screens with `Scaffold`, `TopAppBar`, `NavigationBar` (`Floating` or `Docked`), `FloatingActionButton`, `ListTile`, `Chip`, `Avatar`, `ProgressButton`, `EmptyState`, `BottomSheet`, `PullToRefresh`, `SwipeActionRow`, `Pager` / `SwipeableTabView`, and `Navigator` / `NavStack` / `TabNav` — or `WearScaffold` when `cx.is_round_screen()` is true.
+2. **Use touch-adaptive tokens and mobile shells:** build components with `Kit::for_cx(cx.system_dark(), cx)` (or `Kit::dynamic_for_cx(cx.system_dark(), cx)` to adopt Android 12+ Material You `Cx::dynamic_palette()` with WCAG contrast and `forced-colors` precedence) so touch devices automatically get >=44 pt hit targets. Check `Cx::has_hardware_keyboard()` to switch tablet/2-in-1 shells between touch-first and keyboard-driven layouts live on attach/detach. Compose screens with `Scaffold`, `TopAppBar`, `NavigationBar` (`Floating` or `Docked`), `FloatingActionButton`, `ListTile`, `Chip`, `Avatar`, `ProgressButton`, `EmptyState`, `BottomSheet`, `PullToRefresh`, `SwipeActionRow`, `Pager` / `SwipeableTabView`, and `Navigator` / `NavStack` / `TabNav` — or `WearScaffold` when `cx.is_round_screen()` is true.
 3. **Handle insets, foldables, overscroll, keyboard, and back navigation properly:**
    - Keep `Cx::safe_area()` (`[top, right, bottom, left]` in dp) separate from `Cx::keyboard_inset()`.
    - Never add them together; compute `let bottom = bottom.max(cx.keyboard_inset());` when opting into manual keyboard placement (otherwise Hobel automatically pads fixed-height content above the soft keyboard).
@@ -92,7 +92,7 @@ pub fn mobile_view(s: &MobileState, cx: &mut Cx<MobileState>) -> El {
 - **No embedded native `PlatformView` yet** (cannot embed Android `WebView` or Google Maps inside a Hobel layout; tracked in `PLAN-0008`).
 - **No `onSaveInstanceState` process-death restoration yet** (persist critical drafts off-thread via `AppDirs`/`Prefs`; restoration tracked in `PLAN-0008`).
 - **Android ABI & minSdk:** `arm64-v8a` and `x86_64` only (`armeabi-v7a` unsupported), `minSdk = 26`.
-- **Android IME & forms:** `El::autofill` exposes explicitly hinted `.on_edit(...)` fields to the enabled Android autofill service; use `.role("form")` to separate forms and `El::on_submit` or a default button to signal submission. `Autofill::Off` excludes a field. Native selection handles, magnifier, floating Cut/Copy/Paste + spelling replacement/Learn toolbar, system `SpellCheckerSession` (with Hunspell fallback via `hobel_spell::registered`), `InputMode`, and BiDi work; IME `commitContent` (`B-0034`) is not wired yet.
-- **No built-in FCM remote push or BLE/NFC/sensors/payments** (`B-0036`, `B-0004`); add app-local Kotlin under `<crate>/android/src/` (`build.android.kotlin_src`) when required.
+- **Android IME & forms:** `El::autofill` exposes explicitly hinted `.on_edit(...)` fields to the enabled Android autofill service; use `.role("form")` to separate forms and `El::on_submit` or a default button to signal submission. `Autofill::Off` excludes a field. Native selection handles, magnifier, floating Cut/Copy/Paste + spelling replacement/Learn toolbar, system `SpellCheckerSession` (with Hunspell fallback via `hobel_spell::registered`), `InputMode`, BiDi, and opt-in `El::on_ime_content` rich attachment insertion (`InputConnection.commitContent` with `TestApp::commit_ime_content`) work.
+- **Remote push & specialized hardware:** `hobel_notify::push` provides a Play-Services-free Android push seam (`register_unified_push` / `unregister_unified_push` + `HobelUnifiedPush.kt`, plus optional `HobelFirebaseMessagingService.kt` template). BLE/NFC/sensors/payments (`B-0004`) are not built in; add app-local Kotlin under `<crate>/android/src/` (`build.android.kotlin_src`) when required.
 - **No mobile hot reload yet** (`PLAN-0009`): iterate on desktop with `hobel run --mobile phone`. For live Android and iOS inspection, see “Attach the live inspector” in the Hobel skill's CLI reference.
 - **iOS gaps:** `hobel-media` and `hobel-notify` compile to unsupported/no-op stubs on iOS (`B-0003`); `app_shortcuts`, `home_widgets`, and `alarms` are Android-only.
