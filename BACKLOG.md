@@ -9,3 +9,4 @@
 - B-0036 feature P3 — Add optional Android remote push notifications (FCM / UnifiedPush) companion seam → .project/backlog/B-0036-android-remote-push.md
 - B-0038 feature P3 — Extract full Material You tonal palette on Android 12+ → .project/backlog/B-0038-android-dynamic-color-palette.md
 - B-0040 feature P1 — Add live screenshot, frame-burst capture, and input driving to hobel inspect → .project/backlog/B-0040-live-inspector-capture-and-input.md
+- B-0041 feature P3 — Expose live hardware-keyboard presence on Cx → .project/backlog/B-0041-hardware-keyboard-presence.md
