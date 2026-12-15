@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use crate::compose::Compositor;
 use crate::frame::compositor::{self, CompositorArgs};
+use crate::frame::capture::{CaptureClient, GpuCaptureBatch, encode_gpu_captures};
 use crate::frame::clock::FrameClock;
 use crate::frame::host_step::{self, Acquire};
 use crate::platform::embed_frame::{self, EmbedSurface, EmbedSurfaceEvent, EmbedSurfaceHealth, FrameSummary};
@@ -159,6 +160,7 @@ pub(crate) struct PreparedEmbedFrame {
     encoder: wgpu::CommandEncoder,
     size: (u32, u32),
     format: wgpu::TextureFormat,
+    capture: Option<GpuCaptureBatch>,
 }
 
 struct AttachedSurface {
@@ -396,7 +398,7 @@ impl LayerHostCore {
         let size = (attached.config.width, attached.config.height);
         host_step::prepare_gpu_resources(&mut self.renderer, &self.gpu, rt, size, true);
         let encoder = self.gpu.device.create_command_encoder(&Default::default());
-        PreparedEmbedFrame { frame, target, encoder, size, format: target_format }
+        PreparedEmbedFrame { frame, target, encoder, size, format: target_format, capture: None }
     }
 
     fn draw_default(&mut self, rt: &mut RuntimeCore, prepared: &mut PreparedEmbedFrame) {
@@ -404,8 +406,18 @@ impl LayerHostCore {
         host_step::draw_ui(&mut self.renderer, &self.gpu, &mut prepared.encoder, &prepared.target, rt, prepared.size, clear);
     }
 
-    fn submit_and_present(&mut self, prepared: PreparedEmbedFrame) -> Instant {
-        self.renderer.submit(&self.gpu.queue, prepared.encoder);
+    fn submit_and_present(&mut self, mut prepared: PreparedEmbedFrame, captures: &CaptureClient) -> Instant {
+        if !self.gpu.is_lost() {
+            self.renderer.submit(&self.gpu.queue, prepared.encoder);
+        }
+        if let Some(batch) = prepared.capture.take() {
+            if self.gpu.is_lost() {
+                batch.fail(crate::CaptureError::DeviceLost, &mut |id, result| captures.send(id, result));
+            } else {
+                batch.spawn_native(Arc::clone(&self.gpu), captures.sink());
+            }
+        }
+        if self.gpu.is_lost() { return crate::time::now(); }
         self.gpu.queue.present(prepared.frame);
         crate::render::gpu_events::presented();
         if !self.gpu.is_lost() {
@@ -425,6 +437,7 @@ pub struct LayerHost<S: 'static> {
     core: LayerHostCore,
     compositor: Option<Box<dyn Compositor<S>>>,
     clipboard: Option<crate::clipboard::Client>,
+    frame_capture: CaptureClient,
     wake: Waker,
     rt: Runtime<S>,
 }
@@ -465,7 +478,7 @@ impl<S: 'static> LayerHost<S> {
             crate::platform::text_scale::follow_waker(text_scale_wake);
         }
         core.configure_runtime(rt.core_mut(), now);
-        Ok(Self { core, compositor: None, clipboard: None, wake: host_wake, rt })
+        Ok(Self { core, compositor: None, clipboard: None, frame_capture: capture_client(&host_wake), wake: host_wake, rt })
     }
 
     #[cfg(target_os = "ios")]
@@ -494,7 +507,7 @@ impl<S: 'static> LayerHost<S> {
         rt.set_system_accent(crate::system_accent());
         crate::platform::text_scale::follow_waker(text_scale_wake);
         core.configure_runtime(rt.core_mut(), now);
-        Ok(Self { core, compositor: None, clipboard: None, wake: host_wake, rt })
+        Ok(Self { core, compositor: None, clipboard: None, frame_capture: capture_client(&host_wake), wake: host_wake, rt })
     }
 
     /// Reattaches a fresh `CAMetalLayer *` after [`Self::detach_surface`], keeping the existing
@@ -553,7 +566,7 @@ impl<S: 'static> LayerHost<S> {
         rt.core_mut().host.open_urls_natively = true;
         rt.core_mut().host.text_menus = true;
         core.configure_runtime(rt.core_mut(), now);
-        Ok(Self { core, compositor: None, clipboard: None, wake: host_wake, rt })
+        Ok(Self { core, compositor: None, clipboard: None, frame_capture: capture_client(&host_wake), wake: host_wake, rt })
     }
 
     /// Detaches and drops the active GPU swapchain surface while keeping the Hobel [`Runtime`],
@@ -671,6 +684,7 @@ impl<S: 'static> LayerHost<S> {
             }
         }
         let _ = self.receive_clipboard();
+        let _ = self.frame_capture.receive_core(self.rt.core_mut());
         let out: EmbedFrame = embed_frame::run_embed_frame_at(self, target).into();
         self.flush_clipboard();
         out
@@ -700,7 +714,7 @@ impl<S: 'static> EmbedSurface for LayerHost<S> {
     fn compositor_animating(&self) -> bool { self.compositor.as_ref().is_some_and(|c| c.animating()) || self.rt.core().frame.compositor_redraw_requested() }
 
     fn render(&mut self, prepared: &mut PreparedEmbedFrame, dt: f64, update_ms: f64) -> bool {
-        if self.compositor.is_some() {
+        let animating = if self.compositor.is_some() {
             let args = CompositorArgs {
                 device: &self.core.gpu.device,
                 queue: &self.core.gpu.queue,
@@ -716,11 +730,30 @@ impl<S: 'static> EmbedSurface for LayerHost<S> {
         } else {
             self.core.draw_default(self.rt.core_mut(), prepared);
             false
+        };
+        let rt = self.rt.core_mut();
+        #[cfg(all(any(debug_assertions, feature = "tooling"), any(target_os = "android", target_os = "ios")))]
+        rt.capture_inspector_burst();
+        let captures = rt.take_frame_captures();
+        if !captures.is_empty() {
+            let texture = &prepared.frame.texture;
+            prepared.capture = encode_gpu_captures(
+                &self.core.gpu.device,
+                &mut prepared.encoder,
+                texture,
+                texture.usage().contains(wgpu::TextureUsages::COPY_SRC),
+                prepared.format,
+                prepared.size,
+                rt.env.scale,
+                captures,
+                &mut |id, result| self.frame_capture.send(id, result),
+            );
         }
+        animating
     }
 
     fn submit_and_present(&mut self, prepared: PreparedEmbedFrame) -> Instant {
-        self.core.submit_and_present(prepared)
+        self.core.submit_and_present(prepared, &self.frame_capture)
     }
 
     fn clock_and_rt_mut(&mut self) -> (&mut FrameClock, &mut RuntimeCore) {
@@ -731,6 +764,12 @@ impl<S: 'static> EmbedSurface for LayerHost<S> {
         let (rt, mut app) = self.rt.split_mut();
         f(&mut self.core.clock, rt, &mut app)
     }
+}
+
+fn capture_client(wake: &Waker) -> CaptureClient {
+    let mut capture = CaptureClient::default();
+    capture.connect(wake.clone());
+    capture
 }
 
 #[cfg(all(test, target_os = "macos"))]

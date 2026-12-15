@@ -391,6 +391,8 @@ pub(super) fn render_window_frame(
     // A client-side frame's rounded bottom corners: faded off the premultiplied composition,
     // before a surface that takes straight alpha converts it.
     crate::window::surface::corners::draw(l.corners.as_ref(), &mut prepared.encoder, target, corners);
+    #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_os = "android", target_os = "ios"))))]
+    host.app.rt_mut().capture_inspector_burst();
     let captures = host.app.rt_mut().take_frame_captures();
     if !captures.is_empty() {
         let (src_texture, can_copy) = match &l.alpha {

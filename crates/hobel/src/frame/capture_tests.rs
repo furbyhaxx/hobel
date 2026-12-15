@@ -396,6 +396,32 @@ fn headless_gpu_offscreen_and_async_spawn_native_capture_real_rendered_pixels() 
     assert_eq!((sub.width, sub.height), (20, 20));
     assert_eq!(&sub.rgba[0..4], &[255, 0, 0, 255]);
 
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    {
+        let (reply, answer) = std::sync::mpsc::channel();
+        rt.core_mut().enqueue_direct_capture(Some([40.0, 0.0, 2.0, 3.0]), Box::new(move |result| {
+            reply.send((std::thread::current().name() == Some("hobel-capture"), result)).unwrap();
+        }));
+        assert!(rt.core().has_pending_frame_captures());
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let batch = encode_gpu_captures(
+            &gpu.device, &mut encoder, target.texture(), true, OFFSCREEN_FORMAT,
+            (80, 40), 1.0, rt.core_mut().take_frame_captures(),
+            &mut |_, _| panic!("direct capture used the app reply path"),
+        ).unwrap();
+        let (lock, _) = &*woken;
+        *lock.lock().unwrap() = false;
+        renderer.submit(&gpu.queue, encoder);
+        batch.spawn_native(Arc::clone(&gpu), client.sink());
+        let (on_worker, pixels) = answer.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(on_worker);
+        let pixels = pixels.unwrap();
+        assert_eq!((pixels.width, pixels.height), (2, 3));
+        assert_eq!(&pixels.rgba[..4], &[0, 0, 255, 255]);
+        assert!(!*lock.lock().unwrap());
+        assert!(!client.receive_core(rt.core_mut()));
+    }
+
     // Surface without COPY_SRC yields UnsupportedSurface without allocating a readback buffer.
     let mut encoder = gpu.device.create_command_encoder(&Default::default());
     let mut errors = Vec::new();
@@ -407,7 +433,12 @@ fn headless_gpu_offscreen_and_async_spawn_native_capture_real_rendered_pixels() 
         OFFSCREEN_FORMAT,
         (80, 40),
         1.0,
-        vec![PendingCapture { id: 77, rect: None }],
+        vec![PendingCapture {
+            id: 77,
+            rect: None,
+            #[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+            direct: None,
+        }],
         &mut |id, res| errors.push((id, res)),
     );
     assert!(none.is_none());

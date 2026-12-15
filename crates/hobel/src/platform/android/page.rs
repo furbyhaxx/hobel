@@ -218,6 +218,8 @@ struct TypedPage<S: 'static> {
     rt: Option<HostRuntime<S>>,
     #[cfg(target_os = "android")]
     clipboard: crate::clipboard::Client,
+    #[cfg(target_os = "android")]
+    frame_capture: crate::frame::capture::CaptureClient,
 
     #[cfg(target_os = "android")]
     ime_window: ImeWindow,
@@ -272,6 +274,8 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     fn connect_shared(&mut self, wake: Waker, links: &'static crate::open_url::incoming::Inbox) {
         #[cfg(target_os = "android")]
         self.clipboard.connect(wake.clone());
+        #[cfg(target_os = "android")]
+        self.frame_capture.connect(wake.clone());
         self.shared_waker = wake.clone();
         if let Some(rt) = &mut self.rt {
             rt.update_peer_waker(wake.clone());
@@ -755,10 +759,11 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
                 page.renderer_generation = generation;
             }
             let _ = page.clipboard.receive_core(rt.core_mut());
+            let _ = page.frame_capture.receive_core(rt.core_mut());
             let renderer = page.renderer.as_mut().expect("renderer initialized above");
             let reports = &mut page.frame_reports;
             let outcome = rt.with_runtime_mut(|rt| {
-                surface.draw_page(renderer, clock, &mut page.compositor, reports, rt, frame_time_nanos)
+                surface.draw_page(renderer, clock, &mut page.compositor, reports, &page.frame_capture, rt, frame_time_nanos)
             });
             page.clipboard.flush_core(rt.core_mut());
             if outcome.drew {

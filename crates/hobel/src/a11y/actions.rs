@@ -14,6 +14,7 @@ use crate::runtime::{AppDriver, RuntimeCore};
 pub(crate) enum A11yAct {
     /// Focus the element, or one of its text's links.
     Focus(Option<usize>),
+    Blur,
     Step(i32),
     SetNumericValue(f64),
     SetValue(zeroize::Zeroizing<String>),
@@ -36,6 +37,7 @@ impl std::fmt::Debug for A11yAct {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Focus(link) => f.debug_tuple("Focus").field(link).finish(),
+            Self::Blur => f.write_str("Blur"),
             Self::Step(delta) => f.debug_tuple("Step").field(delta).finish(),
             Self::SetNumericValue(value) => f.debug_tuple("SetNumericValue").field(value).finish(),
             Self::SetValue(_) => f.debug_tuple("SetValue").field(&"[redacted]").finish(),
@@ -120,6 +122,7 @@ impl RuntimeCore {
             (Ak::Click, None) if pressable => self.queue_a11y_press(path),
             (Ak::Click, None) if input => self.queue_a11y(path, A11yAct::Focus(None)),
             (Ak::Focus, None) if focusable => self.queue_a11y(path, A11yAct::Focus(None)),
+            (Ak::Blur, _) if self.kbd.focus.path() == Some(path.as_str()) => self.queue_a11y(path, A11yAct::Blur),
             (Ak::Expand | Ak::Collapse, None) if pressable && expanded.is_some() => {
                 if expanded == Some(request.action == Ak::Collapse) {
                     self.queue_a11y_press(path);
@@ -282,6 +285,11 @@ impl RuntimeCore {
                 if let Some(k) = link { self.set_link_focus(k); }
                 true
             }
+            A11yAct::Blur if self.kbd.focus.path() == Some(path.as_str()) => {
+                self.set_focus(app, None, false);
+                true
+            }
+            A11yAct::Blur => false,
             A11yAct::Step(delta) => {
                 let Some(f) = self.node(&path).and_then(|n| n.focus.step.clone()) else { return false };
                 log_event!(self, "a11y step {delta} {path}");

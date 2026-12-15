@@ -82,6 +82,8 @@ impl PageEntry {
             #[cfg(target_os = "android")]
             clipboard: crate::clipboard::Client::default(),
             #[cfg(target_os = "android")]
+            frame_capture: crate::frame::capture::CaptureClient::default(),
+            #[cfg(target_os = "android")]
             ime_window: super::ImeWindow::default(),
             #[cfg(target_os = "android")]
             clock: None,
@@ -147,6 +149,8 @@ impl PageEntry {
             rt: None,
             #[cfg(target_os = "android")]
             clipboard: crate::clipboard::Client::default(),
+            #[cfg(target_os = "android")]
+            frame_capture: crate::frame::capture::CaptureClient::default(),
             #[cfg(target_os = "android")]
             ime_window: super::ImeWindow::default(),
             #[cfg(target_os = "android")]

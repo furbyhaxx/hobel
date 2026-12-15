@@ -15,7 +15,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 
 const MAX_CLIENTS: usize = 8;
 const MAX_INPUT: u64 = 64 * 1024;
-const MAX_OUTPUT: usize = 16 * 1024 * 1024;
+pub(super) const MAX_OUTPUT: usize = 16 * 1024 * 1024;
 const LISTEN: Token = Token(0);
 const STOP: Token = Token(1);
 
@@ -203,7 +203,7 @@ fn listen<S: Socket>(
                         if !send(Message::Query(id, req, reply)) {
                             return None;
                         }
-                        rx.recv_timeout(Duration::from_secs(10)).ok()
+                        rx.recv_timeout(Duration::from_secs(15)).ok()
                     })
                     .ok();
                     if active {
@@ -300,9 +300,14 @@ fn serve(
                 response = Response::Ack;
             }
         }
+        let oversized = if matches!(&response, Response::Screenshot { .. } | Response::BurstFrame { .. }) {
+            "image exceeds 16 MiB response limit"
+        } else {
+            "snapshot exceeds 16 MiB"
+        };
         let mut bytes = serde_json::to_vec(&response.json())?;
         if bytes.len() >= MAX_OUTPUT {
-            bytes = serde_json::to_vec(&Response::Error("snapshot exceeds 16 MiB".into()).json())?;
+            bytes = serde_json::to_vec(&Response::Error(oversized.into()).json())?;
         }
         bytes.push(b'\n');
         stream.write_all(&bytes)?;

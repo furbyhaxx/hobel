@@ -38,14 +38,16 @@ impl PageStack {
             }
             return redraw;
         }
-        self.top_page_mut()
-            .and_then(|page| page.inspector_runtime())
-            .is_some_and(|rt| {
-                let redraw = rt.inspect_message(message);
-                if redraw {
-                    rt.invalidate();
+        let mut redraw = false;
+        let mut message = Some(message);
+        if let Some(page) = self.top_page_mut() {
+            page.with_core(&mut |rt, app| {
+                if let Some(message) = message.take() {
+                    redraw = rt.inspect_message(app, message);
+                    if redraw { rt.invalidate(); }
                 }
-                redraw
-            })
+            });
+        }
+        redraw
     }
 }
