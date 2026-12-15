@@ -46,6 +46,7 @@ impl EditorConfig {
 /// Snapshot of Android soft-keyboard state sampled from `RuntimeCore` after a frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct EditorSnapshot {
+    pub(crate) content_mime_types: &'static [&'static str],
     /// Active soft-keyboard configuration, or `None` when no editable field wants the keyboard.
     pub(crate) config: Option<EditorConfig>,
     /// Whether the runtime requested an input-method reset since the previous frame (focus moved
@@ -141,6 +142,7 @@ pub(crate) fn sample_editor(rt: &mut RuntimeCore) -> EditorSnapshot {
     let field_tap = rt.take_field_tap();
     let config = active_editor_config(rt);
     EditorSnapshot {
+        content_mime_types: rt.ime_content_types(),
         config,
         reset,
         field_tap,

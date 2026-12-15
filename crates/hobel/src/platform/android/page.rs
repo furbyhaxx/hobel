@@ -671,7 +671,9 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             return (EditorSnapshot::default(), WindowSync::NONE);
         };
         let core = rt.core_mut();
-        let editor = editor::sample_editor(core);
+        let mut editor = editor::sample_editor(core);
+        editor.reset |= self.ime_window.content_mime_types != editor.content_mime_types;
+        self.ime_window.content_mime_types = editor.content_mime_types;
         let ime_allowed = editor.config.is_some();
         let ime_text = if ime_allowed { core.ime_text() } else { None };
         let preedit = if ime_allowed { core.focused_preedit() } else { None };

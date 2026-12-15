@@ -29,6 +29,7 @@ pub(crate) enum KeyboardEdit {
     Key(crate::KeyEvent),
     /// An input-method composition, commit, or selection event routed to this target alone.
     Ime(Ime),
+    Content(crate::ImeContent),
     /// The platform input method itself ended composition (`unmarkText`), committing any open
     /// composition on this target without requesting a session reset.
     FinishComposition,
@@ -117,6 +118,25 @@ impl RuntimeCore {
     /// Whether the app's own editor currently holds an open composition.
     pub(in crate::runtime) fn app_ime_composing(&self, app: &dyn AppDriver) -> bool {
         app.has_on_ime() && self.edit.app_ime_composing()
+    }
+
+    pub(crate) fn ime_content_types(&self) -> &'static [&'static str] {
+        let Some((types, _)) = self.focused_input().and_then(|i| i.ime_content.as_ref()) else { return &[] };
+        match self.focused_editable_input() {
+            None | Some((crate::InputMode::None, ..) | (_, _, true)) => &[],
+            _ => types,
+        }
+    }
+
+    pub(crate) fn commit_ime_content(&mut self, content: crate::ImeContent) -> bool {
+        if content.bytes.is_empty() || content.bytes.len() > 8 * 1024 * 1024
+            || !self.ime_content_types().contains(&content.mime_type.as_str())
+        {
+            return false;
+        }
+        let Some(target) = self.keyboard_target() else { return false };
+        self.queue_keyboard_edit(target, KeyboardEdit::Content(content));
+        true
     }
 
     /// The current soft-keyboard target, if any:
@@ -241,6 +261,12 @@ impl RuntimeCore {
                 let outcome = self.route_key(app, &ev, false, one);
                 self.kbd.note_key_consumed(outcome.consumed());
                 outcome.commits()
+            }
+            KeyboardEdit::Content(content) => {
+                if !self.ime_content_types().contains(&content.mime_type.as_str()) { return false; }
+                let Some((_, handler)) = self.focused_input().and_then(|i| i.ime_content.as_ref()) else { return false };
+                handler(app.states(), content, one);
+                true
             }
             KeyboardEdit::Ime(mut ev) => match target {
                 KeyboardTarget::Field { .. } => {

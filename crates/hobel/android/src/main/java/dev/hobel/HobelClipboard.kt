@@ -255,7 +255,7 @@ class HobelClipboard private constructor(private val appContext: Context) {
             }
         }
 
-        private fun readBounded(stream: InputStream, maxBytes: Int): ByteArray? {
+        internal fun readBounded(stream: InputStream, maxBytes: Int): ByteArray? {
             val out = ByteArrayOutputStream()
             val buf = ByteArray(16 * 1024)
             var total = 0

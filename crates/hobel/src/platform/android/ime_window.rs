@@ -123,6 +123,7 @@ struct VisibleWindow {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ImeWindow {
     phase: WindowPhase,
+    pub(crate) content_mime_types: &'static [&'static str],
     last_reported: Option<SelectionState>,
 }
 
@@ -218,6 +219,7 @@ impl ImeWindow {
     /// Clears all cached window and selection state (on blur, pause, or destroy).
     pub(crate) fn clear(&mut self) {
         self.phase = WindowPhase::Inactive;
+        self.content_mime_types = &[];
         self.last_reported = None;
     }
 
