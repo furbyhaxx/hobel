@@ -324,6 +324,10 @@ software keyboard while leaving the hidden input as `document.activeElement` (fo
 hardware keyboard or iPad's keyboard-hide key), the field remains focused and keeps drawing its
 caret like a native iOS text field, and tapping it again re-presents the keyboard.
 
+`Cx::has_hardware_keyboard()` is an estimate. A fine primary pointer suggests a keyboard.
+A physical key event outside IME composition or a nonempty browser keyboard layout also counts
+for the rest of the session. Browsers do not reliably report keyboard removal.
+
 Secure fields use an `<input type="password">` with `autocomplete="current-password"` and
 autocorrect, autocapitalize and spellcheck disabled. It is emptied after every input; the
 model's secret is never mirrored into the DOM. Single-grapheme `insertText` events append at

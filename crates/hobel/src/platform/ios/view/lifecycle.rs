@@ -22,6 +22,19 @@ use super::super::machine::Event;
 use super::step_view_retained;
 use super::tint::read_view_accent;
 
+#[link(name = "GameController", kind = "framework")]
+unsafe extern "C" {
+    static GCKeyboardDidConnectNotification: &'static NSString;
+    static GCKeyboardDidDisconnectNotification: &'static NSString;
+}
+
+fn hardware_keyboard_present() -> bool {
+    let Some(class) = AnyClass::get(c"GCKeyboard") else { return false; };
+    // SAFETY: GCKeyboard.coalescedKeyboard returns a nullable object; only its presence matters.
+    let keyboard: *mut AnyObject = unsafe { msg_send![class, coalescedKeyboard] };
+    !keyboard.is_null()
+}
+
 /// Reads the live iOS Reduce Motion setting (`UIAccessibilityIsReduceMotionEnabled`).
 pub(super) fn read_reduce_motion() -> bool {
     crate::platform::preferences::reduced_motion()
@@ -60,6 +73,7 @@ pub(super) unsafe fn sync_system_preferences(view: &Retained<AnyObject>) {
         let text_scale = read_view_text_scale(&**view);
         let accent = read_view_accent(&**view);
         step_view_retained(view, Event::ReduceMotionChanged(reduced));
+        step_view_retained(view, Event::HardwareKeyboardChanged(hardware_keyboard_present()));
         step_view_retained(view, Event::TextScaleChanged(text_scale));
         step_view_retained(view, Event::TintChanged(accent));
     }
@@ -89,6 +103,9 @@ unsafe fn deliver_notification(view: &Retained<AnyObject>, kind: LifecycleNotifi
             LifecycleNotification::DidReceiveMemoryWarning => {
                 step_view_retained(view, Event::MemoryWarning);
             }
+            LifecycleNotification::HardwareKeyboardChanged => {
+                step_view_retained(view, Event::HardwareKeyboardChanged(hardware_keyboard_present()));
+            }
             LifecycleNotification::ReduceMotionChanged => {
                 step_view_retained(view, Event::ReduceMotionChanged(read_reduce_motion()));
             }
@@ -108,8 +125,8 @@ pub(super) unsafe fn register_observers(slot: Arc<WakeSlot>) -> Vec<Retained<Any
     };
     // SAFETY: `NSNotificationCenter.defaultCenter` is a process-lifetime singleton.
     let center: Retained<AnyObject> = unsafe { msg_send![center_cls, defaultCenter] };
-    let mut tokens = Vec::with_capacity(OBSERVED_NOTIFICATIONS.len());
-    for &(name, kind) in OBSERVED_NOTIFICATIONS {
+    let mut tokens = Vec::with_capacity(OBSERVED_NOTIFICATIONS.len() + 2);
+    let mut observe = |name: &NSString, kind: LifecycleNotification| {
         let slot_cb = Arc::clone(&slot);
         let block = RcBlock::new(move |_: *mut AnyObject| {
             if MainThreadMarker::new().is_some() {
@@ -127,12 +144,11 @@ pub(super) unsafe fn register_observers(slot: Arc<WakeSlot>) -> Vec<Retained<Any
                 });
             }
         });
-        let ns_name = NSString::from_str(name);
-        // SAFETY: `addObserverForName:object:queue:usingBlock:` returns a retained token removed on teardown.
+        // SAFETY: the notification center retains the block until the token is removed.
         let token: Option<Retained<AnyObject>> = unsafe {
             msg_send![
                 &*center,
-                addObserverForName: &*ns_name,
+                addObserverForName: name,
                 object: ptr::null::<AnyObject>(),
                 queue: ptr::null::<AnyObject>(),
                 usingBlock: &*block
@@ -140,6 +156,16 @@ pub(super) unsafe fn register_observers(slot: Arc<WakeSlot>) -> Vec<Retained<Any
         };
         if let Some(token) = token {
             tokens.push(token);
+        }
+    };
+    for &(name, kind) in OBSERVED_NOTIFICATIONS {
+        observe(&NSString::from_str(name), kind);
+    }
+    if AnyClass::get(c"GCKeyboard").is_some() {
+        // SAFETY: GameController exports both notification constants on iOS 14 and later.
+        unsafe {
+            observe(GCKeyboardDidConnectNotification, LifecycleNotification::HardwareKeyboardChanged);
+            observe(GCKeyboardDidDisconnectNotification, LifecycleNotification::HardwareKeyboardChanged);
         }
     }
     tokens

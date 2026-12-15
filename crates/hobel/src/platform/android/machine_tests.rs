@@ -176,6 +176,12 @@ fn preference_events_update_while_detached_and_redraw_once_on_live_changes() {
         [Effect::SetPreferences(expected)]
     );
     assert!(run(&mut s, Event::RoundScreenChanged(true)).is_empty());
+    expected.hardware_keyboard = true;
+    assert_eq!(
+        run(&mut s, Event::HardwareKeyboardChanged(true)),
+        [Effect::SetPreferences(expected)]
+    );
+    assert!(run(&mut s, Event::HardwareKeyboardChanged(true)).is_empty());
     expected.text_scale = 1.0;
     assert_eq!(
         run(&mut s, Event::TextScaleChanged(f32::NAN)),

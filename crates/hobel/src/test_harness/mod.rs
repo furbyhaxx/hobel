@@ -64,6 +64,7 @@ impl<S: 'static> TestApp<S> {
     pub fn phone(state: S, view: fn(&S, &mut Cx<S>) -> El) -> Self {
         let mut rt = Runtime::new(state, view, PHONE_SIZE, Env::new(true, 2.0));
         rt.set_touch_controls(true);
+        rt.set_has_hardware_keyboard(false);
         rt.set_safe_area(PHONE_SAFE_AREA);
         rt.frame(0.0);
         Self { rt, clock: 0.0, next_touch_id: 1 }
@@ -73,6 +74,7 @@ impl<S: 'static> TestApp<S> {
     pub fn tablet(state: S, view: fn(&S, &mut Cx<S>) -> El) -> Self {
         let mut rt = Runtime::new(state, view, TABLET_SIZE, Env::new(true, 2.0));
         rt.set_touch_controls(true);
+        rt.set_has_hardware_keyboard(false);
         rt.set_safe_area(TABLET_SAFE_AREA);
         rt.frame(0.0);
         Self { rt, clock: 0.0, next_touch_id: 1 }
@@ -91,6 +93,7 @@ impl<S: 'static> TestApp<S> {
     fn foldable(state: S, view: fn(&S, &mut Cx<S>) -> El, orientation: crate::FoldOrientation) -> Self {
         let mut rt = Runtime::new(state, view, (820.0, 820.0), Env::new(true, 2.0));
         rt.set_touch_controls(true);
+        rt.set_has_hardware_keyboard(false);
         rt.set_display_features(vec![crate::DisplayFeature {
             bounds: match orientation {
                 crate::FoldOrientation::Vertical => crate::Rect::new(400.0, 0.0, 20.0, 820.0),
@@ -115,6 +118,7 @@ impl<S: 'static> TestApp<S> {
     pub fn watch(state: S, view: fn(&S, &mut Cx<S>) -> El) -> Self {
         let mut rt = Runtime::new(state, view, WATCH_SIZE, Env::new(true, 2.0));
         rt.set_touch_controls(true);
+        rt.set_has_hardware_keyboard(false);
         rt.set_round_screen(true);
         rt.frame(0.0);
         Self { rt, clock: 0.0, next_touch_id: 1 }
@@ -145,6 +149,18 @@ impl<S: 'static> TestApp<S> {
     pub fn touch(mut self, touch: bool) -> Self {
         self.set_touch(touch);
         self
+    }
+
+    /// Sets physical keyboard presence independently of touch controls.
+    pub fn has_hardware_keyboard(mut self, present: bool) -> Self {
+        self.set_has_hardware_keyboard(present);
+        self
+    }
+
+    /// Simulates connecting or disconnecting a physical keyboard and commits a zero-dt frame.
+    pub fn set_has_hardware_keyboard(&mut self, present: bool) {
+        self.rt.set_has_hardware_keyboard(present);
+        self.rt.frame(0.0);
     }
 
     /// Sets safe-area insets `[top, right, bottom, left]` in points and re-renders.

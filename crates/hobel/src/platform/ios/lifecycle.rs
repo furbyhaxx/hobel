@@ -54,6 +54,7 @@ pub(crate) enum LifecycleNotification {
     DidReceiveMemoryWarning,
     ReduceMotionChanged,
     ContentSizeCategoryChanged,
+    HardwareKeyboardChanged,
 }
 
 /// All UIKit notification names observed by a live `HobelView`, paired with their decoded action.

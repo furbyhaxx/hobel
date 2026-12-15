@@ -132,6 +132,8 @@ Hobel keeps app content above the soft keyboard by default, including a bottom c
 For manual placement, read `cx.keyboard_inset()` in your view to opt out.
 Use `bottom.max(cx.keyboard_inset())` as above to avoid adding the keyboard and safe-area insets together.
 
+Use `cx.has_hardware_keyboard()` for shortcut hints. `HobelActivity` tracks exposed keyboards and external alphabetic input devices independently of touch controls and the software keyboard.
+
 **Return from the Android entry function.** `App::try_run`, `App::run`, and the `run_windows` family register the app or window factory and return immediately on Android. `Ok(())` means registration succeeded, not that your app closed or the first frame rendered. Android's Activity drives Hobel from its event loop. Do not wait after the call, start a competing event loop, or call `std::process::exit`.
 
 If there is no `AndroidManifest.xml` next to `Cargo.toml`, the packager creates one with the Hobel launcher activity, shared library name, and clipboard provider. Keep a custom manifest there or pass `--android-manifest`; the script compiles a `res/` directory beside it. `--scheme my-app` adds a browsable intent filter for `my-app:` links to `HobelActivity` and sets `singleTask` so an existing Activity can receive the intent. `--permission RECORD_AUDIO` adds a manifest declaration; permissions that Android grants at runtime still need an in-app request. `--media-playback` adds `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, and the `dev.hobel.HobelMediaService` declaration (`android:foregroundServiceType="mediaPlayback"`) for background audio apps using `hobel::MediaControls`.

@@ -191,6 +191,8 @@ pub(crate) struct HostState {
     pub(in crate::runtime) primary_pointer: cx::PrimaryPointer,
     /// Whether the last committed view read `Cx::touch_controls` or `Cx::hover_none`.
     pub(in crate::runtime) primary_pointer_read: bool,
+    pub(in crate::runtime) hardware_keyboard: bool,
+    pub(in crate::runtime) hardware_keyboard_read: bool,
     /// Last sampled OS tablet/slate-mode posture, so focus changes on hybrid touchscreen laptops
     /// preserve live touch vs. mouse mode unless the system posture itself transitioned.
     #[cfg(target_os = "windows")]
@@ -319,6 +321,8 @@ impl HostState {
             wm_state_read: false,
             primary_pointer: cx::PrimaryPointer::Hover,
             primary_pointer_read: false,
+            hardware_keyboard: cfg!(any(target_os = "linux", target_os = "windows", target_os = "macos")),
+            hardware_keyboard_read: false,
             #[cfg(target_os = "windows")]
             system_tablet_mode: None,
             #[cfg(target_os = "windows")]

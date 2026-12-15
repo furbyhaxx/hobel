@@ -23,6 +23,7 @@ var targets: [Target] = [
         path: "Sources/HobelView",
         linkerSettings: [
             .linkedFramework("UIKit", .when(platforms: [.iOS])),
+            .linkedFramework("GameController", .when(platforms: [.iOS])),
             .linkedFramework("UniformTypeIdentifiers", .when(platforms: [.iOS])),
             .linkedFramework("QuartzCore", .when(platforms: [.iOS])),
             .linkedFramework("Metal", .when(platforms: [.iOS])),

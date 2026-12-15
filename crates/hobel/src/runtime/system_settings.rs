@@ -830,6 +830,16 @@ impl RuntimeCore {
         self.host.primary_pointer.touch_controls()
     }
 
+    pub(crate) fn set_has_hardware_keyboard(&mut self, present: bool) -> bool {
+        if self.host.hardware_keyboard == present {
+            return false;
+        }
+        self.host.hardware_keyboard = present;
+        self.host.languages_gen = self.host.languages_gen.wrapping_add(1);
+        self.commit.dirty |= self.host.hardware_keyboard_read;
+        self.host.hardware_keyboard_read
+    }
+
     /// Updates the window's native primary pointer mode (`Cx::touch_controls` and `Cx::hover_none`),
     /// dirtying the view only when it changed and the last committed view read either accessor.
     /// Returns whether the runtime was dirtied.

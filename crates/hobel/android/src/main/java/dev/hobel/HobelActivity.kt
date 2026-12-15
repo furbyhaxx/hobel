@@ -8,9 +8,11 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.view.InputDevice
 import android.view.View
 import android.view.Window
 import android.view.WindowInsetsController
@@ -36,6 +38,23 @@ open class HobelActivity : Activity() {
     protected lateinit var hobelView: HobelView
         private set
     private lateinit var folds: HobelFolds
+    private lateinit var inputManager: InputManager
+    private val keyboardListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = syncHardwareKeyboard()
+        override fun onInputDeviceRemoved(deviceId: Int) = syncHardwareKeyboard()
+        override fun onInputDeviceChanged(deviceId: Int) = syncHardwareKeyboard()
+    }
+
+    private fun syncHardwareKeyboard(config: Configuration = resources.configuration) {
+        val exposed = config.keyboard != Configuration.KEYBOARD_NOKEYS &&
+            config.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+        val present = exposed || inputManager.inputDeviceIds.any { id ->
+            val device = inputManager.getInputDevice(id) ?: return@any false
+            !device.isVirtual && device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC &&
+                (Build.VERSION.SDK_INT < 29 || device.isExternal)
+        }
+        hobelView.onHardwareKeyboardChanged(present)
+    }
 
     private var clearBackCallback: (() -> Unit)? = null
     private var pendingPickRequestId: Long? = null
@@ -93,6 +112,9 @@ open class HobelActivity : Activity() {
         HobelCapture.attach(this)
         HobelLocation.attach(this)
         hobelView = HobelView(this, nativeLibraryName())
+        inputManager = getSystemService(InputManager::class.java)!!
+        inputManager.registerInputDeviceListener(keyboardListener, null)
+        syncHardwareKeyboard()
         folds = HobelFolds(this, hobelView)
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (debuggable && intent?.component?.className == INSPECT_ACTIVITY) {
@@ -231,6 +253,7 @@ open class HobelActivity : Activity() {
         applyBarAppearance(newConfig)
         hobelView.onLocalesChanged(newConfig.locales)
         hobelView.onHostConfigurationChanged(newConfig)
+        syncHardwareKeyboard(newConfig)
         folds.onConfigurationChanged()
     }
 
@@ -323,6 +346,7 @@ open class HobelActivity : Activity() {
         HobelLocation.detach(this)
         HobelPermissions.detach(this)
         folds.stop()
+        inputManager.unregisterInputDeviceListener(keyboardListener)
         hobelView.onDestroy()
         super.onDestroy()
     }

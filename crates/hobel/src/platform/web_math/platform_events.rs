@@ -176,6 +176,9 @@ pub(crate) fn apply_init(
 ) -> InitOutcome {
     let mut needs_frame = viewport_changed || pointer_changed;
     needs_frame |= apply_motion(rt, event);
+    if let Some(present) = event["hardwareKeyboard"].as_bool() {
+        needs_frame |= rt.set_has_hardware_keyboard(present);
+    }
     needs_frame |= rt.set_system_reduced_transparency(
         event["reducedTransparency"].as_bool().unwrap_or(false),
     );

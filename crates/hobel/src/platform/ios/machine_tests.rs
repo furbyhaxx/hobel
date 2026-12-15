@@ -30,6 +30,7 @@ fn attach_starts_display_link_and_idle_frame_stops_it_for_zero_cpu_rest() {
             Effect::SetDark(true),
             Effect::SetAccent(SystemAccent::DEFAULT),
             Effect::SetReduceMotion(false),
+            Effect::SetHardwareKeyboard(false),
             Effect::SetTextScale(1.0),
             Effect::SetSafeArea([59.0, 0.0, 34.0, 0.0]),
             Effect::SetKeyboardInset(0.0),
@@ -195,6 +196,7 @@ fn tint_reduce_motion_and_dynamic_type_persist_before_attach_and_deduplicate_aft
     // Events arriving before WindowAttached update state without emitting premature effects.
     assert!(collect(&mut s, Event::TintChanged(purple)).is_empty());
     assert!(collect(&mut s, Event::ReduceMotionChanged(true)).is_empty());
+    assert!(collect(&mut s, Event::HardwareKeyboardChanged(true)).is_empty());
     assert!(collect(&mut s, Event::TextScaleChanged(1.5)).is_empty());
 
     let fx = collect(
@@ -208,6 +210,7 @@ fn tint_reduce_motion_and_dynamic_type_persist_before_attach_and_deduplicate_aft
     );
     assert!(fx.contains(&Effect::SetAccent(purple)));
     assert!(fx.contains(&Effect::SetReduceMotion(true)));
+    assert!(fx.contains(&Effect::SetHardwareKeyboard(true)));
     assert!(fx.contains(&Effect::SetTextScale(1.5)));
 
     let _ = collect(&mut s, Event::FrameDone { animating: false, wake_after_secs: None });
@@ -216,9 +219,16 @@ fn tint_reduce_motion_and_dynamic_type_persist_before_attach_and_deduplicate_aft
     // Repeating identical values is a no-op.
     assert!(collect(&mut s, Event::TintChanged(purple)).is_empty());
     assert!(collect(&mut s, Event::ReduceMotionChanged(true)).is_empty());
+    assert!(collect(&mut s, Event::HardwareKeyboardChanged(true)).is_empty());
     assert!(collect(&mut s, Event::TextScaleChanged(1.5)).is_empty());
 
     // Changing any preference updates and wakes the display link.
+    assert_eq!(
+        collect(&mut s, Event::HardwareKeyboardChanged(false)),
+        vec![Effect::SetHardwareKeyboard(false), Effect::StartDisplayLink]
+    );
+    let _ = collect(&mut s, Event::FrameDone { animating: false, wake_after_secs: None });
+
     assert_eq!(
         collect(&mut s, Event::ReduceMotionChanged(false)),
         vec![Effect::SetReduceMotion(false), Effect::StartDisplayLink]
@@ -345,6 +355,7 @@ fn zero_bounds_on_attach_defers_surface_until_layout_subviews() {
             Effect::SetDark(false),
             Effect::SetAccent(SystemAccent::DEFAULT),
             Effect::SetReduceMotion(false),
+            Effect::SetHardwareKeyboard(false),
             Effect::SetTextScale(1.0),
             Effect::SetSafeArea([59.0, 0.0, 34.0, 0.0]),
             Effect::SetKeyboardInset(0.0),

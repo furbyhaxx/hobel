@@ -122,6 +122,8 @@ impl RuntimeCore {
             wm_state_read: false,
             primary_pointer: self.host.primary_pointer,
             primary_pointer_read: false,
+            hardware_keyboard: self.host.hardware_keyboard,
+            hardware_keyboard_read: false,
             layout_seen: self.commit.layout_seen.rects.clone(),
             layout_reads: Vec::new(),
             commits: self.commit.commits,
@@ -353,6 +355,7 @@ impl Measurement<'_> {
             window_size_read: Some(self.window_size_read),
             wm_state_read: Some(self.wm_state_read),
             primary_pointer_read: Some(self.primary_pointer_read),
+            hardware_keyboard_read: Some(self.hardware_keyboard_read),
             layout_reads: self.layout_reads,
             memo_flattened: Some(memo_pending),
             memo_reused,
@@ -399,6 +402,8 @@ impl Measurement<'_> {
             wm_state_read: std::cell::Cell::new(false),
             primary_pointer: this.primary_pointer,
             primary_pointer_read: std::cell::Cell::new(false),
+            hardware_keyboard: this.hardware_keyboard,
+            hardware_keyboard_read: std::cell::Cell::new(false),
             safe_area: this.safe_area,
             display_features: this.display_features.clone(),
             round_screen: this.round_screen,
@@ -519,6 +524,7 @@ impl Measurement<'_> {
             self.window_size_read = cx.window_size_read.get() || replayed.window_size;
             self.wm_state_read = cx.wm_state_read.get();
             self.primary_pointer_read = cx.primary_pointer_read.get();
+            self.hardware_keyboard_read = cx.hardware_keyboard_read.get();
             self.layout_reads = cx.layout_reads.take();
             for read in replayed.layout { layout_read::note_read_at(&mut self.layout_reads, &read.key, read.same, read.at); }
 

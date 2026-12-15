@@ -161,6 +161,7 @@ pub(crate) enum Event {
     IncreasedContrastChanged(bool),
     AccentChanged(SystemAccent),
     RoundScreenChanged(bool),
+    HardwareKeyboardChanged(bool),
     /// System Back button or gesture pressed.
     BackPressed,
     BackGesture(back::Event),
@@ -576,6 +577,11 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
         Event::RoundScreenChanged(round) => {
             let previous = state.preferences;
             state.preferences.round_screen = round;
+            sync_preferences(state, previous, &mut effects);
+        }
+        Event::HardwareKeyboardChanged(present) => {
+            let previous = state.preferences;
+            state.preferences.hardware_keyboard = present;
             sync_preferences(state, previous, &mut effects);
         }
         Event::BackPressed => {

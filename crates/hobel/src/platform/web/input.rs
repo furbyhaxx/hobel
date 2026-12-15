@@ -469,6 +469,10 @@ impl Running {
                 let scale = event["scale"].as_f64().unwrap_or_else(|| window.scale_factor()).max(0.5) as f32;
                 self.resize_surface(window, size, scale);
             }
+            Some("hardware_keyboard") => {
+                let Some(present) = event["present"].as_bool() else { return false; };
+                if !self.app.rt_mut().set_has_hardware_keyboard(present) { return false; }
+            }
             Some("motion") => if !pe::apply_motion(self.app.rt_mut(), event) { return false; },
             Some("transparency") => if !pe::apply_transparency(self.app.rt_mut(), event) { return false; },
             Some("languages") => if !pe::apply_languages(self.app.rt_mut(), event) { return false; },

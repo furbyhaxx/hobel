@@ -649,6 +649,20 @@ export function viewport(canvas, callback, embedded) {
     const hoverNone = matchMedia('(hover: none)');
     const coarse = matchMedia('(pointer: coarse)');
     const pointer = () => callback(JSON.stringify({ kind: 'primary_pointer', hover: !hoverNone.matches, coarse: coarse.matches }));
+    const fine = matchMedia('(pointer: fine)');
+    let keyboardSeen = false;
+    const keyboardChanged = () => callback(JSON.stringify({
+        kind: 'hardware_keyboard', present: keyboardSeen || fine.matches,
+    }));
+    const markKeyboard = () => {
+        if (keyboardSeen || disposed) return;
+        keyboardSeen = true;
+        if (!fine.matches) keyboardChanged();
+    };
+    const hardwareKey = event => {
+        if (event.isTrusted && !event.isComposing && event.keyCode !== 229 && event.code &&
+            event.code !== 'Unidentified' && event.key !== 'Process') markKeyboard();
+    };
     // A contrast theme (Windows' Contrast themes: `forced-colors`, with its system colours read
     // off a probe as sRGB bytes for `Cx::system_contrast`) and increased-contrast preference
     // (`prefers-contrast: more` or `forced-colors: active`, for `Cx::system_increased_contrast`).
@@ -723,6 +737,8 @@ export function viewport(canvas, callback, embedded) {
     transparency.addEventListener('change', reducedTransparency);
     hoverNone.addEventListener('change', pointer);
     coarse.addEventListener('change', pointer);
+    fine.addEventListener('change', keyboardChanged);
+    window.addEventListener('keydown', hardwareKey, true);
     forced.addEventListener('change', contrast);
     moreContrast.addEventListener('change', contrast);
     window.addEventListener('focus', focus);
@@ -742,12 +758,17 @@ export function viewport(canvas, callback, embedded) {
             reducedTransparency: transparency.matches,
             hover: !hoverNone.matches,
             coarse: coarse.matches,
+            hardwareKeyboard: keyboardSeen || fine.matches,
             colors: readContrast(),
             increased: moreContrast.matches || forced.matches,
             textScale: lastTextScale,
             focused: document.hasFocus(),
             visible: !document.hidden,
         }));
+        // The Keyboard Map API can be absent or blocked by Permissions Policy.
+        if (!fine.matches) window.navigator?.keyboard?.getLayoutMap?.().then(layout => {
+            if (layout.size > 0) markKeyboard();
+        }, () => {});
     });
     return () => {
         disposed = true;
@@ -761,6 +782,8 @@ export function viewport(canvas, callback, embedded) {
         transparency.removeEventListener('change', reducedTransparency);
         hoverNone.removeEventListener('change', pointer);
         coarse.removeEventListener('change', pointer);
+        fine.removeEventListener('change', keyboardChanged);
+        window.removeEventListener('keydown', hardwareKey, true);
         forced.removeEventListener('change', contrast);
         moreContrast.removeEventListener('change', contrast);
         window.removeEventListener('focus', focus);
