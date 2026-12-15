@@ -251,7 +251,7 @@ pub(crate) fn push_raised_anchored(
     part: Option<PopupListPartStyle>,
 ) {
     if let Some(s) = dismiss {
-        layer.push(s);
+        layer.push(s.overlay_owner(anchor));
     }
     let surface = match part {
         Some(s) => k.elevate(s.paint(k, content, backdrop.0, backdrop.1), &k.elevation.md),
@@ -364,8 +364,8 @@ impl Popover {
         self.width = Some(w);
         self
     }
-    /// Close requests: the close button and presses outside, and Escape when the kit asks
-    /// ([`Kit::popover_escape`]).
+    /// The close button and outside presses request dismissal. Escape closes the popover
+    /// inside a modal, or anywhere when [`Kit::popover_escape`] is enabled.
     pub fn on_close<S: 'static>(mut self, f: impl Fn(&mut S) + Clone + 'static) -> Self {
         self.dismiss = Some(scrim(scrim_key(&self.key), f.clone()));
         let escape = f.clone();
@@ -466,8 +466,8 @@ impl Popover {
             );
         }
         content = content.child(col().key("body").padding(self.padding).shrink().min_h(0.0).children(self.body));
-        if let Some(escape) = self.escape.filter(|_| k.popover_escape) {
-            content = escape(content);
+        if let Some(escape) = self.escape {
+            content = escape(content).escape_in_modal_only(!k.popover_escape).press_barrier();
         }
         let dismiss = self.dismiss.map(|s| if self.modal_wheel_outside { s.wheel_dismiss_below(true) } else { s });
         push_raised_anchored(k, layer, dismiss, content, &anchor_key, self.placement, self.gutter, (self.backdrop_blur, self.surface_fill), part);

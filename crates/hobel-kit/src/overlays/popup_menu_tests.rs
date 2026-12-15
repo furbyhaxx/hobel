@@ -8,6 +8,42 @@ use hobel::{
 use crate::{Kit, Menu, root};
 
 #[derive(Default)]
+struct Context {
+    share: bool,
+    closed: bool,
+}
+
+fn context(s: &Context, _: &mut Cx<Context>) -> El {
+    use crate::{MenuEntry, MenuItem};
+
+    let mut layers = Vec::new();
+    let _ = Menu::new("actions")
+        .at(60.0, 50.0)
+        .open(!s.closed)
+        .item(MenuItem::new("Share").key("share")
+            .submenu(vec![MenuEntry::item(MenuItem::new("Mail").key("mail"))], s.share)
+            .on_submenu(|s: &mut Context, open| s.share = open))
+        .on_close(|s: &mut Context| s.closed = true)
+        .build(&Kit::neutral(true), &mut layers);
+    root(col().w_full().h_full(), layers)
+}
+
+#[test]
+fn popup_menu_submenu_escape_and_left_restore_parent_row() {
+    let mut app = hobel::test::TestApp::new((640.0, 400.0), Context::default(), context);
+    for key in [Key::Escape, Key::Left] {
+        assert!(app.key("share").focused);
+        app.press_key(Key::Right);
+        assert!(app.key("mail").focused);
+        app.press_key(key);
+        assert!(!app.state().share && !app.state().closed);
+        assert!(app.key("share").focused);
+    }
+    app.press_key(Key::Escape);
+    assert!(app.state().closed);
+}
+
+#[derive(Default)]
 struct Demo {
     popup: Option<PopupMenuRequest>,
     picks: Vec<Option<String>>,

@@ -1,6 +1,144 @@
+use hobel::test::TestApp;
 use hobel::{Cx, Env, Key, KeyEvent, Mods, Runtime, TouchPhase, col, el};
 
 use super::*;
+
+#[derive(Default)]
+struct Nested {
+    dialog: bool,
+    popup: bool,
+    inside: usize,
+    outside: usize,
+    moved: bool,
+    removed: bool,
+}
+
+fn nested(s: &Nested, cx: &mut Cx<Nested>) -> El {
+    cx.focus_into_popovers();
+    let k = Kit::neutral(true);
+    let mut layers = Vec::new();
+    let launch = el().key("launch").size(100.0, 32.0).focusable(true).press_on_return().on_press(|s: &mut Nested| s.dialog = true);
+    if s.dialog {
+        let mut children = Vec::new();
+        let trigger = el()
+            .key("options")
+            .size(100.0, 32.0)
+            .focusable(true)
+            .autofocus()
+            .press_on_return()
+            .on_press(|s: &mut Nested| s.popup = true);
+        let mut popup = crate::Popover::new("choices")
+            .open(s.popup)
+            .on_close(|s: &mut Nested| s.popup = false)
+            .child(el().key("choice").size(100.0, 32.0).focusable(true).on_press(|s: &mut Nested| s.inside += 1));
+        if !s.removed {
+            popup = popup.trigger(trigger);
+        }
+        let anchor = popup.build(&k, &mut children);
+        let slot = if s.moved { col().key("other-slot").child(anchor) } else { anchor };
+        Dialog::new("edit", "Edit")
+            .open(true)
+            .close_button(false)
+            .on_close(|s: &mut Nested| s.dialog = false)
+            .child(el().key("other").size(120.0, 32.0).focusable(true).on_press(|s: &mut Nested| s.outside += 1))
+            .child(slot)
+            .build(&k, &mut layers);
+        layers.extend(children);
+    }
+    crate::root(col().w_full().h_full().child(launch), layers)
+}
+
+fn nested_popup() -> TestApp<Nested> {
+    let mut app = TestApp::new((800.0, 600.0), Nested::default(), nested);
+    app.press_key(Key::Tab);
+    assert!(app.key("launch").focused);
+    app.press_key(Key::Enter);
+    app.settle();
+    assert!(app.key("options").focused);
+    app.press_key(Key::Enter);
+    app.settle();
+    assert!(app.key("choice").focused);
+    app
+}
+
+#[test]
+fn dialog_popover_escape_unwinds_one_focus_scope_per_press() {
+    let mut app = nested_popup();
+    app.press_key(Key::Escape);
+    assert!(!app.state().popup && app.state().dialog);
+    assert!(app.key("options").focused);
+    app.press_key(Key::Escape);
+    assert!(!app.state().dialog);
+    assert!(app.key("launch").focused);
+}
+
+#[test]
+fn dialog_popover_outside_press_does_not_activate_parent() {
+    let mut app = nested_popup();
+    app.tap_key("choice");
+    assert_eq!(app.state().inside, 1);
+    assert!(app.state().popup && app.state().dialog);
+    let [x, y, w, h] = app.key("choices-content").rect;
+    app.tap_point(x + w - 6.0, y + h / 2.0);
+    assert!(app.state().popup && app.state().dialog, "padding belongs to the popover");
+    let [_, top, _, height] = app.key("other").rect;
+    assert!(top + height <= y, "parent control must be above the popover");
+    app.tap_key("other");
+    assert!(!app.state().popup && app.state().dialog);
+    app.settle();
+    app.tap_key("options");
+    app.settle();
+    assert!(app.state().popup);
+    app.tap_point(2.0, 2.0);
+    assert!(!app.state().popup && app.state().dialog);
+    assert_eq!(app.state().outside, 0);
+}
+
+#[test]
+fn dialog_popup_list_escape_keeps_external_field_focused() {
+    fn list(s: &Nested, _: &mut Cx<Nested>) -> El {
+        let k = Kit::neutral(true);
+        let mut layers = Vec::new();
+        Dialog::new("edit", "Edit")
+            .open(s.dialog)
+            .close_button(false)
+            .on_close(|s: &mut Nested| s.dialog = false)
+            .child(el().key("field").size(180.0, 32.0).focusable(true))
+            .build(&k, &mut layers);
+        crate::PopupList::new("names", "field")
+            .open(s.popup)
+            .item(crate::PopupItem::new("j", "Jo"))
+            .on_close(|s: &mut Nested| s.popup = false)
+            .build(&k, &mut layers);
+        crate::root(el(), layers)
+    }
+    let state = Nested { dialog: true, popup: true, ..Nested::default() };
+    let mut app = TestApp::new((640.0, 400.0), state, list);
+    app.settle();
+    assert!(app.key("field").focused);
+    app.press_key(Key::Escape);
+    assert!(!app.state().popup && app.state().dialog);
+    assert!(app.key("field").focused);
+}
+
+#[test]
+fn dialog_popover_return_follows_reparented_trigger_or_rescues_focus_inside_dialog() {
+    for removed in [false, true] {
+        let mut app = nested_popup();
+        app.runtime_mut().update(|s, _| {
+            s.moved = true;
+            s.removed = removed;
+        });
+        app.settle();
+        assert!(app.key("choice").focused);
+        app.press_key(Key::Escape);
+        app.settle();
+        assert!(!app.state().popup && app.state().dialog);
+        assert!(app.key(if removed { "other" } else { "options" }).focused);
+        app.press_key(Key::Escape);
+        assert!(app.key("launch").focused);
+    }
+}
 
 #[derive(Default)]
 struct App {

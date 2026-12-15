@@ -170,7 +170,9 @@ impl<S: 'static> PopupBind for PopupHandlers<S> {
     }
 
     fn bind_content(&self, content: El) -> El {
-        content.on_press(|_: &mut S| {})
+        let content = content.press_barrier();
+        let Some(close) = self.on_close.clone() else { return content };
+        content.on_escape(move |s: &mut S, _| close(s)).escape_in_modal_only(true)
     }
 
     fn virtual_rows(&self, list: El, count: usize, row_h: f32, key: RowKey, build: RowBuild) -> El {

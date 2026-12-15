@@ -30,6 +30,9 @@ pub(crate) struct Handlers {
     /// `El::on_spellcheck_languages`: keeps the dictionaries a field's menu chose.
     pub on_spellcheck_languages: Option<LanguagesFn>,
     pub modal: Option<ModalSpec>,
+    pub overlay_owner: Option<Box<str>>,
+    pub escape_in_modal_only: bool,
+    pub press_barrier: bool,
     /// `El::on_escape`: what closes this open surface (a popover) on Escape.
     pub on_escape: Option<PressFn>,
     /// `El::key_layer`: keyboard layer for an open popup while another element keeps focus.
@@ -146,6 +149,7 @@ impl Handlers {
     #[inline]
     pub(crate) fn has_primary(&self) -> bool {
         self.on_press.is_some()
+            || self.press_barrier
             || self.on_double_press.is_some()
             || self.on_hover.is_some()
             || self.on_drag.is_some()
@@ -157,6 +161,7 @@ impl Handlers {
     #[inline]
     pub(crate) fn takes_hit(&self) -> bool {
         self.on_pointer_move.is_some()
+            || self.press_barrier
             || self.pointer_lock.is_some()
             || self.on_press.is_some()
             || self.on_double_press.is_some()
@@ -181,6 +186,9 @@ impl Empty for Handlers {
         on_spellcheck: None,
         on_spellcheck_languages: None,
         modal: None,
+        overlay_owner: None,
+        escape_in_modal_only: false,
+        press_barrier: false,
         on_escape: None,
         key_layer: None,
         key_layer_up: None,

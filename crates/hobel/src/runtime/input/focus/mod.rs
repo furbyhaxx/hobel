@@ -222,10 +222,10 @@ fn resolve_modal_host(
     }
     let mut cur = modal;
     for _ in 0..crate::runtime::anchor::MAX_ANCHOR_CHAIN {
-        let Some(a) = nodes[cur].above.as_ref() else { break };
+        let Some(key) = overlay_owner(&nodes[cur]) else { break };
         let Some(anchor) = nodes.iter().enumerate().find_map(|(j, n)| {
             (j != cur && !node_in_subtree(nodes, j, cur) && !is_exiting(j) && !is_unmounted(j)
-                && n.key.as_deref() == Some(&a.key))
+                && n.key.as_deref() == Some(key))
             .then_some(j)
         }) else { break };
         let mut p = Some(anchor);
@@ -236,6 +236,16 @@ fn resolve_modal_host(
         cur = anchor;
     }
     (0..nodes.len()).find(|&j| ok(j))
+}
+
+fn overlay_owner(node: &Node) -> Option<&str> {
+    node.handlers.get().and_then(|h| h.overlay_owner.as_deref())
+        .or_else(|| node.above.as_ref().map(|a| a.key.as_str()))
+}
+
+fn owner_inside(node: &Node, nodes: &[Node], mask: &[bool]) -> bool {
+    overlay_owner(node).is_some_and(|key| nodes.iter().enumerate()
+        .any(|(j, owner)| mask[j] && owner.key.as_deref() == Some(key)))
 }
 
 /// Builds the live-surface mask for modal `index`: itself, its descendants, transitive anchored
@@ -252,9 +262,7 @@ fn build_own_mask(
         for (i, n) in nodes.iter().enumerate() {
             if own[i] || is_exiting(i) || is_unmounted(i) { continue; }
             let parent_inside = n.parent.is_some_and(|p| own[p]);
-            let anchor_inside = n.above.as_ref().is_some_and(|a| nodes.iter().enumerate()
-                .any(|(j, anchor)| anchor.key.as_deref() == Some(&a.key) && own[j]));
-            if parent_inside || anchor_inside { own[i] = true; changed = true; }
+            if parent_inside || owner_inside(n, nodes, &own) { own[i] = true; changed = true; }
         }
         if !changed { break; }
     }
@@ -279,9 +287,7 @@ fn build_host_mask(
         for (i, n) in nodes.iter().enumerate() {
             if mask[i] || own[i] || is_exiting(i) || is_unmounted(i) || is_window_caption(nodes, n) { continue; }
             let parent_inside = n.parent.is_some_and(|p| mask[p]);
-            let anchor_inside = n.above.as_ref().is_some_and(|a| nodes.iter().enumerate()
-                .any(|(j, anchor)| anchor.key.as_deref() == Some(&a.key) && mask[j]));
-            if parent_inside || anchor_inside { mask[i] = true; changed = true; }
+            if parent_inside || owner_inside(n, nodes, &mask) { mask[i] = true; changed = true; }
         }
         if !changed { break; }
     }

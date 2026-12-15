@@ -229,7 +229,7 @@ impl Popover {
             })
         });
         if let Some(d) = dismiss {
-            surface = d.modal_wheel_outside(self.modal_wheel_outside).mount(surface, layer);
+            surface = d.anchored(anchor_key).modal_wheel_outside(self.modal_wheel_outside).mount(surface, layer);
         }
 
         layer.push(self.floating.apply(surface, anchor_key));
