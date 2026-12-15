@@ -411,7 +411,15 @@ fn android_stylus_and_eraser_use_pen_slop_and_keep_each_sample() {
         assert_eq!(rt.pointer.arena.winner(1).map(|winner| winner.0), pen.then_some(RecognizerKind::Drag(Axis::Horizontal)));
         rt.frame(0.0);
         assert_eq!(rt.state.press, Some(down));
-        assert_eq!(rt.state.stroke, [(Phase::Down, Some(down)), (Phase::Move, Some(moved))]);
+        if pen {
+            assert_eq!(rt.state.stroke, [(Phase::Down, Some(down)), (Phase::Move, Some(moved))]);
+        } else {
+            assert_eq!(rt.state.stroke, [(Phase::Down, Some(down))]);
+            let (core, mut app) = rt.split_mut();
+            core.touch_sample(&mut app, 1, TouchPhase::Moved, (30.0, 20.0), 0.015, Some(moved));
+            rt.frame(0.0);
+            assert_eq!(rt.state.stroke, [(Phase::Down, Some(down)), (Phase::Move, Some(moved))]);
+        }
         let (core, mut app) = rt.split_mut();
         core.touch_sample(&mut app, 1, TouchPhase::Ended, (25.0, 20.0), 0.02, Some(up));
         rt.frame(0.0);

@@ -54,6 +54,7 @@ pub(crate) enum LifecycleNotification {
     DidReceiveMemoryWarning,
     ReduceMotionChanged,
     ContentSizeCategoryChanged,
+    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
     HardwareKeyboardChanged,
 }
 
