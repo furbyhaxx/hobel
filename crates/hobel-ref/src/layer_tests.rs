@@ -56,3 +56,27 @@ fn image_flags_backdrop_blur_and_unknown_kinds_grow_by_flat_one() {
         assert_eq!(primitive_layer_bounds(&p), [19.0, 29.0, 61.0, 81.0], "kind {bad}");
     }
 }
+
+#[test]
+fn shader_placeholder_replaces_input_and_preserves_clip_and_owner() {
+    let mut shader = prim(8.0, 0.0, 0.0);
+    shader.params[3] = 2.0;
+    shader.uv = [1.0, 2.0, 3.0, 65535.0];
+    shader.node = 17;
+    shader.clip = [22.0, 32.0, 42.0, 52.0];
+    let scene = crate::Scene {
+        width: 64,
+        height: 64,
+        clear: [0.0; 4],
+        atlas: crate::Atlas { width: 1, height: 1, data: vec![0] },
+        primitives: vec![shader, prim(0.0, 0.0, 0.0), prim(9.0, 0.0, 0.0)],
+    };
+    scene.validate().unwrap();
+    assert_eq!(scene.shader_placeholders().map(|p| p.node).collect::<Vec<_>>(), [17]);
+    let mut frame = crate::Frame::new(64, 64, true);
+    frame.render(&scene);
+    let pixels = frame.rgba.as_chunks::<4>().0;
+    assert_eq!(pixels[33 * 64 + 23], [255, 0, 255, 255]);
+    assert_eq!(pixels[33 * 64 + 21], [0; 4]);
+    assert_eq!(frame.blame(&scene, 23, 33).unwrap().node, 17);
+}

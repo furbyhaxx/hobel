@@ -1,0 +1,1 @@
+- Time-driven `El::shader` effects now sleep when later opaque rectangles together cover their clipped output, including across nested layers. Animated covers keep the clock running. `hobel-ref` marks custom shader output in magenta and lists the affected nodes through `Scene::shader_placeholders()`.

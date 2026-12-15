@@ -466,7 +466,9 @@ impl RuntimeCore {
             eprintln!("{}", crate::system_material::fallback_notice(fallen, total, self.paint.max_native_materials));
         }
         self.close_layers(None, &mut layers, &mut active_cache, &mut glyph_count);
-        if self.paint.shader_clocks_active && self.surfaces.is_empty() && self.paint.materials().is_empty() {
+        if self.paint.shader_clocks_active && self.surfaces.is_empty() && self.paint.materials().is_empty()
+            && !self.motion.loops_active() && self.motion.loop_wake().is_none() && !self.scene.store().running()
+        {
             self.paint.shader_clocks_active = !super::super::shader_occlusion::all_covered(
                 &self.instances, &self.paint.element_shaders, [self.viewport.0 * self.env.scale, self.viewport.1 * self.env.scale],
             );

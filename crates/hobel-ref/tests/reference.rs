@@ -196,8 +196,8 @@ fn validate_rejects_layers_it_cannot_render() {
     assert!(with(vec![layer(9.0, 0.0)]).validate().is_err(), "unbalanced end");
     assert!(with(vec![layer(8.0, 0.0)]).validate().is_err(), "unclosed scope");
     let mut malformed = layer(8.0, 0.0);
-    malformed.params[3] = 2.0;
-    assert!(with(vec![malformed, layer(9.0, 0.0)]).validate().is_err(), "invalid cache flag");
+    malformed.params[3] = 3.0;
+    assert!(with(vec![malformed, layer(9.0, 0.0)]).validate().is_err(), "unknown layer mode");
     let mut turned = layer(8.0, 0.0);
     turned.turn = Some([0.4, 4.0, 4.0]);
     with(vec![turned.clone(), layer(9.0, 0.0)]).validate().unwrap();

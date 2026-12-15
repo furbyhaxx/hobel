@@ -100,8 +100,8 @@ impl Scene {
                 if layer_depth == MAX_LAYER_DEPTH || p.params[2] != 0.0 {
                     return Err(format!("unsupported layer {} ({})", p.node, p.source));
                 }
-                if !matches!(p.params[0], 0.0 | 1.0) || !matches!(p.params[3], 0.0 | 1.0)
-                    || (p.params[3] == 1.0 && p.radii.iter().chain(p.uv.iter())
+                if !matches!(p.params[0], 0.0 | 1.0) || !matches!(p.params[3], 0.0 | 1.0 | 2.0)
+                    || (p.params[3] != 0.0 && p.radii.iter().chain(p.uv.iter())
                         .any(|v| !v.is_finite() || !(0.0..=65535.0).contains(v) || v.fract() != 0.0))
                 {
                     return Err(format!("invalid layer {} ({})", p.node, p.source));
@@ -166,6 +166,12 @@ impl Scene {
             return Err("unclosed layer scope".into());
         }
         Ok(())
+    }
+
+    /// GPU-only shader layers, including clipped layers. The scalar renderer marks their
+    /// output in magenta instead of evaluating WGSL or silently showing the input.
+    pub fn shader_placeholders(&self) -> impl Iterator<Item = &Primitive> {
+        self.primitives.iter().filter(|p| p.params[1] == 8.0 && p.params[3] == 2.0)
     }
 }
 
@@ -269,21 +275,25 @@ impl Frame {
                         // Isolated layers accumulate in linear float (matching GPU Rgba16Float);
                         // PlusLighter blends children additively inside and saturates before compositing.
                         let layer_additive = p.params[0] == 1.0;
-                        let mut layer_buf = vec![[0.0f32; 4]; (lw * lh) as usize];
-                        let mut layer_owners = owners.as_ref().map(|_| vec![None; (lw * lh) as usize]);
-                        Self::render_range(
-                            Target {
-                                origin: [lx, ly],
-                                size: (lw, lh),
-                                scissor: [0, 0, lw, lh],
-                                pixels: TargetPixels::Linear(&mut layer_buf),
-                            },
-                            layer_owners.as_deref_mut(),
-                            scene,
-                            cursor + 1..close,
-                            scope.child_ctx,
-                            layer_additive,
-                        );
+                        let placeholder = p.params[3] == 2.0;
+                        let initial = if placeholder { [1.0, 0.0, 1.0, 1.0] } else { [0.0; 4] };
+                        let mut layer_buf = vec![initial; (lw * lh) as usize];
+                        let mut layer_owners = owners.as_ref().map(|_| vec![placeholder.then_some(cursor); (lw * lh) as usize]);
+                        if !placeholder {
+                            Self::render_range(
+                                Target {
+                                    origin: [lx, ly],
+                                    size: (lw, lh),
+                                    scissor: [0, 0, lw, lh],
+                                    pixels: TargetPixels::Linear(&mut layer_buf),
+                                },
+                                layer_owners.as_deref_mut(),
+                                scene,
+                                cursor + 1..close,
+                                scope.child_ctx,
+                                layer_additive,
+                            );
+                        }
                         let turn = p.turn.filter(|t| t[0] != 0.0).map(|[a, px, py]| (a, libm::sinf(a), libm::cosf(a), [px, py]));
                         let (x0, y0, x1, y1) = match turn {
                             Some((angle, _, _, pivot)) => {
