@@ -39,7 +39,8 @@ pub mod markdown;
 pub mod math;
 #[cfg(feature = "mermaid")]
 pub mod mermaid;
-mod mobile;
+/// Touch-first page navigation.
+pub mod mobile;
 pub mod nav;
 #[cfg(feature = "markdown")]
 pub mod notes;
@@ -203,6 +204,10 @@ pub use mobile::navigation_drawer::NavigationDrawer;
 pub use mobile::navigation_drawer::NavigationDrawerItem;
 pub use mobile::navigation_drawer::NavigationDrawerState;
 pub use mobile::navigation_drawer::RouteTapPolicy;
+pub use mobile::pager::Pager;
+pub use mobile::pager::PagerPhase;
+pub use mobile::pager::PagerState;
+pub use mobile::pager::SwipeableTabView;
 pub use mobile::refresh::PullToRefresh;
 pub use mobile::refresh::PullToRefreshEffect;
 pub use mobile::refresh::PullToRefreshEvent;

@@ -366,6 +366,10 @@ impl<T: Clone + PartialEq, R> TabNav<T, R> {
         &self.active_tab
     }
 
+    pub(crate) fn tabs(&self) -> &[(T, NavStack<R>)] {
+        &self.tabs
+    }
+
     /// Active tab's [`NavStack`].
     #[inline]
     pub fn active_stack(&self) -> &NavStack<R> {
