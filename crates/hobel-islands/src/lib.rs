@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod icons;
+pub mod mobile;
 mod motion;
 mod skin;
 mod theme;
