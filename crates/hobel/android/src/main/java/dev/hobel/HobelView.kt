@@ -57,6 +57,7 @@ open class HobelView(
     private var messageDialogs: HobelDialogs? = HobelDialogs()
     private var biometrics: HobelBiometrics? = HobelBiometrics()
     private val connectivity = HobelConnectivity(context, mainHandler)
+    private val spellChecker = HobelSpellChecker(context)
     private var screenOrientation: Int? = null
     private var systemBars: Int? = null
     private val applyDisplay = Runnable { applyDisplayRequests() }
@@ -1281,6 +1282,10 @@ open class HobelView(
         return consumed
     }
 
+    fun checkSpelling(language: String, text: String): String? = spellChecker.check(language, text)
+
+    fun addToDictionary(word: String) = spellChecker.addToDictionary(word)
+
     /**
      * Called by Rust (UI thread) to position or hide native selection handles, the drag magnifier,
      * and the floating `ActionMode` toolbar in view-local pixels.
@@ -1293,6 +1298,7 @@ open class HobelView(
         hasMagnifier: Boolean, magX: Float, magY: Float,
         toolbarActions: Int,
         rectLeft: Float, rectTop: Float, rectRight: Float, rectBottom: Float,
+        spellLabels: Array<String>?,
     ) {
         selectionOverlay.update(
             hasStart, startX, startTop, startBottom,
@@ -1301,11 +1307,13 @@ open class HobelView(
             hasMagnifier, magX, magY,
             toolbarActions,
             rectLeft, rectTop, rectRight, rectBottom,
+            spellLabels,
         )
     }
 
     fun onDestroy() {
         destroyed = true
+        spellChecker.close()
         authSession.destroy()
         mainHandler.removeCallbacks(applyDisplay)
         connectivity.stop()

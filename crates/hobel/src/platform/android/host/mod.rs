@@ -38,6 +38,7 @@ mod jni;
 mod message_dialog;
 mod preferences_jni;
 mod selection;
+mod spell;
 
 pub use self::jni::jni_on_load;
 #[cfg(feature = "accessibility")]
@@ -91,6 +92,8 @@ pub(super) struct ViewBridge {
     pub(super) open_document_fd: jmethodID,
     pub(super) list_document_tree: jmethodID,
     pub(super) update_selection_ui: jmethodID,
+    check_spelling: jmethodID,
+    add_to_dictionary: jmethodID,
     pub(super) set_surface_translucent: jmethodID,
     post_message_dialog: jmethodID,
     pub(super) system_api: system_api::Methods,
@@ -249,7 +252,6 @@ pub(super) fn view_bridge_global() -> Option<Arc<Mutex<Option<ViewBridge>>>> {
         .upgrade()
 }
 
-#[cfg(feature = "accessibility")]
 pub(super) fn with_host_mut<R>(f: impl FnOnce(&mut Host) -> R) -> Option<R> {
     HOST.with(|slot| slot.borrow_mut().as_mut().map(f))
 }

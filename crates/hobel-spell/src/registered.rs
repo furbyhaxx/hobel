@@ -86,7 +86,6 @@ pub(super) fn available() -> Vec<String> {
         .collect()
 }
 
-#[cfg(not(target_os = "android"))]
 pub(super) fn merge(tags: Vec<String>) -> Vec<String> {
     let mut all = available();
     for tag in tags {

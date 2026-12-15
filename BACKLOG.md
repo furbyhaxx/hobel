@@ -5,7 +5,6 @@
 - B-0023 feature P2 — Extract reusable Fluent title-bar search → .project/backlog/B-0023-fluent-title-bar-search.md
 - B-0025 feature P3 — Apply a shared Fluent motion policy → .project/backlog/B-0025-fluent-motion-policy.md
 - B-0026 chore P2 — Verify Fluent accessibility across controls and layouts → .project/backlog/B-0026-fluent-accessibility-verification.md
-- B-0029 feature P2 — Wire Android system SpellCheckerSession in hobel-spell → .project/backlog/B-0029-android-system-spellcheck.md
 - B-0036 feature P3 — Add optional Android remote push notifications (FCM / UnifiedPush) companion seam → .project/backlog/B-0036-android-remote-push.md
 - B-0038 feature P3 — Extract full Material You tonal palette on Android 12+ → .project/backlog/B-0038-android-dynamic-color-palette.md
 - B-0041 feature P3 — Expose live hardware-keyboard presence on Cx → .project/backlog/B-0041-hardware-keyboard-presence.md

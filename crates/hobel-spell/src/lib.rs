@@ -1,6 +1,6 @@
 //! The platform's spell checker for text fields that ask for it (`El::spellcheck`): Windows'
 //! spell checking API (`ISpellChecker`), AppKit's `NSSpellChecker` on macOS, installed system
-//! Hunspell dictionaries on Linux, registered dictionaries on Android, and Hunspell
+//! Hunspell dictionaries on Linux, Android's system checker or registered dictionaries, and Hunspell
 //! dictionaries a page fetches in a browser (default-on `hunspell` feature), none elsewhere.
 //! A field's misspelled words get a red marker under them and their suggestions in its menu.
 //!
@@ -16,8 +16,9 @@ use std::rc::Rc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[cfg(all(target_os = "android", feature = "hunspell"))]
-mod android;
+#[cfg(any(target_os = "android", all(test, target_os = "linux")))]
+#[doc(hidden)]
+pub mod android;
 #[cfg(any(test, all(any(target_os = "android", target_os = "linux", target_arch = "wasm32"), feature = "hunspell")))]
 mod hunspell;
 #[cfg(any(test, all(target_os = "linux", feature = "hunspell")))]
@@ -33,7 +34,8 @@ mod platform;
 #[cfg(not(any(
     target_os = "windows",
     target_os = "macos",
-    all(any(target_os = "android", target_os = "linux", target_arch = "wasm32"), feature = "hunspell"),
+    target_os = "android",
+    all(any(target_os = "linux", target_arch = "wasm32"), feature = "hunspell"),
 )))]
 mod platform {
     pub(super) const OFF_THREAD: bool = false;
@@ -50,7 +52,7 @@ mod platform {
 mod registered;
 #[cfg(any(test, all(target_arch = "wasm32", feature = "hunspell")))]
 mod web;
-#[cfg(all(target_os = "android", feature = "hunspell"))]
+#[cfg(target_os = "android")]
 use android as platform;
 #[cfg(all(target_os = "linux", feature = "hunspell"))]
 use linux as platform;
@@ -91,7 +93,6 @@ pub fn available_languages() -> Vec<String> {
 /// The dictionaries checking text now: those [`set_languages`] chose that the platform has, else
 /// one per system language (matched exactly or by base language, `de-AT` to `de` or `de-DE`),
 /// with US English added when none of them is English, as Desktop's `defaultSpellcheckLanguages`.
-/// Android has no automatic locale lookup; use [`set_languages`] for non-US-English dictionaries.
 pub fn languages() -> Vec<String> {
     let available = platform::available();
     let chosen = CHOSEN.lock().map(|c| c.clone()).unwrap_or_default();
@@ -114,7 +115,7 @@ pub fn set_web_dictionaries(tags: &[&str]) {
 }
 
 /// Registers a Hunspell dictionary from decoded `.aff` and `.dic` text. A matching tag replaces
-/// the existing registration and takes precedence over disk or browser dictionaries.
+/// the existing registration and takes precedence over system, disk or browser dictionaries.
 ///
 /// Returns `false` if the tag or dictionary is invalid or the registry has reached its size limit.
 /// Parsing is synchronous: call from a worker on native targets, then redraw to show new marks.
@@ -307,7 +308,8 @@ pub fn misspelled(text: &str, wake: Option<&std::sync::Arc<hobel_core::live::Wak
         let ready = true;
         let (found, whole) = if cfg!(any(
             target_os = "windows",
-            all(any(target_os = "android", target_os = "linux", target_arch = "wasm32"), feature = "hunspell"),
+            target_os = "android",
+            all(any(target_os = "linux", target_arch = "wasm32"), feature = "hunspell"),
         )) {
             by_words(text, wake)
         } else {
@@ -507,7 +509,8 @@ pub fn misspelled_at(text: &str, at: usize) -> Option<(usize, usize)> {
 
 /// The platform spell checker's replacement suggestions for misspelled `word`, best first
 /// (capped at 5, matching Chromium's context menu). Returns an empty list where no checker or
-/// dictionary is available.
+/// dictionary is available. On Android the system checker answers asynchronously: check
+/// with [`misspelled_at`] first or call again after the initial request completes.
 ///
 /// ```
 /// let _suggestions: Vec<String> = hobel_spell::suggest("teh");

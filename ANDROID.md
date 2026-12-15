@@ -154,6 +154,18 @@ If you host `HobelView` in your own Activity, forward `onStart`, `onResume`, `on
 
 On Android 11 and later, Hobel reads the keyboard inset directly. On Android 8–10 the view uses the bottom window inset to detect overlap when it extends beyond the stable navigation bar inset.
 
+### Spellchecking
+
+Enable `.spellcheck(true)` on an editable field to check words with Android's selected spell
+checker. Select an underlined word to see replacements in the floating toolbar. Learn Spelling
+remembers the word for this process and asks Android to add it to the user dictionary, which
+some devices restrict. Secure fields are never checked.
+
+No dictionary files or extra permissions are required. To support devices without a checker,
+enable the `hunspell` feature and register a dictionary with `hobel::spell::add_dictionary`.
+Registered dictionaries take precedence for matching language tags. Use `hobel::spell::set_languages`
+to choose dictionaries explicitly instead of following the device languages.
+
 ### Mouse, pen, and window resizing
 
 A mouse hovers and clicks like it does on desktop. A secondary click opens an element's context

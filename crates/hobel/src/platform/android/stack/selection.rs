@@ -21,6 +21,11 @@ impl PageStack {
         out
     }
 
+    #[cfg(target_os = "android")]
+    pub(crate) fn with_spell_labels<R>(&mut self, f: impl FnOnce(Vec<&str>) -> R) -> Option<R> {
+        self.top_core(|core, _| core.popup_menu().map(|menu| f(ToolbarActions::spell_labels(menu))))?
+    }
+
     pub(crate) fn take_text_menu(&mut self, can_select_all: bool) -> Option<ToolbarActions> {
         let show = self.top_core(|core, _| core.take_text_menu())??;
         Some(ToolbarActions::from_popup_menu(&show.menu, can_select_all))
