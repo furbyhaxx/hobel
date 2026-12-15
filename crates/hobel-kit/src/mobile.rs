@@ -1,7 +1,9 @@
+pub(crate) mod navigation_drawer;
 pub(crate) mod refresh;
 pub(crate) mod scaffold;
 pub(crate) mod sheet;
 pub(crate) mod swipe;
+pub(crate) mod tool_dock;
 pub(crate) mod wear;
 pub(crate) mod widgets;
 

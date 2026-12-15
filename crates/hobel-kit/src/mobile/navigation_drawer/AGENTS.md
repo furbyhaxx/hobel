@@ -1,0 +1,1 @@
+Compact workspace navigation. `state.rs` owns visibility and route dismissal policy; `view.rs` delegates modal input and focus return to `headless::Drawer`. Keep both kinds of route in the same bounded scroll viewport, between the fixed header and footer.
