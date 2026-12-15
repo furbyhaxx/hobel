@@ -19,6 +19,7 @@ mod floating;
 mod listbox;
 mod menu_bar;
 mod popover;
+pub mod questionnaire;
 mod rating;
 mod roving;
 mod suggestions;
