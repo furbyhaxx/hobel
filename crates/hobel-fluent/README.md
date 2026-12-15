@@ -6,9 +6,7 @@ Run the Field Notes showcase to try a Fluent desktop workspace.
 cargo run -p hobel-fluent --example gallery
 ```
 
-![Field Notes on Windows with recent notes, collections and reading preferences](../../.project/plans/0004-fluent-ui/evidence/running/windows-overview.png)
-
-[Compare the running app with the approved designs](../../.project/plans/0004-fluent-ui/evidence/running/index.html).
+![Field Notes on Windows with recent notes, collections and reading preferences](demo/windows-overview.png)
 
 Create and edit a note, find it with **Search notes**, and use **Archive note** and **Restore note** to move it between collections. **Preferences** changes list density and the editor’s word count. **Components** includes a browsable icon catalog, selection and range inputs, a tree, a calendar, a context menu, a confirmation dialog, a tooltip and a separate editable scratchpad window. Open **Menus and windows** and right-click **Notebook** to use its commands. Demo data lives in memory for the session.
 
@@ -151,8 +149,4 @@ fn title_field(form: &Form, theme: &FluentTheme, dark: bool) -> hobel::El {
 
 Initialize a password model with `TextEdit::secure()`. The reveal button changes the visible text while Hobel Edit continues to protect copied and accessible data. Secure fields allow paste and keep IME composition disabled.
 
-[See the Windows control walkthrough and screenshots](../../.project/plans/0004-fluent-ui/evidence/controls/review.md).
-
 Keep title-bar actions compact and provide an in-content location for wider groups on narrow windows. Use `TitleBar::direction` with the app's layout direction and `hobel::labels::set_direction` for the window caption direction. Where the platform keeps a native title bar, the component appears as an in-app header. To see the contrast palette without changing your OS settings, launch the example with `HOBEL_CONTRAST=desert` or `HOBEL_CONTRAST=night-sky`.
-
-The [research and implementation plan](../../.project/plans/0004-fluent-ui/plan.md) records the Microsoft references, current coverage, and platform verification.

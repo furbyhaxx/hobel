@@ -5,15 +5,15 @@ document:
   title: "Live idle-safe inspector, frame timeline, and semantic TestApp ergonomics"
   description: "Add a local-only live inspector socket with click-to-pick, box/style/a11y/reuse inspection, bounded frame timeline, and extend TestApp with semantic role/name queries and diagnostic settling."
   status: "draft"
-  revision: 7
+  revision: 8
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-12T15:16:14+01:00"
+  updated_at: "2026-12-15T17:35:00+01:00"
   created_by: "nukii"
-  updated_by: "nukii"
+  updated_by: "agent"
   changelog:
-    - revision: 7
-      reason: "Connect the inspector to desktop windows and finish semantic tests"
-      changes: ["Added local transport, CLI controls, shared snapshots, frame recording and semantic tests by element identity"]
+    - revision: 8
+      reason: "Record landed screenshot/burst capture, script flows, and mobile USB tunneling in hobel inspect"
+      changes: ["Updated Done summary with mobile USB tunnel, screenshot/burst capture, and scripted flows"]
 ---
 
 # Live idle-safe inspector, frame timeline, and semantic TestApp ergonomics
@@ -27,7 +27,7 @@ Out of the box: zero runtime cost when no inspector is attached, **idle-safe sam
 ## Progress
 
 - **Done** — Headless `--tree`, `--snap`, `--trace`, `--script`, `crates/hobel/src/tooling/perf_warn/`, `crates/hobel/src/tooling/interaction/`, and `crates/hobel/src/test_harness/mod.rs` (`TestApp`).
-- **Done** — Slices 1 and 2. `HOBEL_INSPECT=1` enables a per-window listener. Socket workers wake the event loop without asking for a frame on reads. The CLI can pick, highlight, adjust motion and record submissions. `TestApp` resolves names and actions by accessibility identity, including duplicate keys, and handles rotated clips.
+- **Done** — Slices 1 and 2. `HOBEL_INSPECT=1` enables a per-window listener. Socket workers wake the event loop without asking for a frame on reads. `hobel inspect` supports picking, highlighting, motion scaling, frame recording, screenshot/burst capture, JSON script flows, and Android (`adb forward`) / iOS (`usbmuxd`/`iproxy`) USB tunnels. `TestApp` resolves names and actions by accessibility identity, including duplicate keys, and handles rotated clips.
 - **Now** — Slice 3: pair the existing CLI protocol with an inspector window and frame timeline. Verify loopback transport on Windows.
 - **Next** — Slice 4: temporary property changes and source locations.
 

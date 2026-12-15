@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 6
+  revision: 7
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-12T15:11:35+01:00"
+  updated_at: "2026-12-15T17:35:00+01:00"
   created_by: "nukii"
-  updated_by: "orchestrator"
+  updated_by: "agent"
   changelog:
-    - revision: 6
-      reason: "Track mouse arbitration and identified pen slop"
-      changes: ["Move competing mouse threshold decisions into the arena, discard unmounted claimants, and use pen slop for Windows pointer contacts"]
+    - revision: 7
+      reason: "Record landed Android stylus tool identity and 4 pt pen slop"
+      changes: ["Updated Done summary and Slice 2 pen-slop bullet to include Android MotionEvent stylus/eraser parity"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -24,7 +24,7 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 
 ## Progress
 
-- **Done** — Pointer-owned arenas arbitrate touch presses, axis slop, active selection, pinch preemption and competing mouse ancestor thresholds. Windows pointer contacts with known pen identity use pen slop. The four focused strict input filters pass 167 tests, including steady arena allocation checks.
+- **Done** — Pointer-owned arenas arbitrate touch presses, axis slop, active selection, pinch preemption and competing mouse ancestor thresholds. Windows `WM_POINTER` and Android `MotionEvent` stylus/eraser contacts (`TouchTool`, `TouchSample`) use 4 pt pen slop.
 - **Now** — Finish platform slop parity, other platform pen identity and multi-pointer teams in Slice 3.
 - **Next** — Surface arena resolutions in the live inspector.
 
@@ -65,7 +65,7 @@ Touch presses register their hit-path candidates in pointer-owned arenas. Crossi
 
 - [x] Register built-in recognizer roles: `Tap`, `DoubleTap`, `LongPress`, `Drag(Axis)`, `Scroll(Axis)`, `TextSelect`, `PinchRotate`.
 - [x] Enforce touch slop before `Drag` or `Scroll` accepts; ensure `TextSelect` inside a horizontal `Scroll`/pager wins drag when selection handles or drag-select is active.
-- [x] Distinguish pen slop where identity is available: Windows `WM_POINTER` contacts. Non-Windows winit touch routing still reports all contacts as touch in `crates/hobel/src/window/helpers.rs`.
+- [x] Distinguish pen slop where identity is available: Windows `WM_POINTER` and Android `MotionEvent` stylus/eraser contacts (`TouchTool`, `TouchSample`). Non-Windows winit touch routing still reports all contacts as touch in `crates/hobel/src/window/helpers.rs`.
 - [x] Move competing mouse ancestor threshold decisions into the arena, reusing the claim machine and preserving selection rules.
 - [x] Handle second-finger down: `PinchRotate` claims each pointer and preempts single-finger `Tap`/`LongPress` before they fire. General multi-pointer teams remain in Slice 3.
 - [x] Keep `PointerState` in `RuntimeCore` as the single owner of active arenas (no flat `Runtime` fields).

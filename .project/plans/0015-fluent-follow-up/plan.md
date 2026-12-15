@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 17
+  revision: 18
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-12T17:39:03+01:00"
+  updated_at: "2026-12-15T17:35:00+01:00"
   created_by: "codex"
-  updated_by: "nukii"
+  updated_by: "agent"
   changelog:
-    - revision: 17
-      reason: "Separate Linux renderer verification from the remaining Windows checks"
-      changes: ["Record the independent image test result and the adapters still to check"]
+    - revision: 18
+      reason: "Move native-walkthrough.json into PLAN-0015 evidence after retiring the completed Fluent showcase plan"
+      changes: ["Updated native walkthrough link to evidence/native-walkthrough.json"]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -94,6 +94,6 @@ cargo check-wasm
 python scripts/check_artifacts.py .
 ```
 
-Use the [native walkthrough](../0004-fluent-ui/evidence/native-walkthrough.json), the [archive scenario](evidence/archive-grid.json), and the scripts under `scripts/motion-audit/scenarios/`; record commands, host, settings and observations in [verification.md](evidence/verification.md). Motion audits must use the documented recorder and `analyze.py --fail`. A successful compilation, provider property or screenshot does not by itself establish physical interaction or Narrator speech.
+Use the [native walkthrough](evidence/native-walkthrough.json), the [archive scenario](evidence/archive-grid.json), and the scripts under `scripts/motion-audit/scenarios/`; record commands, host, settings and observations in [verification.md](evidence/verification.md). Motion audits must use the documented recorder and `analyze.py --fail`. A successful compilation, provider property or screenshot does not by itself establish physical interaction or Narrator speech.
 
 For app-facing changes add a changelog fragment, update the component inventory where needed, and provide a runnable gallery example. Close a backlog item in the same commit as its verified resolution, remove its pointer and use the required artifact deletion trailer. Update this plan and references in that commit. Complete the plan only after all items and required gates are resolved; leave host-dependent work visibly open until actually exercised.
