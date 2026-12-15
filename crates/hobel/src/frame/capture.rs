@@ -85,6 +85,11 @@ impl std::error::Error for CaptureError {}
 /// What a `Tx::capture_frame` or `Tx::capture_frame_rect` callback runs with on the UI thread.
 pub(crate) type CaptureFn = Box<dyn FnOnce(crate::states::States<'_>, Result<FramePixels, CaptureError>, &mut Tx)>;
 
+#[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+pub(crate) type DirectCaptureReply = Box<dyn FnOnce(Result<FramePixels, CaptureError>) + Send>;
+
+type CaptureResult = Result<FramePixels, CaptureError>;
+
 /// A queued capture request on [`Tx`]. `Tx` is `Clone`; clones share the callback and the runtime
 /// takes it once when latching.
 #[derive(Clone)]
@@ -175,10 +180,22 @@ impl Tx {
 }
 
 /// One pending capture waiting for the next rendered frame.
-#[derive(Clone, Copy, Debug)]
 pub(crate) struct PendingCapture {
     pub(crate) id: u64,
     pub(crate) rect: Option<[f32; 4]>,
+    #[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+    pub(crate) direct: Option<DirectCaptureReply>,
+}
+
+impl PendingCapture {
+    fn reply(self, result: CaptureResult, emit: &mut impl FnMut(u64, CaptureResult)) {
+        #[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+        if let Some(reply) = self.direct {
+            reply(result);
+            return;
+        }
+        emit(self.id, result);
+    }
 }
 
 /// Per-runtime capture request queue and callback registry owned by `HostState`.
@@ -194,8 +211,18 @@ impl CaptureQueue {
         let Some((rect, f)) = request.take() else { return };
         self.next_id += 1;
         let id = self.next_id;
-        self.pending.push(PendingCapture { id, rect });
+        self.pending.push(PendingCapture {
+            id,
+            rect,
+            #[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+            direct: None,
+        });
         self.callbacks.push((id, f));
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+    pub(crate) fn enqueue_direct(&mut self, rect: Option<[f32; 4]>, reply: DirectCaptureReply) {
+        self.pending.push(PendingCapture { id: 0, rect, direct: Some(reply) });
     }
 
     #[inline]
@@ -214,8 +241,8 @@ impl CaptureQueue {
 
     /// Drains all unrendered pending entries and returns the ids of every still-unanswered
     /// callback (including in-flight readbacks) so a closing window answers every one once.
-    pub(crate) fn take_all_unanswered_ids(&mut self) -> Vec<u64> {
-        self.pending.clear();
+    pub(crate) fn take_all_unanswered_ids(&mut self, error: &CaptureError) -> Vec<u64> {
+        self.cancel_pending(error);
         self.callbacks.iter().map(|(id, _)| *id).collect()
     }
 
@@ -224,8 +251,25 @@ impl CaptureQueue {
     }
 
     pub(crate) fn clear(&mut self) {
-        self.pending.clear();
+        self.cancel_pending(&CaptureError::WindowClosed);
         self.callbacks.clear();
+    }
+
+    fn cancel_pending(&mut self, _error: &CaptureError) {
+        #[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+        for request in &mut self.pending {
+            if let Some(reply) = request.direct.take() {
+                reply(Err(_error.clone()));
+            }
+        }
+        self.pending.clear();
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+impl Drop for CaptureQueue {
+    fn drop(&mut self) {
+        self.cancel_pending(&CaptureError::WindowClosed);
     }
 }
 
@@ -465,7 +509,7 @@ pub(crate) fn capture_cpu_buffer(
             let rgba = decode_region_to_straight_rgba(bgra, stride, region, wgpu::TextureFormat::Bgra8Unorm)?;
             Ok(FramePixels { width: region[2], height: region[3], scale, rgba: rgba.into() })
         });
-        emit(req.id, res);
+        req.reply(res, emit);
     }
 }
 
@@ -474,6 +518,20 @@ pub(crate) struct CaptureItem {
     pub(crate) id: u64,
     /// Relative to the batched readback's origin: `[rel_x, rel_y, width, height]`.
     pub(crate) rel_rect: [u32; 4],
+    #[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+    direct: Option<DirectCaptureReply>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl CaptureItem {
+    fn reply(self, result: CaptureResult, emit: &mut impl FnMut(u64, CaptureResult)) {
+        #[cfg(any(debug_assertions, feature = "tooling"))]
+        if let Some(reply) = self.direct {
+            reply(result);
+            return;
+        }
+        emit(self.id, result);
+    }
 }
 
 /// A single staged GPU texture-to-buffer copy answering one or more capture requests for one frame.
@@ -504,22 +562,22 @@ pub(crate) fn encode_gpu_captures(
     }
     if !can_copy {
         for req in requests {
-            emit(req.id, Err(CaptureError::UnsupportedSurface));
+            req.reply(Err(CaptureError::UnsupportedSurface), emit);
         }
         return None;
     }
     let Some(bpp) = bytes_per_pixel(format) else {
         for req in requests {
-            emit(req.id, Err(CaptureError::UnsupportedFormat));
+            req.reply(Err(CaptureError::UnsupportedFormat), emit);
         }
         return None;
     };
 
-    let mut valid: Vec<(u64, [u32; 4])> = Vec::with_capacity(requests.len());
+    let mut valid = Vec::with_capacity(requests.len());
     for req in requests {
         match crop_rect(req.rect, scale, size) {
-            Ok(px) => valid.push((req.id, px)),
-            Err(err) => emit(req.id, Err(err)),
+            Ok(px) => valid.push((req, px)),
+            Err(err) => req.reply(Err(err), emit),
         }
     }
     if valid.is_empty() {
@@ -542,7 +600,12 @@ pub(crate) fn encode_gpu_captures(
     readback.copy_from_origin(encoder, texture, wgpu::Origin3d { x: bx0, y: by0, z: 0 });
     let items = valid
         .into_iter()
-        .map(|(id, [x, y, w, h])| CaptureItem { id, rel_rect: [x - bx0, y - by0, w, h] })
+        .map(|(req, [x, y, w, h])| CaptureItem {
+            id: req.id,
+            rel_rect: [x - bx0, y - by0, w, h],
+            #[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+            direct: req.direct,
+        })
         .collect();
     Some(GpuCaptureBatch { readback, format, scale, items })
 }
@@ -556,7 +619,7 @@ impl GpuCaptureBatch {
         emit: &mut impl FnMut(u64, Result<FramePixels, CaptureError>),
     ) {
         for item in self.items {
-            emit(item.id, Err(error.clone()));
+            item.reply(Err(error.clone()), emit);
         }
     }
 
@@ -582,13 +645,15 @@ impl GpuCaptureBatch {
     /// converts pixels to straight sRGB RGBA8, and delivers each result through `sink`.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn spawn_native(self, gpu: Arc<crate::render::Gpu>, sink: ReplySink) {
-        let fallback_ids: Vec<u64> = self.items.iter().map(|item| item.id).collect();
+        let slot = Arc::new(std::sync::Mutex::new(Some(self)));
+        let work = Arc::clone(&slot);
         let fallback_sink = sink.clone();
         let spawned = std::thread::Builder::new().name("hobel-capture".into()).spawn(move || {
+            let Some(batch) = crate::sync::lock_unpoisoned(&work).take() else { return };
             let map_status: Arc<std::sync::Mutex<Option<Result<(), wgpu::BufferAsyncError>>>> =
                 Arc::new(std::sync::Mutex::new(None));
             let map_slot = Arc::clone(&map_status);
-            let slice = self.readback.buffer().slice(..);
+            let slice = batch.readback.buffer().slice(..);
             slice.map_async(wgpu::MapMode::Read, move |res| {
                 *crate::sync::lock_unpoisoned(&map_slot) = Some(res);
             });
@@ -600,33 +665,30 @@ impl GpuCaptureBatch {
                 } else {
                     CaptureError::Failed(format!("GPU poll failed: {}", poll.unwrap_err()))
                 };
-                self.fail(err, &mut |id, r| sink.send(id, r));
+                batch.fail(err, &mut |id, r| sink.send(id, r));
                 return;
             }
             if !matches!(mapped_res, Some(Ok(()))) {
                 let err = CaptureError::Failed("buffer map failed".into());
-                self.fail(err, &mut |id, r| sink.send(id, r));
+                batch.fail(err, &mut |id, r| sink.send(id, r));
                 return;
             }
-            let results = {
-                match slice.get_mapped_range() {
-                    Ok(view) => self.decode_mapped(&view),
-                    Err(e) => {
-                        let err = CaptureError::Failed(e.to_string());
-                        self.items.iter().map(|item| (item.id, Err(err.clone()))).collect()
-                    }
+            let results = match slice.get_mapped_range() {
+                Ok(view) => batch.decode_mapped(&view),
+                Err(e) => {
+                    batch.fail(CaptureError::Failed(e.to_string()), &mut |id, r| sink.send(id, r));
+                    return;
                 }
             };
-            self.readback.buffer().unmap();
-            for (id, res) in results {
-                sink.send(id, res);
+            batch.readback.buffer().unmap();
+            for (item, (_, res)) in batch.items.into_iter().zip(results) {
+                item.reply(res, &mut |id, r| sink.send(id, r));
             }
         });
-        if let Err(err) = spawned {
-            let err = CaptureError::Failed(format!("could not spawn capture worker: {err}"));
-            for id in fallback_ids {
-                fallback_sink.send(id, Err(err.clone()));
-            }
+        if let Err(err) = spawned
+            && let Some(batch) = crate::sync::lock_unpoisoned(&slot).take()
+        {
+            batch.fail(CaptureError::Failed(format!("could not spawn capture worker: {err}")), &mut |id, r| fallback_sink.send(id, r));
         }
     }
 
@@ -642,21 +704,32 @@ impl GpuCaptureBatch {
         });
         if let Err(err) = hobel_gpu::health::poll(device, wgpu::PollType::wait_indefinitely()) {
             let e = CaptureError::Failed(format!("GPU poll failed: {err}"));
-            return self.items.into_iter().map(|item| (item.id, Err(e.clone()))).collect();
+            return self.finish_failed(e);
         }
         if !matches!(crate::sync::lock_unpoisoned(&map_status).take(), Some(Ok(()))) {
             let e = CaptureError::Failed("buffer map failed".into());
-            return self.items.into_iter().map(|item| (item.id, Err(e.clone()))).collect();
+            return self.finish_failed(e);
         }
         let results = match slice.get_mapped_range() {
             Ok(view) => self.decode_mapped(&view),
             Err(e) => {
                 let err = CaptureError::Failed(e.to_string());
-                self.items.iter().map(|item| (item.id, Err(err.clone()))).collect()
+                return self.finish_failed(err);
             }
         };
         self.readback.buffer().unmap();
-        results
+        let mut replies = Vec::new();
+        for (item, (_, res)) in self.items.into_iter().zip(results) {
+            item.reply(res, &mut |id, r| replies.push((id, r)));
+        }
+        replies
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn finish_failed(self, error: CaptureError) -> Vec<(u64, CaptureResult)> {
+        let mut replies = Vec::new();
+        self.fail(error, &mut |id, r| replies.push((id, r)));
+        replies
     }
 
     /// Blocking GPU readback is unsupported on `wasm32` (live web hosts use async `map_async`).

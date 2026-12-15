@@ -10,6 +10,8 @@ use std::ffi::c_void;
 use std::sync::Arc;
 
 #[cfg(target_os = "android")]
+use crate::frame::capture::{CaptureClient, GpuCaptureBatch, encode_gpu_captures};
+#[cfg(target_os = "android")]
 use crate::compose::{Compositor, Frame};
 #[cfg(target_os = "android")]
 use crate::frame::clock::FrameClock;
@@ -28,6 +30,9 @@ use crate::runtime::{AppDriver, Runtime, RuntimeCore};
 #[cfg(target_os = "android")]
 use crate::time::Instant;
 use crate::window::Missed;
+
+#[cfg(target_os = "android")]
+mod draw;
 
 /// Single swapchain acquisition outcome translated from `wgpu::CurrentSurfaceTexture`.
 pub(super) enum AcquireOutcome<T> {
@@ -229,6 +234,7 @@ struct PreparedPageFrame {
     format: wgpu::TextureFormat,
     part: Option<Vec<[i32; 4]>>,
     present_rect: Option<Vec<[i32; 4]>>,
+    capture: Option<GpuCaptureBatch>,
 }
 
 /// One shared Android `ANativeWindow` swapchain and `Gpu` device reused across every page in the
@@ -507,40 +513,6 @@ impl AndroidSurface {
         Ok(renderer)
     }
 
-    /// Draws one stacked Android page onto this shared swapchain, stepping animations to the
-    /// Choreographer `frame_time_nanos` vsync timestamp when supplied.
-    pub(crate) fn draw_page<S: 'static>(
-        &mut self,
-        renderer: &mut Renderer,
-        clock: &mut FrameClock,
-        compositor: &mut Option<Box<dyn Compositor<S>>>,
-        frame_reports: &mut crate::frame::encoded::FrameReports,
-        rt: &mut Runtime<S>,
-        frame_time_nanos: i64,
-    ) -> EmbedFrame {
-        let target = if frame_time_nanos > 0 {
-            let now = crate::time::now();
-            let t = choreographer_frame_target(
-                frame_time_nanos,
-                now,
-                monotonic_nanos(),
-                self.last_frame_target,
-            );
-            self.last_frame_target = Some(t);
-            Some(t)
-        } else {
-            None
-        };
-        let mut draw = PageDraw {
-            surface: self,
-            renderer,
-            clock,
-            compositor,
-            frame_reports,
-            rt,
-        };
-        embed_frame::run_embed_frame_at(&mut draw, target).into()
-    }
 
     fn acquire(&mut self) -> Acquire<wgpu::SurfaceTexture> {
         self.wait_present();
@@ -569,34 +541,29 @@ impl AndroidSurface {
         )
     }
 
-    /// Adds `COPY_SRC` to the Android swapchain on demand the first time a frame actually emits a
-    /// backdrop blur or effect backdrop read, so apps without backdrop blurs keep UBWC/AFBC
-    /// framebuffer compression enabled.
+    fn needs_copy_src(&self, rt: &RuntimeCore) -> bool {
+        self.surface.as_ref().is_some_and(|attached| {
+            !attached.config.usage.contains(wgpu::TextureUsages::COPY_SRC)
+                && attached.supported_usages.contains(wgpu::TextureUsages::COPY_SRC)
+                && needs_drawable_readback(rt)
+        })
+    }
+
+    // Keep UBWC/AFBC until a capture or backdrop actually needs drawable readback.
     fn ensure_copy_src_if_needed(&mut self, rt: &RuntimeCore) -> bool {
+        if !self.needs_copy_src(rt) {
+            return true;
+        }
         self.wait_present();
-        let Some(attached) = &mut self.surface else {
-            return true;
-        };
-        if attached
-            .config
-            .usage
-            .contains(wgpu::TextureUsages::COPY_SRC)
-            || !attached
-                .supported_usages
-                .contains(wgpu::TextureUsages::COPY_SRC)
-        {
-            return true;
-        }
-        let needs_backdrop = rt.instances.iter().any(|i| {
-            matches!(i.kind(), Some(crate::render::Kind::BackdropBlur))
-                || (i.kind() == Some(crate::render::Kind::Effect) && i.params[0] != 0.0)
-        });
-        if !needs_backdrop {
-            return true;
-        }
+        let Some(attached) = &mut self.surface else { return true };
         attached.config.usage |= wgpu::TextureUsages::COPY_SRC;
         self.damage.reset();
-        crate::window::configure(&attached.surface, &self.gpu, &attached.config).is_ok()
+        if crate::window::configure(&attached.surface, &self.gpu, &attached.config).is_ok() {
+            true
+        } else {
+            attached.config.usage.remove(wgpu::TextureUsages::COPY_SRC);
+            false
+        }
     }
 
     fn reblend(&mut self, renderer: &mut Renderer, rt: &mut RuntimeCore) -> bool {
@@ -679,6 +646,7 @@ impl AndroidSurface {
             format: target_format,
             part,
             present_rect: None,
+            capture: None,
         }
     }
 
@@ -686,12 +654,13 @@ impl AndroidSurface {
         &mut self,
         renderer: &mut Renderer,
         mut prepared: PreparedPageFrame,
+        captures: &CaptureClient,
     ) -> Instant {
         if let (Some(rects), Some(attached)) = (&prepared.present_rect, self.surface.as_ref()) {
             crate::window::damage::vulkan_present::set_present_rects(&attached.surface, rects);
         }
         let plain = renderer.submits_plainly() && !self.gpu.is_lost();
-        if plain && let Some(worker) = &mut self.present_worker {
+        if plain && prepared.capture.is_none() && let Some(worker) = &mut self.present_worker {
             renderer.before_submit(&mut prepared.encoder);
             renderer.note_plain_submit();
             let queue = self.gpu.queue.clone();
@@ -708,6 +677,13 @@ impl AndroidSurface {
             return crate::time::now();
         }
         renderer.submit(&self.gpu.queue, prepared.encoder);
+        if let Some(batch) = prepared.capture.take() {
+            if self.gpu.is_lost() {
+                batch.fail(crate::CaptureError::DeviceLost, &mut |id, result| captures.send(id, result));
+            } else {
+                batch.spawn_native(Arc::clone(&self.gpu), captures.sink());
+            }
+        }
         self.gpu.queue.present(prepared.frame);
         crate::render::gpu_events::presented();
         if !self.gpu.is_lost() {
@@ -725,146 +701,15 @@ impl Drop for AndroidSurface {
 }
 
 #[cfg(target_os = "android")]
-struct PageDraw<'a, S: 'static> {
-    surface: &'a mut AndroidSurface,
-    renderer: &'a mut Renderer,
-    clock: &'a mut FrameClock,
-    compositor: &'a mut Option<Box<dyn Compositor<S>>>,
-    frame_reports: &'a mut crate::frame::encoded::FrameReports,
-    rt: &'a mut Runtime<S>,
-}
-
-#[cfg(target_os = "android")]
-impl<S: 'static> EmbedSurface for PageDraw<'_, S> {
-    type Drawable = wgpu::SurfaceTexture;
-    type Prepared = PreparedPageFrame;
-
-    fn suspended(&self) -> bool {
-        self.surface.suspended || self.surface.surface.is_none()
+fn needs_drawable_readback(rt: &RuntimeCore) -> bool {
+    #[cfg(any(debug_assertions, feature = "tooling"))]
+    if rt.inspector_burst_recording() {
+        return true;
     }
-    fn surface_health_mut(&mut self) -> &mut EmbedSurfaceHealth {
-        &mut self.surface.surface_health
-    }
-    fn renderer_srgb_blend(&self) -> bool {
-        let want = self.rt.core().srgb_blend();
-        let needs_copy_src = self.surface.surface.as_ref().is_some_and(|a| {
-            !a.config.usage.contains(wgpu::TextureUsages::COPY_SRC)
-                && a.supported_usages.contains(wgpu::TextureUsages::COPY_SRC)
-                && self.rt.core().instances.iter().any(|i| {
-                    matches!(i.kind(), Some(crate::render::Kind::BackdropBlur))
-                        || (i.kind() == Some(crate::render::Kind::Effect) && i.params[0] != 0.0)
-                })
-        });
-        if !needs_copy_src
-            && self.renderer.srgb_blend() == want
-            && self.surface.surface_srgb_blend == want
-        {
-            want
-        } else {
-            !want
-        }
-    }
-    fn rt_srgb_blend(&self) -> bool {
-        self.rt.core().srgb_blend()
-    }
-    fn reblend(&mut self) -> bool {
-        if !self.surface.ensure_copy_src_if_needed(self.rt.core()) {
-            return false;
-        }
-        self.surface.reblend(self.renderer, self.rt.core_mut())
-    }
-    fn acquire(&mut self) -> Acquire<wgpu::SurfaceTexture> {
-        self.surface.acquire()
-    }
-    fn prepare(&mut self, drawable: wgpu::SurfaceTexture) -> PreparedPageFrame {
-        let has_compositor = self.compositor.is_some();
-        self.surface
-            .prepare_draw(self.renderer, self.rt.core_mut(), has_compositor, drawable)
-    }
-    fn compositor_animating(&self) -> bool {
-        self.compositor.as_ref().is_some_and(|c| c.animating())
-            || self.rt.core().frame.compositor_redraw_requested()
-    }
-
-    fn render(&mut self, prepared: &mut PreparedPageFrame, dt: f64, update_ms: f64) -> bool {
-        let render_target = self
-            .surface
-            .alpha
-            .as_ref()
-            .map_or(&prepared.target, |a| &a.view);
-        let comp_animating = if let Some(comp) = self.compositor {
-            self.rt.core_mut().frame.take_compositor_redraw();
-            let mut f = Frame {
-                device: &self.surface.gpu.device,
-                queue: &self.surface.gpu.queue,
-                encoder: &mut prepared.encoder,
-                target: render_target,
-                format: prepared.format,
-                size: prepared.size,
-                dt,
-                update_ms,
-                rt: self.rt,
-                ui: self.renderer,
-            };
-            comp.render(&mut f);
-            comp.animating() || f.rt.core().frame.compositor_redraw_requested()
-        } else {
-            let clear = self.rt.core().clear_color();
-            host_step::draw_ui(
-                self.renderer,
-                &self.surface.gpu,
-                &mut prepared.encoder,
-                render_target,
-                self.rt.core_mut(),
-                prepared.size,
-                clear,
-            );
-            false
-        };
-        if let Some(alpha) = &self.surface.alpha {
-            alpha.draw(&mut prepared.encoder, &prepared.target);
-        }
-        match (self.renderer.damage_drawn(), prepared.part.take()) {
-            (Ok(crate::render::KeptDraw::Partial), part) => prepared.present_rect = part,
-            _ => {}
-        }
-        comp_animating
-    }
-
-    fn submit_and_present(&mut self, prepared: PreparedPageFrame) -> Instant {
-        self.surface.submit_and_present(self.renderer, prepared)
-    }
-
-    fn clock_and_rt_mut(&mut self) -> (&mut FrameClock, &mut RuntimeCore) {
-        (self.clock, self.rt.core_mut())
-    }
-
-    fn with_driver<R>(
-        &mut self,
-        f: impl FnOnce(&mut FrameClock, &mut RuntimeCore, &mut dyn AppDriver) -> R,
-    ) -> R {
-        let (rt, mut app) = self.rt.split_mut();
-        f(self.clock, rt, &mut app)
-    }
-
-    fn step_before_acquire(&self) -> bool {
-        true
-    }
-
-    fn on_frame_encoded(
-        &mut self,
-        at: Instant,
-        started: Instant,
-        update_ms: f64,
-        presents_at: Option<Instant>,
-    ) {
-        self.frame_reports
-            .drawn(Some(at), presents_at, started, update_ms);
-    }
-
-    fn preserve_shell_requests(&self) -> bool {
-        true
-    }
+    rt.has_pending_frame_captures() || rt.instances.iter().any(|i| {
+        matches!(i.kind(), Some(crate::render::Kind::BackdropBlur))
+            || (i.kind() == Some(crate::render::Kind::Effect) && i.params[0] != 0.0)
+    })
 }
 
 #[cfg(test)]

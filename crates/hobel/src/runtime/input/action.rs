@@ -731,7 +731,7 @@ impl RuntimeCore {
         self.frame.queue.retain(|a| !matches!(a, Action::A11y(p, crate::a11y::actions::A11yAct::Step(_)) if p == path));
         self.frame.queue.len() != before
     }
-    /// Whether any `Tx::capture_frame` or `Tx::capture_frame_rect` request waits for the next frame.
+    /// Whether an app or inspector capture waits for the next frame.
     #[inline]
     pub(crate) fn has_pending_frame_captures(&self) -> bool {
         self.host.frame_captures.has_pending()
@@ -763,7 +763,7 @@ impl RuntimeCore {
     /// Bounded against callbacks that keep requesting new captures during teardown.
     pub(crate) fn cancel_frame_captures(&mut self, app: &mut dyn AppDriver, error: crate::CaptureError) {
         for _ in 0..64 {
-            for id in self.host.frame_captures.take_all_unanswered_ids() {
+            for id in self.host.frame_captures.take_all_unanswered_ids(&error) {
                 self.frame.queue.push(Action::FrameCaptured(id, Err(error.clone())));
             }
             let Some(pos) = self.frame.queue.iter().position(|a| matches!(a, Action::FrameCaptured(..))) else { return };

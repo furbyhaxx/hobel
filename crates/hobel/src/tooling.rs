@@ -276,7 +276,7 @@ mod loop_check;
 #[path = "tooling/html.rs"]
 pub(crate) mod html;
 #[path = "tooling/key_names.rs"]
-mod key_names;
+pub(crate) mod key_names;
 #[path = "tooling/script.rs"]
 mod script;
 #[path = "tooling/strip.rs"]

@@ -524,8 +524,8 @@ impl<S: 'static> IosApp for BoxedApp<S> {
     #[cfg(any(debug_assertions, feature = "tooling"))]
     fn inspect_request(&mut self) -> bool {
         self.host.as_mut().is_some_and(|host| {
-            let rt = host.runtime_mut().core_mut();
-            let redraw = rt.inspect_request();
+            let (rt, mut app) = host.runtime_mut().split_mut();
+            let redraw = rt.inspect_request(&mut app);
             if redraw {
                 rt.invalidate();
             }

@@ -346,6 +346,8 @@ impl FrameHost for CpuWindowFrame<'_> {
         let _runtime = crate::frame::stage::StageGuard::enter(crate::frame::stage::FrameStage::Runtime);
         let now = crate::time::now();
         self.now = Some(now);
+        #[cfg(any(debug_assertions, feature = "tooling"))]
+        self.host.app.rt_mut().begin_inspector_frame(false, false);
         if self.hidden && self.host.win.as_ref().is_some_and(|l| l.first_frame.settles()) {
             self.host.app.rt_mut().settle_reveal();
         }
@@ -439,6 +441,10 @@ impl FrameHost for CpuWindowFrame<'_> {
         };
         match paint_result {
             Ok(painted) => {
+                #[cfg(any(debug_assertions, feature = "tooling"))]
+                if self.owed || !painted.rects.is_empty() {
+                    rt.capture_inspector_burst();
+                }
                 let captures = rt.take_frame_captures();
                 if !captures.is_empty() {
                     crate::frame::capture::capture_cpu_buffer(
@@ -470,6 +476,10 @@ impl FrameHost for CpuWindowFrame<'_> {
                             match painter.paint(&degraded_scene, &mut Target::with_stride(dib.bytes(), width, height, stride)) {
                                 Ok(painted) => {
                                     *last_frame = CpuLastFrame::Degraded;
+                                    #[cfg(any(debug_assertions, feature = "tooling"))]
+                                    if self.owed || !painted.rects.is_empty() {
+                                        rt.capture_inspector_burst();
+                                    }
                                     let captures = rt.take_frame_captures();
                                     if !captures.is_empty() {
                                         crate::frame::capture::capture_cpu_buffer(
@@ -608,6 +618,8 @@ impl FrameHost for CpuWindowFrame<'_> {
         crate::haptics::flush_live(self.host.app.rt_mut(), false);
         self.redraw_stage.end();
         self.host.frame_reports.drawn_with_present(self.encoded, self.encoded, None, now, info.update_ms, false);
+        #[cfg(any(debug_assertions, feature = "tooling"))]
+        self.host.app.rt_mut().finish_inspector_frame(now, submitted, info.update_ms);
         self.host.app.inspect_frame();
         let Some(l) = self.host.win.as_mut() else { return };
         let next_tick = l.next_tick(now).filter(|_| !self.hidden);

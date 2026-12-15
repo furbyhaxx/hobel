@@ -32,8 +32,116 @@ fn requests_round_trip_and_reject_invalid_messages() {
         Response::FrameRecord(json!({"frame": 1})),
     ];
     for response in responses {
-        assert_eq!(Response::parse(&response.json()).unwrap(), response);
+        assert_eq!(Response::parse(&response.clone().json()).unwrap(), response);
     }
+}
+
+#[test]
+fn capture_and_input_validate_the_wire_contract() {
+    assert_eq!(
+        Request::parse(&json!({"version": 1, "type": "RecordBurst", "enabled": true})).unwrap(),
+        Request::RecordBurst { enabled: true, max_frames: 24, crop: None }
+    );
+    assert_eq!(
+        Request::parse(&json!({"version": 1, "type": "GetBurstStrip"})).unwrap(),
+        Request::GetBurstStrip { cols: 4, gap: 4 }
+    );
+    for value in [
+        json!({"type": "Screenshot", "crop": [0, 0, 10, 0]}),
+        json!({"type": "Screenshot", "crop": [1e40, 0, 10, 10]}),
+        json!({"type": "RecordBurst", "enabled": true, "max_frames": 61}),
+        json!({"type": "GetBurstStrip", "cols": 0}),
+        json!({"type": "GetBurstStrip", "gap": 65}),
+        json!({"type": "Query", "selector": {"include_hidden": true}}),
+        json!({"type": "Input", "action": "tap", "target": {"selector": {"key": "field"}, "x": 8, "y": 3}}),
+        json!({"type": "Input", "action": "pointer", "phase": "move", "x": 1e40, "y": 3}),
+        json!({"type": "Input", "action": "key", "name": "Not A Key"}),
+        json!({"type": "InvokeAction", "action": "set_value", "selector": {"key": "field"}}),
+    ] {
+        let mut value = value;
+        value["version"] = 1.into();
+        assert!(Request::parse(&value).is_err(), "{value}");
+    }
+}
+
+fn request<S: 'static>(
+    runtime: &mut crate::Runtime<S>,
+    mut wire: serde_json::Value,
+    redraw: bool,
+) -> std::sync::mpsc::Receiver<Response> {
+    wire["version"] = 1.into();
+    let (reply, rx) = std::sync::mpsc::channel();
+    let (rt, mut app) = runtime.split_mut();
+    assert_eq!(rt.inspect_message(&mut app, super::Message::Query(7, Request::parse(&wire).unwrap(), reply)), redraw);
+    rx
+}
+
+#[test]
+fn inspector_drives_focused_edits_and_reports_ambiguity() {
+    #[derive(Default)]
+    struct Form {
+        edit: crate::TextEdit,
+        submits: usize,
+    }
+    fn view(form: &Form, _: &mut crate::Cx<Form>) -> crate::El {
+        crate::col()
+            .size(200.0, 120.0)
+            .child(crate::text_input(&form.edit, crate::TextStyle::new(14.0, 400.0))
+                .key("field").label("Name").role("textbox").size(180.0, 40.0).single_line()
+                .on_edit(|form: &mut Form| &mut form.edit))
+            .child(crate::el().key("submit").label("Submit").role("button").size(80.0, 40.0)
+                .on_press(|form: &mut Form| form.submits += 1))
+            .child(crate::el().key("other").role("button").size(80.0, 40.0))
+    }
+    let mut rt = crate::Runtime::new(Form::default(), view, (200.0, 120.0), crate::Env::new(true, 1.0));
+    rt.frame(0.0);
+    let selector = json!({"role": "textbox", "name": "Name"});
+    let query = request(&mut rt, json!({"type": "Query", "selector": selector}), false).try_recv().unwrap().json();
+    assert_eq!(query["matches"][0]["key"], "field");
+    assert_eq!(query["matches"][0]["center"], json!([90.0, 20.0]));
+    let result = request(&mut rt, json!({"type": "Input", "action": "tap", "target": {"selector": {"role": "button"}}}), false).try_recv().unwrap();
+    assert!(matches!(result, Response::Error(err) if err.contains("submit") && err.contains("other")));
+    let result = request(&mut rt, json!({"type": "InvokeAction", "action": "focus", "selector": selector}), true).try_recv().unwrap().json();
+    assert_eq!(result["accepted"], true);
+    rt.frame(0.0);
+    request(&mut rt, json!({"type": "Input", "action": "type", "text": "café"}), true);
+    request(&mut rt, json!({"type": "Input", "action": "key", "name": "Backspace"}), true);
+    rt.frame(0.0);
+    assert_eq!(rt.state.edit.text, "caf");
+    request(&mut rt, json!({"type": "InvokeAction", "action": "set_value", "selector": selector, "value": "tea"}), true);
+    request(&mut rt, json!({"type": "InvokeAction", "action": "blur", "selector": selector}), true);
+    rt.frame(0.0);
+    assert_eq!(rt.state.edit.text, "tea");
+    assert!(!rt.has_focus());
+    request(&mut rt, json!({"type": "Input", "action": "double_tap", "target": {"selector": {"key": "submit"}}}), true);
+    rt.frame(0.0);
+    assert_eq!(rt.state.submits, 2);
+}
+
+#[test]
+fn an_idle_burst_never_enqueues_a_frame_and_screenshot_crop_uses_device_pixels() {
+    use std::time::Duration;
+    let mut rt = crate::Runtime::new((), |_, _| crate::el(), (4.0, 4.0), crate::Env::new(true, 2.0));
+    rt.frame(0.0);
+    assert_eq!(request(&mut rt, json!({"type": "RecordBurst", "enabled": true}), false).try_recv().unwrap(), Response::Ack);
+    rt.core_mut().begin_inspector_frame(false, false);
+    assert!(!rt.core().has_pending_frame_captures());
+    let now = crate::time::now();
+    rt.core_mut().finish_inspector_frame(now, now, 0.0);
+    assert_eq!(request(&mut rt, json!({"type": "RecordBurst", "enabled": false}), false)
+        .recv_timeout(Duration::from_secs(2)).unwrap(), Response::BurstStatus { count: 0, dropped: 0 });
+
+    let reply = request(&mut rt, json!({"type": "Screenshot", "crop": [1, 1, 2, 1]}), true);
+    let captures = rt.core_mut().take_frame_captures();
+    crate::frame::capture::capture_cpu_buffer(&[255; 256], (8, 8), 32, 2.0, captures, &mut |_, _| {
+        panic!("inspector capture used the app's wake channel")
+    });
+    let image = reply.recv_timeout(Duration::from_secs(2)).unwrap().json();
+    assert_eq!(image["type"], "Screenshot");
+    assert_eq!(image["width"], 4);
+    assert_eq!(image["height"], 2);
+    assert_eq!(image["scale"].as_f64(), Some(2.0));
+    assert!(image["png_base64"].as_str().unwrap().starts_with("iVBORw0KGgo"));
 }
 
 #[test]
@@ -190,7 +298,8 @@ fn check_inspector(
     let mut exchange = |runtime: &mut crate::Runtime<()>, request: Request, redraw: bool| {
         writeln!(client, "{}", request.json()).unwrap();
         events.recv_timeout(Duration::from_secs(2)).unwrap();
-        assert_eq!(runtime.core_mut().inspect_request(), redraw);
+        let (rt, mut app) = runtime.split_mut();
+        assert_eq!(rt.inspect_request(&mut app), redraw);
         let mut line = String::new();
         reader.read_line(&mut line).unwrap();
         Response::parse(&serde_json::from_str(&line).unwrap()).unwrap()
@@ -259,7 +368,8 @@ fn check_inspector(
     drop(reader);
     drop(client);
     events.recv_timeout(Duration::from_secs(2)).unwrap();
-    assert!(runtime.core_mut().inspect_request());
+    let (rt, mut app) = runtime.split_mut();
+    assert!(rt.inspect_request(&mut app));
     runtime.frame(0.01);
     assert_eq!(runtime.instances.len(), count);
     assert_eq!(runtime.time_scale, 1.0);

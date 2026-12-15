@@ -1,11 +1,13 @@
 //! Local inspector protocol and probe.
 
+mod capture;
+mod input;
 mod probe;
 mod protocol;
 mod server;
 mod snapshot;
 
-use crate::runtime::{FrameStats, RuntimeCore};
+use crate::runtime::{AppDriver, FrameStats, RuntimeCore};
 use crate::time::Instant;
 use probe::Probe;
 use protocol::{Request, Response};
@@ -41,6 +43,7 @@ pub(super) struct Inspector {
     #[cfg(not(target_os = "android"))]
     server: Option<Server>,
     probe: Probe,
+    burst: capture::BurstRecorder,
     highlight: Option<(u64, String)>,
     hover: Option<(u64, String)>,
     scale: Option<Scale>,
@@ -57,6 +60,7 @@ struct FrameStart {
     cause: &'static str,
     stats: FrameStats,
     paint: u64,
+    burst_seq: Option<u64>,
 }
 
 impl RuntimeCore {
@@ -96,17 +100,17 @@ impl RuntimeCore {
     }
 
     #[cfg(not(target_os = "android"))]
-    pub(crate) fn inspect_request(&mut self) -> bool {
+    pub(crate) fn inspect_request(&mut self, app: &mut dyn AppDriver) -> bool {
         let message = self
             .host
             .inspector
             .as_ref()
             .and_then(|inspector| inspector.server.as_ref())
             .and_then(|server| server.inbox.try_recv().ok());
-        message.is_some_and(|message| self.inspect_message(message))
+        message.is_some_and(|message| self.inspect_message(app, message))
     }
 
-    pub(crate) fn inspect_message(&mut self, message: Message) -> bool {
+    pub(crate) fn inspect_message(&mut self, app: &mut dyn AppDriver, message: Message) -> bool {
         match message {
             Message::Closed(id) => self.inspect_disconnect(id),
             Message::Query(id, request, reply) => {
@@ -122,6 +126,40 @@ impl RuntimeCore {
                         Response::PickedNode(probe::pick(self, x as f32, y as f32))
                     }
                     Request::PickAt { .. } => Response::Error("point out of range".into()),
+                    Request::Screenshot { crop } => {
+                        self.enqueue_direct_capture(crop, capture::screenshot(reply));
+                        self.invalidate();
+                        return true;
+                    }
+                    Request::RecordBurst { enabled: true, max_frames, crop } => inspector.burst.start(id, max_frames, crop),
+                    Request::RecordBurst { enabled: false, .. } => {
+                        inspector.burst.stop(id, reply);
+                        return false;
+                    }
+                    Request::GetBurstFrame { index } => {
+                        inspector.burst.frame(id, index, reply);
+                        return false;
+                    }
+                    Request::GetBurstStrip { cols, gap } => {
+                        inspector.burst.strip(id, cols, gap, reply);
+                        return false;
+                    }
+                    Request::Query { selector } => input::query(self, &selector),
+                    Request::Input(action) => match input::input(self, app, action) {
+                        Ok(result) => {
+                            redraw = true;
+                            Response::InputResult(result)
+                        }
+                        Err(err) => Response::Error(err),
+                    },
+                    Request::InvokeAction { selector, action, value } => match input::invoke(self, &selector, action, value) {
+                        Ok(result) => {
+                            redraw = result.accepted == Some(true);
+                            Response::InputResult(result)
+                        }
+                        Err(err) => Response::Error(err),
+                    },
+                    Request::Status => input::status(self),
                     Request::RecordFrames {
                         enabled,
                         max_frames,
@@ -184,6 +222,7 @@ impl RuntimeCore {
             return false;
         };
         inspector.probe.disconnect(id);
+        inspector.burst.disconnect(id);
         let mut redraw = false;
         for target in [&mut inspector.highlight, &mut inspector.hover] {
             redraw |= target.take_if(|(owner, _)| *owner == id).is_some();
@@ -231,12 +270,31 @@ impl RuntimeCore {
         }
     }
 
+    #[cfg(target_os = "android")]
+    pub(crate) fn inspector_burst_recording(&self) -> bool {
+        self.host.inspector.as_ref().is_some_and(|i| i.burst.recording())
+    }
+
+    pub(crate) fn enqueue_direct_capture(&mut self, rect: protocol::Crop, reply: crate::frame::capture::DirectCaptureReply) {
+        self.host.frame_captures.enqueue_direct(rect, reply);
+    }
+
+    pub(crate) fn capture_inspector_burst(&mut self) {
+        if let Some(inspector) = self.host.inspector.as_mut()
+            && let Some(start) = inspector.start.as_mut()
+            && let Some((seq, crop, reply)) = inspector.burst.on_render()
+        {
+            start.burst_seq = Some(seq);
+            self.enqueue_direct_capture(crop, reply);
+        }
+    }
+
     pub(crate) fn begin_inspector_frame(&mut self, timer: bool, loop_only: bool) {
         if !self
             .host
             .inspector
             .as_ref()
-            .is_some_and(|i| i.probe.recording())
+            .is_some_and(|i| i.probe.recording() || i.burst.recording())
         {
             return;
         }
@@ -261,6 +319,7 @@ impl RuntimeCore {
             cause,
             stats: self.stats,
             paint: self.paint_count(),
+            burst_seq: None,
         });
     }
 
@@ -273,6 +332,9 @@ impl RuntimeCore {
         let Some(start) = self.host.inspector.as_mut().and_then(|i| i.start.take()) else {
             return;
         };
+        if start.burst_seq.is_none() && !self.host.inspector.as_ref().unwrap().probe.recording() {
+            return;
+        }
         let total = submitted.saturating_duration_since(now).as_secs_f64() * 1000.;
         let mut frame = self.trace_summary(self.clock * 1000., total);
         frame["cause"] = start.cause.into();
@@ -293,13 +355,11 @@ impl RuntimeCore {
                 .count()
         }
         .into();
-        self.host
-            .inspector
-            .as_mut()
-            .unwrap()
-            .probe
-            .record(&frame)
-            .expect("frame JSON");
+        let inspector = self.host.inspector.as_mut().unwrap();
+        inspector.probe.record(&frame).expect("frame JSON");
+        if let Some(seq) = start.burst_seq {
+            inspector.burst.attach(seq, frame);
+        }
     }
 }
 
