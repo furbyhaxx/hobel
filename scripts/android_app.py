@@ -587,6 +587,11 @@ def manifest_for(
     application = root.find("application")
     if application is None:
         raise AndroidError(f"no <application> in {supplied}")
+    extensions = "androidx.window.extensions"
+    if application.find(f"uses-library[@{A}name='{extensions}']") is None:
+        ET.SubElement(
+            application, "uses-library", {A + "name": extensions, A + "required": "false"}
+        )
     if args.name is not None or application.get(A + "label") in (
         None,
         "__HOBEL_LABEL__",

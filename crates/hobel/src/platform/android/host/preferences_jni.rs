@@ -12,13 +12,38 @@ use crate::platform::android::preferences::{self, Preferences, accent_from_argb,
 
 use super::emit::dispatch;
 
-pub(super) fn native_methods() -> [JNINativeMethod; 4] {
+pub(super) fn native_methods() -> [JNINativeMethod; 5] {
     [
+        jni_method(c"nativeDisplayFeatures", c"([IF)V", native_display_features as *const () as *mut c_void),
         jni_method(c"nativeSystemPreferences", c"(ZFZZJJZZ)V", native_preferences as *const () as *mut c_void),
         jni_method(c"nativeVisibilityChanged", c"(Z)V", native_visibility as *const () as *mut c_void),
         jni_method(c"nativeFocusChanged", c"(Z)V", native_focus as *const () as *mut c_void),
         jni_method(c"nativeMemoryWarning", c"(I)V", native_memory_warning as *const () as *mut c_void),
     ]
+}
+
+unsafe extern "system" fn native_display_features(
+    env: *mut JNIEnv, this: jobject, packed: jni_sys::jintArray, density: jfloat,
+) {
+    jni_guard((), || {
+        if packed.is_null() || !density.is_finite() || density <= 0.0 { return; }
+        // SAFETY: ART provides a live integer array; read exactly its length on this thread.
+        let values = unsafe {
+            let Some(length) = (**env).GetArrayLength else { return };
+            let Some(read) = (**env).GetIntArrayRegion else { return };
+            let len = length(env, packed);
+            let mut values = vec![0; len as usize];
+            if len > 0 {
+                read(env, packed, 0, len, values.as_mut_ptr());
+                if super::super::bridge::jni_clear_exception(env) { return; }
+            }
+            values
+        };
+        let features = preferences::display_features(&values, density);
+        if super::with_host_mut(|host| host.stack.set_display_features(features)) == Some(true) {
+            dispatch(env, this, Event::Wake, ptr::null_mut());
+        }
+    });
 }
 
 #[allow(clippy::too_many_arguments)]

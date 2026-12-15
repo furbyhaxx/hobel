@@ -1,0 +1,1 @@
+- Android views can use `Cx::display_features()` and `Cx::fold_posture()` to keep panes clear of hinges as the device folds. Try both orientations with `TestApp::foldable_book()` and `TestApp::foldable_tabletop()` or simulate changes with `TestApp::set_display_features()`.

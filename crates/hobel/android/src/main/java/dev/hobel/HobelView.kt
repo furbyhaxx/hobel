@@ -1359,6 +1359,10 @@ open class HobelView(
     private external fun nativeSurfaceChanged(width: Int, height: Int, density: Float)
     private external fun nativeSurfaceDestroyed()
     private external fun nativeFrame(frameTimeNanos: Long)
+    internal fun onDisplayFeatures(features: IntArray) {
+        if (!destroyed) nativeDisplayFeatures(features, resources.displayMetrics.density)
+    }
+    private external fun nativeDisplayFeatures(features: IntArray, density: Float)
     private external fun nativeInsets(
         top: Int,
         right: Int,

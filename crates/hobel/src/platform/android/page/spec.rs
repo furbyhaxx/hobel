@@ -79,6 +79,7 @@ impl PageEntry {
             turn: Turn::Between,
             pending: Some(pending),
             rt: None,
+            pending_features: None,
             #[cfg(target_os = "android")]
             clipboard: crate::clipboard::Client::default(),
             #[cfg(target_os = "android")]
@@ -147,6 +148,7 @@ impl PageEntry {
                 shared_state,
             }),
             rt: None,
+            pending_features: None,
             #[cfg(target_os = "android")]
             clipboard: crate::clipboard::Client::default(),
             #[cfg(target_os = "android")]

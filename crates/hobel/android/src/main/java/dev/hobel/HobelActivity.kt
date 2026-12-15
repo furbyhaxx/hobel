@@ -35,6 +35,7 @@ open class HobelActivity : Activity() {
 
     protected lateinit var hobelView: HobelView
         private set
+    private lateinit var folds: HobelFolds
 
     private var clearBackCallback: (() -> Unit)? = null
     private var pendingPickRequestId: Long? = null
@@ -92,6 +93,7 @@ open class HobelActivity : Activity() {
         HobelCapture.attach(this)
         HobelLocation.attach(this)
         hobelView = HobelView(this, nativeLibraryName())
+        folds = HobelFolds(this, hobelView)
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (debuggable && intent?.component?.className == INSPECT_ACTIVITY) {
             // The debug manifest protects this alias with android.permission.DUMP.
@@ -193,6 +195,7 @@ open class HobelActivity : Activity() {
     override fun onStart() {
         super.onStart()
         hobelView.onStart()
+        folds.start()
     }
 
     override fun onResume() {
@@ -206,6 +209,7 @@ open class HobelActivity : Activity() {
     }
 
     override fun onStop() {
+        folds.stop()
         hobelView.onStop()
         super.onStop()
     }
@@ -227,6 +231,7 @@ open class HobelActivity : Activity() {
         applyBarAppearance(newConfig)
         hobelView.onLocalesChanged(newConfig.locales)
         hobelView.onHostConfigurationChanged(newConfig)
+        folds.onConfigurationChanged()
     }
 
     /** Starts a document or photo picker on behalf of [hobelView]. */
@@ -317,6 +322,7 @@ open class HobelActivity : Activity() {
         HobelCapture.detach(this)
         HobelLocation.detach(this)
         HobelPermissions.detach(this)
+        folds.stop()
         hobelView.onDestroy()
         super.onDestroy()
     }

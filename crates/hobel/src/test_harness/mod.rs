@@ -5,6 +5,8 @@
 //! deterministic CPU-rendered PNG golden assertions.
 
 mod a11y;
+#[cfg(test)]
+mod foldable_tests;
 #[cfg(not(target_arch = "wasm32"))]
 mod golden;
 mod query;
@@ -74,6 +76,39 @@ impl<S: 'static> TestApp<S> {
         rt.set_safe_area(TABLET_SAFE_AREA);
         rt.frame(0.0);
         Self { rt, clock: 0.0, next_touch_id: 1 }
+    }
+
+    /// Creates an 820×820 pt half-open book with a 20 pt vertical hinge.
+    pub fn foldable_book(state: S, view: fn(&S, &mut Cx<S>) -> El) -> Self {
+        Self::foldable(state, view, crate::FoldOrientation::Vertical)
+    }
+
+    /// Creates an 820×820 pt half-open tabletop with a 20 pt horizontal hinge.
+    pub fn foldable_tabletop(state: S, view: fn(&S, &mut Cx<S>) -> El) -> Self {
+        Self::foldable(state, view, crate::FoldOrientation::Horizontal)
+    }
+
+    fn foldable(state: S, view: fn(&S, &mut Cx<S>) -> El, orientation: crate::FoldOrientation) -> Self {
+        let mut rt = Runtime::new(state, view, (820.0, 820.0), Env::new(true, 2.0));
+        rt.set_touch_controls(true);
+        rt.set_display_features(vec![crate::DisplayFeature {
+            bounds: match orientation {
+                crate::FoldOrientation::Vertical => crate::Rect::new(400.0, 0.0, 20.0, 820.0),
+                crate::FoldOrientation::Horizontal => crate::Rect::new(0.0, 400.0, 820.0, 20.0),
+            },
+            orientation,
+            posture: crate::FoldPosture::HalfOpened,
+            is_separating: true,
+            occludes: true,
+        }]);
+        rt.frame(0.0);
+        Self { rt, clock: 0.0, next_touch_id: 1 }
+    }
+
+    /// Changes the simulated folds and hinges and commits a zero-dt frame.
+    pub fn set_display_features(&mut self, features: Vec<crate::DisplayFeature>) {
+        self.rt.set_display_features(features);
+        self.rt.frame(0.0);
     }
 
     /// Creates a round Wear OS watch test harness (`227×227` pt, touch controls enabled, `is_round_screen = true`).

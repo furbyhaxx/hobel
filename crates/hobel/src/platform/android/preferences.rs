@@ -42,6 +42,36 @@ pub(super) fn sanitize_font_scale(scale: f32) -> f32 {
     text_scale::sanitize(scale).unwrap_or(text_scale::DEFAULT)
 }
 
+/// Window Extensions reports physical edges followed by FoldingFeature type and state.
+pub(super) fn display_features(values: &[i32], density: f32) -> Vec<crate::DisplayFeature> {
+    use crate::{DisplayFeature, FoldOrientation, FoldPosture, Rect};
+    values.chunks_exact(6).filter_map(|record| {
+        let &[left, top, right, bottom, kind, state] = record else { return None };
+        if left < 0 || top < 0 || right < left || bottom < top || (left == right && top == bottom) {
+            return None;
+        }
+        let hinge = match kind {
+            1 => false,
+            2 => true,
+            _ => return None,
+        };
+        let posture = match state {
+            1 => FoldPosture::Flat,
+            2 => FoldPosture::HalfOpened,
+            _ => return None,
+        };
+        let dp = |px: i32| px as f32 / density;
+        let bounds = Rect::from_edges(dp(left), dp(top), dp(right), dp(bottom));
+        Some(DisplayFeature {
+            bounds,
+            orientation: if bounds.w > bounds.h { FoldOrientation::Horizontal } else { FoldOrientation::Vertical },
+            posture,
+            is_separating: hinge || posture == FoldPosture::HalfOpened,
+            occludes: bounds.w > 0.0 && bounds.h > 0.0,
+        })
+    }).collect()
+}
+
 #[cfg(target_os = "android")]
 static CURRENT: std::sync::Mutex<(bool, Preferences)> =
     std::sync::Mutex::new((true, Preferences::DEFAULT));

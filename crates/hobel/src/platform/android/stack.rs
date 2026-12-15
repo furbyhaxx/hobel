@@ -69,6 +69,7 @@ pub(crate) struct PageStack {
     waker: Waker,
     links: &'static Inbox,
     env: StackEnv,
+    display_features: Option<std::rc::Rc<[crate::DisplayFeature]>>,
     #[cfg(target_os = "android")]
     pending_pick_owner: Option<(u64, usize)>,
     /// Slot whose page tree the view's accessibility adapter holds.
@@ -87,6 +88,7 @@ impl PageStack {
             waker,
             links,
             env: StackEnv::default(),
+            display_features: None,
             #[cfg(target_os = "android")]
             pending_pick_owner: None,
             #[cfg(all(target_os = "android", feature = "accessibility"))]
@@ -146,6 +148,17 @@ impl PageStack {
 
     pub(crate) fn set_safe_area(&mut self, insets: [f32; 4]) {
         self.sync_env(|env| env.safe_area = insets);
+    }
+
+    pub(crate) fn set_display_features(&mut self, features: Vec<crate::DisplayFeature>) -> bool {
+        if self.display_features.as_deref().unwrap_or_default() == features {
+            return false;
+        }
+        self.display_features = (!features.is_empty()).then(|| features.into());
+        for page in self.slots.iter_mut().flatten() {
+            page.sync_display_features(self.display_features.clone());
+        }
+        true
     }
 
     pub(crate) fn set_keyboard_inset(&mut self, points: f32) {
@@ -335,6 +348,7 @@ impl PageStack {
         let PageEntry(mut page) = spec.into_android_page();
         let slot = self.slots.len();
         let start_visible = force_root || page.start_visible();
+        page.sync_display_features(self.display_features.clone());
         let queue = Arc::clone(&self.handle_events);
         let wake = self.waker.clone();
         page.handle().bind_callback(
