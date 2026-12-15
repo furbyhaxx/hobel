@@ -101,6 +101,8 @@ pub(super) fn parse(args: &[String]) -> Result<Command, CliError> {
                 &mut query,
                 InspectQuery::Record(bounded(value()?, flag, 1..=240)?),
             )?,
+            "--gestures" if inline.is_none() && !output.gestures => output.gestures = true,
+            "--gestures" => return Err(CliError::usage("use --gestures once without a value")),
             "--snapshot" => primary(&mut query, InspectQuery::Snapshot)?,
             "--frames" if !has_value => {
                 primary(&mut query, InspectQuery::Frames)?;
@@ -228,16 +230,18 @@ pub(super) fn parse(args: &[String]) -> Result<Command, CliError> {
         output.highlight.is_some() || output.hover.is_some() || output.motion_scale.is_some();
     if output.duration_ms.is_some()
         && !controls
+        && !output.gestures
         && !has_swipe
         && output.burst.is_none()
         && !matches!(query, Some(InspectQuery::Record(_)))
     {
         return Err(CliError::usage(
-            "--duration-ms needs --record, --burst, --swipe, or a temporary control",
+            "--duration-ms needs --record, --gestures, --burst, --swipe, or a temporary control",
         ));
     }
     output.query = query.unwrap_or_else(|| {
         if controls
+            || output.gestures
             || output.screenshot.is_some()
             || output.burst.is_some()
             || !output.actions.is_empty()

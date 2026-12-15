@@ -4,13 +4,13 @@ use crate::machine::{Attempt, Effects};
 use super::pointer::claim::{ClaimCandidates, ClaimEffect, ClaimEvent, DragClaim, step_claim};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Axis {
+pub(in crate::runtime) enum Axis {
     Horizontal,
     Vertical,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum RecognizerKind {
+pub(in crate::runtime) enum RecognizerKind {
     Tap,
     DoubleTap,
     LongPress,
@@ -21,7 +21,7 @@ pub(super) enum RecognizerKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct RecognizerId(pub u32);
+pub(in crate::runtime) struct RecognizerId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum MemberDisposition {
@@ -148,6 +148,10 @@ impl GestureArena {
                 member.node = new;
             }
         }
+    }
+
+    pub(super) fn has_traces(&self) -> bool {
+        !self.traces.is_empty()
     }
 
     pub(super) fn take_traces(&mut self) -> std::vec::Drain<'_, ArenaTrace> {
@@ -512,7 +516,7 @@ impl GestureArena {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Reason {
+pub(in crate::runtime) enum Reason {
     Candidate,
     TimerHeld,
     TimerReleased,
@@ -526,13 +530,13 @@ pub(super) enum Reason {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct ArenaTrace {
-    pub(super) pointer: u64,
-    pub(super) mouse: bool,
-    pub(super) id: RecognizerId,
-    pub(super) node: NodeId,
-    pub(super) kind: RecognizerKind,
-    pub(super) reason: Reason,
+pub(in crate::runtime) struct ArenaTrace {
+    pub(in crate::runtime) pointer: u64,
+    pub(in crate::runtime) mouse: bool,
+    pub(in crate::runtime) id: RecognizerId,
+    pub(in crate::runtime) node: NodeId,
+    pub(in crate::runtime) kind: RecognizerKind,
+    pub(in crate::runtime) reason: Reason,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

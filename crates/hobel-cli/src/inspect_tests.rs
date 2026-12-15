@@ -26,6 +26,8 @@ fn parse_inspector_options() {
     assert!(crate::args::parse(&args(&["hobel", "inspect", "--pick", "NaN,1"])).is_err());
     assert!(crate::args::parse(&args(&["hobel", "inspect", "--snapshot", "--frames"])).is_err());
     for options in [
+        vec!["--gestures", "--gestures"],
+        vec!["--gestures=true"],
         vec!["--record", "0"],
         vec!["--record", "241"],
         vec!["--duration-ms", "59001", "--record", "1"],
@@ -40,6 +42,7 @@ fn parse_inspector_options() {
         assert!(crate::args::parse(&args(&words)).is_err(), "{words:?}");
     }
     for options in [
+        vec!["--gestures", "--duration-ms", "0"],
         vec!["--record", "240", "--duration-ms", "59000"],
         vec!["--motion-scale", "0.1"],
         vec!["--motion-scale", "1"],
@@ -120,6 +123,49 @@ fn records_frames_and_holds_controls_on_one_connection() {
         json!([{"id":1}])
     );
     thread.join().unwrap();
+}
+
+#[test]
+fn gesture_recording_wraps_actions_and_combines_with_a_query() {
+    let args = parse(&[
+        "hobel",
+        "inspect",
+        "--gestures",
+        "--tap",
+        "10,20",
+        "--snapshot",
+        "--duration-ms",
+        "0",
+    ]);
+    let log = json!({"version":1,"type":"GestureLog","events":[{"reason":"Accepted","recognizer":"Tap"}],"dropped":2});
+    let responses = [
+        json!({"version":1,"type":"Ack"}),
+        json!({"version":1,"type":"InputResult"}),
+        log.clone(),
+        json!({"version":1,"type":"TreeSnapshot","tree":{"elements":[]}}),
+    ];
+    let mut input = Vec::new();
+    for response in responses {
+        writeln!(input, "{response}").unwrap();
+    }
+    let mut output = Vec::new();
+    let result = session(&args, &mut output, &mut input.as_slice()).unwrap();
+    let requests: Vec<Value> = serde_json::Deserializer::from_slice(&output)
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        requests[0],
+        json!({"version":1,"type":"RecordGestures","enabled":true})
+    );
+    assert_eq!(requests[1]["action"], "tap");
+    assert_eq!(
+        requests[2],
+        json!({"version":1,"type":"RecordGestures","enabled":false})
+    );
+    assert_eq!(requests[3]["type"], "Snapshot");
+    assert_eq!(result["gestures"], log);
+    assert_eq!(result["query"]["tree"]["elements"], json!([]));
 }
 
 #[test]

@@ -347,6 +347,7 @@ pub struct InspectArgs {
     pub hover: Option<String>,
     /// Motion scale to hold until disconnect, as a decimal string.
     pub motion_scale: Option<String>,
+    pub(crate) gestures: bool,
     pub(crate) actions: Vec<crate::inspect::actions::InlineAction>,
     pub(crate) settle_ms: Option<u64>,
     pub(crate) screenshot: Option<PathBuf>,

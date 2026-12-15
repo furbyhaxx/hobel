@@ -5,9 +5,77 @@ use std::collections::VecDeque;
 use serde_json::{Value, json};
 
 use crate::runtime::RuntimeCore;
+use crate::runtime::input::arena::{ArenaTrace, Axis};
 
 pub(super) const DEFAULT_FRAMES: usize = 240;
 const BYTE_LIMIT: usize = 8 * 1024 * 1024;
+
+// An arena can resolve between submissions, or without producing a frame at all.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct GestureLog {
+    events: VecDeque<(f64, Gesture)>,
+    dropped: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Gesture {
+    Decision(ArenaTrace, Option<Box<str>>),
+    Slop {
+        mouse: bool,
+        pointer: u64,
+        axis: Axis,
+    },
+}
+
+impl GestureLog {
+    fn push(&mut self, clock: f64, event: Gesture) {
+        if self.events.len() == crate::runtime::event_log::CAP {
+            self.events.pop_front();
+            self.dropped += 1;
+        }
+        self.events.push_back((clock * 1000.0, event));
+    }
+
+    pub(in crate::runtime) fn decision(
+        &mut self,
+        clock: f64,
+        trace: ArenaTrace,
+        path: Option<&str>,
+    ) {
+        // Keep exact paths or omit them: a truncated path could select a different element.
+        let path = path.filter(|s| s.len() <= 1024).map(Box::from);
+        self.push(clock, Gesture::Decision(trace, path));
+    }
+
+    pub(in crate::runtime) fn slop(&mut self, clock: f64, mouse: bool, pointer: u64, axis: Axis) {
+        self.push(
+            clock,
+            Gesture::Slop {
+                mouse,
+                pointer,
+                axis,
+            },
+        );
+    }
+
+    pub(super) fn json(self) -> Value {
+        let source = |mouse| if mouse { "mouse" } else { "touch" };
+        let events: Vec<_> = self.events.into_iter().map(|(t, event)| match event {
+            Gesture::Decision(trace, path) => json!({
+                "t": t, "source": source(trace.mouse), "pointer": trace.pointer,
+                "id": trace.id.0, "node": trace.node.0, "path": path,
+                "recognizer": format!("{:?}", trace.kind), "reason": format!("{:?}", trace.reason),
+            }),
+            Gesture::Slop { mouse, pointer, axis } => json!({
+                "t": t, "source": source(mouse), "pointer": pointer,
+                "reason": "Slop", "axis": format!("{axis:?}"),
+            }),
+        }).collect();
+        let mut value = json!({"type": "GestureLog", "dropped": self.dropped});
+        value["events"] = Value::Array(events);
+        value
+    }
+}
 
 pub(super) fn pick(rt: &RuntimeCore, x: f32, y: f32) -> Option<Value> {
     rt.element_at(x, y).map(|node| {

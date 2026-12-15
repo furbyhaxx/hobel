@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 7
+  revision: 8
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-15T17:35:00+01:00"
+  updated_at: "2026-12-15T20:47:59+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 7
-      reason: "Record landed Android stylus tool identity and 4 pt pen slop"
-      changes: ["Updated Done summary and Slice 2 pen-slop bullet to include Android MotionEvent stylus/eraser parity"]
+    - revision: 8
+      reason: "Expose gesture arbitration in the live inspector"
+      changes: ["Mark gesture recording complete and keep platform thresholds and teams open"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -25,8 +25,9 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 ## Progress
 
 - **Done** — Pointer-owned arenas arbitrate touch presses, axis slop, active selection, pinch preemption and competing mouse ancestor thresholds. Windows `WM_POINTER` and Android `MotionEvent` stylus/eraser contacts (`TouchTool`, `TouchSample`) use 4 pt pen slop.
-- **Now** — Finish platform slop parity, other platform pen identity and multi-pointer teams in Slice 3.
-- **Next** — Surface arena resolutions in the live inspector.
+- **Done** — `hobel inspect --gestures` captures arena candidates, slop, timers, winners and cancellations independently of frame submissions.
+- **Now** — Finish platform slop parity and propagate pen identity from the remaining hosts.
+- **Next** — Expose gesture priorities and multi-pointer teams to custom widgets.
 
 ## Current behavior and entry points
 
@@ -39,7 +40,7 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 | Selection & scroll | `crates/hobel/src/runtime/selection/`, `crates/hobel/src/runtime/scroll/touch.rs` |
 | Platform touch input | `crates/hobel/src/platform/ios/touch.rs`, `crates/hobel/src/platform/android/touch.rs`, `crates/hobel/src/platform/win32/touch_input.rs` |
 
-Touch presses register their hit-path candidates in pointer-owned arenas. Crossing slop picks a drag, scroll or active selection there; a second finger cancels the single-finger owner before entering pinch. The arena evaluates competing mouse ancestor thresholds with the shared claim machine. Known Windows pen contacts use a 4-point slop; unidentified contacts retain the 8-point touch slop. The touch, hold and phased-gesture machines still carry out the chosen gesture's effects.
+Touch presses register their hit-path candidates in pointer-owned arenas. Crossing slop picks a drag, scroll or active selection there; a second finger cancels the single-finger owner before entering pinch. The arena evaluates competing mouse ancestor thresholds with the shared claim machine. Known Windows and Android pen contacts use a 4-point slop; unidentified contacts retain the 8-point touch slop. The touch, hold and phased-gesture machines still carry out the chosen gesture's effects.
 
 ## Slice 1 — Pure `GestureArena` state machine
 
@@ -86,7 +87,7 @@ Touch presses register their hit-path candidates in pointer-owned arenas. Crossi
 - Tune slop, double-tap, and long-press defaults from OS settings on macOS, Windows, Linux, iOS, Android, and web.
 - Propagate pen identity from other platform hosts where available and tune their pen thresholds.
 - Expose a clean public `El` gesture-priority / arena-team opt-in for custom widgets (`hobel-kit` sliders, rotary knobs, swipe actions) without exposing raw internal arena plumbing.
-- Surface arena resolution logs in `PLAN-0006`'s live inspector.
+- [x] Surface arena resolution logs in `PLAN-0006`'s live inspector.
 
 ## What not to do
 

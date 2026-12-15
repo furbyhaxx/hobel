@@ -79,6 +79,7 @@ $APP --trace run.jsonl
   hobel inspect --pick 120,64
   hobel inspect --highlight save-btn --duration-ms 3000
   hobel inspect --record 60 --duration-ms 2000
+  hobel inspect --gestures --swipe 240,160,40,160 --duration-ms 250
   hobel inspect --tap key:save-btn --settle --screenshot saved.png
   hobel inspect --tap key:menu --burst menu-frames --frames 12 --duration-ms 500
   ```

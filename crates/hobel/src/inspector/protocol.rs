@@ -26,6 +26,9 @@ pub(crate) enum Request {
         enabled: bool,
         max_frames: usize,
     },
+    RecordGestures {
+        enabled: bool,
+    },
     GetFrame {
         index: usize,
     },
@@ -300,6 +303,9 @@ impl Request {
                 max_frames: optional(value, "max_frames", index)?
                     .unwrap_or(super::probe::DEFAULT_FRAMES),
             }),
+            "RecordGestures" => Ok(Self::RecordGestures {
+                enabled: field(value, "enabled", Value::as_bool)?,
+            }),
             "GetFrame" => Ok(Self::GetFrame {
                 index: field(value, "index", index)?,
             }),
@@ -361,6 +367,7 @@ impl Request {
                 enabled,
                 max_frames,
             } => json!({"type": "RecordFrames", "enabled": enabled, "max_frames": max_frames}),
+            Self::RecordGestures { enabled } => json!({"type": "RecordGestures", "enabled": enabled}),
             Self::GetFrame { index } => json!({"type": "GetFrame", "index": index}),
             _ => unreachable!("legacy request test helper"),
         };
@@ -374,6 +381,7 @@ pub(crate) enum Response {
     TreeSnapshot(Value),
     PickedNode(Option<Value>),
     FrameRecord(Value),
+    GestureLog(super::probe::GestureLog),
     Ack,
     Error(String),
     Screenshot {
@@ -455,6 +463,7 @@ impl Response {
             }
             Self::PickedNode(node) => json!({"type": "PickedNode", "node": node}),
             Self::FrameRecord(frame) => json!({"type": "FrameRecord", "frame": frame}),
+            Self::GestureLog(log) => log.json(),
             Self::Ack => json!({"type": "Ack"}),
             Self::Error(message) => json!({"type": "Error", "message": message}),
             Self::Screenshot { image, count } => {
