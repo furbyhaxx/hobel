@@ -438,6 +438,44 @@ fn shader_clock_sleeps_behind_opaque_sibling_and_wakes_when_uncovered() {
 }
 
 #[test]
+fn shader_clock_checks_clipped_pixels_across_later_subtrees() {
+    fn view(mode: &u8, _: &mut Cx<u8>) -> El {
+        let shader = el().absolute(-5.0, -5.0).size(40.0, 40.0)
+            .fill(Color::WHITE)
+            .shader(ElementShader::new(CLOCK_RED_WGSL).with_clock());
+        let group = el().absolute(20.0, 20.0).size(30.0, 30.0)
+            .clip_soft(0.0).layer_opacity(0.75).child(shader);
+        let left = el().absolute(0.0, 0.0).size(15.0, 30.0).fill(Color::BLACK);
+        let right = el().absolute(15.0, 0.0).size(15.0, 30.0).fill(Color::BLACK);
+        let root = el().size(96.0, 96.0);
+        if *mode == 0 {
+            return root.child(group.child(left).child(right));
+        }
+        let right = match mode {
+            2 => right.opacity(0.5),
+            3 => right.size(14.0, 30.0),
+            4 => right.corners([5.0; 4]),
+            _ => right,
+        };
+        let covers = el().absolute(20.0, 20.0).size(30.0, 30.0).child(left).child(right);
+        match mode {
+            5 => root.child(covers).child(group),
+            6 => root.child(group).child(covers.opacity(0.5)),
+            7 => root.child(group).child(covers.cache()),
+            8 => root.child(group).child(el().absolute(20.0, 20.0).size(30.0, 30.0).fill(Color::BLACK)),
+            9 => root.child(group).child(covers.shader(ElementShader::new(INVERT_WGSL))),
+            _ => root.child(group).child(covers),
+        }
+    }
+    for mode in 0..=9 {
+        let mut rt = Runtime::new(mode, view, (96.0, 96.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        assert_eq!(rt.core().motion.anim_sources() & AnimSource::SHADER_CLOCK != 0,
+            matches!(mode, 2..=6 | 9), "cover mode {mode}");
+    }
+}
+
+#[test]
 fn shader_clock_rechecks_an_animated_cover_on_loop_frames() {
     fn view(_: &(), _: &mut Cx<()>) -> El {
         el().size(96.0, 96.0)
@@ -465,7 +503,7 @@ fn shader_clock_rechecks_an_animated_cover_on_loop_frames() {
     }
     let mut rt = Runtime::new((), view, (96.0, 96.0), Env::new(true, 1.0));
     rt.frame(0.0);
-    assert_eq!(
+    assert_ne!(
         rt.core().motion.anim_sources() & AnimSource::SHADER_CLOCK,
         0
     );

@@ -25,6 +25,7 @@ General Hobel app structure, layout, and testing live in the `hobel` skill. Load
    - Animated special effects or procedural fills (`Glow`, `Pulse`, `Aurora`, `Fire`, `Electric`, `Distort`, `Shimmer`, `Sparkle`, `LiquidMetal`, `MeshGradient`, `FlutedGlass`, `Metaballs`, `Voronoi`, `Waves`, `Dither`, `Halftone`): attach a `Compositor<S>` using `hobel-fx`.
    - Real-time 2D SDF soft shadows, bevel normals, god rays, radiance-cascade GI, or thick refracting glass: attach a `Compositor<S>` using `hobel-light` (`LightRenderer` / `GlassRenderer`).
    - Custom compute or fragment pipelines: use `El::effect(mark, data)` + `Compositor<S>` (with `wgpu::PipelineCache` built off the UI thread, see `examples/gpu-compute`), or per-element `El::shader(ShaderSpec)`.
+     `hobel-ref` paints custom shader layers magenta, respecting the composite clip and opacity. Inspect `Scene::shader_placeholders()` for the affected nodes; verify WGSL output with GPU pixel tests.
    - Video / live camera / dynamic pixel streams: use `Player`, `CameraStream`, `NativeSurface`, or `Pixels`.
 2. **Preserve zero-idle-cost and deterministic phase invariants:**
    - Implement `Compositor::animating` honestly — return `false` when intensities are `0` or effects are settled so idle windows draw zero frames.
