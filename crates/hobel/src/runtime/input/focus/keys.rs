@@ -103,7 +103,9 @@ impl RuntimeCore {
 
     pub(in crate::runtime) fn escape_surface_target(&self, layer_scope: Option<usize>) -> Option<usize> {
         (0..self.tree.nodes.len()).rev().find(|&i| {
-            self.tree.nodes[i].handlers.get().is_some_and(|h| h.on_escape.is_some())
+            self.tree.nodes[i].handlers.get().is_some_and(|h| {
+                h.on_escape.is_some() && (!h.escape_in_modal_only || self.modal_containing(i).is_some())
+            })
                 && self.allowed(i)
                 && !self.subtree_exiting(i)
                 && !self.subtree_unmounted(i)

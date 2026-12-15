@@ -431,6 +431,9 @@ fn same_handlers(
         on_spellcheck,
         on_spellcheck_languages,
         modal,
+        overlay_owner,
+        escape_in_modal_only,
+        press_barrier,
         on_escape,
         key_layer,
         key_layer_up,
@@ -483,6 +486,9 @@ fn same_handlers(
     } = &**b;
     a.modal.is_none()
         && modal.is_none()
+        && &a.overlay_owner == overlay_owner
+        && a.escape_in_modal_only == *escape_in_modal_only
+        && a.press_barrier == *press_barrier
         && opt_rc_eq(&a.on_escape, on_escape)
         && opt_rc_eq(&a.key_layer, key_layer)
         && opt_rc_eq(&a.key_layer_up, key_layer_up)

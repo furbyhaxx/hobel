@@ -26,6 +26,28 @@ pub struct Anchor {
 }
 
 impl El {
+    /// Associates this overlay with a keyed control for modal input routing only.
+    /// A full-window scrim can share an anchored popup's owner without moving beside it.
+    /// An explicit owner takes precedence over the positioning anchor for this purpose.
+    pub fn overlay_owner(mut self, key: impl Into<Box<str>>) -> Self {
+        self.handlers.overlay_owner = Some(key.into());
+        self
+    }
+
+    /// Makes the surface itself a pointer target so presses on empty space or padding
+    /// cannot reach a scrim beneath it. Does not add a button role, action or Tab stop.
+    pub fn press_barrier(mut self) -> Self {
+        self.handlers.press_barrier = true;
+        self
+    }
+
+    /// Limits [`El::on_escape`] to surfaces inside a modal. Use this when the window handles
+    /// Escape itself outside modals, but a nested popup must close before the enclosing modal.
+    pub fn escape_in_modal_only(mut self, enabled: bool) -> Self {
+        self.handlers.escape_in_modal_only = enabled;
+        self
+    }
+
     /// Position an out-of-flow overlay above a keyed element, clamped to the visible window.
     /// Attach the overlay at the root to escape the anchor's clipping ancestors.
     pub fn above(self, key: impl Into<String>, gutter: f32) -> Self {

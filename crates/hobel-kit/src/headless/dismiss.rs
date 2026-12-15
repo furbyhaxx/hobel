@@ -86,11 +86,17 @@ impl Dismiss {
         self
     }
 
+    pub(super) fn anchored(mut self, key: &str) -> Self {
+        self.scrim = self.scrim.map(|s| s.overlay_owner(key));
+        self
+    }
+
     /// Pushes the optional scrim into `layer` and returns `surface` wrapped with modal or
     /// Escape dismissal.
-    pub fn mount(self, surface: El, layer: &mut Vec<El>) -> El {
+    pub fn mount(self, mut surface: El, layer: &mut Vec<El>) -> El {
         if let Some(s) = self.scrim {
             layer.push(s);
+            surface = surface.press_barrier();
         }
         let mut surface = (self.wrap)(surface);
         if self.wheel_outside {
