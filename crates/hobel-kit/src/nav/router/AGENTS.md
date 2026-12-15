@@ -1,0 +1,1 @@
+Typed navigation history and URL codec. `state.rs` is an I/O-free reducer; `../router_host.rs` consumes its history effects and delivers `PopState`. Do not append an entry in response to a host traversal. `Navigator::for_router` borrows entries directly; keep entry IDs stable when moving the cursor. Route codecs split the URL before decoding segments, query pairs, or fragments.

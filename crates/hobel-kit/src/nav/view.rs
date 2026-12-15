@@ -8,7 +8,7 @@
 
 use hobel::{Color, Cx, El, MotionIntent, Spring, SpringPair, Transition, Tx, el};
 
-use super::machine::{NavStack, TransitionKind};
+use super::{NavDirection, NavEntry, NavStack, RouteCodec, Router, TransitionKind};
 
 /// Route transition style for [`Navigator`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -57,12 +57,19 @@ type PopHandler = Box<dyn FnOnce(El) -> El>;
 /// ```
 pub struct Navigator<'a, R, S, F> {
     key: String,
-    stack: &'a NavStack<R>,
+    entries: NavigatorEntries<'a, R>,
     render: F,
     transition: NavTransition,
     scrim_color: Color,
     on_pop: Option<PopHandler>,
     _state: std::marker::PhantomData<S>,
+}
+
+struct NavigatorEntries<'a, R> {
+    top: &'a NavEntry<R>,
+    preview: Option<&'a NavEntry<R>>,
+    direction: TransitionKind,
+    handles_back: bool,
 }
 
 impl<'a, R, S, F> Navigator<'a, R, S, F>
@@ -72,9 +79,48 @@ where
 {
     /// Creates a new [`Navigator`] keyed `key` over `stack`, rendering each mounted route with `render`.
     pub fn new(key: impl Into<String>, stack: &'a NavStack<R>, render: F) -> Self {
+        Self::with_entries(
+            key,
+            NavigatorEntries {
+                top: stack.current_entry(),
+                preview: stack.previous_entry(),
+                direction: stack.last_transition(),
+                handles_back: stack.can_pop(),
+            },
+            render,
+        )
+    }
+
+    /// Creates a navigator over a typed router without copying its history.
+    ///
+    /// Wire [`Self::on_pop_tx`] to `RouterEvent::Back`. A guard suppresses the drag preview,
+    /// but the commit still reaches the handler so it can ask for confirmation.
+    pub fn for_router(key: impl Into<String>, router: &'a Router<R>, render: F) -> Self
+    where
+        R: RouteCodec,
+    {
+        let direction = match router.last_direction() {
+            Some(NavDirection::Forward) => TransitionKind::Push,
+            Some(NavDirection::Back) => TransitionKind::Pop,
+            Some(NavDirection::Replace) => TransitionKind::Replace,
+            None => TransitionKind::None,
+        };
+        Self::with_entries(
+            key,
+            NavigatorEntries {
+                top: router.current_entry(),
+                preview: router.previous_entry(),
+                direction,
+                handles_back: router.can_go_back(),
+            },
+            render,
+        )
+    }
+
+    fn with_entries(key: impl Into<String>, entries: NavigatorEntries<'a, R>, render: F) -> Self {
         Self {
             key: key.into(),
-            stack,
+            entries,
             render,
             transition: NavTransition::Slide,
             scrim_color: Color::BLACK,
@@ -97,8 +143,7 @@ where
     }
 
     /// Registers the pop callback invoked when Escape (desktop) or Android Back commits while
-    /// `stack.can_pop()` is `true`. When at the root (`!stack.can_pop()`), Escape/Back is NOT
-    /// consumed so Android plays its predictive back-to-home animation.
+    /// an earlier entry exists. At the root Escape/Back is not consumed, leaving Back to the OS.
     pub fn on_pop(mut self, f: impl Fn(&mut S) + 'static) -> Self {
         self.on_pop = Some(Box::new(move |container: El| {
             container.on_escape(move |s: &mut S, _tx| f(s))
@@ -114,18 +159,17 @@ where
 
     /// Builds the navigator element tree.
     pub fn build(mut self, cx: &mut Cx<S>) -> El {
-        let can_pop = self.stack.can_pop();
+        let can_preview = self.entries.preview.is_some();
         let reduced = cx.is_reduced_motion();
         let back = cx.predictive_back();
-        let last = self.stack.last_transition();
-
-        let top_entry = self.stack.current_entry();
-        let prev_entry = self.stack.previous_entry();
+        let last = self.entries.direction;
+        let top_entry = self.entries.top;
+        let prev_entry = self.entries.preview;
 
         let top_key = format!("{}/route-{}", self.key, top_entry.id);
         let mut children: Vec<El> = Vec::with_capacity(if prev_entry.is_some() { 3 } else { 1 });
 
-        // When stacked, keep the directly underlying route mounted (inert) beneath the top route
+        // When Back can preview an earlier route, keep it mounted (inert) beneath the top route
         // so interactive Android predictive-Back gestures reveal the previous screen smoothly
         // with zero view commits during the drag. Memoize the resting previous route by
         // `(self.key, prev.id, back.active)` so ordinary commits on the top route skip rebuilding
@@ -166,7 +210,7 @@ where
 
         top_layer = apply_route_transition(top_layer, self.transition, last, reduced);
 
-        if can_pop {
+        if can_preview {
             // Bind predictive-Back live scale and offset with a cancel spring:
             // during active drags, `Runtime::set_back_gesture` uses `Live::snap` so the route
             // tracks the finger 1:1; on cancel, `Runtime::end_back_gesture(false)` uses
@@ -186,7 +230,7 @@ where
             .clip_soft(0.0)
             .children(children);
 
-        if can_pop
+        if self.entries.handles_back
             && let Some(bind_pop) = self.on_pop
         {
             container = bind_pop(container);
