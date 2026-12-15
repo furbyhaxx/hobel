@@ -1,6 +1,6 @@
 [package]
 name = "hobel-mac"
-version = "0.0.14"
+version = "0.0.15"
 edition.workspace = true
 license.workspace = true
 description = "Small macOS helpers for Hobel apps: a remembered window frame, full screen, quiet relaunches with scripts/mac-app, and system notifications (hobel-notify)."
