@@ -261,9 +261,12 @@ impl PopupRows for ComboRows {
     fn disabled(&self, i: usize) -> bool {
         self.options[self.choices[i]].disabled
     }
+    fn selected(&self, i: usize) -> bool {
+        self.current.as_deref() == Some(self.id(i))
+    }
     fn item(&self, i: usize) -> Cow<'_, PopupItem> {
         let option = &self.options[self.choices[i]];
-        let chosen = self.current.as_deref() == Some(option.id.as_str());
+        let chosen = self.selected(i);
         Cow::Owned(
             PopupItem::new(&option.id, &option.label)
                 .description(&option.detail)
@@ -407,7 +410,9 @@ impl ComboboxCore {
         }
         let choices: Rc<[usize]> = rank_suggestions(&self.options, &self.state.search.text).into();
         let active = self.state.active_index(&self.options, &choices);
-        let page = page_size(self.max_height, k.popup_row_metrics().height);
+        let part = k.metrics.popup_list_part;
+        let row_m = part.map_or_else(|| k.popup_row_metrics(), crate::PopupListPartStyle::row_metrics);
+        let page = page_size(self.max_height, row_m.height);
         // The search field sits borderless over a divider: the open popover is its frame, and the
         // caret shows its focus.
         let search_placeholder =
@@ -453,7 +458,7 @@ impl ComboboxCore {
             .child(row().key("header").w_full().px(4.0).child(field))
             .child(el().key("divider").w_full().h(1.0).fill(k.c.border_weak).a11y_hidden())
             .child(results);
-        popover.child(body).build(k, layer)
+        popover.child(body).build_with_part(k, layer, part)
     }
 }
 

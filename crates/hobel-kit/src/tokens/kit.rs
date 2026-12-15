@@ -228,7 +228,7 @@ impl std::hash::Hash for Radius {
     }
 }
 
-fn f32_hash_bits(x: f32) -> u32 {
+pub(crate) fn f32_hash_bits(x: f32) -> u32 {
     if x == 0.0 {
         0
     } else if x.is_nan() {

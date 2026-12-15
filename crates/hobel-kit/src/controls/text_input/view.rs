@@ -3,14 +3,15 @@
 use crate::{Kit, State};
 use hobel::{El, el, icon, row};
 
-use super::{ActionButton, TextInput, action_button, editor_input, field_shell, name_field, trailing_slot};
+use super::{ActionButton, TextInput, action_button, editor_input, input_shell, name_field, trailing_slot};
 
 impl TextInput {
     pub fn build(self, k: &Kit) -> El {
         let plain = self.plain;
         let state = self.state;
         let focused = self.edit.focused;
-        self.build_with(k, None, |el, invalid, _| field_shell(k, el, plain, state, invalid, focused))
+        let part = (!plain).then_some(self.part_style.or(k.metrics.input_part)).flatten();
+        self.build_with(k, None, |el, invalid, _| input_shell(k, el, plain, state, invalid, focused, part))
     }
 
     /// Builds the existing editor with optional field semantics and a custom surface.
@@ -24,13 +25,19 @@ impl TextInput {
         let c = &k.c;
         let disabled = self.state == State::Disabled;
         let invalid = self.invalid || binding.is_some_and(crate::FieldBinding::is_invalid);
+        let part = (!self.plain).then_some(self.part_style.or(k.metrics.input_part)).flatten();
         let red = invalid && !disabled && (k.invalid_text || self.plain);
-        let ink = if red { c.danger.fg } else { c.text_base };
-        let hint = if red { c.danger.fg } else { c.text_faint };
+        let ink = part.map_or(if red { c.danger.fg } else { c.text_base }, |s| s.ink.color());
+        let hint = part.map_or(if red { c.danger.fg } else { c.text_faint }, |s| s.placeholder_ink.color());
         let style = self.style.unwrap_or(k.ty.ui_compact);
         let m = k.field_metrics();
         let base: f32 = if self.large { m.large_height } else { m.height };
         let height = self.height.map_or_else(|| base.max(style.line_px() + 12.0), |h| h.max(style.line_px()));
+        let (height, padding_x, padding_y) = part.map_or((height, m.padding_x, 0.0), |s| {
+            let py = s.padding_y.to_f32();
+            let h = self.height.unwrap_or_default().max(s.min_height.to_f32()).max(style.line_px() + 2.0 * py);
+            (h, s.padding_x.to_f32(), py)
+        });
         let field = editor_input(k, &self.edit, style, ink, self.placeholder.clone(), hint)
             .single_line()
             .grow(1.0)
@@ -60,18 +67,20 @@ impl TextInput {
         if let Some(i) = self.leading {
             value = value.child(
                 el().key("leading")
-                    .pl(m.padding_x)
+                    .pl(padding_x)
                     .center()
                     .child(icon(i, self.leading_size).color(c.icon_muted))
                     .a11y_hidden(),
             );
+        } else if part.is_some() {
+            value = value.pl(padding_x);
         } else {
             // With the 6 point gap after it, the text starts `padding_x` in (6 at least).
-            value = value.child(el().w((m.padding_x - 6.0).max(0.0)));
+            value = value.child(el().w((padding_x - 6.0).max(0.0)));
         }
         value = value.child(field);
         // The editor inside carries the name; the box only routes presses to it.
-        let mut e = row().role("textbox").h(height).pr(m.padding_x).gap(8.0).child(value);
+        let mut e = row().role("textbox").h(height).pr(padding_x).py(padding_y).gap(8.0).child(value);
         e = match self.width {
             Some(w) => e.w(w),
             None => e.w_full(),

@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use hobel::{Color, Drag, El, Icon, Phase, Spring, Tx};
 
-use crate::{IconButton, Kit};
+use crate::{IconButton, Kit, TabPartStyle};
 
 mod auto_scroll;
 mod drag;
@@ -632,7 +632,7 @@ impl<'a, S: 'static> TabStrip<'a, S> {
     /// Points between tabs (default 6 horizontal, 3 vertical).
     pub fn gap(mut self, points: f32) -> Self { self.core.gap = Some(points.max(0.0)); self }
     /// A tab's height (default 28).
-    pub fn row_height(mut self, points: f32) -> Self { self.core.row_height = points.max(1.0); self }
+    pub fn row_height(mut self, points: f32) -> Self { self.core.row_height = Some(points.max(1.0)); self }
     /// Whether a press selects the tab as the button goes down, so a drag selects it too (default
     /// true, as tab-nav.tsx's onMouseDown does in either orientation), or the release does and
     /// a drag leaves the selection (for touch, where a long press opens a menu).
@@ -661,6 +661,8 @@ impl<'a, S: 'static> TabStrip<'a, S> {
     /// The colour under the strip (default `bg_deep`), which a dragged tab and the close slot
     /// paint opaque.
     pub fn fill(mut self, color: Color) -> Self { self.core.fill = Some(color); self }
+    /// Uses this skin instead of the kit's tab-strip skin.
+    pub fn part_style(mut self, style: TabPartStyle) -> Self { self.core.part_style = Some(style); self }
     /// The close button's glyph (default the kit's close glyph).
     pub fn close_icon(mut self, icon: &'static Icon) -> Self { self.core.close_icon = Some(icon); self }
     /// Each tab's close button is a Tab stop after its tab with the kit's focus ring, as a web

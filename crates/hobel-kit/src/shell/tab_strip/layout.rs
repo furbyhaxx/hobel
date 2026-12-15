@@ -8,7 +8,7 @@ use hobel::{Color, El, Icon, ScrollFade, ScrollSpec, Spring, col, el, row};
 use super::drag::{Lane, TabDragState, TearOutSpec};
 use super::group::{GroupBindCtx, PreparedGroups, TabGroupCore};
 use super::{BAND_PAST, TabDensity, TabItemStatus, TabOrientation, TabOverflow, TabSlot, TabWords, auto_scroll, group, tab};
-use crate::{IconButton, Kit, Spinner};
+use crate::{IconButton, Kit, Spinner, TabPartStyle};
 
 pub(super) type Wrap<'a> = Box<dyn FnOnce(El, TabDensity) -> El + 'a>;
 pub(super) type Build<'a> = Box<dyn FnMut(usize) -> TabItemCore<'a> + 'a>;
@@ -88,7 +88,7 @@ pub(super) struct Strip {
     pub gap: f32,
     pub row_height: f32,
     pub two_line_height: f32,
-    pub link_inset: f32,
+    pub part: Option<TabPartStyle>,
     pub count: usize,
     pub spring: Spring,
     pub select_on_drag_start: bool,
@@ -127,7 +127,7 @@ pub(super) struct TabStripCore<'a> {
     pub viewport: Option<f32>,
     pub overflow: Option<TabOverflow>,
     pub gap: Option<f32>,
-    pub row_height: f32,
+    pub row_height: Option<f32>,
     pub select_on_drag_start: Option<bool>,
     pub tear: Option<TearOutSpec>,
     pub matched: Option<&'a str>,
@@ -136,6 +136,7 @@ pub(super) struct TabStripCore<'a> {
     pub trailing_width: f32,
     pub drag: Option<TabDragState>,
     pub fill: Option<Color>,
+    pub part_style: Option<TabPartStyle>,
     pub close_icon: Option<&'static Icon>,
     pub close_tab_stop: bool,
     pub hover_none: bool,
@@ -157,7 +158,7 @@ impl<'a> TabStripCore<'a> {
             viewport: None,
             overflow: None,
             gap: None,
-            row_height: 28.0,
+            row_height: None,
             select_on_drag_start: None,
             tear: None,
             matched: None,
@@ -166,6 +167,7 @@ impl<'a> TabStripCore<'a> {
             trailing_width: 28.0,
             drag: None,
             fill: None,
+            part_style: None,
             close_icon: None,
             close_tab_stop: false,
             hover_none: false,
@@ -179,6 +181,8 @@ impl<'a> TabStripCore<'a> {
         let vertical = self.orientation == TabOrientation::Vertical;
         let overflow = self.overflow.unwrap_or(if vertical { TabOverflow::VERTICAL_DEFAULT } else { TabOverflow::HORIZONTAL_DEFAULT });
         let gap = self.gap.unwrap_or(if vertical { 3.0 } else { 6.0 });
+        let part = self.part_style.or(k.metrics.tab_part);
+        let row_height = self.row_height.unwrap_or_else(|| part.map_or(28.0, |s| s.height.to_f32().max(1.0)));
         // Tabs given whole take the lazy path too: each is built once, in order.
         let (slots, mut build): (Vec<TabSlot<'a>>, Build<'a>) = match self.lazy.take() {
             Some(lazy) => lazy,
@@ -231,11 +235,11 @@ impl<'a> TabStripCore<'a> {
             TabOverflow::Scroll { .. } => (f32::INFINITY, f32::INFINITY),
         };
         // Each tab's length along the strip with the gap after it: its width across, its row down.
-        let two_line_height = 45.0;
+        let two_line_height = 45.0_f32.max(row_height);
         let pitch = |pin: bool, two_line: bool| match (vertical, pin) {
             (false, true) => pinned_w + gap,
             (false, false) => tab_w + gap,
-            (true, _) => (if two_line { two_line_height } else { self.row_height }) + gap,
+            (true, _) => (if two_line { two_line_height } else { row_height }) + gap,
         };
         let pitches: Vec<f32> = slots
             .iter()
@@ -251,12 +255,12 @@ impl<'a> TabStripCore<'a> {
             drag.open_gap(slot, pitch(false, false));
         }
         let st = Strip {
-            base: self.fill.unwrap_or(k.c.bg_deep),
+            base: self.fill.unwrap_or_else(|| part.map_or(k.c.bg_deep, |s| s.strip_fill.color())),
             separator: if k.dark { k.c.layer_02 } else { k.c.layer_03 },
             gap,
-            row_height: self.row_height,
+            row_height,
             two_line_height,
-            link_inset: 8.0,
+            part,
             count,
             spring: self.spring,
             select_on_drag_start: self.select_on_drag_start.unwrap_or(true),
@@ -280,7 +284,7 @@ impl<'a> TabStripCore<'a> {
         // Which tabs are built: past `BAND_PAST`, those near what the strip shows, and the ones a
         // gesture, a key or a menu is on wherever they are.
         let shown = (count > BAND_PAST).then(|| {
-            let along = if vertical { (self.row_height + gap) * 6.0 } else { (tab_w + gap) * 4.0 };
+            let along = if vertical { (row_height + gap) * 6.0 } else { (tab_w + gap) * 4.0 };
             let fallback = if vertical { 1200.0 } else { self.viewport.unwrap_or(2000.0) };
             let (lo, hi) = band(&st.list_key, &st.scroll_key, vertical, along.max(64.0), fallback);
             let mut start = 0.0;
@@ -457,6 +461,7 @@ impl<'a> TabStripCore<'a> {
             // It grows into the space it's given, so its width is what the tabs may share.
             row().key(self.key).grow(1.0).shrink().min_w(0.0).gap(gap).center_y().child(scroll).children(self.trailing)
         };
+        let root = if part.is_some() { root.fill(st.base) } else { root };
         bind.bind_root_hover(root)
     }
 }
