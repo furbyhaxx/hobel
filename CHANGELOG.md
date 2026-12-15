@@ -5,6 +5,18 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.11 — 2026-12-15
+
+- Android touch scrolling now stretches content at the edge without scrolling past it, or stops at the edge with reduced motion. Other platforms keep rubber-band scrolling. Use `El::scroll_overscroll` with `Overscroll::{Auto, RubberBand, Stretch, Clamp}` to choose per viewport. `PullToRefresh` keeps its pull gesture on Android.
+
+- Android views can use `Cx::display_features()` and `Cx::fold_posture()` to keep panes clear of hinges as the device folds. Try both orientations with `TestApp::foldable_book()` and `TestApp::foldable_tabletop()` or simulate changes with `TestApp::set_display_features()`.
+
+- Android fields with `.spellcheck(true)` now underline misspellings using the system spell checker and offer replacements and Learn Spelling in the floating toolbar. Registered Hunspell dictionaries still take precedence for matching languages.
+
+- Added `hobel-kit`’s `Pager` and `SwipeableTabView` for horizontal swipes, keyboard paging and synchronized `TabNav` selection. Pages follow the finger, snap on release and keep only nearby pages mounted.
+
+## v0.0.10 — 2026-12-15
+
 - Added brand-free `hobel-kit` workbench primitives (`headless::questionnaire` `DockQueue` + `QuestionnaireModel`, `overlays::CommandPalette`, `overlays::AnnotationOverlay`, `mobile::NavigationDrawer`, and long-press reorderable `mobile::ToolDock`) plus the pure-Rust `hobel-islands` design-system crate (JetBrains Islands Dark, Deep Navy, and Cool Slate palettes, `IslandsTheme`/`IslandsScope`, `IslandsTransition`, desktop frame/island/tool-stripe/editor-tabs/dock skins, and one-thumb mobile drawer/tool-dock/sheet skins).
 
 - Added `hobel_core::query::QueryCache` + `hobel::query` `Tx` runner, typed `hobel_kit::nav::Router`, scoped `Kit` component part overrides (`ScrollBarStyle` builders, `InputPartStyle`, `TabPartStyle`, `ButtonPartStyle`, `PopupListPartStyle`), nested overlay Escape/scrim/focus-restoration fixes (`El::overlay_owner`, `El::escape_in_modal_only`, `El::press_barrier`), persistable `DockingModel` + 4-group `ToolStripeModel` with maximise/restore, and `hobel_kit::terminal::TerminalView` over a zero-copy `TerminalScreen` reader trait.

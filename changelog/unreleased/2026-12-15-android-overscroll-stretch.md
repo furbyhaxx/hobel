@@ -1,1 +1,0 @@
-- Android touch scrolling now stretches content at the edge without scrolling past it, or stops at the edge with reduced motion. Other platforms keep rubber-band scrolling. Use `El::scroll_overscroll` with `Overscroll::{Auto, RubberBand, Stretch, Clamp}` to choose per viewport. `PullToRefresh` keeps its pull gesture on Android.

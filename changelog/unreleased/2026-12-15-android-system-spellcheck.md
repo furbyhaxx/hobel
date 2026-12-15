@@ -1,1 +1,0 @@
-- Android fields with `.spellcheck(true)` now underline misspellings using the system spell checker and offer replacements and Learn Spelling in the floating toolbar. Registered Hunspell dictionaries still take precedence for matching languages.
