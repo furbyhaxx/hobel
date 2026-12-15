@@ -57,6 +57,7 @@ pub mod message_dialog;
 pub mod motion_gate;
 pub mod playground;
 pub mod print;
+pub mod query;
 pub mod render;
 pub mod rewind;
 pub mod runtime;
@@ -541,6 +542,7 @@ pub use print::print_pages;
 pub use print::print_pdf;
 pub use print::print_pixels;
 pub use print::print_supported;
+pub use query::QueryCache;
 pub use quit::QuitReason;
 #[cfg(not(target_arch = "wasm32"))]
 pub use quit::exit_deadline;

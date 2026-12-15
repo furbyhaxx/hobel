@@ -1,6 +1,6 @@
 //! Foundation primitives for Hobel: colour, design tokens, themes, vector shapes, state
 //! machines, clocks, off-UI tasks, tracked state reads, growth curves, live values, latest-wins
-//! background requests, launch marks, app directories, and preferences, with no GPU or windowing
+//! background requests, query caches, launch marks, app directories, and preferences, with no GPU or windowing
 //! dependencies. Apps normally reach these modules and types through `hobel`, which re-exports them.
 
 #[doc(hidden)]
@@ -18,6 +18,7 @@ pub mod machine;
 pub mod main_queue;
 pub mod marks;
 pub mod prefs;
+pub mod query;
 pub mod shape;
 pub mod sync;
 pub mod task;
@@ -40,6 +41,7 @@ pub use latest::Latest;
 pub use live::Live;
 pub use live::LiveText;
 pub use live::Tween;
+pub use query::QueryCache;
 pub use shape::Area;
 pub use shape::FillRule;
 pub use shape::Gradient as ShapeGradient;
