@@ -33,6 +33,7 @@ General Hobel architecture, layout, theming, and headless verification live in t
 5. **Verify across phone, tablet, watch, and real emulator/device:**
    - Fast loop: `hobel test --headless` (`TestApp::phone`, `TestApp::tablet`, `TestApp::watch` + `a11y_issues()`), `hobel run --mobile phone` (`F8` toggles 300 pt soft keyboard), and `--snap` with `--mobile phone --safe-area ... --keyboard 300`.
    - Real Android check: `hobel doctor --android`, `hobel run -d android`, `hobel logs`, and TalkBack / rotation / keyboard verification.
+   - Live app evidence: after attaching to the debug app, run `hobel inspect -d "$serial" --tap key:editor --type 'Sample' --settle --screenshot after.png`. Use `--burst motion.png` with a tap or swipe for motion, or `--script flow.json` for multiple steps on one connection. On iOS Simulator, use `-d ios-simulator`.
 
 ### Read on demand
 

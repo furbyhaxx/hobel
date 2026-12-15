@@ -175,8 +175,8 @@ define = { API_URL = "https://staging.example.com" }
 | `hobel audit [--strict] [path]` | Static performance audit over Rust sources. |
 | `hobel doctor [--android] [--web] [--ios]` | Diagnose Rust, platform libs, `dx`, `wasm32`/`wasm-bindgen`, Android SDK/NDK, Xcode, and pins. |
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus hot-reload mirror. |
-| `hobel screenshot [-o out.png] [--tree]` | Headless PNG render (`--scene`, `--size`, `--script`) and element tree dump. |
-| `hobel inspect [--snapshot \| --pick <x,y> \| --frames \| --record <n>]` | Query a running debug app. Use `--device` for a mobile app or `--socket` for a local endpoint. |
+| `hobel screenshot [-o out.png] [--tree]` | Headless PNG and element tree; add `--device` or `--socket` to capture the running app instead. |
+| `hobel inspect [options]` | Query, capture, or drive a running debug app. Use `--device` for mobile or `--socket` for a local endpoint. |
 | `hobel skill <list\|install>` | List or install embedded Hobel Agent Skills (`--dir`, `--global`, `--only`, `--claude-symlink`). |
 | `hobel completions <shell>` | Generate shell completions (`bash`, `zsh`, `fish`, `powershell`). |
 | `hobel help [cmd]` / `hobel version` | Print command help or CLI version. |
@@ -200,6 +200,19 @@ iOS Simulator: launch the debug app with `SIMCTL_CHILD_HOBEL_INSPECT_PORT=19847`
 `--port` overrides the remote port (default `19847`); it must match the app launch. `--token` can override the environment token, but using the environment keeps it out of the inspector CLI's process arguments. The app listens only on loopback. On ordinary command exit or a query error, the CLI tears down its forward.
 
 A snapshot includes the presented element tree, accessibility, and insets in logical points (`safeArea` is top, right, bottom, left; `keyboardInset` is the keyboard's bottom overlap). Use `--record` while interacting with the app to capture frames; recording alone does not make an idle app redraw.
+
+For a live before/after check, use a stable key from the tree:
+
+```sh
+hobel inspect --query 'role:button:Save'
+hobel inspect --tap key:save --settle --screenshot saved.png
+hobel inspect --tap key:menu --burst open.png --frames 12 --duration-ms 500
+```
+
+- `--screenshot` (`--snap`) writes a PNG. `--burst` starts before the first action and holds for `--duration-ms` after the actions (default 1000 ms); it captures rendered frames, not duplicate samples from an idle app. A `.png` path writes a contact sheet (`--cols`, `--gap`); a directory gets numbered PNGs and `manifest.json` with per-frame timings. `--crop x,y,w,h` is in logical points.
+- Use `--tap`, `--double-tap`, `--tap-text`, `--tap-role`, `--scroll`, `--swipe`, `--type`, `--key`, or `--action … --target …` in argument order. A target is `x,y`, `key:<key>`, `text:<text>`, `role:<role>[:<name>]`, or a bare key. A swipe defaults to 10 steps over 250 ms; use `--steps` and `--duration-ms` to override.
+- Use `--settle` / `--settle-ms` to poll for idle rather than guessing a screenshot delay. The default timeout is 5000 ms. A timed burst uses its recording duration instead. A timeout reports whether the app was animating, needed a frame, and why.
+- Use `--script flow.json` to run steps like `[{"type":"tap","target":"key:save"},{"type":"settle"},{"type":"screenshot","out":"saved.png"}]` on one connection. Also supports `double_tap`, `swipe`, `scroll`, `type`, `key`, `action`, `wait`, `snapshot`, `burst` (with an optional nested action), `highlight`, `hover`, and `motion_scale`. Script paths are relative to the CLI's working directory.
 
 ## Linux build prerequisites
 

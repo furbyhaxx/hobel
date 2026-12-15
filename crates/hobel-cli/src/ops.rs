@@ -103,8 +103,11 @@ pub fn run_clean(opts: &CleanArgs) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Executes `hobel screenshot`, running the app headlessly to emit a PNG and/or element tree.
+/// Captures a PNG from a running app, or renders a headless PNG and/or element tree.
 pub fn run_screenshot(opts: &ScreenshotArgs) -> Result<(), CliError> {
+    if let Some(inspect) = &opts.live {
+        return crate::inspect::run(inspect);
+    }
     let cwd = env::current_dir()
         .map_err(|e| CliError::new(format!("cannot read current directory: {e}")))?;
     let manifest_path = find_manifest(opts.manifest_path.as_deref(), &cwd)?;

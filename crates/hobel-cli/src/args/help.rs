@@ -1,5 +1,8 @@
 //! Help text topics for `hobel` and `cargo hobel`.
 
+use super::{Command, ShellKind};
+use crate::CliError;
+
 pub fn help_text(topic: Option<&str>) -> &'static str {
     match topic {
         Some("create") => "Create a new Hobel application project with `Hobel.toml` and pinned dependencies.
@@ -130,22 +133,55 @@ Usage:
 Usage:
   hobel clean [-p <package>] [--target-dir <dir>] [--manifest-path <Cargo.toml>]
 ",
-        Some("screenshot") => "Render a headless PNG screenshot and/or dump the accessibility/element tree.
+        Some("screenshot") => "Render a headless PNG or capture a running debug app.
 
 Usage:
   hobel screenshot [-o <out.png>] [--scene <name>] [--size <WxH>] [--tree] [--script <path>]
+  hobel screenshot [-o <out.png>] [-d | --device <serial|id> [--port <port>] | --socket <path|port>]
+                   [--token <token>]
+
+Use --device or --socket for live capture. The default output is screenshot.png.
 ",
-        Some("inspect") => "Inspect a running desktop or mobile debug app.
+        Some("inspect") => "Inspect, drive, or capture a running desktop or mobile debug app.
 
 Usage:
   hobel inspect [--socket <path|port> | --device <serial|id> [--port <port>]] [--token <token>]
-                [--snapshot | --pick <x,y> | --frames | --record <frames>]
-                [--highlight <key>] [--hover <key>] [--motion-scale <0.1..1>]
-                [--duration-ms <0..59000>]
+                [query] [controls] [actions] [capture]
 
-Print JSON. --snapshot is the default unless only temporary controls are given.
---record captures 1..240 frames. Controls and recording last --duration-ms
-(default 1000); controls reset on disconnect. --frames reads retained frames.
+Queries (choose one; --snapshot is the default without another operation):
+  --snapshot                  Read the current tree as JSON
+  --pick <x,y>                Read the node at a point
+  --query <spec>              Find elements by key, text, or role
+  --record <1..240>           Record frame timings and read them back
+  --frames                    Read retained timings (no count argument)
+
+Controls:
+  --highlight <key>           Highlight a keyed element until disconnect
+  --hover <key>               Hover a keyed element until disconnect
+  --motion-scale <0.1..1>     Change animation speed until disconnect
+  --duration-ms <0..59000>   Recording or control hold (default 1000); also sets swipe duration
+
+Actions (run in argument order on one connection):
+  --tap <target>             --double-tap <target>
+  --tap-text <text>          --tap-role <role[:name]>
+  --swipe <x1,y1,x2,y2>      --steps <1..120> (default 10; default swipe duration 250 ms)
+  --scroll <x,y,dx,dy>       --type <text>       --key <combo> (e.g. ctrl+a)
+  --action <action>          --target <spec>    --value <value> (for set_value)
+  --script <file.json>       Run a JSON array of steps
+  --settle [timeout_ms]      --settle-ms <ms>    Wait for idle (default 5000 ms)
+
+Targets are x,y or a selector: key:<key>, text:<text>, role:<role>[:<name>],
+or a bare key. Coordinates are logical points. Accessibility actions are click,
+focus, blur, set_value, increment, decrement, scroll_into_view, expand, collapse.
+
+Capture:
+  --screenshot <path>        --snap <path>      Save a live PNG after the actions
+  --crop <x,y,w,h>           Crop in logical points
+  --burst <path>             Capture during actions; .png makes a strip, otherwise a directory
+  --frames <1..60>           Max burst frames (default 12)
+  --cols <1..16>             Strip columns (default 4)
+  --gap <0..64>              Strip gutter in pixels (default 4)
+
 Unix can discover one desktop socket in XDG_RUNTIME_DIR (or /tmp).
 For TCP, pass --socket <port> and HOBEL_INSPECT_TOKEN (or --token).
 For mobile, --device (also -d) uses an adb or iOS USB tunnel, or simulator
@@ -188,8 +224,8 @@ Commands:
   audit             Run static performance heuristics over Rust sources
   doctor            Diagnose local Rust, `dx`, web, Android, and iOS toolchains
   clean             Clean Cargo and Hobel build staging directories
-  screenshot        Render a headless PNG screenshot or dump the element tree
-  inspect           Inspect a running local Hobel app
+  screenshot        Render a headless PNG or capture a running app
+  inspect           Inspect, capture, or drive a running Hobel app
   skill             List or install Hobel's bundled Agent Skills (`hobel`, `hobel-*`)
   completions       Print shell completions (`bash`, `zsh`, `fish`, `powershell`)
   help [command]    Show help for a command
@@ -199,4 +235,20 @@ Flags:
   -V, --version     Show version and pinned Hobel revision
 ",
     }
+}
+
+pub(super) fn parse_completions(args: &[String]) -> Result<Command, CliError> {
+    let Some(first) = args.first().map(String::as_str) else {
+        return Ok(Command::Help(Some("completions".to_string())));
+    };
+    if matches!(first, "-h" | "--help") {
+        return Ok(Command::Help(Some("completions".to_string())));
+    }
+    if args.len() > 1 {
+        return Err(CliError::usage(format!(
+            "unexpected extra argument for `hobel completions`: {}",
+            args[1]
+        )));
+    }
+    Ok(Command::Completions(ShellKind::parse(first)?))
 }

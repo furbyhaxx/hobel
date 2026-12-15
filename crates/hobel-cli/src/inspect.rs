@@ -1,10 +1,19 @@
 //! Local inspector client.
 
+#[path = "inspect/inspect_actions.rs"]
+pub(crate) mod actions;
+#[path = "inspect/base64.rs"]
+mod base64;
+#[path = "inspect/capture.rs"]
+pub(crate) mod capture;
+#[path = "inspect/inspect_script.rs"]
+mod script;
+
 use crate::CliError;
 use crate::args::{InspectArgs, InspectQuery, InspectToken};
 use crate::inspect_tunnel::{Connection, Target};
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, BufWriter, Read, Write};
 #[cfg(unix)]
 use std::os::unix::fs::FileTypeExt;
 #[cfg(unix)]
@@ -32,7 +41,11 @@ pub(crate) fn run(args: &InspectArgs) -> Result<(), CliError> {
             stream
                 .set_write_timeout(Some(IO_TIMEOUT))
                 .map_err(io_error)?;
-            session(args, &mut &stream, &mut BufReader::new(&stream))?
+            session(
+                args,
+                &mut BufWriter::new(&stream),
+                &mut BufReader::new(&stream),
+            )?
         }
         Target::Tcp(port) => tcp_session(args, port, None)?,
         Target::Mobile { port, device } => tcp_session(args, port, Some(device))?,
@@ -40,7 +53,10 @@ pub(crate) fn run(args: &InspectArgs) -> Result<(), CliError> {
     write_result(std::io::stdout().lock(), &result)
 }
 
-const IO_TIMEOUT: Duration = Duration::from_secs(5);
+const IO_TIMEOUT: Duration = Duration::from_secs(15);
+pub(crate) const DEFAULT_SETTLE_MS: u64 = 5_000;
+const DEFAULT_HOLD_MS: u64 = 1_000;
+const STATUS_INTERVAL: Duration = Duration::from_millis(30);
 
 fn io_error(error: std::io::Error) -> CliError {
     CliError::new(error.to_string())
@@ -69,7 +85,8 @@ fn tcp_session(
     stream
         .set_write_timeout(Some(IO_TIMEOUT))
         .map_err(io_error)?;
-    let mut writer = stream;
+    stream.set_nodelay(true).map_err(io_error)?;
+    let mut writer = BufWriter::new(stream);
     authenticate(&mut writer, token)?;
     session(args, &mut writer, &mut BufReader::new(stream))
 }
@@ -88,118 +105,247 @@ fn authenticate(stream: &mut impl Write, token: &InspectToken) -> Result<(), Cli
     stream
         .write_all(token.as_str().as_bytes())
         .and_then(|()| stream.write_all(b"\n"))
+        .and_then(|()| stream.flush())
         .map_err(|e| CliError::new(e.to_string()))
 }
 
-fn session<W: Write, R: BufRead>(
+fn session(
     args: &InspectArgs,
-    stream: &mut W,
-    reader: &mut R,
+    stream: &mut dyn Write,
+    reader: &mut dyn BufRead,
 ) -> Result<Value, CliError> {
-    let mut ack = None;
+    let mut client = Client {
+        stream,
+        reader,
+        burst_active: false,
+        connected: true,
+    };
+    let mut fallback = None;
     for (kind, key) in [("Highlight", &args.highlight), ("Hover", &args.hover)] {
         if let Some(key) = key {
-            ack = Some(request(
-                stream,
-                reader,
-                json!({"version": 1, "type": kind, "key": key}),
-                "Ack",
-            )?);
+            fallback = Some(client.key_control(kind, Some(key))?);
         }
     }
     if let Some(scale) = &args.motion_scale {
-        let scale: f32 = scale
+        let scale = scale
             .parse()
             .map_err(|_| CliError::usage("invalid --motion-scale"))?;
-        ack = Some(request(
-            stream,
-            reader,
-            json!({"version": 1, "type": "SetMotionScale", "scale": scale}),
-            "Ack",
-        )?);
+        fallback = Some(client.motion_scale(scale)?);
     }
     if let InspectQuery::Record(max_frames) = args.query {
-        request(
-            stream,
-            reader,
-            json!({"version": 1, "type": "RecordFrames", "enabled": true, "max_frames": max_frames}),
-            "Ack",
-        )?;
+        client.record(true, max_frames)?;
     }
-    let held = ack.is_some() || matches!(args.query, InspectQuery::Record(_));
-    if held {
-        std::thread::sleep(Duration::from_millis(args.duration_ms));
+
+    let mut drive = |client: &mut Client<'_>| {
+        for action in &args.actions {
+            fallback = Some(match action {
+                actions::InlineAction::Input(action) => action.run(client)?,
+                actions::InlineAction::Script(path) => script::run(client, path)?,
+            });
+        }
+        args.settle_ms
+            .filter(|_| {
+                args.burst
+                    .as_ref()
+                    .is_none_or(|burst| burst.duration_ms == 0)
+            })
+            .map(|ms| client.settle(ms))
+            .transpose()
+    };
+    let (burst, settled) = if let Some(burst) = &args.burst {
+        let (summary, settled) = burst.run(&mut client, drive)?;
+        (Some(summary), settled)
+    } else {
+        (None, drive(&mut client)?)
+    };
+
+    if matches!(args.query, InspectQuery::Record(_))
+        || (args.actions.is_empty()
+            && args.burst.is_none()
+            && args.screenshot.is_none()
+            && args.settle_ms.is_none()
+            && fallback.is_some())
+    {
+        std::thread::sleep(Duration::from_millis(
+            args.duration_ms.unwrap_or(DEFAULT_HOLD_MS),
+        ));
     }
-    match &args.query {
-        InspectQuery::Snapshot => request(
-            stream,
-            reader,
-            json!({"version": 1, "type": "Snapshot"}),
-            "TreeSnapshot",
-        ),
+
+    let screenshot = args
+        .screenshot
+        .as_deref()
+        .map(|out| capture::screenshot(&mut client, out, args.crop))
+        .transpose()?;
+    let query = match &args.query {
+        InspectQuery::Snapshot => Some(client.snapshot()?),
         InspectQuery::Pick { x, y } => {
-            let x: f32 = x
-                .parse()
-                .map_err(|_| CliError::usage("invalid --pick coordinate"))?;
-            let y: f32 = y
-                .parse()
-                .map_err(|_| CliError::usage("invalid --pick coordinate"))?;
-            request(
-                stream,
-                reader,
-                json!({"version": 1, "type": "PickAt", "x": x, "y": y}),
+            let coordinate = |value: &str| {
+                value
+                    .parse::<f32>()
+                    .map_err(|_| CliError::usage("invalid --pick coordinate"))
+            };
+            Some(client.request(
+                json!({"version":1,"type":"PickAt","x":coordinate(x)?,"y":coordinate(y)?}),
                 "PickedNode",
-            )
+            )?)
         }
         InspectQuery::Record(max_frames) => {
-            request(
-                stream,
-                reader,
-                json!({"version": 1, "type": "RecordFrames", "enabled": false, "max_frames": max_frames}),
-                "Ack",
-            )?;
-            frames(stream, reader)
+            client.record(false, *max_frames)?;
+            Some(client.frames()?)
         }
-        InspectQuery::Frames => frames(stream, reader),
-        InspectQuery::Controls => {
-            ack.ok_or_else(|| CliError::new("no inspector controls requested"))
+        InspectQuery::Frames => Some(client.frames()?),
+        InspectQuery::Query(selector) => Some(client.request(
+            json!({"version":1,"type":"Query","selector":selector}),
+            "QueryResult",
+        )?),
+        InspectQuery::Controls => None,
+    };
+    let results = [
+        ("burst", burst),
+        ("screenshot", screenshot),
+        ("query", query),
+    ];
+    if results.iter().filter(|(_, value)| value.is_some()).count() > 1 {
+        return Ok(Value::Object(
+            results
+                .into_iter()
+                .filter_map(|(key, value)| Some((key.into(), value?)))
+                .collect(),
+        ));
+    }
+    results
+        .into_iter()
+        .find_map(|(_, value)| value)
+        .or(settled)
+        .or(fallback)
+        .ok_or_else(|| CliError::new("no inspector operation requested"))
+}
+
+pub(crate) struct Client<'a> {
+    stream: &'a mut dyn Write,
+    reader: &'a mut dyn BufRead,
+    burst_active: bool,
+    connected: bool,
+}
+
+impl Client<'_> {
+    fn snapshot(&mut self) -> Result<Value, CliError> {
+        self.request(json!({"version":1,"type":"Snapshot"}), "TreeSnapshot")
+    }
+
+    fn key_control(&mut self, kind: &str, key: Option<&str>) -> Result<Value, CliError> {
+        self.request(json!({"version":1,"type":kind,"key":key}), "Ack")
+    }
+
+    fn motion_scale(&mut self, scale: f64) -> Result<Value, CliError> {
+        self.request(
+            json!({"version":1,"type":"SetMotionScale","scale":scale}),
+            "Ack",
+        )
+    }
+
+    fn record(&mut self, enabled: bool, max_frames: usize) -> Result<(), CliError> {
+        self.request(
+            json!({"version":1,"type":"RecordFrames","enabled":enabled,"max_frames":max_frames}),
+            "Ack",
+        )?;
+        Ok(())
+    }
+
+    fn settle(&mut self, timeout_ms: u64) -> Result<Value, CliError> {
+        let start = crate::monotonic_now();
+        let timeout = Duration::from_millis(timeout_ms);
+        loop {
+            let status = self.request(json!({"version":1,"type":"Status"}), "Status")?;
+            let animating = status["animating"]
+                .as_bool()
+                .ok_or_else(|| CliError::new("inspector status is missing animating"))?;
+            let needs_frame = status["needs_frame"]
+                .as_bool()
+                .ok_or_else(|| CliError::new("inspector status is missing needs_frame"))?;
+            let reasons = status["reasons"]
+                .as_array()
+                .filter(|items| items.iter().all(Value::is_string))
+                .ok_or_else(|| CliError::new("inspector status is missing reasons"))?;
+            if !animating && !needs_frame {
+                return Ok(status);
+            }
+            let remaining = timeout.saturating_sub(start.elapsed());
+            if remaining.is_zero() {
+                return Err(CliError::new(json!({
+                    "version":1,"type":"Error","message":"inspector did not settle before timeout",
+                    "animating":animating,"needs_frame":needs_frame,"reasons":reasons,
+                }).to_string()));
+            }
+            std::thread::sleep(remaining.min(STATUS_INTERVAL));
         }
+    }
+
+    fn frames(&mut self) -> Result<Value, CliError> {
+        let mut frames = Vec::new();
+        for index in 0..=240 {
+            let mut response =
+                self.exchange(json!({"version":1,"type":"GetFrame","index":index}))?;
+            match response["type"].as_str() {
+                Some("FrameRecord") if index == 240 => {
+                    return Err(CliError::new("inspector returned more than 240 frames"));
+                }
+                Some("FrameRecord") => frames.push(
+                    response
+                        .get_mut("frame")
+                        .ok_or_else(|| CliError::new("inspector returned a frame without data"))?
+                        .take(),
+                ),
+                Some("Error") if response["message"] == "frame index out of range" => break,
+                Some("Error") => return Err(server_error(&response)),
+                _ => {
+                    return Err(CliError::new(
+                        "inspector returned an unexpected frame response",
+                    ));
+                }
+            }
+        }
+        Ok(Value::Array(frames))
+    }
+
+    fn exchange(&mut self, value: Value) -> Result<Value, CliError> {
+        if !self.connected {
+            return Err(CliError::new("inspector connection is no longer usable"));
+        }
+        let result = exchange(self.stream, self.reader, value);
+        self.connected = result.is_ok();
+        result
+    }
+
+    fn request(&mut self, value: Value, expected: &str) -> Result<Value, CliError> {
+        let response = self.exchange(value)?;
+        if response["type"] == "Error" {
+            return Err(server_error(&response));
+        }
+        if response["type"] != expected {
+            return Err(CliError::new("inspector returned an unexpected response"));
+        }
+        let field = match expected {
+            "TreeSnapshot" => Some("tree"),
+            "PickedNode" => Some("node"),
+            "QueryResult" => Some("matches"),
+            _ => None,
+        };
+        if let Some(field) = field
+            && response.get(field).is_none()
+        {
+            return Err(CliError::new(format!(
+                "inspector response is missing {field}"
+            )));
+        }
+        Ok(response)
     }
 }
 
-fn frames<W: Write, R: BufRead>(stream: &mut W, reader: &mut R) -> Result<Value, CliError> {
-    let mut frames = Vec::new();
-    for index in 0..=240 {
-        let response = exchange(
-            stream,
-            reader,
-            json!({"version": 1, "type": "GetFrame", "index": index}),
-        )?;
-        match response.get("type").and_then(Value::as_str) {
-            Some("FrameRecord") if index == 240 => {
-                return Err(CliError::new("inspector returned more than 240 frames"));
-            }
-            Some("FrameRecord") => frames.push(
-                response
-                    .get("frame")
-                    .ok_or_else(|| CliError::new("inspector returned a frame without data"))?
-                    .clone(),
-            ),
-            Some("Error")
-                if response.get("message").and_then(Value::as_str)
-                    == Some("frame index out of range") =>
-            {
-                break;
-            }
-            Some("Error") => return Err(server_error(&response)),
-            _ => {
-                return Err(CliError::new(
-                    "inspector returned an unexpected frame response",
-                ));
-            }
-        }
-    }
-    Ok(Value::Array(frames))
+fn number(response: &Value, field: &str) -> Result<u64, CliError> {
+    response[field]
+        .as_u64()
+        .ok_or_else(|| CliError::new(format!("inspector response is missing a valid {field}")))
 }
 
 #[cfg(unix)]
@@ -240,45 +386,19 @@ fn discover() -> Result<PathBuf, CliError> {
     }
 }
 
-fn request<W: Write, R: BufRead>(
-    stream: &mut W,
-    reader: &mut R,
-    value: Value,
-    expected: &str,
-) -> Result<Value, CliError> {
-    let response = exchange(stream, reader, value)?;
-    if response.get("type").and_then(Value::as_str) == Some("Error") {
-        return Err(server_error(&response));
-    }
-    if response.get("type").and_then(Value::as_str) != Some(expected) {
-        return Err(CliError::new("inspector returned an unexpected response"));
-    }
-    let field = match expected {
-        "TreeSnapshot" => Some("tree"),
-        "PickedNode" => Some("node"),
-        _ => None,
-    };
-    if let Some(field) = field
-        && response.get(field).is_none()
-    {
-        return Err(CliError::new(format!(
-            "inspector response is missing {field}"
-        )));
-    }
-    Ok(response)
-}
-
-fn exchange<W: Write, R: BufRead>(
-    stream: &mut W,
-    reader: &mut R,
+fn exchange(
+    stream: &mut dyn Write,
+    reader: &mut dyn BufRead,
     value: Value,
 ) -> Result<Value, CliError> {
-    serde_json::to_writer(&mut *stream, &value).map_err(|e| CliError::new(e.to_string()))?;
+    serde_json::to_writer(&mut *stream, &value)
+        .map_err(|_| CliError::new("failed to send inspector request"))?;
     stream
         .write_all(b"\n")
-        .map_err(|e| CliError::new(e.to_string()))?;
+        .and_then(|()| stream.flush())
+        .map_err(io_error)?;
     let mut bytes = Vec::new();
-    let mut limited = reader.by_ref().take(16 * 1024 * 1024 + 1);
+    let mut limited = reader.take(16 * 1024 * 1024 + 1);
     limited
         .read_until(b'\n', &mut bytes)
         .map_err(|e| CliError::new(e.to_string()))?;
@@ -287,8 +407,13 @@ fn exchange<W: Write, R: BufRead>(
             "inspector response is incomplete or too large",
         ));
     }
-    let response: Value = serde_json::from_slice(&bytes)
-        .map_err(|e| CliError::new(format!("invalid inspector response: {e}")))?;
+    let response: Value = serde_json::from_slice(&bytes).map_err(|e| {
+        CliError::new(format!(
+            "invalid inspector response at line {}, column {}",
+            e.line(),
+            e.column()
+        ))
+    })?;
     if response.get("version").and_then(Value::as_u64) != Some(1) {
         return Err(CliError::new("unsupported inspector response version"));
     }
