@@ -173,6 +173,7 @@ pub(crate) enum Event {
     LongPressTimeoutChanged(i32),
     /// One Android `MotionEvent` touch sample (including batched historical samples).
     Touch {
+        sample: crate::TouchSample,
         action: i32,
         flags: i32,
         pointer_id: i32,
@@ -206,13 +207,7 @@ pub(crate) enum Effect {
     /// Update `Runtime::set_touch_long_press` (`None` restores Hobel's 0.5 s default).
     SetTouchLongPress(Option<f64>),
     /// Deliver one touch sample in logical dp and seconds to `Runtime::touch`.
-    Touch {
-        id: u64,
-        phase: TouchPhase,
-        x: f32,
-        y: f32,
-        time_secs: f64,
-    },
+    Touch(touch::Contact),
     Pointer(pointer::Effect),
     /// Queue `Key::Escape`, run one synchronous zero-dt frame to route it, and feed
     /// [`Event::BackDone`] with whether Hobel consumed the key (`Runtime::take_key_consumed`).
@@ -281,13 +276,14 @@ fn cancel_active_touches(state: &mut State, effects: &mut Effects<Effect>) {
     while active != 0 {
         let id = active.trailing_zeros();
         active &= active - 1;
-        effects.push(Effect::Touch {
+        effects.push(Effect::Touch(touch::Contact {
+            sample: None,
             id: u64::from(id),
             phase: TouchPhase::Cancelled,
             x: 0.0,
             y: 0.0,
             time_secs: 0.0,
-        });
+        }));
     }
 }
 
@@ -631,6 +627,7 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
             }
         }
         Event::Touch {
+            sample,
             action,
             flags,
             pointer_id,
@@ -659,13 +656,14 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
                 TouchPhase::Ended | TouchPhase::Cancelled => state.active_touches &= !bit,
                 TouchPhase::Moved => {}
             }
-            effects.push(Effect::Touch {
+            effects.push(Effect::Touch(touch::Contact {
+                sample: Some(sample),
                 id: touch::pointer_id_to_u64(pointer_id),
                 phase,
                 x,
                 y,
                 time_secs: touch::event_time_ms_to_secs(time_ms),
-            });
+            }));
             request_frame(state, &mut effects);
         }
         Event::Destroy => {

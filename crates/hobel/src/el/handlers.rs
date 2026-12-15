@@ -271,11 +271,42 @@ pub enum Phase {
     Up,
 }
 
+/// The tool that made a contact, as identified by the input device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TouchTool {
+    /// A fingertip.
+    Finger,
+    /// The writing end of a pen.
+    Stylus,
+    /// The erasing end of a pen.
+    Eraser,
+    /// A mouse reported as a contact.
+    Mouse,
+    /// The device did not identify a supported tool.
+    Unknown,
+}
+
+/// Device readings for a single touch, including historical motion samples on Android.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TouchSample {
+    /// The tool that made this contact.
+    pub tool: TouchTool,
+    /// Device pressure, usually 0 to 1 but potentially higher.
+    pub pressure: f32,
+    /// Angle from perpendicular to the screen in radians, zero if unavailable.
+    pub tilt: f32,
+    /// Clockwise angle from screen up in radians, zero if unavailable.
+    pub orientation: f32,
+}
+
 /// A pointer gesture on an element. `x`, `y`, `start_x`, `start_y`, `w` and `h` are in the
 /// element's own layout points: from its top-left as drawn (after scrolling and live
 /// offsets), divided by any scale it draws at, so they hold on a zoomed canvas.
 #[derive(Clone, Copy, Debug)]
 pub struct Drag {
+    /// Contact readings, when supplied by the host for this event.
+    pub touch: Option<crate::TouchSample>,
     pub phase: Phase,
     pub x: f32,
     pub y: f32,
@@ -415,6 +446,8 @@ pub struct PointerPress {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PointerEvent {
+    /// Contact readings, when supplied by the host for this event.
+    pub touch: Option<crate::TouchSample>,
     pub x: f32,
     pub y: f32,
     /// The element's width in its own layout points (same units as `x`, matching [`Drag::w`]).

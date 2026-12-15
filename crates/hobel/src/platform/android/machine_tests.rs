@@ -65,6 +65,7 @@ fn activity_stop_cancels_held_touches_hides_and_rests_once_across_surface_loss()
     assert!(run(&mut s, Event::FocusChanged(false)).is_empty());
 
     let touch = |action, pointer_id| Event::Touch {
+        sample: super::touch::sample(2, 0.7, 0.2, -0.5),
         action,
         flags: 0,
         pointer_id,
@@ -75,13 +76,14 @@ fn activity_stop_cancels_held_touches_hides_and_rests_once_across_surface_loss()
     run(&mut s, touch(ACTION_DOWN, 3));
     run(&mut s, touch(ACTION_POINTER_DOWN, 8));
 
-    let cancel = |id| Effect::Touch {
+    let cancel = |id| Effect::Touch(super::touch::Contact {
+        sample: None,
         id,
         phase: TouchPhase::Cancelled,
         x: 0.0,
         y: 0.0,
         time_secs: 0.0,
-    };
+    });
     assert_eq!(
         run(&mut s, Event::VisibilityChanged(false)),
         [Effect::CancelFrame, cancel(3), cancel(8), HIDE, BACKGROUND,]
@@ -972,6 +974,7 @@ fn touch_events_scale_to_dp_deduplicate_frames_and_replay_long_press_timeout() {
     assert!(run(
         &mut s,
         Event::Touch {
+            sample: super::touch::sample(2, 0.7, 0.2, -0.5),
             action: ACTION_DOWN,
             flags: 0,
             pointer_id: 0,
@@ -1003,6 +1006,7 @@ fn touch_events_scale_to_dp_deduplicate_frames_and_replay_long_press_timeout() {
     let down = run(
         &mut s,
         Event::Touch {
+            sample: super::touch::sample(2, 0.7, 0.2, -0.5),
             action: ACTION_DOWN,
             flags: 0,
             pointer_id: 2,
@@ -1014,19 +1018,21 @@ fn touch_events_scale_to_dp_deduplicate_frames_and_replay_long_press_timeout() {
     assert_eq!(
         down,
         [
-            Effect::Touch {
+            Effect::Touch(super::touch::Contact {
+                sample: Some(super::touch::sample(2, 0.7, 0.2, -0.5)),
                 id: 2,
                 phase: TouchPhase::Started,
                 x: 100.0,
                 y: 200.0,
                 time_secs: 1.0
-            },
+            }),
             Effect::ScheduleFrame,
         ]
     );
     let mv = run(
         &mut s,
         Event::Touch {
+            sample: super::touch::sample(2, 0.7, 0.2, -0.5),
             action: ACTION_MOVE,
             flags: 0,
             pointer_id: 2,
@@ -1037,18 +1043,20 @@ fn touch_events_scale_to_dp_deduplicate_frames_and_replay_long_press_timeout() {
     );
     assert_eq!(
         mv,
-        [Effect::Touch {
+        [Effect::Touch(super::touch::Contact {
+            sample: Some(super::touch::sample(2, 0.7, 0.2, -0.5)),
             id: 2,
             phase: TouchPhase::Moved,
             x: 110.0,
             y: 190.0,
             time_secs: 1.008
-        },]
+        }),]
     );
     // Non-touch actions and non-finite coordinates emit nothing.
     assert!(run(
         &mut s,
         Event::Touch {
+            sample: super::touch::sample(2, 0.7, 0.2, -0.5),
             action: ACTION_HOVER_MOVE,
             flags: 0,
             pointer_id: 2,
@@ -1061,6 +1069,7 @@ fn touch_events_scale_to_dp_deduplicate_frames_and_replay_long_press_timeout() {
     assert!(run(
         &mut s,
         Event::Touch {
+            sample: super::touch::sample(2, 0.7, 0.2, -0.5),
             action: ACTION_MOVE,
             flags: 0,
             pointer_id: 2,
@@ -1074,6 +1083,7 @@ fn touch_events_scale_to_dp_deduplicate_frames_and_replay_long_press_timeout() {
     let up = run(
         &mut s,
         Event::Touch {
+            sample: super::touch::sample(2, 0.7, 0.2, -0.5),
             action: ACTION_UP,
             flags: FLAG_CANCELED,
             pointer_id: 2,
@@ -1084,13 +1094,14 @@ fn touch_events_scale_to_dp_deduplicate_frames_and_replay_long_press_timeout() {
     );
     assert_eq!(
         up,
-        [Effect::Touch {
+        [Effect::Touch(super::touch::Contact {
+            sample: Some(super::touch::sample(2, 0.7, 0.2, -0.5)),
             id: 2,
             phase: TouchPhase::Cancelled,
             x: 110.0,
             y: 190.0,
             time_secs: 1.016
-        },]
+        }),]
     );
 
     // Accessibility setting updated on resume forwards immediately; invalid timeout restores default.

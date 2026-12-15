@@ -173,9 +173,16 @@ to choose dictionaries explicitly instead of following the device languages.
 A mouse hovers and clicks like it does on desktop. A secondary click opens an element's context
 menu, and the wheel scrolls the content under the pointer with Android's scroll distance.
 Text selected with a mouse gets the text toolbar without touch handles; the next tap brings
-the handles back. Finger and pen contact still use touch gestures, including the touch-and-hold
-delay. A hovering pen can highlight controls and show tooltips. Hobel's touch API does not expose
-pen pressure or tilt.
+the handles back. Finger and pen contact use touch gestures, including the touch-and-hold
+delay. The gesture recognizer uses a 4-point movement threshold for pens and erasers,
+versus 8 points for fingers.
+A hovering pen can highlight controls and show tooltips.
+
+Read `Drag::touch` or `PointerEvent::touch` for the contact's `TouchSample`. It carries the
+tool (`TouchTool::Stylus` or `TouchTool::Eraser` for pens), pressure, tilt and orientation,
+including historical moves. Pressure can exceed 1. Both angles are in radians: tilt from
+perpendicular and orientation clockwise from screen up. Unsupported axes read as zero.
+Ordinary mouse events have no contact sample.
 With touch exploration enabled, TalkBack receives accessibility hover instead.
 
 The viewport and insets follow a live resize without replacing the Rust page or restarting its

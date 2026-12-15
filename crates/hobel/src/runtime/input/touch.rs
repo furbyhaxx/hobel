@@ -210,6 +210,7 @@ pub(in crate::runtime) fn step_hold(seq: &mut Seq, state: &mut HoldState, event:
 /// the viewport a touch holds or flung.
 #[derive(Default)]
 pub(in crate::runtime) struct Touch {
+    pub(in crate::runtime) sample: Option<crate::TouchSample>,
     pub(in crate::runtime) scroll: Option<scroll_touch::TouchScroll>,
     state: TouchState,
     /// True while inside `touch_down` or `touch_up`, so synthetic pointer moves/leaves emitted
@@ -322,7 +323,19 @@ impl RuntimeCore {
     /// Web, mapped onto the runtime clock from `PointerEvent.timeStamp`). A host with touches
     /// calls this for every one; `id` tells fingers apart.
     pub(crate) fn touch(&mut self, app: &mut dyn AppDriver, id: u64, phase: TouchPhase, x: f32, y: f32, time: f64) {
-        self.touch_with_pointer(app, id, phase, x, y, time, cx::PrimaryPointer::Touch, false);
+        self.touch_sample(app, id, phase, (x, y), time, None);
+    }
+
+    pub(crate) fn touch_sample(
+        &mut self, app: &mut dyn AppDriver, id: u64, phase: TouchPhase, (x, y): (f32, f32), time: f64, sample: Option<crate::TouchSample>,
+    ) {
+        use crate::TouchTool::{Eraser, Mouse, Stylus};
+        let tool = sample.map(|s| s.tool);
+        let pen = matches!(tool, Some(Stylus | Eraser));
+        let pointer = if pen || tool == Some(Mouse) { cx::PrimaryPointer::Hover } else { cx::PrimaryPointer::Touch };
+        self.pointer.touch.sample = sample;
+        self.touch_with_pointer(app, id, phase, x, y, time, pointer, pen);
+        self.pointer.touch.sample = None;
     }
 
     /// Like [`Self::touch`], tagging the native pointer class (`Touch` for fingers, `Hover` for

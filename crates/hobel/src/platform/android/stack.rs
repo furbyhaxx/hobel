@@ -20,7 +20,7 @@ use crate::windows::AnyWindowSpec;
 use super::editor::EditorSnapshot;
 #[cfg(target_os = "android")]
 use crate::Haptic;
-use crate::{ColorScheme, KeyEvent, TouchPhase};
+use crate::{ColorScheme, KeyEvent};
 
 use super::page::{AndroidPage, PageShellAction, StackEnv};
 pub(crate) use super::page::PageEntry;
@@ -193,11 +193,11 @@ impl PageStack {
         }
     }
 
-    pub(crate) fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32, time_secs: f64) {
+    pub(crate) fn touch(&mut self, contact: super::touch::Contact) {
         let env = self.env;
         let wake = self.waker.clone();
         if let Some(top) = self.top_page_mut() {
-            top.touch(id, phase, x, y, time_secs, env, &wake);
+            top.touch(contact, env, &wake);
         }
     }
 

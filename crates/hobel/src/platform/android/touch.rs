@@ -2,7 +2,28 @@
 //!
 //! Compiled on every target so host unit tests verify Android touch translation without a device.
 
-use crate::TouchPhase;
+use crate::{TouchPhase, TouchSample, TouchTool};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Contact {
+    pub id: u64,
+    pub phase: TouchPhase,
+    pub x: f32,
+    pub y: f32,
+    pub time_secs: f64,
+    pub sample: Option<TouchSample>,
+}
+
+pub(crate) fn sample(tool_type: i32, pressure: f32, tilt: f32, orientation: f32) -> TouchSample {
+    let tool = match tool_type {
+        1 => TouchTool::Finger,
+        2 => TouchTool::Stylus,
+        3 => TouchTool::Mouse,
+        4 => TouchTool::Eraser,
+        _ => TouchTool::Unknown,
+    };
+    TouchSample { tool, pressure, tilt, orientation }
+}
 
 /// Bitmask extracting the action code from a raw `MotionEvent.getAction()` integer.
 pub(crate) const ACTION_MASK: i32 = 0xff;

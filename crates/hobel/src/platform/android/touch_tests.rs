@@ -10,6 +10,17 @@ use super::touch::{
 use crate::{Cx, El, Env, Runtime, ScrollSpec, TouchPhase, col, el};
 
 #[test]
+fn android_stylus_decodes_tool_types_and_unscaled_axes() {
+    use crate::{TouchSample, TouchTool};
+    for (raw, tool) in [
+        (0, TouchTool::Unknown), (1, TouchTool::Finger), (2, TouchTool::Stylus),
+        (3, TouchTool::Mouse), (4, TouchTool::Eraser), (99, TouchTool::Unknown),
+    ] {
+        assert_eq!(super::touch::sample(raw, 1.25, 0.4, -1.2), TouchSample { tool, pressure: 1.25, tilt: 0.4, orientation: -1.2 });
+    }
+}
+
+#[test]
 fn action_to_phase_maps_every_android_touch_action_and_flag_canceled() {
     assert_eq!(action_to_phase(ACTION_DOWN, 0), Some(TouchPhase::Started));
     assert_eq!(action_to_phase(ACTION_POINTER_DOWN, 0), Some(TouchPhase::Started));

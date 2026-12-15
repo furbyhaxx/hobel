@@ -925,9 +925,9 @@ fn touch_input_routes_only_to_top_page_not_covered_root() {
     stack.step_top_frame(0.0);
 
     // Send a touch tap at (50, 50): only the top page receives it.
-    stack.touch(1, TouchPhase::Started, 50.0, 50.0, 0.1);
+    stack.touch(super::touch::Contact { id: 1, phase: TouchPhase::Started, x: 50.0, y: 50.0, time_secs: 0.1, sample: None });
     stack.step_top_frame(1.0 / 60.0);
-    stack.touch(1, TouchPhase::Ended, 50.0, 50.0, 0.15);
+    stack.touch(super::touch::Contact { id: 1, phase: TouchPhase::Ended, x: 50.0, y: 50.0, time_secs: 0.15, sample: None });
     stack.step_top_frame(1.0 / 60.0);
     assert_eq!(prefs_taps.load(Ordering::Relaxed), 1);
     assert_eq!(root_taps.load(Ordering::Relaxed), 0);
@@ -935,9 +935,9 @@ fn touch_input_routes_only_to_top_page_not_covered_root() {
     // Pop prefs, send touch tap at (50, 50): now root receives it.
     assert_eq!(stack.handle_back(), BackOutcome::Consumed);
     stack.step_top_frame(0.0);
-    stack.touch(2, TouchPhase::Started, 50.0, 50.0, 0.2);
+    stack.touch(super::touch::Contact { id: 2, phase: TouchPhase::Started, x: 50.0, y: 50.0, time_secs: 0.2, sample: None });
     stack.step_top_frame(1.0 / 60.0);
-    stack.touch(2, TouchPhase::Ended, 50.0, 50.0, 0.25);
+    stack.touch(super::touch::Contact { id: 2, phase: TouchPhase::Ended, x: 50.0, y: 50.0, time_secs: 0.25, sample: None });
     stack.step_top_frame(1.0 / 60.0);
     assert_eq!(root_taps.load(Ordering::Relaxed), 1);
 }

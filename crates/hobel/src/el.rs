@@ -83,7 +83,7 @@ pub(crate) use focus::FocusSpec;
 pub(crate) use focus::ModalSpec;
 pub(crate) use handler_set::{CustomA11yAction, Handlers};
 pub use grid::{GridRow, grid};
-pub use handlers::{Drag, Phase, PointerEvent, PointerPress, SwipeEdge};
+pub use handlers::{Drag, Phase, PointerEvent, PointerPress, SwipeEdge, TouchSample, TouchTool};
 pub(crate) use handlers::{A11yActionFn, AnyPressFn, DragEndFn, DragFn, DragOutFn, InputKeyFn, PointerFn, PointerMotionFn, PressFn, SetValueFn, StepFn, StepLimitFn, WindowDrag};
 pub use help::HelpKey;
 pub(crate) use help::{HELP_KEY, HELP_ROW, HelpKeyIcon, help_words};

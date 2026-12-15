@@ -76,8 +76,8 @@ open class HobelView(
         context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
     private val tmpRect = Rect()
     private val tmpLocation = IntArray(2)
-    private var touchIds = IntArray(16)
-    private var touchCoords = FloatArray(32)
+    private var touchIdsAndTools = IntArray(32)
+    private var touchAxes = FloatArray(16 * TOUCH_AXES)
     private var touchTimes = LongArray(16)
     private val systemPrefs = HobelSystemPrefs(context, mainHandler) { syncSystemPreferences() }
     private var pointerConfiguration = ViewConfiguration.get(context)
@@ -620,6 +620,15 @@ open class HobelView(
         else -> super.onGenericMotionEvent(event)
     }
 
+    private fun sendTouch(event: MotionEvent, idx: Int) {
+        nativeTouch(
+            event.actionMasked, event.flags, event.getPointerId(idx), event.getToolType(idx),
+            event.getX(idx), event.getY(idx), event.getPressure(idx),
+            event.getAxisValue(MotionEvent.AXIS_TILT, idx),
+            event.getAxisValue(MotionEvent.AXIS_ORIENTATION, idx), event.eventTime,
+        )
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (isMouse(event)) {
             forwardPointer(event)
@@ -631,27 +640,13 @@ open class HobelView(
         when (action) {
             MotionEvent.ACTION_DOWN -> {
                 if (count <= 0) return false
-                nativeTouch(
-                    action,
-                    flags,
-                    event.getPointerId(0),
-                    event.getX(0),
-                    event.getY(0),
-                    event.eventTime,
-                )
+                sendTouch(event, 0)
                 return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val idx = event.actionIndex
                 if (idx !in 0 until count) return false
-                nativeTouch(
-                    action,
-                    flags,
-                    event.getPointerId(idx),
-                    event.getX(idx),
-                    event.getY(idx),
-                    event.eventTime,
-                )
+                sendTouch(event, idx)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -659,38 +654,41 @@ open class HobelView(
                 val total = (history + 1) * count
                 if (total <= 1) {
                     if (count <= 0) return false
-                    nativeTouch(
-                        MotionEvent.ACTION_MOVE,
-                        flags,
-                        event.getPointerId(0),
-                        event.getX(0),
-                        event.getY(0),
-                        event.eventTime,
-                    )
+                    sendTouch(event, 0)
                     return true
                 }
-                if (touchIds.size < total) {
-                    val next = total.coerceAtLeast(touchIds.size * 2)
-                    touchIds = IntArray(next)
-                    touchCoords = FloatArray(next * 2)
+                if (touchTimes.size < total) {
+                    val next = total.coerceAtLeast(touchTimes.size * 2)
+                    touchIdsAndTools = IntArray(next * 2)
+                    touchAxes = FloatArray(next * TOUCH_AXES)
                     touchTimes = LongArray(next)
                 }
                 var out = 0
                 for (h in 0 until history) {
                     val t = event.getHistoricalEventTime(h)
                     for (p in 0 until count) {
-                        touchIds[out] = event.getPointerId(p)
-                        touchCoords[out * 2] = event.getHistoricalX(p, h)
-                        touchCoords[out * 2 + 1] = event.getHistoricalY(p, h)
+                        touchIdsAndTools[out * 2] = event.getPointerId(p)
+                        touchIdsAndTools[out * 2 + 1] = event.getToolType(p)
+                        val offset = out * TOUCH_AXES
+                        touchAxes[offset] = event.getHistoricalX(p, h)
+                        touchAxes[offset + 1] = event.getHistoricalY(p, h)
+                        touchAxes[offset + 2] = event.getHistoricalPressure(p, h)
+                        touchAxes[offset + 3] = event.getHistoricalAxisValue(MotionEvent.AXIS_TILT, p, h)
+                        touchAxes[offset + 4] = event.getHistoricalAxisValue(MotionEvent.AXIS_ORIENTATION, p, h)
                         touchTimes[out] = t
                         out++
                     }
                 }
                 val t = event.eventTime
                 for (p in 0 until count) {
-                    touchIds[out] = event.getPointerId(p)
-                    touchCoords[out * 2] = event.getX(p)
-                    touchCoords[out * 2 + 1] = event.getY(p)
+                    touchIdsAndTools[out * 2] = event.getPointerId(p)
+                    touchIdsAndTools[out * 2 + 1] = event.getToolType(p)
+                    val offset = out * TOUCH_AXES
+                    touchAxes[offset] = event.getX(p)
+                    touchAxes[offset + 1] = event.getY(p)
+                    touchAxes[offset + 2] = event.getPressure(p)
+                    touchAxes[offset + 3] = event.getAxisValue(MotionEvent.AXIS_TILT, p)
+                    touchAxes[offset + 4] = event.getAxisValue(MotionEvent.AXIS_ORIENTATION, p)
                     touchTimes[out] = t
                     out++
                 }
@@ -698,8 +696,8 @@ open class HobelView(
                     MotionEvent.ACTION_MOVE,
                     flags,
                     out,
-                    touchIds,
-                    touchCoords,
+                    touchIdsAndTools,
+                    touchAxes,
                     touchTimes,
                 )
                 return true
@@ -707,42 +705,20 @@ open class HobelView(
             MotionEvent.ACTION_POINTER_UP -> {
                 val idx = event.actionIndex
                 if (idx !in 0 until count) return false
-                nativeTouch(
-                    action,
-                    flags,
-                    event.getPointerId(idx),
-                    event.getX(idx),
-                    event.getY(idx),
-                    event.eventTime,
-                )
+                sendTouch(event, idx)
                 return true
             }
             MotionEvent.ACTION_UP -> {
                 if (count <= 0) return false
-                nativeTouch(
-                    action,
-                    flags,
-                    event.getPointerId(0),
-                    event.getX(0),
-                    event.getY(0),
-                    event.eventTime,
-                )
+                sendTouch(event, 0)
                 if ((flags and FLAG_CANCELED) == 0) {
                     performClick()
                 }
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
-                val t = event.eventTime
                 for (p in 0 until count) {
-                    nativeTouch(
-                        MotionEvent.ACTION_CANCEL,
-                        flags,
-                        event.getPointerId(p),
-                        event.getX(p),
-                        event.getY(p),
-                        t,
-                    )
+                    sendTouch(event, p)
                 }
                 return true
             }
@@ -1409,16 +1385,20 @@ open class HobelView(
         action: Int,
         flags: Int,
         pointerId: Int,
+        toolType: Int,
         xPx: Float,
         yPx: Float,
+        pressure: Float,
+        tilt: Float,
+        orientation: Float,
         timeMs: Long,
     )
     private external fun nativeTouchBatch(
         action: Int,
         flags: Int,
         count: Int,
-        pointerIds: IntArray,
-        coordsPx: FloatArray,
+        idsAndTools: IntArray,
+        axes: FloatArray,
         timesMs: LongArray,
     )
     private external fun nativeLongPressTimeout(timeoutMs: Int)
@@ -1487,6 +1467,7 @@ open class HobelView(
     private external fun nativeSelectionToolbarAction(action: Int)
 
     private companion object {
+        const val TOUCH_AXES = 5
         /** API 33+ MotionEvent.FLAG_CANCELED, safe to mask on API 26+. */
         private const val FLAG_CANCELED: Int = 0x20
         private const val FLAG_SCREEN_READER_FOCUSABLE = 1 shl 0

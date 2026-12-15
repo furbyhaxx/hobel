@@ -382,6 +382,44 @@ fn mouse_cross_axis_yield_keeps_a_short_click() {
 }
 
 #[test]
+fn android_stylus_and_eraser_use_pen_slop_and_keep_each_sample() {
+    use crate::platform::android::touch::sample;
+    use crate::{TouchSample, TouchTool};
+
+    #[derive(Default)]
+    struct Ink {
+        press: Option<TouchSample>,
+        stroke: Vec<(Phase, Option<TouchSample>)>,
+    }
+    fn view(_: &Ink, _: &mut Cx<Ink>) -> El {
+        el().size(100.0, 100.0)
+            .on_any_press(|s: &mut Ink, _, p, _| s.press = p.touch)
+            .on_drag(|s: &mut Ink, d, _| s.stroke.push((d.phase, d.touch)))
+    }
+    for (raw, tool, pen) in [(1, TouchTool::Finger, false), (2, TouchTool::Stylus, true), (4, TouchTool::Eraser, true)] {
+        let mut rt = Runtime::new(Ink::default(), view, (100.0, 100.0), Env::default());
+        rt.frame(0.0);
+        let down = sample(raw, 0.25, 0.1, -0.7);
+        let moved = sample(raw, 1.2, 0.4, 0.5);
+        let up = sample(raw, 0.0, 0.2, 0.6);
+        assert_eq!(down.tool, tool);
+        {
+            let (core, mut app) = rt.split_mut();
+            core.touch_sample(&mut app, 1, TouchPhase::Started, (20.0, 20.0), 0.0, Some(down));
+            core.touch_sample(&mut app, 1, TouchPhase::Moved, (25.0, 20.0), 0.01, Some(moved));
+        }
+        assert_eq!(rt.pointer.arena.winner(1).map(|winner| winner.0), pen.then_some(RecognizerKind::Drag(Axis::Horizontal)));
+        rt.frame(0.0);
+        assert_eq!(rt.state.press, Some(down));
+        assert_eq!(rt.state.stroke, [(Phase::Down, Some(down)), (Phase::Move, Some(moved))]);
+        let (core, mut app) = rt.split_mut();
+        core.touch_sample(&mut app, 1, TouchPhase::Ended, (25.0, 20.0), 0.02, Some(up));
+        rt.frame(0.0);
+        assert_eq!(rt.state.stroke.last(), Some(&(Phase::Up, Some(up))));
+    }
+}
+
+#[test]
 fn identified_pen_uses_its_own_slop_without_changing_touch() {
     fn view(_: &State, _: &mut Cx<State>) -> El {
         el().size(100.0, 100.0)
