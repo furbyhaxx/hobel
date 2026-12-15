@@ -1,0 +1,1 @@
+- Added `hobel-kit`’s `Pager` and `SwipeableTabView` for horizontal swipes, keyboard paging and synchronized `TabNav` selection. Pages follow the finger, snap on release and keep only nearby pages mounted.
