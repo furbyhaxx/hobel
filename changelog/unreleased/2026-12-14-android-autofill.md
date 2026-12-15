@@ -1,1 +1,0 @@
-- Android password managers and autofill services can now fill text fields marked with `El::autofill`, including paired sign-in fields, and offer to save values when the form is submitted.

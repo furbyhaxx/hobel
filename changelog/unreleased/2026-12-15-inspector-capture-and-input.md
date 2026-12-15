@@ -1,1 +1,0 @@
-- Capture live screenshots and frame bursts with `hobel inspect` on desktop, Android, and iOS. Drive the running debug app with taps, swipes, text, keys, accessibility actions, or a JSON script. `hobel screenshot --device` and `--socket` now capture the running app instead of launching a headless render.

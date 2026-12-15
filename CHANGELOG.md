@@ -5,6 +5,18 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.9 — 2026-12-15
+
+- Capture live screenshots and frame bursts with `hobel inspect` on desktop, Android, and iOS. Drive the running debug app with taps, swipes, text, keys, accessibility actions, or a JSON script. `hobel screenshot --device` and `--socket` now capture the running app instead of launching a headless render.
+
+- `hobel inspect` can now attach to Android and iOS debug apps through authenticated loopback connections, without redrawing an idle app for read-only queries. Use `--device` for adb, an iOS simulator, or an iOS USB tunnel.
+
+- Android password managers and autofill services can now fill text fields marked with `El::autofill`, including paired sign-in fields, and offer to save values when the form is submitted.
+
+- Ship Hobel's hub-and-satellite Agent Skills (`.agents/skills/hobel*`) with `hobel skill list`, `hobel skill install [--dir | --global]`, `hobel create --with-skill`, and CI drift checks (`scripts/check_skills.py`).
+
+- Android apps can publish launcher shortcuts and native home widgets, schedule notification reminders and run an independent alarm clock with lock-screen snooze and dismissal. See `examples/android-gallery` and `examples/android-alarm-clock`. Build the Kotlin host and Rust app from the same revision.
+
 ## v0.0.8 — 2026-12-12
 
 - The window's live region now has the same `hobel-window-announcer` key in accessibility trees on every platform. Debug paint checks read their settings during warm-up so the first reused frame stays allocation-free.

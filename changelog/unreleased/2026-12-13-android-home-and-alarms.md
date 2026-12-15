@@ -1,1 +1,0 @@
-- Android apps can publish launcher shortcuts and native home widgets, schedule notification reminders and run an independent alarm clock with lock-screen snooze and dismissal. See `examples/android-gallery` and `examples/android-alarm-clock`. Build the Kotlin host and Rust app from the same revision.

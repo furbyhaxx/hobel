@@ -1,6 +1,6 @@
 [package]
 name = "hobel-fx"
-version = "0.0.5"
+version = "0.0.6"
 edition.workspace = true
 license.workspace = true
 description = "Hobel's special-effects layers: glow, pulses, electricity, fire, motion blur, distortion."
