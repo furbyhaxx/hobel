@@ -6,6 +6,7 @@
         </intent>
     </queries>
     <application>
+        <uses-library android:name="androidx.window.extensions" android:required="false" />
         <provider android:name="dev.hobel.HobelClipboardProvider"
             android:authorities="${applicationId}.hobel.clipboard"
             android:exported="false" android:grantUriPermissions="true" />

@@ -200,6 +200,7 @@ pub(crate) struct HostState {
     /// Host-supplied safe-area insets `[top, right, bottom, left]` in logical points
     /// (`Runtime::set_safe_area`); `None` falls back to browser insets on wasm32 or `[0.0; 4]`.
     pub(in crate::runtime) safe_area: Option<[f32; 4]>,
+    pub(in crate::runtime) display_features: Option<Rc<[DisplayFeature]>>,
     /// Whether the display is circular (such as Wear OS round watches), set via
     /// [`Runtime::set_round_screen`].
     pub(in crate::runtime) round_screen: bool,
@@ -323,6 +324,7 @@ impl HostState {
             #[cfg(target_os = "windows")]
             tablet_setting_gen: 0,
             safe_area: None,
+            display_features: None,
             round_screen: false,
             keyboard_inset: 0.0,
             visual_viewport_y: None,

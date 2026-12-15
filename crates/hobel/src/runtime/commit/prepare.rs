@@ -113,6 +113,7 @@ impl RuntimeCore {
             titlebar_inset: self.host.titlebar_inset / self.host.zoom.k,
             chrome: self.host.titlebar.insets.zoomed(self.host.zoom.k),
             safe_area: self.safe_area(),
+            display_features: self.host.display_features.clone(),
             round_screen: self.is_round_screen(),
             keyboard_inset: self.keyboard_inset(),
             predictive_back: self.host.predictive_back.snapshot(),

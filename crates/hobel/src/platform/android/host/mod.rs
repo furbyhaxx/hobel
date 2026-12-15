@@ -249,7 +249,7 @@ pub(super) fn view_bridge_global() -> Option<Arc<Mutex<Option<ViewBridge>>>> {
         .upgrade()
 }
 
-#[cfg(feature = "accessibility")]
+#[inline]
 pub(super) fn with_host_mut<R>(f: impl FnOnce(&mut Host) -> R) -> Option<R> {
     HOST.with(|slot| slot.borrow_mut().as_mut().map(f))
 }

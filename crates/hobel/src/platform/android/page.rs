@@ -102,6 +102,7 @@ pub(super) trait AndroidPage {
     fn ensure_runtime(&mut self, env: StackEnv, wake: &Waker);
     fn sync_env(&mut self, env: StackEnv);
     fn sync_preferences(&mut self, preferences: Preferences);
+    fn sync_display_features(&mut self, features: Option<Rc<[crate::DisplayFeature]>>);
     fn set_color_scheme(&mut self, scheme: ColorScheme, system_dark: bool);
     #[cfg(target_os = "android")]
     fn srgb_blend(&self) -> bool;
@@ -199,6 +200,7 @@ struct TypedPage<S: 'static> {
     start_visible: bool,
     transparent: bool,
     color_scheme: ColorScheme,
+    pending_features: Option<Rc<[crate::DisplayFeature]>>,
     handle: WindowHandle,
     shared: Arc<Shared<S>>,
     shared_waker: Waker,
@@ -349,6 +351,7 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         core.wall_start = Some(now);
         core.frame.set_record_events(false);
         core.set_safe_area(env.safe_area);
+        core.set_display_features(self.pending_features.take());
         core.set_keyboard_inset(env.keyboard_inset);
         env.preferences.apply(core);
         if let Some(secs) = env.touch_long_press {
@@ -375,6 +378,14 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             core.set_touch_long_press(env.touch_long_press.unwrap_or(0.0));
         }
         self.handle.set_non_winit_scale(Some(f64::from(env.scale)));
+    }
+
+    fn sync_display_features(&mut self, features: Option<Rc<[crate::DisplayFeature]>>) {
+        if let Some(rt) = &mut self.rt {
+            rt.core_mut().set_display_features(features);
+        } else {
+            self.pending_features = features;
+        }
     }
 
     fn sync_preferences(&mut self, preferences: Preferences) {

@@ -9,6 +9,7 @@
         android:label="__HOBEL_LABEL__"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hardwareAccelerated="true">
+        <uses-library android:name="androidx.window.extensions" android:required="false" />
         <activity
             android:name="dev.hobel.HobelActivity"
             android:exported="true"
