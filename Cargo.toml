@@ -9,6 +9,7 @@ members = [
     "crates/hobel-gpu",
     "crates/hobel-icons",
     "crates/hobel-image",
+    "crates/hobel-islands",
     "crates/hobel-media",
     "crates/hobel-spell",
     "crates/hobel-text",
@@ -87,6 +88,7 @@ default-members = [
     "crates/hobel-gpu",
     "crates/hobel-icons",
     "crates/hobel-image",
+    "crates/hobel-islands",
     "crates/hobel-media",
     "crates/hobel-spell",
     "crates/hobel-text",
@@ -231,6 +233,7 @@ hobel-highlights = { path = "crates/hobel-highlights" }
 hobel-icons = { path = "crates/hobel-icons" }
 hobel-image = { path = "crates/hobel-image", default-features = false }
 hobel-fluent = { path = "crates/hobel-fluent" }
+hobel-islands = { path = "crates/hobel-islands" }
 hobel-kit = { path = "crates/hobel-kit", default-features = false }
 hobel-knobs = { path = "crates/hobel-knobs" }
 hobel-light = { path = "crates/hobel-light" }
