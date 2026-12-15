@@ -127,6 +127,8 @@ pub(crate) struct CxCore {
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(super) primary_pointer: PrimaryPointer,
     pub(super) primary_pointer_read: std::cell::Cell<bool>,
+    pub(super) hardware_keyboard: bool,
+    pub(super) hardware_keyboard_read: std::cell::Cell<bool>,
     pub(super) safe_area: [f32; 4],
     pub(super) display_features: Option<Rc<[DisplayFeature]>>,
     pub(super) round_screen: bool,
@@ -177,6 +179,8 @@ impl Clone for CxCore {
             wm_state_read: self.wm_state_read.clone(),
             primary_pointer: self.primary_pointer,
             primary_pointer_read: self.primary_pointer_read.clone(),
+            hardware_keyboard: self.hardware_keyboard,
+            hardware_keyboard_read: self.hardware_keyboard_read.clone(),
             safe_area: self.safe_area,
             display_features: self.display_features.clone(),
             round_screen: self.round_screen,
@@ -217,6 +221,8 @@ impl CxCore {
             .set(self.wm_state_read.get() || other.wm_state_read.get());
         self.primary_pointer_read
             .set(self.primary_pointer_read.get() || other.primary_pointer_read.get());
+        self.hardware_keyboard_read
+            .set(self.hardware_keyboard_read.get() || other.hardware_keyboard_read.get());
         self.keyboard_inset_read
             .set(self.keyboard_inset_read.get() || other.keyboard_inset_read.get());
         let mut reads = self.layout_reads.borrow_mut();
@@ -680,6 +686,14 @@ impl<S> Cx<S> {
     #[inline(always)]
     pub fn touch_controls(&self) -> bool {
         self.core.touch_controls()
+    }
+    /// Whether a physical keyboard is available, independent of [`Self::touch_controls`]
+    /// and software-keyboard overlap. Desktop hosts assume one is present. Browsers infer
+    /// presence from pointer precision and hardware key events. Changes rebuild the view and its memos.
+    #[inline(always)]
+    pub fn has_hardware_keyboard(&self) -> bool {
+        self.core.hardware_keyboard_read.set(true);
+        self.core.hardware_keyboard
     }
     /// The system's contrast theme when one is on (Windows' Contrast themes, high contrast):
     /// the colours it asks every app to paint with, which a view uses in place of its own

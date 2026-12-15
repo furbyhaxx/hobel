@@ -258,6 +258,7 @@ if [ ! -f "$STAGED_HEADERS/module.modulemap" ]; then
     cat <<'EOF'
     export *
     link framework "UIKit"
+    link framework "GameController"
     link framework "QuartzCore"
     link framework "Metal"
     link framework "CoreText"

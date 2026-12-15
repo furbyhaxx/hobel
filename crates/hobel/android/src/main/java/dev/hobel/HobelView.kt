@@ -1363,6 +1363,11 @@ open class HobelView(
         if (!destroyed) nativeDisplayFeatures(features, resources.displayMetrics.density)
     }
     private external fun nativeDisplayFeatures(features: IntArray, density: Float)
+
+    internal fun onHardwareKeyboardChanged(present: Boolean) {
+        if (!destroyed) nativeHardwareKeyboardPresent(present)
+    }
+    private external fun nativeHardwareKeyboardPresent(present: Boolean)
     private external fun nativeInsets(
         top: Int,
         right: Int,

@@ -6,4 +6,3 @@
 - B-0025 feature P3 — Apply a shared Fluent motion policy → .project/backlog/B-0025-fluent-motion-policy.md
 - B-0026 chore P2 — Verify Fluent accessibility across controls and layouts → .project/backlog/B-0026-fluent-accessibility-verification.md
 - B-0038 feature P3 — Extract full Material You tonal palette on Android 12+ → .project/backlog/B-0038-android-dynamic-color-palette.md
-- B-0041 feature P3 — Expose live hardware-keyboard presence on Cx → .project/backlog/B-0041-hardware-keyboard-presence.md

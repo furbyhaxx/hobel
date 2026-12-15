@@ -595,6 +595,7 @@ test('viewport startup microtask emits one combined init snapshot, respects disp
         reducedTransparency: true,
         hover: false,
         coarse: true,
+        hardwareKeyboard: false,
         colors: [
             [1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12],
             [13, 14, 15], [16, 17, 18], [19, 20, 21], [22, 23, 24],
@@ -624,6 +625,14 @@ test('viewport startup microtask emits one combined init snapshot, respects disp
         { kind: 'focus', focused: true },
         { kind: 'visibility', visible: true, focused: true },
     ]);
+    events.length = 0;
+    const key = { type: 'keydown', code: 'KeyA', isTrusted: true };
+    win.dispatchEvent({ ...key, isComposing: true });
+    win.dispatchEvent({ ...key, keyCode: 229 });
+    win.dispatchEvent({ ...key, code: '' });
+    win.dispatchEvent(key);
+    win.dispatchEvent(key);
+    assert.deepEqual(events, [{ kind: 'hardware_keyboard', present: true }]);
     dispose();
 
     // Disposing before the startup microtask fires suppresses the init callback.

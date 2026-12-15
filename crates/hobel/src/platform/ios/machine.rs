@@ -54,6 +54,7 @@ pub(crate) struct State {
     pub(crate) dark: bool,
     pub(crate) accent: SystemAccent,
     pub(crate) reduced_motion: bool,
+    pub(crate) hardware_keyboard: bool,
     pub(crate) text_scale: f32,
     /// Hardware safe-area insets `[top, right, bottom, left]` in logical points.
     pub(crate) safe_area: [f32; 4],
@@ -84,6 +85,7 @@ impl Default for State {
             dark: true,
             accent: SystemAccent::DEFAULT,
             reduced_motion: false,
+            hardware_keyboard: false,
             text_scale: lifecycle::DEFAULT_TEXT_SCALE,
             safe_area: [0.0; 4],
             keyboard_inset: 0.0,
@@ -156,6 +158,7 @@ pub(crate) enum Event {
     TintChanged(SystemAccent),
     /// `UIAccessibilityReduceMotionStatusDidChangeNotification` (or launch/foreground sync).
     ReduceMotionChanged(bool),
+    HardwareKeyboardChanged(bool),
     /// `UIContentSizeCategoryDidChangeNotification` or `traitCollectionDidChange:` Dynamic Type.
     TextScaleChanged(f32),
     /// User tapped the iOS status bar (`scrollViewShouldScrollToTop:`).
@@ -206,6 +209,7 @@ pub(crate) enum Effect {
     SetDark(bool),
     SetAccent(SystemAccent),
     SetReduceMotion(bool),
+    SetHardwareKeyboard(bool),
     SetTextScale(f32),
     SetSafeArea([f32; 4]),
     SetKeyboardInset(f32),
@@ -302,6 +306,7 @@ fn attach_surface(
     effects.push(Effect::SetDark(state.dark));
     effects.push(Effect::SetAccent(state.accent));
     effects.push(Effect::SetReduceMotion(state.reduced_motion));
+    effects.push(Effect::SetHardwareKeyboard(state.hardware_keyboard));
     effects.push(Effect::SetTextScale(state.text_scale));
     effects.push(Effect::SetSafeArea(state.safe_area));
     effects.push(Effect::SetKeyboardInset(state.keyboard_inset));
@@ -346,6 +351,7 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
                         effects.push(Effect::SetDark(state.dark));
                         effects.push(Effect::SetAccent(state.accent));
                         effects.push(Effect::SetReduceMotion(state.reduced_motion));
+                        effects.push(Effect::SetHardwareKeyboard(state.hardware_keyboard));
                         effects.push(Effect::SetTextScale(state.text_scale));
                         effects.push(Effect::SetSafeArea(state.safe_area));
                         if state.foreground && !state.visible {
@@ -519,6 +525,15 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
                 state.accent = accent;
                 if matches!(state.surface, Surface::Attached { .. }) {
                     effects.push(Effect::SetAccent(accent));
+                    ensure_link_running(state, &mut effects);
+                }
+            }
+        }
+        Event::HardwareKeyboardChanged(present) => {
+            if present != state.hardware_keyboard {
+                state.hardware_keyboard = present;
+                if matches!(state.surface, Surface::Attached { .. }) {
+                    effects.push(Effect::SetHardwareKeyboard(present));
                     ensure_link_running(state, &mut effects);
                 }
             }

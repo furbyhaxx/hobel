@@ -12,14 +12,25 @@ use crate::platform::android::preferences::{self, Preferences, accent_from_argb,
 
 use super::emit::dispatch;
 
-pub(super) fn native_methods() -> [JNINativeMethod; 5] {
+pub(super) fn native_methods() -> [JNINativeMethod; 6] {
     [
         jni_method(c"nativeDisplayFeatures", c"([IF)V", native_display_features as *const () as *mut c_void),
+        jni_method(c"nativeHardwareKeyboardPresent", c"(Z)V", native_hardware_keyboard as *const () as *mut c_void),
         jni_method(c"nativeSystemPreferences", c"(ZFZZJJZZ)V", native_preferences as *const () as *mut c_void),
         jni_method(c"nativeVisibilityChanged", c"(Z)V", native_visibility as *const () as *mut c_void),
         jni_method(c"nativeFocusChanged", c"(Z)V", native_focus as *const () as *mut c_void),
         jni_method(c"nativeMemoryWarning", c"(I)V", native_memory_warning as *const () as *mut c_void),
     ]
+}
+
+unsafe extern "system" fn native_hardware_keyboard(env: *mut JNIEnv, this: jobject, present: jboolean) {
+    jni_guard((), || {
+        let present = present != JNI_FALSE;
+        let (dark, mut prefs) = preferences::current();
+        prefs.hardware_keyboard = present;
+        preferences::store(dark, prefs);
+        dispatch(env, this, Event::HardwareKeyboardChanged(present), ptr::null_mut());
+    });
 }
 
 unsafe extern "system" fn native_display_features(
@@ -67,6 +78,7 @@ unsafe extern "system" fn native_preferences(
             increased_contrast: increased_contrast != JNI_FALSE,
             accent: accent_from_argb(light_argb, dark_argb),
             round_screen: round_screen != JNI_FALSE,
+            hardware_keyboard: initial == JNI_FALSE && preferences::current().1.hardware_keyboard,
         };
         preferences::store(dark, prefs);
         if initial == JNI_FALSE {

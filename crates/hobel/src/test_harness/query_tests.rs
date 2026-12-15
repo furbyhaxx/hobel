@@ -1,6 +1,43 @@
 use super::{By, TestApp};
 use crate::{col, el, text, Cx, El};
 
+#[test]
+fn hardware_keyboard_change_skips_views_that_only_read_touch() {
+    use std::cell::Cell;
+    let mut app = TestApp::phone(Cell::new(0), |builds, cx| {
+        builds.set(builds.get() + 1);
+        el().w(if cx.touch_controls() { 64.0 } else { 32.0 })
+    });
+    let before = app.state().get();
+    app.set_has_hardware_keyboard(true);
+    assert_eq!(app.state().get(), before);
+}
+
+#[test]
+fn hardware_keyboard_changes_rebuild_view_and_memo_without_changing_touch() {
+    use std::cell::Cell;
+    fn keyboard(builds: &Cell<usize>, cx: &mut Cx<Cell<usize>>) -> El {
+        builds.set(builds.get() + 1);
+        let present = cx.has_hardware_keyboard();
+        let touch = cx.touch_controls();
+        crate::memo("commands", 0u32, move || {
+            col().child(el().key(if present { "shortcuts" } else { "buttons" })
+                .size(if touch { 64.0 } else { 32.0 }, 48.0))
+        })
+    }
+    let mut app = TestApp::tablet(Cell::new(0), keyboard).has_hardware_keyboard(false);
+    assert_eq!(app.key("buttons").rect[2], 64.0);
+    let before = app.state().get();
+    app.set_has_hardware_keyboard(true);
+    assert!(app.state().get() > before);
+    assert_eq!(app.key("shortcuts").rect[2], 64.0);
+    let attached = app.state().get();
+    app.set_has_hardware_keyboard(true);
+    assert_eq!(app.state().get(), attached);
+    app.set_has_hardware_keyboard(false);
+    app.key("buttons");
+}
+
 fn view(_: &(), _: &mut Cx<()>) -> El {
     col()
         .size(200.0, 200.0)

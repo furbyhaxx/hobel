@@ -235,6 +235,11 @@ impl<S: 'static> Runtime<S> {
     #[inline(always)]
     pub fn set_touch_controls(&mut self, touch: bool) { self.core_mut().set_touch_controls(touch); }
 
+    /// Updates [`Cx::has_hardware_keyboard`], invalidating views and memos that use it.
+    pub fn set_has_hardware_keyboard(&mut self, present: bool) {
+        self.core_mut().set_has_hardware_keyboard(present);
+    }
+
     /// Registers font bytes (TTF, OTF, TTC, or variable font) into the process-wide font
     /// collection at runtime, returning the registered family names in registration order.
     ///

@@ -58,6 +58,7 @@ pub(super) trait IosApp {
     fn set_dark(&mut self, dark: bool);
     fn set_accent(&mut self, accent: SystemAccent);
     fn set_reduced_motion(&mut self, reduced: bool);
+    fn set_hardware_keyboard(&mut self, present: bool);
     fn set_text_scale(&mut self, scale: f32);
     fn set_safe_area(&mut self, insets: [f32; 4]);
     fn set_keyboard_inset(&mut self, points: f32);
@@ -308,6 +309,12 @@ impl<S: 'static> IosApp for BoxedApp<S> {
         crate::platform::accent::set_ios_accent(accent);
         if let Some(host) = &mut self.host {
             host.runtime_mut().set_system_accent(accent);
+        }
+    }
+
+    fn set_hardware_keyboard(&mut self, present: bool) {
+        if let Some(host) = &mut self.host {
+            host.runtime_mut().set_has_hardware_keyboard(present);
         }
     }
 

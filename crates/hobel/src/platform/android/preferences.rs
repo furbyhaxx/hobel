@@ -10,6 +10,7 @@ pub(crate) struct Preferences {
     pub(crate) increased_contrast: bool,
     pub(crate) accent: SystemAccent,
     pub(crate) round_screen: bool,
+    pub(crate) hardware_keyboard: bool,
 }
 
 impl Preferences {
@@ -19,6 +20,7 @@ impl Preferences {
         increased_contrast: false,
         accent: SystemAccent::DEFAULT,
         round_screen: false,
+        hardware_keyboard: false,
     };
 
     pub(super) fn apply(self, core: &mut crate::runtime::RuntimeCore) {
@@ -29,6 +31,7 @@ impl Preferences {
         );
         core.set_system_accent(self.accent);
         core.set_round_screen(self.round_screen);
+        core.set_has_hardware_keyboard(self.hardware_keyboard);
     }
 }
 
