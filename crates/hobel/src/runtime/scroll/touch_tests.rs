@@ -1,5 +1,101 @@
 use super::*;
 
+fn viewport(policy: Overscroll, reduced: bool) -> (Runtime<(Overscroll, bool)>, NodeId, usize) {
+    fn view(&(policy, reduced): &(Overscroll, bool), cx: &mut Cx<(Overscroll, bool)>) -> El {
+        cx.reduced_motion(reduced);
+        crate::col().key("view").size(200.0, 200.0).scroll_xy().scroll_overscroll(policy)
+            .child(crate::col().key("content").size(400.0, 400.0)
+                .child(crate::el().size(400.0, 400.0).fill(crate::Color::WHITE)))
+    }
+    let mut rt = Runtime::new((policy, reduced), view, (200.0, 200.0), Env::default());
+    rt.frame(0.0);
+    let child = rt.tree.nodes.iter().position(|n| n.key.as_deref() == Some("content")).unwrap();
+    let id = rt.touch_scroll_start(50.0, 50.0).unwrap();
+    rt.touch_scroll_pan(50.0, 50.0, false, Some(id));
+    (rt, id, child)
+}
+
+#[test]
+fn rubber_band_keeps_the_resisted_logical_pull() {
+    let (mut rt, id, _) = viewport(Overscroll::RubberBand, false);
+    rt.touch_scroll_move(id, 100.0);
+    rt.frame(0.016);
+    let st = &rt.scroll.scrolls[&id];
+    assert!((st.offset + 55.0 / (1.0 + 55.0 / 300.0)).abs() < 1e-5);
+    assert_eq!(st.stretch.pull, 0.0);
+}
+
+#[test]
+fn clamp_and_reduced_stretch_absorb_velocity_at_both_ends() {
+    for (policy, reduced) in [(Overscroll::Clamp, false), (Overscroll::Stretch, true)] {
+        let (mut rt, id, child) = viewport(policy, reduced);
+        rt.touch_scroll_move(id, 100.0);
+        rt.frame(0.016);
+        assert_eq!(rt.scroll.scrolls[&id].offset, 0.0);
+        assert_eq!(rt.drawn_box(child)[3], 400.0);
+        rt.touch_scroll_move(id, 90.0);
+        assert_eq!(rt.scroll.scrolls[&id].offset, 10.0, "reverse immediately at a hard edge");
+        rt.touch_scroll_move(id, -230.0);
+        rt.touch_scroll_end(Some(id), -1700.0);
+        rt.frame(0.016);
+        let st = &rt.scroll.scrolls[&id];
+        assert_eq!((st.offset, st.coast(), st.stretch.pull), (200.0, 0.0, 0.0));
+        assert_eq!(rt.drawn_box(child)[1], -200.0);
+        assert!(rt.pointer.touch_scroll().is_none());
+    }
+}
+
+#[test]
+fn stretch_is_bounded_and_resists_larger_pulls() {
+    let scale = |pull| Stretch { pull, ..Stretch::default() }.scale(200.0);
+    assert!(scale(100.0) > scale(50.0));
+    assert!(scale(100.0) - scale(50.0) < scale(50.0) - 1.0);
+    assert!(scale(100_000.0) <= 1.12);
+}
+
+#[test]
+fn stretch_keeps_the_pulled_edge_fixed_and_repaints_through_rest() {
+    let (mut rt, id, child) = viewport(Overscroll::Stretch, false);
+    for (drag, edge, fixed, far) in [(80.0, 0.0, 1, 3), (-280.0, 200.0, 3, 1)] {
+        rt.touch_scroll_move(id, drag);
+        rt.frame(0.016);
+        let rect = rt.drawn_box(child);
+        assert_eq!(rt.scroll.scrolls[&id].offset, edge);
+        assert!((rect[fixed] - edge as f32).abs() < 0.01, "{rect:?}");
+        assert!((rect[far] - rect[fixed]).abs() > 410.0, "{rect:?}");
+    }
+    rt.touch_scroll_end(Some(id), 0.0);
+    let mut previous = 80.0;
+    for _ in 0..90 {
+        rt.frame(0.016);
+        let st = &rt.scroll.scrolls[&id];
+        assert_eq!(st.offset, 200.0);
+        assert!(st.stretch.pull >= 0.0 && st.stretch.pull <= previous);
+        previous = st.stretch.pull;
+    }
+    assert_eq!(previous, 0.0);
+    assert_eq!(rt.drawn_box(child)[1], -200.0);
+    assert!(rt.pointer.touch_scroll().is_none());
+    assert_eq!(rt.core().paint.keep_check_mismatches(), 0);
+}
+
+#[test]
+fn horizontal_fling_transfers_impact_to_stretch_not_offset() {
+    let (mut rt, id, child) = viewport(Overscroll::Stretch, false);
+    rt.touch_scroll_pan(50.0, 50.0, true, Some(id));
+    rt.touch_scroll_move(id, -190.0);
+    rt.touch_scroll_end(Some(id), -2000.0);
+    rt.frame(0.016);
+    let st = &rt.scroll.scrolls[&id];
+    assert_eq!((st.x.offset, st.x.coast()), (200.0, 0.0));
+    assert!(st.stretch.distance(true) > 0.0);
+    let rect = rt.drawn_box(child);
+    assert!(rect[0] < -200.0 && (rect[2] - 200.0).abs() < 0.01, "{rect:?}");
+    for _ in 0..90 { rt.frame(0.016); }
+    assert_eq!(rt.drawn_box(child)[0], -200.0);
+    assert!(rt.pointer.touch_scroll().is_none());
+}
+
 #[test]
 fn a_touch_pan_moves_the_axis_its_first_direction_picks() {
     fn view(_: &(), _: &mut Cx<()>) -> El {

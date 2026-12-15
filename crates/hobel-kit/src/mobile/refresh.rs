@@ -222,7 +222,8 @@ impl<'a, S: 'static> PullToRefresh<'a, S> {
         let live = self.state.offset.clone();
         let threshold = self.state.threshold;
         let refreshing = self.state.phase == PullToRefreshPhase::Refreshing;
-        let viewport = viewport.on_scroll_offset(move |pos| {
+        // The refresh threshold measures negative logical offsets, not visual stretch.
+        let viewport = viewport.scroll_overscroll(hobel::Overscroll::RubberBand).on_scroll_offset(move |pos| {
             if refreshing {
                 return;
             }

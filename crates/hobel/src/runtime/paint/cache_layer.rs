@@ -184,6 +184,8 @@ impl RuntimeCore {
                 sh.write_u64(id.0);
                 sh.write_u64(st.offset.to_bits());
                 sh.write_u64(st.x.offset.to_bits());
+                sh.write_u32(st.stretch.pull.to_bits());
+                sh.write_u8(st.stretch.horizontal as u8);
                 sh.write_u32(st.held as u32);
                 sh.write_u32(st.slack.height().to_bits());
                 scroll_mix = scroll_mix.wrapping_add(sh.finish());

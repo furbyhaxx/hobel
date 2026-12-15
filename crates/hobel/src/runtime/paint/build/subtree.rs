@@ -732,14 +732,14 @@ impl RuntimeCore {
                 next_rigid[1] -= drawn;
             }
             let (mut scale, mut anchor, mut anchor_to, mut dx) = (sc, anchor, anchor_to, pinh.dx);
-            if n.scroll_axes.x()
-                && let Some(st) = self.scroll.scrolls.get(&n.id)
-            {
+            if n.scroll_axes.x() && let Some(st) = self.scroll.scrolls.get(&n.id) {
                 dx -= st.drawn_x;
                 next_rigid[0] -= st.drawn_x;
             }
             let (mut cover_offset, mut outer) = (pcold.cover, pcold.outer);
-            let scale_motion = if cover.is_some() { ScaleMotion::Moving } else { scale_motion };
+            let stretched = n.scroll.is_some() && self.scroll.scrolls.get(&n.id)
+                .is_some_and(|st| pose::stretch_content(st, rect_pt, &mut scale, &mut anchor_to));
+            let scale_motion = if cover.is_some() || stretched { ScaleMotion::Moving } else { scale_motion };
             if let Some((k, c)) = cover {
                 clip = intersect(clip, r);
                 hit_clip = intersect(hit_clip, r);

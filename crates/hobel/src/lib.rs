@@ -214,6 +214,7 @@ pub use el::MAX_SHADER_UNIFORM_FLOATS;
 pub use el::OptionAsAlt;
 pub use el::Orientation;
 pub use el::Outline;
+pub use el::Overscroll;
 #[doc(hidden)]
 pub use el::PathBind;
 pub use el::Phase;
