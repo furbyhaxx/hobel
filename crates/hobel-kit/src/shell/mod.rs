@@ -4,9 +4,11 @@
 //! [`PaneState`] behind each resizable pane and [`Reorder`] behind a list's drag to reorder;
 //! a [`TabStrip`] with the app-owned [`TabDragState`] behind its gestures, and the
 //! [`WindowTitlebar`] band it sits in.
+//! [`DockWorkspace`] composes these primitives into a resizable document and tool workspace.
 //!
 //! The module uses only hobel's and hobel-kit's public API.
 
+mod docking;
 mod pane;
 mod reorder;
 mod sidebar;
@@ -16,6 +18,12 @@ mod tab_strip;
 mod titlebar;
 mod toolbar;
 
+pub use docking::{
+    DockCodecError, DockContent, DockLayoutError, DockNode, DockNodeId, DockRegion, DockTabId,
+    DockWorkspace, DockWorkspaceState, DockWorkspaceWords, DockingModel, DropZone, LayoutSnapshot,
+    MaximiseState, MaximiseTarget, StripeDragEvent, StripeDragState, StripeSlot,
+    SwitchCollapsePolicy, ToolStripeItem, ToolStripeModel, ToolWindowId,
+};
 pub use pane::{PaneMotion, PaneState, SidebarPeek, is_sidebar_toggle};
 pub use reorder::{Reorder, ReorderLanding};
 pub use sidebar::{INDENT, ROW_HEIGHT, RowStatus, Sidebar, SidebarHeader, SidebarRow, SidebarSection};
