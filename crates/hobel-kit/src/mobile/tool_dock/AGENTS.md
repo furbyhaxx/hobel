@@ -1,0 +1,1 @@
+Workspace tool switching and reordering. `machine.rs` owns gesture phases and the one-shot hold deadline; `view.rs` adapts Hobel capture and keyboard/AccessKit actions. Do not mutate item order in a drag preview: apply the permutation only after a confirmed drop.
