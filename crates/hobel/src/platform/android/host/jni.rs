@@ -69,7 +69,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
             jni_method(c"nativeBackGesture", c"(IFI)Z", native_back_gesture as *const () as *mut c_void),
             jni_method(c"nativePointer", c"(IFFIII)V", native_pointer as *const () as *mut c_void),
             jni_method(c"nativeWheel", c"(FFFFFFI)V", native_wheel as *const () as *mut c_void),
-            jni_method(c"nativeTouch", c"(IIIFFJ)V", native_touch as *const () as *mut c_void),
+            jni_method(c"nativeTouch", c"(IIIIFFFFFJ)V", native_touch as *const () as *mut c_void),
             jni_method(c"nativeTouchBatch", c"(III[I[F[J)V", native_touch_batch as *const () as *mut c_void),
             jni_method(c"nativeLongPressTimeout", c"(I)V", native_long_press_timeout as *const () as *mut c_void),
             jni_method(c"nativeWake", c"()V", native_wake as *const () as *mut c_void),
@@ -505,10 +505,12 @@ unsafe extern "system" fn native_wheel(
 }
 
 unsafe extern "system" fn native_touch(
-    env: *mut JNIEnv, this: jobject, action: jint, flags: jint, pointer_id: jint, x_px: jfloat, y_px: jfloat, time_ms: jlong,
+    env: *mut JNIEnv, this: jobject, action: jint, flags: jint, pointer_id: jint, tool_type: jint,
+    x_px: jfloat, y_px: jfloat, pressure: jfloat, tilt: jfloat, orientation: jfloat, time_ms: jlong,
 ) {
     jni_guard((), || {
-        let _ = dispatch(env, this, Event::Touch { action, flags, pointer_id, x_px, y_px, time_ms }, ptr::null_mut());
+        let sample = crate::platform::android::touch::sample(tool_type, pressure, tilt, orientation);
+        let _ = dispatch(env, this, Event::Touch { action, flags, pointer_id, x_px, y_px, time_ms, sample }, ptr::null_mut());
     })
 }
 
@@ -518,47 +520,35 @@ unsafe extern "system" fn native_touch_batch(
     action: jint,
     flags: jint,
     count: jint,
-    pointer_ids: jni_sys::jintArray,
-    coords_px: jni_sys::jfloatArray,
+    ids_and_tools: jni_sys::jintArray,
+    axes: jni_sys::jfloatArray,
     times_ms: jni_sys::jlongArray,
 ) {
     jni_guard((), || {
-        let n = count.max(0) as usize;
-        if n == 0 || pointer_ids.is_null() || coords_px.is_null() || times_ms.is_null() {
+        const AXES: usize = 5;
+        if count <= 0 || count > jint::MAX / AXES as jint || ids_and_tools.is_null() || axes.is_null() || times_ms.is_null() {
             return;
         }
-        // SAFETY: `env` is the UI thread's valid `JNIEnv*` and the arrays are live JNI references
-        // sized to at least `n`, `2 * n`, and `n` respectively by `HobelView.onTouchEvent`.
-        let samples = unsafe {
+        let n = count as usize;
+        // SAFETY: live UI-thread JNI references; each buffer holds the full requested region.
+        let (ids, values, times) = unsafe {
             let Some(get_ints) = (**env).GetIntArrayRegion else { return };
             let Some(get_floats) = (**env).GetFloatArrayRegion else { return };
             let Some(get_longs) = (**env).GetLongArrayRegion else { return };
-            let mut ids = vec![0i32; n];
-            let mut coords = vec![0f32; n * 2];
+            let mut ids = vec![[0i32; 2]; n];
+            let mut values = vec![[0f32; AXES]; n];
             let mut times = vec![0i64; n];
-            get_ints(env, pointer_ids, 0, n as jni_sys::jsize, ids.as_mut_ptr());
+            get_ints(env, ids_and_tools, 0, count * 2, ids.as_mut_ptr().cast());
             if jni_clear_exception(env) { return; }
-            get_floats(env, coords_px, 0, (n * 2) as jni_sys::jsize, coords.as_mut_ptr());
+            get_floats(env, axes, 0, count * AXES as jint, values.as_mut_ptr().cast());
             if jni_clear_exception(env) { return; }
-            get_longs(env, times_ms, 0, n as jni_sys::jsize, times.as_mut_ptr());
+            get_longs(env, times_ms, 0, count, times.as_mut_ptr());
             if jni_clear_exception(env) { return; }
-            (ids, coords, times)
+            (ids, values, times)
         };
-        let (ids, coords, times) = samples;
-        for idx in 0..n {
-            let _ = dispatch(
-                env,
-                this,
-                Event::Touch {
-                    action,
-                    flags,
-                    pointer_id: ids[idx],
-                    x_px: coords[idx * 2],
-                    y_px: coords[idx * 2 + 1],
-                    time_ms: times[idx],
-                },
-                ptr::null_mut(),
-            );
+        for (([pointer_id, tool], [x_px, y_px, pressure, tilt, orientation]), time_ms) in ids.into_iter().zip(values).zip(times) {
+            let sample = crate::platform::android::touch::sample(tool, pressure, tilt, orientation);
+            let _ = dispatch(env, this, Event::Touch { action, flags, pointer_id, x_px, y_px, time_ms, sample }, ptr::null_mut());
         }
     })
 }

@@ -79,7 +79,7 @@ impl RuntimeCore {
         let screen = self.screen_at(x, y);
         let Some(held) = self.drop_press() else { return false };
         if held.button == crate::PointerButton::Secondary { self.pointer.clear_secondary(); }
-        let d = Drag { phase: Phase::Up, x: lx, y: ly, dx, dy, cancelled: true, escaped, window: [x, y], screen, ..held.drag };
+        let d = Drag { phase: Phase::Up, x: lx, y: ly, dx, dy, cancelled: true, escaped, window: [x, y], screen, touch: self.pointer.touch.sample, ..held.drag };
         self.pointer.push_drag_gone(held.path.clone(), handler);
         self.frame.queue.push(Action::Drag(held.path, d, held.button));
         self.pointer.end_press_repeat();

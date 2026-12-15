@@ -113,6 +113,7 @@ impl RuntimeCore {
             window: [x, y],
             screen: self.screen_at(x, y),
             edge: Some(edge),
+            touch: self.pointer.touch.sample,
         }
     }
 
@@ -180,6 +181,7 @@ impl RuntimeCore {
                             escaped: false,
                             window: [pos.0, pos.1],
                             screen: self.screen_at(pos.0, pos.1),
+                            touch: self.pointer.touch.sample,
                             ..active.last_drag
                         }
                     }
@@ -228,6 +230,7 @@ impl RuntimeCore {
                     escaped,
                     window: [pos.0, pos.1],
                     screen: self.screen_at(pos.0, pos.1),
+                    touch: self.pointer.touch.sample,
                     ..active.last_drag
                 }
             }

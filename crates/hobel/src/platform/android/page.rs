@@ -22,7 +22,7 @@ use crate::tooling::{AppSpec, runtime_for_configured};
 use crate::window::WindowHandle;
 #[cfg(target_os = "android")]
 use crate::Haptic;
-use crate::{ColorScheme, KeyEvent, TouchPhase};
+use crate::{ColorScheme, KeyEvent};
 
 #[cfg(target_os = "android")]
 use std::sync::Mutex;
@@ -125,7 +125,7 @@ pub(super) trait AndroidPage {
     fn run_on_close_request(&mut self, env: StackEnv, wake: &Waker) -> Option<CloseResponse>;
     fn run_on_close(&mut self, env: StackEnv, wake: &Waker);
     #[allow(clippy::too_many_arguments)]
-    fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32, time_secs: f64, env: StackEnv, wake: &Waker);
+    fn touch(&mut self, contact: super::touch::Contact, env: StackEnv, wake: &Waker);
     #[cfg(target_os = "android")]
     fn take_haptics(&mut self) -> Vec<Haptic>;
     #[cfg(target_os = "android")]
@@ -561,21 +561,12 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         });
     }
 
-    fn touch(
-        &mut self,
-        id: u64,
-        phase: TouchPhase,
-        x: f32,
-        y: f32,
-        time_secs: f64,
-        env: StackEnv,
-        wake: &Waker,
-    ) {
+    fn touch(&mut self, contact: super::touch::Contact, env: StackEnv, wake: &Waker) {
         self.ensure_runtime(env, wake);
         self.in_turn(|page| {
             if let Some(rt) = &mut page.rt {
                 rt.with_driver(&mut |core, app| {
-                    core.touch(app, id, phase, x, y, time_secs);
+                    core.touch_sample(app, contact.id, contact.phase, (contact.x, contact.y), contact.time_secs, contact.sample);
                 });
             }
         });

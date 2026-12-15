@@ -1,0 +1,1 @@
+- Android: `Drag::touch` and `PointerEvent::touch` report the tool, pressure, tilt and orientation, including historical samples. Pens and erasers use the 4-point drag threshold instead of a finger’s 8 points.

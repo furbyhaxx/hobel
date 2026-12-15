@@ -301,12 +301,12 @@ pub(super) fn dispatch(
                 }
                 Effect::TrimMemory { all, memory_warning } => trim_memory(host, all, memory_warning),
                 Effect::SetTouchLongPress(secs) => host.stack.set_touch_long_press(secs),
-                Effect::Touch { id, phase, x, y, time_secs } => {
+                Effect::Touch(contact) => {
                     // On the lift: a system gesture (Back swipe) starts as a touch, then is cancelled.
-                    if phase == TouchPhase::Ended {
+                    if contact.phase == TouchPhase::Ended {
                         press_source(host, Source::Touch, &mut pending_ui);
                     }
-                    host.stack.touch(id, phase, x, y, time_secs);
+                    host.stack.touch(contact);
                 }
                 Effect::Pointer(effect) => {
                     if matches!(effect, pointer::Effect::Button { pressed: true, .. }) {

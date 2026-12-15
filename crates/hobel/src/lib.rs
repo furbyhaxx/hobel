@@ -234,6 +234,8 @@ pub use el::SwipeEdge;
 pub use el::TextGeometryLine;
 pub use el::TextShadow;
 pub use el::TextStroke;
+pub use el::TouchSample;
+pub use el::TouchTool;
 pub use el::Tx;
 pub use el::VirtualItems;
 pub use el::anchor_rect;
