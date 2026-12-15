@@ -1,1 +1,0 @@
-- Android keyboards can insert GIFs, stickers and other attachments into editable fields that opt in with `El::on_ime_content`. Use `TestApp::commit_ime_content` to test the handler without a keyboard.

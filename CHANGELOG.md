@@ -5,6 +5,20 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.17 — 2026-12-15
+
+- Android 12+ views can read Material You colours with `Cx::dynamic_palette()`. Use `Kit::dynamic_for_cx(cx.system_dark(), cx)` to follow wallpaper changes, honour forced colours and fall back to neutral tokens on other devices. Simulate both schemes with `TestApp::set_dynamic_palette()`.
+
+- Android keyboards can insert GIFs, stickers and other attachments into editable fields that opt in with `El::on_ime_content`. Use `TestApp::commit_ime_content` to test the handler without a keyboard.
+
+- Android: `Drag::touch` and `PointerEvent::touch` report the tool, pressure, tilt and orientation, including historical samples. Pens and erasers use the 4-point drag threshold instead of a finger’s 8 points.
+
+- `App::wide_color(true)` now renders Display P3 colours on Android 8.0 and newer when both the screen and Vulkan surface support them. Other devices keep standard sRGB.
+
+- `Cx::has_hardware_keyboard()` lets views adapt to keyboard connections on Android and iPadOS independently of touch controls. Desktop hosts assume a keyboard, browsers estimate presence, and `TestApp` can simulate changes.
+
+- Android apps can receive remote push endpoints and messages through `hobel-notify` with an opt-in UnifiedPush receiver or a Firebase service template. The default host still needs no Google Play Services.
+
 ## v0.0.11 — 2026-12-15
 
 - Android touch scrolling now stretches content at the edge without scrolling past it, or stops at the edge with reduced motion. Other platforms keep rubber-band scrolling. Use `El::scroll_overscroll` with `Overscroll::{Auto, RubberBand, Stretch, Clamp}` to choose per viewport. `PullToRefresh` keeps its pull gesture on Android.

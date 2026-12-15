@@ -1,1 +1,0 @@
-- `Cx::has_hardware_keyboard()` lets views adapt to keyboard connections on Android and iPadOS independently of touch controls. Desktop hosts assume a keyboard, browsers estimate presence, and `TestApp` can simulate changes.
