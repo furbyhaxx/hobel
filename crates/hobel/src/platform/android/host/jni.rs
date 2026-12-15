@@ -174,6 +174,8 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
         let install_apk = get_method(c"installApk", c"(Ljava/lang/String;)Ljava/lang/String;");
         let get_clipboard = get_method(c"getClipboard", c"()Ldev/hobel/HobelClipboard;");
         let update_selection_ui = get_method(c"updateSelectionUi", selection_jni::UPDATE_SELECTION_UI_SIG);
+        let check_spelling = get_method(c"checkSpelling", c"(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
+        let add_to_dictionary = get_method(c"addToDictionary", c"(Ljava/lang/String;)V");
         let set_surface_translucent = get_method(c"setSurfaceTranslucent", c"(Z)V");
         let post_message_dialog = get_method(c"postMessageDialog", super::message_dialog::POST_SIGNATURE);
         let system_api = system_api::Methods::new(get_method);
@@ -207,6 +209,8 @@ unsafe fn build_view_bridge(env: *mut JNIEnv, view: jobject) -> Option<ViewBridg
             open_document_fd,
             list_document_tree,
             update_selection_ui,
+            check_spelling,
+            add_to_dictionary,
             set_surface_translucent,
             post_message_dialog,
             system_api,
@@ -426,6 +430,7 @@ unsafe extern "system" fn native_dark_mode(env: *mut JNIEnv, this: jobject, dark
 
 unsafe extern "system" fn native_resume(env: *mut JNIEnv, this: jobject) {
     jni_guard((), || {
+        hobel_spell::android::invalidate();
         let _ = dispatch(env, this, Event::Resumed, ptr::null_mut());
     })
 }

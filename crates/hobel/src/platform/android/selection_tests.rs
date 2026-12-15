@@ -237,3 +237,17 @@ fn toolbar_actions_respect_enabled_items_and_empty_field_select_all() {
     assert_eq!(HandleKind::End.to_runtime(), crate::runtime::selection::touch_ui::Handle::End);
     assert_eq!(HandleKind::Caret.to_runtime(), crate::runtime::selection::touch_ui::Handle::Caret);
 }
+
+#[test]
+fn spelling_choices_keep_popup_ids_and_translated_labels() {
+    let menu = PopupMenu::new()
+        .item(PopupItem::new("suggestion-0", "the"))
+        .item(PopupItem::new("suggestion-1", "tea"))
+        .item(PopupItem::new("learn-spelling", "Lernen"));
+    let actions = ToolbarActions::from_popup_menu(&menu, false);
+    assert!(actions.contains(ToolbarActions::SPELL));
+    assert_eq!(ToolbarActions::spell_labels(&menu), ["Lernen", "the", "tea"]);
+    assert_eq!(ToolbarActions::action_id(6), Some("learn-spelling"));
+    assert_eq!(ToolbarActions::action_id(8), Some("suggestion-1"));
+    assert_eq!(ToolbarActions::action_id(12), None);
+}

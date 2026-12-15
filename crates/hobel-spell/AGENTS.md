@@ -1,6 +1,6 @@
 # AGENTS.md — hobel-spell
 
-Platform spellchecking for `El::spellcheck`: Windows `ISpellChecker`, macOS `NSSpellChecker`, and Hunspell on Android, Linux and web.
+Platform spellchecking for `El::spellcheck`: Windows `ISpellChecker`, macOS `NSSpellChecker`, Android `SpellCheckerSession`, and Hunspell on Android, Linux and web.
 
 ## Layout
 - `src/lib.rs`: multilingual resolution, generation-keyed word cache (`MAX_WORDS`), suggestion API.
@@ -9,8 +9,8 @@ Platform spellchecking for `El::spellcheck`: Windows `ISpellChecker`, macOS `NSS
 - `src/pause.rs`: pause/resume gating during typing.
 
 ## Features
-- `hunspell` (default; enables Android, Linux and `wasm32` Hunspell backends). Disabled or unsupported targets use the no-op backend.
+- `hunspell` (default) enables registered Android dictionaries and the Linux and `wasm32` backends. Android system checking works without it.
 
 ## Integration & invariants
 - Dependencies: `hobel-core`. Users: `crates/hobel` (re-exported as `hobel::spell`).
-- Never parse registered dictionaries in the native frame loop: `add_dictionary` parses synchronously on its caller. Android uses only registered dictionaries; choose non-US-English tags with `set_languages`.
+- Never parse registered dictionaries in the native frame loop: `add_dictionary` parses synchronously on its caller. Android checks on the spell worker and reads cached replacements in the floating toolbar. Keep the JNI provider in `hobel` and the dispatch in `hobel-spell`.

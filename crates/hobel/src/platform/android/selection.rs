@@ -32,6 +32,11 @@ pub(crate) const TOOLBAR_SELECT_ALL: i32 = 4;
 /// JNI action code for Back closing the toolbar, which also collapses the selection.
 pub(crate) const TOOLBAR_BACK: i32 = 5;
 
+const SPELL_ACTIONS: [&str; 6] = [
+    "learn-spelling", "suggestion-0", "suggestion-1", "suggestion-2", "suggestion-3", "suggestion-4",
+];
+const TOOLBAR_SPELL: i32 = 6;
+
 /// Bitmask of enabled standard actions in Android's floating `ActionMode` toolbar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ToolbarActions(pub(crate) u32);
@@ -43,6 +48,7 @@ impl ToolbarActions {
     pub(crate) const COPY: u32 = 1 << 1;
     pub(crate) const PASTE: u32 = 1 << 2;
     pub(crate) const SELECT_ALL: u32 = 1 << 3;
+    pub(crate) const SPELL: u32 = 1 << 4;
 
     #[inline]
     pub(crate) const fn is_empty(self) -> bool {
@@ -76,7 +82,16 @@ impl ToolbarActions {
         if can_select_all && menu.find("select-all").is_some_and(|i| i.is_enabled()) {
             bits |= Self::SELECT_ALL;
         }
+        if menu.find(SPELL_ACTIONS[0]).is_some_and(|i| i.is_enabled()) {
+            bits |= Self::SPELL;
+        }
         Self(bits)
+    }
+
+    pub(crate) fn spell_labels(menu: &PopupMenu) -> Vec<&str> {
+        SPELL_ACTIONS.iter()
+            .map_while(|id| menu.find(id).filter(|item| item.is_enabled()).map(|item| item.title()))
+            .collect()
     }
 
     /// Maps a JNI `TOOLBAR_*` action code back to Hobel's `PopupItem` id.
@@ -86,6 +101,7 @@ impl ToolbarActions {
             TOOLBAR_COPY => Some("copy"),
             TOOLBAR_PASTE => Some("paste"),
             TOOLBAR_SELECT_ALL => Some("select-all"),
+            TOOLBAR_SPELL..=11 => Some(SPELL_ACTIONS[(code - TOOLBAR_SPELL) as usize]),
             _ => None,
         }
     }
@@ -335,7 +351,7 @@ pub(crate) enum Event {
     HandleRelease { now: f64 },
     /// Finger tapped the collapsed caret handle without dragging.
     CaretHandleTapped { now: f64 },
-    /// User picked a floating `ActionMode` item (`TOOLBAR_CUT..=TOOLBAR_SELECT_ALL`), or Back
+    /// User picked a floating `ActionMode` item (standard edit or spelling action), or Back
     /// closed it (`TOOLBAR_BACK`).
     ToolbarAction { code: i32, now: f64 },
     /// Android dismissed the floating `ActionMode` externally.

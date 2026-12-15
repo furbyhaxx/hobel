@@ -44,6 +44,7 @@ internal class HobelSelectionOverlay(
     private var suppressDestroyCallback: Boolean = false
     private var dismissedByBack: Boolean = false
     private var toolbarActions: Int = 0
+    private var spelling: Array<String>? = null
     private val toolbarRect = Rect()
     private var magnifier: Any? = null
     private var backCallback: Pair<OnBackInvokedDispatcher, OnBackInvokedCallback>? = null
@@ -65,6 +66,7 @@ internal class HobelSelectionOverlay(
                 android.R.id.copy -> TOOLBAR_COPY
                 android.R.id.paste -> TOOLBAR_PASTE
                 android.R.id.selectAll -> TOOLBAR_SELECT_ALL
+                in TOOLBAR_SPELL until TOOLBAR_SPELL + (spelling?.size ?: 0) -> item.itemId
                 else -> return false
             }
             onToolbarAction(code)
@@ -84,6 +86,7 @@ internal class HobelSelectionOverlay(
             dismissedByBack = false
             if (!suppressDestroyCallback) {
                 toolbarActions = 0
+                spelling = null
                 onToolbarAction(code)
             }
         }
@@ -97,6 +100,7 @@ internal class HobelSelectionOverlay(
         hasMagnifier: Boolean, magX: Float, magY: Float,
         actions: Int,
         rectLeft: Float, rectTop: Float, rectRight: Float, rectBottom: Float,
+        spellLabels: Array<String>?,
     ) {
         if (!hostView.isAttachedToWindow || hostView.windowToken == null) {
             dismissAll()
@@ -106,7 +110,7 @@ internal class HobelSelectionOverlay(
         endHandle.update(hasEnd, endX, endTop, endBottom)
         caretHandle.update(hasCaret, caretX, caretTop, caretBottom)
         updateMagnifier(hasMagnifier, magX, magY)
-        updateToolbar(actions, rectLeft, rectTop, rectRight, rectBottom)
+        updateToolbar(actions, rectLeft, rectTop, rectRight, rectBottom, spellLabels)
     }
 
     fun dismissAll() {
@@ -133,6 +137,11 @@ internal class HobelSelectionOverlay(
 
     private fun populateMenu(menu: Menu, actions: Int) {
         menu.clear()
+        spelling?.forEachIndexed { index, label ->
+            val order = if (index == 0) 10 else index - 1
+            menu.add(Menu.NONE, TOOLBAR_SPELL + index, order, label)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        }
         if ((actions and ACTION_CUT) != 0) {
             menu.add(Menu.NONE, android.R.id.cut, 0, android.R.string.cut)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
@@ -157,6 +166,7 @@ internal class HobelSelectionOverlay(
         top: Float,
         right: Float,
         bottom: Float,
+        spellLabels: Array<String>?,
     ) {
         if (actions == 0) {
             finishActionModeSilently()
@@ -170,7 +180,8 @@ internal class HobelSelectionOverlay(
             toolbarRect.top != newTop ||
             toolbarRect.right != newRight ||
             toolbarRect.bottom != newBottom
-        val actionsChanged = toolbarActions != actions
+        val actionsChanged = toolbarActions != actions || !spelling.contentEquals(spellLabels)
+        spelling = spellLabels
         toolbarRect.set(newLeft, newTop, newRight, newBottom)
         toolbarActions = actions
 
@@ -194,6 +205,7 @@ internal class HobelSelectionOverlay(
 
     private fun finishActionModeSilently() {
         toolbarActions = 0
+        spelling = null
         val mode = actionMode ?: return
         actionMode = null
         unregisterBack()
@@ -458,6 +470,7 @@ internal class HobelSelectionOverlay(
         private const val TOOLBAR_COPY: Int = 2
         private const val TOOLBAR_PASTE: Int = 3
         private const val TOOLBAR_SELECT_ALL: Int = 4
+        private const val TOOLBAR_SPELL: Int = 6
         private const val TOOLBAR_BACK: Int = 5
     }
 }

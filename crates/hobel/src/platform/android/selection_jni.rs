@@ -15,7 +15,7 @@ use super::host::{self, ViewBridge};
 use super::selection::{HandleKind, HandlePose, Presentation};
 
 /// JNI method signature for `HobelView.updateSelectionUi`.
-pub(super) const UPDATE_SELECTION_UI_SIG: &CStr = c"(ZFFFZFFFZFFFZFFIFFFF)V";
+pub(super) const UPDATE_SELECTION_UI_SIG: &CStr = c"(ZFFFZFFFZFFFZFFIFFFF[Ljava/lang/String;)V";
 
 /// Returns the native JNI methods on `dev.hobel.HobelView` for touch text-selection handles and
 /// floating toolbar actions.
@@ -96,6 +96,12 @@ pub(super) unsafe fn apply_presentation_bridge(
         Some((x, y)) => (JNI_TRUE, x * s, y * s),
         None => (JNI_FALSE, 0.0, 0.0),
     };
+    let labels = if p.toolbar_actions.contains(super::selection::ToolbarActions::SPELL) {
+        host::with_host_mut(|host| host.stack.with_spell_labels(|labels| {
+            // SAFETY: the UI thread owns `env`; this only builds a Java string array.
+            unsafe { super::jni_strings::to_jstring_array(env, labels.into_iter()) }
+        })).flatten().flatten()
+    } else { None };
     let args = [
         jvalue { z: has_start },
         jvalue { f: sx },
@@ -117,6 +123,7 @@ pub(super) unsafe fn apply_presentation_bridge(
         jvalue { f: p.toolbar_rect[1] * s },
         jvalue { f: p.toolbar_rect[2] * s },
         jvalue { f: p.toolbar_rect[3] * s },
+        jvalue { l: labels.unwrap_or(std::ptr::null_mut()) },
     ];
     // SAFETY: `env`, `obj`, and `method` are valid UI-thread JNI handles matching
     // `UPDATE_SELECTION_UI_SIG`.
@@ -127,6 +134,7 @@ pub(super) unsafe fn apply_presentation_bridge(
         }
         if let Some(del) = (**env).DeleteLocalRef {
             del(env, obj);
+            if let Some(labels) = labels { del(env, labels); }
         }
     }
 }
