@@ -2,6 +2,24 @@
 
 use crate::Color;
 
+/// Material You colours resolved for one appearance, in linear sRGB.
+/// Android supplies both appearances; see [`Cx::dynamic_palette`](crate::Cx::dynamic_palette).
+#[derive(Clone, Copy, Debug, PartialEq, Hash)]
+pub struct DynamicPalette {
+    /// Main accent (accent1).
+    pub primary: Color,
+    /// Supporting accent (accent2).
+    pub secondary: Color,
+    /// Contrasting accent (accent3).
+    pub tertiary: Color,
+    /// Page background (neutral1).
+    pub surface: Color,
+    /// Text on the page (neutral1).
+    pub on_surface: Color,
+    /// Secondary text and icons on the page (neutral2).
+    pub on_surface_variant: Color,
+}
+
 /// The user's accent colour and the colour of keyboard focus rings, each for a light and a dark
 /// appearance. Read it with [`system_accent`], or in a view with [`Cx::accent`](crate::Cx::accent)
 /// and [`Cx::focus_color`](crate::Cx::focus_color), which pick the window's appearance and re-run

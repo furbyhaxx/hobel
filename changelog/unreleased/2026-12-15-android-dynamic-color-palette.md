@@ -1,0 +1,1 @@
+- Android 12+ views can read Material You colours with `Cx::dynamic_palette()`. Use `Kit::dynamic_for_cx(cx.system_dark(), cx)` to follow wallpaper changes, honour forced colours and fall back to neutral tokens on other devices. Simulate both schemes with `TestApp::set_dynamic_palette()`.

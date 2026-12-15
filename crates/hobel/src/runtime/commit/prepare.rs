@@ -126,6 +126,7 @@ impl RuntimeCore {
             caption: self.host.titlebar.caption,
             server_resize_edges: self.host.titlebar.server_resize_edges,
             system_accent: self.host.system_accent,
+            dynamic_palette: self.host.dynamic_palette.clone(),
             system_contrast: self.host.system_contrast,
             system_increased_contrast: self.host.system_increased_contrast,
             system_text_scale: self.host.system_text_scale,

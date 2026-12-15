@@ -5,4 +5,3 @@
 - B-0023 feature P2 — Extract reusable Fluent title-bar search → .project/backlog/B-0023-fluent-title-bar-search.md
 - B-0025 feature P3 — Apply a shared Fluent motion policy → .project/backlog/B-0025-fluent-motion-policy.md
 - B-0026 chore P2 — Verify Fluent accessibility across controls and layouts → .project/backlog/B-0026-fluent-accessibility-verification.md
-- B-0038 feature P3 — Extract full Material You tonal palette on Android 12+ → .project/backlog/B-0038-android-dynamic-color-palette.md

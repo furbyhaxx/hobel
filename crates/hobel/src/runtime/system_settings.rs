@@ -393,6 +393,9 @@ impl RuntimeCore {
     pub fn set_system_dark(&mut self, dark: bool) {
         if dark != self.env.system_dark {
             self.env.system_dark = dark;
+            if crate::Tracked::untracked(&self.host.dynamic_palette).is_some() {
+                crate::Tracked::touch(&self.host.dynamic_palette);
+            }
             self.commit.dirty = true;
         }
     }
@@ -536,6 +539,14 @@ impl RuntimeCore {
         }
     }
 
+    pub(crate) fn set_dynamic_palette(&mut self, palette: Option<[crate::DynamicPalette; 2]>) {
+        if crate::Tracked::untracked(&self.host.dynamic_palette) != &palette {
+            **Rc::make_mut(&mut self.host.dynamic_palette) = palette;
+            self.commit.clear_memo();
+            self.commit.dirty = true;
+        }
+    }
+
     /// Tab visits every control when on, else only text fields and lists, like macOS with
     /// Keyboard navigation (Full Keyboard Access) off. Native windows follow the system setting.
     pub fn set_full_keyboard_access(&mut self, on: bool) {
@@ -574,6 +585,7 @@ impl RuntimeCore {
     pub fn set_system_contrast(&mut self, contrast: Option<crate::SystemContrast>) -> bool {
         let changed = self.host.set_system_contrast(contrast);
         if changed {
+            self.commit.clear_memo();
             self.commit.dirty = true;
         }
         changed

@@ -369,6 +369,15 @@ impl<S> Cx<S> {
     pub fn accent(&self) -> Color {
         self.core.accent()
     }
+    /// Material You colours for this window's appearance. `None` outside Android 12+
+    /// or when the device lacks a complete palette. Palette changes rebuild the view and memos.
+    pub fn dynamic_palette(&self) -> Option<crate::DynamicPalette> {
+        self.dynamic_palette_for_appearance(self.system_dark())
+    }
+    /// Material You colours resolved for an explicit light or dark appearance.
+    pub fn dynamic_palette_for_appearance(&self, dark: bool) -> Option<crate::DynamicPalette> {
+        self.core.dynamic_palette.as_ref().as_ref().map(|pair| pair[usize::from(dark)])
+    }
     /// The user's accent resolved for an explicit light or dark appearance.
     pub fn accent_for_appearance(&self, dark: bool) -> Color {
         self.core.accent_for_appearance(dark)

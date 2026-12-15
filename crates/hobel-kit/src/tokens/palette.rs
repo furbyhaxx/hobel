@@ -13,6 +13,33 @@ pub struct PaletteSeed {
     pub accent: Color,
 }
 
+impl PaletteSeed {
+    /// Uses Material You's surface, on-surface and primary tones. Text and accent
+    /// keep at least 4.5:1 contrast on the page, even with a low-contrast device palette.
+    pub fn from_dynamic_palette(palette: hobel::DynamicPalette) -> Self {
+        let bg = palette.surface.alpha(1.0);
+        Self {
+            bg,
+            fg: readable(bg, palette.on_surface, 4.5),
+            accent: readable(bg, palette.primary, 4.5),
+        }
+    }
+}
+
+fn readable(bg: Color, ink: Color, minimum: f32) -> Color {
+    let ink = ink.alpha(1.0);
+    if contrast(bg, ink) >= minimum { return ink; }
+    // Luminance is linear along this mix. Aim just above the floor to cover rounding.
+    let l = bg.luminance() + 0.05;
+    let (end, target) = if contrast(bg, Color::BLACK) >= contrast(bg, Color::WHITE) {
+        (Color::BLACK, l / (minimum + 0.001) - 0.05)
+    } else {
+        (Color::WHITE, l * (minimum + 0.001) - 0.05)
+    };
+    let start = ink.luminance();
+    ink.mix(end, ((target - start) / (end.luminance() - start)).clamp(0.0, 1.0))
+}
+
 fn contrast(a: Color, b: Color) -> f32 {
     let (a, b) = (a.luminance(), b.luminance());
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
@@ -77,6 +104,73 @@ const LIGHT_LAYERS: [f32; 4] = [0.02, 0.045, 0.065, 0.10];
 /// Dark palettes derive surfaces from at least this OKLab lightness (about #0a0a0a): lightness
 /// steps from pure black stay invisible (+0.04 L from #000 is #010101).
 const DARK_FLOOR: f32 = 0.145;
+
+impl Kit {
+    /// Follows the system contrast theme first, then Material You, falling back to
+    /// [`Kit::for_cx`] when neither is available. Keeps the window's touch metrics.
+    ///
+    /// Use `Kit::dynamic_for_cx(cx.system_dark(), cx)` to follow the window's appearance.
+    pub fn dynamic_for_cx<S>(dark: bool, cx: &hobel::Cx<S>) -> Kit {
+        if let Some(colors) = cx.system_contrast() {
+            let seed = PaletteSeed { bg: colors.window, fg: colors.text, accent: colors.highlight };
+            let mut kit = Kit::from_palette_focus(seed, PaletteFocus::Accent);
+            kit.forced = Some(colors.highlight);
+            let c = &mut kit.c;
+            c.text_accent = colors.link;
+            c.submit_fg = colors.highlight_text;
+            c.submit_icon = colors.highlight_text;
+            c.text_muted = colors.text;
+            c.text_weak = colors.text;
+            c.text_faint = colors.disabled;
+            c.icon_muted = colors.text;
+            c.icon_faint = colors.disabled;
+            c.bg_button_neutral = colors.button;
+            c.border_base = colors.button_text;
+            c.layer_01 = colors.window;
+            c.layer_02 = colors.window;
+            c.layer_03 = colors.window;
+            c.layer_04 = colors.window;
+            c.surface_base = colors.window;
+            c.surface_weak = colors.window;
+            c.surface_raised = colors.window;
+            c.surface_raised_base = colors.window;
+            c.surface_raised_hover = colors.window;
+            c.surface_disabled = colors.button;
+            for role in [&mut c.info, &mut c.success, &mut c.warning, &mut c.danger] {
+                *role = StateColors { bg: colors.window, fg: colors.text, border: colors.text, icon: colors.text };
+            }
+            return kit.adapt_to_cx(cx);
+        }
+        match cx.dynamic_palette_for_appearance(dark) {
+            Some(palette) => Kit::from_dynamic_palette(palette).adapt_to_cx(cx),
+            None => Kit::for_cx(dark, cx),
+        }
+    }
+
+    /// Builds a kit from one Material You scheme. Neutral variant supplies muted ink,
+    /// secondary colours the information container and tertiary marks keyboard focus.
+    /// Use [`Kit::dynamic_for_cx`] in a view to respect forced colours automatically.
+    pub fn from_dynamic_palette(palette: hobel::DynamicPalette) -> Kit {
+        let seed = PaletteSeed::from_dynamic_palette(palette);
+        let focus = readable(seed.bg, palette.tertiary, 3.0);
+        let mut kit = Kit::from_palette_focus(seed, PaletteFocus::Custom(focus));
+        let muted = readable(seed.bg, palette.on_surface_variant, 4.5);
+        let c = &mut kit.c;
+        c.text_muted = muted;
+        c.text_weak = muted;
+        c.icon_muted = muted;
+        c.std_icon = muted;
+        let secondary = palette.secondary.alpha(1.0);
+        let bg = mix_oklab(seed.bg, secondary, 0.12);
+        c.info = StateColors {
+            bg,
+            fg: readable(bg, secondary, 4.5),
+            border: mix_oklab(seed.bg, secondary, 0.35),
+            icon: readable(bg, secondary, 3.0),
+        };
+        kit
+    }
+}
 
 impl Kit {
     /// Derives surfaces, text, borders, states and elevation from three theme colours.

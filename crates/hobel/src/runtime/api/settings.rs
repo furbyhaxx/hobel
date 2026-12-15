@@ -134,6 +134,11 @@ impl<S: 'static> Runtime<S> {
     #[inline(always)]
     pub fn set_system_accent(&mut self, accent: crate::SystemAccent) { self.core_mut().set_system_accent(accent); }
 
+    /// Sets Material You colours in `[light, dark]` order, or clears them with `None`.
+    pub fn set_dynamic_palette(&mut self, palette: Option<[crate::DynamicPalette; 2]>) {
+        self.core_mut().set_dynamic_palette(palette);
+    }
+
     #[inline(always)]
     pub fn set_full_keyboard_access(&mut self, on: bool) { self.core_mut().set_full_keyboard_access(on); }
 

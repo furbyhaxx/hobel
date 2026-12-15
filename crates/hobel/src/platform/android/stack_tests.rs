@@ -1089,7 +1089,7 @@ fn android_window_focus_visibility_and_memory_hooks_run_in_order() {
 fn android_preference_changes_reach_the_view_and_persist_when_a_page_is_covered() {
     use super::preferences::{accent_from_argb, Preferences};
     clear_thread_opened();
-    type Observed = Arc<Mutex<Option<(f32, bool, bool, crate::Color)>>>;
+    type Observed = Arc<Mutex<Option<(f32, bool, bool, crate::Color, Option<crate::Color>)>>>;
     let observed = Observed::default();
     let app_observed = observed.clone();
     let app = App::new(AppSpec::new(
@@ -1102,6 +1102,7 @@ fn android_preference_changes_reach_the_view_and_persist_when_a_page_is_covered(
                 cx.system_reduced_motion(),
                 cx.system_increased_contrast(),
                 cx.accent(),
+                cx.dynamic_palette().map(|p| p.tertiary),
             ));
             el()
         },
@@ -1124,6 +1125,7 @@ fn android_preference_changes_reach_the_view_and_persist_when_a_page_is_covered(
         reduced_motion: true,
         increased_contrast: true,
         accent,
+        dynamic_palette: Some([-1; 12]),
         round_screen: true,
         hardware_keyboard: true,
     });
@@ -1132,7 +1134,7 @@ fn android_preference_changes_reach_the_view_and_persist_when_a_page_is_covered(
     stack.step_top_frame(0.0);
     assert_eq!(
         *observed.lock().unwrap(),
-        Some((1.5, true, true, accent.accent(false)))
+        Some((1.5, true, true, accent.accent(false), Some(crate::Color::WHITE)))
     );
 }
 

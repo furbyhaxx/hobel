@@ -213,6 +213,52 @@ fn a_titlebar_inset_change_rebuilds_the_view() {
     assert_eq!(titled.titlebar_inset(), 0.0);
 }
 
+fn dynamic_schemes() -> [crate::DynamicPalette; 2] {
+    let light = crate::DynamicPalette {
+        primary: Color::BLACK, secondary: Color::BLACK, tertiary: Color::BLACK,
+        surface: Color::WHITE, on_surface: Color::BLACK, on_surface_variant: Color::BLACK,
+    };
+    [light, crate::DynamicPalette { surface: Color::BLACK, on_surface: Color::WHITE, ..light }]
+}
+
+#[test]
+fn dynamic_palette_rebuilds_memos_even_when_only_a_secondary_tone_changes() {
+    let mut app = crate::test::TestApp::phone(std::cell::Cell::new(None), |seen, cx| {
+        crate::memo("palette", 0, || {
+            seen.set(cx.dynamic_palette());
+            el()
+        })
+    });
+    assert_eq!(app.state().get(), None);
+    let [light, mut dark] = dynamic_schemes();
+    app.set_dynamic_palette(Some([light, dark]));
+    assert_eq!(app.state().get(), Some(dark));
+    dark.secondary = Color::WHITE;
+    app.set_dynamic_palette(Some([light, dark]));
+    assert_eq!(app.state().get(), Some(dark));
+    app.set_dark(false);
+    assert_eq!(app.state().get(), Some(light));
+    app.set_dynamic_palette(None);
+    assert_eq!(app.state().get(), None);
+}
+
+#[test]
+fn dynamic_palette_tracks_absence_and_appearance_outside_memos() {
+    let mut app = crate::test::TestApp::phone(std::cell::RefCell::new(crate::Reads::default()), |reads, cx| {
+        *reads.borrow_mut() = crate::tracked_reads(|| cx.dynamic_palette()).1;
+        el()
+    });
+    let missing = app.state().borrow().clone();
+    let [light, dark] = dynamic_schemes();
+    app.set_dynamic_palette(Some([light, dark]));
+    assert!(missing.changed());
+    let present = app.state().borrow().clone();
+    app.set_dynamic_palette(Some([light, dark]));
+    assert!(!present.changed());
+    app.set_dark(false);
+    assert!(present.changed());
+}
+
 #[test]
 fn a_new_system_accent_rebuilds_the_view_and_its_memos() {
     // Widths stand in for colours: the view draws what it read.
