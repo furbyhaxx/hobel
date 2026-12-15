@@ -331,7 +331,7 @@ impl Swipe {
             pointer(client, "up", self.to)
         })();
         if result.is_err() {
-            let _ = pointer(client, "cancel", last);
+            let _ = pointer(client, "cancel", last).ok();
         }
         result
     }

@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn install_writes_self_contained_copies_and_claude_symlink() {
         let tmp = std::env::temp_dir().join(format!("hobel-cli-skill-test-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&tmp);
+        let _ = fs::remove_dir_all(&tmp).ok();
         let dest = tmp.join(".agents/skills");
 
         let installed = install_skills(&dest, &[], true).expect("install should succeed");
@@ -238,6 +238,6 @@ mod tests {
         );
         assert!(install_skills(&dest, &["hobel-unknown".into()], false).is_err());
 
-        let _ = fs::remove_dir_all(&tmp);
+        let _ = fs::remove_dir_all(&tmp).ok();
     }
 }

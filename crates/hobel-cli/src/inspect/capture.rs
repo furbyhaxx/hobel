@@ -205,7 +205,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), CliError> {
     drop(file);
     let result = result.and_then(|()| fs::rename(&tmp, path));
     if result.is_err() {
-        let _ = fs::remove_file(&tmp);
+        let _ = fs::remove_file(&tmp).ok();
     }
     result.map_err(|err| path_error(path, err))
 }

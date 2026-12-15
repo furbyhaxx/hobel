@@ -74,7 +74,7 @@ fn base64(bytes: &[u8], encoded_len: usize) -> String {
 }
 
 fn respond(reply: Stream, result: Result<Response, String>) {
-    let _ = reply.send(result.unwrap_or_else(Response::Error));
+    let _ = reply.send(result.unwrap_or_else(Response::Error)).ok();
 }
 
 fn worker(reply: Stream, job: impl FnOnce() -> Result<Response, String> + Send + 'static) {

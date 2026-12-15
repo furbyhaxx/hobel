@@ -428,7 +428,7 @@ fn invalid_loopback_credentials_never_reach_the_runtime() {
             .unwrap();
         let request = format!("{prefix}{}\n", Request::Snapshot.json());
         client.write_all(request.as_bytes()).unwrap();
-        let _ = client.shutdown(Shutdown::Write);
+        let _ = client.shutdown(Shutdown::Write).ok();
         let mut bytes = Vec::new();
         match client.read_to_end(&mut bytes) {
             Ok(_) => {}

@@ -5,7 +5,7 @@ mod model;
 mod view;
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, UNIX_EPOCH};
 
 use hobel::alarms::{self, AlarmClock, Entry, When};
 use hobel::{App, AppHandle, AppSpec};
@@ -59,7 +59,7 @@ impl Default for Clock {
 
 fn new_id() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let nanos = SystemTime::now()
+    let nanos = hobel::time::system_now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();

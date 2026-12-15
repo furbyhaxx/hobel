@@ -71,9 +71,11 @@ fn tcp_session(
     let token = if let Some(token) = &args.token {
         token
     } else {
-        let value = std::env::var("HOBEL_INSPECT_TOKEN").map_err(|_| {
-            CliError::usage("provide the inspector token via HOBEL_INSPECT_TOKEN or --token")
-        })?;
+        let value = std::env::var_os("HOBEL_INSPECT_TOKEN")
+            .and_then(|value| value.into_string().ok())
+            .ok_or_else(|| {
+                CliError::usage("provide the inspector token via HOBEL_INSPECT_TOKEN or --token")
+            })?;
         from_env = InspectToken::new(value)?;
         &from_env
     };

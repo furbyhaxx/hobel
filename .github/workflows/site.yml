@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   deploy:
+    if: vars.CLOUDFLARE_TOKEN_URL != ''
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'dev' && 'dev' || 'release' }}
     permissions:

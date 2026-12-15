@@ -5,7 +5,7 @@ use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::num::NonZeroU16;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::CliError;
 use crate::args::InspectArgs;
@@ -284,7 +284,7 @@ impl IosForward {
     }
 
     fn connect(&mut self) -> Result<TcpStream, CliError> {
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = crate::monotonic_now() + Duration::from_secs(5);
         loop {
             if let Some(status) = self
                 .child
@@ -299,7 +299,7 @@ impl IosForward {
                 Ok(stream) => return Ok(stream),
                 Err(err)
                     if err.kind() == io::ErrorKind::ConnectionRefused
-                        && Instant::now() < deadline =>
+                        && crate::monotonic_now() < deadline =>
                 {
                     std::thread::sleep(Duration::from_millis(20));
                 }
@@ -316,8 +316,8 @@ impl IosForward {
 
 impl Drop for IosForward {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        let _ = self.child.kill().ok();
+        let _ = self.child.wait().ok();
     }
 }
 

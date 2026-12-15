@@ -99,7 +99,7 @@ fn adb_forward_is_removed_on_a_session_error() {
     struct Cleanup(std::path::PathBuf);
     impl Drop for Cleanup {
         fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
+            let _ = fs::remove_dir_all(&self.0).ok();
         }
     }
     let _cleanup = Cleanup(root.clone());
