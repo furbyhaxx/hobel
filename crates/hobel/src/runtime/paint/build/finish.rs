@@ -337,7 +337,9 @@ impl RuntimeCore {
                 dy += (r_exact[1] / s - rect_pt[1]) / sc;
             }
             let (mut cover_offset, mut outer) = (pcold.cover, pcold.outer);
-            let scale_motion = if cover.is_some() { ScaleMotion::Moving } else { scale_motion };
+            let stretched = n.scroll.is_some() && self.scroll.scrolls.get(&n.id)
+                .is_some_and(|st| pose::stretch_content(st, rect_pt, &mut scale, &mut anchor_to));
+            let scale_motion = if cover.is_some() || stretched { ScaleMotion::Moving } else { scale_motion };
             if let Some((k, c)) = cover {
                 clip = intersect(clip, r);
                 hit_clip = intersect(hit_clip, r);

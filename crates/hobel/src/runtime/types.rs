@@ -123,7 +123,7 @@ impl crate::cold::Empty for NodeCold {
         above: None, above_boundary: None, dropdown_width: false, resolved_anchor: None,
         scroll: None,
         scroll_axes: crate::el::ScrollAxes::Y,
-        scroll_edges: crate::el::ScrollEdges { fade: 0.0, fade_style: crate::el::FadeStyle::SMOOTH, margin: 0.0, anchor: false, no_anchor: false },
+        scroll_edges: crate::el::ScrollEdges { overscroll: crate::Overscroll::Auto, fade: 0.0, fade_style: crate::el::FadeStyle::SMOOTH, margin: 0.0, anchor: false, no_anchor: false },
         wheel_scrolls: None,
         sticky: None,
         growth: None,
@@ -403,6 +403,7 @@ impl GlideTo {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ScrollState {
+    pub(super) stretch: scroll_touch::Stretch,
     pub(crate) offset: f64,
     /// What moves it, with the hand's latches for this frame (`runtime/scroll/mode.rs`).
     pub(super) mode: ScrollMode,

@@ -1,7 +1,8 @@
-//! Touch scrolling: a finger pans the scroll viewport under it, rubber-bands past its ends,
+//! Touch scrolling: a finger pans the scroll viewport under it, pulls against its edges,
 //! and flings it on with momentum, on every platform that reports touches (`runtime/input/touch.rs`
 //! turns touches into presses, drags and these pans).
 use super::*;
+use crate::Overscroll;
 use crate::machine::Effects;
 use crate::runtime::scroll_mode::{self as mode, Event as ModeEvent};
 
@@ -63,6 +64,8 @@ pub(in crate::runtime) enum TouchEvent {
     Tick { id: NodeId, horizontal: bool, overflow: f64, dt: f32 },
     /// A settling viewport is still moving (`true`) or has come to rest (`false`).
     Settled { moving: bool },
+    /// Forget travel absorbed by a hard edge so reversing direction scrolls immediately.
+    Clamped { over: f64 },
 }
 
 /// What carrying out a transition does to the scroll viewports.
@@ -136,6 +139,10 @@ pub(in crate::runtime) fn step(state: &mut Option<TouchScroll>, event: TouchEven
                 Effects::one(TouchEffect::Hold { id, horizontal, overflow })
             }
         }
+        (Some(TouchScroll::Dragging { id, origin, horizontal }), TouchEvent::Clamped { over }) => {
+            *state = Some(TouchScroll::Dragging { id, origin: origin - over, horizontal });
+            Effects::none()
+        }
         (Some(t), TouchEvent::Settled { moving: false }) if t.coasting() => {
             *state = None;
             Effects::none()
@@ -153,18 +160,66 @@ fn rebound(offset: f64, velocity: f32, target: f64, dt: f32) -> (f64, f32) {
     (target + (displacement + b * dt) * decay, ((f64::from(velocity) - 14.0 * b * dt) * decay) as f32)
 }
 
+/// Signed pull in points on the pan's single axis. The spring never moves the scroll offset.
+#[derive(Clone, Copy, Debug, Default)]
+pub(in crate::runtime) struct Stretch {
+    pub(in crate::runtime) pull: f32,
+    pub(in crate::runtime) horizontal: bool,
+    velocity: f32,
+}
+
+impl Stretch {
+    pub(in crate::runtime) fn distance(self, horizontal: bool) -> f64 {
+        if self.horizontal == horizontal { f64::from(self.pull) } else { 0.0 }
+    }
+
+    /// Solve the exponential fling at impact and spend the rest of the frame on the spring.
+    fn impact(horizontal: bool, velocity: f32, travel: f32, dt: f32) -> Self {
+        let impact = velocity - travel * SCROLL_DECAY;
+        let remaining = dt + (impact / velocity).ln() / SCROLL_DECAY;
+        let mut stretch = Self { horizontal, pull: 0.0, velocity: impact };
+        stretch.advance(remaining.max(0.0));
+        stretch
+    }
+
+    fn advance(&mut self, dt: f32) {
+        let (pull, velocity) = rebound(f64::from(self.pull), self.velocity, 0.0, dt);
+        if pull * f64::from(self.pull) < 0.0 || (pull.abs() < 0.1 && velocity.abs() < 1.0) {
+            *self = Self::default();
+        } else {
+            self.pull = pull as f32;
+            self.velocity = velocity;
+        }
+    }
+
+    /// Resist small pulls gently and approach at most 12% magnification.
+    pub(in crate::runtime) fn scale(self, extent: f32) -> f32 {
+        let d = self.pull.abs();
+        1.0 + 0.12 * d / (extent.max(1.0) * 0.4 + d)
+    }
+}
+
 impl RuntimeCore {
+    fn overscroll(&self, id: NodeId) -> Overscroll {
+        if self.reduced_motion || self.settled { return Overscroll::Clamp; }
+        match self.tree.node_index.get(&id).map(|&i| self.tree.nodes[i].scroll_edges.overscroll).unwrap_or_default() {
+            Overscroll::Auto if cfg!(target_os = "android") => Overscroll::Stretch,
+            Overscroll::Auto => Overscroll::RubberBand,
+            policy => policy,
+        }
+    }
+
     /// A touch went down: it stops the momentum of the viewports under it and holds the
     /// vertical one until the pan picks its axis (`touch_scroll_pan`). A horizontal one still
     /// settling from an earlier touch (momentum or its edge return) holds where the finger
     /// caught it instead.
     pub(in crate::runtime) fn touch_scroll_start(&mut self, x: f32, y: f32) -> Option<NodeId> {
-        let across = self.scroll_at_axis(x, y, true).and_then(|id| self.scroll.scrolls.get(&id).map(|st| (id, st.x.offset)));
+        let across = self.scroll_at_axis(x, y, true).and_then(|id| self.scroll.scrolls.get(&id).map(|st| (id, st.x.offset + st.stretch.distance(true))));
         let vertical = self.scroll_at(x, y);
         if let Some(id) = vertical && let Some(st) = self.scroll.scrolls.get_mut(&id) {
             st.fold_slack();
         }
-        let held = vertical.and_then(|id| self.scroll.scrolls.get(&id).map(|st| (id, st.offset)));
+        let held = vertical.and_then(|id| self.scroll.scrolls.get(&id).map(|st| (id, st.offset + st.stretch.distance(false))));
         self.step_touch(TouchEvent::Down { across, vertical: held });
         vertical
     }
@@ -176,7 +231,7 @@ impl RuntimeCore {
         let across = horizontal
             .then(|| self.scroll_at_axis(x, y, true))
             .flatten()
-            .and_then(|id| self.scroll.scrolls.get(&id).map(|st| (id, st.x.offset)));
+            .and_then(|id| self.scroll.scrolls.get(&id).map(|st| (id, st.x.offset + st.stretch.distance(true))));
         let held = vertical.and_then(|id| self.scroll.scrolls.get(&id).map(|st| (id, st.offset)));
         self.step_touch(TouchEvent::Pan { horizontal, across, vertical: held });
         match across {
@@ -205,7 +260,14 @@ impl RuntimeCore {
 
     /// Step the pan and carry out what the transition asked for.
     fn step_touch(&mut self, event: TouchEvent) {
+        let previous = self.pointer.touch_scroll();
         let effects = step(self.pointer.touch_scroll_mut(), event);
+        if let Some(old) = previous
+            && !self.pointer.touch_scroll().is_some_and(|t| t.id() == old.id() && t.horizontal() == old.horizontal())
+            && let Some(st) = self.scroll.scrolls.get_mut(&old.id())
+        {
+            st.stretch = Stretch::default();
+        }
         let _ = self.apply_touch(effects);
     }
 
@@ -222,11 +284,21 @@ impl RuntimeCore {
                     if let Some(st) = self.scroll.scrolls.get_mut(&id) && matches!(st.x.motion, XMotion::Momentum(_) | XMotion::Wheel(_)) { st.x.motion = XMotion::Rest; }
                 }
                 TouchEffect::Fling { id, horizontal, velocity } => {
+                    let policy = self.overscroll(id);
                     let Some(st) = self.scroll.scrolls.get_mut(&id) else { continue };
                     let v = f64::from(velocity.clamp(-8000.0, 8000.0));
-                    if horizontal { st.x.set_coast(st.x.toward(v) as f32) } else { st.mode = st.mode.to_momentum(-v as f32) }
+                    let mut v = if horizontal { st.x.toward(v) as f32 } else { -v as f32 };
+                    let (offset, max) = st.axis(horizontal);
+                    if policy != Overscroll::RubberBand && ((*offset <= 0.0 && v < 0.0) || (*offset >= max && v > 0.0) || st.stretch.pull != 0.0) {
+                        if policy == Overscroll::Stretch {
+                            st.stretch = Stretch { horizontal, velocity: v, ..st.stretch };
+                        }
+                        v = 0.0;
+                    }
+                    if horizontal { st.x.set_coast(v) } else { st.mode = st.mode.to_momentum(v) }
                 }
                 TouchEffect::Pan { id, origin, horizontal, d } => {
+                    let policy = self.overscroll(id);
                     let Some(st) = self.scroll.scrolls.get_mut(&id) else { continue };
                     let toward = if horizontal { st.x.toward(f64::from(d)) } else { -f64::from(d) };
                     let (offset, max) = st.axis(horizontal);
@@ -234,17 +306,31 @@ impl RuntimeCore {
                     let to = origin + toward;
                     let edge = to.clamp(0.0, max);
                     let over = to - edge;
-                    *offset = edge + over * 0.55 / (1.0 + over.abs() * 0.55 / 300.0);
+                    *offset = if policy == Overscroll::RubberBand {
+                        edge + over * 0.55 / (1.0 + over.abs() * 0.55 / 300.0)
+                    } else {
+                        edge
+                    };
                     let moved = (*offset - before).abs() > 1e-6;
+                    if policy == Overscroll::Clamp && over != 0.0 {
+                        let _ = step(self.pointer.touch_scroll_mut(), TouchEvent::Clamped { over });
+                    }
+                    st.stretch = if policy == Overscroll::Stretch && over != 0.0 {
+                        Stretch { pull: over as f32, horizontal, velocity: 0.0 }
+                    } else {
+                        Stretch::default()
+                    };
                     if !horizontal { st.mode = st.mode.to_rest(); }
                     st.moved();
                     if moved { st.note_source(crate::ScrollSource::Direct); }
                     self.pointer.scroll_cancels_press(&self.tree, id);
                 }
                 TouchEffect::Hold { id, horizontal, overflow } => {
+                    let policy = self.overscroll(id);
                     let Some(st) = self.scroll.scrolls.get_mut(&id) else { continue };
                     if horizontal { st.x.max = overflow.max(0.0); } else { st.max = overflow.max(0.0); }
-                    if self.reduced_motion || self.settled {
+                    if policy != Overscroll::Stretch { st.stretch = Stretch::default(); }
+                    if policy != Overscroll::RubberBand {
                         let (offset, max) = st.axis(horizontal);
                         *offset = offset.clamp(0.0, max);
                     }
@@ -252,11 +338,13 @@ impl RuntimeCore {
                     active = Some(false);
                 }
                 TouchEffect::Coast { id, horizontal, overflow, dt } => {
+                    let policy = self.overscroll(id);
                     let moving = {
                         let Some(st) = self.scroll.scrolls.get_mut(&id) else { continue };
                         if horizontal { st.x.max = overflow.max(0.0); } else { st.max = overflow.max(0.0); }
                         let mut v = if horizontal { st.x.coast() } else { st.coast() };
                         let v0 = v;
+                        let mut stretch = if policy == Overscroll::Stretch { st.stretch } else { Stretch::default() };
                         let (offset, max) = st.axis(horizontal);
                         let before = *offset;
                         let edge = offset.clamp(0.0, max);
@@ -264,7 +352,12 @@ impl RuntimeCore {
                             *offset = edge;
                             v = 0.0;
                             if (*offset - before).abs() > 1e-6 { crate::ScrollSource::EdgeReturn } else { crate::ScrollSource::None }
-                        } else if *offset != edge {
+                        } else if stretch.pull != 0.0 || stretch.velocity != 0.0 {
+                            *offset = edge;
+                            stretch.advance(dt);
+                            v = 0.0;
+                            crate::ScrollSource::EdgeReturn
+                        } else if *offset != edge && policy == Overscroll::RubberBand {
                             (*offset, v) = rebound(*offset, v, edge, dt);
                             if (*offset - edge).abs() < 0.1 && v.abs() < 1.0 { *offset = edge; v = 0.0; }
                             if dt > 0.0 || (*offset - before).abs() > 1e-6 { crate::ScrollSource::EdgeReturn } else { crate::ScrollSource::None }
@@ -272,9 +365,20 @@ impl RuntimeCore {
                             let decay = (-SCROLL_DECAY * dt).exp();
                             *offset += f64::from(v * (1.0 - decay) / SCROLL_DECAY);
                             v *= decay;
+                            if policy != Overscroll::RubberBand {
+                                let bound = offset.clamp(0.0, max);
+                                if (*offset <= 0.0 && v < 0.0) || (*offset >= max && v > 0.0) {
+                                    if policy == Overscroll::Stretch {
+                                        stretch = Stretch::impact(horizontal, v0, (bound - edge) as f32, dt);
+                                    }
+                                    v = 0.0;
+                                }
+                                *offset = bound;
+                            }
                             if (*offset - before).abs() > 1e-6 { crate::ScrollSource::Momentum } else { crate::ScrollSource::None }
                         };
-                        let moving = v.abs() > 1.0 || *offset < 0.0 || *offset > max;
+                        let moving = v.abs() > 1.0 || *offset < 0.0 || *offset > max || stretch.pull != 0.0 || stretch.velocity != 0.0;
+                        st.stretch = stretch;
                         let _ = mode::step(&mut st.mode, ModeEvent::Coast { moving: v0.abs() > 1.0 || before != edge, source });
                         if horizontal { st.x.set_coast(v); } else if v != 0.0 { st.mode = st.mode.to_momentum(v); } else { st.halt(); }
                         moving

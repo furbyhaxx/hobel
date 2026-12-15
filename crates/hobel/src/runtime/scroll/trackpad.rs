@@ -309,6 +309,7 @@ impl RuntimeCore {
                 }
                 let (id, horizontal) = (current.id(), current.horizontal());
                 let in_bounds = if let Some(st) = self.scroll.scrolls.get_mut(&id) {
+                    st.stretch = scroll_touch::Stretch::default();
                     if horizontal {
                         st.x.motion = XMotion::Rest;
                         st.x.offset >= 0.0 && st.x.offset <= st.x.max
@@ -326,6 +327,7 @@ impl RuntimeCore {
             Some((id, horizontal)) => {
                 if current.id() == id && current.horizontal() == horizontal {
                     if let Some(st) = self.scroll.scrolls.get_mut(&id) {
+                        st.stretch = scroll_touch::Stretch::default();
                         if horizontal {
                             st.x.offset = st.x.offset.clamp(0.0, st.x.max);
                             st.x.motion = XMotion::Rest;
@@ -427,11 +429,11 @@ impl RuntimeCore {
             if let Some(st) = self.scroll.scrolls.get_mut(&id) {
                 let origin = if horizontal {
                     st.x.motion = XMotion::Rest;
-                    inv_rubber_band(st.x.offset, st.x.max)
+                    inv_rubber_band(st.x.offset, st.x.max) + st.stretch.distance(true)
                 } else {
                     st.fold_slack();
                     st.halt();
-                    inv_rubber_band(st.offset, st.max)
+                    inv_rubber_band(st.offset, st.max) + st.stretch.distance(false)
                 };
                 *self.pointer.touch_scroll_mut() = Some(scroll_touch::TouchScroll::Held { id, origin, horizontal });
             } else {
@@ -442,17 +444,12 @@ impl RuntimeCore {
 
     fn trackpad_release_catch(&mut self) {
         if let Some(scroll_touch::TouchScroll::Held { id, horizontal, .. }) = self.pointer.touch_scroll() {
-            let overscrolled = self.scroll.scrolls.get(&id).is_some_and(|st| {
-                if horizontal {
-                    st.x.offset < 0.0 || st.x.offset > st.x.max
-                } else {
-                    st.offset < 0.0 || st.offset > st.max
-                }
-            });
+            let overscrolled = self.trackpad_overscrolled(id, horizontal);
             if overscrolled && !self.reduced_motion && !self.settled {
                 *self.pointer.touch_scroll_mut() = Some(scroll_touch::TouchScroll::Coasting { id, horizontal });
             } else {
                 if let Some(st) = self.scroll.scrolls.get_mut(&id) {
+                    st.stretch = scroll_touch::Stretch::default();
                     if horizontal {
                         st.x.offset = st.x.offset.clamp(0.0, st.x.max);
                         st.x.motion = XMotion::Rest;
@@ -471,6 +468,7 @@ impl RuntimeCore {
             && (prev.id() != id || prev.horizontal() != horizontal)
             && let Some(st) = self.scroll.scrolls.get_mut(&prev.id())
         {
+            st.stretch = scroll_touch::Stretch::default();
             if prev.horizontal() {
                 st.x.offset = st.x.offset.clamp(0.0, st.x.max);
                 st.x.motion = XMotion::Rest;
@@ -485,13 +483,20 @@ impl RuntimeCore {
         };
         let origin = if horizontal {
             st.x.motion = XMotion::Rest;
-            inv_rubber_band(st.x.offset, st.x.max)
+            inv_rubber_band(st.x.offset, st.x.max) + st.stretch.distance(true)
         } else {
             st.fold_slack();
             st.mode = st.mode.to_rest();
-            inv_rubber_band(st.offset, st.max)
+            inv_rubber_band(st.offset, st.max) + st.stretch.distance(false)
         };
         *self.pointer.touch_scroll_mut() = Some(scroll_touch::TouchScroll::Dragging { id, origin, horizontal });
+    }
+
+    fn trackpad_overscrolled(&self, id: NodeId, horizontal: bool) -> bool {
+        self.scroll.scrolls.get(&id).is_some_and(|st| {
+            let (offset, max) = if horizontal { (st.x.offset, st.x.max) } else { (st.offset, st.max) };
+            st.stretch.distance(horizontal) != 0.0 || offset < 0.0 || offset > max
+        })
     }
 
     fn trackpad_end_pan(&mut self, id: NodeId, horizontal: bool, velocity: f32) {
@@ -499,13 +504,7 @@ impl RuntimeCore {
             self.interrupt_scroll_coast(Some((id, horizontal)));
             return;
         }
-        let overscrolled = self.scroll.scrolls.get(&id).is_some_and(|st| {
-            if horizontal {
-                st.x.offset < 0.0 || st.x.offset > st.x.max
-            } else {
-                st.offset < 0.0 || st.offset > st.max
-            }
-        });
+        let overscrolled = self.trackpad_overscrolled(id, horizontal);
         if velocity == 0.0 && !overscrolled {
             if !horizontal {
                 let stick = self.tree.node_index.get(&id)

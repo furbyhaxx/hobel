@@ -98,6 +98,7 @@ pub use rare::{ImePurpose, OptionAsAlt};
 pub(crate) use rare::{ElCold, ElFlags, RoleTag, VirtualFlat};
 pub use hobel_motion::Cycle;
 pub(crate) use scroll::FadeStyle;
+pub use scroll::Overscroll;
 pub use scroll::ScrollFade;
 pub use scroll::ScrollSpec;
 pub(crate) use scroll::{AtBottomFn, ScrollAxes, ScrollEdges, VisibleRowsFn};

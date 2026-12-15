@@ -1,4 +1,3 @@
-- B-0030 feature P2 — Add Android-native stretch/clamp overscroll physics → .project/backlog/B-0030-android-overscroll-stretch.md
 - B-0033 feature P3 — Expose stylus tool identity, pressure, and tilt on Android → .project/backlog/B-0033-android-stylus-pressure-tilt.md
 - B-0034 feature P3 — Support IME rich content insertion (commitContent) on Android → .project/backlog/B-0034-android-ime-commit-content.md
 - B-0035 feature P3 — Support wide-gamut (Display P3) surfaces on Android → .project/backlog/B-0035-android-wide-color.md

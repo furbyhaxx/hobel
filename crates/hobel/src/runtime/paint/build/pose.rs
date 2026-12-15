@@ -2,6 +2,22 @@
 //! settling, sticky frame bounds, matched-flight cover, and loop wake scheduling.
 use super::*;
 
+/// Compose around the pulled edge in window points, after the viewport clip is fixed.
+pub(super) fn stretch_content(st: &ScrollState, rect: [f32; 4], scale: &mut f32, anchor_to: &mut [f32; 2]) -> bool {
+    let stretch = st.stretch;
+    if stretch.pull == 0.0 { return false; }
+    let axis = usize::from(!stretch.horizontal);
+    let trailing = (stretch.pull > 0.0) ^ (stretch.horizontal && st.x.flow == crate::el::Flow::Rtl);
+    let mut pivot = [(rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5];
+    pivot[axis] = rect[axis + 2 * usize::from(trailing)];
+    let k = stretch.scale((rect[axis + 2] - rect[axis]) / scale.max(1e-4));
+    for i in 0..2 {
+        anchor_to[i] = pivot[i] + (anchor_to[i] - pivot[i]) * k;
+    }
+    *scale *= k;
+    true
+}
+
 #[inline(always)]
 pub(super) fn step_static_scale(
     static_scales: &mut HashMap<NodeId, ScaleSettle>,

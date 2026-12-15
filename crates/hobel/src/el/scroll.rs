@@ -4,6 +4,15 @@
 use super::*;
 
 impl El {
+    /// Choose how touch pans and flings behave at either edge of this viewport.
+    /// Applies to both axes of [`El::scroll_xy`]. For example, use
+    /// `col().scroll(ScrollSpec::default()).scroll_overscroll(Overscroll::Clamp)`
+    /// to stop at the edge on every platform.
+    pub fn scroll_overscroll(mut self, policy: Overscroll) -> Self {
+        self.cold_mut().scroll_edges.overscroll = policy;
+        self
+    }
+
     /// A vertical scroll viewport over its children.
     ///
     /// The viewport needs a bounded height to scroll: a fixed `.h(..)`, or a `.grow(1.0)` share
@@ -371,6 +380,20 @@ impl ScrollFade {
     }
 }
 
+/// Edge behavior for [`El::scroll_overscroll`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Overscroll {
+    /// Stretch on Android. Other platforms retain rubber-band touch scrolling.
+    #[default]
+    Auto,
+    /// Allow resisted travel beyond the edge, then spring back.
+    RubberBand,
+    /// Hold the offset at the edge and stretch the content. Reduced motion disables the stretch.
+    Stretch,
+    /// Stop at the edge without moving or stretching the content beyond it.
+    Clamp,
+}
+
 /// A vertical scroll viewport.
 ///
 /// Use [`ScrollSpec::default`] for a plain vertical scroll view and [`ScrollSpec::stick_bottom`]
@@ -410,6 +433,7 @@ impl ScrollSpec {
 /// `El::scroll_anchor` and `El::no_scroll_anchor`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct ScrollEdges {
+    pub(crate) overscroll: Overscroll,
     /// Fade width (points) for the top and bottom edges; 0 for none.
     pub(crate) fade: f32,
     /// How the fade follows the content hidden under each edge (`El::scroll_fade`).
