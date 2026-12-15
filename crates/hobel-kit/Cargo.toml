@@ -25,8 +25,8 @@ wasmi = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = { workspace = true, optional = true }
-wasm-bindgen = { workspace = true, optional = true }
-web-sys = { workspace = true, optional = true, features = ["Blob", "BlobPropertyBag", "ErrorEvent", "MessageEvent", "Url", "Window", "Worker"] }
+wasm-bindgen = { workspace = true }
+web-sys = { workspace = true, features = ["Blob", "BlobPropertyBag", "ErrorEvent", "EventTarget", "History", "Location", "MessageEvent", "PopStateEvent", "Url", "Window", "Worker"] }
 
 [features]
 default = ["syntax"]
@@ -48,8 +48,6 @@ math = [
     "dep:tiny-skia",
     "dep:wasmi",
     "dep:js-sys",
-    "dep:wasm-bindgen",
-    "dep:web-sys",
 ]
 # Phase timings for the headless benches (`markdown_resize`).
 frame-profile = ["hobel/frame-profile"]
