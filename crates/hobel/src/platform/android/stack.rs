@@ -315,6 +315,12 @@ impl PageStack {
         self.top_page().map_or(true, AndroidPage::srgb_blend)
     }
 
+
+    // All pages share the activity's window and its root app's color policy.
+    pub(crate) fn wide_color(&self, display_supports_wide: bool) -> bool {
+        display_supports_wide && self.slots.first().and_then(Option::as_deref).is_some_and(AndroidPage::wide_color)
+    }
+
     #[cfg(any(target_os = "android", test))]
     pub(crate) fn top_transparent(&self) -> bool {
         self.top_page().is_some_and(AndroidPage::transparent)

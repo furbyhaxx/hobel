@@ -218,39 +218,35 @@ pub(crate) fn present_mode(
     present_mode_with(modes, frame_callback_paced, true, ALLOW_NO_VSYNC)
 }
 
-/// Whether `config` is an active wide-color extended-range linear sRGB surface
-/// (`Rgba16Float` + `ExtendedSrgbLinear`, blending in linear light).
+/// Wide surfaces blend in linear light, including before Display P3 encoding.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) const fn is_wide_color_config(config: &wgpu::SurfaceConfiguration) -> bool {
     matches!(config.format, wgpu::TextureFormat::Rgba16Float)
-        && matches!(config.color_space, wgpu::SurfaceColorSpace::ExtendedSrgbLinear)
+        && matches!(config.color_space, wgpu::SurfaceColorSpace::ExtendedSrgbLinear | wgpu::SurfaceColorSpace::DisplayP3)
 }
 
 /// Selects the surface `(format, view_formats, color_space)` from `caps` for `srgb_blend` and
 /// optional `wide_color`.
 ///
-/// When `wide_color && allow_wide_color` and `caps` advertises `EXTENDED_SRGB_LINEAR` on
-/// `Rgba16Float` (macOS Metal / wgpu-hal Metal), chooses `Rgba16Float` with
-/// `SurfaceColorSpace::ExtendedSrgbLinear` so out-of-sRGB-gamut Display P3 colours render in
-/// linear light without clamping. Otherwise keeps the standard 8-bit sRGB / non-sRGB choice.
+/// Only select a float surface if it supports the platform’s exact output color space.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn select_surface_format(
     caps: &wgpu::SurfaceCapabilities,
     srgb_blend: bool,
     wide_color: bool,
-    allow_wide_color: bool,
+    wide_space: Option<wgpu::SurfaceColorSpace>,
 ) -> Option<(wgpu::TextureFormat, Vec<wgpu::TextureFormat>, wgpu::SurfaceColorSpace)> {
     let first = *caps.formats.first()?;
-    if wide_color && allow_wide_color {
+    if let Some(space) = wide_space.filter(|_| wide_color) {
         let supports_wide = caps.format_capabilities.iter().any(|fc| {
             fc.format == wgpu::TextureFormat::Rgba16Float
-                && fc.color_spaces.contains(wgpu::SurfaceColorSpaces::EXTENDED_SRGB_LINEAR)
+                && space.to_color_spaces().is_some_and(|flag| fc.color_spaces.contains(flag))
         });
         if supports_wide {
             return Some((
                 wgpu::TextureFormat::Rgba16Float,
                 Vec::new(),
-                wgpu::SurfaceColorSpace::ExtendedSrgbLinear,
+                space,
             ));
         }
     }
@@ -284,8 +280,8 @@ pub(crate) fn surface_config(
 }
 
 /// [`surface_config`] with opt-in wide-color (`App::wide_color`) and vsync opt-out
-/// (`App::vsync`): on macOS, `wide_color` selects `Rgba16Float` with
-/// `SurfaceColorSpace::ExtendedSrgbLinear` when advertised; on every desktop platform (macOS,
+/// (`App::vsync`): on macOS and Android, `wide_color` selects `Rgba16Float` with
+/// extended linear sRGB or Display P3 respectively; on every desktop platform (macOS,
 /// Windows, and desktop Unix/Linux), `vsync == false` selects `PresentMode::AutoNoVsync`
 /// (resolving `Immediate -> Mailbox -> Fifo` per surface capabilities, and disabling
 /// `CAMetalLayer.displaySyncEnabled` on macOS). Mobile platforms and the web keep their defaults.
@@ -307,8 +303,14 @@ pub(crate) fn surface_config_with(
     // such requests and 52 round trips; asked once, after 16 and 32. What follows is
     // `get_default_config`'s answer.
     let caps = surface.get_capabilities(adapter);
-    let (format, view_formats, color_space) =
-        select_surface_format(&caps, srgb_blend, wide_color, cfg!(target_os = "macos"))?;
+    let wide_space = if cfg!(target_os = "macos") {
+        Some(wgpu::SurfaceColorSpace::ExtendedSrgbLinear)
+    } else if cfg!(target_os = "android") {
+        Some(wgpu::SurfaceColorSpace::DisplayP3)
+    } else {
+        None
+    };
+    let (format, view_formats, color_space) = select_surface_format(&caps, srgb_blend, wide_color, wide_space)?;
     let mut config = wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         format,
@@ -347,8 +349,7 @@ pub(crate) fn blend_target(format: wgpu::TextureFormat, srgb_blend: bool) -> wgp
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn reblend_core(surface: &wgpu::Surface, gpu: &Gpu, config: &mut wgpu::SurfaceConfiguration,
     renderer: &mut Renderer, alpha: &mut Option<crate::render::surface_alpha::AlphaSurface>, rt: &mut RuntimeCore) -> bool {
-    // Wide-color `Rgba16Float` + `ExtendedSrgbLinear` surfaces always blend in linear light so
-    // out-of-sRGB-gamut channels (negative or > 1.0) are preserved without sRGB clamping.
+    // Linear blending preserves out-of-sRGB-gamut channels until presentation.
     if is_wide_color_config(config) {
         rt.set_srgb_blend(false);
         renderer.set_srgb_blend(false);

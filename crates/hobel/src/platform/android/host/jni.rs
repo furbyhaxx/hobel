@@ -56,7 +56,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
             jni_method(c"nativeInit", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", native_init as *const () as *mut c_void),
             jni_method(c"nativeStartInspector", c"(ZILjava/lang/String;)V", native_start_inspector as *const () as *mut c_void),
             jni_method(c"nativeInspectWake", c"()V", native_inspect_wake as *const () as *mut c_void),
-            jni_method(c"nativeSurfaceCreated", c"(Landroid/view/Surface;IIFZ)V", native_surface_created as *const () as *mut c_void),
+            jni_method(c"nativeSurfaceCreated", c"(Landroid/view/Surface;IIFZZ)Z", native_surface_created as *const () as *mut c_void),
             jni_method(c"nativeSurfaceChanged", c"(IIF)V", native_surface_changed as *const () as *mut c_void),
             jni_method(c"nativeSurfaceDestroyed", c"()V", native_surface_destroyed as *const () as *mut c_void),
             jni_method(c"nativeFrame", c"(J)V", native_frame as *const () as *mut c_void),
@@ -356,15 +356,17 @@ unsafe extern "system" fn native_inspect_wake(_env: *mut JNIEnv, _this: jobject)
 
 unsafe extern "system" fn native_surface_created(
     env: *mut JNIEnv, this: jobject, surface: jobject, width: jint, height: jint, density: jfloat, dark: jboolean,
-) {
-    jni_guard((), || {
-        if surface.is_null() { return; }
+    display_wide_color: jboolean,
+) -> jboolean {
+    jni_guard(JNI_FALSE, || {
+        if surface.is_null() { return JNI_FALSE; }
         // SAFETY: `env` and `surface` are valid JNI handles for `android.view.Surface`.
         let win = unsafe { ndk_sys::ANativeWindow_fromSurface(env, surface) };
         if win.is_null() {
             eprintln!("hobel: ANativeWindow_fromSurface returned null");
-            return;
+            return JNI_FALSE;
         }
+        super::with_host_mut(|host| host.display_wide_color = display_wide_color != JNI_FALSE);
         let _ = dispatch(
             env,
             this,
@@ -376,6 +378,11 @@ unsafe extern "system" fn native_surface_created(
             },
             win,
         );
+        if super::with_host_mut(|host| host.surface.as_ref().is_some_and(|surface| surface.wide_color())) == Some(true) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
     })
 }
 

@@ -696,14 +696,14 @@ impl<S: 'static> App<S> {
         self
     }
 
-    /// Opt into wide-color extended-range linear sRGB output (`Rgba16Float` with
-    /// `kCGColorSpaceExtendedLinearSRGB` and EDR enabled on macOS) so Display P3 colours
+    /// Opt into wide-color output (extended-range linear sRGB with EDR on macOS,
+    /// Display P3 on Android API 26+ with a wide-gamut screen and Vulkan float surface) so colours
     /// ([`Color::p3`](crate::Color::p3), [`oklch_wide`](crate::oklch_wide)) render outside the
     /// sRGB gamut without clamping. Off by default (standard 8-bit sRGB).
     ///
     /// Wide-color surfaces blend in linear light (`srgb_blend = false`) and supersede
-    /// [`MacColorSpace`](crate::MacColorSpace) on macOS. Platforms without extended-range sRGB
-    /// support keep their standard sRGB surface.
+    /// [`MacColorSpace`](crate::MacColorSpace) on macOS. On Android the root app sets the
+    /// color mode for all pages. Unsupported displays and surfaces keep standard sRGB.
     pub fn wide_color(mut self, enabled: bool) -> Self {
         self.wide_color = enabled;
         self

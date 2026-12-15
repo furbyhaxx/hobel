@@ -151,7 +151,7 @@ pub(crate) use surface::{
 pub(crate) use surface::{pacing_for_present_mode, poll_pace};
 #[cfg(any(target_vendor = "apple", target_os = "android"))]
 pub(crate) use surface::surface_config;
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(any(target_os = "android", all(test, target_os = "macos")))]
 pub(crate) use surface::surface_config_with;
 pub(crate) use surface::{Missed, Presented, TIMER_FRAME, rebuild_renderer_core};
 #[cfg_attr(not(any(test, target_os = "windows", target_os = "linux", target_arch = "wasm32")), allow(unused_imports))]

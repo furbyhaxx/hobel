@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -101,6 +102,18 @@ open class HobelActivity : Activity() {
             val mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             val flags = window.decorView.systemUiVisibility
             window.decorView.systemUiVisibility = if (light) flags or mask else flags and mask.inv()
+        }
+    }
+
+    internal fun supportsWideColor(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && resources.configuration.isScreenWideColorGamut
+
+    internal fun applyWideColor(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (enabled) {
+            window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+        } else if (window.colorMode == ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT) {
+            window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
         }
     }
 

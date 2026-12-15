@@ -230,6 +230,7 @@ pub(super) fn dispatch(
                     if !guard.host.native_window.is_null() {
                         let srgb_blend = guard.host.stack.top_srgb_blend();
                         let transparent = guard.host.stack.top_transparent();
+                        let wide_color = guard.host.stack.wide_color(guard.host.display_wide_color);
                         let res = if let Some(surface) = &mut guard.host.surface {
                             // SAFETY: `host.native_window` is live until `detach_surface` / drop.
                             unsafe {
@@ -239,6 +240,7 @@ pub(super) fn dispatch(
                                     scale,
                                     srgb_blend,
                                     transparent,
+                                    wide_color,
                                 )
                             }
                         } else {
@@ -250,6 +252,7 @@ pub(super) fn dispatch(
                                     scale,
                                     srgb_blend,
                                     transparent,
+                                    wide_color,
                                 )
                             }
                             .map(|(surface, size, applied_scale)| {

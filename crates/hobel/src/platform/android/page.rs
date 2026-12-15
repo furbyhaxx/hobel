@@ -96,6 +96,7 @@ pub(super) trait AndroidPage {
     fn keep_running(&self) -> bool;
     fn start_visible(&self) -> bool;
     fn transparent(&self) -> bool;
+    fn wide_color(&self) -> bool;
     fn handle(&self) -> &WindowHandle;
     fn set_keep_awake(&mut self, on: bool) -> bool;
     fn connect_shared(&mut self, wake: Waker, links: &'static crate::open_url::incoming::Inbox);
@@ -199,6 +200,7 @@ struct TypedPage<S: 'static> {
     keep_running: bool,
     start_visible: bool,
     transparent: bool,
+    wide_color: bool,
     color_scheme: ColorScheme,
     pending_features: Option<Rc<[crate::DisplayFeature]>>,
     handle: WindowHandle,
@@ -258,6 +260,10 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
 
     fn transparent(&self) -> bool {
         self.transparent
+    }
+
+    fn wide_color(&self) -> bool {
+        self.wide_color
     }
 
     fn handle(&self) -> &WindowHandle {
@@ -754,6 +760,9 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             let Some(rt) = &mut page.rt else {
                 return Ok(EmbedFrame::default());
             };
+            if surface.wide_color() {
+                rt.core_mut().set_srgb_blend(false);
+            }
             let effective_transparent = surface.sync_transparent(page.transparent, rt.core().srgb_blend());
             rt.core_mut().transparent = effective_transparent;
             rt.core_mut().sync_os_languages_if_changed();

@@ -81,6 +81,11 @@ pub(crate) fn build_renderer(
 /// premultiplied pixels even in wgpu's `PostMultiplied` mode).
 pub(crate) fn alpha_pass(gpu: &Gpu, transparent: bool, config: &wgpu::SurfaceConfiguration, format: wgpu::TextureFormat)
     -> Option<crate::render::surface_alpha::AlphaSurface> {
+    #[cfg(target_os = "android")]
+    if config.color_space == wgpu::SurfaceColorSpace::DisplayP3 {
+        let straight = transparent && config.alpha_mode == wgpu::CompositeAlphaMode::PostMultiplied;
+        return Some(crate::render::surface_alpha::AlphaSurface::display_p3(&gpu.device, (config.width, config.height), straight));
+    }
     (transparent && config.alpha_mode == wgpu::CompositeAlphaMode::PostMultiplied
         && gpu.adapter.get_info().backend != wgpu::Backend::Metal)
         .then(|| crate::render::surface_alpha::AlphaSurface::new(&gpu.device, format, (config.width, config.height)))
