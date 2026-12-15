@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+- Added brand-free `hobel-kit` workbench primitives (`headless::questionnaire` `DockQueue` + `QuestionnaireModel`, `overlays::CommandPalette`, `overlays::AnnotationOverlay`, `mobile::NavigationDrawer`, and long-press reorderable `mobile::ToolDock`) plus the pure-Rust `hobel-islands` design-system crate (JetBrains Islands Dark, Deep Navy, and Cool Slate palettes, `IslandsTheme`/`IslandsScope`, `IslandsTransition`, desktop frame/island/tool-stripe/editor-tabs/dock skins, and one-thumb mobile drawer/tool-dock/sheet skins).
+
+- Added `hobel_core::query::QueryCache` + `hobel::query` `Tx` runner, typed `hobel_kit::nav::Router`, scoped `Kit` component part overrides (`ScrollBarStyle` builders, `InputPartStyle`, `TabPartStyle`, `ButtonPartStyle`, `PopupListPartStyle`), nested overlay Escape/scrim/focus-restoration fixes (`El::overlay_owner`, `El::escape_in_modal_only`, `El::press_barrier`), persistable `DockingModel` + 4-group `ToolStripeModel` with maximise/restore, and `hobel_kit::terminal::TerminalView` over a zero-copy `TerminalScreen` reader trait.
+
 ## v0.0.9 — 2026-12-15
 
 - Capture live screenshots and frame bursts with `hobel inspect` on desktop, Android, and iOS. Drive the running debug app with taps, swipes, text, keys, accessibility actions, or a JSON script. `hobel screenshot --device` and `--socket` now capture the running app instead of launching a headless render.
