@@ -240,3 +240,67 @@ fn native_callbacks_report_tokens_and_failures_and_drain_early_messages_once() {
     );
     *STATE.lock().unwrap() = State::new();
 }
+
+#[test]
+fn android_registration_rotation_and_revocation_fence_early_delivery() {
+    let mut state = State::new();
+    step(&mut state, Event::OnToken(Arc::new(|_| {})));
+    let update = |code, value: &str| Event::HostStatus(android_status(code, value.into()).unwrap());
+    for (event, expected) in [
+        (update(1, ""), PushStatus::Registering),
+        (update(4, "NETWORK"), PushStatus::Failed("NETWORK".into())),
+        (
+            update(2, "https://example.org/a"),
+            PushStatus::Registered(PushSubscription::new(
+                PushTransport::UnifiedPush,
+                "https://example.org/a",
+            )),
+        ),
+        (
+            update(2, "https://example.org/b"),
+            PushStatus::Registered(PushSubscription::new(
+                PushTransport::UnifiedPush,
+                "https://example.org/b",
+            )),
+        ),
+    ] {
+        assert!(
+            matches!(step(&mut state, event).as_slice(), [Effect::Status(_, s)] if *s == expected)
+        );
+        assert_eq!(state.status(), expected);
+    }
+    step(&mut state, Event::Message(PushMessage::default()));
+    step(&mut state, update(0, ""));
+    assert_eq!(state.status(), PushStatus::Unregistered);
+    assert!(step(&mut state, Event::OnMessage(Arc::new(|_| {}))).is_empty());
+    step(&mut state, update(3, "device"));
+    assert_eq!(
+        state.status(),
+        PushStatus::Registered(PushSubscription::new(PushTransport::Fcm, "device"),)
+    );
+    let message = PushMessage {
+        id: Some("new".into()),
+        payload: vec![0xff, 0, 1],
+        ..Default::default()
+    };
+    assert!(matches!(
+        step(&mut state, Event::Message(message.clone())).as_slice(),
+        [Effect::Message(_, delivered)] if *delivered == message
+    ));
+    assert!(android_status(3, " ".into()).is_none());
+    assert!(android_status(99, "device".into()).is_none());
+}
+
+#[cfg(not(target_os = "android"))]
+#[test]
+fn unified_push_checks_keys_before_reporting_unsupported() {
+    assert_eq!(
+        register_unified_push("org.example", Some("bad")),
+        Err(PushError::InvalidVapidKey)
+    );
+    assert_eq!(
+        register_unified_push("org.example", Some(P256_GENERATOR)),
+        Err(PushError::Unsupported)
+    );
+    assert_eq!(unregister_unified_push(), Err(PushError::Unsupported));
+}

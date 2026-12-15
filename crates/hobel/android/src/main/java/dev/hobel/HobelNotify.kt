@@ -190,6 +190,33 @@ object HobelNotify {
         host?.manager?.cancel(tag, id)
     }
 
+    @JvmStatic private fun unifiedPush(distributor: String?, vapid: String?): Boolean {
+        val context = host?.context ?: return false
+        HobelUnifiedPush.request(context, distributor, vapid)
+        return true
+    }
+
+    /** Loads the app library for delivery without an Activity. */
+    fun attachPush(context: Context) {
+        if (host != null) return
+        @Suppress("DEPRECATION")
+        val app = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+        System.loadLibrary(app.metaData?.getString(HobelActivity.META_LIB_NAME) ?: HobelActivity.DEFAULT_LIB_NAME)
+        attach(context.applicationContext)
+    }
+
+    enum class PushState(val code: Int) {
+        UNREGISTERED(0), REGISTERING(1), UNIFIED_PUSH(2), FCM(3), FAILED(4)
+    }
+
+    /** Forward a registration change after attachPush or HobelView creation. */
+    fun pushStatus(state: PushState, value: String = "") = nativePushStatus(state.code, value)
+
+    /** Forward raw application data, not a local notification. */
+    fun pushMessage(id: String?, payload: ByteArray) = nativePushMessage(id, payload)
+
+    @JvmStatic private external fun nativePushStatus(code: Int, value: String)
+    @JvmStatic private external fun nativePushMessage(id: String?, payload: ByteArray)
     @JvmStatic private external fun nativeClick(id: String, action: String?, info: Array<String>)
     @JvmStatic private external fun nativePermissionResult(ticket: Long, status: Int)
 }

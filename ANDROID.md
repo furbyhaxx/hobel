@@ -329,6 +329,81 @@ Custom host activities should pass an Activity context to `HobelView`, forward `
 `HobelNotify.detach` in `onDestroy`. The permission prompt goes through `HobelPermissions`, so
 also wire that helper as described under runtime permissions.
 
+### Remote push
+
+Choose one connector per app. Both report `PushStatus` through `hobel_notify::on_push_token`
+and `PushMessage` through `on_push_message`. Install both handlers at startup. Send each
+new endpoint or token to your server, remove revoked addresses, and keep callbacks short:
+they run on the delivery thread. Posting a visible notification is a separate operation.
+
+Both adapters load the app library even when Android starts the process without a window.
+If it isn't `libhobel_app.so`, set `<meta-data android:name="dev.hobel.lib_name"
+android:value="my_library" />` on **the application**, not just the activity. Loading the
+library registers JNI but does not start the UI. For immediate cold-start processing, install
+the Rust handlers from your application's own initialization hook before delivery. Otherwise
+the latest status and up to 32 messages (64 KiB each) wait in memory until handlers attach.
+They do not survive process death.
+
+#### UnifiedPush without Play Services
+
+Add this query directly under `<manifest>` so the host can check the selected distributor:
+
+```xml
+<queries>
+    <intent><action android:name="org.unifiedpush.android.distributor.REGISTER" /></intent>
+</queries>
+```
+
+Add the following inside `<application>` in the app manifest. Neither component is enabled
+by the default Hobel manifest.
+
+```xml
+<receiver android:name="dev.hobel.HobelUnifiedPush" android:exported="true">
+    <intent-filter>
+        <action android:name="org.unifiedpush.android.connector.NEW_ENDPOINT" />
+        <action android:name="org.unifiedpush.android.connector.REGISTRATION_FAILED" />
+        <action android:name="org.unifiedpush.android.connector.TEMP_UNAVAILABLE" />
+        <action android:name="org.unifiedpush.android.connector.UNREGISTERED" />
+        <action android:name="org.unifiedpush.android.connector.MESSAGE" />
+    </intent-filter>
+</receiver>
+<service android:name="dev.hobel.HobelPushBinding" android:exported="true">
+    <intent-filter>
+        <action android:name="org.unifiedpush.android.connector.RAISE_TO_FOREGROUND" />
+    </intent-filter>
+</service>
+```
+
+After `HobelView` attaches, call `hobel_notify::register_unified_push(distributor, None)`
+with the package name of the distributor the user selected. Pass `Some(vapid_public_key)`
+if your server uses VAPID. `Ok(())` means queued, not registered. Repeat at launch to refresh
+the endpoint. The [UnifiedPush receiver](https://unifiedpush.org/developers/spec/android/)
+checks a private random connection token, acknowledges message IDs and forwards the raw
+`bytesMessage` to `PushMessage.payload`. Your app handles Web Push key exchange and RFC 8291
+decryption. Do not trust payloads before authenticating them. Use `unregister_unified_push()`
+to discard the connection token and contact the distributor; switching packages does this too.
+
+#### Optional Firebase token adapter
+
+In a Firebase-enabled Gradle flavor, [configure FCM](https://firebase.google.com/docs/cloud-messaging/android/client)
+and copy [HobelFirebaseMessagingService.kt](crates/hobel/android/templates/HobelFirebaseMessagingService.kt)
+into that flavor's Kotlin sources. Add this service inside `<application>`:
+
+```xml
+<service android:name="dev.hobel.HobelFirebaseMessagingService" android:exported="false">
+    <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+</service>
+```
+
+The template targets the registration-token API (`onNewToken`, deprecated in Firebase
+Messaging 26), not Firebase installation IDs. At startup, also forward the current token via
+`HobelNotify.pushStatus(HobelNotify.PushState.FCM, token)` after `HobelNotify.attachPush(context)`;
+the service only reports changes. Send **data-only** messages for background delivery:
+`PushMessage.id` receives the FCM ID and `payload` contains the entire data map as UTF-8 JSON.
+[Notification messages](https://firebase.google.com/docs/cloud-messaging/android/receive)
+can go straight to the system tray. On sign-out, remove the server mapping, unregister with
+Firebase, then call `hobel_notify::unregister_push` to clear local state.
+
 ### Clipboard image copy (`HobelClipboardProvider`)
 
 Plain text, HTML, sensitive secret copy, and image paste work out of the box. To also allow `Tx::copy_image` and rich image copies on Android, declare `dev.hobel.HobelClipboardProvider` inside `<application>` in your `AndroidManifest.xml` (unexported, with temporary URI grants enabled so only the pasting app can read the image):

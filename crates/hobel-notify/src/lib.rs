@@ -67,8 +67,10 @@ pub use push::deliver_push_registration;
 pub use push::on_push_message;
 pub use push::on_push_token;
 pub use push::push_status;
+pub use push::register_unified_push;
 pub use push::register_web_push;
 pub use push::unregister_push;
+pub use push::unregister_unified_push;
 
 /// One notification to post, built with `Notification::new(id, title)`.
 #[derive(Clone, Debug, Default, PartialEq)]

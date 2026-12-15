@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use jni::errors::{Error, JniError, Result};
-use jni::objects::{GlobalRef, JClass, JObject, JObjectArray, JString, JValue};
+use jni::objects::{GlobalRef, JByteArray, JClass, JObject, JObjectArray, JString, JValue};
 use jni::sys::{jint, jlong};
 use jni::{JNIEnv, JavaVM, NativeMethod};
 
@@ -57,6 +57,16 @@ pub unsafe fn register_jni(env: *mut jni::sys::JNIEnv) -> bool {
                     name: "nativePermissionResult".into(),
                     sig: "(JI)V".into(),
                     fn_ptr: native_permission_result as *const () as *mut c_void,
+                },
+                NativeMethod {
+                    name: "nativePushStatus".into(),
+                    sig: "(ILjava/lang/String;)V".into(),
+                    fn_ptr: native_push_status as *const () as *mut c_void,
+                },
+                NativeMethod {
+                    name: "nativePushMessage".into(),
+                    sig: "(Ljava/lang/String;[B)V".into(),
+                    fn_ptr: native_push_message as *const () as *mut c_void,
                 },
             ],
         )?;
@@ -264,5 +274,75 @@ extern "system" fn native_permission_result(
 ) {
     caught("an Android notification permission result", (), || {
         complete_request(ticket, permission_from_status(status));
+    });
+}
+
+pub(crate) fn unified_push(
+    distributor: Option<&str>,
+    vapid: Option<&str>,
+) -> std::result::Result<(), crate::PushError> {
+    let queued = with_bridge("request UnifiedPush", |env, class| {
+        let package = distributor
+            .map(|s| env.new_string(s))
+            .transpose()?
+            .unwrap_or_default();
+        let key = vapid
+            .map(|s| env.new_string(s))
+            .transpose()?
+            .unwrap_or_default();
+        env.call_static_method(
+            class,
+            "unifiedPush",
+            "(Ljava/lang/String;Ljava/lang/String;)Z",
+            &[JValue::Object(&package), JValue::Object(&key)],
+        )?
+        .z()
+    });
+    if queued == Some(true) {
+        Ok(())
+    } else {
+        Err(crate::PushError::Failed(
+            "UnifiedPush host unavailable".into(),
+        ))
+    }
+}
+
+extern "system" fn native_push_status(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    code: jint,
+    value: JString<'_>,
+) {
+    caught("an Android push status", (), || {
+        let decoded = env.get_string(&value).map(String::from);
+        if let Some(status) = report(&env, "decode push status", decoded)
+            .and_then(|value| crate::push::android_status(code, value))
+        {
+            crate::push::receive_android_status(status);
+        }
+    });
+}
+
+extern "system" fn native_push_message(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    id: JString<'_>,
+    payload: JByteArray<'_>,
+) {
+    caught("an Android push message", (), || {
+        let decoded = (|| -> Result<_> {
+            Ok(crate::PushMessage {
+                id: if id.is_null() {
+                    None
+                } else {
+                    Some(env.get_string(&id)?.into())
+                },
+                payload: env.convert_byte_array(&payload)?,
+                ..Default::default()
+            })
+        })();
+        if let Some(message) = report(&env, "decode push message", decoded) {
+            crate::deliver_push_message(message);
+        }
     });
 }
