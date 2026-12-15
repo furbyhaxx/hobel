@@ -1,0 +1,1 @@
+- Android apps can receive remote push endpoints and messages through `hobel-notify` with an opt-in UnifiedPush receiver or a Firebase service template. The default host still needs no Google Play Services.

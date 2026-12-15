@@ -174,7 +174,12 @@ pub(super) fn step(state: &mut State, event: Event) -> Vec<Effect> {
             finished = Some(Effect::Unsubscribe(state.advance()));
             Phase::Unregistering(reply)
         }
-        Event::HostStatus(status) => Phase::Idle(status),
+        Event::HostStatus(status) => {
+            if status == PushStatus::Unregistered {
+                state.early.clear();
+            }
+            Phase::Idle(status)
+        }
         Event::RegistrationFinished(attempt, result) if state.registering(attempt) => {
             let previous =
                 std::mem::replace(&mut state.phase, Phase::Idle(registration_status(&result)));

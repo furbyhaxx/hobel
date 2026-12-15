@@ -101,7 +101,7 @@ pub enum PushStatus {
     /// No registration has been recorded, or it was cleared.
     #[default]
     Unregistered,
-    /// A Web Push registration request is in progress.
+    /// A push registration request is in progress.
     Registering,
     /// The current endpoint or device token.
     Registered(PushSubscription),
@@ -113,7 +113,7 @@ pub enum PushStatus {
     Failed(String),
 }
 
-/// Why a Web Push registration request did not return a subscription.
+/// Why a push registration request failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PushError {
@@ -123,7 +123,7 @@ pub enum PushError {
     PermissionDenied,
     /// The page has no service worker registration.
     NoServiceWorker,
-    /// The platform or browser context does not provide Web Push.
+    /// The platform or browser context does not provide the requested transport.
     Unsupported,
     /// Registration failed or was superseded, with the reason.
     Failed(String),
@@ -135,7 +135,7 @@ impl fmt::Display for PushError {
             Self::InvalidVapidKey => f.write_str("invalid VAPID public key"),
             Self::PermissionDenied => f.write_str("push notification permission denied"),
             Self::NoServiceWorker => f.write_str("no service worker registration for this page"),
-            Self::Unsupported => f.write_str("Web Push is unavailable"),
+            Self::Unsupported => f.write_str("requested push transport is unavailable"),
             Self::Failed(reason) => f.write_str(reason),
         }
     }
@@ -170,6 +170,55 @@ pub fn push_status() -> PushStatus {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .status()
+}
+
+/// Queues registration with the user's chosen Android distributor package. The optional
+/// VAPID key is the server's uncompressed P-256 public key in base64url. Observe the result
+/// and endpoint rotations with [`on_push_token`]. Requires the UnifiedPush manifest receiver
+/// and an attached Hobel host. Other platforms return [`PushError::Unsupported`].
+pub fn register_unified_push(distributor: &str, vapid: Option<&str>) -> Result<(), PushError> {
+    if distributor.trim().is_empty() {
+        return Err(PushError::Failed("missing distributor package".into()));
+    }
+    if vapid.is_some_and(|key| decode_vapid_key(key).is_none()) {
+        return Err(PushError::InvalidVapidKey);
+    }
+    #[cfg(target_os = "android")]
+    return crate::android::unified_push(
+        Some(distributor),
+        vapid.map(|key| key.trim_end_matches('=')),
+    );
+    #[cfg(not(target_os = "android"))]
+    Err(PushError::Unsupported)
+}
+
+/// Queues removal of the Android UnifiedPush registration, including its connection token.
+/// Unlike [`unregister_push`], this also contacts the distributor. Observe [`on_push_token`]
+/// for local completion; delivery of the broadcast is not guaranteed.
+pub fn unregister_unified_push() -> Result<(), PushError> {
+    #[cfg(target_os = "android")]
+    return crate::android::unified_push(None, None);
+    #[cfg(not(target_os = "android"))]
+    Err(PushError::Unsupported)
+}
+
+#[cfg(any(target_os = "android", test))]
+pub(crate) fn android_status(code: i32, value: String) -> Option<PushStatus> {
+    let transport = match code {
+        0 => return Some(PushStatus::Unregistered),
+        1 => return Some(PushStatus::Registering),
+        2 => PushTransport::UnifiedPush,
+        3 => PushTransport::Fcm,
+        4 => return Some(PushStatus::Failed(value)),
+        _ => return None,
+    };
+    (!value.trim().is_empty())
+        .then(|| PushStatus::Registered(PushSubscription::new(transport, value)))
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn receive_android_status(status: PushStatus) {
+    dispatch(Event::HostStatus(status));
 }
 
 /// Subscribes to Web Push in a secure browser context. Call from a user gesture after registering

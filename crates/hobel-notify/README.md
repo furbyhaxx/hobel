@@ -58,8 +58,13 @@ client.postMessage({ type: "hobel-push", title: "Update ready", payload: new Uin
 `ArrayBuffer`, and `info` is an optional array of `[key, value]` string pairs. Your worker is
 responsible for showing a notification when the browser requires one.
 
-**Android and desktop:** Wire your own UnifiedPush connector or other transport; Hobel does not
-depend on Google Play Services. From the connector, call `deliver_push_registration` with a
+**Android:** Follow [Remote push](../../ANDROID.md#remote-push) to enable the UnifiedPush
+receiver or copy the optional Firebase service into your Gradle app. Neither Hobel nor this
+crate requires Google Play Services. Call `register_unified_push(distributor, None)` after
+the host attaches and `unregister_unified_push()` to remove that registration. These calls
+return `PushError::Unsupported` on other platforms.
+
+**Custom native connectors:** Call `deliver_push_registration` with a
 `PushSubscription::new(PushTransport::UnifiedPush, endpoint)`, `deliver_push_message` with the
 incoming `PushMessage`, or `deliver_push_failure` on registration failure.
 
