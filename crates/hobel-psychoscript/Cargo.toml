@@ -1,6 +1,6 @@
 [package]
 name = "hobel-psychoscript"
-version = "0.0.7"
+version = "0.0.8"
 edition.workspace = true
 license.workspace = true
 description = "Sandboxed pure-Rust PsychoScript (JS) scripting for Hobel UIs, with direct element builders, native Promises, async task scheduling, and hot reload."
