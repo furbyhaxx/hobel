@@ -1,6 +1,8 @@
 //! Anchored and modal overlay surfaces: popovers, menus, selects, comboboxes, dialogs and toasts.
 
+pub(crate) mod annotation;
 pub(crate) mod combobox;
+pub(crate) mod command_palette;
 pub(crate) mod dialog;
 pub(crate) mod hover_card;
 pub(crate) mod menu;
