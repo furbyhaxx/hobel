@@ -68,6 +68,30 @@ hobel inspect -d "$serial" --snapshot
 
 The debug APK builder adds the alias with `android.permission.DUMP`, which the adb shell holds, and `android.permission.INTERNET` for the app's loopback listener. The standard launcher ignores inspector extras, and release APKs do not get the alias. In a custom Gradle host, declare the same alias and network permission in the **debug** manifest only, with the alias targeting `dev.hobel.HobelActivity` and requiring `android.permission.DUMP`.
 
+Use the keys from `--snapshot` to drive the running app from your host:
+
+```sh
+hobel inspect -d "$serial" --screenshot before.png
+hobel inspect -d "$serial" --tap editor --type 'Field notes' --settle --screenshot after.png
+hobel inspect -d "$serial" --swipe 180,550,180,160 --burst scroll.png --frames 12 --duration-ms 300
+hobel inspect -d "$serial" --script flow.json
+```
+
+The CLI forwards the connection over adb; Hobel handles the input and renders the images. Coordinates are in logical points, not device pixels. A `.png` burst path writes a contact sheet; a directory path writes numbered PNGs plus `manifest.json` with frame timings.
+
+For example, `flow.json` can tap an element, wait for it to settle, and capture the result:
+
+```json
+[
+  {"type":"tap","target":"key:editor"},
+  {"type":"type","text":"Field notes"},
+  {"type":"settle"},
+  {"type":"screenshot","out":"editor.png"}
+]
+```
+
+Use `hobel screenshot -d "$serial" -o before.png` for a one-shot live capture, or `hobel inspect --help` for all options.
+
 ## Build for distribution
 
 ```sh

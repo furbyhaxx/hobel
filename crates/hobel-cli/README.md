@@ -32,22 +32,29 @@ Installing `hobel-cli` puts both `hobel` and `cargo-hobel` on `PATH`, so `hobel 
 | `hobel audit [--strict] [path]` | Static performance checks over Rust sources (blocking calls near `view`/`poll`, whole-rect layout reads, missing `live_only`, unbounded static maps). |
 | `hobel doctor [--android] [--web] [--ios]` | Diagnose `rustc`, `cargo`, platform libraries, `dx` 0.7.10, `wasm32`/`wasm-bindgen`, Android SDK/NDK, Xcode, and project pins. |
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus the hot-reload staging mirror. |
-| `hobel screenshot [-o out.png] [--tree]` | Run the app headlessly to render a PNG screenshot (`--scene`, `--size`, `--script`) or dump the element tree. |
-| `hobel inspect [--socket <path\|port>] [--snapshot \| --pick <x,y> \| --frames \| --record <frames>]` | Query or record a running local Hobel app and print JSON. |
+| `hobel screenshot [-o out.png] [--tree]` | Render headlessly. Add `--device` or `--socket` to capture a running debug app instead. |
+| `hobel inspect [--socket <path\|port> \| --device <id>] [options]` | Query, capture, or drive a running debug app. |
 | `hobel skill <list\|install>` | List or install Hobel's embedded Agent Skills (`--dir`, `--global`, `--only`, `--claude-symlink`). |
 | `hobel completions <shell>` | Print shell completions for `bash`, `zsh`, `fish`, or `powershell`. |
 
 ## Inspect a running app
 
 ```sh
-hobel inspect --pick 100,50
+hobel inspect --tap key:save --settle --screenshot saved.png
+hobel inspect --tap key:menu --burst motion.png --frames 12 --duration-ms 500
 ```
 
 Start a debug or tooling desktop app with `HOBEL_INSPECT=1`. On Unix, omit `--socket` to discover a single socket in `XDG_RUNTIME_DIR`, or `/tmp` when it is unset. If several exist, pass the path with `--socket`; the primary socket is `hobel-inspect-<pid>.sock`, and other windows use `hobel-inspect-<pid>-<slot>.sock`.
 
 On non-Unix platforms, pass the app's loopback port as `--socket <port>` and set `HOBEL_INSPECT_TOKEN` to the token printed on the app's stderr.
 
-`--snapshot` is the default; `--pick <x,y>` picks a point in logical coordinates. `--frames` returns up to 240 retained frames. To record first, use `--record <frames>` with a limit from 1 to 240. `--highlight <key>`, `--hover <key>`, and `--motion-scale <0.1..1>` apply temporary controls, alone or alongside a query. They reset on disconnect; recorded frames remain available. Recording and controls last `--duration-ms` (default 1000, maximum 59000). The client waits up to five seconds for each response and rejects responses over 16 MiB.
+Use the keys from `--snapshot` or find controls with `--query 'role:button:Save'`. Taps accept a key, selector, or `x,y` in logical points. Add more actions in argument order or run a JSON flow with `--script`. `--settle` waits for the app to become idle before the screenshot.
+
+An image burst starts before the actions and ends after `--duration-ms` (default 1000 ms) of additional recording. Use `.png` for a contact sheet or a directory for numbered PNGs and a timing manifest. `--crop x,y,w,h` applies to both screenshots and bursts.
+
+For timing data without images, use `--record <1..240>` or read already recorded timings with `--frames` (no count argument). Temporary controls (`--highlight`, `--hover`, `--motion-scale`) reset on disconnect. Run `hobel inspect --help` for all options.
+
+See [Android](../../ANDROID.md#inspect-a-running-debug-app) and [iOS](../../IOS.md#inspect-a-running-debug-app) for mobile attachment.
 
 ## `Hobel.toml`
 

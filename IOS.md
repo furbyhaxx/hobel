@@ -77,6 +77,42 @@ scripts/ios-app examples/ios-hello \
 
 Run `scripts/ios-app --help` for the full flag list (including `--binary`, `--info-plist`, `--privacy-manifest`, `--no-sign`, and `--deployment-target`).
 
+## Inspect a running debug app
+
+Install the debug app in a booted simulator. Set `app_id` to its bundle ID, then launch it with a fresh token:
+
+```sh
+export HOBEL_INSPECT_TOKEN="$(openssl rand -hex 24)"
+SIMCTL_CHILD_HOBEL_INSPECT_PORT=19847 \
+SIMCTL_CHILD_HOBEL_INSPECT_TOKEN="$HOBEL_INSPECT_TOKEN" \
+  xcrun simctl launch --terminate-running-process booted "$app_id"
+hobel inspect -d ios-simulator --snapshot
+```
+
+On a USB-connected device, set `HOBEL_INSPECT_PORT=19847` and `HOBEL_INSPECT_TOKEN` to the same token in the Xcode Run scheme. Then use `-d ios:<udid>` with `iproxy` or `pymobiledevice3` installed on the host. Attach with `--port` if you chose a non-default port.
+
+Use your app's element keys from `--snapshot` to drive it and capture its rendered frames:
+
+```sh
+hobel inspect -d ios-simulator --screenshot before.png
+hobel inspect -d ios-simulator --tap editor --type 'Field notes' --settle --screenshot after.png
+hobel inspect -d ios-simulator --swipe 180,550,180,160 --burst scroll.png --frames 12 --duration-ms 300
+hobel inspect -d ios-simulator --script flow.json
+```
+
+Coordinates are in logical points. For individual PNGs and a timing manifest, pass a directory to `--burst` instead of a `.png` path. Use `hobel screenshot -d ios-simulator -o before.png` for a one-shot live capture.
+
+A script runs all steps on one connection. For example, save this as `flow.json`:
+
+```json
+[
+  {"type":"tap","target":"key:editor"},
+  {"type":"type","text":"Field notes"},
+  {"type":"settle"},
+  {"type":"screenshot","out":"editor.png"}
+]
+```
+
 ## Building an XCFramework (`scripts/ios-lib`)
 
 `scripts/ios-lib` compiles a `staticlib` Hobel crate for iOS device and/or Simulator, stages public C headers plus a `module.modulemap`, and packages them with `xcodebuild -create-xcframework`.

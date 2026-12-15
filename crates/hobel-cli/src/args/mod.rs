@@ -259,7 +259,7 @@ pub struct CleanArgs {
     pub target_dir: Option<PathBuf>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ScreenshotArgs {
     pub manifest_path: Option<PathBuf>,
     pub package: Option<String>,
@@ -274,6 +274,7 @@ pub struct ScreenshotArgs {
     pub tree: bool,
     pub script: Option<PathBuf>,
     pub app_args: Vec<String>,
+    pub(crate) live: Option<Box<InspectArgs>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -326,7 +327,7 @@ pub struct WebArgs {
 }
 
 /// Options for a local inspector query.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct InspectArgs {
     /// Unix socket path, numeric TCP port, or `127.0.0.1:<port>`.
     pub socket: Option<PathBuf>,
@@ -338,14 +339,19 @@ pub struct InspectArgs {
     pub token: Option<InspectToken>,
     /// The requested inspector operation.
     pub query: InspectQuery,
-    /// Duration to hold recording and temporary controls, in milliseconds.
-    pub duration_ms: u64,
+    /// Explicit duration for recording, swiping, or temporary controls.
+    pub duration_ms: Option<u64>,
     /// Key to highlight until disconnect.
     pub highlight: Option<String>,
     /// Key to hover until disconnect.
     pub hover: Option<String>,
     /// Motion scale to hold until disconnect, as a decimal string.
     pub motion_scale: Option<String>,
+    pub(crate) actions: Vec<crate::inspect::actions::InlineAction>,
+    pub(crate) settle_ms: Option<u64>,
+    pub(crate) screenshot: Option<PathBuf>,
+    pub(crate) burst: Option<crate::inspect::capture::Burst>,
+    pub(crate) crop: Option<[f64; 4]>,
 }
 
 /// A nonempty inspector token that is hidden in debug output.
@@ -374,7 +380,7 @@ impl std::fmt::Debug for InspectToken {
 }
 
 /// One operation requested from a local inspector.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum InspectQuery {
     /// Return the current tree.
     Snapshot,
@@ -390,7 +396,10 @@ pub enum InspectQuery {
     /// Record up to this many frames, then return them.
     Record(usize),
     /// Apply temporary controls without querying the tree.
+    #[default]
     Controls,
+    /// Find elements by a key, text, or role selector.
+    Query(serde_json::Value),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -409,7 +418,7 @@ pub enum SkillAction {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     Create(CreateArgs),
     Run(RunArgs),
@@ -443,7 +452,6 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
         if stem == "cargo-hobel" && slice.first().is_some_and(|a| a == "hobel") {
             slice = &slice[1..];
         }
-
     }
 
     let Some(first) = slice.first().map(String::as_str) else {
@@ -466,10 +474,10 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
         "audit" => parse::parse_audit(&slice[1..]),
         "doctor" => parse::parse_doctor(&slice[1..]),
         "clean" => parse::parse_clean(&slice[1..]),
-        "screenshot" => parse::parse_screenshot(&slice[1..]),
+        "screenshot" => screenshot::parse_screenshot(&slice[1..]),
         "inspect" => inspect::parse(&slice[1..]),
         "skill" => skill::parse(&slice[1..]),
-        "completions" => parse::parse_completions(&slice[1..]),
+        "completions" => help::parse_completions(&slice[1..]),
         other => Err(CliError::usage(format!(
             "unknown command '{other}'. Run `hobel --help` to see available commands."
         ))),
@@ -479,5 +487,6 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
 mod help;
 mod inspect;
 mod parse;
+mod screenshot;
 mod skill;
 pub use help::help_text;

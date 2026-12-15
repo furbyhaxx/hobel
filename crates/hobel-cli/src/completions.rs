@@ -1,7 +1,7 @@
 //! Shell completion scripts for `hobel` and `cargo hobel` (`hobel completions <shell>`).
 
-use crate::args::ShellKind;
 use crate::CliError;
+use crate::args::ShellKind;
 
 pub fn run(shell: ShellKind) -> Result<(), CliError> {
     print!("{}", completion_script(shell));
@@ -67,10 +67,10 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
             COMPREPLY=( $(compgen -W "--pins-only --audit --lock --hobel-manifest --wasm-bindgen-cli --manifest-path --help" -- "$cur") )
             ;;
         screenshot)
-            COMPREPLY=( $(compgen -W "-o --out --scene --size --tree --script -p --package --bin --example -F --features --manifest-path --help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "-o --out --scene --size --tree --script -d --device --socket --port --token -p --package --bin --example -F --features --manifest-path --help" -- "$cur") )
             ;;
         inspect)
-            COMPREPLY=( $(compgen -W "--socket -d --device --port --token --snapshot --pick --frames --record --highlight --hover --motion-scale --duration-ms --help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "--socket -d --device --port --token --snapshot --pick --frames --record --highlight --hover --motion-scale --duration-ms --screenshot --snap --crop --burst --cols --gap --query --tap --double-tap --tap-text --tap-role --swipe --steps --scroll --type --key --action --target --value --settle --settle-ms --script --help" -- "$cur") )
             ;;
         *)
             COMPREPLY=( $(compgen -W "--help" -- "$cur") )
@@ -147,8 +147,19 @@ _hobel() {
                 '--flavor[Hobel.toml flavor]:flavor:' \
                 '*--define[Compile-time HOBEL_DEFINE_<KEY>]:kv:'
             ;;
+        screenshot)
+            _arguments '(-o --out)'{-o,--out}'[Output PNG]:file:_files' '(-d --device)'{-d,--device}'[Android serial or iOS device ID]:device:' '--socket[Socket path or loopback port]:path or port:' '--port[Remote inspector port]:port:' '--token[Inspector token]:token:' '--scene[Headless scene]:scene:' '--size[Headless size]:WxH:' '--tree[Dump the headless tree]' '--script[Headless script]:file:_files'
+            ;;
         inspect)
-            _arguments '--socket[Socket path or loopback port]:path or port:' '(-d --device)'{-d,--device}'[Android serial or iOS device ID]:device:' '--port[Remote inspector port]:port:' '--token[Inspector token]:token:' '--snapshot[Read tree]' '--pick[Pick point]:x,y:' '--frames[Read recorded frames]' '--record[Record frames]:frames:' '--highlight[Highlight key]:key:' '--hover[Hover key]:key:' '--motion-scale[Set motion scale]:scale:' '--duration-ms[Hold duration in milliseconds]:milliseconds:'
+            _arguments \
+                '--socket[Socket path or loopback port]:path or port:' '(-d --device)'{-d,--device}'[Android serial or iOS device ID]:device:' '--port[Remote inspector port]:port:' '--token[Inspector token]:token:' \
+                '--snapshot[Read tree]' '--pick[Pick point]:x,y:' '--frames[Read frame timings or set burst limit]::count:' '--record[Record timings]:frames:' \
+                '--highlight[Highlight key]:key:' '--hover[Hover key]:key:' '--motion-scale[Set motion scale]:scale:' '--duration-ms[Duration in milliseconds]:milliseconds:' \
+                '(--screenshot --snap)'{--screenshot,--snap}'[Save live PNG]:file:_files' '--crop[Crop in logical points]:x,y,w,h:' '--burst[Save a contact sheet or frame directory]:output:_files' '--cols[Strip columns]:cols:' '--gap[Strip gutter]:pixels:' \
+                '--query[Find elements]:selector:' '*--tap[Tap target]:target:' '*--double-tap[Double-tap target]:target:' '*--tap-text[Tap matching text]:text:' '*--tap-role[Tap matching role]:role:' '*--swipe[Swipe]:x1,y1,x2,y2:' '--steps[Swipe steps]:steps:' \
+                '*--scroll[Scroll at a point]:x,y,dx,dy:' '*--type[Type into focused element]:text:' '*--key[Press key combination]:combo:' \
+                '*--action[Invoke accessibility action]:action:(click focus blur set_value increment decrement scroll_into_view expand collapse)' '*--target[Accessibility action selector]:selector:' '*--value[Value for set_value]:value:' \
+                '--settle[Wait for idle]::timeout ms:' '--settle-ms[Wait for idle]:timeout ms:' '*--script[Run a JSON flow]:file:_files'
             ;;
         skill)
             if (( CURRENT == 3 )); then
@@ -182,14 +193,19 @@ complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "check" 
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "audit" -d "Run static performance heuristics"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "doctor" -d "Diagnose local toolchains"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "clean" -d "Clean Cargo and Hobel build outputs"
-complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "screenshot" -d "Render headless PNG or dump element tree"
-complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "inspect" -d "Query a running desktop or mobile debug app"
+complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "screenshot" -d "Render a headless or live PNG"
+complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "inspect" -d "Inspect, capture, or drive a running debug app"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "skill" -d "List or install bundled Hobel Agent Skills"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "completions" -d "Print shell completions"
 complete -c hobel -n "__fish_seen_subcommand_from skill" -a "list install"
 complete -c hobel -n "__fish_seen_subcommand_from build" -a "desktop web apk aab macos ios ipa"
 complete -c hobel -n "__fish_seen_subcommand_from completions" -a "bash zsh fish powershell"
 complete -c hobel -n "__fish_seen_subcommand_from run" -s d -l device -a "desktop web android ios"
+complete -c hobel -n "__fish_seen_subcommand_from screenshot" -s o -l out -r
+complete -c hobel -n "__fish_seen_subcommand_from screenshot" -s d -l device -r
+complete -c hobel -n "__fish_seen_subcommand_from screenshot" -l socket -r
+complete -c hobel -n "__fish_seen_subcommand_from screenshot" -l port -r
+complete -c hobel -n "__fish_seen_subcommand_from screenshot" -l token -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l socket -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -s d -l device -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l port -r
@@ -202,6 +218,27 @@ complete -c hobel -n "__fish_seen_subcommand_from inspect" -l highlight -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l hover -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l motion-scale -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l duration-ms -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l screenshot -l snap -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l crop -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l burst -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l cols -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l gap -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l query -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l tap -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l double-tap -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l tap-text -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l tap-role -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l swipe -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l steps -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l scroll -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l type -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l key -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l action -r -a "click focus blur set_value increment decrement scroll_into_view expand collapse"
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l target -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l value -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l settle
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l settle-ms -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l script -r
 "#;
 
 const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandName hobel,cargo-hobel -ScriptBlock {
@@ -222,8 +259,11 @@ const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandNam
         'completions' {
             @('bash','zsh','fish','powershell') | Where-Object { $_ -like "$wordToComplete*" }
         }
+        'screenshot' {
+            @('-o','--out','-d','--device','--socket','--port','--token','--scene','--size','--tree','--script','--help') | Where-Object { $_ -like "$wordToComplete*" }
+        }
         'inspect' {
-            @('--socket','-d','--device','--port','--token','--snapshot','--pick','--frames','--record','--highlight','--hover','--motion-scale','--duration-ms','--help') | Where-Object { $_ -like "$wordToComplete*" }
+            @('--socket','-d','--device','--port','--token','--snapshot','--pick','--frames','--record','--highlight','--hover','--motion-scale','--duration-ms','--screenshot','--snap','--crop','--burst','--cols','--gap','--query','--tap','--double-tap','--tap-text','--tap-role','--swipe','--steps','--scroll','--type','--key','--action','--target','--value','--settle','--settle-ms','--script','--help') | Where-Object { $_ -like "$wordToComplete*" }
         }
         'skill' {
             @('list','install','--dir','--global','--only','--claude-symlink','--help') | Where-Object { $_ -like "$wordToComplete*" }

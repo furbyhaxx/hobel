@@ -73,12 +73,15 @@ $APP --trace run.jsonl
 ## Desktop mobile preview & live inspector
 
 - **Desktop mobile preview:** `hobel run --mobile phone` (or `tablet`) opens a mobile-sized window with touch controls, safe areas, and `F8` to toggle a 300 pt soft keyboard.
-- **Live desktop inspector:** launch a debug/tooling desktop app with `HOBEL_INSPECT=1`, then query from another terminal without waking an idle app:
+- **Live desktop inspector:** launch a debug/tooling desktop app with `HOBEL_INSPECT=1`, then query, drive, and capture from another terminal:
   ```sh
   hobel inspect --snapshot
   hobel inspect --pick 120,64
   hobel inspect --highlight save-btn --duration-ms 3000
   hobel inspect --record 60 --duration-ms 2000
+  hobel inspect --tap key:save-btn --settle --screenshot saved.png
+  hobel inspect --tap key:menu --burst menu-frames --frames 12 --duration-ms 500
   ```
 - **Live mobile inspector:** launch a debug app with a port and session token, then attach with `hobel inspect -d <device-id>`. See “Attach the live inspector” in the CLI reference. Snapshots and picks do not redraw an idle app.
+- **Live visual evidence:** open the PNG to check the rendered state, not just the success JSON. Check `manifest.json` for timing and dropped-frame counts on directory bursts. Use a script to keep a tap, text entry, settling, and capture on one connection. Use logical points for coordinate fallbacks.
 - **Motion audit (inside a Hobel checkout):** `scripts/motion-audit` checks frame traces for smoothness, snapping, and hitches.
