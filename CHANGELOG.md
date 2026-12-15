@@ -5,6 +5,14 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.19 — 2026-12-15
+
+- `hobel inspect --gestures` shows which recognizer won a touch or mouse gesture, which candidates lost, and when movement or a timer triggered the decision. Combine it with `--record` to compare decisions with frame timings.
+
+- `hobel-islands` now keeps the active pane in view as it grows to fill the workbench and shrinks back. Drawers and sheets ease in from the edge and stay opaque until nearly offscreen. Reduced motion and forced colors skip pane travel and modal dismissal fades.
+
+- Time-driven `El::shader` effects now sleep when later opaque rectangles together cover their clipped output, including across nested layers. Animated covers keep the clock running. `hobel-ref` marks custom shader output in magenta and lists the affected nodes through `Scene::shader_placeholders()`.
+
 ## v0.0.18 — 2026-12-15
 
 - Resolved workspace Clippy deny lints in `hobel-cli`, `hobel` inspector, and `android-alarm-clock`, and gated upstream AWS/Cloudflare deploy steps in the `www` and `site` GitHub Actions workflows on `vars.CLOUDFLARE_TOKEN_URL`.

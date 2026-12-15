@@ -1,1 +1,0 @@
-- `hobel-islands` now keeps the active pane in view as it grows to fill the workbench and shrinks back. Drawers and sheets ease in from the edge and stay opaque until nearly offscreen. Reduced motion and forced colors skip pane travel and modal dismissal fades.

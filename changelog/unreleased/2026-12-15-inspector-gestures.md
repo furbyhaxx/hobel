@@ -1,1 +1,0 @@
-- `hobel inspect --gestures` shows which recognizer won a touch or mouse gesture, which candidates lost, and when movement or a timer triggered the decision. Combine it with `--record` to compare decisions with frame timings.
