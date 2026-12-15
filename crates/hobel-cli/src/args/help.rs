@@ -175,6 +175,7 @@ or a bare key. Coordinates are logical points. Accessibility actions are click,
 focus, blur, set_value, increment, decrement, scroll_into_view, expand, collapse.
 
 Capture:
+  --gestures                 Record gesture contenders, winners and cancellations
   --screenshot <path>        --snap <path>      Save a live PNG after the actions
   --crop <x,y,w,h>           Crop in logical points
   --burst <path>             Capture during actions; .png makes a strip, otherwise a directory

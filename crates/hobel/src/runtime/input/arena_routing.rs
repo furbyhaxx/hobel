@@ -24,20 +24,44 @@ pub(super) fn arena_depth(tree: &crate::runtime::types::TreeState, node: NodeId)
 
 impl RuntimeCore {
     pub(super) fn sync_arena_tracing(&mut self) {
-        self.pointer
-            .arena
-            .set_tracing(self.frame.record_events() || self.frame.tracing_channels());
+        let enabled = self.frame.record_events() || self.frame.tracing_channels();
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+        let enabled = enabled || self.host.inspector.as_ref().is_some_and(|i| i.gestures.is_some());
+        self.pointer.arena.set_tracing(enabled);
     }
 
     pub(super) fn flush_arena_traces(&mut self) {
+        if !self.pointer.arena.has_traces() {
+            return;
+        }
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+        let time = self.input_clock();
         for trace in self.pointer.arena.take_traces() {
-            crate::runtime::event_log::push(
-                &mut self.events,
-                format!(
-                    "arena source={} pointer={} node={:?} recognizer={:?} id={:?} reason={:?}",
-                    if trace.mouse { "mouse" } else { "touch" }, trace.pointer, trace.node, trace.kind, trace.id, trace.reason
-                ),
-            );
+            if self.frame.record_events() || self.frame.tracing_channels() {
+                crate::runtime::event_log::push(
+                    &mut self.events,
+                    format!(
+                        "arena source={} pointer={} node={:?} recognizer={:?} id={:?} reason={:?}",
+                        if trace.mouse { "mouse" } else { "touch" }, trace.pointer, trace.node, trace.kind, trace.id, trace.reason
+                    ),
+                );
+            }
+            #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+            if let Some((_, log)) = self.host.inspector.as_mut().and_then(|i| i.gestures.as_mut()) {
+                let path = self.tree.node_by_id(trace.node).map(|node| node.path.as_str());
+                log.decision(time, trace, path);
+            }
+        }
+    }
+
+    #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+    pub(super) fn inspect_arena_slop(&mut self, mouse: bool, pointer: u64, horizontal: bool) {
+        if self.host.inspector.is_none() {
+            return;
+        }
+        let time = self.input_clock();
+        if let Some((_, log)) = self.host.inspector.as_mut().and_then(|i| i.gestures.as_mut()) {
+            log.slop(time, mouse, pointer, axis(horizontal));
         }
     }
 
@@ -150,6 +174,8 @@ impl RuntimeCore {
             id,
             axis(horizontal)
         );
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+        self.inspect_arena_slop(false, id, horizontal);
         let press_drags = self.press_drags();
         let across = horizontal
             .then(|| self.scroll_at_axis(origin.0, origin.1, true))

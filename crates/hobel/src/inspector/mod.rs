@@ -43,6 +43,7 @@ pub(super) struct Inspector {
     #[cfg(not(target_os = "android"))]
     server: Option<Server>,
     probe: Probe,
+    pub(super) gestures: Option<(u64, probe::GestureLog)>,
     burst: capture::BurstRecorder,
     highlight: Option<(u64, String)>,
     hover: Option<(u64, String)>,
@@ -167,6 +168,18 @@ impl RuntimeCore {
                         .probe
                         .record_frames(id, enabled, max_frames)
                         .map_or_else(Response::Error, |()| Response::Ack),
+                    Request::RecordGestures { enabled } => {
+                        if inspector.gestures.as_ref().is_some_and(|(owner, _)| *owner != id) {
+                            Response::Error("another client is recording gestures".into())
+                        } else if enabled {
+                            inspector.gestures = Some((id, probe::GestureLog::default()));
+                            Response::Ack
+                        } else if let Some((_, log)) = inspector.gestures.take() {
+                            Response::GestureLog(log)
+                        } else {
+                            Response::Error("no gesture recording in progress".into())
+                        }
+                    }
                     Request::GetFrame { index } => inspector.probe.frame(index).map_or_else(
                         || Response::Error("frame index out of range".into()),
                         Response::FrameRecord,
@@ -222,6 +235,9 @@ impl RuntimeCore {
             return false;
         };
         inspector.probe.disconnect(id);
+        if inspector.gestures.as_ref().is_some_and(|(owner, _)| *owner == id) {
+            inspector.gestures = None;
+        }
         inspector.burst.disconnect(id);
         let mut redraw = false;
         for target in [&mut inspector.highlight, &mut inspector.hover] {

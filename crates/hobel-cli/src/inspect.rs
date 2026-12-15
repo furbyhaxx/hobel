@@ -137,6 +137,12 @@ fn session(
     if let InspectQuery::Record(max_frames) = args.query {
         client.record(true, max_frames)?;
     }
+    if args.gestures {
+        client.request(
+            json!({"version":1,"type":"RecordGestures","enabled":true}),
+            "Ack",
+        )?;
+    }
 
     let mut drive = |client: &mut Client<'_>| {
         for action in &args.actions {
@@ -162,6 +168,7 @@ fn session(
     };
 
     if matches!(args.query, InspectQuery::Record(_))
+        || (args.gestures && args.burst.is_none())
         || (args.actions.is_empty()
             && args.burst.is_none()
             && args.screenshot.is_none()
@@ -173,6 +180,19 @@ fn session(
         ));
     }
 
+    let gestures = if args.gestures {
+        let log = client.request(
+            json!({"version":1,"type":"RecordGestures","enabled":false}),
+            "GestureLog",
+        )?;
+        number(&log, "dropped")?;
+        if !log["events"].is_array() {
+            return Err(CliError::new("inspector returned an invalid gesture log"));
+        }
+        Some(log)
+    } else {
+        None
+    };
     let screenshot = args
         .screenshot
         .as_deref()
@@ -204,6 +224,7 @@ fn session(
     };
     let results = [
         ("burst", burst),
+        ("gestures", gestures),
         ("screenshot", screenshot),
         ("query", query),
     ];

@@ -295,6 +295,7 @@ zeroize = "1.8"
 # Full debug info for the workspace crates made a single `hobel` test build use 18-23 GB of RAM;
 # line tables keep backtraces and file:line in panics at a fraction of that.
 [profile.dev]
+opt-level = 0
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
@@ -328,6 +329,11 @@ opt-level = "z"
 opt-level = "z"
 [profile.release.package.wasmparser]
 opt-level = "z"
+
+[profile.release-fast]
+inherits = "release"
+opt-level = 2
+lto = "off"
 
 # Benchmarks and perf numbers. Same codegen as release, without incremental, which can move
 # frame timings. The runtime bench scripts refuse binaries built with any other profile.

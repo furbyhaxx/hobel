@@ -42,6 +42,7 @@ Installing `hobel-cli` puts both `hobel` and `cargo-hobel` on `PATH`, so `hobel 
 ```sh
 hobel inspect --tap key:save --settle --screenshot saved.png
 hobel inspect --tap key:menu --burst motion.png --frames 12 --duration-ms 500
+hobel inspect --gestures --swipe 240,160,40,160 --duration-ms 250
 ```
 
 Start a debug or tooling desktop app with `HOBEL_INSPECT=1`. On Unix, omit `--socket` to discover a single socket in `XDG_RUNTIME_DIR`, or `/tmp` when it is unset. If several exist, pass the path with `--socket`; the primary socket is `hobel-inspect-<pid>.sock`, and other windows use `hobel-inspect-<pid>-<slot>.sock`.
@@ -51,6 +52,10 @@ On non-Unix platforms, pass the app's loopback port as `--socket <port>` and set
 Use the keys from `--snapshot` or find controls with `--query 'role:button:Save'`. Taps accept a key, selector, or `x,y` in logical points. Add more actions in argument order or run a JSON flow with `--script`. `--settle` waits for the app to become idle before the screenshot.
 
 An image burst starts before the actions and ends after `--duration-ms` (default 1000 ms) of additional recording. Use `.png` for a contact sheet or a directory for numbered PNGs and a timing manifest. `--crop x,y,w,h` applies to both screenshots and bursts.
+
+Use `--gestures` to see why a drag took a tap or a scroll won. Recording starts before the actions. With no actions, interact with the app during `--duration-ms` (default 1000). The log keeps the latest 512 events and counts earlier ones in `dropped`. Match `source`, `pointer` and `id` within a gesture. `Accepted` or `LastStanding` names the winner. `Slop` marks the movement threshold. A mouse press only enters the arena when it moves over a competing drag handler.
+
+Combine `--gestures` with `--record` to compare `gestures.events[].t` and `query[].t` in milliseconds on the app clock. Gesture recording works even when no frame is drawn.
 
 For timing data without images, use `--record <1..240>` or read already recorded timings with `--frames` (no count argument). Temporary controls (`--highlight`, `--hover`, `--motion-scale`) reset on disconnect. Run `hobel inspect --help` for all options.
 

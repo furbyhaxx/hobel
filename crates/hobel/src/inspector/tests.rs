@@ -16,6 +16,7 @@ fn requests_round_trip_and_reject_invalid_messages() {
             enabled: true,
             max_frames: 20,
         },
+        Request::RecordGestures { enabled: true },
         Request::GetFrame { index: 3 },
     ];
     for request in requests {
@@ -47,6 +48,7 @@ fn capture_and_input_validate_the_wire_contract() {
         Request::GetBurstStrip { cols: 4, gap: 4 }
     );
     for value in [
+        json!({"type": "RecordGestures", "enabled": 1}),
         json!({"type": "Screenshot", "crop": [0, 0, 10, 0]}),
         json!({"type": "Screenshot", "crop": [1e40, 0, 10, 10]}),
         json!({"type": "RecordBurst", "enabled": true, "max_frames": 61}),
@@ -124,6 +126,122 @@ fn inspector_drives_focused_edits_and_reports_ambiguity() {
     request(&mut rt, json!({"type": "Input", "action": "double_tap", "target": {"selector": {"key": "submit"}}}), true);
     rt.frame(0.0);
     assert_eq!(rt.state.submits, 2);
+}
+
+fn record_gestures(rt: &mut crate::Runtime<()>, enabled: bool) -> Response {
+    request(rt, json!({"type": "RecordGestures", "enabled": enabled}), false)
+        .try_recv()
+        .unwrap()
+}
+
+#[test]
+fn gesture_log_reports_hold_expiry_before_the_long_press_wins() {
+    let mut rt = crate::Runtime::new(
+        (),
+        |_, _| crate::el().key("hold").size(100.0, 100.0)
+            .on_press(|_: &mut ()| {})
+            .on_secondary_press(|_: &mut (), _, _| {}),
+        (100.0, 100.0),
+        crate::Env::default(),
+    );
+    rt.core_mut().frame.set_test_clock(crate::ManualClock::new(60.0));
+    rt.core_mut().frame.set_record_events(false);
+    rt.frame(0.0);
+    assert_eq!(record_gestures(&mut rt, true), Response::Ack);
+    rt.core_mut().frame.test_clock_mut().unwrap().seek(0.025);
+    rt.touch(3, crate::TouchPhase::Started, 50.0, 50.0, 0.025);
+    rt.core_mut().frame.test_clock_mut().unwrap().seek(0.6);
+    rt.frame(0.0);
+    let log = record_gestures(&mut rt, false).json();
+    assert_eq!(log["events"][0]["t"], 25.0);
+    let reasons: Vec<_> = log["events"].as_array().unwrap().iter()
+        .filter(|e| e["recognizer"] == "LongPress" && e["pointer"] == 3)
+        .map(|e| e["reason"].as_str().unwrap())
+        .collect();
+    assert_eq!(reasons, ["Candidate", "TimerHeld", "TimerReleased", "Accepted"]);
+}
+
+#[test]
+fn gesture_recording_observes_touch_and_mouse_without_consuming_trace_markers() {
+    use crate::TouchPhase;
+    let mut rt = crate::Runtime::new(
+        (),
+        |_, _| {
+            crate::row()
+                .key("pager")
+                .size(200.0, 100.0)
+                .on_drag(|_: &mut (), _, _| {})
+                .claims_drag_axis(true)
+                .child(crate::el().key("button").size(200.0, 100.0).on_press(|_: &mut ()| {}))
+        },
+        (200.0, 100.0),
+        crate::Env::default(),
+    );
+    rt.core_mut().frame.set_record_events(false);
+    rt.frame(0.0);
+    assert_eq!(record_gestures(&mut rt, true), Response::Ack);
+    rt.touch(0, TouchPhase::Started, 40.0, 50.0, 0.0);
+    rt.touch(0, TouchPhase::Moved, 90.0, 50.0, 0.02);
+    rt.touch(0, TouchPhase::Ended, 90.0, 50.0, 0.04);
+    assert!(rt.core().events.is_empty());
+    rt.frame(0.0);
+    rt.core_mut().frame.enable_trace_channels(true);
+    rt.pointer_move(40.0, 50.0);
+    rt.pointer_down(40.0, 50.0);
+    rt.pointer_move(90.0, 50.0);
+    rt.pointer_up(90.0, 50.0);
+    let log = record_gestures(&mut rt, false).json();
+    assert_eq!(log["dropped"], 0);
+    for source in ["touch", "mouse"] {
+        let events: Vec<_> = log["events"].as_array().unwrap().iter()
+            .filter(|e| e["source"] == source && e["pointer"] == 0).collect();
+        let winner = events.iter().position(|e| e["reason"] == "Accepted").unwrap();
+        assert_eq!(events[winner]["recognizer"], "Drag(Horizontal)");
+        assert!(events[winner]["path"].as_str().unwrap().ends_with("pager"));
+        assert!(events[..winner].iter().any(|e| e["reason"] == "Candidate" && e["id"] == events[winner]["id"]));
+        assert!(events[..winner].iter().any(|e| e["reason"] == "Slop" && e["axis"] == "Horizontal"));
+        assert!(events.iter().any(|e| e["reason"] == "Lost" && e["recognizer"] == "Tap"));
+    }
+    assert!(rt.core().events.iter().any(|e| e.contains("source=mouse") && e.contains("reason=Accepted")));
+}
+
+#[test]
+fn gesture_log_is_bounded_and_only_the_recording_client_can_read_or_clear_it() {
+    use crate::TouchPhase;
+    let mut rt = crate::Runtime::new(
+        (),
+        |_, _| crate::el().key("button").size(100.0, 100.0).on_press(|_: &mut ()| {}),
+        (100.0, 100.0),
+        crate::Env::default(),
+    );
+    rt.frame(0.0);
+    assert_eq!(record_gestures(&mut rt, true), Response::Ack);
+    for id in 1..=100 {
+        rt.touch(id, TouchPhase::Started, 20.0, 20.0, 0.0);
+        rt.touch(id, TouchPhase::Cancelled, 20.0, 20.0, 0.01);
+    }
+    for enabled in [true, false] {
+        let (reply, rx) = std::sync::mpsc::channel();
+        let (core, mut app) = rt.split_mut();
+        let query = super::Message::Query(8, Request::RecordGestures { enabled }, reply);
+        assert!(!core.inspect_message(&mut app, query));
+        assert!(matches!(rx.try_recv().unwrap(), Response::Error(_)));
+    }
+    assert!(!rt.core_mut().inspect_disconnect(8));
+    let log = record_gestures(&mut rt, false).json();
+    assert!(log["dropped"].as_u64().unwrap() > 0);
+    let events = log["events"].as_array().unwrap();
+    assert_eq!(events.len(), crate::runtime::event_log::CAP);
+    assert!(events.iter().any(|e| e["pointer"] == 100 && e["reason"] == "PointerCancel"));
+    assert_eq!(record_gestures(&mut rt, true), Response::Ack);
+    rt.touch(101, TouchPhase::Started, 20.0, 20.0, 0.0);
+    assert!(!rt.core_mut().inspect_disconnect(7));
+    assert!(matches!(record_gestures(&mut rt, false), Response::Error(_)));
+    rt.touch(101, TouchPhase::Cancelled, 20.0, 20.0, 0.01);
+    assert_eq!(record_gestures(&mut rt, true), Response::Ack);
+    let empty = record_gestures(&mut rt, false).json();
+    assert_eq!(empty["events"], json!([]));
+    assert_eq!(empty["dropped"], 0);
 }
 
 #[test]

@@ -135,6 +135,8 @@ impl RuntimeCore {
         }
         let claimed = winner.is_some_and(|(node, horizontal)| {
             log_event!(self, "arena mouse slop dx={} dy={}", dx, dy);
+            #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+            self.inspect_arena_slop(true, 0, horizontal);
             self.claim_press_drag(node, horizontal)
         });
         self.flush_arena_traces();
