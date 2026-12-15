@@ -464,6 +464,7 @@ pub use overlay::sizing::ContentSizing;
 pub use overlay::wayland_layer::ExclusiveZone;
 pub use overlay::wayland_layer::WaylandLayer;
 pub use pixels::Pixels;
+pub use platform::accent::DynamicPalette;
 pub use platform::accent::SystemAccent;
 pub use platform::accent::system_accent;
 /// Incoming link and runtime permission integration for hosts embedding Hobel on Android.

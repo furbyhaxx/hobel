@@ -1,6 +1,72 @@
 use super::*;
 use hobel::color::hex;
 
+fn material_scheme() -> hobel::DynamicPalette {
+    hobel::DynamicPalette {
+        primary: hex("#365b96").unwrap(),
+        secondary: hex("#444d66").unwrap(),
+        tertiary: hex("#78536b").unwrap(),
+        surface: hex("#fefbff").unwrap(),
+        on_surface: hex("#1a1b1f").unwrap(),
+        on_surface_variant: hex("#44474f").unwrap(),
+    }
+}
+
+#[test]
+fn dynamic_palette_preserves_roles_and_repairs_low_contrast_tones() {
+    let palette = material_scheme();
+    let c = Kit::from_dynamic_palette(palette).c;
+    assert_eq!(c.page, palette.surface);
+    assert_eq!(c.text_base, palette.on_surface);
+    assert_eq!(c.text_muted, palette.on_surface_variant);
+    assert_eq!(c.bg_accent, palette.primary);
+    assert_eq!(c.info.fg, palette.secondary);
+    assert_eq!(c.border_focus, palette.tertiary);
+    for surface in [Color::BLACK, Color::WHITE, hex("#767676").unwrap()] {
+        let low = hobel::DynamicPalette {
+            surface, on_surface: surface, on_surface_variant: surface,
+            primary: surface, secondary: surface, tertiary: surface,
+        };
+        let seed = PaletteSeed::from_dynamic_palette(low);
+        assert!(contrast(seed.bg, seed.fg) >= 4.5);
+        assert!(contrast(seed.bg, seed.accent) >= 4.5);
+        let c = Kit::from_dynamic_palette(low).c;
+        assert!(contrast(c.page, c.text_muted) >= 4.5);
+        assert!(contrast(c.page, c.text_faint) >= 3.0);
+        assert!(contrast(c.page, c.border_focus) >= 3.0);
+        assert!(contrast(c.info.bg, c.info.fg) >= 4.5);
+    }
+}
+
+#[test]
+fn dynamic_palette_yields_to_forced_colors_and_recovers() {
+    let mut app = hobel::test::TestApp::phone(std::cell::Cell::new(None), |seen, cx| {
+        hobel::memo("theme", 0, || {
+            let kit = Kit::dynamic_for_cx(false, cx);
+            seen.set(Some((kit.c.page, kit.c.bg_accent, kit.c.submit_fg, kit.forced)));
+            hobel::el()
+        })
+    });
+    let fallback = app.state().get();
+    let light = material_scheme();
+    let dark = hobel::DynamicPalette { surface: Color::BLACK, ..light };
+    app.set_dynamic_palette(Some([light, dark]));
+    let dynamic = app.state().get();
+    assert_eq!(dynamic, Some((light.surface, light.primary, light.surface, None)));
+    let highlight = hex("#ffed00").unwrap();
+    app.runtime_mut().set_system_contrast(Some(hobel::SystemContrast {
+        window: Color::BLACK, text: Color::WHITE, highlight, highlight_text: Color::BLACK,
+        disabled: Color::WHITE, button: Color::BLACK, button_text: Color::WHITE, link: highlight,
+    }));
+    app.tick();
+    assert_eq!(app.state().get(), Some((Color::BLACK, highlight, Color::BLACK, Some(highlight))));
+    app.runtime_mut().set_system_contrast(None);
+    app.tick();
+    assert_eq!(app.state().get(), dynamic);
+    app.set_dynamic_palette(None);
+    assert_eq!(app.state().get(), fallback);
+}
+
 #[test]
 fn secondary_text_is_readable_on_light_dark_and_middle_backgrounds() {
     for (bg, fg) in [("#ffffff", "#000000"), ("#101010", "#ffffff"), ("#767676", "#000000"), ("#767676", "#ffffff")]

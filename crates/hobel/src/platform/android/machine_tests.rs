@@ -166,10 +166,10 @@ fn preference_events_update_while_detached_and_redraw_once_on_live_changes() {
     );
     expected.accent = accent_from_argb(0xff00_5500, 0xff80_ff80);
     assert_eq!(
-        run(&mut s, Event::AccentChanged(expected.accent)),
+        run(&mut s, Event::AccentChanged(expected.accent, None)),
         [Effect::SetPreferences(expected)]
     );
-    assert!(run(&mut s, Event::AccentChanged(expected.accent)).is_empty());
+    assert!(run(&mut s, Event::AccentChanged(expected.accent, None)).is_empty());
     expected.round_screen = true;
     assert_eq!(
         run(&mut s, Event::RoundScreenChanged(true)),

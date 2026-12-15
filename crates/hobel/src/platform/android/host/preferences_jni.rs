@@ -15,7 +15,7 @@ use super::emit::dispatch;
 pub(super) fn native_methods() -> [JNINativeMethod; 5] {
     [
         jni_method(c"nativeDisplayFeatures", c"([IF)V", native_display_features as *const () as *mut c_void),
-        jni_method(c"nativeSystemPreferences", c"(ZFZZJJZZ)V", native_preferences as *const () as *mut c_void),
+        jni_method(c"nativeSystemPreferences", c"(ZFZZJJ[IZZ)V", native_preferences as *const () as *mut c_void),
         jni_method(c"nativeVisibilityChanged", c"(Z)V", native_visibility as *const () as *mut c_void),
         jni_method(c"nativeFocusChanged", c"(Z)V", native_focus as *const () as *mut c_void),
         jni_method(c"nativeMemoryWarning", c"(I)V", native_memory_warning as *const () as *mut c_void),
@@ -46,6 +46,19 @@ unsafe extern "system" fn native_display_features(
     });
 }
 
+unsafe fn read_palette(env: *mut JNIEnv, palette: jni_sys::jintArray) -> Option<[i32; 12]> {
+    if palette.is_null() { return None; }
+    let mut values = [0; 12];
+    // SAFETY: the callback owns this thread's JNI environment and checks the array size first.
+    unsafe {
+        let len = (**env).GetArrayLength?(env, palette);
+        if len != values.len() as jint { return None; }
+        (**env).GetIntArrayRegion?(env, palette, 0, len, values.as_mut_ptr());
+        if super::super::bridge::jni_clear_exception(env) { return None; }
+    }
+    Some(values)
+}
+
 #[allow(clippy::too_many_arguments)]
 unsafe extern "system" fn native_preferences(
     env: *mut JNIEnv,
@@ -56,6 +69,7 @@ unsafe extern "system" fn native_preferences(
     increased_contrast: jboolean,
     light_argb: jlong,
     dark_argb: jlong,
+    palette: jni_sys::jintArray,
     round_screen: jboolean,
     initial: jboolean,
 ) {
@@ -66,6 +80,8 @@ unsafe extern "system" fn native_preferences(
             reduced_motion: reduced_motion != JNI_FALSE,
             increased_contrast: increased_contrast != JNI_FALSE,
             accent: accent_from_argb(light_argb, dark_argb),
+            // SAFETY: ART passes a nullable IntArray valid for this callback.
+            dynamic_palette: unsafe { read_palette(env, palette) },
             round_screen: round_screen != JNI_FALSE,
         };
         preferences::store(dark, prefs);
@@ -75,7 +91,7 @@ unsafe extern "system" fn native_preferences(
                 Event::TextScaleChanged(prefs.text_scale),
                 Event::ReduceMotionChanged(prefs.reduced_motion),
                 Event::IncreasedContrastChanged(prefs.increased_contrast),
-                Event::AccentChanged(prefs.accent),
+                Event::AccentChanged(prefs.accent, prefs.dynamic_palette),
                 Event::RoundScreenChanged(prefs.round_screen),
             ] {
                 dispatch(env, this, event, ptr::null_mut());

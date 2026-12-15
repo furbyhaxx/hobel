@@ -32,6 +32,7 @@ pub(crate) struct HostState {
     pub(in crate::runtime) system_caret_blink:
         Option<crate::platform::caret_blink::CaretBlinkTiming>,
     pub(in crate::runtime) system_accent: crate::SystemAccent,
+    pub(in crate::runtime) dynamic_palette: Rc<crate::Tracked<Option<[crate::DynamicPalette; 2]>>>,
     /// What [`Cx::system_contrast`] reports.
     pub(in crate::runtime) system_contrast: Option<crate::SystemContrast>,
     /// What [`Cx::system_increased_contrast`] reports.
@@ -246,6 +247,7 @@ impl HostState {
             system_reduced_motion: false,
             system_caret_blink: Some(crate::platform::caret_blink::CaretBlinkTiming::DEFAULT),
             system_accent: crate::SystemAccent::DEFAULT,
+            dynamic_palette: Rc::default(),
             system_contrast: None,
             system_increased_contrast: false,
             system_text_scale: crate::platform::text_scale::DEFAULT,

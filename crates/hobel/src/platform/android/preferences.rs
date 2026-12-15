@@ -9,6 +9,7 @@ pub(crate) struct Preferences {
     pub(crate) reduced_motion: bool,
     pub(crate) increased_contrast: bool,
     pub(crate) accent: SystemAccent,
+    pub(crate) dynamic_palette: Option<[i32; 12]>,
     pub(crate) round_screen: bool,
 }
 
@@ -18,6 +19,7 @@ impl Preferences {
         reduced_motion: false,
         increased_contrast: false,
         accent: SystemAccent::DEFAULT,
+        dynamic_palette: None,
         round_screen: false,
     };
 
@@ -28,6 +30,7 @@ impl Preferences {
             self.increased_contrast || crate::platform::preferences::increased_contrast_preset(),
         );
         core.set_system_accent(self.accent);
+        core.set_dynamic_palette(self.dynamic_palette.map(dynamic_palette));
         core.set_round_screen(self.round_screen);
     }
 }
@@ -84,6 +87,20 @@ pub(crate) fn current() -> (bool, Preferences) {
 #[cfg(target_os = "android")]
 pub(super) fn store(dark: bool, prefs: Preferences) {
     *CURRENT.lock().unwrap_or_else(|err| err.into_inner()) = (dark, prefs);
+}
+
+fn dynamic_palette(values: [i32; 12]) -> [crate::DynamicPalette; 2] {
+    [0, 6].map(|start| {
+        let tone = |index: usize| decode_argb(values[start + index] as u32);
+        crate::DynamicPalette {
+            primary: tone(0),
+            secondary: tone(1),
+            tertiary: tone(2),
+            surface: tone(3),
+            on_surface: tone(4),
+            on_surface_variant: tone(5),
+        }
+    })
 }
 
 /// JNI sends each unsigned 32-bit ARGB as a long; a negative value means the colour was unavailable.

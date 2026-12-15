@@ -36,7 +36,7 @@ internal class HobelSystemPrefs(
     fun sync(
         configuration: Configuration,
         initial: Boolean,
-        forward: (Boolean, Float, Boolean, Boolean, Long, Long, Boolean, Boolean) -> Unit,
+        forward: (Boolean, Float, Boolean, Boolean, Long, Long, IntArray?, Boolean, Boolean) -> Unit,
     ) {
         val reducedMotion = try {
             Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -56,7 +56,30 @@ internal class HobelSystemPrefs(
         val fallback = if (lightAccent == null || darkAccent == null) themeAccent() else null
         forward(
             dark, configuration.fontScale, reducedMotion, increasedContrast,
-            argb(lightAccent ?: fallback), argb(darkAccent ?: fallback), roundScreen, initial,
+            argb(lightAccent ?: fallback), argb(darkAccent ?: fallback),
+            if (Build.VERSION.SDK_INT >= 31 && lightAccent != null && darkAccent != null) {
+                dynamicPalette(lightAccent, darkAccent)
+            } else null,
+            roundScreen, initial,
+        )
+    }
+
+    @android.annotation.TargetApi(31)
+    private fun dynamicPalette(light: Int, dark: Int): IntArray? {
+        // Two schemes, each in DynamicPalette role order. Never mix missing tones with defaults.
+        return intArrayOf(
+            light,
+            color(android.R.color.system_accent2_600) ?: return null,
+            color(android.R.color.system_accent3_600) ?: return null,
+            color(android.R.color.system_neutral1_10) ?: return null,
+            color(android.R.color.system_neutral1_900) ?: return null,
+            color(android.R.color.system_neutral2_700) ?: return null,
+            dark,
+            color(android.R.color.system_accent2_200) ?: return null,
+            color(android.R.color.system_accent3_200) ?: return null,
+            color(android.R.color.system_neutral1_900) ?: return null,
+            color(android.R.color.system_neutral1_100) ?: return null,
+            color(android.R.color.system_neutral2_200) ?: return null,
         )
     }
 

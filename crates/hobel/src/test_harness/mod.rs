@@ -165,6 +165,12 @@ impl<S: 'static> TestApp<S> {
         self.rt.frame(0.0);
     }
 
+    /// Simulates a Material You change (`[light, dark]` or `None`) and commits a zero-dt frame.
+    pub fn set_dynamic_palette(&mut self, palette: Option<[crate::DynamicPalette; 2]>) {
+        self.rt.set_dynamic_palette(palette);
+        self.rt.frame(0.0);
+    }
+
     /// Updates touch controls mode in place and commits a zero-dt frame.
     pub fn set_touch(&mut self, touch: bool) {
         self.rt.set_touch_controls(touch);

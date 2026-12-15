@@ -159,7 +159,7 @@ pub(crate) enum Event {
     TextScaleChanged(f32),
     ReduceMotionChanged(bool),
     IncreasedContrastChanged(bool),
-    AccentChanged(SystemAccent),
+    AccentChanged(SystemAccent, Option<[i32; 12]>),
     RoundScreenChanged(bool),
     /// System Back button or gesture pressed.
     BackPressed,
@@ -568,9 +568,10 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
             state.preferences.increased_contrast = increased;
             sync_preferences(state, previous, &mut effects);
         }
-        Event::AccentChanged(accent) => {
+        Event::AccentChanged(accent, palette) => {
             let previous = state.preferences;
             state.preferences.accent = accent;
+            state.preferences.dynamic_palette = palette;
             sync_preferences(state, previous, &mut effects);
         }
         Event::RoundScreenChanged(round) => {

@@ -2,6 +2,31 @@ use super::{accent_from_argb, sanitize_font_scale};
 use crate::SystemAccent;
 
 #[test]
+fn dynamic_palette_decodes_signed_argb_by_appearance_and_role() {
+    let [light, dark] = super::dynamic_palette(std::array::from_fn(|i| (0xff00_0000_u32 + i as u32) as i32));
+    assert_eq!(light.primary.hex(), "#000000ff");
+    assert_eq!(light.on_surface_variant.hex(), "#000005ff");
+    assert_eq!(dark.secondary.hex(), "#000007ff");
+    assert_eq!(dark.tertiary.hex(), "#000008ff");
+    assert_eq!(dark.surface.hex(), "#000009ff");
+    assert_eq!(dark.on_surface.hex(), "#00000aff");
+}
+
+#[test]
+fn dynamic_palette_updates_even_when_the_accent_does_not_change() {
+    use crate::platform::android::machine::{Effect, Event, State, step};
+
+    let mut state = State::default();
+    let mut prefs = super::Preferences::default();
+    for palette in [Some([-1; 12]), None] {
+        prefs.dynamic_palette = palette;
+        let change = || Event::AccentChanged(prefs.accent, palette);
+        assert_eq!(step(&mut state, change()).into_iter().collect::<Vec<_>>(), [Effect::SetPreferences(prefs)]);
+        assert_eq!(step(&mut state, change()).into_iter().count(), 0);
+    }
+}
+
+#[test]
 fn display_features_reach_new_and_running_android_pages() {
     use crate::open_url::incoming::Inbox;
     use crate::platform::android::stack::PageStack;

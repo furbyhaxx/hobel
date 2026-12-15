@@ -558,6 +558,7 @@ pub(super) struct Measurement<'a> {
     /// Interior resize bands drawn over the view's root for Wayland `DecorationMode::Server`.
     pub(super) server_resize_edges: Option<crate::titlebar::linux::Sides>,
     pub(super) system_accent: crate::SystemAccent,
+    pub(super) dynamic_palette: Rc<crate::Tracked<Option<[crate::DynamicPalette; 2]>>>,
     pub(super) system_contrast: Option<crate::SystemContrast>,
     pub(super) system_increased_contrast: bool,
     pub(super) system_text_scale: f32,

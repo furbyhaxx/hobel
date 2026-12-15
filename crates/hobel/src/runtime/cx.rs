@@ -105,6 +105,7 @@ pub(crate) struct CxCore {
     /// `Cx::set_titlebar` and `Cx::titlebar_height`, read once the view returns.
     pub(super) titlebar: crate::titlebar::TitlebarSet,
     pub(super) system_accent: crate::SystemAccent,
+    pub(super) dynamic_palette: Rc<crate::Tracked<Option<[crate::DynamicPalette; 2]>>>,
     pub(super) system_contrast: Option<crate::SystemContrast>,
     pub(super) system_increased_contrast: bool,
     pub(super) system_text_scale: f32,
@@ -157,6 +158,7 @@ impl Clone for CxCore {
             defaults: self.defaults.clone(),
             titlebar: self.titlebar,
             system_accent: self.system_accent,
+            dynamic_palette: self.dynamic_palette.clone(),
             system_contrast: self.system_contrast,
             system_increased_contrast: self.system_increased_contrast,
             system_text_scale: self.system_text_scale,

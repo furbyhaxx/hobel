@@ -1381,6 +1381,7 @@ open class HobelView(
         increasedContrast: Boolean,
         lightArgb: Long,
         darkArgb: Long,
+        dynamicPalette: IntArray?,
         roundScreen: Boolean,
         initial: Boolean,
     )
