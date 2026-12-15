@@ -6,6 +6,51 @@ use crate::frame::host_step::Acquire;
 use crate::platform::embed_frame::{EmbedSurfaceEvent, EmbedSurfaceHealth};
 use crate::window::Missed;
 
+#[test]
+fn android_wide_color_requires_root_opt_in_and_display_support() {
+    use crate::platform::android::stack::PageStack;
+    use crate::{App, AppSpec, WindowSpec, el};
+
+    static LINKS: crate::open_url::incoming::Inbox = crate::open_url::incoming::Inbox::new();
+    let mut stack = PageStack::new(std::sync::Arc::new(|| {}), &LINKS);
+    for requested in [false, true] {
+        let app = App::new(AppSpec::new("Main", (360.0, 800.0), || (), |_, _| el())).wide_color(requested);
+        stack.set_initial(vec![WindowSpec::from_app("main", app).into()]);
+        assert!(!stack.wide_color(false));
+        assert_eq!(stack.wide_color(true), requested);
+    }
+}
+
+#[test]
+fn android_wide_color_encodes_srgb_red_in_display_p3_before_premultiplication() {
+    use crate::render::{Gpu, Offscreen, surface_alpha::AlphaSurface};
+
+    let Some(gpu) = Gpu::test_headless() else { return };
+    let target = Offscreen::with_format(&gpu.device, 1, 1, wgpu::TextureFormat::Rgba16Float);
+    for straight in [false, true] {
+        let conversion = AlphaSurface::display_p3(&gpu.device, (1, 1), straight);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let red = wgpu::Color { r: 0.5, g: 0.0, b: 0.0, a: 0.5 };
+        drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &conversion.view, depth_slice: None, resolve_target: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(red), store: wgpu::StoreOp::Store },
+            })],
+            ..Default::default()
+        }));
+        conversion.draw(&mut encoder, &target.view);
+        target.copy(&mut encoder);
+        gpu.queue.submit([encoder.finish()]);
+        let bytes = target.read(&gpu.device);
+        let scale = if straight { 1.0 } else { 0.5 };
+        let expected = [0.91749 * scale, 0.20029 * scale, 0.13856 * scale, 0.5];
+        for (i, want) in expected.into_iter().enumerate() {
+            let got = half::f16::from_le_bytes([bytes[2 * i], bytes[2 * i + 1]]).to_f32();
+            assert!((got - want).abs() < 0.001, "channel {i}: got {got}, wanted {want}");
+        }
+    }
+}
+
 fn test_config(width: u32, height: u32) -> wgpu::SurfaceConfiguration {
     wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,

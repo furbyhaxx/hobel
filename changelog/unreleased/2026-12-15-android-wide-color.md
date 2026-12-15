@@ -1,0 +1,1 @@
+- `App::wide_color(true)` now renders Display P3 colours on Android 8.0 and newer when both the screen and Vulkan surface support them. Other devices keep standard sRGB.

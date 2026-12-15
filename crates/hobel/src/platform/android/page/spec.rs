@@ -23,6 +23,7 @@ impl PageEntry {
         handle.seed_keep_awake(app.keep_awake);
         let start_visible = app.open && options.visible;
         let transparent = options.transparent;
+        let wide_color = app.wide_color;
         let keep_running = app.keep_running || secondary;
         let color_scheme = app.color_scheme;
         let compositor = app.compositor.take();
@@ -61,6 +62,7 @@ impl PageEntry {
             keep_running,
             start_visible,
             transparent,
+            wide_color,
             color_scheme,
             handle,
             shared,
@@ -123,6 +125,7 @@ impl PageEntry {
             keep_running,
             start_visible,
             transparent,
+            wide_color: false,
             color_scheme,
             handle,
             shared: Arc::default(),

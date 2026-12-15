@@ -268,11 +268,13 @@ impl AndroidSurface {
         scale: f32,
         srgb_blend: bool,
         transparent: bool,
+        wide_color: bool,
     ) -> Result<(Self, (f32, f32), f32), String> {
         // SAFETY: caller upholds `from_native_window`'s safety contract.
         let (gpu, surface) = unsafe { android_gpu_and_surface(native_window, transparent) }?;
         let (attached, alpha, effective_transparent, size, scale) =
-            Self::configure_surface(&gpu, surface, viewport, scale, srgb_blend, transparent)?;
+            Self::configure_surface(&gpu, surface, viewport, scale, srgb_blend, transparent, wide_color)?;
+        let srgb_blend = srgb_blend && !crate::window::is_wide_color_config(&attached.config);
         let surface = Self {
             gpu,
             surface: Some(attached),
@@ -303,6 +305,7 @@ impl AndroidSurface {
         scale: f32,
         srgb_blend: bool,
         transparent: bool,
+        wide_color: bool,
     ) -> Result<
         (
             AttachedSurface,
@@ -318,7 +321,7 @@ impl AndroidSurface {
         let px_w = ((viewport.0.max(1.0) * scale).round() as u32).clamp(1, max_dim);
         let px_h = ((viewport.1.max(1.0) * scale).round() as u32).clamp(1, max_dim);
         let (mut config, translucent) =
-            crate::window::surface_config(&surface, &gpu.adapter, (px_w, px_h), srgb_blend, true)
+            crate::window::surface_config_with(&surface, &gpu.adapter, (px_w, px_h), srgb_blend, true, wide_color, true)
                 .ok_or_else(|| {
                 "Android ANativeWindow has no supported wgpu surface configuration".to_owned()
             })?;
@@ -336,7 +339,13 @@ impl AndroidSurface {
         if transparent && !alpha.transparent {
             eprintln!("hobel: android surface transparency is unavailable on this GPU adapter; using an opaque surface");
         }
-        crate::window::configure(&surface, gpu, &config)?;
+        if let Err(error) = crate::window::configure(&surface, gpu, &config) {
+            if !crate::window::is_wide_color_config(&config) || gpu.is_lost() {
+                return Err(error);
+            }
+            eprintln!("hobel: Android refused Display P3; falling back to sRGB: {error}");
+            return Self::configure_surface(gpu, surface, viewport, scale, srgb_blend, transparent, false);
+        }
         let target_format = crate::window::blend_target(config.format, srgb_blend);
         let alpha_surface =
             crate::window::alpha_pass(gpu, alpha.transparent, &config, target_format);
@@ -366,6 +375,7 @@ impl AndroidSurface {
         scale: f32,
         srgb_blend: bool,
         transparent: bool,
+        wide_color: bool,
     ) -> Result<((f32, f32), f32), String> {
         self.wait_present();
         self.damage.reset();
@@ -374,7 +384,8 @@ impl AndroidSurface {
         // SAFETY: caller upholds `attach_native_window`'s safety contract.
         let surface = unsafe { create_android_surface(&self.gpu.instance, native_window) }?;
         let (attached, alpha, effective_transparent, size, scale) =
-            Self::configure_surface(&self.gpu, surface, viewport, scale, srgb_blend, transparent)?;
+            Self::configure_surface(&self.gpu, surface, viewport, scale, srgb_blend, transparent, wide_color)?;
+        let srgb_blend = srgb_blend && !crate::window::is_wide_color_config(&attached.config);
         self.surface = Some(attached);
         self.alpha = alpha;
         self.surface_srgb_blend = srgb_blend;
@@ -384,6 +395,10 @@ impl AndroidSurface {
         self.surface_health.step(EmbedSurfaceEvent::Resized);
         self.suspended = viewport.0 <= 0.0 || viewport.1 <= 0.0;
         Ok((size, scale))
+    }
+
+    pub(crate) fn wide_color(&self) -> bool {
+        self.surface.as_ref().is_some_and(|attached| crate::window::is_wide_color_config(&attached.config))
     }
 
     /// Syncs the attached surface's `alpha_mode` when switching between opaque and transparent

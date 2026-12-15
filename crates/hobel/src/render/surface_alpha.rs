@@ -62,6 +62,17 @@ pub(crate) struct AlphaSurface {
 
 impl AlphaSurface {
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat, size: (u32, u32)) -> Self {
+        Self::with_shader(device, format, size, WGSL, "fs")
+    }
+
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn display_p3(device: &wgpu::Device, size: (u32, u32), straight: bool) -> Self {
+        let shader = concat!(include_str!("../shaders/surface_alpha.wgsl"), "\n", include_str!("../shaders/display_p3.wgsl"));
+        let entry = if straight { "p3_straight" } else { "p3_premultiplied" };
+        Self::with_shader(device, wgpu::TextureFormat::Rgba16Float, size, shader, entry)
+    }
+
+    fn with_shader(device: &wgpu::Device, format: wgpu::TextureFormat, size: (u32, u32), shader: &'static str, entry: &str) -> Self {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("alpha source"), entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0, visibility: wgpu::ShaderStages::FRAGMENT,
@@ -76,18 +87,18 @@ impl AlphaSurface {
             label: Some("straight alpha"), layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState { module: &shaders.vertex, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
             primitive: Default::default(), depth_stencil: None, multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState { module: &shaders.fragment, entry_point: Some("fs"), compilation_options: Default::default(),
+            fragment: Some(wgpu::FragmentState { module: &shaders.fragment, entry_point: Some(entry), compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })] }),
             multiview_mask: None, cache: None,
         });
         // DX12 takes the bytecode regen_dxbc compiled from this WGSL; elsewhere, or when it's stale
         // or refused, the WGSL compiles here.
         #[cfg(target_os = "windows")]
-        let precompiled = super::dxbc::surface_alpha(device, WGSL, &make);
+        let precompiled = super::dxbc::surface_alpha(device, shader, &make);
         #[cfg(not(target_os = "windows"))]
         let precompiled: Option<(super::dxbc::Shaders, wgpu::RenderPipeline)> = None;
         let pipeline = precompiled.map_or_else(|| {
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("straight alpha"), source: wgpu::ShaderSource::Wgsl(WGSL.into()) });
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("straight alpha"), source: wgpu::ShaderSource::Wgsl(shader.into()) });
             make(&super::dxbc::Shaders::one(module))
         }, |(_, pipeline)| pipeline);
         let (texture, view, bind) = Self::target(device, &layout, format, size);

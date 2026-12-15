@@ -763,7 +763,9 @@ open class HobelView(
         val frame = holder.surfaceFrame
         val w = if (frame.width() > 0) frame.width() else width
         val h = if (frame.height() > 0) frame.height() else height
-        nativeSurfaceCreated(holder.surface, w, h, density(), isDarkMode())
+        val activity = findActivity(context) as? HobelActivity
+        val wide = nativeSurfaceCreated(holder.surface, w, h, density(), isDarkMode(), activity?.supportsWideColor() == true)
+        activity?.applyWideColor(wide)
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -1355,7 +1357,8 @@ open class HobelView(
         height: Int,
         density: Float,
         dark: Boolean,
-    )
+        displayWideColor: Boolean,
+    ): Boolean
     private external fun nativeSurfaceChanged(width: Int, height: Int, density: Float)
     private external fun nativeSurfaceDestroyed()
     private external fun nativeFrame(frameTimeNanos: Long)
