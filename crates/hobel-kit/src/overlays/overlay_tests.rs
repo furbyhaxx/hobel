@@ -49,12 +49,12 @@ fn overlay_key_helpers_and_layer_order_stay_canonical() {
     let k = Kit::neutral(true);
     let mut layer = Vec::new();
     let s = scrim(scrim_key("p"), |_: &mut ()| {});
-    push_raised_anchored(&k, &mut layer, Some(s), col().key(content_key("p")), "p-trigger", Side::Bottom, Align::Start, 4.0, (None, None));
+    push_raised_anchored(&k, &mut layer, Some(s), col().key(content_key("p")), "p-trigger", Placement::BottomStart, 4.0, (None, None), None);
     assert_eq!(layer.len(), 2, "scrim mounts before anchored surface");
 
     let mut tx_layer = Vec::new();
     let s_tx = scrim_tx(scrim_key("ptx"), |_: &mut (), _: &mut Tx| {});
-    push_raised_anchored(&k, &mut tx_layer, Some(s_tx), col().key(content_key("ptx")), "ptx-trigger", Side::Bottom, Align::Start, 4.0, (None, None));
+    push_raised_anchored(&k, &mut tx_layer, Some(s_tx), col().key(content_key("ptx")), "ptx-trigger", Placement::BottomStart, 4.0, (None, None), None);
     assert_eq!(tx_layer.len(), 2, "scrim_tx mounts before anchored surface");
 
     let mut modal_layer = Vec::new();

@@ -3,7 +3,7 @@
 
 use hobel::{Color, El, Icon, RichStyle, Span, TextEdit, TextStyle, Tx, icon, row, text_input};
 
-use crate::{Acts, Kit, State};
+use crate::{Acts, InputPartStyle, Kit, State};
 
 pub(crate) fn kit_rich_style(k: &Kit) -> RichStyle {
     RichStyle {
@@ -61,6 +61,42 @@ pub(crate) fn field_shell(k: &Kit, e: El, plain: bool, state: State, invalid: bo
         return k.disabled_dim(e, disabled);
     }
     shell(k, e, state, invalid && !disabled, focused && !disabled)
+}
+
+fn input_shell(
+    k: &Kit, e: El, plain: bool, state: State, invalid: bool, focused: bool, part: Option<InputPartStyle>,
+) -> El {
+    let Some(part) = part else {
+        return field_shell(k, e, plain, state, invalid, focused);
+    };
+    let disabled = state == State::Disabled;
+    let focused = !disabled && (focused || state == State::Focus);
+    let invalid = invalid && !disabled;
+    let fill = if invalid {
+        part.invalid_fill
+    } else if focused {
+        part.focus_fill
+    } else if state == State::Hover {
+        part.hover_fill
+    } else {
+        part.rest_fill
+    };
+    let mut e = e.radius(part.radius.to_f32()).token_motion(k.motion.control).fill(fill.color());
+    if state == State::Rest && !focused && !invalid {
+        e = k.apply_hover_motion(e.hover_fill(part.hover_fill.color()));
+    }
+    if let Some(highlight) = k.forced {
+        e = if invalid { e.border(2.0, k.c.text_base).border_dash(4.0, 3.0) } else { e.border(1.0, k.c.text_base) };
+        if focused {
+            e = e.outline(2.0, 2.0, highlight);
+        }
+    } else {
+        e = e.border(part.border_width.to_f32(), part.border_color.color());
+        if focused {
+            e = e.outline(part.focus_ring_width.to_f32(), k.field_metrics().focus_offset, part.focus_ring_color.color());
+        }
+    }
+    k.disabled_dim(e, disabled)
 }
 
 /// Shared inner `text_input` setup for `TextInput`, `TextArea` and `TextField`.
@@ -518,6 +554,7 @@ pub struct TextInput {
     state: State,
     edits: EditActs,
     copy_acts: Acts,
+    part_style: Option<InputPartStyle>,
 }
 
 impl TextInput {
@@ -598,7 +635,13 @@ impl TextInput {
             state: State::Rest,
             edits: EditActs::default(),
             copy_acts: Acts::default(),
+            part_style: None,
         }
+    }
+    /// Uses this skin instead of the kit's default when the input is boxed.
+    pub fn part_style(mut self, style: InputPartStyle) -> Self {
+        self.part_style = Some(style);
+        self
     }
     pub fn placeholder(mut self, p: impl Into<String>) -> Self {
         self.placeholder = p.into();

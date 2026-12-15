@@ -2,7 +2,7 @@
 
 use hobel::{Color, El, Icon, TextStyle, Tx, icon, row, text};
 
-use crate::{Acts, ControlSize, Kit, RollingText, State};
+use crate::{Acts, ButtonPartStyle, ControlSize, Kit, RollingText, State};
 
 /// The older button sizes. A `Button` is 24, 28 or 32 points tall and an `IconButton` 20, 24
 /// or 28. For a `Button`, `Small` is `ControlSize::Regular`, `Normal` is `ControlSize::Large`
@@ -53,12 +53,16 @@ pub struct ButtonSkin {
 impl ButtonSkin {
     /// Resolves the kit's surface tokens for `variant`.
     pub fn for_variant(k: &Kit, variant: ButtonVariant) -> ButtonSkin {
+        Self::resolve(k, variant, true)
+    }
+
+    pub(crate) fn resolve(k: &Kit, variant: ButtonVariant, elevated: bool) -> Self {
         let c = &k.c;
         let e = &k.elevation;
         let neutral = |ink: Color| ButtonSkin {
             fill: c.bg_button_neutral,
             sheen: None,
-            shadows: e.button_neutral.clone(),
+            shadows: if elevated { e.button_neutral.clone() } else { Vec::new() },
             ring: None,
             hover: c.hover,
             pressed: c.pressed,
@@ -84,8 +88,8 @@ impl ButtonSkin {
             ButtonVariant::Outline => ButtonSkin { ring: Some((1.0, c.border_muted)), ..ghost(c.text_base, c.text_base) },
             ButtonVariant::Contrast => ButtonSkin {
                 fill: c.bg_contrast,
-                sheen: Some([k.light_on(0.2, c.bg_contrast), k.light(0.0)]),
-                shadows: e.button_contrast.clone(),
+                sheen: elevated.then(|| [k.light_on(0.2, c.bg_contrast), k.light(0.0)]),
+                shadows: if elevated { e.button_contrast.clone() } else { Vec::new() },
                 ring: None,
                 hover: k.on(c.contrast_hover, c.bg_contrast),
                 pressed: k.on(c.contrast_pressed, c.bg_contrast),
@@ -95,8 +99,8 @@ impl ButtonSkin {
             },
             ButtonVariant::Submit => ButtonSkin {
                 fill: c.bg_icon_button_contrast,
-                sheen: Some([k.on(c.submit_highlight, c.bg_icon_button_contrast), k.light(0.0)]),
-                shadows: e.button_contrast.clone(),
+                sheen: elevated.then(|| [k.on(c.submit_highlight, c.bg_icon_button_contrast), k.light(0.0)]),
+                shadows: if elevated { e.button_contrast.clone() } else { Vec::new() },
                 ring: None,
                 hover: k.on(c.submit_hover, c.bg_icon_button_contrast),
                 pressed: k.on(c.contrast_pressed, c.bg_icon_button_contrast),
@@ -141,12 +145,51 @@ impl ButtonSkin {
     }
 }
 
-fn skin(k: &Kit, v: ButtonVariant) -> ButtonSkin {
-    ButtonSkin::for_variant(k, v)
+enum ButtonPaint {
+    Base(ButtonSkin),
+    Parts(ButtonPartStyle),
 }
 
-fn paint(k: &Kit, e: El, s: ButtonSkin, state: State, interactive: bool) -> El {
-    s.paint(k, e, state, interactive)
+impl ButtonPaint {
+    fn ink(&self) -> (Color, Color) {
+        match self {
+            Self::Base(s) => (s.ink, s.icon),
+            Self::Parts(s) => (s.ink.color(), s.ink.color()),
+        }
+    }
+
+    fn paint(&self, k: &Kit, e: El, mut state: State, interactive: bool, latched: bool) -> El {
+        match self {
+            Self::Base(s) => k.disabled_dim_alpha(
+                s.paint(k, e, state, interactive),
+                state == State::Disabled,
+                s.disabled_opacity,
+            ),
+            Self::Parts(s) => {
+                let e = k.focus_ring_state(
+                    e.focusable(interactive && state != State::Disabled),
+                    2.0,
+                    2.0,
+                    state == State::Focus && interactive,
+                );
+                if latched && state != State::Disabled {
+                    state = State::Pressed;
+                }
+                let fill = match state {
+                    State::Hover => s.hover_fill,
+                    State::Pressed => s.press_fill,
+                    State::Disabled => s.disabled_fill,
+                    _ => s.rest_fill,
+                };
+                let e = e.fill(fill.color()).border(s.outline_width.to_f32(), s.outline_color.color());
+                if interactive && state == State::Rest {
+                    k.apply_interaction_motion(e.hover_fill(s.hover_fill.color()).press_fill(s.press_fill.color()))
+                } else {
+                    e
+                }
+            }
+        }
+    }
 }
 
 /// A size set with `control_size`, or with the deprecated `size`, which keeps its old metrics.
@@ -199,6 +242,7 @@ pub struct Button {
     shortcut: Option<String>,
     show_shortcut: bool,
     acts: Acts,
+    part_style: Option<ButtonPartStyle>,
 }
 
 /// What assistive technology reads for a button besides its label: its tooltip text as the
@@ -229,10 +273,16 @@ impl Button {
             shortcut: None,
             show_shortcut: false,
             acts: Acts::default(),
+            part_style: None,
         }
     }
     pub fn variant(mut self, v: ButtonVariant) -> Self {
         self.variant = v;
+        self
+    }
+    /// Uses this flat skin instead of the button's variant skin or the kit's outline override.
+    pub fn part_style(mut self, style: ButtonPartStyle) -> Self {
+        self.part_style = Some(style);
         self
     }
     /// The button's size, as AppKit's: Regular (24 points tall) unless set.
@@ -343,15 +393,22 @@ impl Button {
                 (m.height, m.padding_x, m.radius, m.icon, if c == ControlSize::Mini { 4.0 } else { 6.0 }, Some(c))
             }
         };
-        let mut s = skin(k, self.variant);
-        let ghostly =
-            matches!(self.variant, ButtonVariant::Ghost | ButtonVariant::GhostMuted | ButtonVariant::GhostFaint);
-        if (self.expanded == Some(true) || self.pressed == Some(true)) && ghostly && self.state != State::Disabled {
-            s.fill = s.pressed;
-            if self.variant == ButtonVariant::GhostMuted {
-                (s.ink, s.icon) = (k.c.text_base, k.c.icon_base);
+        let latched = self.expanded == Some(true) || self.pressed == Some(true);
+        let part = self.part_style.or(k.metrics.outline_button_part.filter(|_| self.variant == ButtonVariant::Outline));
+        let (h, px, radius, paint) = match part {
+            Some(s) => (s.height.to_f32(), s.padding_x.to_f32(), s.radius.to_f32(), ButtonPaint::Parts(s)),
+            None => {
+                let mut s = ButtonSkin::for_variant(k, self.variant);
+                let ghostly = matches!(self.variant, ButtonVariant::Ghost | ButtonVariant::GhostMuted | ButtonVariant::GhostFaint);
+                if latched && ghostly && self.state != State::Disabled {
+                    s.fill = s.pressed;
+                    if self.variant == ButtonVariant::GhostMuted {
+                        (s.ink, s.icon) = (k.c.text_base, k.c.icon_base);
+                    }
+                }
+                (h, px, radius, ButtonPaint::Base(s))
             }
-        }
+        };
         let mut font = k.ty.ui_medium;
         if self.variant == ButtonVariant::GhostMuted {
             font = k.ty.ui;
@@ -363,8 +420,7 @@ impl Button {
             Some(ControlSize::Mini) => font = TextStyle { size: 9.0, ..small },
             _ => {}
         }
-        let (ink, icon_c) = (s.ink, s.icon);
-        let disabled_alpha = s.disabled_opacity;
+        let (ink, icon_c) = paint.ink();
         let interactive = self.variant != ButtonVariant::Loading;
         let enabled = self.state != State::Disabled && interactive;
         let tip = compose_help(self.help.as_deref(), Some(&self.label), self.shortcut.as_deref());
@@ -376,7 +432,6 @@ impl Button {
         if let Some(on) = self.pressed {
             e = e.checked(on);
         }
-        e = paint(k, e, s, self.state, interactive);
         // The label says what the icon and text inside show: they stay out of the tree.
         if let Some(i) = self.icon {
             let mut ic = icon(i, icon_size).key("icon").color(icon_c).a11y_hidden();
@@ -399,7 +454,7 @@ impl Button {
                 .child(RollingText::new(key, self.label).font(font).color(ink).build(k).a11y_hidden()),
             Label::Custom(f) => e.child(f(font, ink).a11y_hidden()),
         };
-        e = k.disabled_dim_alpha(e, self.state == State::Disabled, disabled_alpha);
+        e = paint.paint(k, e, self.state, interactive, latched);
         self.acts.apply(e.disabled(!enabled), enabled)
     }
 }
@@ -430,6 +485,7 @@ pub struct IconButton {
     help: Option<String>,
     shortcut: Option<String>,
     acts: Acts,
+    part_style: Option<ButtonPartStyle>,
 }
 
 impl IconButton {
@@ -445,10 +501,16 @@ impl IconButton {
             help: None,
             shortcut: None,
             acts: Acts::default(),
+            part_style: None,
         }
     }
     pub fn variant(mut self, v: IconButtonVariant) -> Self {
         self.variant = v;
+        self
+    }
+    /// Uses this flat skin instead of the icon button's variant skin.
+    pub fn part_style(mut self, style: ButtonPartStyle) -> Self {
+        self.part_style = Some(style);
         self
     }
     /// A square as tall as a push button of this size: Regular (24 points) unless set.
@@ -511,30 +573,30 @@ impl IconButton {
             Size::Control(c) => c,
         };
         let m = k.icon_button_metrics(size);
-        let (side, radius, glyph) = (m.size, m.radius, m.icon);
-        let mut s = match self.variant {
-            IconButtonVariant::Neutral => skin(k, ButtonVariant::Neutral),
-            IconButtonVariant::Contrast | IconButtonVariant::Submit => {
-                let mut s = skin(k, ButtonVariant::Submit);
-                s.icon = k.c.submit_icon;
-                s
-            }
-            IconButtonVariant::Ghost => skin(k, ButtonVariant::Ghost),
-            IconButtonVariant::GhostMuted => {
-                let mut s = skin(k, ButtonVariant::Ghost);
-                s.icon = k.c.icon_muted;
-                s
+        let latched = self.expanded == Some(true) || self.pressed == Some(true);
+        let (side, radius, paint) = match self.part_style {
+            Some(s) => (s.height.to_f32(), s.radius.to_f32(), ButtonPaint::Parts(s)),
+            None => {
+                let ghost = matches!(self.variant, IconButtonVariant::Ghost | IconButtonVariant::GhostMuted);
+                let mut s = ButtonSkin::for_variant(k, match self.variant {
+                    IconButtonVariant::Neutral => ButtonVariant::Neutral,
+                    IconButtonVariant::Contrast | IconButtonVariant::Submit => ButtonVariant::Submit,
+                    IconButtonVariant::Ghost | IconButtonVariant::GhostMuted => ButtonVariant::Ghost,
+                });
+                match self.variant {
+                    IconButtonVariant::Contrast | IconButtonVariant::Submit => s.icon = k.c.submit_icon,
+                    IconButtonVariant::GhostMuted => {
+                        s.icon = if self.state == State::Pressed || latched { k.c.icon_base } else { k.c.icon_muted };
+                    }
+                    _ => {}
+                }
+                if latched && ghost {
+                    s.fill = s.pressed;
+                }
+                (m.size, m.radius, ButtonPaint::Base(s))
             }
         };
-        if self.state == State::Pressed && self.variant == IconButtonVariant::GhostMuted {
-            s.icon = k.c.icon_base;
-        }
-        if (self.expanded == Some(true) || self.pressed == Some(true)) && matches!(self.variant, IconButtonVariant::Ghost | IconButtonVariant::GhostMuted) {
-            s.fill = s.pressed;
-            s.icon = if self.variant == IconButtonVariant::GhostMuted { k.c.icon_base } else { s.icon };
-        }
-        let ink = s.icon;
-        let disabled_alpha = s.disabled_opacity;
+        let (_, ink) = paint.ink();
         let enabled = self.state != State::Disabled;
         let tip = compose_help(self.help.as_deref(), self.label.as_deref(), self.shortcut.as_deref());
         let mut e = row().role("button").size(side, side).center().radius(radius);
@@ -550,8 +612,7 @@ impl IconButton {
         if let Some(t) = tip {
             e = e.help(t);
         }
-        e = paint(k, e, s, self.state, true).child(icon(self.icon, glyph).key("icon").color(ink).a11y_hidden());
-        e = k.disabled_dim_alpha(e, self.state == State::Disabled, disabled_alpha);
+        e = paint.paint(k, e, self.state, true, latched).child(icon(self.icon, m.icon).key("icon").color(ink).a11y_hidden());
         self.acts.apply(e.disabled(!enabled), enabled)
     }
 }

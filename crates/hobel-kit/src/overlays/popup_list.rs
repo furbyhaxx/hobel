@@ -9,7 +9,7 @@ use hobel::{col, el, row, text, Align, Color, El, GrowthSpec, Side, Transition, 
 
 use super::overlay::{content_key, push_raised_anchored, scrim, scrim_key, Placement};
 use super::popover::{fit_scroll, scroll_area_key};
-use crate::{ComboboxOption, Kit};
+use crate::{ComboboxOption, Kit, PopupListPartStyle, PopupRowMetrics};
 
 /// One row in a [`PopupList`]: `PopupItem::new("review", "/review").description("Review changes")`.
 #[derive(Clone)]
@@ -102,6 +102,7 @@ pub(super) trait PopupRows {
     fn len(&self) -> usize;
     fn id(&self, i: usize) -> &str;
     fn disabled(&self, i: usize) -> bool;
+    fn selected(&self, _i: usize) -> bool { false }
     fn item(&self, i: usize) -> Cow<'_, PopupItem>;
 }
 
@@ -199,6 +200,7 @@ pub(super) struct PopupListCore {
     pub(super) label: Option<String>,
     pub(super) backdrop_blur: Option<f32>,
     pub(super) surface_fill: Option<Color>,
+    part_style: Option<PopupListPartStyle>,
     pub(super) modal_wheel_outside: bool,
 }
 
@@ -223,14 +225,18 @@ impl PopupListCore {
             label: None,
             backdrop_blur: None,
             surface_fill: None,
+            part_style: None,
             modal_wheel_outside: false,
         }
     }
 
     pub(super) fn build_list(mut self, k: &Kit, bind: &dyn PopupBind) -> El {
-        let row_m = k.popup_row_metrics();
+        let part = self.part_style.or(k.metrics.popup_list_part);
+        let mut row_m = part.map_or_else(|| k.popup_row_metrics(), PopupListPartStyle::row_metrics);
+        if let Some(radius) = self.row_radius {
+            row_m.radius = crate::tokens::metrics::non_neg(radius);
+        }
         let row_h = row_m.height;
-        let row_r = self.row_radius.map(crate::tokens::metrics::non_neg).unwrap_or(row_m.radius);
         let items: Rc<dyn PopupRows> = match self.rows.take() {
             Some(rows) => rows,
             None => Rc::new(std::mem::take(&mut self.items)),
@@ -245,7 +251,7 @@ impl PopupListCore {
         let selected = active.map(|i| key(i));
         let build: RowBuild = {
             let (items, k) = (items.clone(), Rc::new(k.clone()));
-            Rc::new(move |i, bind| build_row(&k, &items.item(i), i, count, active == Some(i), row_h, row_r, bind))
+            Rc::new(move |i, bind| build_row(&k, &items.item(i), i, count, active == Some(i), items.selected(i), row_m, part, bind))
         };
         let rows = bind
             .virtual_rows(col().key("rows").w_full().growth(GrowthSpec::default()), count, row_h, key, build)
@@ -278,7 +284,7 @@ impl PopupListCore {
                     .center_y()
                     .clip_soft(0.0)
                     .opacity(if empty { 1.0 } else { 0.0 })
-                    .child(text(self.empty).font(k.ty.ui_compact).color(k.c.text_weak)),
+                    .child(text(self.empty).font(k.ty.ui_compact).color(part.map_or(k.c.text_weak, |s| s.muted_ink.color()))),
             )
     }
 
@@ -295,20 +301,20 @@ impl PopupListCore {
         });
         let key = content_key(&self.key);
         let anchor = self.anchor.clone();
-        let side = self.side;
-        let align = self.align;
+        let placement = Placement::from_parts(self.side, self.align);
         let gutter = self.gutter;
         let width = self.width;
         let padding = self.padding;
         let instant = !self.animate_filtering;
         let backdrop = (self.backdrop_blur, self.surface_fill);
+        let part = self.part_style.or(k.metrics.popup_list_part);
         let list = self.build_list(k, bind);
         let mut content =
             bind.bind_content(col().key(key).preserve_focus_on_press(true).w(width).padding(padding)).child(list);
         if instant {
             content = content.instant_changes();
         }
-        push_raised_anchored(k, layer, dismiss, content, &anchor, side, align, gutter, backdrop);
+        push_raised_anchored(k, layer, dismiss, content, &anchor, placement, gutter, backdrop, part);
     }
 }
 
@@ -320,10 +326,20 @@ fn build_row(
     i: usize,
     count: usize,
     active: bool,
-    row_h: f32,
-    row_r: f32,
+    selected: bool,
+    metrics: PopupRowMetrics,
+    part: Option<PopupListPartStyle>,
     bind: &dyn PopupBind,
 ) -> El {
+    let fill = if active {
+        part.map_or(k.c.hover, |s| s.focused_row_fill.color())
+    } else if selected {
+        part.map_or(Color::TRANSPARENT, |s| s.selected_row_fill.color())
+    } else {
+        Color::TRANSPARENT
+    };
+    let ink = part.map_or(k.c.text_base, |s| s.row_ink.color());
+    let muted = part.map_or(k.c.text_weak, |s| s.muted_ink.color());
     let mut item = row()
         .role("option")
         .label(&option.label)
@@ -331,26 +347,26 @@ fn build_row(
         .position_in_set(i + 1, count)
         .focus_selected(active)
         .w_full()
-        .h(row_h)
+        .h(metrics.height)
         .px(8.0)
         .gap(8.0)
         .center_y()
-        .radius(row_r)
+        .radius(metrics.radius)
         .transition(Transition::opacity())
-        .fill(if active { k.c.hover } else { Color::TRANSPARENT });
+        .fill(fill);
     if let Some(leading) = &option.leading {
         item = item.child(leading.clone());
     }
     if let Some(desc) = option.description.as_deref().filter(|d| !d.is_empty()) {
         let label = match &option.label_el {
             Some(el) => el.clone().shrink().a11y_hidden(),
-            None => text(&option.label).font(k.ty.ui_compact).color(k.c.text_base).shrink().truncate().a11y_hidden(),
+            None => text(&option.label).font(k.ty.ui_compact).color(ink).shrink().truncate().a11y_hidden(),
         };
         item = item.child(label).child(
             text(desc)
                 .key("description")
                 .font(k.ty.ui_compact)
-                .color(k.c.text_weak)
+                .color(muted)
                 .grow(1.0)
                 .shrink()
                 .truncate()
@@ -361,7 +377,7 @@ fn build_row(
             Some(el) => el.clone().grow(1.0).shrink().a11y_hidden(),
             None => text(&option.label)
                 .font(k.ty.ui_compact)
-                .color(k.c.text_base)
+                .color(ink)
                 .grow(1.0)
                 .shrink()
                 .truncate()
@@ -448,6 +464,11 @@ impl<S: 'static> PopupList<S> {
     /// Corner radius of each row's highlight, in points (overrides `Kit::metrics.popup_row`).
     pub fn row_radius(mut self, radius: f32) -> Self {
         self.core.row_radius = Some(radius);
+        self
+    }
+    /// Uses this skin instead of the kit's popup-list skin.
+    pub fn part_style(mut self, style: PopupListPartStyle) -> Self {
+        self.core.part_style = Some(style);
         self
     }
     /// Blurs what the window draws behind the anchored popup surface ([`El::backdrop_blur`](hobel::El::backdrop_blur)),

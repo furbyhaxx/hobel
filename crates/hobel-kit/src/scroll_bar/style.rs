@@ -1,11 +1,14 @@
 //! How a scroll bar looks and where its track runs: [`ScrollBarStyle`], its presets, and the
 //! sizes and timings they share.
 
+use std::hash::{Hash, Hasher};
 use std::time::Duration;
 
 use hobel::{Anim, Blend, Color, Curve, Easing, Spring, Velocity};
 
 use crate::Kit;
+use crate::tokens::kit::{f32_hash_bits, hash_anim};
+use crate::tokens::parts::PartColor;
 #[cfg(doc)]
 use super::ScrollBar;
 
@@ -86,7 +89,7 @@ pub(super) struct ArrowColors {
 /// Built from a kit by [`ScrollBarStyle::from_kit`], [`ScrollBarStyle::scroll_view`] or
 /// [`ScrollBarStyle::windows`], or without one by [`ScrollBarStyle::neutral`]; each builder
 /// overrides one thing.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub struct ScrollBarStyle {
     pub(super) thumb: Color,
     pub(super) thumb_hover: Color,
@@ -100,7 +103,7 @@ pub struct ScrollBarStyle {
 
 /// Whether the scroll bar follows the system preference, stays an overlay, or stays always shown
 /// while content overflows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum ShowMode {
     /// Follow [`hobel::system_scroll_bars`] and [`hobel::system_scroller_overlay`].
     System,
@@ -111,7 +114,7 @@ pub(super) enum ShowMode {
 }
 
 /// Where the thumb runs and when it shows.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub(super) struct Track {
     /// The press strip's width at least, and the thumb's gap from the right edge.
     pub(super) strip: f32,
@@ -298,6 +301,16 @@ pub(super) const WINDOWS_TRACK: Track = Track {
 };
 
 impl Track {
+    fn parts_key(&self) -> ([u32; 10], Option<u32>, [bool; 8], ShowMode, Duration) {
+        (
+            [self.strip, self.edge, self.inset, self.min_thumb, self.border, self.arrow, self.top, self.end, self.pixels, self.row_pitch].map(f32_hash_bits),
+            self.thumb_radius.map(f32_hash_bits),
+            [self.centered, self.shift_jumps, self.gutter, self.x, self.thumb_only, self.area_reveals, self.targeted, self.scroll_only],
+            self.show,
+            self.hold,
+        )
+    }
+
     /// The index of the axis the thumb runs along in a point or size: 0 sideways, 1 down.
     pub(super) fn along(&self) -> usize {
         usize::from(!self.x)
@@ -309,11 +322,59 @@ impl Track {
     }
 }
 
+impl PartialEq for Track {
+    fn eq(&self, other: &Self) -> bool {
+        // Motion comes only from presets with finite values.
+        self.parts_key() == other.parts_key()
+            && self.enter == other.enter
+            && self.leave == other.leave
+            && self.tint == other.tint
+    }
+}
+
+impl Hash for Track {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.parts_key().hash(state);
+        hash_anim(&self.enter, state);
+        hash_anim(&self.leave, state);
+        [self.tint.duration, self.tint.bounce].map(f32_hash_bits).hash(state);
+    }
+}
+
+impl PartialEq for ScrollBarStyle {
+    fn eq(&self, other: &Self) -> bool {
+        self.colors() == other.colors()
+            && self.widths() == other.widths()
+            && self.track == other.track
+    }
+}
+
+impl Eq for ScrollBarStyle {}
+
+impl Hash for ScrollBarStyle {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.colors().hash(state);
+        self.widths().hash(state);
+        self.track.hash(state);
+    }
+}
+
 impl ScrollBarStyle {
-    /// The kit's thumb: `border_base` and 6 points wide at rest, `border_strong` and 10 points
-    /// under the pointer.
+    fn colors(&self) -> [Option<PartColor>; 8] {
+        let arrows = self.arrows.map(|a| [a.ink, a.ink_hover, a.hover, a.press]);
+        let [ink, ink_hover, hover, press] = arrows.map_or([None; 4], |colors| colors.map(Some));
+        [Some(self.thumb), Some(self.thumb_hover), self.track_fill, self.track_hover, ink, ink_hover, hover, press]
+            .map(|c| c.map(PartColor::new))
+    }
+
+    fn widths(&self) -> [u32; 2] {
+        [self.width, self.hover_width].map(f32_hash_bits)
+    }
+
+    /// Uses the kit's configured scroll bar skin, or its standard 6-point thumb (10 points
+    /// under the pointer) in `border_base` and `border_strong`.
     pub fn from_kit(k: &Kit) -> Self {
-        Self {
+        k.metrics.scroll_bar_style.unwrap_or(Self {
             thumb: k.c.border_base,
             thumb_hover: k.c.border_strong,
             track_fill: None,
@@ -322,7 +383,7 @@ impl ScrollBarStyle {
             width: THUMB,
             hover_width: THUMB_HOVER,
             track: KIT_TRACK,
-        }
+        })
     }
 
     /// `@opencode/ui`'s ScrollView thumb: always an overlay, hidden at rest and shown while the
@@ -546,6 +607,18 @@ impl ScrollBarStyle {
     /// [`Self::width`] for a thumb that doesn't widen.
     pub fn hover_width(mut self, w: f32) -> Self {
         self.hover_width = w.max(1.0);
+        self
+    }
+
+    /// Sets the thumb's corner radius in points, capped at half its widest width.
+    pub fn radius(mut self, radius: f32) -> Self {
+        self.track.thumb_radius = Some(radius.max(0.0));
+        self
+    }
+
+    /// Sets the track's minimum width in points; it grows to fit the thumb and its edge gaps.
+    pub fn track_width(mut self, width: f32) -> Self {
+        self.track.strip = width.max(0.0);
         self
     }
 

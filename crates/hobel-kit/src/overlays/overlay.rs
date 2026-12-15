@@ -12,7 +12,7 @@ use hobel::{col, el, row, text, Align, Color, El, Shadow, Side, TextStyle, Trans
 use hobel_motion::{Spring, Vec2};
 
 use super::popover::{fit, raised_with};
-use crate::{Acts, ControlSize, IconButton, IconButtonVariant, Kit};
+use crate::{Acts, ControlSize, IconButton, IconButtonVariant, Kit, PopupListPartStyle};
 
 /// Where an overlay sits relative to its trigger (Kobalte/Floating UI's 12 placements).
 ///
@@ -237,9 +237,7 @@ pub(crate) fn push_anchored_modal(
     layer.push(super::popover::anchored(k, surface, anchor, placement, gutter));
 }
 
-/// Pushes an optional outside-press scrim and a raised surface anchored with [`anchor_at`]
-/// (scale-and-fade entrance), with optional per-instance `(backdrop_blur, surface_fill)`
-/// overrides for [`super::popover::raised_with`].
+/// Mounts a raised surface with the optional list skin and its outside-press scrim.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn push_raised_anchored(
     k: &Kit,
@@ -247,16 +245,19 @@ pub(crate) fn push_raised_anchored(
     dismiss: Option<El>,
     content: El,
     anchor: &str,
-    side: Side,
-    align: Align,
+    placement: Placement,
     gutter: f32,
     backdrop: (Option<f32>, Option<Color>),
+    part: Option<PopupListPartStyle>,
 ) {
     if let Some(s) = dismiss {
         layer.push(s);
     }
-    let surface = raised_with(k, content, k.radius.md, backdrop.0, backdrop.1);
-    layer.push(anchor_at(k.motion.overlay, surface, anchor, side, align, gutter));
+    let surface = match part {
+        Some(s) => k.elevate(s.paint(k, content, backdrop.0, backdrop.1), &k.elevation.md),
+        None => raised_with(k, content, k.radius.md, backdrop.0, backdrop.1),
+    };
+    layer.push(anchor_with(k.motion.overlay, surface, anchor, placement, gutter));
 }
 
 /// `Popover::new("share").trigger(button).title("Share").open(s.open).build(&kit, &mut layer)`.
@@ -413,6 +414,10 @@ impl Popover {
     }
 
     pub fn build(self, k: &Kit, layer: &mut Vec<El>) -> El {
+        self.build_with_part(k, layer, None)
+    }
+
+    pub(crate) fn build_with_part(self, k: &Kit, layer: &mut Vec<El>, part: Option<PopupListPartStyle>) -> El {
         let c = &k.c;
         let anchor_key = trigger_key(&self.key);
         // The trigger (a button) reads as open or closed; the wrapper only anchors the content.
@@ -464,19 +469,8 @@ impl Popover {
         if let Some(escape) = self.escape.filter(|_| k.popover_escape) {
             content = escape(content);
         }
-        let (side, align) = self.placement.split();
         let dismiss = self.dismiss.map(|s| if self.modal_wheel_outside { s.wheel_dismiss_below(true) } else { s });
-        push_raised_anchored(
-            k,
-            layer,
-            dismiss,
-            content,
-            &anchor_key,
-            side,
-            align,
-            self.gutter,
-            (self.backdrop_blur, self.surface_fill),
-        );
+        push_raised_anchored(k, layer, dismiss, content, &anchor_key, self.placement, self.gutter, (self.backdrop_blur, self.surface_fill), part);
         trigger
     }
 

@@ -1,8 +1,8 @@
 use hobel::{Color, El, Icon, RichStyle, Span, TextEdit, Tx, col, row};
 
-use crate::{Kit, ScrollBarStyle, State, TextAreaMetrics};
+use crate::{InputPartStyle, Kit, ScrollBarStyle, State, TextAreaMetrics};
 
-use super::{EditActs, editor_input, field_shell, name_field};
+use super::{EditActs, editor_input, input_shell, name_field};
 
 // `Copy` per-view builder value; boxing would heap-allocate on every view build.
 #[allow(clippy::large_enum_variant)]
@@ -32,6 +32,7 @@ pub struct TextArea {
     read_only: bool,
     state: State,
     edits: EditActs,
+    part_style: Option<InputPartStyle>,
 }
 
 impl TextArea {
@@ -112,7 +113,13 @@ impl TextArea {
             read_only: false,
             state: State::Rest,
             edits: EditActs::default(),
+            part_style: None,
         }
+    }
+    /// Uses this skin instead of the kit's default when the text area is boxed.
+    pub fn part_style(mut self, style: InputPartStyle) -> Self {
+        self.part_style = Some(style);
+        self
     }
     pub fn placeholder(mut self, p: impl Into<String>) -> Self {
         self.placeholder = p.into();
@@ -310,7 +317,8 @@ impl TextArea {
         let plain = self.plain;
         let state = self.state;
         let focused = self.edit.focused;
-        self.build_with(k, None, |el, invalid, _| field_shell(k, el, plain, state, invalid, focused))
+        let part = (!plain).then_some(self.part_style.or(k.metrics.input_part)).flatten();
+        self.build_with(k, None, |el, invalid, _| input_shell(k, el, plain, state, invalid, focused, part))
     }
 
     /// Builds the existing editor with optional field semantics and a custom surface.
@@ -324,11 +332,14 @@ impl TextArea {
         let c = &k.c;
         let disabled = self.state == State::Disabled;
         let TextAreaMetrics { style, padding } = k.text_area_metrics();
-        let min_height = k.text_area_min_height();
+        let part = (!self.plain).then_some(self.part_style.or(k.metrics.input_part)).flatten();
+        let (padding_x, padding_y, min_height) = part.map_or((padding, padding, k.text_area_min_height()), |s| {
+            (s.padding_x.to_f32(), s.padding_y.to_f32(), s.min_height.to_f32())
+        });
         let invalid = self.invalid || binding.is_some_and(crate::FieldBinding::is_invalid);
         let red = invalid && !disabled && (k.invalid_text || self.plain);
-        let ink = if red { c.danger.fg } else { c.text_base };
-        let hint = if red { c.danger.fg } else { c.text_faint };
+        let ink = part.map_or(if red { c.danger.fg } else { c.text_base }, |s| s.ink.color());
+        let hint = part.map_or(if red { c.danger.fg } else { c.text_faint }, |s| s.placeholder_ink.color());
         let field = editor_input(k, &self.edit, style, ink, self.placeholder.clone(), hint).w_full();
         let field = name_field(field, self.label.as_deref(), &self.placeholder, self.description.as_deref(), disabled)
             .invalid(invalid)
@@ -354,10 +365,11 @@ impl TextArea {
                 Some(h) => viewport.max_h(h.min(max_rows as f32 * line).max(line)),
                 None => viewport,
             };
-            (attach_bar(viewport), None)
+            let floor = part.map(|_| self.max_height.map_or(min_height, |h| min_height.min(h)));
+            (attach_bar(viewport), floor)
         } else if let Some(h) = self.max_height {
-            let max_inner = (h - 2.0 * padding).max(line);
-            let min_inner = (self.rows as f32 * line).max(min_height - 2.0 * padding).min(max_inner);
+            let max_inner = (h - 2.0 * padding_y).max(line);
+            let min_inner = (self.rows as f32 * line).max(min_height - 2.0 * padding_y).min(max_inner);
             let viewport = col()
                 .key("scroll")
                 .w_full()
@@ -366,20 +378,21 @@ impl TextArea {
                 .max_h(max_inner)
                 .scroll(hobel::ScrollSpec { stick_bottom: false })
                 .child(field.animate_edit_layout());
-            (attach_bar(viewport), Some(min_inner + 2.0 * padding))
+            (attach_bar(viewport), Some(min_inner + 2.0 * padding_y))
         } else {
             // A <textarea rows=3>: rows of its line height plus padding, at least min_height.
-            (field, Some((self.rows as f32 * line + 2.0 * padding).max(min_height)))
+            (field, Some((self.rows as f32 * line + 2.0 * padding_y).max(min_height)))
         };
         let mut e = if let Some(t) = self.trailing {
             row()
                 .role("textbox")
-                .padding(padding)
+                .px(padding_x)
+                .py(padding_y)
                 .gap(8.0)
                 .child(content.grow(1.0).shrink().min_w(0.0))
                 .child(row().key("trailing").self_end().child(t))
         } else {
-            col().role("textbox").padding(padding).child(content)
+            col().role("textbox").px(padding_x).py(padding_y).child(content)
         };
         if let Some(h) = min_h {
             e = e.min_h(h);

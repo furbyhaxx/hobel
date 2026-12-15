@@ -317,7 +317,10 @@ impl Select {
             return trigger;
         }
         let c = &k.c;
-        let row_m = k.popup_row_metrics();
+        let part = k.metrics.popup_list_part;
+        let row_m = part.map_or_else(|| k.popup_row_metrics(), crate::PopupListPartStyle::row_metrics);
+        let ink = part.map_or(c.text_base, |s| s.row_ink.color());
+        let highlight = part.map_or(c.hover, |s| s.focused_row_fill.color());
         let anchor_key = trigger_key(&self.key);
         // About six and three-quarter rows tall at most, so a longer list shows its next row's label
         // fading under the edge and reads as one that scrolls (hex#840); consecutive options
@@ -336,7 +339,7 @@ impl Select {
                             .h(row_m.height)
                             .px(12.0)
                             .center_y()
-                            .child(text(g).font(k.ty.small_medium).color(c.text_faint)),
+                            .child(text(g).font(k.ty.small_medium).color(part.map_or(c.text_faint, |s| s.muted_ink.color()))),
                     );
                     after_item = false;
                 }
@@ -356,7 +359,7 @@ impl Select {
                 .radius(row_m.radius)
                 .mt(if after_item { 2.0 } else { 0.0 })
                 .child(
-                    text(o.clone()).key("label").font(k.ty.ui_compact).color(c.text_base).grow(1.0).shrink().truncate().a11y_hidden(),
+                    text(o.clone()).key("label").font(k.ty.ui_compact).color(ink).grow(1.0).shrink().truncate().a11y_hidden(),
                 )
                 .child(el().key("indicator").size(16.0, 16.0).center().a11y_hidden().child(
                     icon(k.glyph.check_small, 14.0).color(c.icon_base).opacity(if selected { 1.0 } else { 0.0 }),
@@ -365,9 +368,12 @@ impl Select {
                 item = item.description(d);
             }
             if self.highlighted.as_deref() == Some(o.as_str()) {
-                item = item.fill(c.hover);
+                item = item.fill(highlight);
             } else {
-                item = item.focus_highlight(c.hover);
+                if let Some(s) = part.filter(|_| selected) {
+                    item = item.fill(s.selected_row_fill.color());
+                }
+                item = item.focus_highlight(highlight);
             }
             if let Some(f) = &self.choose {
                 item = f(o)(item);
@@ -389,12 +395,10 @@ impl Select {
             Some(w) => listbox.w(w),
             None => listbox.min_w(160.0).max_w(368.0),
         };
-        let surface = k.apply_popup_surface(
-            listbox.radius(k.radius_md()),
-            c.layer_01,
-            self.backdrop_blur,
-            self.surface_fill,
-        );
+        let surface = match part {
+            Some(s) => s.paint(k, listbox, self.backdrop_blur, self.surface_fill),
+            None => k.apply_popup_surface(listbox.radius(k.radius_md()), c.layer_01, self.backdrop_blur, self.surface_fill),
+        };
         let content = k.elevate(
             surface.child(fit_scroll_bar(k, &self.key, list)),
             &k.elevation.floating,

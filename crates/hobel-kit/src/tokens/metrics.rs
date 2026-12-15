@@ -518,6 +518,16 @@ pub struct Metrics {
     /// [`Combobox`](crate::Combobox), [`HoverCard`](crate::HoverCard), and
     /// [`popover::raised`](crate::popover::raised)); else [`PopupBackdrop::NONE`].
     pub popup_backdrop: Option<PopupBackdrop>,
+    /// Flat skin for boxed text inputs and text areas.
+    pub input_part: Option<crate::InputPartStyle>,
+    /// Flat skin for outlined buttons.
+    pub outline_button_part: Option<crate::ButtonPartStyle>,
+    /// Skin for tab strips.
+    pub tab_part: Option<crate::TabPartStyle>,
+    /// Skin for popup list rows and surfaces.
+    pub popup_list_part: Option<crate::PopupListPartStyle>,
+    /// Skin for scroll bars resolved from this kit.
+    pub scroll_bar_style: Option<crate::ScrollBarStyle>,
 }
 
 impl Metrics {
