@@ -190,6 +190,21 @@ impl TextGeometryLine {
     }
 }
 
+/// Encoded content committed by a software keyboard. Treat all fields as untrusted input.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImeContent {
+    /// Concrete MIME type declared by the keyboard, not inferred from the bytes.
+    pub mime_type: String,
+    /// Original encoded bytes, not decoded pixels.
+    pub bytes: Vec<u8>,
+    /// The keyboard's description of the item, when provided.
+    pub label: Option<String>,
+    /// Optional link associated with the item, not the temporary content URI.
+    pub link_uri: Option<String>,
+}
+
+pub(crate) type ImeContentFn = Rc<dyn Fn(crate::states::States<'_>, ImeContent, &mut Tx)>;
+
 /// A text field bound to a [`TextEdit`] in app state.
 #[derive(Clone)]
 pub struct InputSpec {
@@ -245,6 +260,7 @@ pub struct InputSpec {
     pub(crate) change: Option<PressFn>,
     pub(crate) selection_change: Option<PressFn>,
     pub(crate) paste: Option<InputPasteFn>,
+    pub(crate) ime_content: Option<(&'static [&'static str], ImeContentFn)>,
     pub(crate) copy: Option<InputCopyFn>,
     pub(crate) field_menu: Option<(FieldMenuBuildFn, FieldMenuPickFn)>,
     /// `El::spellcheck`: the platform's checker marks misspelled words.
@@ -342,6 +358,7 @@ pub fn text_input(edit: &TextEdit, style: TextStyle) -> El {
         change: None,
         selection_change: None,
         paste: None,
+        ime_content: None,
         copy: None,
         field_menu: None,
         spellcheck: false,
@@ -549,6 +566,21 @@ impl El {
         }
         self
     }
+    /// Accept rich content from the Android keyboard (API 25+) on this editable field.
+    /// Supply exact MIME types such as `&["image/png", "image/gif"]`. The callback owns the
+    /// bytes and decides how to insert them; Hobel does not change the text automatically.
+    /// Secure fields never advertise content. Empty items and items over 8 MiB are dropped.
+    pub fn on_ime_content<S: 'static>(
+        mut self,
+        mime_types: &'static [&'static str],
+        f: impl Fn(&mut S, ImeContent, &mut Tx) + 'static,
+    ) -> Self {
+        if let Some(input) = self.cold.get_mut_if_some().and_then(|c| c.input.as_deref_mut()) {
+            input.ime_content = Some((mime_types, Rc::new(move |s, content, tx| f(downcast::<S>(s), content, tx))));
+        }
+        self
+    }
+
     /// Handle a paste into this focused text field before the editor, with every form the
     /// clipboard held ([`ClipboardContent`](crate::ClipboardContent): plain text, and sanitised
     /// HTML and RTF when the source offered them). Return true when the app took it; false lets

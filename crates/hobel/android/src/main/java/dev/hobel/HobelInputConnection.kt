@@ -12,6 +12,11 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 import android.view.inputmethod.SurroundingText
+import java.io.IOException
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * [InputConnection] bridging Android soft keyboards (IME) to [HobelView].
@@ -25,6 +30,7 @@ import android.view.inputmethod.SurroundingText
  */
 internal class HobelInputConnection(
     private val view: HobelView,
+    private val contentTypes: Array<String>?,
 ) : InputConnection {
 
     private var batchDepth: Int = 0
@@ -168,7 +174,61 @@ internal class HobelInputConnection(
         inputContentInfo: InputContentInfo,
         flags: Int,
         opts: Bundle?,
-    ): Boolean = false
+    ): Boolean {
+        val accepted = contentTypes ?: return false
+        if (!view.acceptsImeContent(this) || inputContentInfo.contentUri.scheme != "content") return false
+        val description = inputContentInfo.description
+        val mime = (0 until description.mimeTypeCount)
+            .firstNotNullOfOrNull { description.getMimeType(it)?.takeIf(accepted::contains) } ?: return false
+        val handler = view.handler ?: return false
+        val resolver = view.context.contentResolver
+        val grant = flags and InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION != 0
+        if (grant) {
+            try {
+                inputContentInfo.requestPermission()
+            } catch (_: RuntimeException) {
+                return false
+            }
+        }
+        try {
+            reader.execute {
+                val bytes = try {
+                    resolver.openInputStream(inputContentInfo.contentUri)?.use {
+                        HobelClipboard.readBounded(it, MAX_CONTENT_BYTES)
+                    }
+                } catch (_: IOException) {
+                    null
+                } catch (_: RuntimeException) {
+                    // A remote provider can reject the URI or revoke access during the read.
+                    null
+                } finally {
+                    if (grant) releaseGrant(inputContentInfo)
+                }
+                if (bytes != null && bytes.isNotEmpty()) {
+                    handler.post {
+                        view.onImeContent(this, bytes, mime, description.label?.toString(), inputContentInfo.linkUri?.toString())
+                    }
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            if (grant) releaseGrant(inputContentInfo)
+            return false
+        }
+        return true
+    }
+
+    private companion object {
+        const val MAX_CONTENT_BYTES = 8 * 1024 * 1024
+        val reader by lazy { ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, ArrayBlockingQueue(4)) }
+
+        fun releaseGrant(info: InputContentInfo) {
+            try {
+                info.releasePermission()
+            } catch (error: RuntimeException) {
+                android.util.Log.w("Hobel", "Could not release keyboard content grant", error)
+            }
+        }
+    }
 
     /** Hobel reports selection updates via `InputMethodManager.updateSelection`. */
     override fun requestCursorUpdates(cursorUpdateMode: Int): Boolean = false
@@ -178,6 +238,7 @@ internal class HobelInputConnection(
     override fun reportFullscreenMode(enabled: Boolean): Boolean = false
 
     override fun closeConnection() {
+        view.closeImeConnection(this)
         batchDepth = 0
     }
 }

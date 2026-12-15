@@ -203,6 +203,7 @@ pub use el::GridTrack;
 pub use el::GrowthSpec;
 pub use el::HasPopup;
 pub use el::HelpKey;
+pub use el::ImeContent;
 pub use el::ImePurpose;
 pub use el::InlineIcon;
 pub use el::InlineImage;

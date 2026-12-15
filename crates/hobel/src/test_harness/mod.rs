@@ -367,6 +367,14 @@ impl<S: 'static> TestApp<S> {
         }
     }
 
+    /// Offers rich keyboard content to the focused field and ticks if accepted.
+    /// Returns false when the field is ineligible or rejects the MIME type or size.
+    pub fn commit_ime_content(&mut self, content: crate::ImeContent) -> bool {
+        if !self.rt.core_mut().commit_ime_content(content) { return false; }
+        self.tick();
+        true
+    }
+
     /// Types `s` character-by-character into the focused element and ticks after each character.
     pub fn type_text(&mut self, s: &str) {
         for ch in s.chars() {

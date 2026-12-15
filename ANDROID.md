@@ -2,6 +2,23 @@
 
 Hobel runs natively on Android without `winit`'s event loop at runtime: a small Kotlin host (`dev.hobel.HobelActivity` and `dev.hobel.HobelView`) owns an Android `SurfaceView` and `Choreographer`, and drives Hobel's `LayerHost` directly over an `ANativeWindow` via JNI.
 
+## Receive keyboard images
+
+Add an attachment handler to an editable field to let keyboards offer matching items:
+
+```rust
+text_input(&chat.draft, style)
+    .on_edit(|chat: &mut Chat| &mut chat.draft)
+    .on_ime_content(&["image/png", "image/gif", "image/webp"], |chat: &mut Chat, item, _| {
+        chat.attachments.push(item);
+    })
+```
+
+Use exact MIME types. Hobel reads up to 8 MiB off the UI thread and releases the temporary URI grant.
+The handler gets an owned `ImeContent` with encoded bytes, declared MIME type, optional label and optional link URI.
+Validate the bytes before displaying them. The text stays unchanged. Secure and read-only fields reject content,
+as do stale connections. Use `TestApp::commit_ime_content` to exercise a handler without a keyboard.
+
 ## Architecture (S1)
 
 - **Rust host (`crates/hobel/src/platform/android/`)**:

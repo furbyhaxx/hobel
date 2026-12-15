@@ -64,6 +64,7 @@ open class HobelView(
     private var frameScheduled = false
     private var surfaceTranslucent = false
     private var imeEnabled = false
+    private var imeConnection: HobelInputConnection? = null
     private var imeInputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
     private var imeOptions: Int = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
     private val wakeRunnable = Runnable { nativeWake() }
@@ -178,6 +179,7 @@ open class HobelView(
     }
 
     override fun onDetachedFromWindow() {
+        imeConnection = null
         systemPrefs.stop()
         connectivity.stop()
         mainHandler.removeCallbacks(applyDisplay)
@@ -305,6 +307,8 @@ open class HobelView(
     override fun onCheckIsTextEditor(): Boolean = imeEnabled
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+        imeConnection = null
+        outAttrs.contentMimeTypes = null
         if (!imeEnabled) {
             return null
         }
@@ -321,7 +325,10 @@ open class HobelView(
                 outAttrs.setInitialSurroundingText(text)
             }
         }
-        val connection = HobelInputConnection(this)
+        val types = nativeGetContentMimeTypes()
+        outAttrs.contentMimeTypes = types
+        val connection = HobelInputConnection(this, types)
+        imeConnection = connection
         outAttrs.initialCapsMode = connection.getCursorCapsMode(imeInputType)
         return connection
     }
@@ -333,6 +340,7 @@ open class HobelView(
      */
     fun setImeState(enabled: Boolean, restart: Boolean, inputType: Int, imeOptions: Int) {
         val wasEnabled = imeEnabled
+        if (!enabled || restart) imeConnection = null
         imeEnabled = enabled
         if (enabled) {
             imeInputType = inputType
@@ -423,6 +431,19 @@ open class HobelView(
             }
         }
         return super.onKeyMultiple(keyCode, repeatCount, event)
+    }
+
+    internal fun acceptsImeContent(connection: HobelInputConnection): Boolean =
+        imeConnection === connection && isAttachedToWindow && hasFocus()
+
+    internal fun closeImeConnection(connection: HobelInputConnection) {
+        if (imeConnection === connection) imeConnection = null
+    }
+
+    internal fun onImeContent(
+        connection: HobelInputConnection, bytes: ByteArray, mime: String, label: String?, link: String?,
+    ) {
+        if (acceptsImeContent(connection)) nativeCommitContent(bytes, mime, label, link)
     }
 
     internal fun onImeCommitText(text: String) {
@@ -1424,6 +1445,8 @@ open class HobelView(
     private external fun nativeFilePickCancelled(requestId: Long)
     private external fun nativeFilePickError(requestId: Long, message: String)
     private external fun nativeMessageDialogResult(id: Long, result: Int)
+    private external fun nativeGetContentMimeTypes(): Array<String>?
+    private external fun nativeCommitContent(bytes: ByteArray, mime: String, label: String?, link: String?)
     private external fun nativeCommitText(text: String)
     private external fun nativeSetComposingText(text: String, newCursorPosition: Int)
     private external fun nativeSetComposingRegion(start: Int, end: Int)

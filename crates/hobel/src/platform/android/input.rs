@@ -99,6 +99,7 @@ pub(crate) const IME_ACTION_PREVIOUS: i32 = 7;
 /// Translated text or key action ready to apply to a Hobel `RuntimeCore`.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum TextInputAction {
+    CommitContent(crate::ImeContent),
     Ime(Ime),
     FinishCompositionFromIme,
     DeleteSurrounding { before: usize, after: usize },
@@ -351,6 +352,7 @@ pub(crate) fn clamp_delete_count(count: i32) -> usize {
 /// accepted work and needs a frame.
 pub(crate) fn apply_text_input(rt: &mut RuntimeCore, action: TextInputAction) -> bool {
     match action {
+        TextInputAction::CommitContent(content) => rt.commit_ime_content(content),
         TextInputAction::Ime(mut ev) => {
             if rt.has_secure_focus() {
                 return match ev {
@@ -401,7 +403,7 @@ pub(super) mod jni {
     use std::ptr;
 
     use jni_sys::{
-        JNI_FALSE, JNI_TRUE, JNIEnv, JNINativeMethod, jboolean, jint, jintArray, jobject, jstring,
+        JNI_FALSE, JNI_TRUE, JNIEnv, JNINativeMethod, jboolean, jbyteArray, jint, jintArray, jobject, jobjectArray, jstring,
     };
 
     use super::{TextInputAction, map_editor_action, map_key_event};
@@ -410,6 +412,16 @@ pub(super) mod jni {
 
     pub(in crate::platform::android) fn native_methods() -> Vec<JNINativeMethod> {
         vec![
+            bridge::jni_method(
+                c"nativeGetContentMimeTypes",
+                c"()[Ljava/lang/String;",
+                native_get_content_mime_types as *const () as *mut c_void,
+            ),
+            bridge::jni_method(
+                c"nativeCommitContent",
+                c"([BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+                native_commit_content as *const () as *mut c_void,
+            ),
             bridge::jni_method(
                 c"nativeCommitText",
                 c"(Ljava/lang/String;)V",
@@ -486,6 +498,34 @@ pub(super) mod jni {
                 native_key_up as *const () as *mut c_void,
             ),
         ]
+    }
+
+    unsafe extern "system" fn native_get_content_mime_types(env: *mut JNIEnv, _this: jobject) -> jobjectArray {
+        bridge::jni_guard(ptr::null_mut(), || {
+            let types = host::query_ime_window(|w| w.content_mime_types).unwrap_or_default();
+            if types.is_empty() { return ptr::null_mut(); }
+            // SAFETY: the UI thread owns env; the returned local reference passes to Java.
+            unsafe { super::super::jni_strings::to_jstring_array(env, types.iter().copied()) }.unwrap_or(ptr::null_mut())
+        })
+    }
+
+    unsafe extern "system" fn native_commit_content(
+        env: *mut JNIEnv, _this: jobject, bytes: jbyteArray, mime: jstring, label: jstring, link: jstring,
+    ) {
+        bridge::jni_guard((), || {
+            // SAFETY: JNI arguments are local handles on the UI thread, copied before return.
+            let content = unsafe {
+                let Some(mime_type) = bridge::from_jstring(env, mime) else { return };
+                let Some(bytes) = bridge::from_jbyte_array(env, bytes) else { return };
+                crate::ImeContent {
+                    bytes,
+                    mime_type,
+                    label: bridge::from_jstring(env, label),
+                    link_uri: bridge::from_jstring(env, link),
+                }
+            };
+            host::deliver_text_input(env, TextInputAction::CommitContent(content));
+        });
     }
 
     unsafe extern "system" fn native_commit_text(

@@ -574,3 +574,47 @@ fn app_owned_ime_cursor_still_gets_default_multiline_keyboard() {
         Some(EditorConfig::default_multiline()),
     );
 }
+
+#[test]
+fn ime_content_only_reaches_an_opted_in_focused_editor() {
+    #[derive(Default)]
+    struct Chat {
+        draft: TextEdit,
+        plain: TextEdit,
+        password: TextEdit,
+        items: Vec<crate::ImeContent>,
+    }
+    fn view(chat: &Chat, _: &mut Cx<Chat>) -> El {
+        let style = TextStyle::new(14.0, 400.0);
+        col().size(320.0, 240.0)
+            .child(text_input(&chat.draft, style).key("draft").size(300.0, 40.0)
+                .on_edit(|s: &mut Chat| &mut s.draft)
+                .on_ime_content(&["image/png", "image/gif"], |s: &mut Chat, item, _| s.items.push(item)))
+            .child(text_input(&chat.plain, style).key("plain").size(300.0, 40.0)
+                .on_edit(|s: &mut Chat| &mut s.plain))
+            .child(text_input(&chat.password, style).key("password").size(300.0, 40.0).secure()
+                .on_edit(|s: &mut Chat| &mut s.password)
+                .on_ime_content(&["image/gif"], |_: &mut Chat, _, _| panic!("secure field accepted content")))
+    }
+    let mut app = crate::test::TestApp::new((320.0, 240.0), Chat::default(), view);
+    let item = crate::ImeContent {
+        mime_type: "image/gif".into(),
+        bytes: vec![0, 255, 42],
+        label: Some("Sticker".into()),
+        link_uri: Some("https://example.org/sticker".into()),
+    };
+    assert!(!app.commit_ime_content(item.clone()));
+    app.tap_key("draft");
+    assert_eq!(sample_editor(app.runtime_mut().core_mut()).content_mime_types, &["image/png", "image/gif"]);
+    let unsupported = crate::ImeContent { mime_type: "image/webp".into(), ..item.clone() };
+    assert!(!apply_text_input(app.runtime_mut().core_mut(), TextInputAction::CommitContent(unsupported)));
+    assert!(!app.commit_ime_content(crate::ImeContent { bytes: Vec::new(), ..item.clone() }));
+    assert!(app.commit_ime_content(item.clone()));
+    assert!(app.state().draft.text.is_empty());
+    for key in ["plain", "password"] {
+        app.tap_key(key);
+        assert!(sample_editor(app.runtime_mut().core_mut()).content_mime_types.is_empty());
+        assert!(!app.commit_ime_content(item.clone()));
+    }
+    assert_eq!(app.state().items, [item]);
+}
