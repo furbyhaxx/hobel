@@ -1,6 +1,6 @@
 ---
 name: "hobel"
-description: "Build, style, optimize, and verify cross-platform Rust UI applications with Hobel, hobel-kit, and hobel-cli across desktop (macOS, Windows, Linux), mobile (Android, iOS, Wear OS), and WebAssembly. Use whenever scaffolding a Hobel app, editing Hobel.toml or [patch.crates-io] pins, writing plain-Rust views with El/Tx/Cx, Taffy layout, hobel-kit components, springs, accessibility, or verifying UI headlessly with hobel screenshot, TestApp, and hobel audit. Deep dives live in sibling skills hobel-mobile, hobel-fluent, hobel-graphics, and hobel-performance."
+description: "Build, style, optimize, and verify cross-platform Rust UI applications with Hobel, hobel-kit, and hobel-cli across desktop (macOS, Windows, Linux), mobile (Android, iOS, Wear OS), and WebAssembly. Use whenever scaffolding a Hobel app, editing Hobel.toml or [patch.crates-io] pins, writing plain-Rust views with El/Tx/Cx, Taffy layout, hobel-kit components, springs, accessibility, or verifying UI headlessly with hobel screenshot, TestApp, and hobel audit. Deep dives live in sibling skills hobel-mobile, hobel-fluent, hobel-islands, hobel-graphics, and hobel-performance."
 license: "MIT"
 compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot"
 metadata:
@@ -28,6 +28,7 @@ This skill sits on top of the `rust` skill and pairs with `ui-ux-design`, `ui-ux
 3. **Choose the design system and shell for the target.**
    - Custom-branded or cross-platform apps: use `hobel-kit` (`Kit::for_cx`, `Kit::from_palette`, `Kit::neutral`).
    - Windows / Fluent 2 desktop apps: load `hobel-fluent`.
+   - JetBrains Islands desktop/web/mobile workbenches: load `hobel-islands`.
    - Deep Android/iOS/Wear OS apps: load `hobel-mobile`.
    - Custom GPU effects, shaders, lighting, canvas, or live video/camera: load `hobel-graphics`.
 4. **Build responsive, accessible, 120 Hz UI.** Use explicit `.key(..)` strings, `Cx::layout_size` for dimensions, `Live<T>` + `Tx::live_only()` for continuous motion, `El::virtual_rows` / `hobel::memo` for large lists, `hobel_kit::root(body, overlays)` for popovers/dialogs/menus/toasts, semantic `role`/`label` on custom controls, and respect `Cx::system_dark()`, `Cx::is_reduced_motion()`, `Cx::system_text_scale()`, and `Cx::safe_area()`.
@@ -45,6 +46,7 @@ This skill sits on top of the `rust` skill and pairs with `ui-ux-design`, `ui-ux
 | Headless `--snap`/`--tree`/`--script`/`--trace`/`--strip`, `TestApp`, `hobel inspect`, `hobel audit`, `--mobile` preview | [references/verification.md](./references/verification.md) |
 | Android, iOS, and Wear OS UX, insets, predictive back, SAF/camera/audio/alarms/widgets, APK/AAB/IPA packaging | skill `hobel-mobile` |
 | Fluent 2 desktop apps (`hobel-fluent`, `FluentTheme`, `FluentScope`, `TitleBar`, `NavigationView`, `DataGrid`, Mica) | skill `hobel-fluent` |
+| Islands desktop/web/mobile workbenches (`hobel-islands`, `IslandsTheme`, `IslandsScope`, `ToolStripe`, `EditorTabs`, `QuestionnaireDock`) | skill `hobel-islands` |
 | Custom GPU passes (`Compositor`), `hobel-fx`, `hobel-light`, WGSL `El::shader`, vector `Shape`/`canvas`, media | skill `hobel-graphics` |
 | Profiling, `--profile perf` paired medians, `hobel audit`, `scripts/motion-audit`, cold-start & idle optimization | skill `hobel-performance` |
 
