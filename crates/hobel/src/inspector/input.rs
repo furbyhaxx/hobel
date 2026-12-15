@@ -264,7 +264,9 @@ pub(super) fn status(rt: &RuntimeCore) -> Response {
     for deadline in rt.frame.wake_deadlines() {
         reasons.push(format!("timer at {deadline:.3}s"));
     }
-    if let Some(deadline) = rt.wake_deadline() {
+    if let Some(deadline) = rt.poll_wake_deadline()
+        && rt.frame.wake_deadlines().is_empty()
+    {
         reasons.push(format!("scheduled wake at {deadline:.3}s"));
     }
     for element in rt
@@ -281,8 +283,8 @@ pub(super) fn status(rt: &RuntimeCore) -> Response {
     }
     for node in &rt.tree.nodes {
         if let Some(track) = rt.motion.loop_track(node.id)
+            && track.is_finite()
             && track.active(rt.scene.store().node_time(node.id))
-            && (!rt.reduced_motion || track.is_finite())
         {
             reasons.push(format!(
                 "active loop {:?} at {}",

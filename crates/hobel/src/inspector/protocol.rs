@@ -160,7 +160,9 @@ impl Input {
             Some("type") => Ok(Self::TypeText(string(value, "text")?)),
             Some("key") => {
                 let name = field(value, "name", Value::as_str)?;
-                let key = crate::tooling::key_names::key_named(name).ok_or("unknown key name")?;
+                let key = crate::tooling::key_names::key_named(name)
+                    .or_else(|| crate::input::key_table::key_from_alias(name))
+                    .ok_or("unknown key name")?;
                 let mods = crate::input::key_table::mods_from_script(
                     flag(value, "shift")?,
                     flag(value, "ctrl")?,

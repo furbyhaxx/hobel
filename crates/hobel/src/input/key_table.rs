@@ -289,6 +289,16 @@ pub(crate) fn chord_key_named(name: &str) -> Option<ChordKey> {
     named_by_alias(name).map(|k| k.chord)
 }
 
+/// Maps a case-insensitive named-key alias (`"enter"`, `"esc"`, `"backspace"`, `"f1"`, …) to a `Key`.
+#[cfg(all(not(target_arch = "wasm32"), any(debug_assertions, feature = "tooling")))]
+pub(crate) fn key_from_alias(name: &str) -> Option<Key> {
+    let lower = name.to_ascii_lowercase();
+    if let Some(n) = parse_function_key(&lower, 'f') {
+        return Some(Key::Function(n));
+    }
+    named_by_alias(&lower).map(|k| k.key.clone())
+}
+
 /// Converts a named or function `Key` to its `ChordKey`.
 pub(crate) fn chord_key_from_key(key: &Key) -> Option<ChordKey> {
     if let Key::Function(n) = key { return Some(ChordKey::Function(*n)); }

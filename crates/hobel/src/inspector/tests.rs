@@ -94,6 +94,8 @@ fn inspector_drives_focused_edits_and_reports_ambiguity() {
             .child(crate::el().key("other").role("button").size(80.0, 40.0))
     }
     let mut rt = crate::Runtime::new(Form::default(), view, (200.0, 120.0), crate::Env::new(true, 1.0));
+    rt.set_live_visible(true);
+    rt.window_focus(true);
     rt.frame(0.0);
     let selector = json!({"role": "textbox", "name": "Name"});
     let query = request(&mut rt, json!({"type": "Query", "selector": selector}), false).try_recv().unwrap().json();
@@ -106,8 +108,14 @@ fn inspector_drives_focused_edits_and_reports_ambiguity() {
     rt.frame(0.0);
     request(&mut rt, json!({"type": "Input", "action": "type", "text": "café"}), true);
     request(&mut rt, json!({"type": "Input", "action": "key", "name": "Backspace"}), true);
+    request(&mut rt, json!({"type": "Input", "action": "key", "name": "backspace"}), true);
+    request(&mut rt, json!({"type": "Input", "action": "type", "text": "f"}), true);
     rt.frame(0.0);
     assert_eq!(rt.state.edit.text, "caf");
+    assert!(rt.wake_deadline().is_some(), "focused input arms a caret blink wake");
+    let status = request(&mut rt, json!({"type": "Status"}), false).try_recv().unwrap().json();
+    assert_eq!(status["animating"], false);
+    assert_eq!(status["needs_frame"], false);
     request(&mut rt, json!({"type": "InvokeAction", "action": "set_value", "selector": selector, "value": "tea"}), true);
     request(&mut rt, json!({"type": "InvokeAction", "action": "blur", "selector": selector}), true);
     rt.frame(0.0);
