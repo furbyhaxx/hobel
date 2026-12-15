@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.18 — 2026-12-15
+
+- Resolved workspace Clippy deny lints in `hobel-cli`, `hobel` inspector, and `android-alarm-clock`, and gated upstream AWS/Cloudflare deploy steps in the `www` and `site` GitHub Actions workflows on `vars.CLOUDFLARE_TOKEN_URL`.
+
 ## v0.0.17 — 2026-12-15
 
 - Android 12+ views can read Material You colours with `Cx::dynamic_palette()`. Use `Kit::dynamic_for_cx(cx.system_dark(), cx)` to follow wallpaper changes, honour forced colours and fall back to neutral tokens on other devices. Simulate both schemes with `TestApp::set_dynamic_palette()`.

@@ -181,7 +181,7 @@ pub(super) fn save(path: &Path, snapshot: &Snapshot) -> Result<(), String> {
         Ok(())
     })();
     if result.is_err() {
-        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(&temp).ok();
     }
     result.map_err(|e| format!("Cannot save home account: {e}"))
 }
