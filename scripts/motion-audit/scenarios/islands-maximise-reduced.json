@@ -1,0 +1,7 @@
+{
+  "events": [
+    { "t": 0.35, "type": "tap", "key": "desk-leaf-1-maximise", "expect": "instant" },
+    { "t": 1.3, "type": "tap", "key": "desk-leaf-1-restore", "expect": "instant" },
+    { "t": 1.85, "type": "move", "x": 20, "y": 80 }
+  ]
+}

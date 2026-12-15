@@ -1,4 +1,4 @@
-use crate::IslandsTheme;
+use crate::{IslandsTheme, IslandsTransition};
 use hobel::{El, Tx, row, text};
 
 /// A pane caption with an optional badge or eyebrow and reveal-on-focus actions.
@@ -57,9 +57,11 @@ pub(crate) fn maximise<S: 'static>(
     } else {
         ("maximise", "Maximise", &hobel_icons::MAXIMIZE_2)
     };
+    let fade = theme.animation(IslandsTransition::Overlay);
     theme
         .glyph_button(glyph, label, toggle)
         .key(format!("{key}-{name}"))
         .radius(12.)
+        .group_motion(fade, fade)
         .group_opacity(if expanded { 1. } else { 0. }, 1.)
 }

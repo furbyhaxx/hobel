@@ -6,10 +6,18 @@ motion that never settles, and work spent on things nobody can see.
 
 ```sh
 scripts/motion-audit/run.sh                        # record all scenarios into target/motion-audit
+scripts/motion-audit/run.sh target/motion-audit islands  # record and check only Islands
 python3 scripts/motion-audit/analyze.py target/motion-audit/*.jsonl [--quiet] [--json out.json]
 python3 scripts/motion-audit/track.py target/motion-audit/oc-send.jsonl composer/editor 80 120
 python3 scripts/motion-audit/test_analyze.py        # analyze.py on synthetic traces
 ```
+
+The Islands pass builds `motion_lab` with `--profile perf` and exercises the drawer, bottom
+sheet, dock queue and split editor, each with normal and reduced motion. For a real window,
+run `target/perf/examples/motion_lab --scene drawer --size 390x844 --native --trace drawer.jsonl
+--window-script scripts/motion-audit/scenarios/islands-drawer.json`. Leave off `--frames`:
+headless recordings force every frame, while a native trace shows whether the window actually
+sleeps after the last input.
 
 `run.sh` records each scenario headless at 120 fps on the virtual clock with
 `--trace-all --trace`. `--trace-all` adds unkeyed elements (named by path) to the usual

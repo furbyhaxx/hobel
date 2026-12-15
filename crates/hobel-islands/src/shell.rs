@@ -145,7 +145,8 @@ impl<'a, S: 'static> IslandsShell<'a, S> {
                 }
             }
         };
-        root.child(col().grow(1.).h(0.).min_h(0.).padding(m.gap).child(stage))
+        theme.presence(root)
+            .child(col().grow(1.).h(0.).min_h(0.).padding(m.gap).child(stage))
             .child(status)
     }
     pub(crate) fn toggle(&self, target: MaximiseTarget) -> impl Fn(&mut S, &mut Tx) + use<S> {
@@ -313,8 +314,11 @@ impl<S: 'static> View<'_, '_, S> {
         let flat = matches!(target,MaximiseTarget::Tool(id) if self.shell.state.model.stripes().slot_of(id).is_some_and(|slot|slot.region()!=DockRegion::Bottom))
             && self.theme.sidebar_surface == SidebarSurface::OnFrame;
         let radius = if flat { 0. } else { self.theme.metrics().island_radius };
+        let key = pane_key(&self.shell.key, target);
         col()
-            .key(pane_key(&self.shell.key, target))
+            .matched(key.clone())
+            .matched_crop()
+            .key(key)
             .w_full()
             .h_full()
             .min_w(0.)

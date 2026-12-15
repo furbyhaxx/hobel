@@ -95,11 +95,15 @@ impl<'a, S: 'static> IslandsBottomSheet<'a, S> {
                             icon(k.glyph.close, 20.0).color(t.text_primary),
                         )
                         .autofocus()
-                        .on_press(move |s| close(s).close()),
+                        .on_press_tx(move |s, tx| {
+                            theme.commit_presence(tx);
+                            close(s).close();
+                        }),
                     ),
             )
             .touch_drag_axis(false)
-            .on_drag(move |s, d: &mut Drag, _| {
+            .on_drag(move |s, d: &mut Drag, tx| {
+                theme.commit_presence(tx);
                 let event = match d.phase {
                     Phase::Down => SheetEvent::DragStart,
                     Phase::Move => SheetEvent::DragMove {
@@ -129,7 +133,10 @@ impl<'a, S: 'static> IslandsBottomSheet<'a, S> {
             .role("dialog")
             .label(self.title)
             .focus_return(self.trigger)
-            .modal_tx(true, move |s, _| dismiss(s).close())
+            .modal_tx(true, move |s, tx| {
+                theme.commit_presence(tx);
+                dismiss(s).close();
+            })
             .a11y_action("expand", "Expand", move |s, _| {
                 up(s).step(SheetEvent::Step(1));
             })
@@ -145,14 +152,14 @@ impl<'a, S: 'static> IslandsBottomSheet<'a, S> {
             .token_motion(theme.spring(IslandsTransition::Sheet))
             .child(handle)
             .child(body);
-        cx.push_overlay(
-            el().key(format!("{key}-scrim"))
-                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .fill(k.c.scrim)
-                .a11y_hidden()
-                .transition(theme.transition(IslandsTransition::Overlay)),
-        );
-        cx.push_overlay(panel);
+        let scrim = el()
+            .key(format!("{key}-scrim"))
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .fill(k.c.scrim)
+            .a11y_hidden()
+            .transition(theme.transition(IslandsTransition::Overlay));
+        cx.push_overlay(theme.presence(scrim));
+        cx.push_overlay(theme.presence(panel));
     }
 }
 

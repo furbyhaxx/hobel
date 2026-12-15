@@ -23,6 +23,10 @@ Pass the same scope to a trigger and its popup. Use `kit.scroll_bar(viewport)` f
 
 Use the theme’s `spring`, `animation` and `transition` methods with an `IslandsTransition` role. They return instant policies when reduced motion or forced colors are active. Forced colors also take precedence over subtree palettes.
 
+When opening a drawer or sheet, call `tx.instant()` in the trigger handler if `theme.immediate_presence()` is true. This also stops the overlay host from fading. The [motion lab](examples/motion_lab.rs) shows the trigger, a shared bottom slot for permission and questionnaire docks, and a split editor. Append `-reduced` to any scene name to check it without travel.
+
 ```sh
 cargo test -p hobel-islands
+cargo run --profile perf -p hobel-islands --features hobel/tooling --example motion_lab -- --scene drawer --size 390x844 --touch
+scripts/motion-audit/run.sh target/motion-audit islands
 ```
