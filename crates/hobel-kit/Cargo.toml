@@ -1,6 +1,6 @@
 [package]
 name = "hobel-kit"
-version = "0.0.16"
+version = "0.0.17"
 edition.workspace = true
 license.workspace = true
 description = "Generic, themable components for Hobel. Components read only semantic tokens (`Kit`); a theme crate supplies them."
