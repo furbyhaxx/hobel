@@ -14,7 +14,9 @@ Under **Components → Pickers**, type `rdg` in **Habitat**, then use the arrow 
 
 Open **Archive** for a read-only note count and a sortable grid. Select a note and press Enter to open it. The [gallery archive source](examples/gallery/archive.rs) shows how to give both views columns, stable row IDs, and cell content.
 
-Open **Export appearance** under **Components → Menus and windows** to change a local accent while its popover stays open. The [scope example](examples/gallery/catalog/overlays.rs) uses one resolved scope for the trigger, popup and its Kit styling.
+Run `cargo run -p hobel-fluent --example gallery -- --scene overlays`. Under **Export appearance**, open **Preview export accent** and choose **Change accent**. The trigger and popup change together. The surrounding card keeps the window theme.
+
+The [scope example](examples/gallery/catalog/overlays.rs) resolves the window theme on each view build. A `FluentScope` is a value that the caller passes explicitly. Copy the parent and apply overrides to that copy. Pass the child’s `theme()` to the trigger and popup content, and the same child to `Popover::build_scoped` for the popup surface and Kit styling. Use the whole scope as the memo version. To remove an override, derive the child again from the current parent without that override. Keep siblings and native captions on the window theme. System contrast takes precedence over local colors.
 
 Run `cargo run -p hobel-fluent --example gallery -- --scene pickers` to start at the outing calendar, time pickers and marker color. Use the calendar’s arrow keys to cross from February 29 into March. Open **Departure time** for 15-minute steps in a 12-hour clock, or **Check-in time** for 5-minute steps in a 24-hour clock. Apply confirms the draft. Cancel, Escape and clicking outside discard it. In **Marker color**, choose RGB or HSV, edit a channel or hex code, and adjust the preview’s opacity.
 
@@ -96,7 +98,7 @@ App::new(AppSpec::new("Counter", (420.0, 240.0), || 0_u32, view))
 | `ListRow`, `controls::List`, `ListItem` | Fluent row content with Kit list layout and stable item identity |
 | `Table`, `DataGrid` | Read-only tabular data and interactive grids over Kit's virtualized table |
 | `MenuButton`, `SplitButton`, `CompoundButton` | Command menu, default action with alternatives, and action with supporting text |
-| `FluentScope` | Inherited accent, surface, density and elevation for a subtree and its overlays |
+| `FluentScope` | Explicit accent, surface, density and elevation for a subtree and its overlays |
 | `FluentTransition`, `FluentTheme::selection_motion`, `FluentTheme::page_motion` | Shared transitions for overlays and disclosure, and motion for selection feedback and page layout. The presets follow reduced motion and forced colors. |
 | `Tag`, `TagGroup` | Informational labels, selectable tags and removable filters with predictable focus |
 | `controls::SortableList`, `SortableGroup`, `SortableItem` | Pointer and keyboard reorder with insertion feedback and edge scrolling |

@@ -134,3 +134,43 @@ fn modal_drawer_respects_safe_area_captions_and_virtual_keyboard() {
     let [x, y, w, h] = rect(&rt, "panel");
     assert_eq!((x, y, x + w, y + h), (22.0, 48.0, 286.0, 544.0));
 }
+
+#[test]
+fn reduced_motion_mounts_drawer_contents_at_full_opacity() {
+    use hobel_fluent::{Drawer, DrawerViewport};
+
+    fn view(open: &bool, cx: &mut Cx<bool>) -> El {
+        let theme = FluentTheme::for_window(cx);
+        let mut layers = Vec::new();
+        if *open {
+            Drawer::new("panel", "Options", text("Settings").key("body"))
+                .footer(text("Done").key("footer"))
+                .modal(
+                    "opener",
+                    DrawerViewport::from_context(cx),
+                    &theme,
+                    &theme.kit(cx.system_dark()),
+                    &mut layers,
+                    |open: &mut bool, _| *open = false,
+                );
+        }
+        el().w_full().h_full().children(layers)
+    }
+
+    let mut rt = Runtime::new(false, view, (640.0, 480.0), Env::default());
+    rt.set_system_reduced_motion(true);
+    rt.frame(0.0);
+    rt.update(|open, tx| {
+        *open = true;
+        tx.animated();
+    });
+    rt.frame(0.016);
+    let elements = rt.elements();
+    for key in ["panel-close", "body", "footer"] {
+        let item = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap();
+        assert_eq!(item.opacity, 1.0, "{key} faded in");
+    }
+}

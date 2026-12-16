@@ -13,7 +13,46 @@ Ran `cargo test -p hobel --lib valid_image_matches_independent_reference -- --no
 
 The initial core suite failed only `default_tx_is_small_and_boxes_nothing`. Windows measured 432 bytes against a 400-byte limit. The transaction now stores the focused path and link ID as boxed strings and keeps activation bounds in the existing cold storage. All 15 focused cold-storage, link geometry and link menu tests passed. With `HOBEL_PAINT_KEEP_STRICT=1`, `cargo test -p hobel --no-fail-fast` passed 7,081 tests including doctests. The default suite ignored 16 library and three integration tests. No renderer tolerance changed.
 
-### Earlier verification
+### Fluent and accessibility matrix
+
+Windows reported one remote display at 1388 × 1298. The following results distinguish scripted window input, runtime tests, provider tests and offscreen rendering. No Windows preference was modified.
+
+| Check | Reproduction and expected result | Observed result and remaining work |
+| --- | --- | --- |
+| Scoped colors | Open **Preview export accent** in `--scene overlays`. Change the accent, dismiss and reopen. The trigger and popup should agree while siblings keep the window theme. | The gallery and scope tests passed, including removing overrides, updating a memo, separate windows and switching the mounted popup to forced colors and back. The example passes the same scope to the trigger, content and Kit surface. Windows Settings exposed no usable controls. Repeat with live accent, mode and contrast changes, compare native captions and restore the starting settings. |
+| Appearance | Render Overview at 1280 × 800 with `--scale 1 --settle --snap` and `--tree` in light, dark and dark with `HOBEL_CONTRAST=night-sky`. Check search, navigation and card boundaries. | Inspected all three captures. Search and both columns remained visible. The contrast fixture showed white outlines and lavender selection. The actual Windows 200% text check remains open on a desktop with access to Settings. |
+| Grid | Run the Kit table tests and Windows adapter table tests. Expect logical header relationships, sorting and stable selection after virtual remount. | Kit passed including the 10,000-row selection test. All three adapter tests passed in an isolated copy of the vendored source with the workspace lockfile and winit patch. They covered native TableItem headers, nested tables, spans and remount. Use Speech Recap to check both sort directions, cell headers, selection and clearing. |
+| Search and caption | Run the two native scripts below with the dark performance gallery. Expect navigation to reach search and the sorted archive to open a note. | Both reached the final marks, `hobel-script-done 24 24.000` and `hobel-script-done 10 10.000`. Gallery tests passed for compact reflow, keyboard focus and IME. Foreground interaction with the gallery was unavailable. Repeat physical dragging, Snap Layouts, close and active-suggestion speech on a 100% and 150% display pair. |
+| Keyboard and announcements | Run the Fluent and Kit suites with strict paint reuse and the gallery example tests. Expect single dispatch, correct focus after dismissal or removal, and progress and error delivery under reduced motion. | 1,262 package tests passed with four ignored, including all 51 Kit accessibility tests. All 31 gallery tests passed. Narrator access was denied. Check visible focus and Speech Recap for split and menu buttons, overflow, breadcrumbs, tags, search, grid and progress/error on an interactive desktop. |
+| Browser zoom | Build the gallery example for `wasm32-unknown-unknown` and serve the wasm-bindgen output with the three Inter faces. At 400% zoom, check search, command overflow, grid navigation and document width. | The build and binding generation passed. The browser denied access to the local origin. Repeat in an authorized desktop browser and record the effective viewport and grid-local scrolling. |
+
+### Motion measurements
+
+Ran `scripts/motion-audit/run.sh target/fluent-pass1 fluent` with a fresh output directory for each pass, builds idle, Intel DX12, 1280 × 800 and 120 Hz. Each performance build recorded alternating normal and reduced scenes with frame profiling. Headless elapsed times include encoding and submission but exclude presentation and pipeline setup.
+
+The first three pairs reproduced a 21-frame fade on the reduced drawer header, body and footer. The trigger also animated its hover paint. The panel now suppresses descendant entrances under immediate presence, and button interaction paint follows the same policy. Loading completion and failure are timer events. The reduced script marks their expected cuts separately from the initiating presses.
+
+Escape removed visible elements in the trace's removal list. The analyzer previously classified a frame with only removals as idle. The synthetic tests check visible removal, invisible removal and a following empty frame. Rechecking passes 4–6 with the corrected analyzer and running pass 7 from scratch returned zero findings for all six scenarios with `analyze.py --fail`. Each pair recorded 336 frames per popover, 312 per drawer and 624 per loading run. The final normal/reduced animating frame counts were 165/3, 151/2 and 564/2 respectively. No timing budget or allowlist changed.
+
+Loading release times in milliseconds, in run order. Each cell gives elapsed / update / encode and submit. Frame 52 starts the notebook request. Frame 400 starts the unavailable request.
+
+| Pass | Normal 52 | Reduced 52 | Normal 400 | Reduced 400 |
+| --- | --- | --- | --- | --- |
+| 1 | 3.84 / 1.00 / 2.84 | 1.35 / 0.93 / 0.42 | 1.25 / 0.74 / 0.51 | 0.80 / 0.64 / 0.16 |
+| 2 | 3.48 / 1.04 / 2.44 | 1.27 / 0.91 / 0.36 | 1.24 / 0.74 / 0.51 | 2.14 / 1.10 / 1.03 |
+| 3 | 3.42 / 0.90 / 2.53 | 1.75 / 1.22 / 0.54 | 1.19 / 0.69 / 0.50 | 0.94 / 0.76 / 0.18 |
+| 4 | 4.08 / 1.26 / 2.82 | 2.39 / 1.58 / 0.81 | 1.51 / 0.72 / 0.80 | 1.23 / 0.93 / 0.31 |
+| 5 | 3.68 / 1.03 / 2.65 | 1.68 / 1.09 / 0.59 | 1.37 / 0.86 / 0.50 | 0.90 / 0.72 / 0.17 |
+| 6 | 3.37 / 0.91 / 2.46 | 2.20 / 1.43 / 0.77 | 1.24 / 0.73 / 0.52 | 0.83 / 0.67 / 0.16 |
+| 7 | 3.46 / 0.92 / 2.54 | 2.06 / 1.38 / 0.69 | 1.07 / 0.62 / 0.44 | 1.12 / 0.66 / 0.46 |
+
+The first three normal/reduced first-request medians were 3.48/1.35 ms. The next three were 3.68/2.20 ms. The earlier over-budget first release did not recur. These runs establish neither its cause nor a speedup. Foreground gallery access was denied. Inspect rapid reopen, preference change mid-entry, status delivery and settling on a visible Windows desktop.
+
+### Integration
+
+After the motion fix, `cargo test -p hobel-fluent -p hobel-kit --no-fail-fast` passed 1,263 tests with four benchmarks ignored. The new drawer test checks the close control, body and footer on the first frame. All 31 gallery tests passed again. The Fluent all-targets check, workspace all-targets check, `cargo check-wasm`, artifact and skill validation and synthetic analyzer tests passed. Python checks used `PYTHONUTF8=1`. Clippy completed with existing warnings in the breadcrumb, suggestion and snippet code and dependencies.
+
+## Earlier verification
 
 | Scenario | Host and settings | Result |
 | --- | --- | --- |

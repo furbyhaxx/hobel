@@ -17,6 +17,29 @@ run() {
   HOBEL_MOTION_GATE="$O/$name.gate.txt" "$@" --fps $FPS --frames "$frames" --trace-all --trace "$O/$name.jsonl" --tree "$O/$name-end.json"
 }
 
+fluent() {
+  cargo build --profile perf -p hobel-fluent --features hobel/tooling,hobel/frame-profile --example gallery
+  gallery=${CARGO_TARGET_DIR:-target}/perf/examples/gallery
+  set --
+  for control in popover drawer loading; do
+    case "$control" in
+      popover) scene=overlays; duration=2.8 ;;
+      drawer) scene=overlays; duration=2.6 ;;
+      loading) scene=loading; duration=5.2 ;;
+    esac
+    for suffix in '' -reduced; do
+      name=fluent-$control$suffix
+      HOBEL_FRAME_LOG="$O/$name.frames" run "$name" "$duration" "$gallery" --scene "$scene${suffix:+-reduced-motion}" --size 1280x800 --script "$S/$name.json"
+      set -- "$@" --script "$S/$name.json" "$O/$name.jsonl"
+    done
+  done
+  python3 scripts/motion-audit/analyze.py --fail "$@"
+}
+if [ "${2:-}" = fluent ]; then
+  fluent
+  exit 0
+fi
+
 cargo build --profile perf -p hobel-islands --features hobel/tooling --example motion_lab
 lab=${CARGO_TARGET_DIR:-target}/perf/examples/motion_lab
 for scene in drawer sheet dock-morph maximise; do
@@ -43,13 +66,14 @@ if [ "${2:-}" = islands ]; then
   exec python3 scripts/motion-audit/analyze.py --fail "$@"
 fi
 
+fluent
+
 MOTION_GATE_OUT="$O/live-tail.gate.txt" sh scripts/motion-audit/scenarios/live-tail.sh
 MOTION_GATE_OUT="$O/matched-offset.gate.txt" sh scripts/motion-audit/scenarios/matched-offset.sh
 MOTION_GATE_OUT="$O/matched-rotation.gate.txt" sh scripts/motion-audit/scenarios/matched-rotation.sh
 cargo build --release -p todo -p settings -p kit-gallery -p odometer -p matched -p playground
 cargo build --release -p hobel-kit --features hobel/tooling --example shell --example tab_strip
 cargo build --release -p hobel --features tooling --example growth_reorder --example keep_stuck --example sticky --example scroll_keys --example scroll_anchor --example text_glide --example one_snap --example matched_zoom --example hold_layout
-cargo build --release -p hobel-fluent --features hobel/tooling --example gallery
 B=${CARGO_TARGET_DIR:-target}/release
 SH=$B/examples/shell
 GR=$B/examples/growth_reorder
@@ -64,10 +88,6 @@ run gallery-combobox-animated 3.0 $B/kit-gallery --scene hobel-combobox--animate
 run gallery-scroll-bar 4.0 $B/kit-gallery --scene hobel-scroll-bar--basic --script $S/gallery-scroll-bar.json
 run gallery-scroll-bar-hover 3.2 $B/kit-gallery --scene hobel-scroll-bar--basic --script $S/gallery-scroll-bar-hover.json
 run gallery-scroll-bar-grow 2.4 $B/kit-gallery --scene hobel-scroll-bar--grow --scroll-bars always --script $S/gallery-scroll-bar-grow.json
-run fluent-drawer     2.6 "$B/examples/gallery" --scene overlays --size 1280x800 --script "$S/fluent-drawer.json"
-run fluent-popover    2.8 "$B/examples/gallery" --scene overlays --size 1280x800 --script "$S/fluent-popover.json"
-run fluent-popover-reduced 2.8 "$B/examples/gallery" --scene overlays-reduced-motion --size 1280x800 --script "$S/fluent-popover-reduced.json"
-run fluent-loading    5.2 "$B/examples/gallery" --scene loading --size 1280x800 --script "$S/fluent-loading.json"
 run gallery-modal     5.5 $B/kit-gallery --scene motion-focus-modal --script examples/kit-gallery/scripts/motion-focus-modal.json
 run gallery-stagger-list 3.0 $B/kit-gallery --scene motion-stagger-list --script examples/kit-gallery/scripts/motion-stagger-list.json
 run gallery-mermaid-stream 4.5 $B/kit-gallery --scene hobel-markdown--mermaid-streaming --size 1100x1400 --script $S/gallery-mermaid-stream.json

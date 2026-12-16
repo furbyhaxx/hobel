@@ -275,6 +275,10 @@ def main():
         finally:
             os.unlink(f.name)
 
+    overlay = {"popup": (20, 20, 100, 80, 1)}
+    assert "idle-frames" not in kinds([overlay, {}]), "a visible dismissal changes the frame"
+    assert "idle-frames" in kinds([overlay, {}, {}]), "a further empty frame is idle"
+    assert "idle-frames" in kinds([{"popup": (20, 20, 100, 80, 0)}, {}]), "invisible removal"
     assert "idle-frames" not in scale_settle_trace(12, True), "100 ms scale-settle after motion"
     assert "idle-frames" in scale_settle_trace(20, True), "overrun scale-settle"
     assert "idle-frames" in scale_settle_trace(6, False), "cold scale-settle"

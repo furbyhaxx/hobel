@@ -145,7 +145,7 @@ impl Button {
                 .hover_fill(hover)
                 .press_fill(pressed)
                 .press_color(active_ink);
-            if theme.forced_colors {
+            if theme.immediate_presence() {
                 visual = visual
                     .hover_motion(Anim::INSTANT, Anim::INSTANT)
                     .press_motion(Anim::INSTANT, Anim::INSTANT);

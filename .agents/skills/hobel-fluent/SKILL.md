@@ -32,7 +32,7 @@ General Hobel state, layout, performance, and verification rules live in the `ho
    - Use `FluentTransition`, `FluentTheme::selection_motion`, and `FluentTheme::page_motion` (they automatically respect reduced motion and forced colors).
    - For Windows 11 Mica/Acrylic (`windows-system-material` feature), fall back to `theme.canvas()` when the backdrop is unavailable, the window is inactive, or transparency/contrast settings require solid surfaces.
 5. **Verify visually across light, dark, narrow, wide, and forced-color modes:**
-   - Reference `cargo run -p hobel-fluent --example gallery` and its named headless scenes (`--scene choices`, `pickers`, `ratings`, `commands`, `notifications`, `surfaces`, `identity`, `media`, `loading`, `fields`, `collections`, `overlays`).
+   - Reference `cargo run -p hobel-fluent --example gallery` and its named headless scenes (`--scene choices`, `pickers`, `ratings`, `commands`, `notifications`, `surfaces`, `identity`, `media`, `loading`, `loading-reduced-motion`, `fields`, `collections`, `overlays`, `overlays-reduced-motion`).
    - Run `cargo test -p hobel-fluent` and `hobel screenshot` / `hobel audit --strict`.
 
 ### Read on demand

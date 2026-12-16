@@ -275,7 +275,9 @@ def analyze(path, script=None):
         tracks = fr.get("tk", [])
         why = tuple(q.get("why", []))
         # A loop's curve flattens at its turns, where a frame moves it less than the trace shows.
-        if anim and not changed and k > 0 and not any(a for _, _, a in tracks) and why != ("loop",):
+        # A visible removal can be the only change on a reduced-motion dismissal.
+        # Removed IDs appear in "g", never in the surviving elements' "changed" set.
+        if anim and not changed and not visible_change and k > 0 and not any(a for _, _, a in tracks) and why != ("loop",):
             idle.append((k, why))
         for who, prop, active in tracks:
             if not active:

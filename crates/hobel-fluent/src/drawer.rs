@@ -127,7 +127,7 @@ impl Drawer {
                     .wrap(),
             )
             .child(close);
-        col()
+        let panel = col()
             .min_h(0.0)
             .min_w(0.0)
             .fill(theme.surface())
@@ -137,6 +137,12 @@ impl Drawer {
             .children(
                 self.footer
                     .map(|footer| col().w_full().padding(12.0).child(footer)),
-            )
+            );
+        // A cut on the panel alone still lets its children use the default entrance fade.
+        if theme.immediate_presence() {
+            panel.instant_entrances()
+        } else {
+            panel
+        }
     }
 }

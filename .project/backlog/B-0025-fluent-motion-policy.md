@@ -5,15 +5,15 @@ document:
   title: "Apply a shared Fluent motion policy"
   description: "Use semantic transitions that honor the platform's reduced-motion preference."
   status: "open"
-  revision: 3
+  revision: 4
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-12T17:17:49+01:00"
+  updated_at: "2026-12-16T13:54:33+01:00"
   created_by: "codex"
-  updated_by: "nukii"
+  updated_by: "codex"
   changelog:
-    - revision: 3
-      reason: "Keep the Fluent and inspector plans distinct"
-      changes: ["Assigned the Fluent follow-up PLAN-0015 and updated its links"]
+    - revision: 4
+      reason: "Verify reduced drawer entrances and button feedback"
+      changes: ["Recorded six passing headless scenarios and kept foreground verification open."]
   kind: "feature"
   priority: "P3"
   scope: ["crates/hobel-fluent/**","crates/hobel/**","scripts/motion-audit/**"]
@@ -25,15 +25,12 @@ document:
 
 ## Current implementation and evidence
 
-`crates/hobel-fluent/src/motion.rs` resolves overlay, drawer, disclosure, selection and page motion from the effective theme; reduced motion and forced colors use immediate presence. Gallery and motion tests cover changes during animation. Normal and reduced popover audits passed after opt-in isolation pipeline warmup; the drawer passed in a subsequent run. Loading traces vary: alternating paired runs had one over-budget first-input frame in one run of each binary, with other runs passing. The measured time is frame elapsed time and can include waiting. See the [verification log](../plans/0015-fluent-follow-up/evidence/verification.md).
-
-The loading outlier is intermittent, its rendering cause is unknown, and a visible native sequence still needs independent verification.
+`crates/hobel-fluent/src/motion.rs` resolves overlay, drawer, disclosure, selection and page motion from the effective theme; reduced motion and forced colors use immediate presence. Gallery and motion tests cover changes during animation. All six [paired headless scenarios](../plans/0015-fluent-follow-up/evidence/verification.md#motion-measurements) passed after correcting drawer descendant entrances and button feedback. The prior loading outlier did not recur in seven pairs. Its cause remains unknown.
 
 ## Resolution
 
-1. Reproduce on an idle host using the committed loading scenario and `--profile perf`; collect paired alternating runs and frame logs for the first and subsequent actions. Identify whether the timing is an app/runtime regression, first-use GPU work or host contention before changing the renderer or adding prewarming.
-2. If a reproducible actionable cause exists, fix it in its owning layer and compare equivalent runs without omitting outliers. If measurements cannot establish a regression, preserve the numbers and uncertainty; do not assert a performance improvement.
-3. Run normal/reduced popover, drawer and loading scenarios with the motion audit and inspect a visible native sequence. Exercise rapid reversal, a live motion preference change, completion/error status and idle settling.
+1. Inspect the normal and reduced popover, drawer and loading scenes on a visible Windows desktop. Exercise rapid reversal, a live preference change during entry, completion and error announcements and idle settling. Record these results separately from the headless timings.
+2. If the loading outlier recurs, repeat `scripts/motion-audit/run.sh target/motion-audit fluent` with compilation idle and compare the per-stage frame logs. Keep all outliers and attribute the cost before changing renderer warmup.
 
 ## Acceptance
 

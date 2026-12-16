@@ -489,7 +489,7 @@ def check_repo(root: Path) -> list[str]:
             ".claude/skills: must be a relative symlink to ../.agents/skills"
         )
     else:
-        target = os.readlink(claude_link)
+        target = os.readlink(claude_link).replace(os.sep, "/")
         if target != "../.agents/skills":
             problems.append(
                 f".claude/skills: symlink target is `{target}`, expected `../.agents/skills`"

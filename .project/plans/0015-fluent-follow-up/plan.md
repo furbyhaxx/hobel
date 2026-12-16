@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 19
+  revision: 20
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-16T13:34:04+01:00"
+  updated_at: "2026-12-16T13:54:33+01:00"
   created_by: "codex"
-  updated_by: "agent"
+  updated_by: "codex"
   changelog:
-    - revision: 19
-      reason: "Close the Windows renderer gate and record remaining desktop checks"
-      changes: ["Verified Intel DX12, WARP and the full core suite. Recorded current Fluent checks."]
+    - revision: 20
+      reason: "Verify Fluent motion and identify outstanding foreground checks"
+      changes: ["Added paired traces, first-frame drawer coverage and the Windows verification matrix."]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -29,7 +29,7 @@ The [verification log](evidence/verification.md) records commands, captures and 
 | 1 | [B-0019](../../backlog/B-0019-fluent-theme-provider.md) | Verify live Windows accent and contrast while an overlay is open. |
 | 2 | [B-0020](../../backlog/B-0020-fluent-data-grid.md) | Verify Narrator output for the tested native header associations, sorting and selection. |
 | 3 | [B-0023](../../backlog/B-0023-fluent-title-bar-search.md) | Finish physical title-bar, Snap Layouts and spoken search checks. |
-| 4 | [B-0025](../../backlog/B-0025-fluent-motion-policy.md) | Investigate the intermittent loading timing finding and finish motion audits and native visual checks. |
+| 4 | [B-0025](../../backlog/B-0025-fluent-motion-policy.md) | Verify visible native motion. All six headless audits passed. |
 | 5 | [B-0026](../../backlog/B-0026-fluent-accessibility-verification.md) | Run the cross-control keyboard, speech, appearance, actual text scaling, DPI and browser zoom matrix after relevant fixes. |
 | 6 | [Renderer gate](evidence/verification.md#renderer-and-core-suite) | Passed on Intel DX12 and WARP. The complete default core suite passed. |
 | 7 | Integration | Re-run affected suites, the full required gates and native checks; update evidence and close each resolved item with the implementation that resolves it. |
@@ -62,9 +62,9 @@ Read `crates/hobel-fluent/src/search_suggestions.rs`, `search_box.rs`, `title_ba
 
 ## 4. Motion (B-0025)
 
-Read `crates/hobel-fluent/src/motion.rs`, the gallery loading scene and `scripts/motion-audit/README.md`. Normal and reduced popover audits passed after isolation warmup; the loading scene has intermittent first-input timing findings with no identified cause.
+Read `crates/hobel-fluent/src/motion.rs`, the gallery loading scene and `scripts/motion-audit/README.md`. The [paired motion audits](evidence/verification.md#motion-measurements) passed after fixing reduced drawer and button motion. The earlier loading hitch did not recur.
 
-- With builds idle, run the committed normal/reduced popover, drawer and loading scenarios using `--profile perf`. Collect paired alternating runs and frame-stage timings, including all outliers, before attributing the loading cost.
+- If the loading hitch recurs, run `scripts/motion-audit/run.sh target/motion-audit fluent` with builds idle. Collect paired alternating runs and frame-stage timings, including all outliers, before attributing the loading cost.
 - Fix an established actionable cause at its owner. Do not prewarm unrelated effects or relax a budget to hide the result. Repeat the same measurements after a change.
 - Inspect native normal and reduced-motion sequences, rapid reopen, preference change during entry, status delivery and idle settling. Distinguish headless timings from displayed frames.
 

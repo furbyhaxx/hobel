@@ -38,7 +38,7 @@ General Hobel conventions live in `hobel`; general Rust CPU/RSS profiling (`samp
 2. **Baseline on `--profile perf` (never debug):**
    - Take measurements from `--profile perf` (or release with line tables); compare **paired, alternating runs by median** and keep outliers.
    - Explicitly note what a headless number omits (GPU upload, swapchain acquire, OS presentation).
-   - Record frame traces with `--trace run.jsonl` (or `--native --trace` on real windows) and run `scripts/motion-audit` on motion-heavy flows.
+   - Record frame traces with `--trace run.jsonl` (or `--native --trace` on real windows) and run `scripts/motion-audit` on motion-heavy flows. For the Fluent gallery, `scripts/motion-audit/run.sh target/motion-audit fluent` records the popover, drawer and loading scenes with normal and reduced motion, writes per-stage timings to `*.frames` and checks all six traces with `--fail`.
    - On desktop, inspect live frame causes ("why did this frame run?", rebuilt/laid-out/repainted counts) with `HOBEL_INSPECT=1` + `hobel inspect --record 120 --duration-ms 2000`.
 3. **Fix the single biggest measured bottleneck first:**
    - Confirm whether the cost is in **view rebuilds**, **Taffy layout/text shaping**, **paint/instance upload**, **GPU pass splits (blur/layers)**, **cold-start sync work**, or **idle wake loops** (see [references/culprits-and-profiling.md](./references/culprits-and-profiling.md)).

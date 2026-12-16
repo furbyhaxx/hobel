@@ -7,10 +7,17 @@ motion that never settles, and work spent on things nobody can see.
 ```sh
 scripts/motion-audit/run.sh                        # record all scenarios into target/motion-audit
 scripts/motion-audit/run.sh target/motion-audit islands  # record and check only Islands
+scripts/motion-audit/run.sh target/motion-audit fluent   # paired normal and reduced Fluent scenes
 python3 scripts/motion-audit/analyze.py target/motion-audit/*.jsonl [--quiet] [--json out.json]
 python3 scripts/motion-audit/track.py target/motion-audit/oc-send.jsonl composer/editor 80 120
 python3 scripts/motion-audit/test_analyze.py        # analyze.py on synthetic traces
 ```
+
+The Fluent pass builds the gallery with `--profile perf` and frame profiling. It alternates
+normal and reduced motion for the popover, drawer and loading scenes, then checks each
+trace against its script with `--fail`. The matching `*.frames` files record update,
+encoding and thread CPU times. Use a different output folder for each repeat so a slow
+frame can be compared across runs. Headless timings exclude window presentation.
 
 The Islands pass builds `motion_lab` with `--profile perf` and exercises the drawer, bottom
 sheet, dock queue and split editor, each with normal and reduced motion. For a real window,

@@ -267,6 +267,12 @@ fn main() {
                 s.catalog.exhibit = catalog::Exhibit::Media;
                 s.catalog.open_loading_exhibit();
             }),
+            ("loading-reduced-motion", |s: &mut State| {
+                s.open(Page::Components);
+                s.catalog.exhibit = catalog::Exhibit::Media;
+                s.catalog.open_loading_exhibit();
+                s.audit_reduce_motion = true;
+            }),
             ("media", |s: &mut State| {
                 s.open(Page::Components);
                 s.catalog.exhibit = catalog::Exhibit::Media;
