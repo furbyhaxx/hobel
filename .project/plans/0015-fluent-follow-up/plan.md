@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 21
+  revision: 22
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-16T14:31:00+01:00"
+  updated_at: "2026-12-16T15:08:25+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 21
-      reason: "Verify scoped themes and correct grid speech on Windows"
-      changes: ["Closed the theme and grid checks, recorded Narrator results and added large text fixes."]
+    - revision: 22
+      reason: "Record completed native motion scripts and remaining desktop checks"
+      changes: ["Separated native replay completion from visible transition and spoken status verification."]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -29,8 +29,8 @@ The [verification log](evidence/verification.md) records commands, captures and 
 | 1 | [Scoped themes](evidence/verification.md#live-windows-appearance) | Passed live accent, light, dark and contrast changes with the scoped popover open. |
 | 2 | [Table and DataGrid](evidence/verification.md#foreground-narrator-check) | Passed native speech, provider and automated grid checks. |
 | 3 | [B-0023](../../backlog/B-0023-fluent-title-bar-search.md) | Finish physical title-bar, Snap Layouts and spoken search checks. |
-| 4 | [B-0025](../../backlog/B-0025-fluent-motion-policy.md) | Verify visible native motion. All six headless audits passed. |
-| 5 | [B-0026](../../backlog/B-0026-fluent-accessibility-verification.md) | Run the cross-control keyboard, speech, appearance, actual text scaling, DPI and browser zoom matrix after relevant fixes. |
+| 4 | [B-0025](../../backlog/B-0025-fluent-motion-policy.md) | All six audits passed and the six native scripts finished. Finish the popover and mid-entry preference checks. |
+| 5 | [B-0026](../../backlog/B-0026-fluent-accessibility-verification.md) | Complete control speech, mixed DPI and browser zoom. Windows appearance and 200% text were exercised. |
 | 6 | [Renderer gate](evidence/verification.md#renderer-and-core-suite) | Passed on Intel DX12 and WARP. The complete default core suite passed. |
 | 7 | Integration | Re-run affected suites, the full required gates and native checks; update evidence and close each resolved item with the implementation that resolves it. |
 

@@ -5,15 +5,15 @@ document:
   title: "Apply a shared Fluent motion policy"
   description: "Use semantic transitions that honor the platform's reduced-motion preference."
   status: "open"
-  revision: 4
+  revision: 5
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-16T13:54:33+01:00"
+  updated_at: "2026-12-16T15:08:25+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 4
-      reason: "Verify reduced drawer entrances and button feedback"
-      changes: ["Recorded six passing headless scenarios and kept foreground verification open."]
+    - revision: 5
+      reason: "Separate native replay and visible motion observations"
+      changes: ["Recorded six completed native scripts, a visible popover and an idle sample."]
   kind: "feature"
   priority: "P3"
   scope: ["crates/hobel-fluent/**","crates/hobel/**","scripts/motion-audit/**"]
@@ -26,6 +26,8 @@ document:
 ## Current implementation and evidence
 
 `crates/hobel-fluent/src/motion.rs` resolves overlay, drawer, disclosure, selection and page motion from the effective theme; reduced motion and forced colors use immediate presence. Gallery and motion tests cover changes during animation. All six [paired headless scenarios](../plans/0015-fluent-follow-up/evidence/verification.md#motion-measurements) passed after correcting drawer descendant entrances and button feedback. The prior loading outlier did not recur in seven pairs. Its cause remains unknown.
+
+All six [native replays](../plans/0015-fluent-follow-up/evidence/verification.md#native-motion-replay) finished. Checked drawer focus and loading with Windows Animation effects off and on. Verify the live switch during drawer entry and the outstanding spoken status changes.
 
 ## Resolution
 

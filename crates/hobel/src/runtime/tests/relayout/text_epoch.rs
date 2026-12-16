@@ -34,13 +34,14 @@ fn relayout_after_text_epoch_change_reshapes_cjk_text_and_bumps_paint_epoch() {
 
     let keys = ["live_authored", "live_latched", "live_wrapped", "live_trunc", "static_cjk", "para_cjk"];
     let epoch0 = rt.text.text_epoch();
-    let before: Vec<(usize, u32, u64)> = keys
+    // Keep the old layouts alive so a fresh allocation cannot reuse an address under test.
+    let before: Vec<_> = keys
         .iter()
         .map(|k| {
             let n = node(&rt, k);
-            let addr = n.text_layout.as_ref().expect("laid out").address();
+            let layout = n.text_layout.as_ref().expect("laid out").clone();
             assert_eq!(n.text_epoch, epoch0, "{k} must record initial text_epoch");
-            (addr, n.epoch, n.text_epoch)
+            (layout, n.epoch)
         })
         .collect();
 
@@ -64,12 +65,12 @@ fn relayout_after_text_epoch_change_reshapes_cjk_text_and_bumps_paint_epoch() {
     let after: Vec<(usize, u32)> = keys
         .iter()
         .zip(&before)
-        .map(|(k, &(old_addr, old_epoch, _))| {
+        .map(|(k, (old_layout, old_epoch))| {
             let n = node(&rt, k);
             let addr = n.text_layout.as_ref().expect("re-laid out").address();
             assert_eq!(n.text_epoch, epoch1, "{k} must record new text_epoch after relayout");
-            assert_ne!(addr, old_addr, "{k} must re-shape instead of reusing stale layout");
-            assert_ne!(n.epoch, old_epoch, "{k} must bump PaintKeep epoch so stale quads cannot copy");
+            assert_ne!(addr, old_layout.address(), "{k} must re-shape instead of reusing stale layout");
+            assert_ne!(n.epoch, *old_epoch, "{k} must bump PaintKeep epoch so stale quads cannot copy");
             (addr, n.epoch)
         })
         .collect();
