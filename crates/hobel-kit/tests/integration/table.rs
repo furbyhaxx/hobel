@@ -62,7 +62,7 @@ fn sized_with_mode(s: &App, w: f32, h: f32, read_only: bool) -> El {
             })
             .on_open(|s: &mut App, id, _| s.opened.push(id.to_owned()))
             .zebra(true);
-    let table = if read_only { table.read_only().logical_coordinates() } else { table };
+    let table = if read_only { table.cell_navigation().read_only() } else { table };
     col().size(w, h).child(table.build(s, &k).h(h))
 }
 
@@ -125,6 +125,7 @@ fn read_only_table_exposes_cells_and_disables_column_and_row_actions() {
     let first = find_a11y(&tree, "f0").expect("logical first row");
     assert_eq!(first["rowIndex"], 1);
     assert_eq!(first["children"][0]["columnIndex"], 1);
+    assert!(first["children"][0].get("states").is_none(), "static cells carry no selection or toggle state");
     let [x, y, w, h] = header(&rt, "size").rect;
     click(&mut rt, x + w / 2.0, y + h / 2.0);
     let [x, y, w, h] = find(&rt, |e| e.key.as_deref() == Some("f0"))[0].rect;

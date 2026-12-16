@@ -51,7 +51,11 @@ pub(super) fn view(s: &State, theme: &FluentTheme, dark: bool) -> El {
                 .min(200.0)
                 .sortable(),
         )
-        .column(TableColumn::new("words", "Words").width(100.0).sortable())
+        .column(
+            TableColumn::new("words", "Words")
+                .width(theme.scaled_height(100.0))
+                .sortable(),
+        )
         .cell(move |s, row, column| {
             let note = &s.notes[indices[row]];
             match column {

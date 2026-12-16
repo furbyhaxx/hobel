@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 20
+  revision: 21
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-16T13:54:33+01:00"
+  updated_at: "2026-12-16T14:31:00+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 20
-      reason: "Verify Fluent motion and identify outstanding foreground checks"
-      changes: ["Added paired traces, first-frame drawer coverage and the Windows verification matrix."]
+    - revision: 21
+      reason: "Verify scoped themes and correct grid speech on Windows"
+      changes: ["Closed the theme and grid checks, recorded Narrator results and added large text fixes."]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -26,31 +26,15 @@ The [verification log](evidence/verification.md) records commands, captures and 
 
 | Order | Item | Start and remaining outcome |
 | --- | --- | --- |
-| 1 | [B-0019](../../backlog/B-0019-fluent-theme-provider.md) | Verify live Windows accent and contrast while an overlay is open. |
-| 2 | [B-0020](../../backlog/B-0020-fluent-data-grid.md) | Verify Narrator output for the tested native header associations, sorting and selection. |
+| 1 | [Scoped themes](evidence/verification.md#live-windows-appearance) | Passed live accent, light, dark and contrast changes with the scoped popover open. |
+| 2 | [Table and DataGrid](evidence/verification.md#foreground-narrator-check) | Passed native speech, provider and automated grid checks. |
 | 3 | [B-0023](../../backlog/B-0023-fluent-title-bar-search.md) | Finish physical title-bar, Snap Layouts and spoken search checks. |
 | 4 | [B-0025](../../backlog/B-0025-fluent-motion-policy.md) | Verify visible native motion. All six headless audits passed. |
 | 5 | [B-0026](../../backlog/B-0026-fluent-accessibility-verification.md) | Run the cross-control keyboard, speech, appearance, actual text scaling, DPI and browser zoom matrix after relevant fixes. |
 | 6 | [Renderer gate](evidence/verification.md#renderer-and-core-suite) | Passed on Intel DX12 and WARP. The complete default core suite passed. |
 | 7 | Integration | Re-run affected suites, the full required gates and native checks; update evidence and close each resolved item with the implementation that resolves it. |
 
-Items 1–4 can be investigated independently. The final matrix depends on the relevant product fixes; it need not wait to collect evidence for unaffected components. A missing foreground desktop is a host constraint, not a passed check.
-
-## 1. Scoped themes (B-0019)
-
-Read `crates/hobel-fluent/src/theme_scope.rs`, `theme.rs`, their tests and the gallery Export appearance example. The current scope is an explicit value passed to triggers and overlays; test the supported contract before deciding whether a generic inherited context primitive is needed.
-
-- Confirm nested/sibling scope resolution, memo invalidation, override removal, open/reopened overlays and cross-window isolation. Preserve forced system colors and per-window caption policy.
-- On foreground Windows, save the original accent/mode and contrast, open the scoped overlay, change both, compare scoped and sibling content and native captions, and restore the settings. Record actual versus simulated coverage separately.
-- Gate: B-0019 acceptance, focused Fluent and gallery tests, and uncustomized light/dark/contrast appearance comparisons.
-
-## 2. Table and DataGrid (B-0020)
-
-Read `crates/hobel-fluent/src/table.rs`, `crates/hobel-kit/src/containers/table.rs`, its integration tests and the Windows accessibility adapter. Native UIA now exposes coordinates, selection, header sort properties and cell-to-header relationships in the gallery. The spoken announcements remain unverified.
-
-- The Windows adapter exposes Table and TableItem relationships. Its native provider test covers static and interactive cells, and the gallery probe verifies each actual cell maps to its visible header. Keep the span, nested-table and remounted-row tests with this change. Do not infer speech from provider properties.
-- Use Narrator Speech Recap for header, selection, clear and both sort directions. Exercise empty and narrow grids and selection through remount.
-- Gate: Kit table integration tests including the 10,000-row fixture, Fluent/gallery tests and recorded native provider and spoken results.
+Search and motion can be investigated independently. The final matrix depends on the relevant product fixes; it need not wait to collect evidence for unaffected components. A missing foreground desktop is a host constraint, not a passed check.
 
 ## 3. Title-bar search (B-0023)
 

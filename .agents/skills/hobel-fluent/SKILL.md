@@ -22,6 +22,7 @@ General Hobel state, layout, performance, and verification rules live in the `ho
 1. **Depend on `hobel-fluent` at the exact same Hobel `rev`** as `hobel` (keep `hobel-kit` default features off if importing directly; `hobel-fluent` wraps `hobel-kit::headless`).
 2. **Resolve the window theme and caption chrome:**
    - Call `let theme = FluentTheme::for_window(cx);` (follows light/dark, Windows system accent, and forced-color high contrast; system contrast always wins over custom `with_accent`).
+   - For custom text such as a search footer, pass a base style through `theme.scaled_text(FluentTheme::CAPTION)` once. Allow the layout to grow with the text.
    - Pass `.titlebar(TitleBar::chrome())` on `App` or `WindowSpec` when using `TitleBar`, and call `theme.apply_caption(cx, active)` so Windows caption glyphs and hover/press fills stay coherent.
    - Include the resolved theme version in any `hobel::memo` version key that captures it.
 3. **Compose responsive Fluent desktop shells:**

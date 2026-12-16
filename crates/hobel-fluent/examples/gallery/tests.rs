@@ -71,17 +71,29 @@ fn archive_presents_a_summary_and_opens_the_selected_grid_row() {
     );
     click(&mut app, "note-3");
     assert_eq!(app.state.archive_grid.selected_len(), 1);
-    let selection = |app: &Runtime<State>| {
+    let assert_selection = |app: &Runtime<State>, selected| {
+        let tree = app.accessibility_tree();
+        for key in ["note-3", "cell-6-note-3title", "cell-6-note-3words"] {
+            let state = tree
+                .nodes
+                .iter()
+                .find(|(_, node)| node.author_id() == Some(key))
+                .and_then(|(_, node)| node.is_selected());
+            assert_eq!(state, Some(selected), "{key}");
+        }
+    };
+    assert_selection(&app, true);
+    press(&mut app, Key::Escape);
+    assert_eq!(app.state.archive_grid.selected_len(), 0);
+    assert_selection(&app, false);
+    assert_eq!(
         app.accessibility_tree()
             .nodes
             .iter()
-            .find(|(_, node)| node.author_id() == Some("note-3"))
-            .and_then(|(_, node)| node.is_selected())
-    };
-    assert_eq!(selection(&app), Some(true));
-    press(&mut app, Key::Escape);
-    assert_eq!(app.state.archive_grid.selected_len(), 0);
-    assert_eq!(selection(&app), Some(false));
+            .filter(|(_, node)| node.label() == Some("Selection cleared"))
+            .count(),
+        1
+    );
     assert!(overlay_focus(&app, "archive-grid"));
     press(&mut app, Key::Right);
     assert!(
@@ -941,6 +953,7 @@ fn in_content_search_at_large_text_keeps_its_own_query_and_opens_a_note() {
     assert!(overlay_focus(&app, "guide-search"));
     press(&mut app, Key::Text("river".into()));
     assert!(shown(&app, "guide-search-match-0"));
+    assert!(rect(&app, "guide-search-match-0")[3] >= 120.0);
     assert!(app.state.query.text.is_empty());
     press(&mut app, Key::Down);
     press(&mut app, Key::Enter);

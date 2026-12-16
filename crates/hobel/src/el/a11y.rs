@@ -473,7 +473,7 @@ impl El {
     /// - `checkbox`, `switch`, `radio`, `menuitem`, `menuitemcheckbox`, `menuitemradio`, and
     ///   `treeitem`: checked state (AccessKit `toggled`, ARIA `aria-checked`).
     /// - `button`: pressed state (AccessKit `toggled`, ARIA `aria-pressed`).
-    /// - `option` and `tab`: selected state (AccessKit `selected`, ARIA `aria-selected`),
+    /// - `option`, `tab`, `row` and `gridcell`: selected state (AccessKit `selected`, ARIA `aria-selected`),
     ///   taking precedence over [`El::focus_selected`] so a multi-select listbox can mark
     ///   several options selected independently of the active Tab stop.
     ///

@@ -120,7 +120,7 @@ impl SearchBox {
                     .a11y_hidden(),
             )
             .child(configure(
-                text_input(edit, FluentTheme::BODY)
+                text_input(edit, theme.scaled_text(FluentTheme::BODY))
                     .key(key)
                     .label(placeholder)
                     .placeholder(placeholder, theme.secondary_text())

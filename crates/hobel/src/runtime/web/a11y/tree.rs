@@ -340,6 +340,9 @@ impl RuntimeCore {
                 let mut item = A11yItem::new("group", &n.path, rect);
                 item.tag = Some(container_tag.unwrap_or("div"));
                 item.role = roles::container_aria(n.role).or(labelled_group.then_some("group"));
+                if matches!(checked_attr(item.role), Some(CheckedAttr::Selected)) {
+                    item.selected = n.a11y.checked.map(|c| c == crate::el::Checked::True);
+                }
                 item.live = live;
                 item.level = n.a11y.level;
                 item.expanded = n.a11y.expanded;

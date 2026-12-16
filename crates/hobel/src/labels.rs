@@ -20,6 +20,8 @@ pub enum Label<'a> {
     Copy,
     Paste,
     SelectAll,
+    /// Spoken when a grid clears selection without moving focus.
+    SelectionCleared,
     Undo,
     Redo,
     /// A misspelled word's item that adds the word to the user's dictionary.
@@ -222,6 +224,7 @@ pub(crate) fn english(label: Label<'_>) -> String {
         Label::Copy => "Copy".into(),
         Label::Paste => "Paste".into(),
         Label::SelectAll => "Select All".into(),
+        Label::SelectionCleared => "Selection cleared".into(),
         Label::Undo => "Undo".into(),
         Label::Redo => "Redo".into(),
         Label::LearnSpelling => "Learn Spelling".into(),

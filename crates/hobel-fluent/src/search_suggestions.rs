@@ -176,6 +176,7 @@ impl SuggestingSearchBox<'_> {
         if let Some(message) = status {
             list = list.child(
                 text(message)
+                    .font(theme.scaled_text(FluentTheme::BODY))
                     .role("status")
                     .live_region(LiveRegion::Polite)
                     .padding(10.0)
@@ -221,7 +222,7 @@ fn result_row(result: &SearchResult, selected: bool, key: &str, theme: &FluentTh
         .focus_selected(selected)
         .label(&result.label)
         .preserve_focus_on_press(true)
-        .min_h(60.0)
+        .min_h(theme.scaled_height(60.0))
         .w_full()
         .center_y()
         .gap(12.0)
@@ -236,7 +237,7 @@ fn result_row(result: &SearchResult, selected: bool, key: &str, theme: &FluentTh
         })
         .children(selected.then(|| {
             hobel::el()
-                .absolute(0.0, 21.0)
+                .absolute(0.0, (theme.scaled_height(60.0) - 18.0) / 2.0)
                 .w(3.0)
                 .h(18.0)
                 .radius(1.5)
@@ -253,18 +254,18 @@ fn result_row(result: &SearchResult, selected: bool, key: &str, theme: &FluentTh
                 .shrink()
                 .child(
                     text(&result.label)
-                        .font(FluentTheme::BODY)
+                        .font(theme.scaled_text(FluentTheme::BODY))
                         .color(ink)
                         .truncate(),
                 )
                 .children(result.detail.as_ref().map(|detail| {
-                    text(detail).font(FluentTheme::CAPTION).color(
-                        if selected && theme.forced_colors() {
+                    text(detail)
+                        .font(theme.scaled_text(FluentTheme::CAPTION))
+                        .color(if selected && theme.forced_colors() {
                             ink
                         } else {
                             theme.secondary_text()
-                        },
-                    )
+                        })
                 })),
         )
 }

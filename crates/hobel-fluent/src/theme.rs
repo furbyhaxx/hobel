@@ -84,7 +84,8 @@ impl FluentTheme {
         height * f32::from(self.text_scale_percent) / 100.0
     }
 
-    pub(crate) fn scaled_text(self, style: TextStyle) -> TextStyle {
+    /// Scale a base text style once for the window's system text size.
+    pub fn scaled_text(self, style: TextStyle) -> TextStyle {
         TextStyle {
             size: self.scaled_height(style.size),
             line_height: self.scaled_height(style.line_height),

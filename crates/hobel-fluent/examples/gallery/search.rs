@@ -55,7 +55,7 @@ pub(super) fn build(s: &State, t: &FluentTheme) -> (El, Option<El>) {
         empty_label: "No matching notes",
         footer: Some(
             text("Enter to open  ·  Esc to close")
-                .font(FluentTheme::CAPTION)
+                .font(t.scaled_text(FluentTheme::CAPTION))
                 .px(18.0)
                 .py(9.0)
                 .color(t.secondary_text()),

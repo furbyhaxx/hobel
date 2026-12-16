@@ -58,9 +58,9 @@ pub(super) fn build_row_el(
                 let mut el = cell_el(c, spec.sizes[j], cell(&c.id), style, spec.selectable_cells, spec.selection).key(c.id.clone());
                 if spec.read_only {
                     el = el.role("cell");
-                }
-                if spec.cell_navigation {
-                    el = el.key(cell_key(id, &c.id));
+                } else if spec.cell_navigation {
+                    // Screen readers query the active cell itself for the selected state.
+                    el = el.key(cell_key(id, &c.id)).checked(selected);
                     if st.cursor() == Some(id) && st.active_column(&spec.cols) == Some(c.id.as_str()) {
                         el = el.outline(1.0, -1.0, spec.focus);
                     }

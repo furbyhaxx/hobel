@@ -33,6 +33,8 @@ fn checked_state_maps_to_role_appropriate_aria_attributes() {
                 .focusable(true).on_press(|_: &mut bool| {}).size(80.0, 24.0))
             .child(crate::row().key("opt-off").role("option").label("Item B").checked(false)
                 .focusable(true).on_press(|_: &mut bool| {}).size(80.0, 24.0))
+            .child(crate::row().key("cell").role("gridcell").label("Words").checked(true)
+                .focusable(true).size(80.0, 24.0))
     }
 
     let mut rt = Runtime::new(false, view, (480.0, 600.0), Env::default());
@@ -79,6 +81,7 @@ fn checked_state_maps_to_role_appropriate_aria_attributes() {
         ("Search", "tab", true),
         ("Item A", "option", true),
         ("Item B", "option", false),
+        ("Words", "gridcell", true),
     ] {
         let it = find(&items, label);
         assert_eq!(it.get("o"), Some(&json!(role)), "{label} role");
@@ -113,6 +116,8 @@ fn checked_state_maps_to_role_appropriate_aria_attributes() {
     assert_eq!((f_tab.get("o"), f_tab.get("s"), f_tab.get("c"), f_tab.get("pr")), (Some(&json!("tab")), Some(&json!(true)), None, None));
     let f_opt = focus_json(&mut rt, &mut mirror, "opt-checked");
     assert_eq!((f_opt.get("o"), f_opt.get("s"), f_opt.get("c"), f_opt.get("pr")), (Some(&json!("option")), Some(&json!(true)), None, None));
+    let f_cell = focus_json(&mut rt, &mut mirror, "cell");
+    assert_eq!((f_cell.get("o"), f_cell.get("s"), f_cell.get("c")), (Some(&json!("gridcell")), Some(&json!(true)), None));
 }
 
 #[test]

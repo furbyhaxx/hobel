@@ -43,6 +43,8 @@ Read this reference when choosing a design system, theming with `Kit`, picking `
 
 ## Accessibility, i18n, and RTL
 
+- **Grid selection:** on custom `row` and `gridcell` elements, use `.checked(selected)` for AccessKit selection and `aria-selected`. Kit tables with cell navigation mirror row selection on each cell. Localize the Escape announcement through `hobel::labels::set_labels` with `Label::SelectionCleared`.
+
 - **Semantic annotations:** set `.role(..)` and `.label(..)` on custom interactive controls, `.checked(..)` / `.expanded(..)` / `.selected(..)` for state, `.focusable(true)` + `.focus_ring(..)` for keyboard focus, and `.modal_tx(..)` / `.focus_return(..)` for modals.
 - **Live announcements:** call `tx.announce("Saved", LiveRegion::Polite)` (or `Assertive` for urgent errors) without stealing focus.
 - **Touch targets:** build controls with `Kit::for_cx(dark, cx)` so touch devices automatically get >=44 pt targets, and assert `TestApp::a11y_issues` in tests. A control that must stay drawn small (a 20 pt copy icon, a 28 pt disclosure row) keeps its size and takes the target through an invisible hit area: `.hit_outset(12.0)` or `.hit_outset_sides(left, top, right, bottom)` on the element that takes the input. Layout and pixels do not change; the area stops at a clipping or scrolling ancestor's edge, never takes another element's own box, and shows in the accessibility bounds, so the 44 pt check passes. Keep the areas of neighbouring controls apart: `a11y_issues` reports overlapping ones as `A11yIssueKind::HitAreasOverlap`.

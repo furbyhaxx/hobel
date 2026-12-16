@@ -5,15 +5,15 @@ document:
   title: "Verify Fluent accessibility across controls and layouts"
   description: "Capture reproducible keyboard, assistive technology and reflow coverage and fix gaps in their owning layer."
   status: "open"
-  revision: 3
+  revision: 4
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-12T17:17:49+01:00"
+  updated_at: "2026-12-16T14:31:00+01:00"
   created_by: "codex"
-  updated_by: "nukii"
+  updated_by: "codex"
   changelog:
-    - revision: 3
-      reason: "Keep the Fluent and inspector plans distinct"
-      changes: ["Assigned the Fluent follow-up PLAN-0015 and updated its links"]
+    - revision: 4
+      reason: "Record desktop appearance and speech results"
+      changes: ["Verified theme changes and grid speech and corrected text sizing in search and Archive."]
   kind: "chore"
   priority: "P2"
   scope: ["crates/hobel-fluent/**","crates/hobel-kit/**","crates/hobel/**"]
@@ -26,6 +26,8 @@ document:
 ## Current implementation and evidence
 
 The [verification log](../plans/0015-fluent-follow-up/evidence/verification.md) records runtime keyboard and accessibility-tree checks, RTL and long-label fixtures, simulated 200% text, UIA grid selection, and browser interaction at a 320 CSS px viewport. Kit accessibility and Fluent/gallery suites passed. Prior Windows baseline captures cover several system settings, but do not prove all current surfaces. Viewport emulation is not actual 400% browser zoom, UIA properties are not Narrator speech, and simulated text scale is not Windows text scaling.
+
+Windows Speech Recap confirmed grid selection, clearing and sort order. The system accent, light/dark and Night sky checks passed with the scoped overlay mounted. Applying 200% text exposed a clipped column header and unscaled search text. See the verification log for fixes and retest scope.
 
 ## Resolution
 

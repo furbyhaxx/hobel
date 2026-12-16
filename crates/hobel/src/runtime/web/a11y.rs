@@ -295,7 +295,7 @@ fn checked_attr(aria_role: Option<&str>) -> Option<CheckedAttr> {
     match aria_role {
         None | Some("button") => Some(CheckedAttr::Pressed),
         Some("checkbox" | "radio" | "switch" | "menuitem" | "menuitemcheckbox" | "menuitemradio" | "treeitem") => Some(CheckedAttr::Checked),
-        Some("tab" | "option" | "row") => Some(CheckedAttr::Selected),
+        Some("tab" | "option" | "row" | "gridcell") => Some(CheckedAttr::Selected),
         _ => None,
     }
 }

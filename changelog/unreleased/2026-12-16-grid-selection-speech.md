@@ -1,0 +1,1 @@
+- Kit tables with cell navigation expose row selection on the focused cell, including Fluent DataGrid. Escape announces when it clears selection. Translate the announcement with `Label::SelectionCleared`.

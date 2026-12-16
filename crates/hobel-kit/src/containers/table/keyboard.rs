@@ -23,6 +23,8 @@ impl<S: 'static> TableHandlers<S> {
                     let state = get_mut(s);
                     if state.selected_len() > 0 {
                         state.clear_selection();
+                        // Focus stays on the same cell, so there is no new focus announcement.
+                        tx.announce(hobel::labels::label(hobel::Label::SelectionCleared), hobel::LiveRegion::Polite);
                         return true;
                     }
                 }

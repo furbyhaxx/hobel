@@ -139,7 +139,7 @@ impl TitleBar {
             .child(
                 text(self.title)
                     .key("title")
-                    .font(FluentTheme::CAPTION)
+                    .font(theme.scaled_text(FluentTheme::CAPTION))
                     .color(theme.text())
                     .shrink()
                     .min_w(0.0)

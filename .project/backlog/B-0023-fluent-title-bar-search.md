@@ -5,15 +5,15 @@ document:
   title: "Extract reusable Fluent title-bar search"
   description: "Make the integrated search interaction reusable while applications own query sources and navigation."
   status: "open"
-  revision: 3
+  revision: 4
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-12T17:17:49+01:00"
+  updated_at: "2026-12-16T14:13:50+01:00"
   created_by: "codex"
-  updated_by: "nukii"
+  updated_by: "codex"
   changelog:
-    - revision: 3
-      reason: "Keep the Fluent and inspector plans distinct"
-      changes: ["Assigned the Fluent follow-up PLAN-0015 and updated its links"]
+    - revision: 4
+      reason: "Record the foreground Narrator check and the selection mismatch"
+      changes: ["Recorded search and grid speech, selection fixes and the remaining native replay."]
   kind: "feature"
   priority: "P2"
   scope: ["crates/hobel-fluent/**","crates/hobel-kit/**","crates/hobel/**"]
@@ -27,7 +27,7 @@ document:
 
 `crates/hobel-fluent/src/search_suggestions.rs` exports `SuggestingSearchBox`, bindings, result states and query-aware results on Kit suggestion state. Field Notes uses it in the title bar and content. Existing tests cover stale responses, IME, Escape, selection and compact reflow. A native replay retained the query and correct UIA search nodes across available displays; native hit tests and programmatic maximize/restore passed. See the [verification log](../plans/0015-fluent-follow-up/evidence/verification.md).
 
-The current build has not passed a physical pointer drag, Snap Layouts selection and close-button replay, or a spoken Narrator search-result check on a foreground desktop. The available desktop rejected pointer movement and could not start Narrator.
+Speech Recap confirmed the field name, collapsed state, suggestion availability, selected result, count and editor title. It did not explicitly say expanded. Recheck dismissal and state transitions with the [speech replay](../plans/0015-fluent-follow-up/evidence/search-grid-speech.json). At 100% the Snap flyout opened, keyboard snapping retained the query, dragging restored the window and native close worked. Direct pointer zone selection and the 150% pass remain open.
 
 ## Resolution
 
