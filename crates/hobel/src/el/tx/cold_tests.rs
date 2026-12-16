@@ -37,6 +37,7 @@ fn hot_requests_and_reads_box_nothing() {
     assert!(tx.reveals_asked().is_empty() && tx.growth_asked().is_empty() && tx.tail_rooms_asked().is_empty());
     assert_eq!(tx.activation_token(), None);
     assert!(tx.text_selection().is_none());
+    assert!(tx.link_rect().is_none());
     assert_eq!(tx.take_cold(|cold| &mut cold.title), None);
     assert!(tx.take_cold(|cold| &mut cold.scroll_to).is_empty());
     assert_eq!(tx.take_cold(|cold| &mut cold.drop_op_set), None);

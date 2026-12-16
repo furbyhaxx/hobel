@@ -66,9 +66,9 @@ pub struct Tx {
     /// `Tx::text_focused`.
     pub(crate) text_focused: bool,
     /// Full tree path of the focused element, for [`Tx::focus_within`].
-    pub(crate) focused_path: Option<String>,
+    pub(crate) focused_path: Option<Box<str>>,
     /// Focused inline link id (when focus sits on a [`Link`](crate::Link)), for [`Tx::focus_within`].
-    pub(crate) focused_link: Option<String>,
+    pub(crate) focused_link: Option<Box<str>>,
     /// Hovered element(s) and link snapshot, for [`Tx::hovered`] and [`Tx::is_hovered`].
     pub(crate) hover: Option<Rc<HoverSnapshot>>,
     /// What this change does with motion ([`Tx::instant`], [`Tx::animated`], [`Tx::settle`]).
@@ -112,8 +112,6 @@ pub struct Tx {
     pub(crate) touch_tap: bool,
     /// `Tx::press_point`.
     pub(crate) press_point: Option<PointerEvent>,
-    /// `Tx::link_rect`.
-    pub(crate) link_rect: Option<[f32; 4]>,
     /// Modifier keys held as the handler runs.
     pub(crate) mods: crate::Mods,
     /// Extended lock and modifier state as the handler runs (`Tx::key_modifier_state`).

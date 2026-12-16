@@ -1,0 +1,1 @@
+- Restored the 400-byte size budget for `Tx` on Windows. Focus snapshots store the path and inline link ID without spare capacity, and link activation bounds use the existing storage for infrequent requests.

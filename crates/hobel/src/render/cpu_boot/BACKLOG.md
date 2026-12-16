@@ -1,1 +1,0 @@
-- B-0027 bug P2 — Resolve CPU and GPU image shading parity failure → .project/backlog/B-0027-cpu-gpu-image-parity.md

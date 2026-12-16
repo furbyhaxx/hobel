@@ -95,7 +95,7 @@ impl Tx {
     /// # let r = rect.unwrap();
     /// # assert!(r[2] > 0.0 && r[3] > 0.0);
     /// ```
-    pub fn link_rect(&self) -> Option<[f32; 4]> { self.link_rect }
+    pub fn link_rect(&self) -> Option<[f32; 4]> { self.cold().and_then(|cold| cold.link_rect) }
 
     /// From a drag handler: while this press stays held, send the handler the pointer again as
     /// a [`Phase::Move`](crate::Phase::Move) after `delay`, moved or not. [`Tx::drag_repeat`]

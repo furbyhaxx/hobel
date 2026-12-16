@@ -41,6 +41,8 @@ pub(crate) struct TraceCalls {
 /// any of them.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct TxCold {
+    /// Drawn bounds during an inline link activation (`Tx::link_rect`).
+    pub(crate) link_rect: Option<[f32; 4]>,
     /// Rows to reveal or centre (`Tx::scroll_into_view` and `Tx::scroll_center`).
     pub(crate) scroll_to: Vec<crate::runtime::ScrollReveal>,
     /// Scroll viewports to send to their bottom: (key, animated).

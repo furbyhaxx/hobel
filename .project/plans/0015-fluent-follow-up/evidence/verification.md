@@ -1,5 +1,20 @@
 # Fluent follow-up verification
 
+## Windows verification on 2026-12-16
+
+### Renderer and core suite
+
+Ran `cargo test -p hobel --lib valid_image_matches_independent_reference -- --nocapture` with `WGPU_BACKEND=dx12`, `HOBEL_GPU_LOG=1` and each adapter selected via `WGPU_ADAPTER_NAME`. The log confirmed the adapter for each run. Both passed before and after the transaction change. Each renderer stayed within one byte per channel of the independent reference for all 6,144 pixels.
+
+| DX12 adapter | Pixels differing between CPU and GPU | Maximum channel difference |
+| --- | ---: | ---: |
+| Intel(R) Graphics | 1,020 | 2 |
+| Microsoft Basic Render Driver (WARP) | 40 | 1 |
+
+The initial core suite failed only `default_tx_is_small_and_boxes_nothing`. Windows measured 432 bytes against a 400-byte limit. The transaction now stores the focused path and link ID as boxed strings and keeps activation bounds in the existing cold storage. All 15 focused cold-storage, link geometry and link menu tests passed. With `HOBEL_PAINT_KEEP_STRICT=1`, `cargo test -p hobel --no-fail-fast` passed 7,081 tests including doctests. The default suite ignored 16 library and three integration tests. No renderer tolerance changed.
+
+### Earlier verification
+
 | Scenario | Host and settings | Result |
 | --- | --- | --- |
 | Existing native walkthrough | Windows, dark, debug gallery | The first launch drew its first frame after the replay's 10-second startup limit. A second launch of the same binary reached Overview, Notebook, detail, Preferences and search, and emitted `hobel-script-done 24 24.001`. These marks verify that the native replay ran. Visual comparison and spoken output require their own checks. |

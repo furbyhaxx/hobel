@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 18
+  revision: 19
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-15T17:35:00+01:00"
+  updated_at: "2026-12-16T13:34:04+01:00"
   created_by: "codex"
   updated_by: "agent"
   changelog:
-    - revision: 18
-      reason: "Move native-walkthrough.json into PLAN-0015 evidence after retiring the completed Fluent showcase plan"
-      changes: ["Updated native walkthrough link to evidence/native-walkthrough.json"]
+    - revision: 19
+      reason: "Close the Windows renderer gate and record remaining desktop checks"
+      changes: ["Verified Intel DX12, WARP and the full core suite. Recorded current Fluent checks."]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -22,19 +22,19 @@ Finish the existing Fluent 2 follow-up using the implemented Field Notes gallery
 
 ## Current state and execution order
 
-The [verification log](evidence/verification.md) records commands, captures and host limitations. Button variants, command/breadcrumb overflow and standalone tags have focused automated coverage and gallery examples. Fluent Table/DataGrid, reusable title-bar search, scoped themes and motion policy are implemented; their remaining work is detailed below. Package tests, gallery tests, WebAssembly builds and workspace compilation have passed. The independent image comparison passes on Linux. Windows adapter verification remains open.
+The [verification log](evidence/verification.md) records commands, captures and host limitations. Button variants, command/breadcrumb overflow and standalone tags have focused automated coverage and gallery examples. Fluent Table/DataGrid, reusable title-bar search, scoped themes and motion policy are implemented; their remaining work is detailed below. Package tests, gallery tests, WebAssembly builds and workspace compilation have passed. The independent image comparison passed on Linux and on both Windows DX12 adapters.
 
 | Order | Item | Start and remaining outcome |
 | --- | --- | --- |
-| 1 | [B-0019](../../backlog/B-0019-fluent-theme-provider.md) | Audit explicit scope propagation and verify live Windows accent and contrast while an overlay is open. |
-| 2 | [B-0020](../../backlog/B-0020-fluent-data-grid.md) | Establish native header association and verify actual Narrator output; fix the owning layer if necessary. |
+| 1 | [B-0019](../../backlog/B-0019-fluent-theme-provider.md) | Verify live Windows accent and contrast while an overlay is open. |
+| 2 | [B-0020](../../backlog/B-0020-fluent-data-grid.md) | Verify Narrator output for the tested native header associations, sorting and selection. |
 | 3 | [B-0023](../../backlog/B-0023-fluent-title-bar-search.md) | Finish physical title-bar, Snap Layouts and spoken search checks. |
 | 4 | [B-0025](../../backlog/B-0025-fluent-motion-policy.md) | Investigate the intermittent loading timing finding and finish motion audits and native visual checks. |
 | 5 | [B-0026](../../backlog/B-0026-fluent-accessibility-verification.md) | Run the cross-control keyboard, speech, appearance, actual text scaling, DPI and browser zoom matrix after relevant fixes. |
-| 6 | [B-0027](../../backlog/B-0027-cpu-gpu-image-parity.md) | Verify the independent image comparison and core suite on Windows. |
+| 6 | [Renderer gate](evidence/verification.md#renderer-and-core-suite) | Passed on Intel DX12 and WARP. The complete default core suite passed. |
 | 7 | Integration | Re-run affected suites, the full required gates and native checks; update evidence and close each resolved item with the implementation that resolves it. |
 
-Items 1–4 and 6 can be investigated independently. The final matrix depends on the relevant product fixes; it need not wait to collect evidence for unaffected components. A missing foreground desktop is a host constraint, not a passed check.
+Items 1–4 can be investigated independently. The final matrix depends on the relevant product fixes; it need not wait to collect evidence for unaffected components. A missing foreground desktop is a host constraint, not a passed check.
 
 ## 1. Scoped themes (B-0019)
 
@@ -76,9 +76,9 @@ Verify actual Windows 200% text scale, live contrast and accent, 100%/150% mixed
 
 If an environment cannot run a scenario, leave the row and its backlog item open with a named follow-up. Do not claim a passed acceptance from a previous build or an emulated substitute.
 
-## 6. Core renderer test gate (B-0027)
+## 6. Core renderer test gate
 
-The original one-byte CPU/GPU cross-comparison failed on Intel DX12 while WARP passed. The replacement fixture compares both outputs independently to an f64 ideal with a one-byte per-channel bound, including alpha, rounded edges and fractional crops; the cross-renderer bound follows as two bytes. The standalone oracle passed on both Windows adapters and the focused Cargo test passed on Linux. Run the Cargo test on Intel DX12 and WARP and the complete Hobel suite on Windows. Preserve the independent reference and strict per-renderer bound.
+The original one-byte CPU/GPU cross-comparison failed on Intel DX12 while WARP passed. The replacement fixture compares both outputs independently to an f64 ideal with a one-byte per-channel bound, including alpha, rounded edges and fractional crops; the cross-renderer bound follows as two bytes. The focused Cargo test passed on Intel DX12 and WARP. The [Windows core suite](evidence/verification.md#renderer-and-core-suite) passed after restoring the transaction size budget.
 
 ## 7. Integration, evidence and closeout
 
