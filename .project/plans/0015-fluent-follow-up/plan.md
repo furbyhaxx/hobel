@@ -5,15 +5,15 @@ document:
   title: "Complete the Fluent 2 follow-up for Hobel"
   description: "Implementation sequence, dependencies and verification for the remaining Fluent 2 gaps."
   status: "published"
-  revision: 22
+  revision: 23
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-16T15:08:25+01:00"
+  updated_at: "2026-12-16T15:18:09+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 22
-      reason: "Record completed native motion scripts and remaining desktop checks"
-      changes: ["Separated native replay completion from visible transition and spoken status verification."]
+    - revision: 23
+      reason: "Close motion verification and narrow the outstanding desktop checks"
+      changes: ["Recorded live drawer reversal and Narrator results for controls, search and loading."]
 ---
 
 # Complete the Fluent 2 follow-up for Hobel
@@ -29,12 +29,12 @@ The [verification log](evidence/verification.md) records commands, captures and 
 | 1 | [Scoped themes](evidence/verification.md#live-windows-appearance) | Passed live accent, light, dark and contrast changes with the scoped popover open. |
 | 2 | [Table and DataGrid](evidence/verification.md#foreground-narrator-check) | Passed native speech, provider and automated grid checks. |
 | 3 | [B-0023](../../backlog/B-0023-fluent-title-bar-search.md) | Finish physical title-bar, Snap Layouts and spoken search checks. |
-| 4 | [B-0025](../../backlog/B-0025-fluent-motion-policy.md) | All six audits passed and the six native scripts finished. Finish the popover and mid-entry preference checks. |
-| 5 | [B-0026](../../backlog/B-0026-fluent-accessibility-verification.md) | Complete control speech, mixed DPI and browser zoom. Windows appearance and 200% text were exercised. |
+| 4 | [Motion](evidence/verification.md#native-motion-replay) | Six paired scenarios passed, native scripts finished and the live preference, focus and status checks passed. |
+| 5 | [B-0026](../../backlog/B-0026-fluent-accessibility-verification.md) | Finish search state speech, mixed DPI and browser zoom. Windows appearance and 200% text were exercised. |
 | 6 | [Renderer gate](evidence/verification.md#renderer-and-core-suite) | Passed on Intel DX12 and WARP. The complete default core suite passed. |
 | 7 | Integration | Re-run affected suites, the full required gates and native checks; update evidence and close each resolved item with the implementation that resolves it. |
 
-Search and motion can be investigated independently. The final matrix depends on the relevant product fixes; it need not wait to collect evidence for unaffected components. A missing foreground desktop is a host constraint, not a passed check.
+The [integration checks](evidence/verification.md#integration) passed. Keep the remaining host-dependent checks open until exercised.
 
 ## 3. Title-bar search (B-0023)
 
@@ -44,13 +44,9 @@ Read `crates/hobel-fluent/src/search_suggestions.rs`, `search_box.rs`, `title_ba
 - Record Narrator's actual field, expanded state, active suggestion and committed-result speech. Check Escape, focus restoration and duplicate announcements.
 - Fix native hit testing in Hobel, shared suggestion or focus behavior in Kit/Hobel, and Fluent composition in Fluent. Re-run the affected tests and native script.
 
-## 4. Motion (B-0025)
+## 4. Motion
 
-Read `crates/hobel-fluent/src/motion.rs`, the gallery loading scene and `scripts/motion-audit/README.md`. The [paired motion audits](evidence/verification.md#motion-measurements) passed after fixing reduced drawer and button motion. The earlier loading hitch did not recur.
-
-- If the loading hitch recurs, run `scripts/motion-audit/run.sh target/motion-audit fluent` with builds idle. Collect paired alternating runs and frame-stage timings, including all outliers, before attributing the loading cost.
-- Fix an established actionable cause at its owner. Do not prewarm unrelated effects or relax a budget to hide the result. Repeat the same measurements after a change.
-- Inspect native normal and reduced-motion sequences, rapid reopen, preference change during entry, status delivery and idle settling. Distinguish headless timings from displayed frames.
+The [paired motion audits](evidence/verification.md#motion-measurements) passed after fixing reduced drawer and button motion. The earlier loading hitch did not recur. The [native verification](evidence/verification.md#native-motion-replay) covers both preferences, rapid reversal, the live preference change, status announcements and idle settling.
 
 ## 5. Accessibility matrix (B-0026)
 

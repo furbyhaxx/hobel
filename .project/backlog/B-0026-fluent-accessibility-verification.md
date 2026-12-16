@@ -5,15 +5,15 @@ document:
   title: "Verify Fluent accessibility across controls and layouts"
   description: "Capture reproducible keyboard, assistive technology and reflow coverage and fix gaps in their owning layer."
   status: "open"
-  revision: 4
+  revision: 5
   created_at: "2026-12-11T08:09:02+01:00"
-  updated_at: "2026-12-16T14:31:00+01:00"
+  updated_at: "2026-12-16T15:18:09+01:00"
   created_by: "codex"
   updated_by: "codex"
   changelog:
-    - revision: 4
-      reason: "Record desktop appearance and speech results"
-      changes: ["Verified theme changes and grid speech and corrected text sizing in search and Archive."]
+    - revision: 5
+      reason: "Record keyboard and speech results from the foreground gallery"
+      changes: ["Verified split and menu actions, command overflow, breadcrumb navigation, filter recovery and loading announcements."]
   kind: "chore"
   priority: "P2"
   scope: ["crates/hobel-fluent/**","crates/hobel-kit/**","crates/hobel/**"]
@@ -27,7 +27,7 @@ document:
 
 The [verification log](../plans/0015-fluent-follow-up/evidence/verification.md) records runtime keyboard and accessibility-tree checks, RTL and long-label fixtures, simulated 200% text, UIA grid selection, and browser interaction at a 320 CSS px viewport. Kit accessibility and Fluent/gallery suites passed. Prior Windows baseline captures cover several system settings, but do not prove all current surfaces. Viewport emulation is not actual 400% browser zoom, UIA properties are not Narrator speech, and simulated text scale is not Windows text scaling.
 
-Windows Speech Recap confirmed grid selection, clearing and sort order. The system accent, light/dark and Night sky checks passed with the scoped overlay mounted. Applying 200% text exposed a clipped column header and unscaled search text. See the verification log for fixes and retest scope.
+Windows Speech Recap confirmed grid selection, clearing and sort order. The [control speech checks](../plans/0015-fluent-follow-up/evidence/verification.md#control-speech-and-focus) cover split and menu buttons, overflow, the visible breadcrumb parent, filter removal and both loading outcomes. Explicit expanded search speech remains unconfirmed. The system accent, light/dark and Night sky checks passed with the scoped overlay mounted. Applying 200% text exposed a clipped column header and unscaled search text. See the verification log for fixes and retest scope.
 
 ## Resolution
 

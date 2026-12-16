@@ -1,7 +1,6 @@
 - B-0003 feature P2 — Implement iOS native backends for hobel-media and hobel-notify → .project/backlog/B-0003-ios-media-and-notify.md
 - B-0004 feature P3 — Optional companion crates for specialized device APIs (Contacts, Calendar, Telephony, Health, NFC, BLE, Sensors) → .project/backlog/B-0004-specialized-device-apis.md
 - B-0023 feature P2 — Extract reusable Fluent title-bar search → .project/backlog/B-0023-fluent-title-bar-search.md
-- B-0025 feature P3 — Apply a shared Fluent motion policy → .project/backlog/B-0025-fluent-motion-policy.md
 - B-0026 chore P2 — Verify Fluent accessibility across controls and layouts → .project/backlog/B-0026-fluent-accessibility-verification.md
 - B-0042 bug P1 — Wait for an Android audio focus grant before reporting success → .project/backlog/B-0042-android-focus-result.md
 - B-0043 bug P1 — Preserve resume intent when acknowledging a transient audio interruption → .project/backlog/B-0043-transient-pause-intent.md
