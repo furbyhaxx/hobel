@@ -81,3 +81,9 @@ Everything pushed stays public in history. Before committing, run `git diff --ca
 - teammates' names attached to their plans, opinions or internal discussions, and private repos or branches;
 - quotes of, or citations to, internal guides and rules. Say what the code does and why on its own terms;
 - generated videos and strips nothing links to. Commit the stills a doc shows.
+
+## Working in this repo
+
+- Always work on your own git worktree located in ./.worktrees/<branchname> (e.g. `.worktrees/feat/something`)
+- Everytime you merge something back onto the default `dev` branch, and the workspace version is still below `0.2.0`, cut a release by bumping PATCH, commit changes, update changelogs, commit, tag commit, push.
+- Always make sure that docs, examples/extensions, skills, etc are not being forgoten when changes landed so they stay up to date and clear.
