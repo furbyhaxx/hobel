@@ -206,7 +206,7 @@ let controller = HobelViewController(factory: { my_app_create_view() })
 ## Staying mobile-ready
 
 - Pad full-screen roots with `Cx::safe_area()` and reserve `bottom.max(cx.keyboard_inset())` for soft keyboards.
-- Keep touch targets at least 44 pt and provide touch paths for every keyboard shortcut.
+- Keep touch targets at least 44 pt (a control that must be drawn smaller can take them with `El::hit_outset`) and provide touch paths for every keyboard shortcut.
 - Use `Cx::has_hardware_keyboard()` for shortcut hints. Hobel checks `GCKeyboard.coalesced` on attach and foregrounding, then updates the view on keyboard connection and disconnection.
 - Gate desktop-only APIs (system tray, global shortcuts, native desktop file dialogs) behind `cfg`.
 

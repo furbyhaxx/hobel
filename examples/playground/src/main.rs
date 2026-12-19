@@ -16,6 +16,7 @@ mod any_handlers;
 mod any_press;
 mod emoji_family_story;
 mod haptics_story;
+mod hit_outset;
 mod inline_box_story;
 mod mount;
 mod pick;
@@ -344,6 +345,12 @@ fn main() {
                         .variant("All (passive layer)", |s| *s = pick::PointerPick::with_probe(pick::PickMode::All, "pick-row-1"))
                         .variant("Drop target", |s| *s = pick::PointerPick::with_probe(pick::PickMode::DropTargets, "pick-drop-zone"))
                         .variant("Tilted (local coords)", |s| *s = pick::PointerPick::with_probe(pick::PickMode::Interactive, "pick-rotated")),
+                )
+                .story(
+                    Story::new("Layout/Pointer hit outset", hit_outset::HitOutsetDemo::default, hit_outset::view)
+                        .trigger('t', "Outline the hit areas", |s, _| s.show_areas = !s.show_areas)
+                        .variant("Areas hidden", |_| {})
+                        .variant("Areas outlined", |s| s.show_areas = true),
                 )
                 .group_order(&["Controls"])
                 .start_folded(true)

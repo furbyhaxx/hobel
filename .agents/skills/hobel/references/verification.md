@@ -51,7 +51,7 @@ pub fn verify_counter() {
 
 - **Device presets:** `TestApp::phone(..)` (`390x844`, touch + safe area), `TestApp::tablet(..)` (`820x1180`), `TestApp::watch(..)` (`227x227`, round screen), or `TestApp::new(..)` for desktop.
 - **Queries:** `By::key`, `By::role`, `By::role_and_name`, `By::text`, `By::predicate`, scoped with `.within(&parent)` and `.include_hidden()`. Check uniqueness with `.one()`.
-- **Settling & a11y:** `app.pump_and_settle(max)` fails with active spring keys and pending timers if motion never settles (catching idle-drain bugs); `app.a11y_issues()` flags unnamed interactive controls and undersized touch targets (<44 pt).
+- **Settling & a11y:** `app.pump_and_settle(max)` fails with active spring keys and pending timers if motion never settles (catching idle-drain bugs); `app.a11y_issues()` flags unnamed interactive controls and undersized touch targets (<44 pt, measured on the bounds assistive technology gets, so an `El::hit_outset` counts) and `El::hit_outset` areas that overlap another control (`A11yIssueKind::HitAreasOverlap`).
 
 ## Headless CLI flags (debug builds, or release with feature `tooling`)
 
