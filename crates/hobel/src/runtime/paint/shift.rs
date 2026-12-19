@@ -121,6 +121,11 @@ pub(super) fn note_painted(rt: &mut RuntimeCore, i: usize, info: ShiftNode) {
         [info.r[0].min(info.r[2]), info.r[1].min(info.r[3]), info.r[0].max(info.r[2]), info.r[1].max(info.r[3])],
     );
     bounds = union_bounds(bounds, info.rect_pt.map(|v| v * s));
+    // What `El::hit_outset` adds is cut by the clip as the box is, so it must clear it too.
+    if let Some(o) = rt.drawn_outset(i) {
+        let p = info.rect_pt;
+        bounds = union_bounds(bounds, [p[0] - o[0], p[1] - o[1], p[2] + o[2], p[3] + o[3]].map(|v| v * s));
+    }
 
     let has_own_rounded = n.vis.clip_radius.is_some() || n.vis.clip_corners.is_some();
     let common_ok = !info.isolate
@@ -197,7 +202,8 @@ pub(super) fn fold_into_parent(nodes: &[Node], shift: &mut [ShiftRec], rec: Pain
         || rec.overlay[1] > rec.overlay[0]
         || rec.wheel[1] > rec.wheel[0]
         || rec.help[1] > rec.help[0]
-        || rec.drop[1] > rec.drop[0];
+        || rec.drop[1] > rec.drop[0]
+        || rec.outset[1] > rec.outset[0];
     if own_hit {
         shift[r].flags |= HAS_HIT;
     }
@@ -308,6 +314,7 @@ pub(super) fn plan(
             || r.wheel[0] != r.wheel[1]
             || r.help[0] != r.help[1]
             || r.drop[0] != r.drop[1]
+            || r.outset[0] != r.outset[1]
         {
             return None;
         }
@@ -483,7 +490,7 @@ pub(super) fn copy_shifted(rt: &mut RuntimeCore, i: usize, o: usize, end: usize,
     let range = |a: [u32; 2]| a[0] as usize..a[1] as usize;
     let at = [rt.instances.len(), rt.hit.hits.len(), rt.hit.overlay_hits.len(), k.pages.len()];
     let at_wheel = rt.hit.wheel_hits.len();
-    let (at_help, at_drop) = (rt.hit.help_hits.len(), rt.hit.drop_hits.len());
+    let (at_help, at_drop, at_outset) = (rt.hit.help_hits.len(), rt.hit.drop_hits.len(), rt.hit.outset_hits.len());
 
     if plan.mode == ShiftMode::Visible {
         rt.instances.extend_from_slice(&k.instances[range(r.inst)]);
@@ -508,6 +515,7 @@ pub(super) fn copy_shifted(rt: &mut RuntimeCore, i: usize, o: usize, end: usize,
         let seq = |sq: usize| sq + at[1] - r.hits[0] as usize;
         rt.hit.help_hits.extend(k.help[range(r.help)].iter().map(|&(id, rect, sq, l)| (id, shift_hit(rect, &plan), seq(sq), l)));
         rt.hit.drop_hits.extend(k.drop[range(r.drop)].iter().map(|&(id, rect, sq)| (id, shift_hit(rect, &plan), seq(sq))));
+        rt.hit.outset_hits.extend(k.outset[range(r.outset)].iter().map(|&(id, rect, sq)| (id, shift_hit(rect, &plan), seq(sq))));
         let pages = range(r.pages);
         k.pages.extend_from_slice(&k.prev_pages[pages.clone()]);
         for &(page, texels) in &k.prev_pages[pages] {
@@ -678,6 +686,7 @@ pub(super) fn copy_shifted(rt: &mut RuntimeCore, i: usize, o: usize, end: usize,
             overlay: shift_range(p.overlay, r.overlay[0], at[2]),
             help: shift_range(p.help, r.help[0], at_help),
             drop: shift_range(p.drop, r.drop[0], at_drop),
+            outset: shift_range(p.outset, r.outset[0], at_outset),
             pages: shift_range(p.pages, r.pages[0], at[3]),
             glyphs: shift_range(p.glyphs, r.glyphs[0], glyphs as usize),
             ..p
@@ -711,6 +720,7 @@ pub(super) fn check_shifted(rt: &mut RuntimeCore, r: usize, o: usize, plan: Shif
         if now.wheel[0] != now.wheel[1] { differ.push("wheel hits"); }
         if now.help[0] != now.help[1] { differ.push("help hits"); }
         if now.drop[0] != now.drop[1] { differ.push("drop hits"); }
+        if now.outset[0] != now.outset[1] { differ.push("outset hits"); }
     } else {
         // Each instance against its shifted twin, one at a time: a list of them would be a heap
         // allocation in every scroll frame of a debug build (`tests/alloc.rs`).
@@ -747,6 +757,12 @@ pub(super) fn check_shifted(rt: &mut RuntimeCore, r: usize, o: usize, plan: Shif
             id1 != id2 || !near_rect(r1, shift_hit(r2, &plan)) || s1 - now.hits[0] as usize != s2 - was.hits[0] as usize
         }) {
             differ.push("drop hits");
+        }
+        let (ao, bo) = (&rt.hit.outset_hits[range(now.outset)], &k.outset[range(was.outset)]);
+        if ao.len() != bo.len() || ao.iter().zip(bo).any(|(&(id1, r1, s1), &(id2, r2, s2))| {
+            id1 != id2 || !near_rect(r1, shift_hit(r2, &plan)) || s1 - now.hits[0] as usize != s2 - was.hits[0] as usize
+        }) {
+            differ.push("outset hits");
         }
     }
     if rt.track_marks && rt.marks.get(range(now.inst)) != k.marks.get(range(was.inst)) { differ.push("marks"); }

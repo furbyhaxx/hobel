@@ -216,7 +216,7 @@ impl RuntimeCore {
             [st.drawn_x, st.drawn.y()].map(f32::to_bits).hash(&mut h);
         }
         // Its box in its viewport's content space, which scrolling leaves alone.
-        let r = rect(self.paint.drawn[i], w.shift);
+        let r = rect(self.hit_box(i), w.shift);
         [r.x0, r.y0, r.x1, r.y1].map(f64::to_bits).hash(&mut h);
         w.scrolled.hash(&mut h);
         self.env.scale.to_bits().hash(&mut h);
@@ -455,7 +455,7 @@ impl RuntimeCore {
                 node.set_scroll_x_max(st.x.max);
             }
         }
-        node.set_bounds(rect(self.paint.drawn[i], shift));
+        node.set_bounds(rect(self.hit_box(i), shift));
         // A disabled-but-focusable control (`El::aria_disabled`) can still take assistive focus
         // while activation actions stay gated behind `actionable`.
         if focusable && !n.inert && self.allowed(i) {

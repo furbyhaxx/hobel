@@ -125,7 +125,7 @@ Apply these from the first line (and verify with `hobel audit --strict`):
 7. **Do not assume struct-literal stability on builder-extended types.** Prefer constructors and builder methods on `AppSpec`, `Env`, `Elevation`, `PaletteSeed`, `OverlaySpec`, `TextStyle`, `RunOptions`, `ScrollSpec`, `Span`, `ByteFrame`, `SurfaceDraw`, and `LayerSpec`.
 8. **Scope element keys.** Use stable, unique `.key(..)` values (`"sidebar/item-42"`) on animated, stateful, or list elements so springs retarget cleanly and never collide with internal component keys.
 9. **Keep flex/markdown nesting shallow on mobile and web.** `wasm32`, iOS, and Android run without Taffy stack continuation.
-10. **Icon-only controls need `.label(..)`.** Screen readers and `TestApp::a11y_issues` flag unnamed interactive controls; use `Kit::for_cx` so touch targets automatically scale to >=44 pt on touch devices.
+10. **Icon-only controls need `.label(..)`.** Screen readers and `TestApp::a11y_issues` flag unnamed interactive controls; use `Kit::for_cx` so touch targets automatically scale to >=44 pt on touch devices, and give a control that must stay drawn small its 44 pt with `El::hit_outset`.
 
 ## Required verification gate
 

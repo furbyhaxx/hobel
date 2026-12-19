@@ -90,6 +90,7 @@ impl hit::HitState {
         shrink_vec(&mut self.overlay_hits, 32);
         shrink_vec(&mut self.help_hits, 32);
         shrink_vec(&mut self.drop_hits, 32);
+        shrink_vec(&mut self.outset_hits, 32);
     }
 }
 

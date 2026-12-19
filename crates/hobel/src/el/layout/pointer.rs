@@ -127,6 +127,74 @@ impl El {
         self
     }
 
+    /// An invisible hit area `pts` points wider than this element's box on every side: a small
+    /// control drawn at 20 pt takes presses, hover, drags and long presses as a 44 pt target
+    /// without growing, so its neighbours stay where they are. For other widths per side, see
+    /// [`El::hit_outset_sides`].
+    ///
+    /// It belongs on the element that takes the input (one with `on_press`, `on_drag`, `on_hover`,
+    /// a focusable control, selectable text). Layout, painting, the element's own clip, its
+    /// focus ring and its hover and press fills stay on its box: nothing moves or changes colour.
+    ///
+    /// - **Where it reaches.** Also past the parent's box, but never past the visible area of a
+    ///   clipping or scrolling ancestor, and not at all while the element itself is hidden,
+    ///   inert, disabled by a modal or clipped away entirely.
+    /// - **Overlaps.** A point in the extension goes to this element only if nothing else claims
+    ///   it: an element painted above, or another element's own box under the extension (a
+    ///   sibling's, a cousin's), wins. This element's ancestors do not, so the control still
+    ///   wins inside a clickable row or a selectable block. Where two extensions overlap, the
+    ///   one painted later wins, as two overlapping elements do. Keep extensions from reaching
+    ///   other controls: `TestApp::a11y_issues` reports overlapping hit areas.
+    /// - **Handlers** see points of the extension in the element's own coordinates, so
+    ///   `PointerEvent::x` can be negative or larger than the width.
+    /// - **Accessibility.** The bounds reported to assistive technology (and to the DOM mirror on
+    ///   the web) are the extended ones, and the 44 pt touch-target check measures them.
+    ///
+    /// Negative and non-finite values count as 0. A nonzero outset scales with
+    /// [`El::scale`] as the box does. The edges are the window's: nothing mirrors for
+    /// right-to-left.
+    ///
+    /// ```
+    /// use hobel::{Cx, Env, Runtime, col, el};
+    ///
+    /// #[derive(Default)]
+    /// struct S { copies: u32 }
+    /// fn view(_: &S, _: &mut Cx<S>) -> hobel::El {
+    ///     col().w_full().h_full().padding(40.0).child(
+    ///         el().key("copy").size(20.0, 20.0).hit_outset(12.0)
+    ///             .on_press(|s: &mut S| s.copies += 1),
+    ///     )
+    /// }
+    ///
+    /// let mut rt = Runtime::new(S::default(), view, (200.0, 200.0), Env::new(true, 1.0));
+    /// rt.frame(0.0);
+    /// // The icon's box starts at (40, 40); 8 pt left of it is inside the 12 pt outset.
+    /// rt.pointer_down(32.0, 50.0);
+    /// rt.pointer_up(32.0, 50.0);
+    /// rt.frame(0.0);
+    /// assert_eq!(rt.state.copies, 1);
+    /// ```
+    pub fn hit_outset(self, pts: f32) -> Self {
+        self.hit_outset_sides(pts, pts, pts, pts)
+    }
+
+    /// [`El::hit_outset`] with its own width on each side, in the order of [`El::pin`]: a 28 pt
+    /// row that needs 44 pt of height only grows its hit area up and down.
+    ///
+    /// ```
+    /// use hobel::el;
+    ///
+    /// let _row = el().h(28.0).hit_outset_sides(0.0, 8.0, 0.0, 8.0);
+    /// ```
+    pub fn hit_outset_sides(mut self, left: f32, top: f32, right: f32, bottom: f32) -> Self {
+        let clean = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
+        let outset = [clean(left), clean(top), clean(right), clean(bottom)];
+        if outset != [0.0; 4] || self.cold.get().is_some_and(|c| !c.focus.is_empty()) {
+            self.cold_mut().focus.hit_outset = outset;
+        }
+        self
+    }
+
     /// Observe the pointer moving over this element, in window points, without making a native
     /// overlay input region. [`El::on_pointer_move_local`] gives the element's own points.
     #[track_caller]

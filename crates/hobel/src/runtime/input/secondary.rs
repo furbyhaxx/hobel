@@ -106,7 +106,7 @@ impl RuntimeCore {
     /// (x, y), else the selectable text there (its Copy menu): an app's context menu on a row
     /// wins over its text's.
     pub(in crate::runtime) fn secondary_target(&self, x: f32, y: f32) -> Option<&str> {
-        let id = self.hit.top_hit(|id, r| self.hit_contains(id, r, x, y))?;
+        let id = self.top_hit_id(x, y)?;
         let mut index = *self.tree.node_index.get(&id)?;
         let mut text = None;
         let mut first = true;
@@ -231,7 +231,7 @@ impl RuntimeCore {
     /// and has `on_drag`.
     fn secondary_drag_down(&mut self, x: f32, y: f32) -> bool {
         if self.pointer.press.is_held() { return false; }
-        let hit = self.hit.top_hit(|id, r| self.hit_contains(id, r, x, y))
+        let hit = self.top_hit_id(x, y)
             .and_then(|id| self.tree.node_index.get(&id).copied());
         let Some(di) = std::iter::successors(hit, |&i| self.tree.nodes[i].parent)
             .take_while(|&i| !self.subtree_exiting(i) && self.allowed(i))
