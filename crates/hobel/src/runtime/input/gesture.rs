@@ -642,7 +642,7 @@ impl RuntimeCore {
         let _ = primary_paste;
         self.dismiss_help();
         if self.modal_blocking_point(x, y).is_some() { return; }
-        let hit = self.hit.top_hit(|id, r| self.hit_contains(id, r, x, y)).and_then(|id| self.tree.node_index.get(&id).copied());
+        let hit = self.top_hit_id(x, y).and_then(|id| self.tree.node_index.get(&id).copied());
         let middle = button == PointerButton::Middle;
         let target = std::iter::successors(hit, |&i| self.tree.nodes[i].parent)
             .take_while(|&i| !self.subtree_exiting(i) && self.allowed(i))

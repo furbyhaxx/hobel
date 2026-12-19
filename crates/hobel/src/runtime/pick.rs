@@ -202,7 +202,9 @@ impl RuntimeCore {
     /// default filter, and overlay panels outside the window are not considered. An element is
     /// not cut by its own clip, only by its ancestors'. This is box geometry, not pixel/alpha
     /// picking: a box with no fill remains pickable (as an invisible input area does), and
-    /// rounded corners and soft clip fades do not trim its hit box. Running handlers can use
+    /// rounded corners and soft clip fades do not trim its hit box. The area [`El::hit_outset`]
+    /// adds past a box is where a press lands, not part of the box, so it is not found here.
+    /// Running handlers can use
     /// [`Tx::element_at`] without holding a `Runtime`.
     pub fn element_at(&self, x: f32, y: f32) -> Option<Picked> {
         self.element_at_with(x, y, Pick::default())

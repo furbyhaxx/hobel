@@ -62,6 +62,9 @@ pub(crate) struct FocusSpec {
     pub below: bool,
     /// [`crate::El::hover_passes_below`].
     pub hover_below: bool,
+    /// [`crate::El::hit_outset_sides`]: how far the pointer and touch hit area reaches past the
+    /// layout box, `[left, top, right, bottom]` in layout points, never negative.
+    pub hit_outset: [f32; 4],
     /// [`crate::El::wheel_dismiss_below`].
     pub wheel_dismiss: bool,
     /// `on_set_value`: a range control's absolute value from assistive technology.
@@ -114,6 +117,7 @@ impl crate::cold::Empty for FocusSpec {
         return_to: None,
         below: false,
         hover_below: false,
+        hit_outset: [0.0; 4],
         wheel_dismiss: false,
         set_value: None,
         step: None,

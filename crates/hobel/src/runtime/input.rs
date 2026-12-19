@@ -25,6 +25,7 @@ pub(super) mod gesture;
 pub(super) mod help;
 pub(super) mod help_look;
 pub(super) mod hit;
+mod hit_outset;
 pub(super) mod hover;
 pub(super) mod hover_delay;
 pub(super) mod key_releases;

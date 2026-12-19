@@ -755,8 +755,20 @@ impl RuntimeCore {
         let overlaps_bounds = |r: [f32; 4]| r[0] < bounds[2] && r[2] > bounds[0] && r[1] < bounds[3] && r[3] > bounds[1];
         let help = self.hit.help_hits();
         let mut hi = help.len();
+        let outsets = self.hit.outset_hits();
+        let mut oi = outsets.len();
         let mut out = Vec::new();
         for (idx, &(id, r)) in hits.iter().enumerate().skip(min_idx).rev() {
+            // What an `El::hit_outset` adds to a control takes its presses as the control does.
+            while oi > 0 && outsets[oi - 1].2 >= idx {
+                oi -= 1;
+                let (oid, or, _) = outsets[oi];
+                let Some(&j) = self.tree.node_index.get(&oid) else { continue };
+                if self.subtree_exiting(j) || !self.allowed(j) { continue; }
+                let rect = self.to_window(self.hit_screen_rect(oid, or));
+                if rect[2] <= rect[0] || rect[3] <= rect[1] || !overlaps_bounds(rect) { continue; }
+                out.push(DragHit { rect, drag: self.win32_bare_drag_region(j) });
+            }
             while hi > 0 && help[hi - 1].2 > idx {
                 hi -= 1;
                 let (hid, hr, _, _) = help[hi];

@@ -50,6 +50,7 @@ pub(in crate::runtime) struct PaintRec {
     overlay: [u32; 2],
     help: [u32; 2],
     drop: [u32; 2],
+    outset: [u32; 2],
     pages: [u32; 2],
     glyphs: [u32; 2],
     /// What its own fields say (`static_ok`), kept while its epoch is.
@@ -62,7 +63,7 @@ impl Default for PaintRec {
         PaintRec {
             #[cfg(any(debug_assertions, feature = "tooling"))]
             copied: false,
-            id: NodeId(u64::MAX), epoch: 0, up: 0, own: 0, inh: 0, end: 0, inst: [0; 2], hits: [0; 2], wheel: [0; 2], overlay: [0; 2], help: [0; 2], drop: [0; 2], pages: [0; 2], glyphs: [0; 2], fits: false, keep: false }
+            id: NodeId(u64::MAX), epoch: 0, up: 0, own: 0, inh: 0, end: 0, inst: [0; 2], hits: [0; 2], wheel: [0; 2], overlay: [0; 2], help: [0; 2], drop: [0; 2], outset: [0; 2], pages: [0; 2], glyphs: [0; 2], fits: false, keep: false }
     }
 }
 
@@ -82,6 +83,7 @@ pub(in crate::runtime) struct PaintKeep {
     overlay: Vec<[f32; 4]>,
     help: Vec<(NodeId, [f32; 4], usize, Option<usize>)>,
     drop: Vec<(NodeId, [f32; 4], usize)>,
+    outset: Vec<(NodeId, [f32; 4], usize)>,
     drawn: Vec<[f32; 4]>,
     drawn_scale: Vec<f32>,
     seen: Vec<bool>,
@@ -289,6 +291,7 @@ impl RuntimeCore {
         std::mem::swap(&mut self.hit.overlay_hits, &mut k.overlay);
         std::mem::swap(&mut self.hit.help_hits, &mut k.help);
         std::mem::swap(&mut self.hit.drop_hits, &mut k.drop);
+        std::mem::swap(&mut self.hit.outset_hits, &mut k.outset);
         std::mem::swap(&mut self.paint.drawn, &mut k.drawn);
         std::mem::swap(&mut self.paint.drawn_scale, &mut k.drawn_scale);
         std::mem::swap(&mut self.paint.seen, &mut k.seen);
@@ -306,6 +309,7 @@ impl RuntimeCore {
         twin(&mut self.hit.overlay_hits, &k.overlay);
         twin(&mut self.hit.help_hits, &k.help);
         twin(&mut self.hit.drop_hits, &k.drop);
+        twin(&mut self.hit.outset_hits, &k.outset);
         self.paint.inh_cold.clear();
         twin(&mut self.paint.inh_cold, &k.inh_cold);
         twin(&mut k.pages, &k.prev_pages);
@@ -465,6 +469,7 @@ impl RuntimeCore {
             overlay: [self.hit.overlay_hits.len() as u32; 2],
             help: [self.hit.help_hits.len() as u32; 2],
             drop: [self.hit.drop_hits.len() as u32; 2],
+            outset: [self.hit.outset_hits.len() as u32; 2],
             pages: [self.paint.keep.pages.len() as u32; 2],
             glyphs: [glyphs as u32; 2],
             fits: self.paint.keep.fits[i],
@@ -553,9 +558,10 @@ impl RuntimeCore {
         self.hit.wheel_hits.extend_from_slice(&k.wheel[range(r.wheel)]);
         self.hit.overlay_hits.extend_from_slice(&k.overlay[range(r.overlay)]);
         let seq = |s: usize| s + at[1] - r.hits[0] as usize;
-        let (at_help, at_drop) = (self.hit.help_hits.len(), self.hit.drop_hits.len());
+        let (at_help, at_drop, at_outset) = (self.hit.help_hits.len(), self.hit.drop_hits.len(), self.hit.outset_hits.len());
         self.hit.help_hits.extend(k.help[range(r.help)].iter().map(|&(id, rect, s, l)| (id, rect, seq(s), l)));
         self.hit.drop_hits.extend(k.drop[range(r.drop)].iter().map(|&(id, rect, s)| (id, rect, seq(s))));
+        self.hit.outset_hits.extend(k.outset[range(r.outset)].iter().map(|&(id, rect, s)| (id, rect, seq(s))));
         let pages = range(r.pages);
         k.pages.extend_from_slice(&k.prev_pages[pages.clone()]);
         for &(page, texels) in &k.prev_pages[pages] {
@@ -610,6 +616,7 @@ impl RuntimeCore {
                 overlay: shift(p.overlay, r.overlay[0], at[2]),
                 help: shift(p.help, r.help[0], at_help),
                 drop: shift(p.drop, r.drop[0], at_drop),
+                outset: shift(p.outset, r.outset[0], at_outset),
                 pages: shift(p.pages, r.pages[0], at[3]),
                 glyphs: shift(p.glyphs, r.glyphs[0], glyphs as usize),
                 ..p
@@ -699,10 +706,10 @@ impl RuntimeCore {
                 }
             }
             self.paint.keep.open.pop();
-            let (help, drop) = (self.hit.help_hits.len() as u32, self.hit.drop_hits.len() as u32);
+            let (help, drop, outset) = (self.hit.help_hits.len() as u32, self.hit.drop_hits.len() as u32, self.hit.outset_hits.len() as u32);
             let k = &mut self.paint.keep;
             let rec = &mut k.recs[r];
-            (rec.help[1], rec.drop[1]) = (help, drop);
+            (rec.help[1], rec.drop[1], rec.outset[1]) = (help, drop, outset);
             rec.inst[1] = self.instances.len() as u32;
             rec.hits[1] = self.hit.hits.len() as u32;
             rec.wheel[1] = self.hit.wheel_hits.len() as u32;
@@ -776,6 +783,8 @@ impl RuntimeCore {
         let drop = |v: &[(NodeId, [f32; 4], usize)], from: u32, at: usize| { let (id, rect, s) = v[at]; (id, rect, s - from as usize) };
         let (a, b) = (&self.hit.drop_hits[range(now.drop)], &k.drop[range(was.drop)]);
         if a.len() != b.len() || (0..a.len()).any(|j| drop(a, now.hits[0], j) != drop(b, was.hits[0], j)) { differ.push("drop hits"); }
+        let (a, b) = (&self.hit.outset_hits[range(now.outset)], &k.outset[range(was.outset)]);
+        if a.len() != b.len() || (0..a.len()).any(|j| drop(a, now.hits[0], j) != drop(b, was.hits[0], j)) { differ.push("outset hits"); }
         if self.track_marks && self.marks.get(range(now.inst)) != k.marks.get(range(was.inst)) { differ.push("marks"); }
         let len = k.end[r] as usize - r;
         if self.paint.drawn[r..r + len] != k.drawn[o..o + len] || self.paint.drawn_scale[r..r + len] != k.drawn_scale[o..o + len] || self.paint.seen[r..r + len] != k.seen[o..o + len] { differ.push("drawn rects"); }
@@ -822,6 +831,7 @@ impl PaintKeep {
         shrink_clear(&mut self.overlay, 32);
         shrink_clear(&mut self.help, 32);
         shrink_clear(&mut self.drop, 32);
+        shrink_clear(&mut self.outset, 32);
         shrink_clear(&mut self.drawn, nf);
         shrink_clear(&mut self.drawn_scale, nf);
         shrink_clear(&mut self.seen, nf);
@@ -859,6 +869,9 @@ mod tests;
 #[cfg(test)]
 #[path = "keep_modal_tests.rs"]
 mod modal_tests;
+#[cfg(test)]
+#[path = "keep_outset_tests.rs"]
+mod outset_tests;
 #[cfg(test)]
 #[path = "keep_text_tests.rs"]
 mod text_tests;

@@ -4,7 +4,7 @@ use super::*;
 
 /// Per-frame hit-test lists built during paint in paint order and queried by pointer, wheel and
 /// overlay hit testing. Kept together under `#[repr(C)]` because the per-node paint walk and
-/// `keep_swap` read and swap all five lists together.
+/// `keep_swap` read and swap all six lists together.
 #[repr(C)]
 pub(in crate::runtime) struct HitState {
     pub(in crate::runtime) hits: Vec<(NodeId, [f32; 4])>,
@@ -21,6 +21,10 @@ pub(in crate::runtime) struct HitState {
     /// This frame's drop targets: (node, visible rect in points, `hits.len()` before it). Kept
     /// apart from `hits`, so a drop zone doesn't cover the context menus and help under it.
     pub(in crate::runtime) drop_hits: Vec<(NodeId, [f32; 4], usize)>,
+    /// This frame's `El::hit_outset` areas: (node, its box and outset clipped as its box is, in
+    /// points, `hits.len()` before the node's own hits). Kept apart from `hits`, so what the
+    /// outset may take from is decided on the whole list (`RuntimeCore::find_hit`).
+    pub(in crate::runtime) outset_hits: Vec<(NodeId, [f32; 4], usize)>,
 }
 
 impl HitState {
@@ -34,6 +38,7 @@ impl HitState {
             help_hits: Vec::new(),
             help_held: None,
             drop_hits: Vec::new(),
+            outset_hits: Vec::new(),
             overlay_hits: Vec::new(),
         }
     }
@@ -99,12 +104,6 @@ impl HitState {
         if rect[2] > rect[0] && rect[3] > rect[1] {
             self.drop_hits.push((id, rect, seq));
         }
-    }
-
-    /// Topmost hit whose rect passes `contains`.
-    #[inline]
-    pub(in crate::runtime) fn top_hit(&self, mut contains: impl FnMut(NodeId, [f32; 4]) -> bool) -> Option<NodeId> {
-        self.hits.iter().rev().find(|&&(id, r)| contains(id, r)).map(|&(id, _)| id)
     }
 
     /// Index and node of the topmost hit whose rect passes `contains`.
@@ -203,12 +202,13 @@ impl HitState {
         }
     }
 
-    /// Whether `id` has any hit rects this frame, and if so whether any passes `contains`.
+    /// Whether `id` has any hit rects this frame, and if so whether any passes `contains`: its
+    /// own, or the area its `El::hit_outset` adds.
     #[inline]
     pub(in crate::runtime) fn has_node_hit(&self, id: NodeId, mut contains: impl FnMut(NodeId, [f32; 4]) -> bool) -> Option<bool> {
         let mut hits = self.hits.iter().filter(|(hit, _)| *hit == id).peekable();
         hits.peek()?;
-        Some(hits.any(|&(id, r)| contains(id, r)))
+        Some(hits.any(|&(id, r)| contains(id, r)) || self.outset_hits.iter().any(|&(o, r, _)| o == id && contains(o, r)))
     }
 }
 
@@ -383,7 +383,7 @@ impl RuntimeCore {
     /// occlusion; used internally by modal point queries).
     #[inline]
     fn top_hit_where(&self, x: f32, y: f32, accept: impl Fn(usize) -> bool) -> Option<usize> {
-        self.hit.find_hit(|id, r| {
+        self.find_hit(|id, r| {
             if !self.hit_contains(id, r, x, y) { return None; }
             let i = *self.tree.node_index.get(&id)?;
             (!self.subtree_exiting(i) && self.allowed(i) && accept(i)).then_some(i)
@@ -515,7 +515,7 @@ impl RuntimeCore {
     /// The topmost element under (x, y) that takes primary input, selectable text included.
     pub(in crate::runtime) fn top_target(&self, x: f32, y: f32) -> Option<usize> {
         if self.modal_blocking_point(x, y).is_some() { return None; }
-        self.hit.find_hit(|id, r| {
+        self.find_hit(|id, r| {
             if !self.hit_contains(id, r, x, y) { return None; }
             let i = *self.tree.node_index.get(&id)?;
             self.is_primary_target(i).then_some(i)
@@ -585,7 +585,7 @@ impl RuntimeCore {
     /// `top` is the `top_hover_hit` at `(x, y)`.
     pub(in crate::runtime) fn hover_target(&self, top: Option<usize>, x: f32, y: f32) -> Option<usize> {
         let top = top?;
-        let i = self.hit.find_hit(|id, r| {
+        let i = self.find_hit(|id, r| {
             if !self.hit_contains(id, r, x, y) { return None; }
             let i = *self.tree.node_index.get(&id)?;
             (!self.tree.nodes[i].focus.hover_below && self.is_primary_target(i)).then_some(i)
@@ -605,7 +605,7 @@ impl RuntimeCore {
     /// region holding it.
     pub(in crate::runtime) fn scroll_region_below(&self, layer: usize, x: f32, y: f32) -> Option<usize> {
         let in_layer = |i: usize| std::iter::successors(Some(i), |&p| self.tree.nodes[p].parent).any(|p| p == layer);
-        let under = self.hit.find_hit(|id, r| {
+        let under = self.find_hit(|id, r| {
             if !self.hit_contains(id, r, x, y) { return None; }
             let i = *self.tree.node_index.get(&id)?;
             (!in_layer(i) && !self.subtree_exiting(i) && self.allowed(i)).then_some(i)
@@ -665,9 +665,20 @@ impl RuntimeCore {
             let rect = if n.parent.is_some() { cr } else { rect_pt };
             if !self.push_link_hits(i, rect_pt, rect) { self.hit.push_hit(self.tree.nodes[i].id, rect); }
             let n = &self.tree.nodes[i];
+            let outset = n.focus.get().is_some_and(|f| f.hit_outset != [0.0; 4] && rect[2] > rect[0] && rect[3] > rect[1])
+                .then(|| self.drawn_outset(i)).flatten()
+                .map(|o| self.outset_area(rect_pt, o, n.parent.is_some().then_some(c)));
+            if let Some(area) = outset {
+                self.hit.push_outset_hit(self.tree.nodes[i].id, area, hits_before);
+            }
+            let n = &self.tree.nodes[i];
             if n.vis_flags.hit() && effective_opacity > 0.0 && rect[2] > rect[0] && rect[3] > rect[1] {
                 let screen_rect = self.hit_screen_rect(n.id, rect);
                 self.hit.push_overlay_hit(screen_rect);
+                if let Some(area) = outset {
+                    let screen_area = self.hit_screen_rect(n.id, area);
+                    self.hit.push_overlay_hit(screen_area);
+                }
             }
         }
         // What a wheel chains up from, in the same paint order: what takes input, every scroll
