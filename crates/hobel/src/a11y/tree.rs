@@ -517,6 +517,12 @@ impl RuntimeCore {
         if sent { id } else { ROOT }
     }
 
+    /// The ids of the elements with an `El::hit_outset` in the tree [`Self::accessibility_tree`]
+    /// builds, for the test harness to tell their hit areas from plain boxes.
+    pub(crate) fn a11y_outset_ids(&self) -> Vec<u64> {
+        (0..self.tree.nodes.len()).filter(|&i| self.drawn_outset(i).is_some()).map(|i| element_id(self.tree.nodes[i].id).0).collect()
+    }
+
     /// The whole tree now, whether or not a client listens: `--tree` and tests read it.
     pub fn accessibility_tree(&self) -> TreeUpdate {
         let found = self.a11y_walk();

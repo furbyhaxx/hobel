@@ -102,13 +102,15 @@ impl RuntimeCore {
         parts.join(" ")
     }
 
-    /// Node `i`'s drawn box in the mirror's coordinates (CSS pixels): the band's, plus where the
+    /// Node `i`'s drawn box, with the hit area its `El::hit_outset` adds, in the mirror's
+    /// coordinates (CSS pixels): the band's, plus where the
     /// band starts in the document, and `dx` points right for content inside a horizontal scroller
     /// the browser scrolls itself, scaled by UI zoom (`Cx::zoom`). Both are added and scaled in
     /// `f64` and rounded once, so a fractional device-pixel scroll offset can't round the same
     /// document position two ways between frames.
     fn mirror_rect(&self, i: usize, shift: [f64; 2]) -> [f32; 4] {
         let b = self.drawn_box(i);
+        let b = self.drawn_outset(i).map_or(b, |o| [b[0] - o[0], b[1] - o[1], b[2] + o[2], b[3] + o[3]]);
         let z = f64::from(self.zoom());
         let (dx, dy) = (shift[0], shift[1] + f64::from(self.page_offset()));
         let (left, right) = ((f64::from(b[0]) + dx) * z, (f64::from(b[2]) + dx) * z);

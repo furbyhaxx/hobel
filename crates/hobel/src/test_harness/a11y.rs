@@ -1,6 +1,6 @@
 //! Automated accessibility guideline checks for [`super::TestApp`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use accesskit::{Action, Node, NodeId, Role};
@@ -26,6 +26,10 @@ impl Default for A11yPolicy {
     }
 }
 
+/// How far, in points, two hit areas may overlap in either direction before
+/// [`A11yIssueKind::HitAreasOverlap`]: rounding and touching edges are not an overlap.
+const HIT_AREA_SLIVER: f32 = 1.0;
+
 /// Specific accessibility guideline violation found by [`super::TestApp::a11y_issues`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum A11yIssueKind {
@@ -36,6 +40,17 @@ pub enum A11yIssueKind {
         width: f32,
         height: f32,
         min_required: f32,
+    },
+    /// The hit area of an element with [`El::hit_outset`](crate::El::hit_outset) overlaps another
+    /// control's hit area (not its own ancestor's or descendant's) by more than a point on both
+    /// axes, so part of what it reports as its target goes to the other control: it is not
+    /// really as big as its bounds say.
+    HitAreasOverlap {
+        /// Key of the other control, when it has one.
+        other: Option<String>,
+        /// Width and height of the overlap, in logical points.
+        width: f32,
+        height: f32,
     },
 }
 
@@ -66,6 +81,14 @@ impl fmt::Display for A11yIssue {
                     self.role
                 )
             }
+            A11yIssueKind::HitAreasOverlap { ref other, width, height } => {
+                write!(
+                    f,
+                    "{} ({id}) hit area overlaps {} by {width:.1}x{height:.1} pt",
+                    self.role,
+                    other.as_deref().unwrap_or("another control")
+                )
+            }
         }
     }
 }
@@ -79,75 +102,116 @@ pub(super) fn collect_issues<S: 'static>(rt: &Runtime<S>, policy: &A11yPolicy) -
         .as_ref()
         .map_or_else(|| update.nodes.first().map_or(NodeId(1), |(id, _)| *id), |t| t.root);
 
-    let mut issues = Vec::new();
-    walk(root, [0.0, 0.0], true, &nodes, touch_mode, policy, &mut issues);
-    issues
+    let mut walk = Walk { nodes: &nodes, touch_mode, policy, issues: Vec::new(), targets: Vec::new(), ancestors: Vec::new() };
+    walk.visit(root, [0.0, 0.0], true);
+    let outset: HashSet<u64> = rt.core().a11y_outset_ids().into_iter().collect();
+    overlap_issues(&walk.targets, &outset, &mut walk.issues);
+    walk.issues
 }
 
-fn walk(
-    id: NodeId,
-    origin: [f64; 2],
-    is_root: bool,
-    nodes: &HashMap<u64, &Node>,
+/// An interactive element and the bounds assistive technology reports for it.
+struct Target {
+    id: u64,
+    role: String,
+    key: Option<String>,
+    /// `[x0, y0, x1, y1]` in window points.
+    edges: [f32; 4],
+    /// The ids of the elements it sits inside, outermost first.
+    ancestors: Vec<u64>,
+}
+
+/// Reports each element with a hit outset whose hit area meets another control's, once per pair.
+fn overlap_issues(targets: &[Target], outset: &HashSet<u64>, issues: &mut Vec<A11yIssue>) {
+    for (k, a) in targets.iter().enumerate().filter(|(_, a)| outset.contains(&a.id)) {
+        for (j, b) in targets.iter().enumerate() {
+            let paired = outset.contains(&b.id) && j < k;
+            if j == k || paired || a.ancestors.contains(&b.id) || b.ancestors.contains(&a.id) {
+                continue;
+            }
+            let width = a.edges[2].min(b.edges[2]) - a.edges[0].max(b.edges[0]);
+            let height = a.edges[3].min(b.edges[3]) - a.edges[1].max(b.edges[1]);
+            if width > HIT_AREA_SLIVER && height > HIT_AREA_SLIVER {
+                issues.push(A11yIssue {
+                    role: a.role.clone(),
+                    key: a.key.clone(),
+                    bounds: Some([a.edges[0], a.edges[1], a.edges[2] - a.edges[0], a.edges[3] - a.edges[1]]),
+                    kind: A11yIssueKind::HitAreasOverlap { other: b.key.clone(), width, height },
+                });
+            }
+        }
+    }
+}
+
+/// The tree walk of [`collect_issues`]: what it checks against, and what it has found.
+struct Walk<'a> {
+    nodes: &'a HashMap<u64, &'a Node>,
     touch_mode: bool,
-    policy: &A11yPolicy,
-    issues: &mut Vec<A11yIssue>,
-) {
-    let Some(&node) = nodes.get(&id.0) else { return };
-    if node.is_hidden() {
-        return;
-    }
+    policy: &'a A11yPolicy,
+    issues: Vec<A11yIssue>,
+    targets: Vec<Target>,
+    ancestors: Vec<u64>,
+}
 
-    let origin = match node.transform().filter(|_| !is_root) {
-        Some(t) => {
-            let c = t.as_coeffs();
-            [origin[0] + c[4], origin[1] + c[5]]
+impl Walk<'_> {
+    fn visit(&mut self, id: NodeId, origin: [f64; 2], is_root: bool) {
+        let Some(&node) = self.nodes.get(&id.0) else { return };
+        if node.is_hidden() {
+            return;
         }
-        None => origin,
-    };
 
-    if !is_root && is_interactive(node) && !node.is_disabled() {
-        let bounds = node.bounds().map(|b| {
-            let x = (origin[0] + b.x0) as f32;
-            let y = (origin[1] + b.y0) as f32;
-            let w = (b.x1 - b.x0).max(0.0) as f32;
-            let h = (b.y1 - b.y0).max(0.0) as f32;
-            [x, y, w, h]
-        });
+        let origin = match node.transform().filter(|_| !is_root) {
+            Some(t) => {
+                let c = t.as_coeffs();
+                [origin[0] + c[4], origin[1] + c[5]]
+            }
+            None => origin,
+        };
 
-        let key = node.author_id().map(str::to_owned);
-        let role = format!("{:?}", node.role());
-
-        if policy.require_names && !has_accessible_name(node, nodes, 0) {
-            issues.push(A11yIssue {
-                role: role.clone(),
-                key: key.clone(),
-                bounds,
-                kind: A11yIssueKind::MissingName,
+        if !is_root && is_interactive(node) && !node.is_disabled() {
+            let bounds = node.bounds().map(|b| {
+                let x = (origin[0] + b.x0) as f32;
+                let y = (origin[1] + b.y0) as f32;
+                let w = (b.x1 - b.x0).max(0.0) as f32;
+                let h = (b.y1 - b.y0).max(0.0) as f32;
+                [x, y, w, h]
             });
+
+            let key = node.author_id().map(str::to_owned);
+            let role = format!("{:?}", node.role());
+            if let Some([x, y, w, h]) = bounds.filter(|b| b[2] > 0.0 && b[3] > 0.0) {
+                self.targets.push(Target { id: id.0, role: role.clone(), key: key.clone(), edges: [x, y, x + w, y + h], ancestors: self.ancestors.clone() });
+            }
+
+            if self.policy.require_names && !has_accessible_name(node, self.nodes, 0) {
+                self.issues.push(A11yIssue {
+                    role: role.clone(),
+                    key: key.clone(),
+                    bounds,
+                    kind: A11yIssueKind::MissingName,
+                });
+            }
+
+            let min = self.policy.min_touch_target;
+            if self.touch_mode
+                && min > 0.0
+                && let Some([_, _, width, height]) = bounds
+                && (width > 0.0 || height > 0.0)
+                && (width + 0.01 < min || height + 0.01 < min)
+            {
+                self.issues.push(A11yIssue {
+                    role,
+                    key,
+                    bounds,
+                    kind: A11yIssueKind::TouchTargetTooSmall { width, height, min_required: min },
+                });
+            }
         }
 
-        if touch_mode
-            && policy.min_touch_target > 0.0
-            && let Some([_, _, width, height]) = bounds
-            && (width > 0.0 || height > 0.0)
-            && (width + 0.01 < policy.min_touch_target || height + 0.01 < policy.min_touch_target)
-        {
-            issues.push(A11yIssue {
-                role,
-                key,
-                bounds,
-                kind: A11yIssueKind::TouchTargetTooSmall {
-                    width,
-                    height,
-                    min_required: policy.min_touch_target,
-                },
-            });
+        self.ancestors.push(id.0);
+        for &child in node.children() {
+            self.visit(child, origin, false);
         }
-    }
-
-    for &child in node.children() {
-        walk(child, origin, false, nodes, touch_mode, policy, issues);
+        self.ancestors.pop();
     }
 }
 

@@ -43,6 +43,7 @@ mod headless_place;
 mod headless_screen_layout;
 mod heap_trim_guards;
 mod help_tooltip;
+mod hit_outset;
 mod hover_delays;
 mod inert;
 mod installed_families;
