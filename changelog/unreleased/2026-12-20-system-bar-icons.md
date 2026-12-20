@@ -1,1 +1,0 @@
-- Choose Android status and navigation icon colors independently with `Tx::set_system_bars_appearance`. The default still follows the system theme.

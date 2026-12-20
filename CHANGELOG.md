@@ -5,6 +5,12 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.22 — 2026-12-20
+
+- Choose Android status and navigation icon colors independently with `Tx::set_system_bars_appearance`. The default still follows the system theme.
+
+- Android `MediaControls` now waits for the OS focus result. Call `request_focus()` and check `has_focus()` before starting output. A manual pause during an interruption must call `cancel_resume()`. Metadata and artwork changes keep the playback clock running from the last reported timestamp.
+
 ## v0.0.21 — 2026-12-20
 
 - `hobel-psychoscript` uses PsychoScript 0.10.3. Script sessions start without compiling an empty program and keep their own resource limits. Apps can now use `idna_adapter` 1.2.2 with the same ICU4X libraries as the rest of the UI.
