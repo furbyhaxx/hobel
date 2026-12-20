@@ -451,8 +451,8 @@ class HobelMediaService : Service() {
 
         private fun acquireFocus(attempt: Long): Boolean {
             val ctx = appContext ?: return false
-            val manager = ctx.getSystemService(AudioManager::class.java) ?: return false
             return try {
+                val manager = ctx.getSystemService(AudioManager::class.java) ?: return false
                 val attrs = AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
