@@ -39,7 +39,7 @@ class HobelMediaService : Service() {
     private var noisyReceiverRegistered = false
     private var inForeground = false
     private var wakeLock: PowerManager.WakeLock? = null
-
+    private val syncTracker = HobelMediaSyncTracker()
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
@@ -60,8 +60,8 @@ class HobelMediaService : Service() {
             override fun onSkipToNext() { emitAction(ACTION_NEXT, 0.0) }
             override fun onSkipToPrevious() { emitAction(ACTION_PREVIOUS, 0.0) }
             override fun onSeekTo(pos: Long) { emitAction(ACTION_SEEK_TO, pos.toDouble() / 1000.0) }
-            override fun onRewind() { emitAction(ACTION_SEEK_BY, -skipBackwardSecs) }
-            override fun onFastForward() { emitAction(ACTION_SEEK_BY, skipForwardSecs) }
+            override fun onRewind() { emitAction(ACTION_SEEK_BY, -sessionState.skipIntervals().backwardSecs) }
+            override fun onFastForward() { emitAction(ACTION_SEEK_BY, sessionState.skipIntervals().forwardSecs) }
         })
         session.isActive = true
         mediaSession = session
@@ -71,8 +71,8 @@ class HobelMediaService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             INTENT_PLAY_PAUSE -> emitAction(ACTION_TOGGLE_PLAY_PAUSE, 0.0)
-            INTENT_SKIP_BACK -> emitAction(ACTION_SEEK_BY, -skipBackwardSecs)
-            INTENT_SKIP_FORWARD -> emitAction(ACTION_SEEK_BY, skipForwardSecs)
+            INTENT_SKIP_BACK -> emitAction(ACTION_SEEK_BY, -sessionState.skipIntervals().backwardSecs)
+            INTENT_SKIP_FORWARD -> emitAction(ACTION_SEEK_BY, sessionState.skipIntervals().forwardSecs)
             INTENT_STOP -> emitAction(ACTION_STOP, 0.0)
             INTENT_SYNC -> applyCurrentState()
             else -> applyCurrentState()
@@ -92,6 +92,7 @@ class HobelMediaService : Service() {
         }
         mediaSession = null
         inForeground = false
+        syncTracker.reset()
         if (activeService === this) {
             activeService = null
         }
@@ -100,59 +101,73 @@ class HobelMediaService : Service() {
 
     internal fun applyCurrentState() {
         val session = mediaSession ?: return
-        val snapMeta = currentMetadata
-        val snapStatus = currentStatus
-        val snapPosMs = currentPositionMs
-        val snapRate = currentRate
+        val snap = sessionState.snapshot()
+        val snapMeta = snap.metadata
+        val snapPlayback = snap.playback
+        val snapSkips = snap.skipIntervals
+        val plan = syncTracker.plan(snap, inForeground)
 
-        val metaBuilder = MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, snapMeta.title)
-        snapMeta.artist?.let { metaBuilder.putString(MediaMetadata.METADATA_KEY_ARTIST, it) }
-        snapMeta.album?.let { metaBuilder.putString(MediaMetadata.METADATA_KEY_ALBUM, it) }
-        if (snapMeta.durationMs >= 0L) {
-            metaBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, snapMeta.durationMs)
+        if (plan.updateMetadata) {
+            val metaBuilder = MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, snapMeta.title)
+            snapMeta.artist?.let { metaBuilder.putString(MediaMetadata.METADATA_KEY_ARTIST, it) }
+            snapMeta.album?.let { metaBuilder.putString(MediaMetadata.METADATA_KEY_ALBUM, it) }
+            if (snapMeta.durationMs >= 0L) {
+                metaBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, snapMeta.durationMs)
+            }
+            snapMeta.artwork?.let { metaBuilder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) }
+            session.setMetadata(metaBuilder.build())
         }
-        snapMeta.artwork?.let { metaBuilder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) }
-        session.setMetadata(metaBuilder.build())
 
-        val pbState = when (snapStatus) {
-            STATUS_PLAYING -> PlaybackState.STATE_PLAYING
-            STATUS_PAUSED -> PlaybackState.STATE_PAUSED
-            else -> PlaybackState.STATE_STOPPED
+        if (plan.updatePlaybackState) {
+            val pbState = when (snapPlayback.status) {
+                STATUS_PLAYING -> PlaybackState.STATE_PLAYING
+                STATUS_PAUSED -> PlaybackState.STATE_PAUSED
+                else -> PlaybackState.STATE_STOPPED
+            }
+            val actions = PlaybackState.ACTION_PLAY or
+                PlaybackState.ACTION_PAUSE or
+                PlaybackState.ACTION_PLAY_PAUSE or
+                PlaybackState.ACTION_STOP or
+                PlaybackState.ACTION_SKIP_TO_NEXT or
+                PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+                PlaybackState.ACTION_SEEK_TO or
+                PlaybackState.ACTION_REWIND or
+                PlaybackState.ACTION_FAST_FORWARD
+            session.setPlaybackState(
+                PlaybackState.Builder()
+                    .setActions(actions)
+                    .setState(
+                        pbState,
+                        snapPlayback.positionMs,
+                        snapPlayback.playbackSpeed(),
+                        snapPlayback.updateTimeMs,
+                    )
+                    .build()
+            )
         }
-        val actions = PlaybackState.ACTION_PLAY or
-            PlaybackState.ACTION_PAUSE or
-            PlaybackState.ACTION_PLAY_PAUSE or
-            PlaybackState.ACTION_STOP or
-            PlaybackState.ACTION_SKIP_TO_NEXT or
-            PlaybackState.ACTION_SKIP_TO_PREVIOUS or
-            PlaybackState.ACTION_SEEK_TO or
-            PlaybackState.ACTION_REWIND or
-            PlaybackState.ACTION_FAST_FORWARD
-        session.setPlaybackState(
-            PlaybackState.Builder()
-                .setActions(actions)
-                .setState(pbState, snapPosMs, if (snapStatus == STATUS_PLAYING) snapRate else 0f)
-                .build()
-        )
 
-        when (snapStatus) {
+        when (snapPlayback.status) {
             STATUS_PLAYING -> {
                 acquireWakeLock()
                 registerNoisyReceiver()
-                val notification = buildNotification(session, snapMeta, true)
-                startForegroundCompat(notification)
+                if (plan.updateNotification) {
+                    val notification = buildNotification(session, snapMeta, snapSkips, true)
+                    startForegroundCompat(notification)
+                }
             }
             STATUS_PAUSED -> {
                 releaseWakeLock()
                 unregisterNoisyReceiver()
-                val notification = buildNotification(session, snapMeta, false)
-                if (inForeground) {
-                    stopForeground(STOP_FOREGROUND_DETACH)
-                    inForeground = false
+                if (plan.updateNotification) {
+                    val notification = buildNotification(session, snapMeta, snapSkips, false)
+                    if (inForeground) {
+                        stopForeground(STOP_FOREGROUND_DETACH)
+                        inForeground = false
+                    }
+                    val manager = getSystemService(NotificationManager::class.java)
+                    manager?.notify(NOTIFICATION_ID, notification)
                 }
-                val manager = getSystemService(NotificationManager::class.java)
-                manager?.notify(NOTIFICATION_ID, notification)
             }
             else -> {
                 releaseWakeLock()
@@ -166,6 +181,7 @@ class HobelMediaService : Service() {
                 stopSelf()
             }
         }
+        syncTracker.markApplied(snap)
     }
 
     private fun startForegroundCompat(notification: Notification) {
@@ -189,12 +205,12 @@ class HobelMediaService : Service() {
 
     private fun buildNotification(
         session: MediaSession,
-        meta: MetaSnapshot,
+        meta: HobelMediaMetadata<Bitmap>,
+        skips: HobelSkipIntervals,
         playing: Boolean,
     ): Notification {
-        val backSec = skipBackwardSecs.toInt().coerceAtLeast(1)
-        val fwdSec = skipForwardSecs.toInt().coerceAtLeast(1)
-
+        val backSec = skips.backwardSecs.toInt().coerceAtLeast(1)
+        val fwdSec = skips.forwardSecs.toInt().coerceAtLeast(1)
         val skipBackAction = Notification.Action.Builder(
             Icon.createWithResource(this, android.R.drawable.ic_media_rew),
             "-${backSec}s",
@@ -334,14 +350,6 @@ class HobelMediaService : Service() {
         noisyReceiverRegistered = false
     }
 
-    internal data class MetaSnapshot(
-        val title: String = "",
-        val artist: String? = null,
-        val album: String? = null,
-        val durationMs: Long = -1L,
-        val artwork: Bitmap? = null,
-    )
-
     companion object {
         private const val CHANNEL_ID = "dev.hobel.media"
         private const val NOTIFICATION_ID = 0x5255_4E45
@@ -353,9 +361,9 @@ class HobelMediaService : Service() {
         private const val INTENT_SKIP_FORWARD = "dev.hobel.media.SKIP_FORWARD"
         private const val INTENT_STOP = "dev.hobel.media.STOP"
 
-        private const val STATUS_STOPPED = 0
-        private const val STATUS_PAUSED = 1
-        private const val STATUS_PLAYING = 2
+        private const val STATUS_STOPPED = HobelPlaybackAnchor.STATUS_STOPPED
+        private const val STATUS_PAUSED = HobelPlaybackAnchor.STATUS_PAUSED
+        private const val STATUS_PLAYING = HobelPlaybackAnchor.STATUS_PLAYING
 
         private const val ACTION_PLAY = 0
         private const val ACTION_PAUSE = 1
@@ -376,12 +384,7 @@ class HobelMediaService : Service() {
 
         @Volatile private var appContext: Context? = null
         @Volatile private var activeService: HobelMediaService? = null
-        @Volatile private var currentMetadata = MetaSnapshot()
-        @Volatile private var currentStatus = STATUS_STOPPED
-        @Volatile private var currentPositionMs = 0L
-        @Volatile private var currentRate = 1.0f
-        @Volatile private var skipBackwardSecs = 15.0
-        @Volatile private var skipForwardSecs = 30.0
+        private val sessionState = HobelMediaState<Bitmap> { android.os.SystemClock.elapsedRealtime() }
         @Volatile private var focusRequest: AudioFocusRequest? = null
 
         private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
@@ -406,6 +409,7 @@ class HobelMediaService : Service() {
             durationMs: Long,
             artworkBytes: ByteArray?,
         ) {
+            val ticket = sessionState.beginMetadataUpdate()
             val bitmap = try {
                 if (artworkBytes != null && artworkBytes.isNotEmpty()) {
                     BitmapFactory.decodeByteArray(artworkBytes, 0, artworkBytes.size)
@@ -415,33 +419,22 @@ class HobelMediaService : Service() {
             } catch (_: RuntimeException) {
                 null
             }
-            currentMetadata = MetaSnapshot(
-                title = title ?: "",
-                artist = artist,
-                album = album,
-                durationMs = durationMs,
-                artwork = bitmap,
-            )
-            postSync(startIfMissing = false)
+            if (sessionState.commitMetadata(ticket, title, artist, album, durationMs, bitmap)) {
+                postSync(startIfMissing = false)
+            }
         }
 
         @JvmStatic
         fun setPlayback(status: Int, positionMs: Long, rate: Float) {
-            currentStatus = status
-            currentPositionMs = positionMs.coerceAtLeast(0L)
-            currentRate = if (rate.isFinite() && rate > 0f) rate else 1.0f
+            sessionState.setPlayback(status, positionMs, rate)
             postSync(startIfMissing = status == STATUS_PLAYING)
         }
 
         @JvmStatic
         fun setSkipIntervals(backwardSecs: Double, forwardSecs: Double) {
-            if (backwardSecs.isFinite() && backwardSecs > 0.0) {
-                skipBackwardSecs = backwardSecs
+            if (sessionState.setSkipIntervals(backwardSecs, forwardSecs)) {
+                postSync(startIfMissing = false)
             }
-            if (forwardSecs.isFinite() && forwardSecs > 0.0) {
-                skipForwardSecs = forwardSecs
-            }
-            postSync(startIfMissing = false)
         }
 
         @JvmStatic
@@ -475,7 +468,7 @@ class HobelMediaService : Service() {
 
         @JvmStatic
         fun stopSession() {
-            currentStatus = STATUS_STOPPED
+            sessionState.stopSession()
             main.post {
                 abandonFocusInternal()
                 val svc = activeService
@@ -511,7 +504,7 @@ class HobelMediaService : Service() {
                     svc.applyCurrentState()
                     return@post
                 }
-                if (!startIfMissing) return@post
+                if (!startIfMissing || sessionState.snapshot().playback.status != STATUS_PLAYING) return@post
                 val ctx = appContext ?: return@post
                 val intent = Intent(ctx, HobelMediaService::class.java).setAction(INTENT_SYNC)
                 try {
@@ -536,5 +529,169 @@ class HobelMediaService : Service() {
 
         @JvmStatic
         private external fun nativeMediaAction(kind: Int, value: Double)
+    }
+}
+
+internal data class HobelPlaybackAnchor(
+    val status: Int = STATUS_STOPPED,
+    val positionMs: Long = 0L,
+    val rate: Float = 1.0f,
+    val updateTimeMs: Long = 0L,
+    val seq: Long = 0L,
+) {
+    fun playbackSpeed(): Float = if (status == STATUS_PLAYING) rate else 0f
+
+    fun extrapolatedPositionMs(nowElapsedMs: Long): Long {
+        if (status != STATUS_PLAYING) return positionMs
+        val deltaMs = (nowElapsedMs - updateTimeMs).coerceAtLeast(0L)
+        val advanceMs = (deltaMs.toDouble() * rate.toDouble()).toLong()
+        return (positionMs + advanceMs).coerceAtLeast(0L)
+    }
+
+    companion object {
+        const val STATUS_STOPPED = 0
+        const val STATUS_PAUSED = 1
+        const val STATUS_PLAYING = 2
+    }
+}
+
+internal data class HobelMediaMetadata<Art>(
+    val title: String = "",
+    val artist: String? = null,
+    val album: String? = null,
+    val durationMs: Long = -1L,
+    val artwork: Art? = null,
+    val seq: Long = 0L,
+)
+
+internal data class HobelSkipIntervals(
+    val backwardSecs: Double = 15.0,
+    val forwardSecs: Double = 30.0,
+    val seq: Long = 0L,
+)
+
+internal data class HobelMediaSyncPlan(
+    val updateMetadata: Boolean,
+    val updatePlaybackState: Boolean,
+    val updateNotification: Boolean,
+)
+
+internal class HobelMediaSyncTracker {
+    private var appliedMetadataSeq = -1L
+    private var appliedPlaybackSeq = -1L
+    private var appliedSkipSeq = -1L
+    private var appliedNotificationStatus = -1
+
+    fun <Art> plan(snap: HobelMediaState.Snapshot<Art>, inForeground: Boolean): HobelMediaSyncPlan {
+        val metaChanged = snap.metadata.seq != appliedMetadataSeq
+        val playbackChanged = snap.playback.seq != appliedPlaybackSeq
+        val skipChanged = snap.skipIntervals.seq != appliedSkipSeq
+        val statusChanged = snap.playback.status != appliedNotificationStatus
+        val notificationNeeded = when (snap.playback.status) {
+            HobelPlaybackAnchor.STATUS_PLAYING -> metaChanged || skipChanged || statusChanged || !inForeground
+            HobelPlaybackAnchor.STATUS_PAUSED -> metaChanged || skipChanged || statusChanged || inForeground
+            else -> true
+        }
+        return HobelMediaSyncPlan(
+            updateMetadata = metaChanged,
+            updatePlaybackState = playbackChanged,
+            updateNotification = notificationNeeded,
+        )
+    }
+
+    fun <Art> markApplied(snap: HobelMediaState.Snapshot<Art>) {
+        appliedMetadataSeq = snap.metadata.seq
+        appliedPlaybackSeq = snap.playback.seq
+        appliedSkipSeq = snap.skipIntervals.seq
+        appliedNotificationStatus = snap.playback.status
+    }
+
+    fun reset() {
+        appliedMetadataSeq = -1L
+        appliedPlaybackSeq = -1L
+        appliedSkipSeq = -1L
+        appliedNotificationStatus = -1
+    }
+}
+
+internal class HobelMediaState<Art>(private val elapsedMs: () -> Long) {
+    data class Snapshot<Art>(
+        val metadata: HobelMediaMetadata<Art>,
+        val playback: HobelPlaybackAnchor,
+        val skipIntervals: HobelSkipIntervals,
+    )
+
+    private val lock = Any()
+    private var playback = HobelPlaybackAnchor()
+    private var metadata = HobelMediaMetadata<Art>()
+    private var skipIntervals = HobelSkipIntervals()
+    private var playbackSeq = 0L
+    private var metadataTicket = 0L
+    private var metadataSeq = 0L
+    private var skipSeq = 0L
+
+    fun beginMetadataUpdate(): Long = synchronized(lock) { ++metadataTicket }
+
+    fun commitMetadata(
+        ticket: Long,
+        title: String?,
+        artist: String?,
+        album: String?,
+        durationMs: Long,
+        artwork: Art?,
+    ): Boolean = synchronized(lock) {
+        if (ticket != metadataTicket) return false
+        metadata = HobelMediaMetadata(
+            title = title ?: "",
+            artist = artist,
+            album = album,
+            durationMs = durationMs,
+            artwork = artwork,
+            seq = ++metadataSeq,
+        )
+        true
+    }
+
+    fun setPlayback(status: Int, positionMs: Long, rate: Float): HobelPlaybackAnchor = synchronized(lock) {
+        val nowMs = elapsedMs()
+        val next = HobelPlaybackAnchor(
+            status = status,
+            positionMs = positionMs.coerceAtLeast(0L),
+            rate = if (rate.isFinite() && rate > 0f) rate else 1.0f,
+            updateTimeMs = nowMs,
+            seq = ++playbackSeq,
+        )
+        playback = next
+        next
+    }
+
+    fun setSkipIntervals(backwardSecs: Double, forwardSecs: Double): Boolean = synchronized(lock) {
+        val back = if (backwardSecs.isFinite() && backwardSecs > 0.0) backwardSecs else skipIntervals.backwardSecs
+        val fwd = if (forwardSecs.isFinite() && forwardSecs > 0.0) forwardSecs else skipIntervals.forwardSecs
+        if (back == skipIntervals.backwardSecs && fwd == skipIntervals.forwardSecs) {
+            return false
+        }
+        skipIntervals = HobelSkipIntervals(back, fwd, ++skipSeq)
+        true
+    }
+
+    fun stopSession(): HobelPlaybackAnchor = synchronized(lock) {
+        val nowMs = elapsedMs()
+        val prev = playback
+        val next = HobelPlaybackAnchor(
+            status = HobelPlaybackAnchor.STATUS_STOPPED,
+            positionMs = prev.extrapolatedPositionMs(nowMs),
+            rate = prev.rate,
+            updateTimeMs = nowMs,
+            seq = ++playbackSeq,
+        )
+        playback = next
+        next
+    }
+
+    fun skipIntervals(): HobelSkipIntervals = synchronized(lock) { skipIntervals }
+
+    fun snapshot(): Snapshot<Art> = synchronized(lock) {
+        Snapshot(metadata, playback, skipIntervals)
     }
 }
