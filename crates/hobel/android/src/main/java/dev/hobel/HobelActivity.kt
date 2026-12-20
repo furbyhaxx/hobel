@@ -16,7 +16,6 @@ import android.provider.MediaStore
 import android.view.InputDevice
 import android.view.View
 import android.view.Window
-import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.window.BackEvent
 import android.window.OnBackAnimationCallback
@@ -89,22 +88,6 @@ open class HobelActivity : Activity() {
         window.navigationBarColor = Color.TRANSPARENT
     }
 
-    // Dark bar icons over light content, as iOS's default status bar style: Hobel draws behind
-    // transparent bars and follows the system's dark setting, whatever the window theme says.
-    @Suppress("DEPRECATION")
-    private fun applyBarAppearance(config: Configuration) {
-        val light = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES
-        if (Build.VERSION.SDK_INT >= 30) {
-            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
-        } else {
-            val mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            val flags = window.decorView.systemUiVisibility
-            window.decorView.systemUiVisibility = if (light) flags or mask else flags and mask.inv()
-        }
-    }
-
     internal fun supportsWideColor(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && resources.configuration.isScreenWideColorGamut
 
@@ -125,6 +108,9 @@ open class HobelActivity : Activity() {
         HobelCapture.attach(this)
         HobelLocation.attach(this)
         hobelView = HobelView(this, nativeLibraryName())
+        if (savedInstanceState != null) {
+            hobelView.restoreBarAppearanceState(savedInstanceState)
+        }
         inputManager = getSystemService(InputManager::class.java)!!
         inputManager.registerInputDeviceListener(keyboardListener, null)
         syncHardwareKeyboard()
@@ -144,7 +130,7 @@ open class HobelActivity : Activity() {
             HobelShare.receive(hobelView, intent)
         }
         setContentView(hobelView)
-        applyBarAppearance(resources.configuration)
+        hobelView.syncBarAppearance(this, resources.configuration, force = true)
         actionBar?.hide()
         HobelNotify.deliver(intent)
 
@@ -263,7 +249,7 @@ open class HobelActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyBarAppearance(newConfig)
+        hobelView.syncBarAppearance(this, newConfig, force = true)
         hobelView.onLocalesChanged(newConfig.locales)
         hobelView.onHostConfigurationChanged(newConfig)
         syncHardwareKeyboard(newConfig)
@@ -351,6 +337,13 @@ open class HobelActivity : Activity() {
         HobelPermissions.deliver(this, requestCode, permissions, grantResults)
     }
 
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::hobelView.isInitialized) {
+            hobelView.saveBarAppearanceState(outState)
+        }
+    }
     override fun onDestroy() {
         clearBackCallback?.invoke()
         clearBackCallback = null

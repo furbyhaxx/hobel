@@ -60,6 +60,10 @@ open class HobelView(
     private val spellChecker = HobelSpellChecker(context)
     private var screenOrientation: Int? = null
     private var systemBars: Int? = null
+    private var statusBarAppearance: Int = HobelSystemUi.ICONS_AUTO
+    private var navigationBarAppearance: Int = HobelSystemUi.ICONS_AUTO
+    private var appliedBarAppearance: Int? = null
+    private var barAppearanceFromNative = false
     private val applyDisplay = Runnable { applyDisplayRequests() }
     private var frameScheduled = false
     private var surfaceTranslucent = false
@@ -172,6 +176,7 @@ open class HobelView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         connectivity.start()
+        appliedBarAppearance = null
         postDisplayRequests()
         systemPrefs.start()
         syncSystemPreferences()
@@ -191,6 +196,10 @@ open class HobelView(
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus) {
+            appliedBarAppearance = null
+            postDisplayRequests()
+        }
         nativeFocusChanged(hasWindowFocus)
     }
 
@@ -1021,6 +1030,52 @@ open class HobelView(
         postDisplayRequests()
     }
 
+    fun postSystemBarsAppearance(statusBar: Int, navigationBar: Int) {
+        val status = HobelSystemUi.sanitizeIconPolicy(statusBar)
+        val nav = HobelSystemUi.sanitizeIconPolicy(navigationBar)
+        barAppearanceFromNative = true
+        if (statusBarAppearance == status && navigationBarAppearance == nav) return
+        statusBarAppearance = status
+        navigationBarAppearance = nav
+        appliedBarAppearance = null
+        postDisplayRequests()
+    }
+
+    internal fun saveBarAppearanceState(outState: Bundle) {
+        outState.putInt(STATE_STATUS_BAR_APPEARANCE, statusBarAppearance)
+        outState.putInt(STATE_NAV_BAR_APPEARANCE, navigationBarAppearance)
+    }
+
+    internal fun restoreBarAppearanceState(savedInstanceState: Bundle) {
+        if (barAppearanceFromNative) return
+        val status = HobelSystemUi.sanitizeIconPolicy(
+            savedInstanceState.getInt(STATE_STATUS_BAR_APPEARANCE, HobelSystemUi.ICONS_AUTO),
+        )
+        val nav = HobelSystemUi.sanitizeIconPolicy(
+            savedInstanceState.getInt(STATE_NAV_BAR_APPEARANCE, HobelSystemUi.ICONS_AUTO),
+        )
+        if (status == HobelSystemUi.ICONS_AUTO && nav == HobelSystemUi.ICONS_AUTO) return
+        statusBarAppearance = status
+        navigationBarAppearance = nav
+        appliedBarAppearance = null
+        if (!destroyed) nativeRestoreSystemBarsAppearance(status, nav)
+    }
+
+    internal fun syncBarAppearance(
+        activity: Activity,
+        configuration: Configuration,
+        force: Boolean = false,
+    ) {
+        appliedBarAppearance = HobelSystemUi.applyBarAppearanceIfNeeded(
+            activity,
+            configuration,
+            statusBarAppearance,
+            navigationBarAppearance,
+            appliedBarAppearance,
+            force = force,
+        )
+    }
+
     private fun postDisplayRequests() {
         mainHandler.removeCallbacks(applyDisplay)
         mainHandler.post(applyDisplay)
@@ -1030,7 +1085,11 @@ open class HobelView(
         if (!isAttachedToWindow) return
         val activity = findActivity(context) ?: return
         screenOrientation?.let { HobelSystemUi.orientation(activity, it) }
-        systemBars?.let { HobelSystemUi.bars(activity, it) }
+        systemBars?.let {
+            HobelSystemUi.bars(activity, it)
+            appliedBarAppearance = null
+        }
+        syncBarAppearance(activity, resources.configuration)
     }
 
     fun biometricAvailability(allowCredential: Boolean): Int =
@@ -1234,6 +1293,7 @@ open class HobelView(
         if (holder.surface.isValid) nativeSurfaceChanged(frame.width(), frame.height(), density())
         rootWindowInsets?.let(::dispatchInsets)
         requestApplyInsets()
+        findActivity(context)?.let { syncBarAppearance(it, configuration) }
         postDisplayRequests()
     }
 
@@ -1378,6 +1438,7 @@ open class HobelView(
     )
     private external fun nativeDarkMode(dark: Boolean)
     private external fun nativeResume()
+    private external fun nativeRestoreSystemBarsAppearance(statusBar: Int, navigationBar: Int)
     private external fun nativePause()
     private external fun nativeSystemPreferences(
         dark: Boolean,
@@ -1499,5 +1560,7 @@ open class HobelView(
         private const val PICK_CREATE_DOCUMENT = 1
         private const val PICK_IMAGES = 2
         private const val PICK_OPEN_TREE = 3
+        private const val STATE_STATUS_BAR_APPEARANCE = "hobel.status_bar_appearance"
+        private const val STATE_NAV_BAR_APPEARANCE = "hobel.nav_bar_appearance"
     }
 }

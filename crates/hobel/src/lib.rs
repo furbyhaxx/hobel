@@ -664,6 +664,8 @@ pub use system_material::MaterialFrame;
 pub use system_material::MaterialParams;
 pub use system_material::SystemMaterial;
 pub use system_ui::ScreenOrientation;
+pub use system_ui::SystemBarIcons;
+pub use system_ui::SystemBarsAppearance;
 pub use system_ui::SystemBarsMode;
 pub use system_ui::open_app_settings;
 pub use taskbar::Taskbar;

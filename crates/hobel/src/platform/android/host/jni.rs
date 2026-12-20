@@ -87,7 +87,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
         methods.extend(selection_jni::native_methods());
         methods.extend(super::preferences_jni::native_methods());
         methods.push(super::message_dialog::native_method());
-        methods.push(system_api::native_method());
+        methods.extend(system_api::native_methods());
         methods.push(bridge::auth::native_method());
         methods.extend(bridge::sharing::native_methods());
         methods.push(document::tree::native_method());
@@ -310,6 +310,7 @@ unsafe extern "system" fn native_init(
             // is not borrowed.
             unsafe { bridge::call_void_bool(env, obj.obj(), method, translucent) };
         }
+        system_api::sync_bars_appearance();
     })
 }
 

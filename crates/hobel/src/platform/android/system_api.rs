@@ -11,7 +11,7 @@ use std::sync::{Mutex, Weak};
 use jni_sys::{JNI_FALSE, JNI_OK, JNIEnv, JNINativeMethod, jboolean, jclass, jint, jlong, jmethodID, jobject, jstring, jvalue};
 
 use crate::biometrics::{BiometricAvailability, BiometricPromptSpec, BiometricResult, android_availability, android_result};
-use crate::system_ui::{ScreenOrientation, SystemBarsMode};
+use crate::system_ui::{ScreenOrientation, SystemBarsAppearance, SystemBarsMode};
 
 use super::bridge::{self, LocalRef, jni_clear_exception, jni_guard, jni_method};
 use super::host::ViewBridge;
@@ -31,6 +31,7 @@ pub(in crate::platform::android) struct Methods {
     keep_awake: jmethodID,
     orientation: jmethodID,
     bars: jmethodID,
+    bar_appearance: jmethodID,
     pub(super) auth: jmethodID,
     pub(super) share_files: jmethodID,
 }
@@ -44,6 +45,7 @@ impl Methods {
             keep_awake: get(c"applyKeepAwake", c"(Z)V"),
             orientation: get(c"postScreenOrientation", c"(I)V"),
             bars: get(c"postSystemBars", c"(I)V"),
+            bar_appearance: get(c"postSystemBarsAppearance", c"(II)V"),
             auth: get(c"postAuthSession", c"(JLjava/lang/String;)Z"),
             share_files: get(c"postShareFiles", c"(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;[[B)Z"),
         }
@@ -56,8 +58,11 @@ pub(in crate::platform::android) fn register_connectivity(env: *mut JNIEnv) {
     unsafe { bridge::register_natives(env, c"dev/hobel/HobelConnectivity", &[method]) };
 }
 
-pub(in crate::platform::android) fn native_method() -> JNINativeMethod {
-    jni_method(c"nativeBiometricResult", c"(JILjava/lang/String;)V", native_biometric_result as *const () as *mut c_void)
+pub(in crate::platform::android) fn native_methods() -> [JNINativeMethod; 2] {
+    [
+        jni_method(c"nativeBiometricResult", c"(JILjava/lang/String;)V", native_biometric_result as *const () as *mut c_void),
+        jni_method(c"nativeRestoreSystemBarsAppearance", c"(II)V", native_restore_system_bars_appearance as *const () as *mut c_void),
+    ]
 }
 
 pub(in crate::platform::android) fn register_view(view: Weak<Mutex<Option<ViewBridge>>>) {
@@ -74,6 +79,10 @@ unsafe extern "system" fn native_biometric_result(env: *mut JNIEnv, _: jobject, 
         let message = unsafe { bridge::from_jstring(env, message) };
         finish(id, android_result(code, message));
     });
+}
+
+unsafe extern "system" fn native_restore_system_bars_appearance(_: *mut JNIEnv, _: jobject, status_bar: jint, navigation_bar: jint) {
+    jni_guard((), || crate::system_ui::restore_bars_appearance(status_bar, navigation_bar));
 }
 
 fn finish(id: jlong, answer: BiometricResult) {
@@ -180,11 +189,35 @@ pub(crate) fn set_system_bars(mode: SystemBarsMode) {
     post_int(|m| m.bars, code);
 }
 
+pub(crate) fn set_system_bars_appearance(appearance: SystemBarsAppearance) {
+    let status = crate::system_ui::encode_bar_icons(appearance.status_bar);
+    let navigation = crate::system_ui::encode_bar_icons(appearance.navigation_bar);
+    post_two_ints(|m| m.bar_appearance, status, navigation);
+}
+
+pub(in crate::platform::android) fn sync_bars_appearance() {
+    let appearance = crate::system_ui::system_bars_appearance();
+    if appearance != SystemBarsAppearance::AUTO {
+        set_system_bars_appearance(appearance);
+    }
+}
+
 fn post_int(select: impl FnOnce(&Methods) -> jmethodID, code: jint) {
     with_view(select, |env, obj, method| {
         // SAFETY: The view is retained and the JNI descriptor is `(I)V`.
         unsafe {
             ((**env).CallVoidMethodA?)(env, obj, method, [jvalue { i: code }].as_ptr());
+            jni_clear_exception(env);
+        }
+        Some(())
+    });
+}
+
+fn post_two_ints(select: impl FnOnce(&Methods) -> jmethodID, first: jint, second: jint) {
+    with_view(select, |env, obj, method| {
+        // SAFETY: The view is retained and the JNI descriptor is `(II)V`.
+        unsafe {
+            ((**env).CallVoidMethodA?)(env, obj, method, [jvalue { i: first }, jvalue { i: second }].as_ptr());
             jni_clear_exception(env);
         }
         Some(())

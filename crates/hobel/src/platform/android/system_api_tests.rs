@@ -53,3 +53,29 @@ fn keep_awake_follows_the_top_visible_page_and_runtime_changes() {
     assert!(!stack.keeps_awake());
     assert!(!stack.top_runtime_core().unwrap().host.keep_awake);
 }
+
+#[test]
+fn system_bar_icon_codes_round_trip_and_restore_policy() {
+    use crate::system_ui::{
+        SystemBarIcons, SystemBarsAppearance, decode_bar_icons, encode_bar_icons,
+        restore_bars_appearance, system_bars_appearance,
+    };
+
+    assert_eq!(encode_bar_icons(SystemBarIcons::Auto), 0);
+    assert_eq!(encode_bar_icons(SystemBarIcons::Light), 1);
+    assert_eq!(encode_bar_icons(SystemBarIcons::Dark), 2);
+
+    assert_eq!(decode_bar_icons(0), SystemBarIcons::Auto);
+    assert_eq!(decode_bar_icons(1), SystemBarIcons::Light);
+    assert_eq!(decode_bar_icons(2), SystemBarIcons::Dark);
+    assert_eq!(decode_bar_icons(-1), SystemBarIcons::Auto);
+    assert_eq!(decode_bar_icons(99), SystemBarIcons::Auto);
+
+    restore_bars_appearance(2, 1);
+    assert_eq!(
+        system_bars_appearance(),
+        SystemBarsAppearance::new(SystemBarIcons::Dark, SystemBarIcons::Light),
+    );
+    restore_bars_appearance(0, 0);
+    assert_eq!(system_bars_appearance(), SystemBarsAppearance::AUTO);
+}
