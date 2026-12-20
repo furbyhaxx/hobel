@@ -10,7 +10,7 @@ use std::any::{Any, TypeId};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock, RwLock};
+use std::sync::{LazyLock, RwLock};
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -30,8 +30,9 @@ const MAX_INTERNED_KEYS: usize = 4096;
 pub struct Key(&'static str);
 
 fn keys() -> &'static RwLock<FxHashSet<&'static str>> {
-    static KEYS: OnceLock<RwLock<FxHashSet<&'static str>>> = OnceLock::new();
-    KEYS.get_or_init(|| RwLock::new(FxHashSet::default()))
+    static KEYS: LazyLock<RwLock<FxHashSet<&'static str>>> =
+        LazyLock::new(|| RwLock::new(FxHashSet::default()));
+    &KEYS
 }
 
 impl Key {
@@ -313,68 +314,6 @@ pub(crate) struct UserDataMap(pub(crate) Rc<UserDataTable>);
 /// Bootstrap-captured `JSON.parse` function root, immune to script tampering with global `JSON`.
 pub(crate) struct JsonParseRoot(pub(crate) psychoscript::Root);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct LimitsKey {
-    timeout_ms: Option<u64>,
-    max_output_bytes: Option<usize>,
-    max_heap_bytes: Option<u64>,
-    max_value_depth: Option<usize>,
-    max_source_bytes: Option<usize>,
-    slice_ms: Option<u64>,
-    clock_thread_cpu: bool,
-}
-
-impl From<psychoscript::Limits> for LimitsKey {
-    fn from(l: psychoscript::Limits) -> Self {
-        let psychoscript::Limits {
-            timeout_ms,
-            max_output_bytes,
-            max_heap_bytes,
-            max_value_depth,
-            max_source_bytes,
-            clock,
-            slice_ms,
-        } = l;
-        LimitsKey {
-            timeout_ms,
-            max_output_bytes,
-            max_heap_bytes,
-            max_value_depth,
-            max_source_bytes,
-            slice_ms,
-            clock_thread_cpu: clock == psychoscript::Clock::ThreadCpu,
-        }
-    }
-}
-
-fn cached_runtime(limits: psychoscript::Limits) -> psychoscript::Runtime {
-    static CACHE: OnceLock<Mutex<FxHashMap<LimitsKey, psychoscript::Runtime>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(FxHashMap::default()));
-    let key = LimitsKey::from(limits);
-    let mut map = cache.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(rt) = map.get(&key) {
-        return rt.clone();
-    }
-    let rt = psychoscript::Runtime::make().limits(limits);
-    if map.len() >= 64 {
-        map.clear();
-    }
-    map.insert(key, rt.clone());
-    rt
-}
-
-fn empty_program_code() -> psychoscript::Code<'static> {
-    const BOOT: &str = "return undefined;";
-    static COMPILED: OnceLock<Option<psychoscript::Compiled>> = OnceLock::new();
-    match COMPILED
-        .get_or_init(|| psychoscript::Runtime::make().compile(BOOT).ok())
-        .as_ref()
-    {
-        Some(c) => psychoscript::Code::Compiled(c),
-        None => psychoscript::Code::Source(BOOT),
-    }
-}
-
 /// A long-lived single-thread PsychoScript VM session over native [`psychoscript::LiveSession`].
 pub struct Session {
     inner: psychoscript::LiveSession,
@@ -387,9 +326,10 @@ impl Session {
     /// Starts a fresh live session with `limits`, reusing a cached [`psychoscript::Runtime`].
     pub fn start(limits: psychoscript::Limits) -> Result<Self, psychoscript::Diagnostic> {
         let vm_id = NEXT_VM_ID.fetch_add(1, Ordering::Relaxed);
-        let rt = cached_runtime(limits);
+        static BASE: LazyLock<psychoscript::Runtime> = LazyLock::new(psychoscript::Runtime::make);
+        let rt = BASE.clone().limits(limits);
         let opts = psychoscript::ProgramOptions::new().run_id(vm_id.to_string());
-        let mut inner = rt.live_session(empty_program_code(), &opts)?;
+        let mut inner = psychoscript::LiveSession::start_boot_only(&rt, &opts)?;
         inner.set_data(UserDataMap::default());
         // Capture the original `JSON.parse` before any user code can mutate `JSON`.
         let json_parse_root = inner.enter(|raw| {

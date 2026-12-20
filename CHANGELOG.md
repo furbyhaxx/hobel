@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.21 — 2026-12-20
+
+- `hobel-psychoscript` uses PsychoScript 0.10.3. Script sessions start without compiling an empty program and keep their own resource limits. Apps can now use `idna_adapter` 1.2.2 with the same ICU4X libraries as the rest of the UI.
+
 ## v0.0.20 — 2026-12-19
 
 - `El::hit_outset(pts)` and `El::hit_outset_sides(left, top, right, bottom)` give an element an invisible hit area past its box, so a 20 pt icon takes presses, hover, drags and long presses as a 44 pt target without moving its neighbours or changing a pixel. The area reaches past the parent but never past a clipping or scrolling ancestor's visible area. Another element's own box wins over it wherever they meet (its ancestors' do not), and of two overlapping areas the one painted later wins. Assistive technology, the web DOM mirror and `TestApp::a11y_issues` see the extended bounds, so the 44 pt touch-target check passes; `A11yIssueKind` gains `HitAreasOverlap` for an area that runs over another control, so an exhaustive `match` on it needs an arm. The playground story "Layout/Pointer hit outset" outlines the areas.

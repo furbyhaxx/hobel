@@ -8,6 +8,26 @@ use hobel::{Cx, Env, Runtime};
 
 use crate::{Data, LogLevel, Script, ScriptOptions, Sources, Val};
 
+#[test]
+fn live_sessions_keep_separate_step_limits() {
+    use crate::bridge::Session;
+    use psychoscript::{DiagnosticKind, Limits};
+
+    let mut unrestricted = Session::start(Limits::default()).unwrap();
+    let mut restricted = Session::start(Limits {
+        max_steps: Some(100),
+        ..Limits::default()
+    })
+    .unwrap();
+    let source = "let n = 0; while (n < 1000) n++;";
+    let failure = restricted
+        .eval_module(source, "loop.js")
+        .result
+        .unwrap_err();
+    assert_eq!(failure.kind, DiagnosticKind::StepExceeded);
+    unrestricted.eval_module(source, "loop.js").result.unwrap();
+}
+
 /// `Host::global(name, val)` is directly readable in `init.js` and in `require`d modules.
 #[test]
 fn host_global_is_visible_in_entry_and_required_modules() {

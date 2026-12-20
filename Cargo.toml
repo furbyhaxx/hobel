@@ -270,7 +270,7 @@ parley = { version = "0.12", default-features = false }
 parley_engine = { version = "0.12", default-features = false }
 png = "0.18"
 pollster = "1"
-psychoscript = { version = "=0.2.1", default-features = false }
+psychoscript = { version = "=0.10.3", default-features = false, features = ["compiler"] }
 resvg = { version = "0.45", default-features = false }
 rustc-hash = "2"
 serde = "1"
