@@ -32,6 +32,8 @@ const ACTION_FOCUS_DUCK_ON: jint = 10;
 const ACTION_FOCUS_DUCK_OFF: jint = 11;
 const ACTION_FOCUS_GAINED: jint = 12;
 const ACTION_BECOMING_NOISY: jint = 13;
+const ACTION_GRANTED: jint = 14;
+const ACTION_DENIED: jint = 15;
 
 struct Bridge {
     vm: *mut JavaVM,
@@ -84,16 +86,24 @@ pub unsafe fn register_jni(env: *mut c_void) -> bool {
     // SAFETY: Caller guarantees `env` is a valid JNIEnv* on the calling thread.
     unsafe {
         let mut vm: *mut JavaVM = ptr::null_mut();
-        let Some(get_vm) = (**env).GetJavaVM else { return false };
+        let Some(get_vm) = (**env).GetJavaVM else {
+            return false;
+        };
         if get_vm(env, &mut vm) != JNI_OK || vm.is_null() {
             return false;
         }
-        let (Some(find_class), Some(get_static_method), Some(new_global_ref), Some(register_natives)) = (
+        let (
+            Some(find_class),
+            Some(get_static_method),
+            Some(new_global_ref),
+            Some(register_natives),
+        ) = (
             (**env).FindClass,
             (**env).GetStaticMethodID,
             (**env).NewGlobalRef,
             (**env).RegisterNatives,
-        ) else {
+        )
+        else {
             return false;
         };
 
@@ -108,7 +118,13 @@ pub unsafe fn register_jni(env: *mut c_void) -> bool {
             signature: c"(ID)V".as_ptr().cast_mut(),
             fnPtr: native_media_action as *const () as *mut c_void,
         }];
-        if register_natives(env, cls, native_methods.as_ptr(), native_methods.len() as jint) != JNI_OK {
+        if register_natives(
+            env,
+            cls,
+            native_methods.as_ptr(),
+            native_methods.len() as jint,
+        ) != JNI_OK
+        {
             clear_exception(env);
             delete_local_ref(env, cls);
             return false;
@@ -126,8 +142,8 @@ pub unsafe fn register_jni(env: *mut c_void) -> bool {
         );
         let set_playback = lookup(c"setPlayback", c"(IJF)V");
         let set_skip_intervals = lookup(c"setSkipIntervals", c"(DD)V");
-        let request_focus = lookup(c"requestAudioFocus", c"()V");
-        let abandon_focus = lookup(c"abandonAudioFocus", c"()V");
+        let request_focus = lookup(c"requestAudioFocus", c"(J)Z");
+        let abandon_focus = lookup(c"abandonAudioFocus", c"(J)V");
         let stop_session = lookup(c"stopSession", c"()V");
 
         let ok = !set_metadata.is_null()
@@ -137,7 +153,11 @@ pub unsafe fn register_jni(env: *mut c_void) -> bool {
             && !abandon_focus.is_null()
             && !stop_session.is_null();
 
-        let global = if ok { new_global_ref(env, cls) } else { ptr::null_mut() };
+        let global = if ok {
+            new_global_ref(env, cls)
+        } else {
+            ptr::null_mut()
+        };
         clear_exception(env);
         delete_local_ref(env, cls);
 
@@ -178,6 +198,9 @@ unsafe extern "system" fn native_media_action(
             ACTION_PREVIOUS => inner.push_os_action(MediaAction::Previous),
             ACTION_SEEK_TO => inner.push_os_action(MediaAction::SeekTo(value)),
             ACTION_SEEK_BY => inner.push_os_action(MediaAction::SeekBy(value)),
+            ACTION_GRANTED | ACTION_DENIED => {
+                inner.focus_result(value as u32, kind == ACTION_GRANTED)
+            }
             ACTION_FOCUS_LOST => inner.push_os_focus(AudioFocusEvent::Lost),
             ACTION_FOCUS_LOST_TRANSIENT => inner.push_os_focus(AudioFocusEvent::LostTransient),
             ACTION_FOCUS_DUCK_ON => inner.push_os_focus(AudioFocusEvent::Duck),
@@ -195,13 +218,17 @@ fn with_bridge(f: impl FnOnce(*mut JNIEnv, &Bridge)) {
     let mut env_ptr: *mut c_void = ptr::null_mut();
     // SAFETY: `bridge.vm` is the process JavaVM* captured during `JNI_OnLoad`.
     let rc = unsafe {
-        let Some(get_env) = (**bridge.vm).GetEnv else { return };
+        let Some(get_env) = (**bridge.vm).GetEnv else {
+            return;
+        };
         get_env(bridge.vm, &mut env_ptr, JNI_VERSION_1_6)
     };
     let _detach = if rc == JNI_EDETACHED {
         // SAFETY: Attaching this Rust thread to `bridge.vm` populates `env_ptr`.
         let attach_rc = unsafe {
-            let Some(attach) = (**bridge.vm).AttachCurrentThread else { return };
+            let Some(attach) = (**bridge.vm).AttachCurrentThread else {
+                return;
+            };
             attach(bridge.vm, &mut env_ptr, ptr::null_mut())
         };
         if attach_rc != JNI_OK || env_ptr.is_null() {
@@ -242,10 +269,14 @@ unsafe fn delete_local_ref(env: *mut JNIEnv, obj: jobject) {
 
 unsafe fn to_jstring(env: *mut JNIEnv, text: &str) -> jstring {
     let clean = text.replace('\0', "");
-    let Ok(cstr) = CString::new(clean) else { return ptr::null_mut() };
+    let Ok(cstr) = CString::new(clean) else {
+        return ptr::null_mut();
+    };
     // SAFETY: `env` is attached and `cstr` is NUL-terminated UTF-8.
     unsafe {
-        let Some(new_str) = (**env).NewStringUTF else { return ptr::null_mut() };
+        let Some(new_str) = (**env).NewStringUTF else {
+            return ptr::null_mut();
+        };
         let jstr = new_str(env, cstr.as_ptr());
         clear_exception(env);
         jstr
@@ -253,11 +284,12 @@ unsafe fn to_jstring(env: *mut JNIEnv, text: &str) -> jstring {
 }
 
 unsafe fn to_jbyte_array(env: *mut JNIEnv, bytes: &[u8]) -> jbyteArray {
-    let Ok(len) = jsize::try_from(bytes.len()) else { return ptr::null_mut() };
+    let Ok(len) = jsize::try_from(bytes.len()) else {
+        return ptr::null_mut();
+    };
     // SAFETY: `env` is attached and `bytes` is valid for `len` bytes.
     unsafe {
-        let (Some(new_arr), Some(set_region)) =
-            ((**env).NewByteArray, (**env).SetByteArrayRegion)
+        let (Some(new_arr), Some(set_region)) = ((**env).NewByteArray, (**env).SetByteArrayRegion)
         else {
             return ptr::null_mut();
         };
@@ -274,21 +306,36 @@ unsafe fn to_jbyte_array(env: *mut JNIEnv, bytes: &[u8]) -> jbyteArray {
 
 pub(super) struct Native {
     owner: Weak<Inner>,
+    attempt: Option<u32>,
 }
 
 impl Native {
     pub(super) fn new(inner: &Arc<Inner>) -> Option<Self> {
         let weak = Arc::downgrade(inner);
-        *lock(&ACTIVE) = Some(weak.clone());
-        Some(Self { owner: weak })
+        let previous = lock(&ACTIVE)
+            .replace(weak.clone())
+            .and_then(|w| w.upgrade());
+        if let Some(previous) = previous {
+            super::MediaControls(previous).abandon_focus();
+        }
+        Some(Self {
+            owner: weak,
+            attempt: None,
+        })
     }
 
     pub(super) fn set_metadata(&mut self, meta: &MediaMetadata) {
         with_bridge(|env, b| unsafe {
-            let Some(call) = (**env).CallStaticVoidMethodA else { return };
+            let Some(call) = (**env).CallStaticVoidMethodA else {
+                return;
+            };
             let title = to_jstring(env, meta.title_str());
-            let artist = meta.artist_str().map_or(ptr::null_mut(), |s| to_jstring(env, s));
-            let album = meta.album_str().map_or(ptr::null_mut(), |s| to_jstring(env, s));
+            let artist = meta
+                .artist_str()
+                .map_or(ptr::null_mut(), |s| to_jstring(env, s));
+            let album = meta
+                .album_str()
+                .map_or(ptr::null_mut(), |s| to_jstring(env, s));
             let duration_ms = meta
                 .duration_secs()
                 .map_or(-1i64, |s| (s * 1000.0).round().max(0.0) as i64);
@@ -311,7 +358,12 @@ impl Native {
         });
     }
 
-    pub(super) fn set_playback(&mut self, status: MediaPlaybackStatus, position_secs: f64, rate: f64) {
+    pub(super) fn set_playback(
+        &mut self,
+        status: MediaPlaybackStatus,
+        position_secs: f64,
+        rate: f64,
+    ) {
         let code: jint = match status {
             MediaPlaybackStatus::Stopped => 0,
             MediaPlaybackStatus::Paused => 1,
@@ -320,7 +372,9 @@ impl Native {
         let pos_ms = (position_secs.max(0.0) * 1000.0).round() as i64;
         let speed = rate as f32;
         with_bridge(|env, b| unsafe {
-            let Some(call) = (**env).CallStaticVoidMethodA else { return };
+            let Some(call) = (**env).CallStaticVoidMethodA else {
+                return;
+            };
             let args = [
                 jvalue { i: code },
                 jvalue { j: pos_ms },
@@ -333,35 +387,66 @@ impl Native {
 
     pub(super) fn set_skip_intervals(&mut self, backward_secs: f64, forward_secs: f64) {
         with_bridge(|env, b| unsafe {
-            let Some(call) = (**env).CallStaticVoidMethodA else { return };
-            let args = [
-                jvalue { d: backward_secs },
-                jvalue { d: forward_secs },
-            ];
+            let Some(call) = (**env).CallStaticVoidMethodA else {
+                return;
+            };
+            let args = [jvalue { d: backward_secs }, jvalue { d: forward_secs }];
             call(env, b.class, b.set_skip_intervals, args.as_ptr());
             clear_exception(env);
         });
     }
 
-    pub(super) fn request_focus(&mut self) {
+    pub(super) fn request_deferred(&mut self, attempt: u32) -> bool {
+        if !lock(&ACTIVE)
+            .as_ref()
+            .is_some_and(|owner| Weak::ptr_eq(owner, &self.owner))
+        {
+            return false;
+        }
+        let mut submitted = false;
         with_bridge(|env, b| unsafe {
-            let Some(call) = (**env).CallStaticVoidMethodA else { return };
-            call(env, b.class, b.request_focus, ptr::null());
+            let Some(call) = (**env).CallStaticBooleanMethodA else {
+                return;
+            };
+            let arg = jvalue {
+                j: i64::from(attempt),
+            };
+            submitted = call(env, b.class, b.request_focus, &arg) != 0;
             clear_exception(env);
         });
+        if submitted {
+            self.attempt = Some(attempt);
+        }
+        submitted
     }
 
     pub(super) fn abandon_focus(&mut self) {
+        let Some(attempt) = self.attempt.take() else {
+            return;
+        };
         with_bridge(|env, b| unsafe {
-            let Some(call) = (**env).CallStaticVoidMethodA else { return };
-            call(env, b.class, b.abandon_focus, ptr::null());
+            let Some(call) = (**env).CallStaticVoidMethodA else {
+                return;
+            };
+            let arg = jvalue {
+                j: i64::from(attempt),
+            };
+            call(env, b.class, b.abandon_focus, &arg);
             clear_exception(env);
         });
     }
 
     pub(super) fn stop(&mut self) {
+        if !lock(&ACTIVE)
+            .as_ref()
+            .is_some_and(|owner| Weak::ptr_eq(owner, &self.owner))
+        {
+            return;
+        }
         with_bridge(|env, b| unsafe {
-            let Some(call) = (**env).CallStaticVoidMethodA else { return };
+            let Some(call) = (**env).CallStaticVoidMethodA else {
+                return;
+            };
             call(env, b.class, b.stop_session, ptr::null());
             clear_exception(env);
         });
@@ -370,8 +455,12 @@ impl Native {
 
 impl Drop for Native {
     fn drop(&mut self) {
+        self.abandon_focus();
         let mut active = lock(&ACTIVE);
-        if active.as_ref().is_some_and(|w| Weak::ptr_eq(w, &self.owner)) {
+        if active
+            .as_ref()
+            .is_some_and(|w| Weak::ptr_eq(w, &self.owner))
+        {
             *active = None;
         }
     }

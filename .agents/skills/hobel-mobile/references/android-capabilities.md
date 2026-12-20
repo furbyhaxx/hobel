@@ -32,6 +32,12 @@ Hobel's Android host (`dev.hobel.HobelActivity` + `dev.hobel.HobelView`) is **An
 | **IME rich content (`commitContent`)** | `El::on_ime_content`, `ImeContent`, `TestApp::commit_ime_content` | None required | Advertises accepted MIME types on `EditorInfo.contentMimeTypes`, reads attachments off the UI thread (8 MiB cap), and releases URI grants cleanly. |
 | **Hardware keyboard presence** | `Cx::has_hardware_keyboard`, `Runtime::set_has_hardware_keyboard`, `TestApp::set_has_hardware_keyboard` | `keyboard\|keyboardHidden` in `configChanges` (auto-added) | Tracked live via Android `Configuration` + `InputManager.InputDeviceListener`, iOS `GCKeyboard`, desktop default, and web pointer/key heuristics. |
 
+## Media focus and interruption
+
+Call `MediaControls::request_focus()` before starting local output. Start only if `has_focus()` is true. Android posts the request and wakes the session with `MediaAction::FocusGained` or `FocusLost`; other backends grant immediately. Keep the pending play intent with its original source. On gain start only if the request still applies. On denial stay paused and let the user retry. Abandon focus on source cancellation and stop the session on teardown.
+
+Acknowledge a transient focus pause with `set_playback(MediaPlaybackStatus::Paused, position, rate)`. The session sends Play on gain if playback was interrupted. For a manual pause call `cancel_resume()` too. A route disconnect, stop or permanent loss cancels resume. Publish the playback position on transport changes. Updating only artwork, chapter metadata or skip intervals preserves the Android clock anchor.
+
 ## Haptics, input, and Wear OS
 
 - Call `tx.haptic(Haptic::Selection | Impact(..) | Notify(..))` for tactile confirmation (uses `View.performHapticFeedback`, needs no `VIBRATE` permission).

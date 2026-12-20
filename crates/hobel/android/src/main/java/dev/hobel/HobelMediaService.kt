@@ -379,6 +379,8 @@ class HobelMediaService : Service() {
         private const val ACTION_FOCUS_DUCK_OFF = 11
         private const val ACTION_FOCUS_GAINED = 12
         private const val ACTION_BECOMING_NOISY = 13
+        private const val ACTION_GRANTED = 14
+        private const val ACTION_DENIED = 15
 
         private val main = Handler(Looper.getMainLooper())
 
@@ -387,7 +389,10 @@ class HobelMediaService : Service() {
         private val sessionState = HobelMediaState<Bitmap> { android.os.SystemClock.elapsedRealtime() }
         @Volatile private var focusRequest: AudioFocusRequest? = null
 
-        private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        private var focusAttempt: Long? = null
+
+        private fun focusListener(attempt: Long) = AudioManager.OnAudioFocusChangeListener { change ->
+            if (focusAttempt != attempt) return@OnAudioFocusChangeListener
             when (change) {
                 AudioManager.AUDIOFOCUS_LOSS -> emitAction(ACTION_FOCUS_LOST, 0.0)
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> emitAction(ACTION_FOCUS_LOST_TRANSIENT, 0.0)
@@ -438,32 +443,40 @@ class HobelMediaService : Service() {
         }
 
         @JvmStatic
-        fun requestAudioFocus() {
-            main.post {
-                val ctx = appContext ?: return@post
-                val manager = ctx.getSystemService(AudioManager::class.java) ?: return@post
-                try {
-                    val attrs = AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                    val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                        .setAudioAttributes(attrs)
-                        .setAcceptsDelayedFocusGain(false)
-                        .setWillPauseWhenDucked(false)
-                        .setOnAudioFocusChangeListener(focusListener, main)
-                        .build()
-                    focusRequest = req
-                    manager.requestAudioFocus(req)
-                } catch (_: RuntimeException) {
-                    // Ignore focus request failures on restricted hosts.
+        fun requestAudioFocus(attempt: Long): Boolean = main.post {
+            abandonFocusInternal()
+            val granted = acquireFocus(attempt)
+            emitAction(if (granted) ACTION_GRANTED else ACTION_DENIED, attempt.toDouble())
+        }
+
+        private fun acquireFocus(attempt: Long): Boolean {
+            val ctx = appContext ?: return false
+            val manager = ctx.getSystemService(AudioManager::class.java) ?: return false
+            return try {
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attrs)
+                    .setAcceptsDelayedFocusGain(false)
+                    .setWillPauseWhenDucked(false)
+                    .setOnAudioFocusChangeListener(focusListener(attempt), main)
+                    .build()
+                if (manager.requestAudioFocus(req) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                    return false
                 }
+                focusRequest = req
+                focusAttempt = attempt
+                true
+            } catch (_: RuntimeException) {
+                false
             }
         }
 
         @JvmStatic
-        fun abandonAudioFocus() {
-            main.post { abandonFocusInternal() }
+        fun abandonAudioFocus(attempt: Long) {
+            main.post { if (focusAttempt == attempt) abandonFocusInternal() }
         }
 
         @JvmStatic
@@ -488,6 +501,7 @@ class HobelMediaService : Service() {
         private fun abandonFocusInternal() {
             val ctx = appContext ?: return
             val req = focusRequest ?: return
+            focusAttempt = null
             focusRequest = null
             try {
                 val manager = ctx.getSystemService(AudioManager::class.java) ?: return

@@ -17,6 +17,8 @@ pub enum FocusState {
     /// No audio focus is currently held.
     #[default]
     Unfocused,
+    /// Waiting for the OS to answer. Only the matching attempt may authorize output.
+    Pending { attempt: u32, publish_playing: bool },
     /// Full audio focus is held.
     Focused,
     /// Audio focus is temporarily ducked (lower output volume).
@@ -83,6 +85,12 @@ pub enum Event {
         backward_secs: f64,
         forward_secs: f64,
     },
+    /// Request focus from a backend that reports its answer asynchronously.
+    RequestDeferred(u32),
+    /// Platform reply to a deferred request.
+    FocusResult { attempt: u32, granted: bool },
+    /// User paused locally, rather than acknowledging an interruption.
+    CancelResume,
     /// App requested audio focus.
     RequestFocus,
     /// App abandoned audio focus.
@@ -104,6 +112,8 @@ pub enum Effect {
     SyncPlayback,
     /// Push updated skip intervals to the platform backend.
     SyncSkipIntervals,
+    /// Submit an asynchronous request with this identifier.
+    RequestDeferred(u32),
     /// Request OS audio focus.
     RequestOsFocus,
     /// Abandon OS audio focus.
@@ -134,17 +144,19 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
             let position_secs = sanitize_non_negative(position_secs);
             let rate = sanitize_rate(rate);
             let mut effects = Effects::none();
-            if status != MediaPlaybackStatus::Playing
-                && matches!(
-                    state.focus,
-                    FocusState::TransientLoss {
-                        resume_on_gain: true
-                    }
-                )
+            if status == MediaPlaybackStatus::Stopped {
+                effects = cancel_resume(state);
+            }
+            if let FocusState::Pending {
+                publish_playing, ..
+            } = &mut state.focus
             {
-                state.focus = FocusState::TransientLoss {
-                    resume_on_gain: false,
-                };
+                *publish_playing = status == MediaPlaybackStatus::Playing;
+                if *publish_playing {
+                    state.playback.position_secs = position_secs;
+                    state.playback.rate = rate;
+                    return effects;
+                }
             }
             if status == MediaPlaybackStatus::Playing && state.focus == FocusState::Unfocused {
                 state.focus = FocusState::Focused;
@@ -174,8 +186,47 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
                 Effects::none()
             }
         }
+        Event::CancelResume => cancel_resume(state),
+        Event::RequestDeferred(attempt) => {
+            if !matches!(
+                state.focus,
+                FocusState::Unfocused | FocusState::TransientLoss { .. }
+            ) {
+                return Effects::none();
+            }
+            state.focus = FocusState::Pending {
+                attempt,
+                publish_playing: false,
+            };
+            Effects::one(Effect::RequestDeferred(attempt))
+        }
+        Event::FocusResult { attempt, granted } => {
+            let FocusState::Pending {
+                attempt: current,
+                publish_playing,
+            } = state.focus
+            else {
+                return Effects::none();
+            };
+            if current != attempt {
+                return Effects::none();
+            }
+            if !granted {
+                return step_os_focus(state, AudioFocusEvent::Lost);
+            }
+            state.focus = FocusState::Focused;
+            let mut effects = Effects::one(Effect::EmitAction(MediaAction::FocusGained));
+            if publish_playing {
+                state.playback.status = MediaPlaybackStatus::Playing;
+                effects.push(Effect::SyncPlayback);
+            }
+            effects
+        }
         Event::RequestFocus => {
-            if state.focus == FocusState::Focused {
+            if !matches!(
+                state.focus,
+                FocusState::Unfocused | FocusState::TransientLoss { .. }
+            ) {
                 return Effects::none();
             }
             state.focus = FocusState::Focused;
@@ -203,20 +254,24 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
     }
 }
 
+fn cancel_resume(state: &mut State) -> Effects<Effect> {
+    match &mut state.focus {
+        FocusState::Pending { .. } => {
+            state.focus = FocusState::Unfocused;
+            return Effects::one(Effect::AbandonOsFocus);
+        }
+        FocusState::TransientLoss { resume_on_gain } => *resume_on_gain = false,
+        _ => {}
+    }
+    Effects::none()
+}
+
 fn step_os_action(state: &mut State, action: MediaAction) -> Effects<Effect> {
     match action {
         MediaAction::Pause | MediaAction::Stop => {
-            if matches!(
-                state.focus,
-                FocusState::TransientLoss {
-                    resume_on_gain: true
-                }
-            ) {
-                state.focus = FocusState::TransientLoss {
-                    resume_on_gain: false,
-                };
-            }
-            Effects::one(Effect::EmitAction(action))
+            let mut effects = cancel_resume(state);
+            effects.push(Effect::EmitAction(action));
+            effects
         }
         MediaAction::FocusLost => step_os_focus(state, AudioFocusEvent::Lost),
         MediaAction::FocusLostTransient => step_os_focus(state, AudioFocusEvent::LostTransient),
@@ -301,17 +356,8 @@ fn step_os_focus(state: &mut State, event: AudioFocusEvent) -> Effects<Effect> {
             effects
         }
         AudioFocusEvent::BecomingNoisy => {
-            if matches!(
-                state.focus,
-                FocusState::TransientLoss {
-                    resume_on_gain: true
-                }
-            ) {
-                state.focus = FocusState::TransientLoss {
-                    resume_on_gain: false,
-                };
-            }
-            let mut effects = Effects::one(Effect::EmitAction(MediaAction::BecomingNoisy));
+            let mut effects = cancel_resume(state);
+            effects.push(Effect::EmitAction(MediaAction::BecomingNoisy));
             if state.playback.status == MediaPlaybackStatus::Playing {
                 effects.push(Effect::EmitAction(MediaAction::Pause));
             }

@@ -20,27 +20,27 @@ mod machine_tests;
 pub mod android;
 #[cfg(all(target_os = "linux", feature = "dbus"))]
 mod linux;
-#[cfg(all(target_arch = "wasm32", feature = "web-video"))]
-mod web;
 #[cfg(not(any(
     target_os = "android",
     all(target_os = "linux", feature = "dbus"),
     all(target_arch = "wasm32", feature = "web-video")
 )))]
 mod unsupported;
+#[cfg(all(target_arch = "wasm32", feature = "web-video"))]
+mod web;
 
 #[cfg(target_os = "android")]
 use android as backend;
 #[cfg(all(target_os = "linux", feature = "dbus"))]
 use linux as backend;
-#[cfg(all(target_arch = "wasm32", feature = "web-video"))]
-use web as backend;
 #[cfg(not(any(
     target_os = "android",
     all(target_os = "linux", feature = "dbus"),
     all(target_arch = "wasm32", feature = "web-video")
 )))]
 use unsupported as backend;
+#[cfg(all(target_arch = "wasm32", feature = "web-video"))]
+use web as backend;
 
 use crate::lock::lock;
 use crate::video::{WakerSlot, playback_enabled};
@@ -63,7 +63,10 @@ pub struct MediaMetadata {
 impl MediaMetadata {
     /// Creates metadata with the given track or chapter title.
     pub fn new(title: impl Into<String>) -> Self {
-        Self { title: title.into(), ..Self::default() }
+        Self {
+            title: title.into(),
+            ..Self::default()
+        }
     }
 
     /// Sets the track or chapter title.
@@ -228,7 +231,26 @@ impl Inner {
                     };
                     self.with_native(|native| native.set_skip_intervals(back, fwd));
                 }
+                Effect::RequestDeferred(attempt) => {
+                    #[cfg(target_os = "android")]
+                    let submitted = {
+                        let mut native = lock(&self.native);
+                        if !matches!(lock(&self.state).focus, FocusState::Pending { attempt: id, .. } if id == attempt)
+                        {
+                            continue;
+                        }
+                        native
+                            .as_mut()
+                            .is_some_and(|native| native.request_deferred(attempt))
+                    };
+                    #[cfg(not(target_os = "android"))]
+                    let submitted = false;
+                    if !submitted {
+                        self.focus_result(attempt, false);
+                    }
+                }
                 Effect::RequestOsFocus => {
+                    #[cfg(not(target_os = "android"))]
                     self.with_native(|native| native.request_focus());
                 }
                 Effect::AbandonOsFocus => {
@@ -239,7 +261,10 @@ impl Inner {
                 }
                 Effect::EmitAction(action) => {
                     lock(&self.actions).push_back(action);
-                    let gen_id = self.generation.fetch_add(1, Ordering::AcqRel).wrapping_add(1);
+                    let gen_id = self
+                        .generation
+                        .fetch_add(1, Ordering::AcqRel)
+                        .wrapping_add(1);
                     wake_gen = Some(gen_id);
                 }
             }
@@ -263,6 +288,14 @@ impl Inner {
         self.dispatch_effects(effects);
     }
 
+    fn focus_result(self: &Arc<Self>, attempt: u32, granted: bool) {
+        let effects = step(
+            &mut lock(&self.state),
+            Event::FocusResult { attempt, granted },
+        );
+        self.dispatch_effects(effects);
+    }
+
     pub(crate) fn push_os_focus(self: &Arc<Self>, focus: AudioFocusEvent) {
         let effects = {
             let mut state = lock(&self.state);
@@ -271,7 +304,10 @@ impl Inner {
         self.dispatch_effects(effects);
     }
 
-    #[cfg_attr(not(all(target_arch = "wasm32", feature = "web-video")), allow(dead_code))]
+    #[cfg_attr(
+        not(all(target_arch = "wasm32", feature = "web-video")),
+        allow(dead_code)
+    )]
     pub(crate) fn skip_intervals(&self) -> (f64, f64) {
         let s = lock(&self.state);
         (s.skip_backward_secs, s.skip_forward_secs)
@@ -337,10 +373,25 @@ impl MediaControls {
 
     /// Updates playback status, current position in seconds, and playback rate (e.g. `1.0`, `1.5`).
     pub fn set_playback(&self, status: MediaPlaybackStatus, position_secs: f64, rate: f64) {
-        let effects = {
-            let mut state = lock(&self.0.state);
-            step(&mut state, Event::SetPlayback { status, position_secs, rate })
-        };
+        let mut state = lock(&self.0.state);
+        let request =
+            if status == MediaPlaybackStatus::Playing && state.focus == FocusState::Unfocused {
+                Self::deferred_request().map(|event| step(&mut state, event))
+            } else {
+                None
+            };
+        let effects = step(
+            &mut state,
+            Event::SetPlayback {
+                status,
+                position_secs,
+                rate,
+            },
+        );
+        drop(state);
+        if let Some(request) = request {
+            self.0.dispatch_effects(request);
+        }
         self.0.dispatch_effects(effects);
     }
 
@@ -348,7 +399,13 @@ impl MediaControls {
     pub fn set_skip_intervals(&self, backward_secs: f64, forward_secs: f64) {
         let effects = {
             let mut state = lock(&self.0.state);
-            step(&mut state, Event::SetSkipIntervals { backward_secs, forward_secs })
+            step(
+                &mut state,
+                Event::SetSkipIntervals {
+                    backward_secs,
+                    forward_secs,
+                },
+            )
         };
         self.0.dispatch_effects(effects);
     }
@@ -367,11 +424,36 @@ impl MediaControls {
         lock(&self.0.actions).drain(..).collect()
     }
 
+    fn deferred_request() -> Option<Event> {
+        #[cfg(target_os = "android")]
+        if playback_enabled() {
+            static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+            return Some(Event::RequestDeferred(NEXT.fetch_add(1, Ordering::Relaxed)));
+        }
+        None
+    }
+
+    /// True only when local output may start. Android reports its answer through
+    /// `FocusGained` or `FocusLost`; other backends grant immediately.
+    pub fn has_focus(&self) -> bool {
+        matches!(self.focus_state(), FocusState::Focused | FocusState::Ducked)
+    }
+
+    /// Cancel automatic resume on a manual pause. Publishing Paused alone also
+    /// acknowledges an OS interruption, so it preserves the original intent.
+    pub fn cancel_resume(&self) {
+        let effects = step(&mut lock(&self.0.state), Event::CancelResume);
+        self.0.dispatch_effects(effects);
+    }
+
     /// Requests OS audio focus explicitly.
     pub fn request_focus(&self) {
         let effects = {
             let mut state = lock(&self.0.state);
-            step(&mut state, Event::RequestFocus)
+            step(
+                &mut state,
+                Self::deferred_request().unwrap_or(Event::RequestFocus),
+            )
         };
         self.0.dispatch_effects(effects);
     }

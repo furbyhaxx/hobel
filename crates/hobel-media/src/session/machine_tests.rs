@@ -1,13 +1,75 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::machine::{
-    step, Effect, Event, FocusState, State, DEFAULT_SKIP_BACKWARD_SECS, DEFAULT_SKIP_FORWARD_SECS,
+    DEFAULT_SKIP_BACKWARD_SECS, DEFAULT_SKIP_FORWARD_SECS, Effect, Event, FocusState, State, step,
 };
 use super::{AudioFocusEvent, MediaAction, MediaControls, MediaMetadata, MediaPlaybackStatus};
 
 fn collect(effects: hobel_core::machine::Effects<Effect>) -> Vec<Effect> {
     effects.into_iter().collect()
+}
+
+#[test]
+fn user_or_route_cancellation_invalidates_a_pending_grant() {
+    for cancel in [
+        Event::OsAction(MediaAction::Pause),
+        Event::OsAction(MediaAction::Stop),
+        Event::OsFocus(AudioFocusEvent::BecomingNoisy),
+        Event::CancelResume,
+        Event::StopSession,
+    ] {
+        let mut state = State::default();
+        step(&mut state, Event::RequestDeferred(9));
+        assert!(collect(step(&mut state, cancel)).contains(&Effect::AbandonOsFocus));
+        assert!(
+            collect(step(
+                &mut state,
+                Event::FocusResult {
+                    attempt: 9,
+                    granted: true
+                }
+            ))
+            .is_empty()
+        );
+        assert_eq!(state.focus, FocusState::Unfocused);
+    }
+}
+
+#[test]
+fn deferred_focus_fences_replies_and_withholds_playing() {
+    let mut state = State::default();
+    assert_eq!(
+        collect(step(&mut state, Event::RequestDeferred(1))),
+        vec![Effect::RequestDeferred(1)]
+    );
+    assert!(collect(step(&mut state, Event::RequestDeferred(2))).is_empty());
+    let playing = Event::SetPlayback {
+        status: MediaPlaybackStatus::Playing,
+        position_secs: 4.0,
+        rate: 1.25,
+    };
+    assert!(collect(step(&mut state, playing.clone())).is_empty());
+    assert_eq!(state.playback.status, MediaPlaybackStatus::Stopped);
+    let reply = |attempt, granted| Event::FocusResult { attempt, granted };
+    assert_eq!(
+        collect(step(&mut state, reply(1, false))),
+        vec![Effect::EmitAction(MediaAction::FocusLost)]
+    );
+    step(&mut state, Event::RequestDeferred(3));
+    step(&mut state, Event::AbandonFocus);
+    step(&mut state, Event::RequestDeferred(4));
+    assert!(collect(step(&mut state, reply(3, true))).is_empty());
+    step(&mut state, playing);
+    assert_eq!(
+        collect(step(&mut state, reply(4, true))),
+        vec![
+            Effect::EmitAction(MediaAction::FocusGained),
+            Effect::SyncPlayback
+        ]
+    );
+    assert_eq!(state.playback.status, MediaPlaybackStatus::Playing);
+    assert!(collect(step(&mut state, reply(4, true))).is_empty());
 }
 
 #[test]
@@ -57,6 +119,14 @@ fn transient_focus_loss_pauses_and_regain_resumes() {
             Effect::EmitAction(MediaAction::Pause)
         ]
     );
+    step(
+        &mut state,
+        Event::SetPlayback {
+            status: MediaPlaybackStatus::Paused,
+            position_secs: 12.0,
+            rate: 1.0,
+        },
+    );
 
     let gained = collect(step(&mut state, Event::OsFocus(AudioFocusEvent::Gained)));
     assert_eq!(state.focus, FocusState::Focused);
@@ -89,6 +159,7 @@ fn manual_pause_during_transient_loss_does_not_auto_resume() {
     );
 
     // User manually pauses while focus is transiently lost.
+    step(&mut state, Event::CancelResume);
     step(
         &mut state,
         Event::SetPlayback {
@@ -268,11 +339,13 @@ fn metadata_skip_and_seek_updates_validate_inputs() {
         collect(step(&mut state, Event::OsAction(MediaAction::SeekTo(-5.0)))),
         vec![Effect::EmitAction(MediaAction::SeekTo(0.0))]
     );
-    assert!(collect(step(
-        &mut state,
-        Event::OsAction(MediaAction::SeekBy(f64::NAN))
-    ))
-    .is_empty());
+    assert!(
+        collect(step(
+            &mut state,
+            Event::OsAction(MediaAction::SeekBy(f64::NAN))
+        ))
+        .is_empty()
+    );
     assert_eq!(
         collect(step(&mut state, Event::OsAction(MediaAction::SeekBy(30.0)))),
         vec![Effect::EmitAction(MediaAction::SeekBy(30.0))]

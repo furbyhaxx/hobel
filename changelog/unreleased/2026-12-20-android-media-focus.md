@@ -1,0 +1,1 @@
+- Android `MediaControls` now waits for the OS focus result. Call `request_focus()` and check `has_focus()` before starting output. A manual pause during an interruption must call `cancel_resume()`. Metadata and artwork changes keep the playback clock running from the last reported timestamp.
