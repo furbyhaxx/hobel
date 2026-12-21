@@ -1,0 +1,31 @@
+[package]
+name = "script-panel"
+version = "0.0.24"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "script-panel"
+path = "src/main.rs"
+
+[[bin]]
+name = "script-bench"
+path = "src/bin/bench.rs"
+
+[dependencies]
+hobel = { workspace = true, default-features = true, features = ["keys-overlay"] }
+serde = { workspace = true, features = ["derive"] }
+hobel-script = { workspace = true, features = ["serde"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+hobel-script = { workspace = true, features = ["serde", "watch"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+
+[lints]
+workspace = true

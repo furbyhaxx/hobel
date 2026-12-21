@@ -240,6 +240,12 @@ pub(crate) fn spec(role: &str) -> Option<&'static RoleSpec> {
     ROLES.iter().find(|r| r.name == role)
 }
 
+/// Returns the canonical static role string for `role`, or `None` if unknown.
+#[inline]
+pub fn intern_role(role: &str) -> Option<&'static str> {
+    spec(role).map(|r| r.name)
+}
+
 /// The AccessKit role for `role`, or `None` when the element adds nothing to the tree and its
 /// children belong to its parent (`"none"`, `"presentation"`, an unlabelled decorative icon,
 /// a plain layout box).

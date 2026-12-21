@@ -99,15 +99,15 @@ them, so an app can turn off for the web what a browser can't do. Disable Hobel'
 behind target conditions in your app too.
 Use `hobel::time::Instant` for deadlines passed to Hobel; it is `std::time::Instant` on native.
 
-## PsychoScript scripts
+## Scripted UI (`hobel-script`)
 
-An app that hosts JavaScript with `hobel-psychoscript` builds for `wasm32-unknown-unknown`
-directly with no C/C++ toolchain or WASI SDK: `psychoscript` is pure Rust, so the page loads
+An app that hosts JS/TS/JSX scripts with `hobel-script` builds for `wasm32-unknown-unknown`
+directly with no C/C++ toolchain or WASI SDK: the embedded VM is pure Rust, so the page loads
 like any other Hobel web app.
 
 ```sh
-scripts/web-build.sh psychoscript-panel --out target/web-psychoscript
-node examples/psychoscript-panel/web-proof.mjs target/web-psychoscript target/web-psychoscript-proof
+scripts/web-build.sh script-panel --out target/web-script-panel
+node examples/script-panel/web-proof.mjs target/web-script-panel target/web-script-panel-proof
 ```
 
 ## Mount in a page

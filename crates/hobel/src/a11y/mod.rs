@@ -40,6 +40,7 @@ pub(crate) mod node;
 #[cfg(test)]
 mod role_description_tests;
 pub(crate) mod roles;
+pub use roles::intern_role;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

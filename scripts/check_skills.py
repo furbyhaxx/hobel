@@ -650,7 +650,7 @@ def check_repo(root: Path) -> list[str]:
                 "hobel-perf",
                 "hobel-knobs",
                 "hobel-register",
-                "hobel-psychoscript",
+                "hobel-script",
                 "hobel-theme-opencode",
                 "hobel-skill-check",
             ):

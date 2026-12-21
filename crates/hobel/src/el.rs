@@ -659,6 +659,16 @@ impl El {
     pub fn key_ref(&self) -> Option<&str> {
         self.key.as_deref()
     }
+    /// The child elements currently attached to this unmounted element.
+    #[inline]
+    pub fn children_slice(&self) -> &[El] {
+        &self.children
+    }
+    /// The plain text content of this unmounted text element, if it is one.
+    #[inline]
+    pub fn text_str(&self) -> Option<&str> {
+        self.text.as_ref().map(|t| t.content.as_str())
+    }
     #[inline]
     pub fn child(mut self, child: El) -> Self {
         self.push_child(child);

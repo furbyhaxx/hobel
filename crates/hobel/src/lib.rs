@@ -86,6 +86,7 @@ pub(crate) use window::titlebar;
 
 /// AccessKit's types, for [`El::on_a11y_action`], [`Runtime::accessibility_tree`] and [`Runtime::accessibility_action`].
 pub use a11y::AccessibilityLink;
+pub use a11y::intern_role;
 pub use accesskit;
 pub use app::App;
 pub use app::AppHandle;

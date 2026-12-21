@@ -28,7 +28,7 @@ members = [
     "crates/hobel-notify",
     "crates/hobel-mermaid",
     "crates/hobel-perf",
-    "crates/hobel-psychoscript",
+    "crates/hobel-script",
     "crates/hobel-taffy",
     "themes/opencode",
     "examples/android-alarm-clock",
@@ -72,10 +72,10 @@ members = [
     "examples/motion-bento",
     "examples/motion-bento/chaos",
     "examples/site-scenes",
-    "examples/psychoscript-panel",
+    "examples/script-panel",
 ]
 # Default cargo check/test targets: the core framework, libraries and theme.
-# Excludes examples/*, www/app, hobel-psychoscript (optional pure-Rust JS scripting crate), hobel-notify/hobel-mac
+# Excludes examples/*, www/app, hobel-script (optional pure-Rust JS/TS/JSX scripting crate), hobel-notify/hobel-mac
 # (WinRT features on `windows`), hobel-ref (`libm/force-soft-floats` and `serde/derive`), and
 # hobel-i18n (`icu_provider/sync`, `writeable/default`, `smallvec/const_generics`); pass
 # `--workspace` to check everything.
@@ -237,7 +237,7 @@ hobel-islands = { path = "crates/hobel-islands" }
 hobel-kit = { path = "crates/hobel-kit", default-features = false }
 hobel-knobs = { path = "crates/hobel-knobs" }
 hobel-light = { path = "crates/hobel-light" }
-hobel-psychoscript = { path = "crates/hobel-psychoscript" }
+hobel-script = { path = "crates/hobel-script" }
 hobel-media = { path = "crates/hobel-media", default-features = false }
 hobel-mermaid = { path = "crates/hobel-mermaid" }
 hobel-motion = { path = "crates/hobel-motion" }
@@ -270,7 +270,7 @@ parley = { version = "0.12", default-features = false }
 parley_engine = { version = "0.12", default-features = false }
 png = "0.18"
 pollster = "1"
-psychoscript = { version = "=0.10.3", default-features = false, features = ["compiler"] }
+psychoscript = { version = "=0.10.3", default-features = false }
 resvg = { version = "0.45", default-features = false }
 rustc-hash = "2"
 serde = "1"
