@@ -1,1 +1,0 @@
-- Fluent drawers now show their contents immediately under reduced motion or forced colors. Fluent buttons also apply hover and press feedback immediately when reduced motion is on.

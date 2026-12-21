@@ -5,6 +5,16 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.23 — 2026-12-21
+
+- Fluent drawers now show their contents immediately under reduced motion or forced colors. Fluent buttons also apply hover and press feedback immediately when reduced motion is on.
+
+- Fluent title bars, search fields and suggestions follow the window's system text size. Use `FluentTheme::scaled_text` to scale custom labels and search footers.
+
+- Kit tables with cell navigation expose row selection on the focused cell, including Fluent DataGrid. Escape announces when it clears selection. Translate the announcement with `Label::SelectionCleared`.
+
+- Restored the 400-byte size budget for `Tx` on Windows. Focus snapshots store the path and inline link ID without spare capacity, and link activation bounds use the existing storage for infrequent requests.
+
 ## v0.0.22 — 2026-12-20
 
 - Choose Android status and navigation icon colors independently with `Tx::set_system_bars_appearance`. The default still follows the system theme.

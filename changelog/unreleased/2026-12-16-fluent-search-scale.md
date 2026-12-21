@@ -1,1 +1,0 @@
-- Fluent title bars, search fields and suggestions follow the window's system text size. Use `FluentTheme::scaled_text` to scale custom labels and search footers.
