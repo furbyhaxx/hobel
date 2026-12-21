@@ -106,20 +106,16 @@ impl WorkspaceMeta {
     }
 }
 
-/// Resolves the `cargo` executable from `CARGO`, `rustup which cargo`, or `"cargo"`.
+/// Resolves the `cargo` executable from `CARGO` or `"cargo"`.
+///
+/// Deliberately keeps the `cargo` proxy instead of resolving `rustup which cargo`, so
+/// `rustup` exports `RUSTUP_TOOLCHAIN` from `rust-toolchain.toml` for the whole build graph
+/// (including crates.io dependencies outside the workspace tree).
 pub fn resolve_cargo() -> String {
     if let Some(cargo) = env::var_os("CARGO").and_then(|v| v.into_string().ok())
         && !cargo.trim().is_empty()
     {
         return cargo;
-    }
-    if let Ok(out) = Command::new("rustup").args(["which", "cargo"]).output()
-        && out.status.success()
-    {
-        let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        if !p.is_empty() {
-            return p;
-        }
     }
     "cargo".to_string()
 }

@@ -28,6 +28,7 @@ pub mod ops;
 pub mod pins;
 pub mod preview;
 pub mod skill;
+pub mod wasm_bindgen;
 pub mod watch;
 pub mod web;
 pub mod web_server;

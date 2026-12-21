@@ -14,7 +14,6 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use toml_edit::DocumentMut;
 
 use crate::CliError;
 use crate::args::{WebAction, WebArgs};
@@ -73,13 +72,14 @@ pub fn run(args: &WebArgs) -> Result<(), CliError> {
         cwd.join(&out_dir)
     };
 
-    let cargo = resolve_cargo();
+    let cargo = crate::cargo_meta::resolve_cargo();
     let meta = load_cargo_metadata(&cargo, &manifest_path)?;
     let selection = select_target(&meta, &package, args.example.as_deref())?;
-    verify_wasm_bindgen_version(&selection.workspace_root)?;
+    let wasm_bindgen_bin = crate::wasm_bindgen::resolve(&selection.workspace_root)?;
 
     let cfg = BuildConfig {
         cargo,
+        wasm_bindgen_bin,
         manifest_path,
         selection,
         features: args.features.clone(),
@@ -132,6 +132,7 @@ pub fn run(args: &WebArgs) -> Result<(), CliError> {
 
 struct BuildConfig {
     cargo: String,
+    wasm_bindgen_bin: PathBuf,
     manifest_path: PathBuf,
     selection: TargetSelection,
     features: Vec<String>,
@@ -152,7 +153,8 @@ fn build_once(cfg: &BuildConfig) -> Result<(), CliError> {
     let profile = if cfg.dev { "web-dev" } else { "release" };
 
     let mut cmd = Command::new(&cfg.cargo);
-    cmd.arg("build")
+    cmd.current_dir(&cfg.selection.workspace_root)
+        .arg("build")
         .arg("--manifest-path")
         .arg(&cfg.manifest_path)
         .arg("-p")
@@ -168,6 +170,8 @@ fn build_once(cfg: &BuildConfig) -> Result<(), CliError> {
             "profile.web-dev.inherits=\"dev\"",
             "--config",
             "profile.web-dev.debug=0",
+            "--config",
+            "profile.web-dev.split-debuginfo=\"off\"",
             "--config",
             "profile.web-dev.package.\"*\".opt-level=1",
         ]);
@@ -239,7 +243,7 @@ fn build_once(cfg: &BuildConfig) -> Result<(), CliError> {
     fs::create_dir_all(&next_dir)
         .map_err(|e| CliError::new(format!("failed to create {}: {e}", next_dir.display())))?;
 
-    let mut bindgen = Command::new("wasm-bindgen");
+    let mut bindgen = Command::new(&cfg.wasm_bindgen_bin);
     bindgen
         .arg("--target")
         .arg("web")
@@ -367,22 +371,6 @@ fn set_default_env(cmd: &mut Command, key: &str, default_val: &str) {
     }
 }
 
-fn resolve_cargo() -> String {
-    if let Ok(cargo) = env::var("CARGO")
-        && !cargo.trim().is_empty()
-    {
-        return cargo;
-    }
-    if let Ok(out) = Command::new("rustup").args(["which", "cargo"]).output()
-        && out.status.success()
-    {
-        let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        if !p.is_empty() {
-            return p;
-        }
-    }
-    "cargo".to_string()
-}
 
 fn load_cargo_metadata(cargo: &str, manifest_path: &Path) -> Result<Value, CliError> {
     let out = Command::new(cargo)
@@ -528,45 +516,6 @@ fn wasm_artifact_path(sel: &TargetSelection, profile: &str) -> PathBuf {
     }
 }
 
-fn verify_wasm_bindgen_version(workspace_root: &Path) -> Result<(), CliError> {
-    let lock_path = workspace_root.join("Cargo.lock");
-    let Ok(lock_text) = fs::read_to_string(&lock_path) else {
-        return Ok(());
-    };
-    let Ok(doc) = lock_text.parse::<DocumentMut>() else {
-        return Ok(());
-    };
-    let Some(expected) = doc
-        .get("package")
-        .and_then(|p| p.as_array_of_tables())
-        .and_then(|pkgs| {
-            pkgs.iter().find_map(|p| {
-                let name = p.get("name").and_then(|v| v.as_str())?;
-                if name == "wasm-bindgen" {
-                    p.get("version").and_then(|v| v.as_str()).map(str::to_owned)
-                } else {
-                    None
-                }
-            })
-        })
-    else {
-        return Ok(());
-    };
-
-    let out = Command::new("wasm-bindgen").arg("--version").output();
-    let installed = match out {
-        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().to_string(),
-        _ => String::new(),
-    };
-    let want = format!("wasm-bindgen {expected}");
-    if installed != want {
-        return Err(CliError::usage(format!(
-            "Install the matching CLI: cargo install wasm-bindgen-cli --version {expected} --locked (found: '{}')",
-            if installed.is_empty() { "missing" } else { &installed }
-        )));
-    }
-    Ok(())
-}
 
 fn copy_inter_faces(dep_file: &Path, workspace_root: &Path, dest: &Path) -> Result<(), CliError> {
     let Ok(text) = fs::read_to_string(dep_file) else {

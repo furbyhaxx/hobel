@@ -158,7 +158,7 @@ impl PreviewServer {
                         let sh = Arc::clone(&shared_loop);
                         let st = Arc::clone(&stop_flag);
                         thread::spawn(move || {
-                            let _ = handle_connection(stream, sh, st);
+                            drop(handle_connection(stream, sh, st));
                         });
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -191,9 +191,9 @@ impl PreviewServer {
     pub fn shutdown(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         self.shared.bundle_cv.notify_all();
-        let _ = TcpStream::connect(self.addr);
+        drop(TcpStream::connect(self.addr));
         if let Some(h) = self.handle.take() {
-            let _ = h.join();
+            drop(h.join());
         }
     }
 }
@@ -465,7 +465,9 @@ fn read_http_request(stream: &mut TcpStream) -> std::io::Result<Option<HttpReque
         }
     }
 
-    let end = header_end.unwrap();
+    let Some(end) = header_end else {
+        return Ok(None);
+    };
     let header_text = String::from_utf8_lossy(&buf[..end]);
     let mut lines = header_text.lines();
     let Some(first) = lines.next() else {
