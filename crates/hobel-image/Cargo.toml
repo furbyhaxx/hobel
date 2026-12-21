@@ -1,6 +1,6 @@
 [package]
 name = "hobel-image"
-version = "0.0.22"
+version = "0.0.23"
 edition.workspace = true
 license.workspace = true
 description = "Content-addressed image decoding, linear-light mip generation, shelf pixel atlas, SVG/AVIF codecs, and OS app icon rasterization for Hobel."
