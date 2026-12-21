@@ -1,1 +1,0 @@
-- Rename `hobel-psychoscript` to `hobel-script` and `examples/psychoscript-panel` to `examples/script-panel`, and sync upstream JS/TS/JSX/TSX compilation (`oxc`), static JSX prop hoisting, `runtime`/`compiler` feature split with `.psbc` precompilation, and hot-path allocation reductions while keeping `psychoscript` internal.
