@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.24 — 2026-12-21
+
+- `hobel inspect --ui` opens a native inspector with click-to-pick, a zoomable frame timeline, layout and repaint flashes, motion controls and reversible fill previews. Debug and tooling trees include element source locations.
+
 ## v0.0.23 — 2026-12-21
 
 - Fluent drawers now show their contents immediately under reduced motion or forced colors. Fluent buttons also apply hover and press feedback immediately when reduced motion is on.

@@ -1,1 +1,0 @@
-- `hobel inspect --ui` opens a native inspector with click-to-pick, a zoomable frame timeline, layout and repaint flashes, motion controls and reversible fill previews. Debug and tooling trees include element source locations.
