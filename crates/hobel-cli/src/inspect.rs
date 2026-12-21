@@ -8,6 +8,7 @@ mod base64;
 pub(crate) mod capture;
 #[path = "inspect/inspect_script.rs"]
 mod script;
+mod ui;
 
 use crate::CliError;
 use crate::args::{InspectArgs, InspectQuery, InspectToken};
@@ -23,7 +24,19 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 pub(crate) fn run(args: &InspectArgs) -> Result<(), CliError> {
-    let result = match Target::resolve(args)? {
+    if args.query == InspectQuery::Ui {
+        Target::resolve(args)?;
+        return ui::open(args.clone());
+    }
+    let result = connect(args, |client| session(args, client))?;
+    write_result(std::io::stdout().lock(), &result)
+}
+
+fn connect<T>(
+    args: &InspectArgs,
+    serve: impl FnOnce(&mut Client<'_>) -> Result<T, CliError>,
+) -> Result<T, CliError> {
+    match Target::resolve(args)? {
         #[cfg(unix)]
         Target::Unix(socket) => {
             let discovered;
@@ -41,16 +54,14 @@ pub(crate) fn run(args: &InspectArgs) -> Result<(), CliError> {
             stream
                 .set_write_timeout(Some(IO_TIMEOUT))
                 .map_err(io_error)?;
-            session(
-                args,
+            serve(&mut Client::new(
                 &mut BufWriter::new(&stream),
                 &mut BufReader::new(&stream),
-            )?
+            ))
         }
-        Target::Tcp(port) => tcp_session(args, port, None)?,
-        Target::Mobile { port, device } => tcp_session(args, port, Some(device))?,
-    };
-    write_result(std::io::stdout().lock(), &result)
+        Target::Tcp(port) => tcp_session(args, port, None, serve),
+        Target::Mobile { port, device } => tcp_session(args, port, Some(device), serve),
+    }
 }
 
 const IO_TIMEOUT: Duration = Duration::from_secs(15);
@@ -62,11 +73,12 @@ fn io_error(error: std::io::Error) -> CliError {
     CliError::new(error.to_string())
 }
 
-fn tcp_session(
+fn tcp_session<T>(
     args: &InspectArgs,
     port: std::num::NonZeroU16,
     device: Option<&str>,
-) -> Result<Value, CliError> {
+    serve: impl FnOnce(&mut Client<'_>) -> Result<T, CliError>,
+) -> Result<T, CliError> {
     let from_env;
     let token = if let Some(token) = &args.token {
         token
@@ -90,7 +102,7 @@ fn tcp_session(
     stream.set_nodelay(true).map_err(io_error)?;
     let mut writer = BufWriter::new(stream);
     authenticate(&mut writer, token)?;
-    session(args, &mut writer, &mut BufReader::new(stream))
+    serve(&mut Client::new(&mut writer, &mut BufReader::new(stream)))
 }
 
 fn write_result(mut output: impl Write, result: &Value) -> Result<(), CliError> {
@@ -111,17 +123,18 @@ fn authenticate(stream: &mut impl Write, token: &InspectToken) -> Result<(), Cli
         .map_err(|e| CliError::new(e.to_string()))
 }
 
-fn session(
-    args: &InspectArgs,
-    stream: &mut dyn Write,
-    reader: &mut dyn BufRead,
-) -> Result<Value, CliError> {
-    let mut client = Client {
-        stream,
-        reader,
-        burst_active: false,
-        connected: true,
-    };
+impl<'a> Client<'a> {
+    fn new(stream: &'a mut dyn Write, reader: &'a mut dyn BufRead) -> Self {
+        Self {
+            stream,
+            reader,
+            burst_active: false,
+            connected: true,
+        }
+    }
+}
+
+fn session(args: &InspectArgs, client: &mut Client<'_>) -> Result<Value, CliError> {
     let mut fallback = None;
     for (kind, key) in [("Highlight", &args.highlight), ("Hover", &args.hover)] {
         if let Some(key) = key {
@@ -161,10 +174,10 @@ fn session(
             .transpose()
     };
     let (burst, settled) = if let Some(burst) = &args.burst {
-        let (summary, settled) = burst.run(&mut client, drive)?;
+        let (summary, settled) = burst.run(client, drive)?;
         (Some(summary), settled)
     } else {
-        (None, drive(&mut client)?)
+        (None, drive(client)?)
     };
 
     if matches!(args.query, InspectQuery::Record(_))
@@ -196,7 +209,7 @@ fn session(
     let screenshot = args
         .screenshot
         .as_deref()
-        .map(|out| capture::screenshot(&mut client, out, args.crop))
+        .map(|out| capture::screenshot(client, out, args.crop))
         .transpose()?;
     let query = match &args.query {
         InspectQuery::Snapshot => Some(client.snapshot()?),
@@ -220,6 +233,7 @@ fn session(
             json!({"version":1,"type":"Query","selector":selector}),
             "QueryResult",
         )?),
+        InspectQuery::Ui => unreachable!("UI owns the connection"),
         InspectQuery::Controls => None,
     };
     let results = [

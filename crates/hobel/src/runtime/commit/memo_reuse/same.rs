@@ -595,7 +595,7 @@ pub(in crate::runtime) fn same_root_el(
         flags,
         role,
         vis_flags,
-        #[cfg(debug_assertions)]
+        #[cfg(any(debug_assertions, feature = "tooling"))]
             key_source: _,
     } = base;
     // Flags flattening handles itself, or that only describe the children.

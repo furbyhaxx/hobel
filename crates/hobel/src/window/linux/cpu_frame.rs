@@ -482,9 +482,9 @@ impl FrameHost for CpuWindowFrame<'_> {
         self.host.meter.presented();
         crate::haptics::flush_live(self.host.app.rt_mut(), false);
         self.redraw_stage.end();
-        self.host.frame_reports.drawn_with_present(self.encoded, self.encoded, None, now, info.update_ms, false);
+        let _seq = self.host.frame_reports.drawn_with_present(self.encoded, self.encoded, None, now, info.update_ms, false);
         #[cfg(any(debug_assertions, feature = "tooling"))]
-        self.host.app.rt_mut().finish_inspector_frame(now, submitted, info.update_ms);
+        self.host.app.rt_mut().finish_inspector_frame(now, submitted, info.update_ms, _seq.map(|seq| (seq, self.encoded)));
         self.host.app.inspect_frame();
         let Some(l) = self.host.win.as_mut() else { return };
         let next_tick = l.next_tick(now);

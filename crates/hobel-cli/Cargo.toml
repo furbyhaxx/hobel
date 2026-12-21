@@ -27,6 +27,8 @@ pkg-fmt = "zip"
 pkg-fmt = "zip"
 
 [dependencies]
+hobel = { workspace = true, default-features = true }
+image = { workspace = true, features = ["png"] }
 blake3 = { workspace = true }
 quote = "1"
 serde_json = { workspace = true }

@@ -5,6 +5,9 @@ use serde_json::json;
 #[test]
 fn requests_round_trip_and_reject_invalid_messages() {
     let requests = [
+        Request::PreviewFill(Some(("target".into(), "#ff0033".into()))),
+        Request::PreviewFill(None),
+        Request::Flash {layout:true,repaint:false},
         Request::Snapshot,
         Request::PickAt { x: 12.0, y: 3.0 },
         Request::Highlight {
@@ -48,6 +51,9 @@ fn capture_and_input_validate_the_wire_contract() {
         Request::GetBurstStrip { cols: 4, gap: 4 }
     );
     for value in [
+        json!({"type":"PreviewFill","path":"target","fill":"#é1"}),
+        json!({"type":"PreviewFill","fill":"#fff"}),
+        json!({"type":"Flash","layout":1,"repaint":true}),
         json!({"type": "RecordGestures", "enabled": 1}),
         json!({"type": "Screenshot", "crop": [0, 0, 10, 0]}),
         json!({"type": "Screenshot", "crop": [1e40, 0, 10, 10]}),
@@ -253,7 +259,7 @@ fn an_idle_burst_never_enqueues_a_frame_and_screenshot_crop_uses_device_pixels()
     rt.core_mut().begin_inspector_frame(false, false);
     assert!(!rt.core().has_pending_frame_captures());
     let now = crate::time::now();
-    rt.core_mut().finish_inspector_frame(now, now, 0.0);
+    rt.core_mut().finish_inspector_frame(now, now, 0.0, None);
     assert_eq!(request(&mut rt, json!({"type": "RecordBurst", "enabled": false}), false)
         .recv_timeout(Duration::from_secs(2)).unwrap(), Response::BurstStatus { count: 0, dropped: 0 });
 
@@ -392,7 +398,7 @@ fn sample_runtime() -> crate::Runtime<()> {
     fn view(_: &(), _: &mut crate::Cx<()>) -> crate::El {
         crate::el()
             .size(100.0, 100.0)
-            .child(crate::el().key("target").size(80.0, 80.0))
+            .child(crate::el().key("target").role("switch").label("Lights").checked(true).size(80.0, 80.0))
     }
     crate::Runtime::new((), view, (100.0, 100.0), crate::Env::new(true, 1.0))
 }
@@ -438,6 +444,9 @@ fn check_inspector(
         json!([0.0, 0.0, 80.0, 80.0])
     );
     assert_eq!(tree["elements"][0]["children"], json!([1]));
+    let semantics = &tree["elements"][1]["accessibility"];
+    assert_eq!(semantics["name"], "Lights");
+    assert!(semantics["states"].as_array().unwrap().contains(&json!("checked")));
     let picked = exchange(&mut runtime, Request::PickAt { x: 20.0, y: 20.0 }, false);
     assert!(matches!(picked, Response::PickedNode(Some(node)) if node["key"] == "target"));
     assert_eq!(
@@ -461,7 +470,7 @@ fn check_inspector(
         exchange(
             &mut runtime,
             Request::Highlight {
-                key: Some("target".into())
+                key: Some(tree["elements"][1]["path"].as_str().unwrap().into())
             },
             true
         ),
@@ -485,11 +494,11 @@ fn check_inspector(
     runtime.core_mut().begin_inspector_frame(false, false);
     runtime.frame(0.01);
     let now = crate::time::now();
-    runtime.core_mut().finish_inspector_frame(now, now, 0.0);
+    runtime.core_mut().finish_inspector_frame(now, now, 0.0, Some((42, Some(now))));
     assert_eq!(runtime.instances.len(), count + 2);
     assert_eq!(runtime.time_scale, 0.4);
     assert!(
-        matches!(exchange(&mut runtime, Request::GetFrame {index: 0}, false), Response::FrameRecord(v) if v["rebuilds"] == 1)
+        matches!(exchange(&mut runtime, Request::GetFrame {index: 0}, false), Response::FrameRecord(v) if v["rebuilds"] == 1 && v["perf"]["seq"] == 42)
     );
     drop(reader);
     drop(client);
@@ -560,4 +569,35 @@ fn invalid_loopback_credentials_never_reach_the_runtime() {
             Err(std::sync::mpsc::TryRecvError::Empty)
         ));
     }
+}
+
+#[cfg(not(target_os = "android"))]
+#[test]
+fn fill_preview_survives_commits_and_disconnect_restores_authored_paint() {
+    let mut rt = sample_runtime();
+    rt.frame(0.0);
+    let tree = crate::tooling::tree_json_core(rt.core(), 0.);
+    let target = &tree["elements"][1];
+    for i in 0..2 {
+        assert!(tree["elements"][i]["source"].as_str().unwrap().contains("tests.rs:"));
+    }
+    let preview = json!({"type":"PreviewFill","path":target["path"],"fill":"#cc33ee"});
+    assert_eq!(request(&mut rt, preview.clone(), true).recv().unwrap(), Response::Ack);
+    assert_eq!(request(&mut rt, preview, false).recv().unwrap(), Response::Ack);
+    assert!(rt.core_mut().preview_fill(8,None).is_err());
+    rt.invalidate();
+    rt.frame(0.01);
+    assert_eq!(rt.elements()[1].fill.hex(), "#cc33eeff");
+    let count = rt.instances.len();
+    let flash = json!({"type":"Flash","layout":true,"repaint":true});
+    assert_eq!(request(&mut rt,flash,true).recv().unwrap(), Response::Ack);
+    rt.invalidate();
+    rt.frame(0.01);
+    assert!(rt.instances.len() > count);
+    assert!(!rt.core_mut().inspect_disconnect(8));
+    assert!(rt.core_mut().inspect_disconnect(7));
+    rt.invalidate();
+    rt.frame(0.01);
+    assert_eq!(rt.elements()[1].fill.hex(),target["fill"]);
+    assert!(!rt.core_mut().inspect_disconnect(7));
 }

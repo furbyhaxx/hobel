@@ -1,3 +1,4 @@
+//! Set `HOBEL_INSPECT=1` and attach `hobel inspect --ui` to pick the knob and record the switch spring.
 //! The smallest Hobel app: one piece of state, a view of it, and a switch that flips it on a spring.
 //! `cargo run -p hello` opens the window; `-- --snap hello.png --scene on` renders it headless.
 

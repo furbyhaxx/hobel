@@ -962,8 +962,8 @@ export function ArchitectureView() {
             </li>
             <li>
               <strong>Agents and tests read the same stream (Target).</strong> Recording the channel will give
-              deterministic replay, frame traces and a live JSON inspector socket; today CLI flags (<code>--tree</code>,{" "}
-              <code>--trace</code>, <code>--snap</code>, <code>--script</code>, <code>--hot-control</code>) stand in.
+              deterministic replay. Today <code>hobel inspect --ui</code> shows the live tree and frame timeline
+              using the same data as <code>--tree</code> and <code>--trace</code>.
             </li>
           </ul>
         </div>

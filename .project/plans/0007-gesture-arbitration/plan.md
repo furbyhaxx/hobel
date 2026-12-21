@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 8
+  revision: 9
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-15T20:47:59+01:00"
+  updated_at: "2026-12-21T12:09:40+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 8
-      reason: "Expose gesture arbitration in the live inspector"
-      changes: ["Mark gesture recording complete and keep platform thresholds and teams open"]
+    - revision: 9
+      reason: "Keep the gesture verification command after inspector closeout"
+      changes: ["Reference the shipped CLI command directly"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -87,7 +87,7 @@ Touch presses register their hit-path candidates in pointer-owned arenas. Crossi
 - Tune slop, double-tap, and long-press defaults from OS settings on macOS, Windows, Linux, iOS, Android, and web.
 - Propagate pen identity from other platform hosts where available and tune their pen thresholds.
 - Expose a clean public `El` gesture-priority / arena-team opt-in for custom widgets (`hobel-kit` sliders, rotary knobs, swipe actions) without exposing raw internal arena plumbing.
-- [x] Surface arena resolution logs in `PLAN-0006`'s live inspector.
+- [x] Surface arena resolution logs with `hobel inspect --gestures`.
 
 ## What not to do
 

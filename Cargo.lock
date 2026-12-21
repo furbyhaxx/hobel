@@ -1929,6 +1929,8 @@ name = "hobel-cli"
 version = "0.0.23"
 dependencies = [
  "blake3",
+ "hobel",
+ "image",
  "libc",
  "quote",
  "serde_json",

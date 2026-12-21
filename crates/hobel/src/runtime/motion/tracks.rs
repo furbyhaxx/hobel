@@ -654,6 +654,8 @@ impl RuntimeCore {
     }
 
     pub(in crate::runtime) fn color(&self, id: NodeId, prop: Prop<Color>, rest: Color) -> Color {
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+        if prop.id == P_FILL.id && let Some(fill) = self.inspector_fill(id) { return fill; }
         if self.scene.store().is_animating(id, prop) { self.scene.get(id, prop).unwrap_or(rest) } else { rest }
     }
 

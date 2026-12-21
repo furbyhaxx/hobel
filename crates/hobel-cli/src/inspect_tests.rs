@@ -26,6 +26,7 @@ fn parse_inspector_options() {
     assert!(crate::args::parse(&args(&["hobel", "inspect", "--pick", "NaN,1"])).is_err());
     assert!(crate::args::parse(&args(&["hobel", "inspect", "--snapshot", "--frames"])).is_err());
     for options in [
+        vec!["--ui", "--tap", "target"],
         vec!["--gestures", "--gestures"],
         vec!["--gestures=true"],
         vec!["--record", "0"],
@@ -119,7 +120,7 @@ fn records_frames_and_holds_controls_on_one_connection() {
         "0.5",
     ]);
     assert_eq!(
-        session(&args, &mut client, &mut reader).unwrap(),
+        session(&args, &mut Client::new(&mut client, &mut reader)).unwrap(),
         json!([{"id":1}])
     );
     thread.join().unwrap();
@@ -149,7 +150,7 @@ fn gesture_recording_wraps_actions_and_combines_with_a_query() {
         writeln!(input, "{response}").unwrap();
     }
     let mut output = Vec::new();
-    let result = session(&args, &mut output, &mut input.as_slice()).unwrap();
+    let result = session(&args, &mut Client::new(&mut output, &mut input.as_slice())).unwrap();
     let requests: Vec<Value> = serde_json::Deserializer::from_slice(&output)
         .into_iter()
         .collect::<Result<_, _>>()
@@ -199,7 +200,10 @@ fn inspector_token_precedes_the_first_json_request() {
         "--token",
         "example-token",
     ]);
-    assert_eq!(tcp_session(&args, port, None).unwrap()["tree"], json!({}));
+    assert_eq!(
+        connect(&args, |c| session(&args, c)).unwrap()["tree"],
+        json!({})
+    );
     server.join().unwrap();
 }
 
@@ -263,7 +267,11 @@ fn exchanges_versioned_json_over_a_local_socket() {
             .write_all(b"{\"version\":1,\"type\":\"TreeSnapshot\",\"tree\":{}}\n")
             .unwrap();
     });
-    let response = session(&parse(&["hobel", "inspect"]), &mut client, &mut reader).unwrap();
+    let response = session(
+        &parse(&["hobel", "inspect"]),
+        &mut Client::new(&mut client, &mut reader),
+    )
+    .unwrap();
     assert_eq!(response["tree"], json!({}));
     thread.join().unwrap();
 }
@@ -307,7 +315,10 @@ fn flow(words: &[&str], exchanges: &[(Value, Value)]) -> Result<Value, CliError>
         writeln!(input, "{response}").unwrap();
     }
     let mut output = Vec::new();
-    let result = session(&args, &mut output, &mut std::io::Cursor::new(input));
+    let result = session(
+        &args,
+        &mut Client::new(&mut output, &mut std::io::Cursor::new(input)),
+    );
     let output: Vec<Value> = output
         .lines()
         .map(|line| serde_json::from_str(&line.unwrap()).unwrap())

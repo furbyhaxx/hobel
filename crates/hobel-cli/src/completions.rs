@@ -70,7 +70,7 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
             COMPREPLY=( $(compgen -W "-o --out --scene --size --tree --script -d --device --socket --port --token -p --package --bin --example -F --features --manifest-path --help" -- "$cur") )
             ;;
         inspect)
-            COMPREPLY=( $(compgen -W "--socket -d --device --port --token --snapshot --pick --frames --record --gestures --highlight --hover --motion-scale --duration-ms --screenshot --snap --crop --burst --cols --gap --query --tap --double-tap --tap-text --tap-role --swipe --steps --scroll --type --key --action --target --value --settle --settle-ms --script --help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "--socket -d --device --port --token --ui --snapshot --pick --frames --record --gestures --highlight --hover --motion-scale --duration-ms --screenshot --snap --crop --burst --cols --gap --query --tap --double-tap --tap-text --tap-role --swipe --steps --scroll --type --key --action --target --value --settle --settle-ms --script --help" -- "$cur") )
             ;;
         *)
             COMPREPLY=( $(compgen -W "--help" -- "$cur") )
@@ -153,7 +153,7 @@ _hobel() {
         inspect)
             _arguments \
                 '--socket[Socket path or loopback port]:path or port:' '(-d --device)'{-d,--device}'[Android serial or iOS device ID]:device:' '--port[Remote inspector port]:port:' '--token[Inspector token]:token:' \
-                '--snapshot[Read tree]' '--pick[Pick point]:x,y:' '--frames[Read frame timings or set burst limit]::count:' '--record[Record timings]:frames:' \
+                '--ui[Open native inspector]' '--snapshot[Read tree]' '--pick[Pick point]:x,y:' '--frames[Read frame timings or set burst limit]::count:' '--record[Record timings]:frames:' \
                 '--gestures[Record gesture decisions]' \
                 '--highlight[Highlight key]:key:' '--hover[Hover key]:key:' '--motion-scale[Set motion scale]:scale:' '--duration-ms[Duration in milliseconds]:milliseconds:' \
                 '(--screenshot --snap)'{--screenshot,--snap}'[Save live PNG]:file:_files' '--crop[Crop in logical points]:x,y,w,h:' '--burst[Save a contact sheet or frame directory]:output:_files' '--cols[Strip columns]:cols:' '--gap[Strip gutter]:pixels:' \
@@ -211,6 +211,7 @@ complete -c hobel -n "__fish_seen_subcommand_from inspect" -l socket -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -s d -l device -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l port -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l token -r
+complete -c hobel -n "__fish_seen_subcommand_from inspect" -l ui
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l snapshot
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l pick -r
 complete -c hobel -n "__fish_seen_subcommand_from inspect" -l frames
@@ -265,7 +266,7 @@ const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandNam
             @('-o','--out','-d','--device','--socket','--port','--token','--scene','--size','--tree','--script','--help') | Where-Object { $_ -like "$wordToComplete*" }
         }
         'inspect' {
-            @('--socket','-d','--device','--port','--token','--snapshot','--pick','--frames','--record','--gestures','--highlight','--hover','--motion-scale','--duration-ms','--screenshot','--snap','--crop','--burst','--cols','--gap','--query','--tap','--double-tap','--tap-text','--tap-role','--swipe','--steps','--scroll','--type','--key','--action','--target','--value','--settle','--settle-ms','--script','--help') | Where-Object { $_ -like "$wordToComplete*" }
+            @('--socket','-d','--device','--port','--token','--ui','--snapshot','--pick','--frames','--record','--gestures','--highlight','--hover','--motion-scale','--duration-ms','--screenshot','--snap','--crop','--burst','--cols','--gap','--query','--tap','--double-tap','--tap-text','--tap-role','--swipe','--steps','--scroll','--type','--key','--action','--target','--value','--settle','--settle-ms','--script','--help') | Where-Object { $_ -like "$wordToComplete*" }
         }
         'skill' {
             @('list','install','--dir','--global','--only','--claude-symlink','--help') | Where-Object { $_ -like "$wordToComplete*" }

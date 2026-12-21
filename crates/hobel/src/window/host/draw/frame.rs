@@ -602,8 +602,6 @@ impl FrameHost for WindowFrame<'_> {
         }
         crate::haptics::flush_live(self.host.app.rt_mut(), !self.state.hidden);
         self.host.meter.presented();
-        #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_os = "android", target_os = "ios"))))]
-        self.host.app.rt_mut().finish_inspector_frame(now, submitted, info.update_ms);
         #[cfg(target_os = "macos")]
         if let Some(l) = self.host.win.as_mut() {
             l.redraw_step(RedrawEvent::DrewOutsidePaint);
@@ -616,6 +614,8 @@ impl FrameHost for WindowFrame<'_> {
         }
         self.state.redraw_stage.end();
         let frame_seq = self.host.frame_reports.drawn_with_present(self.state.encoded, self.state.present_returned, info.presents_at, now, info.update_ms, self.state.urgent_admitted);
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(any(target_os = "android", target_os = "ios"))))]
+        self.host.app.rt_mut().finish_inspector_frame(now, submitted, info.update_ms, frame_seq.map(|seq| (seq, self.state.encoded)));
         self.host.app.inspect_frame();
         let drawable = self.state.drawable;
         if let (Some(frame_seq), Some(drawable_seq)) = (frame_seq, drawable) {

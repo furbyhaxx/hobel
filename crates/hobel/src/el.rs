@@ -54,6 +54,7 @@ mod shader;
 mod sticky;
 mod text;
 
+#[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
 pub fn text(content: impl Into<String>) -> El {
     let mut e = base(FlexDirection::Row);
     e.role = RoleTag::TEXT;
@@ -434,18 +435,19 @@ pub struct El {
     pub(crate) flags: ElFlags,
     pub(crate) role: RoleTag,
     pub(crate) vis_flags: VisualFlags,
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "tooling"))]
     pub(crate) key_source: Option<&'static std::panic::Location<'static>>,
 }
 
-#[cfg(all(target_pointer_width = "64", not(debug_assertions)))]
+#[cfg(all(target_pointer_width = "64", not(any(debug_assertions, feature = "tooling"))))]
 const _: () = assert!(std::mem::size_of::<El>() == 192);
-#[cfg(all(target_pointer_width = "64", not(debug_assertions)))]
+#[cfg(all(target_pointer_width = "64", not(any(debug_assertions, feature = "tooling"))))]
 const _: () = assert!(std::mem::size_of::<Option<El>>() == 192);
 #[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<Visual>() == 40);
 
 #[inline]
+#[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
 fn base(dir: FlexDirection) -> El {
     El {
         // Relative makes every element the containing block for its absolute children, so they
@@ -463,29 +465,33 @@ fn base(dir: FlexDirection) -> El {
         flags: ElFlags::default(),
         role: RoleTag::GROUP,
         vis_flags: VisualFlags::default(),
-        #[cfg(debug_assertions)]
-        key_source: None,
+        #[cfg(any(debug_assertions, feature = "tooling"))]
+        key_source: Some(std::panic::Location::caller()),
     }
 }
 
 #[inline]
+#[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
 pub fn row() -> El {
     base(FlexDirection::Row)
 }
 
 #[inline]
+#[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
 pub fn col() -> El {
     base(FlexDirection::Column)
 }
 
 /// A plain box.
 #[inline]
+#[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
 pub fn el() -> El {
     base(FlexDirection::Row)
 }
 
 /// Takes the free space along its parent's main axis.
 #[inline]
+#[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
 pub fn spacer() -> El {
     base(FlexDirection::Row).grow(1.0)
 }
@@ -493,6 +499,7 @@ pub fn spacer() -> El {
 /// A 1 pt horizontal divider scaled vertically by half at paint time (`height: 1px; transform:
 /// scaleY(0.5)`), matching Chromium's sub-pixel hairline coverage at 1x, 1.5x and 2x while taking
 /// 1 pt of layout height.
+#[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
 pub fn hairline(c: Color) -> El {
     el().h(1.0).fill(c).hairline()
 }
@@ -503,11 +510,13 @@ pub fn hairline(c: Color) -> El {
 /// 0.8 at 1.25x and 0.667 at 1.5x, where `el().h(0.5)` takes 0.5 at every scale, and a list of
 /// rows split by Desktop's `border-bottom: 0.5px` ends where Chromium's does. It stretches
 /// across its column; give it `w_full` or margins as a `<div>` takes them.
+#[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
 pub fn rule(width: f32, c: Color) -> El {
     base(FlexDirection::Row).border_sides([width, 0.0, 0.0, 0.0], c).border_layout()
 }
 
 /// Text with styled byte ranges; wraps at its width.
+#[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
 pub fn rich(content: impl Into<String>, spans: Vec<Span>) -> El {
     let mut e = text(content);
     if let Some(t) = &mut e.text {
@@ -523,6 +532,7 @@ pub fn rich(content: impl Into<String>, spans: Vec<Span>) -> El {
 
 /// An SVG icon from a catalog, `size` points square (or what [`crate::text::set_icon_swap_size`]
 /// gives a swapped icon), tinted with `.color()`.
+#[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
 pub fn icon(i: &'static Icon, size: f32) -> El {
     let size = crate::text::icon::swapped_size(i, size);
     let mut e = base(FlexDirection::Row).size(size, size);
@@ -626,18 +636,18 @@ impl El {
     /// Identity among siblings. Siblings need unique keys: when two share one, the first keeps
     /// it, each later one is renamed `key#dup1`, `key#dup2`, ... and Hobel prints a warning naming
     /// both call sites once per key.
-    #[cfg_attr(debug_assertions, track_caller)]
+    #[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
     #[inline]
     pub fn key(mut self, key: impl Into<String>) -> Self {
         self.set_key(key);
         self
     }
     /// [`El::key`] in place.
-    #[cfg_attr(debug_assertions, track_caller)]
+    #[cfg_attr(any(debug_assertions, feature = "tooling"), track_caller)]
     #[inline]
     pub fn set_key(&mut self, key: impl Into<String>) -> &mut Self {
         self.key = Some(key.into());
-        #[cfg(debug_assertions)]
+        #[cfg(any(debug_assertions, feature = "tooling"))]
         { self.key_source = Some(std::panic::Location::caller()); }
         self
     }

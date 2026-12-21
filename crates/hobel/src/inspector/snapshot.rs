@@ -27,6 +27,9 @@ impl RuntimeCore {
         for (row, (i, node)) in presented.enumerate() {
             indices[i] = Some(row);
             let v = &mut rows[row];
+            if let Some(site) = node.source {
+                v["source"] = format!("{}:{}", site.file(), site.line()).into();
+            }
             v["paint"] = self.paint_reuse(i).into();
             if !elements[row].exiting && self.commit.layout.mounted_node_index(node.id.0) == Some(i)
             {
@@ -60,6 +63,14 @@ impl RuntimeCore {
                     .push(i.into());
             }
         }
+        let by_access_id: crate::runtime::HashMap<_, _> = self.tree.nodes.iter().zip(&indices)
+            .filter_map(|(node, row)| Some((crate::a11y::tree::element_id(node.id), (*row)?)))
+            .collect();
+        let accessibility = crate::a11y::dump::json_with_nodes(&self.accessibility_tree(), false, |id, fields| {
+            if let Some(&row) = by_access_id.get(&id) {
+                rows[row]["accessibility"] = fields.clone();
+            }
+        });
         for (id, prop) in self.scene.store().active() {
             if let Some(&i) = self.tree.node_index.get(&id)
                 && let Some(row) = indices[i]
@@ -74,6 +85,7 @@ impl RuntimeCore {
                     .push(prop_name(prop.0).into());
             }
         }
+        tree["accessibility"] = accessibility;
         if let Some(stats) = self.surface_stats() {
             tree["surface"] =
                 json!({"redraws": stats.totals.redraws, "presents": stats.totals.presents});

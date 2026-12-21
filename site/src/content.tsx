@@ -103,7 +103,7 @@ export const principles: Entry[] = [
           Agents write most of Hobel and most Hobel apps, so they need to see and test their own work without a person.
           Every component has named scenes, every scene renders headless and deterministically, and CLI flags
           (<code>--tree</code>, <code>--trace</code>, <code>--snap</code>, <code>--script</code>,{" "}
-          <code>--hot-control</code>) inspect and drive apps today (a live JSON inspector socket is Target).
+          <code>--hot-control</code>) inspect and drive apps. Use <code>hobel inspect --ui</code> to pick elements in a running window.
         </p>
         <p>
           The code is optimised for performance, correctness and speed of change rather than for a human reading it.
@@ -151,8 +151,8 @@ export const principles: Entry[] = [
       <p>
         Today <code>--tree</code> (carrying the accessibility tree), <code>--trace</code>, <code>--snap</code> and{" "}
         <code>--script</code> inspect and drive apps, and Rewind records the last 60&nbsp;s of presented rects and
-        opacity. A live JSON inspector socket, pixel-to-<code>file:line</code> provenance and deterministic session
-        replay remain Target.
+        opacity. The native inspector shows the selected element’s source location and recorded frame costs.
+        Deterministic session replay remains a target.
       </p>
     ),
     code: [
@@ -382,7 +382,7 @@ export const layers: Entry[] = [
         Scenes are named states with fixture data. They render in the app, offscreen in tests and in a gallery, with
         pinned fonts and a fixed clock. Today CLI flags (<code>--tree</code>, <code>--trace</code>, <code>--snap</code>,{" "}
         <code>--script</code>, <code>--hot-control</code>) inspect trees, emit motion traces from the runtime and drive
-        scripted input; a live versioned JSON inspector socket remains Target.
+        scripted input. The live inspector uses a versioned local JSON socket.
       </p>
     ),
     code: [
@@ -461,7 +461,7 @@ export const decisions: Decision[] = [
     area: "Accessibility",
     chose: "AccessKit",
     rejected: "Own bridges",
-    why: "The same tree powers --tree dumps today (and the Target live inspector), so agent tests exercise it.",
+    why: "The same tree powers --tree dumps and the live inspector, so agent tests exercise it.",
   },
   {
     area: "Hot reload",

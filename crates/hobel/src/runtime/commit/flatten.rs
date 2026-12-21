@@ -482,6 +482,8 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
         }
     };
     let el_r = el.as_el();
+    #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+    let source = el_r.key_source;
     let role = el_r.role_name();
     let pin = crate::el::Pin::of(el_r);
     let vis_flags = el_r.vis_flags;
@@ -524,6 +526,8 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
         E::pack_cold(cold, ColdMeta { trace_namespace, mirror, pixel_aspect, aspect_fit })
     };
     t.nodes.push(Node {
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+        source,
         id, path, key, role, parent, taffy: SlotId(0), text, text_layout: None, elided: None,
         input, focus, handlers, cold, vis, vis_flags, hover_within,
         target: [0.0; 4], local: MRect::ZERO, inset: [0.0; 4],
