@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.26 — 2026-12-21
+
+- `hobel-preview` & `hobel preview`: added a reusable GPU preview player crate (`crates/hobel-preview`) and `hobel preview` CLI command that compiles the WASM player once and live-reloads TSX/JSX/TS/JS scripts over SSE while preserving host-owned `TextEdit` and widget state across reloads, supporting all built-in widgets (`hobel-kit`, `hobel-theme-opencode`, `hobel-fluent`, `hobel-islands`, Markdown, Mermaid, Charts), custom TSX widgets (`@hobel/widgets` / `--widgets`), custom Rust widgets and themes (`PreviewApp::with_widget` / `with_theme` / `--player`), responsive Desktop/Phone/Split viewport chrome, and `preview.submit(...)` -> `answers.jsonl`.
+
 ## v0.0.25 — 2026-12-21
 
 - Rename `hobel-psychoscript` to `hobel-script` and `examples/psychoscript-panel` to `examples/script-panel`, and sync upstream JS/TS/JSX/TSX compilation (`oxc`), static JSX prop hoisting, `runtime`/`compiler` feature split with `.psbc` precompilation, and hot-path allocation reductions while keeping `psychoscript` internal.
