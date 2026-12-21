@@ -1,6 +1,6 @@
 [package]
 name = "hobel-highlights"
-version = "0.0.26"
+version = "0.0.27"
 edition.workspace = true
 # Crate code is MIT; vendored highlights.wasm (@pierre/highlights) is Apache-2.0.
 license = "MIT AND Apache-2.0"
