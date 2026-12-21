@@ -149,6 +149,7 @@ Usage:
                 [query] [controls] [actions] [capture]
 
 Queries (choose one; --snapshot is the default without another operation):
+  --ui                        Open the native inspector (connection options only)
   --snapshot                  Read the current tree as JSON
   --pick <x,y>                Read the node at a point
   --query <spec>              Find elements by key, text, or role

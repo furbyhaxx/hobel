@@ -5,15 +5,15 @@ document:
   title: "Live idle-safe inspector, frame timeline, and semantic TestApp ergonomics"
   description: "Add a local-only live inspector socket with click-to-pick, box/style/a11y/reuse inspection, bounded frame timeline, and extend TestApp with semantic role/name queries and diagnostic settling."
   status: "draft"
-  revision: 8
+  revision: 9
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-15T17:35:00+01:00"
+  updated_at: "2026-12-21T10:08:00+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 8
-      reason: "Record landed screenshot/burst capture, script flows, and mobile USB tunneling in hobel inspect"
-      changes: ["Updated Done summary with mobile USB tunnel, screenshot/burst capture, and scripted flows"]
+    - revision: 9
+      reason: "Complete native inspection and temporary paint previews"
+      changes: ["Record the UI, source provenance, frame correlation, preview scope and Windows checks"]
 ---
 
 # Live idle-safe inspector, frame timeline, and semantic TestApp ergonomics
@@ -28,8 +28,14 @@ Out of the box: zero runtime cost when no inspector is attached, **idle-safe sam
 
 - **Done** — Headless `--tree`, `--snap`, `--trace`, `--script`, `crates/hobel/src/tooling/perf_warn/`, `crates/hobel/src/tooling/interaction/`, and `crates/hobel/src/test_harness/mod.rs` (`TestApp`).
 - **Done** — Slices 1 and 2. `HOBEL_INSPECT=1` enables a per-window listener. Socket workers wake the event loop without asking for a frame on reads. `hobel inspect` supports picking, highlighting, motion scaling, frame recording, screenshot/burst capture, JSON script flows, and Android (`adb forward`) / iOS (`usbmuxd`/`iproxy`) USB tunnels. `TestApp` resolves names and actions by accessibility identity, including duplicate keys, and handles rotated clips.
-- **Now** — Slice 3: pair the existing CLI protocol with an inspector window and frame timeline. Verify loopback transport on Windows.
-- **Next** — Slice 4: temporary property changes and source locations.
+- **Done** — Slice 3. `hobel inspect --ui` shares the authenticated client and opens a native window. Capture refreshes the image and tree on demand. Record and Stop collect bounded frame data without requesting redraws. Encoded frame reports supply the optional `hobel-perf` sequence and timing split.
+- **Done** — Slice 4. The canonical tree carries `source` and AccessKit details by identity. Style offers a single session-owned fill preview, Reset and Copy diff. Closing the client clears previews, overlays and motion overrides.
+
+## Verification
+
+- `cargo test -p hobel --lib -- inspector test::query_tests elements_and_nodes_stay_small` covers loopback, credentials, idle reads, frame caps, semantics, source and preview lifetime.
+- `cargo test -p hobel-cli --lib` covers UI option conflicts, path-specific wire requests, high-DPI picking, property tabs, timeline selection and zoom.
+- On Windows, attach to `hello`, record the switch and click the knob in a fresh capture. Check the source, change the fill and reset it. The [Windows capture](evidence/hello-inspector.png) shows the selected knob and the recorded frames. Reset and disconnect each restored the original color. Redraw and present counters stayed at six across 31 idle seconds, including a keepalive. The headless tree reported the same switch path, source and AccessKit name.
 
 ## Current behavior and entry points
 
@@ -78,18 +84,18 @@ Out of the box: zero runtime cost when no inspector is attached, **idle-safe sam
 
 **Done when:** a test can drive a multi-step UI flow purely through semantic `By::role_and_name` selectors and get an actionable failure dump when a button is missing, duplicated, or an animation never settles.
 
-## Slice 3 — Interactive inspector UI window and frame timeline (sparse)
+## Slice 3 — Interactive inspector UI window and frame timeline
 
-- Build a Hobel-native inspector app (reusable second window or standalone `hobel inspect --ui` process) with:
+- [x] Build a Hobel-native inspector app (reusable second window or standalone `hobel inspect --ui` process) with:
   - Split tree view + live/captured screenshot overlay with click-to-pick correlation (Floem style).
   - Property tabs: Box Model, Style, Accessibility, Paint/Reuse, Active Springs.
   - Zoomable frame timeline bar chart linked to `FrameRecord` causes and `hobel-perf` spans.
   - Motion-scale slider (0.1x–1.0x) and repaint/layout flash toggles.
 
-## Slice 4 — Source provenance and non-destructive live edits (sparse)
+## Slice 4 — Source provenance and non-destructive live edits
 
-- Capture optional `#[track_caller]` `file:line` provenance on `El` nodes in debug/tooling builds (zero overhead in release).
-- Allow temporary non-destructive style/token tweaks in the inspector that reset cleanly on reload or export as a copyable diff.
+- [x] Capture optional `#[track_caller]` `file:line` provenance on `El` nodes in debug/tooling builds (zero overhead in release).
+- [x] Allow temporary non-destructive style/token tweaks in the inspector that reset cleanly on reload or export as a copyable diff.
 
 ## What not to do
 

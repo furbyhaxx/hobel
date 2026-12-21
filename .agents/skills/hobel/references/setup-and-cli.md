@@ -176,7 +176,7 @@ define = { API_URL = "https://staging.example.com" }
 | `hobel doctor [--android] [--web] [--ios]` | Diagnose Rust, platform libs, `dx`, `wasm32`/`wasm-bindgen`, Android SDK/NDK, Xcode, and pins. |
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus hot-reload mirror. |
 | `hobel screenshot [-o out.png] [--tree]` | Headless PNG and element tree; add `--device` or `--socket` to capture the running app instead. |
-| `hobel inspect [options]` | Query, capture, or drive a running debug app. Use `--device` for mobile or `--socket` for a local endpoint. |
+| `hobel inspect [options]` | Use `--ui` with connection options to open the native inspector. Omit it to query, capture, or drive a running debug app. Use `--device` for mobile or `--socket` for a local endpoint. |
 | `hobel skill <list\|install>` | List or install embedded Hobel Agent Skills (`--dir`, `--global`, `--only`, `--claude-symlink`). |
 | `hobel completions <shell>` | Generate shell completions (`bash`, `zsh`, `fish`, `powershell`). |
 | `hobel help [cmd]` / `hobel version` | Print command help or CLI version. |

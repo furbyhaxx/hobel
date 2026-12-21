@@ -9,6 +9,8 @@ pub(crate) type Crop = Option<[f32; 4]>;
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Request {
     Snapshot,
+    PreviewFill(Option<(String, String)>),
+    Flash { layout: bool, repaint: bool },
     PickAt {
         x: f64,
         y: f64,
@@ -284,6 +286,16 @@ impl Request {
         };
         let selector = || Selector::parse(&value["selector"]);
         match kind {
+            "PreviewFill" => match value.get("fill") {
+                Some(Value::Null) => Ok(Self::PreviewFill(None)),
+                Some(Value::String(s)) if s.is_ascii() && crate::color::hex(s).is_some() =>
+                    Ok(Self::PreviewFill(Some((string(value,"path")?, s.clone())))),
+                _ => Err("invalid fill color".into()),
+            },
+            "Flash" => Ok(Self::Flash {
+                layout: field(value, "layout", Value::as_bool)?,
+                repaint: field(value, "repaint", Value::as_bool)?,
+            }),
             "Snapshot" => Ok(Self::Snapshot),
             "PickAt" => Ok(Self::PickAt {
                 x: field(value, "x", number)?,
@@ -358,6 +370,9 @@ impl Request {
     #[cfg(test)]
     pub(super) fn json(&self) -> Value {
         let mut value = match self {
+            Self::PreviewFill(Some((path,fill))) => json!({"type":"PreviewFill","path":path,"fill":fill}),
+            Self::PreviewFill(None) => json!({"type":"PreviewFill","fill":null}),
+            Self::Flash {layout,repaint} => json!({"type":"Flash","layout":layout,"repaint":repaint}),
             Self::Snapshot => json!({"type": "Snapshot"}),
             Self::PickAt { x, y } => json!({"type": "PickAt", "x": x, "y": y}),
             Self::Highlight { key } => json!({"type": "Highlight", "key": key}),

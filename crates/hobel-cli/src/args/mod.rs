@@ -383,6 +383,8 @@ impl std::fmt::Debug for InspectToken {
 /// One operation requested from a local inspector.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum InspectQuery {
+    /// Open a native, interactive inspector.
+    Ui,
     /// Return the current tree.
     Snapshot,
     /// Pick a point in logical window coordinates.

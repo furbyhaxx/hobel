@@ -49,6 +49,17 @@ Start a debug or tooling desktop app with `HOBEL_INSPECT=1`. On Unix, omit `--so
 
 On non-Unix platforms, pass the app's loopback port as `--socket <port>` and set `HOBEL_INSPECT_TOKEN` to the token printed on the app's stderr.
 
+### Open the native inspector
+
+Run `hobel inspect --ui` with the same connection options as a JSON query. For a quick test, launch `cargo run -p hello` with `HOBEL_INSPECT=1` and attach from a second terminal. On Windows, set `HOBEL_INSPECT_TOKEN` in that terminal and run `hobel inspect --ui --socket <port>`. Keep the token private.
+
+- Click the switch in the captured image or select it in the tree. The right pane shows its path, Rust source location when available, box model, style, accessibility properties, paint reuse and active springs. Picking uses the current target. Choose **Capture** after a resize or interaction to refresh the image and tree. Moving targets can change between readback and the tree query.
+- Under **Style**, choose a swatch or enter a hex color to preview one fill in the target. **Copy diff** copies a Rust builder change. **Reset** or closing the inspector clears the override. The app’s source, state and motion tracks stay untouched.
+- Choose **Record**, toggle the switch in Hello and choose **Stop**. Select a bar to see the frame cause, timings and work counts. Use **+** and **−** to zoom. The ring holds up to 240 frames or 8 MiB. With encoded frame reporting enabled, match the displayed sequence to the same window’s `hobel-perf` samples.
+- Drag **Motion** from 0.1× to 1×. **Layout** outlines changed target rectangles in cyan. **Repaint** tints rebuilt nodes orange. Flashes cover the first 4,096 nodes and stay until another paint or reset. The inspector captures once on open and on request. It never schedules a continuous redraw.
+
+### Drive the app from the terminal
+
 Use the keys from `--snapshot` or find controls with `--query 'role:button:Save'`. Taps accept a key, selector, or `x,y` in logical points. Add more actions in argument order or run a JSON flow with `--script`. `--settle` waits for the app to become idle before the screenshot.
 
 An image burst starts before the actions and ends after `--duration-ms` (default 1000 ms) of additional recording. Use `.png` for a contact sheet or a directory for numbered PNGs and a timing manifest. `--crop x,y,w,h` applies to both screenshots and bursts.

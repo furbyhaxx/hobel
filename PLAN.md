@@ -161,13 +161,14 @@ fn pill(s: &Recorder, _: &mut Cx<Recorder>) -> El {
 
 - **Built today:** headless `--snap`, `--tree`, `--script`, `--window-script`, `--trace`,
   `--strip`, `--video`, and `--html` on a deterministic virtual clock; `App::playground` story
-  galleries; `scripts/motion-audit` smoothness/snap/hitch checks; `crates/hobel-ref` CPU reference
+  galleries; the local `hobel inspect` socket and native `--ui` with element source locations,
+  paint previews and a bounded frame timeline; semantic `TestApp` queries; `scripts/motion-audit` smoothness/snap/hitch checks; `crates/hobel-ref` CPU reference
   differential tests ([12](research/12-research-rendering.md), [14](research/14-research-determinism-verification.md),
   [24](research/24-reference-renderer.md)); zero-cost idle windows; `CpuFirst` instant desktop/web
   startup ([13](research/13-research-latency-startup.md)); and opt-in GPU spring tracks
   (`crates/hobel-gpu/src/springs.rs`, [17](research/17-research-perf-architecture.md)).
 - **Target ([09](research/09-agent-native-and-perf-targets.md), [16](research/16-research-agent-generative-ui.md)):**
-  live inspector socket over a running window, pixel-to-`file:line` provenance buffer in
+  pixel-to-`file:line` provenance buffer in
   `hobel-ref`, deterministic session record/replay files, scene layout/locale fuzzing across window
   sizes and scripts, composited contrast auditing, and reserved-hardware CI frame-budget gates.
 
@@ -217,4 +218,4 @@ Android cross-checks/APK builds (`android.yml`), scheduled/manual macOS test sui
 | **M5** Web (`wasm32`) | WebGPU + WebGL2 canvas host, DOM a11y mirror, sliding `<textarea>` IME, `CpuFirst`, static `--html` export ([`WEB.md`](WEB.md)) | **Built** |
 | **M6** iOS | `LayerHost` `CAMetalLayer` embedding and precompiled iOS `.metallib` built; `UITextInput` + split-process dev mode **Target** | **In progress** |
 | **M7** Android | Native `HobelView` JNI host, touch/IME/clipboard, APK tooling and CI ([`ANDROID.md`](ANDROID.md)) | **Built** |
-| **M8** Render thread & inspector | Dedicated render thread over serializable command channel (§3), live inspector socket, rope `TextEdit`, CI perf/fuzz gates | **Target** |
+| **M8** Render thread | Dedicated render thread over serializable command channel (§3), rope `TextEdit`, CI perf/fuzz gates | **Target** |

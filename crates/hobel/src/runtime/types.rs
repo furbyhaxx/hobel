@@ -147,6 +147,8 @@ impl crate::cold::Empty for NodeCold {
 
 #[derive(Clone)]
 pub(crate) struct Node {
+    #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+    pub source: Option<&'static std::panic::Location<'static>>,
     pub id: NodeId,
     pub path: String,
     pub key: Option<String>,
@@ -269,6 +271,8 @@ impl Node {
     /// identity, parent index, geometry and track flags that `apply` and retry restoration read.
     pub(super) fn moved_stub(old: &Self) -> Self {
         Node {
+            #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+            source: old.source,
             id: old.id,
             path: String::new(),
             key: None,

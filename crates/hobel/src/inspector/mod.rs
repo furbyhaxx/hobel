@@ -2,6 +2,7 @@
 
 mod capture;
 mod input;
+mod preview;
 mod probe;
 mod protocol;
 mod server;
@@ -47,6 +48,7 @@ pub(super) struct Inspector {
     burst: capture::BurstRecorder,
     highlight: Option<(u64, String)>,
     hover: Option<(u64, String)>,
+    preview: preview::Preview,
     scale: Option<Scale>,
     start: Option<FrameStart>,
 }
@@ -118,6 +120,18 @@ impl RuntimeCore {
                 let inspector = self.host.inspector.get_or_insert_with(Box::default);
                 let mut redraw = false;
                 let response = match request {
+                    Request::PreviewFill(edit) => {
+                        match self.preview_fill(id, edit) {
+                            Ok(changed) => { redraw = changed; Response::Ack }
+                            Err(e) => Response::Error(e.into()),
+                        }
+                    }
+                    Request::Flash { layout, repaint } => {
+                        match inspector.preview.flash(id, layout, repaint) {
+                            Ok(changed) => { redraw = changed; Response::Ack }
+                            Err(e) => Response::Error(e.into()),
+                        }
+                    }
                     Request::Snapshot => {
                         Response::TreeSnapshot(crate::tooling::tree_json_core(self, self.clock))
                     }
@@ -204,7 +218,7 @@ impl RuntimeCore {
                             Request::Hover { key } => (true, key),
                             _ => unreachable!(),
                         };
-                        if key.as_ref().is_some_and(|k| self.presented(k).is_none()) {
+                        if key.as_ref().is_some_and(|k| self.inspector_rect(k).is_none()) {
                             Response::Error("no presented element for key or path".into())
                         } else {
                             let inspector = self.host.inspector.as_mut().unwrap();
@@ -239,7 +253,7 @@ impl RuntimeCore {
             inspector.gestures = None;
         }
         inspector.burst.disconnect(id);
-        let mut redraw = false;
+        let mut redraw = inspector.preview.disconnect(id);
         for target in [&mut inspector.highlight, &mut inspector.hover] {
             redraw |= target.take_if(|(owner, _)| *owner == id).is_some();
         }
@@ -260,7 +274,19 @@ impl RuntimeCore {
         }
     }
 
+    // PickAt and Snapshot give full paths, including unkeyed segments.
+    // Preserve shorthand keyed selectors for terminal clients.
+    fn inspector_rect(&self, selector: &str) -> Option<[f32; 4]> {
+        if let Some(i) = self.tree.find_path(selector, |i| {
+            self.scene.presented(self.tree.nodes[i].id).is_some() && !self.subtree_unmounted(i)
+        }) {
+            return self.paint.drawn.get(i).copied();
+        }
+        self.presented(selector).map(|(rect, _)| rect)
+    }
+
     pub(super) fn paint_inspector(&mut self) {
+        self.paint_flashes();
         let Some(inspector) = &self.host.inspector else {
             return;
         };
@@ -270,7 +296,7 @@ impl RuntimeCore {
             (&inspector.highlight, [0.04, 0.62, 1., 1.]),
         ] {
             let Some((_, key)) = target else { continue };
-            let Some((rect, _)) = self.presented(key) else {
+            let Some(rect) = self.inspector_rect(key) else {
                 continue;
             };
             self.instances.push(crate::render::Instance {
@@ -344,6 +370,7 @@ impl RuntimeCore {
         now: Instant,
         submitted: Instant,
         update_ms: f64,
+        report: Option<(u64, Option<Instant>)>,
     ) {
         let Some(start) = self.host.inspector.as_mut().and_then(|i| i.start.take()) else {
             return;
@@ -353,6 +380,11 @@ impl RuntimeCore {
         }
         let total = submitted.saturating_duration_since(now).as_secs_f64() * 1000.;
         let mut frame = self.trace_summary(self.clock * 1000., total);
+        // Match the encoded-frame callback used by hobel-perf, excluding present wait.
+        if let Some((seq, Some(encoded))) = report {
+            let work = encoded.saturating_duration_since(now).as_secs_f64() * 1000.;
+            frame["perf"] = json!({"seq":seq, "update_ms":update_ms, "render_ms":(work-update_ms).max(0.)});
+        }
         frame["cause"] = start.cause.into();
         frame["stages_ms"] =
             json!({"update": update_ms, "render_submit": (total - update_ms).max(0.)});

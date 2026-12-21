@@ -14,6 +14,8 @@ type Spec = { lang: CodeLang; label: string; pieces: Piece[] }
 
 export type Snippet = { html: string; label: string; file: string; start: number; end: number }
 
+const PANES = "examples/settings/src/panes.rs"
+const CONTROLS = "examples/settings/src/controls.rs"
 const SETTINGS = "examples/settings/src/main.rs"
 const HELLO = "examples/hello/src/main.rs"
 const TODO = "examples/todo/src/main.rs"
@@ -53,7 +55,7 @@ const specs: Record<string, Spec> = {
     lang: "rust",
     label: "Rust",
     pieces: [
-      { file: SETTINGS, from: "fn view(", lines: 23 },
+      { file: PANES, from: "pub(crate) fn view(", lines: 14 },
       { file: SETTINGS, from: "fn main() {" },
     ],
   },
@@ -61,15 +63,15 @@ const specs: Record<string, Spec> = {
     lang: "rust",
     label: "Rust",
     pieces: [
-      { file: SETTINGS, from: '                        toggle_row(p, "login"', lines: 3 },
-      { file: SETTINGS, from: "fn toggle_row(" },
-      { file: SETTINGS, from: "fn toggle(" },
+      { file: PANES, from: '                        toggle_row(p, "menubar"', lines: 2 },
+      { file: CONTROLS, from: "pub(crate) fn toggle_row(" },
+      { file: CONTROLS, from: "fn toggle(" },
     ],
   },
   "toggle-only": {
     lang: "rust",
     label: "Rust",
-    pieces: [{ file: SETTINGS, from: "fn toggle(" }],
+    pieces: [{ file: CONTROLS, from: "fn toggle(" }],
   },
   "motion-tokens": {
     lang: "rust",

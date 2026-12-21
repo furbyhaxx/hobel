@@ -103,6 +103,7 @@ pub(super) fn parse(args: &[String]) -> Result<Command, CliError> {
             )?,
             "--gestures" if inline.is_none() && !output.gestures => output.gestures = true,
             "--gestures" => return Err(CliError::usage("use --gestures once without a value")),
+            "--ui" if inline.is_none() => primary(&mut query, InspectQuery::Ui)?,
             "--snapshot" => primary(&mut query, InspectQuery::Snapshot)?,
             "--frames" if !has_value => {
                 primary(&mut query, InspectQuery::Frames)?;
@@ -238,6 +239,9 @@ pub(super) fn parse(args: &[String]) -> Result<Command, CliError> {
         return Err(CliError::usage(
             "--duration-ms needs --record, --gestures, --burst, --swipe, or a temporary control",
         ));
+    }
+    if matches!(query, Some(InspectQuery::Ui)) && output != InspectArgs::default() {
+        return Err(CliError::usage("--ui only accepts connection options"));
     }
     output.query = query.unwrap_or_else(|| {
         if controls

@@ -265,7 +265,7 @@ impl<E: EmbedSurface> FrameHost for EmbedFrameHost<'_, E> {
             any(debug_assertions, feature = "tooling"),
             any(target_os = "android", target_os = "ios")
         ))]
-        rt.finish_inspector_frame(t0, submitted, info.update_ms);
+        rt.finish_inspector_frame(t0, submitted, info.update_ms, None);
     }
 }
 

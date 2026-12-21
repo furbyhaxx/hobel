@@ -38,9 +38,15 @@ pub(crate) fn names(update: &TreeUpdate) -> impl Fn(NodeId) -> Option<String> + 
 
 /// `update` (a whole tree) as nested JSON from its root.
 pub(crate) fn json(update: &TreeUpdate, runs: bool) -> Value {
+    json_with_nodes(update, runs, |_, _| {})
+}
+
+/// Visit each node before adding children so tooling can correlate its own
+/// fields with the presented element, even when author keys are duplicated.
+pub(crate) fn json_with_nodes(update: &TreeUpdate, runs: bool, mut visit: impl FnMut(NodeId, &Value)) -> Value {
     let tree = tree(update, runs);
     let root = update.tree.as_ref().map_or(super_root(update), |t| t.root);
-    tree.node(root, [0.0, 0.0], true).unwrap_or(Value::Null)
+    tree.node(root, [0.0, 0.0], true, &mut visit).unwrap_or(Value::Null)
 }
 
 fn super_root(update: &TreeUpdate) -> NodeId {
@@ -48,7 +54,7 @@ fn super_root(update: &TreeUpdate) -> NodeId {
 }
 
 impl Tree<'_> {
-    fn node(&self, id: NodeId, origin: [f64; 2], root: bool) -> Option<Value> {
+    fn node(&self, id: NodeId, origin: [f64; 2], root: bool, visit: &mut impl FnMut(NodeId, &Value)) -> Option<Value> {
         let n = *self.nodes.get(&id.0)?;
         if (n.role() == Role::TextRun || matches!(n.class_name(), Some("\x1fhobel-lines" | "\x1fhobel-line"))) && !self.runs { return None; }
         // The root's transform scales points to pixels; below it, offsets are points.
@@ -188,7 +194,8 @@ impl Tree<'_> {
         if n.role() == Role::TextRun {
             v["chars"] = n.character_lengths().len().into();
         }
-        let children: Vec<Value> = n.children().iter().filter_map(|c| self.node(*c, origin, false)).collect();
+        visit(id, &v);
+        let children: Vec<Value> = n.children().iter().filter_map(|c| self.node(*c, origin, false, visit)).collect();
         if !children.is_empty() { v["children"] = Value::Array(children); }
         Some(v)
     }

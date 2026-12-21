@@ -21,6 +21,8 @@ fn test_inherited() -> InheritedFlatten {
 
 fn stub_node(id: u64) -> Node {
     Node {
+        #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+        source: None,
         id: NodeId(id),
         path: String::new(),
         key: None,

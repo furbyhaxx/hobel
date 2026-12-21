@@ -176,6 +176,8 @@ pub(super) fn own_and_dynamic(rt: &RuntimeCore, ctx: &ScanCtx, i: usize) -> (u64
 
 #[inline]
 fn dynamic_ok_with(rt: &RuntimeCore, ctx: &ScanCtx, i: usize, ranged: &[bool]) -> bool {
+    #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+    if rt.inspector_fill(rt.tree.nodes[i].id).is_some() { return false; }
     if ranged[i] || rt.paint.row_mask[i] >= 0.0 || ctx.collapsed_caret == Some(i) {
         return false;
     }
@@ -279,6 +281,8 @@ pub(super) fn static_ok(n: &Node) -> bool {
 /// What the runtime holds for a node besides it: selection and marks (`ranged`, per node),
 /// reveals, loops, scales settling, sticky holds, exiting subtrees and folds.
 pub(super) fn dynamic_ok(rt: &RuntimeCore, i: usize, ranged: &[bool]) -> bool {
+    #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
+    if rt.inspector_fill(rt.tree.nodes[i].id).is_some() { return false; }
     if ranged[i] || rt.paint.row_mask[i] >= 0.0 || rt.caret_browse_collapsed_on(i).is_some() {
         return false;
     }
