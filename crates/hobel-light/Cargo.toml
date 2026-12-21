@@ -1,6 +1,6 @@
 [package]
 name = "hobel-light"
-version = "0.0.25"
+version = "0.0.26"
 edition.workspace = true
 license.workspace = true
 description = "Real-time lighting for Hobel UIs: SDF soft shadows, bevel normals, god rays and radiance-cascade GI over the frame's analytic primitives."
