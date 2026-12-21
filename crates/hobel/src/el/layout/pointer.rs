@@ -104,8 +104,10 @@ impl El {
     /// On Wayland (`zwp_text_input_v3`), this publishes the matching `content_type` so compositors
     /// and virtual keyboards adapt their behaviour—for example,
     /// [`ImePurpose::Terminal`] lets KDE Plasma Keyboard suppress its
-    /// hold-key accent overlay so key repeat works while IME composition stays available. Ignored
-    /// where the platform does not support IME purpose, defaults to
+    /// hold-key accent overlay so key repeat works while IME composition stays available. On
+    /// Android, [`ImePurpose::Terminal`] asks for a keyboard without suggestions, autocorrection,
+    /// auto-capitals or learning (a visible-password text field, as terminal emulators use).
+    /// Ignored where the platform does not support IME purpose, defaults to
     /// [`ImePurpose::Normal`], and resets to `Normal` whenever a text
     /// field or another caret takes the input method.
     ///

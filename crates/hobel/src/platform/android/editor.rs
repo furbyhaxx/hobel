@@ -14,7 +14,9 @@ pub(crate) const TYPE_CLASS_PHONE: i32 = 0x0000_0003;
 pub(crate) const TYPE_TEXT_VARIATION_URI: i32 = 0x0000_0010;
 pub(crate) const TYPE_TEXT_VARIATION_EMAIL_ADDRESS: i32 = 0x0000_0020;
 pub(crate) const TYPE_TEXT_VARIATION_PASSWORD: i32 = 0x0000_0080;
+pub(crate) const TYPE_TEXT_VARIATION_VISIBLE_PASSWORD: i32 = 0x0000_0090;
 pub(crate) const TYPE_TEXT_FLAG_MULTI_LINE: i32 = 0x0002_0000;
+pub(crate) const TYPE_TEXT_FLAG_NO_SUGGESTIONS: i32 = 0x0008_0000;
 pub(crate) const TYPE_NUMBER_VARIATION_PASSWORD: i32 = 0x0000_0010;
 pub(crate) const TYPE_NUMBER_FLAG_DECIMAL: i32 = 0x0000_2000;
 
@@ -39,6 +41,21 @@ impl EditorConfig {
         Self {
             input_type: TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_MULTI_LINE,
             ime_options: IME_FLAG_NO_EXTRACT_UI | IME_FLAG_NO_FULLSCREEN,
+        }
+    }
+
+    /// Keyboard for an app-owned `El::ime_cursor` caret marked `ImePurpose::Terminal`: no
+    /// suggestions, autocorrection or auto-capitals (a visible-password variation, as terminal
+    /// emulators use), Return stays a newline key, and nothing typed is learned.
+    pub(crate) const fn terminal() -> Self {
+        Self {
+            input_type: TYPE_CLASS_TEXT
+                | TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                | TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                | TYPE_TEXT_FLAG_MULTI_LINE,
+            ime_options: IME_FLAG_NO_EXTRACT_UI
+                | IME_FLAG_NO_FULLSCREEN
+                | IME_FLAG_NO_PERSONALIZED_LEARNING,
         }
     }
 }
@@ -132,7 +149,10 @@ pub(crate) fn active_editor_config(rt: &RuntimeCore) -> Option<EditorConfig> {
     if let Some((mode, single_line, secure)) = rt.focused_editable_input() {
         return editor_config(mode, single_line, secure);
     }
-    rt.ime_area.map(|_| EditorConfig::default_multiline())
+    rt.ime_area.map(|_| match rt.edit.ime_purpose {
+        crate::ImePurpose::Terminal => EditorConfig::terminal(),
+        crate::ImePurpose::Normal | crate::ImePurpose::Password => EditorConfig::default_multiline(),
+    })
 }
 
 /// Samples the current Android soft-keyboard configuration and consumes pending `ime_reset` and

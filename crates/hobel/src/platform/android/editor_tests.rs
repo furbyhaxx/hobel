@@ -576,6 +576,22 @@ fn app_owned_ime_cursor_still_gets_default_multiline_keyboard() {
 }
 
 #[test]
+fn terminal_caret_gets_keyboard_without_suggestions() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        col()
+            .size(360.0, 200.0)
+            .child(el().key("caret").size(2.0, 18.0).ime_cursor().ime_purpose(crate::ImePurpose::Terminal))
+    }
+
+    let mut rt = Runtime::new((), view, (360.0, 200.0), Env::new(true, 3.0));
+    rt.frame(0.0);
+    let cfg = active_editor_config(rt.core()).expect("terminal caret wants a keyboard");
+    assert_eq!(cfg, EditorConfig::terminal());
+    assert_eq!(cfg.input_type, 0x0008_0091 | TYPE_TEXT_FLAG_MULTI_LINE);
+    assert_ne!(cfg.ime_options & IME_FLAG_NO_PERSONALIZED_LEARNING, 0);
+}
+
+#[test]
 fn ime_content_only_reaches_an_opted_in_focused_editor() {
     #[derive(Default)]
     struct Chat {
