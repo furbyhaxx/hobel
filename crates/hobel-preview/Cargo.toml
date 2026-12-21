@@ -1,0 +1,39 @@
+[package]
+name = "hobel-preview"
+version = "0.0.25"
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Reusable GPU preview player and stateful widget catalog (Kit, OpenCode, Fluent, Islands, and custom widgets) for live hobel-script UI previews and wizards."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "hobel-preview"
+path = "src/main.rs"
+
+[dependencies]
+hobel = { workspace = true, default-features = true }
+hobel-fluent = { workspace = true }
+hobel-icons = { workspace = true }
+hobel-islands = { workspace = true }
+hobel-kit = { workspace = true, features = ["markdown", "mermaid", "syntax"] }
+hobel-mermaid = { workspace = true }
+hobel-script = { workspace = true, default-features = false, features = ["runtime", "serde"] }
+hobel-theme-opencode = { workspace = true }
+rustc-hash = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+hobel-script = { workspace = true, features = ["compiler", "serde", "watch"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = { workspace = true }
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+web-sys = { version = "0.3", features = ["Headers", "Location", "RequestInit", "Response", "Window"] }
+
+[lints]
+workspace = true

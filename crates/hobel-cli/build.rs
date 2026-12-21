@@ -58,6 +58,16 @@ fn main() {
     println!("cargo:rustc-env=HOBEL_BUILD_REV={build_rev}");
     println!("cargo:rustc-env=HOBEL_DEFAULT_REV={default_rev}");
 
+    let ws_root = if root_manifest.is_file() {
+        root_manifest
+            .parent()
+            .and_then(|p| fs::canonicalize(p).ok())
+            .map(|p| p.display().to_string())
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
+    println!("cargo:rustc-env=HOBEL_WORKSPACE_ROOT={ws_root}");
     embed_skills(&manifest_dir);
 }
 

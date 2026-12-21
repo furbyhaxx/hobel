@@ -26,6 +26,7 @@ mod inspect_tunnel;
 pub mod new;
 pub mod ops;
 pub mod pins;
+pub mod preview;
 pub mod skill;
 pub mod watch;
 pub mod web;
@@ -138,6 +139,7 @@ pub fn run(argv: &[String]) -> Result<(), CliError> {
         args::Command::Clean(opts) => ops::run_clean(&opts),
         args::Command::Screenshot(opts) => ops::run_screenshot(&opts),
         args::Command::Inspect(opts) => inspect::run(&opts),
+        args::Command::Preview(opts) => preview::run(&opts),
         args::Command::Skill(opts) => skill::run(&opts),
         args::Command::Completions(shell) => completions::run(shell),
     }

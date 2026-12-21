@@ -28,6 +28,7 @@ pkg-fmt = "zip"
 
 [dependencies]
 hobel = { workspace = true, default-features = true }
+hobel-script = { workspace = true, default-features = false, features = ["compiler"] }
 image = { workspace = true, features = ["png"] }
 blake3 = { workspace = true }
 quote = "1"

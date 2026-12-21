@@ -1,0 +1,87 @@
+//! Parser for `hobel preview [path] [options]`.
+
+use std::path::PathBuf;
+
+use super::{Command, PreviewArgs};
+use crate::CliError;
+
+pub(super) fn parse(args: &[String]) -> Result<Command, CliError> {
+    let mut out = PreviewArgs::default();
+    let mut i = 0;
+
+    while i < args.len() {
+        let arg = &args[i];
+        let (flag, inline) = match arg.split_once('=') {
+            Some((f, v)) if f.starts_with('-') => (f, Some(v)),
+            _ => (arg.as_str(), None),
+        };
+
+        let next_val = |i: &mut usize, name: &str| -> Result<String, CliError> {
+            if let Some(v) = inline {
+                return Ok(v.to_string());
+            }
+            *i += 1;
+            args.get(*i)
+                .cloned()
+                .ok_or_else(|| CliError::usage(format!("{name} requires a value")))
+        };
+
+        match flag {
+            "-h" | "--help" => return Ok(Command::Help(Some("preview".to_string()))),
+            "--entry" => out.entry = Some(next_val(&mut i, "--entry")?),
+            "--host" => out.host = next_val(&mut i, "--host")?,
+            "-p" | "--port" => {
+                let raw = next_val(&mut i, "--port")?;
+                out.port = raw
+                    .parse::<u16>()
+                    .map_err(|_| CliError::usage(format!("invalid --port value '{raw}'")))?;
+            }
+            "--theme" => out.theme = next_val(&mut i, "--theme")?,
+            "--dark" => out.dark = Some(true),
+            "--light" => out.dark = Some(false),
+            "--viewport" => {
+                let raw = next_val(&mut i, "--viewport")?;
+                match raw.to_ascii_lowercase().as_str() {
+                    "desktop" | "phone" | "split" => out.viewport = raw.to_ascii_lowercase(),
+                    _ => {
+                        return Err(CliError::usage(format!(
+                            "invalid --viewport '{raw}'; expected desktop, phone, or split"
+                        )));
+                    }
+                }
+            }
+            "--frameless" => out.frameless = true,
+            "--title" => out.title = Some(next_val(&mut i, "--title")?),
+            "--answers" => out.answers = Some(PathBuf::from(next_val(&mut i, "--answers")?)),
+            "--widgets" => out.widgets.push(PathBuf::from(next_val(&mut i, "--widgets")?)),
+            "--player" => out.player = Some(next_val(&mut i, "--player")?),
+            "--player-manifest" => {
+                out.player_manifest = Some(PathBuf::from(next_val(&mut i, "--player-manifest")?));
+            }
+            "--player-dir" => {
+                out.player_dir = Some(PathBuf::from(next_val(&mut i, "--player-dir")?));
+            }
+            "--desktop" => out.desktop = true,
+            "--open" => out.open = true,
+            "--catalog" => out.catalog = true,
+            "--rebuild-player" => out.rebuild_player = true,
+            "--no-watch" => out.watch = false,
+            other if other.starts_with('-') => {
+                return Err(CliError::usage(format!(
+                    "unknown flag '{other}' for `hobel preview`. Run `hobel preview --help`."
+                )));
+            }
+            positional => {
+                if out.path.is_some() {
+                    return Err(CliError::usage(format!(
+                        "unexpected extra path '{positional}' for `hobel preview`"
+                    )));
+                }
+                out.path = Some(PathBuf::from(positional));
+            }
+        }
+        i += 1;
+    }
+
+    Ok(Command::Preview(out))
+}

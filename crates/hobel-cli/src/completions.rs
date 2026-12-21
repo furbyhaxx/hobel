@@ -22,7 +22,7 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
     COMPREPLY=()
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
-    local cmds="create run build install devices emulators logs test check audit doctor clean screenshot inspect skill completions help version"
+    local cmds="create run build install devices emulators logs test check audit doctor clean screenshot inspect preview skill completions help version"
     local offset=1
     if [[ "${COMP_WORDS[0]}" == *cargo* && "${COMP_WORDS[1]}" == "hobel" ]]; then
         offset=2
@@ -49,6 +49,9 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
             ;;
         create)
             COMPREPLY=( $(compgen -W "--name --platforms --app-id --rev --git --path --force --no-git --no-lockfile --with-skill --help" -- "$cur") )
+            ;;
+        preview)
+            COMPREPLY=( $(compgen -W "--entry --host -p --port --theme --dark --light --viewport --frameless --title --answers --widgets --player --player-manifest --player-dir --desktop --open --catalog --rebuild-player --no-watch --help" -- "$cur") )
             ;;
         skill)
             if [[ $COMP_CWORD -eq $((offset + 1)) ]]; then
@@ -100,6 +103,7 @@ _hobel() {
         'clean:Clean Cargo and Hobel build staging directories'
         'screenshot:Render a headless PNG screenshot or dump the element tree'
         'inspect:Query a compatible local inspector socket'
+        'preview:Serve live GPU UI preview from TSX/JSX scripts'
         'skill:List or install bundled Hobel Agent Skills'
         'completions:Generate shell completion scripts'
         'help:Show help for a command'
@@ -162,6 +166,9 @@ _hobel() {
                 '*--action[Invoke accessibility action]:action:(click focus blur set_value increment decrement scroll_into_view expand collapse)' '*--target[Accessibility action selector]:selector:' '*--value[Value for set_value]:value:' \
                 '--settle[Wait for idle]::timeout ms:' '--settle-ms[Wait for idle]:timeout ms:' '*--script[Run a JSON flow]:file:_files'
             ;;
+        preview)
+            _arguments '--entry[Entry script]:file:_files' '--host[Bind host]:host:' '(-p --port)'{-p,--port}'[HTTP port]:port:' '--theme[Theme]:theme:(kit opencode fluent islands islands-navy islands-slate)' '--dark[Force dark mode]' '--light[Force light mode]' '--viewport[Viewport]:mode:(desktop phone split)' '--frameless[Hide toolbar]' '--title[Page title]:title:' '--answers[JSONL answers path]:file:_files' '*--widgets[Custom TSX widget module]:file:_files' '--player[Custom Rust player crate]:pkg:' '--player-manifest[Player Cargo.toml]:file:_files' '--player-dir[Prebuilt WASM player dir]:dir:_files -/' '--desktop[Run native desktop window]' '--open[Open browser]' '--catalog[Print JSON widget catalog]' '--rebuild-player[Force WASM player rebuild]' '--no-watch[Disable watcher]'
+            ;;
         skill)
             if (( CURRENT == 3 )); then
                 local -a skill_cmds
@@ -180,7 +187,7 @@ _hobel() {
 _hobel "$@"
 "#;
 
-const FISH_COMPLETIONS: &str = r#"set -l __hobel_cmds create run build install devices emulators logs test check audit doctor clean screenshot inspect skill completions help version
+const FISH_COMPLETIONS: &str = r#"set -l __hobel_cmds create run build install devices emulators logs test check audit doctor clean screenshot inspect preview skill completions help version
 complete -c hobel -f
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "create" -d "Create a new Hobel project"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "run" -d "Run app on desktop, web, Android, or iOS"
@@ -196,6 +203,7 @@ complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "doctor"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "clean" -d "Clean Cargo and Hobel build outputs"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "screenshot" -d "Render a headless or live PNG"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "inspect" -d "Inspect, capture, or drive a running debug app"
+complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "preview" -d "Serve live GPU UI preview from TSX/JSX scripts"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "skill" -d "List or install bundled Hobel Agent Skills"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "completions" -d "Print shell completions"
 complete -c hobel -n "__fish_seen_subcommand_from skill" -a "list install"
@@ -246,7 +254,7 @@ complete -c hobel -n "__fish_seen_subcommand_from inspect" -l script -r
 
 const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandName hobel,cargo-hobel -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
-    $cmds = @('create','run','build','install','devices','emulators','logs','test','check','audit','doctor','clean','screenshot','inspect','skill','completions','help','version')
+    $cmds = @('create','run','build','install','devices','emulators','logs','test','check','audit','doctor','clean','screenshot','inspect','preview','skill','completions','help','version')
     $tokens = $commandAst.CommandElements | ForEach-Object { $_.ToString() }
     $idx = if ($tokens.Count -gt 1 -and $tokens[1] -eq 'hobel') { 2 } else { 1 }
     if ($tokens.Count -le ($idx + 1)) {
@@ -267,6 +275,9 @@ const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandNam
         }
         'inspect' {
             @('--socket','-d','--device','--port','--token','--ui','--snapshot','--pick','--frames','--record','--gestures','--highlight','--hover','--motion-scale','--duration-ms','--screenshot','--snap','--crop','--burst','--cols','--gap','--query','--tap','--double-tap','--tap-text','--tap-role','--swipe','--steps','--scroll','--type','--key','--action','--target','--value','--settle','--settle-ms','--script','--help') | Where-Object { $_ -like "$wordToComplete*" }
+        }
+        'preview' {
+            @('--entry','--host','-p','--port','--theme','--dark','--light','--viewport','--frameless','--title','--answers','--widgets','--player','--player-manifest','--player-dir','--desktop','--open','--catalog','--rebuild-player','--no-watch','--help') | Where-Object { $_ -like "$wordToComplete*" }
         }
         'skill' {
             @('list','install','--dir','--global','--only','--claude-symlink','--help') | Where-Object { $_ -like "$wordToComplete*" }

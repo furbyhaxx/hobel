@@ -177,6 +177,7 @@ define = { API_URL = "https://staging.example.com" }
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus hot-reload mirror. |
 | `hobel screenshot [-o out.png] [--tree]` | Headless PNG and element tree; add `--device` or `--socket` to capture the running app instead. |
 | `hobel inspect [options]` | Use `--ui` with connection options to open the native inspector. Omit it to query, capture, or drive a running debug app. Use `--device` for mobile or `--socket` for a local endpoint. |
+| `hobel preview [dir\|file]` | Zero-recompile GPU UI preview from TSX/JSX/TS/JS with cached WASM + SSE live reload, all built-in + custom widgets (`--widgets`, `--player`), and `answers.jsonl` submission (`--answers`). |
 | `hobel skill <list\|install>` | List or install embedded Hobel Agent Skills (`--dir`, `--global`, `--only`, `--claude-symlink`). |
 | `hobel completions <shell>` | Generate shell completions (`bash`, `zsh`, `fish`, `powershell`). |
 | `hobel help [cmd]` / `hobel version` | Print command help or CLI version. |
@@ -214,6 +215,22 @@ hobel inspect --tap key:menu --burst open.png --frames 12 --duration-ms 500
 - Use `--tap`, `--double-tap`, `--tap-text`, `--tap-role`, `--scroll`, `--swipe`, `--type`, `--key`, or `--action … --target …` in argument order. A target is `x,y`, `key:<key>`, `text:<text>`, `role:<role>[:<name>]`, or a bare key. A swipe defaults to 10 steps over 250 ms; use `--steps` and `--duration-ms` to override.
 - Use `--settle` / `--settle-ms` to poll for idle rather than guessing a screenshot delay. The default timeout is 5000 ms. A timed burst uses its recording duration instead. A timeout reports whether the app was animating, needed a frame, and why.
 - Use `--script flow.json` to run steps like `[{"type":"tap","target":"key:save"},{"type":"settle"},{"type":"screenshot","out":"saved.png"}]` on one connection. Also supports `double_tap`, `swipe`, `scroll`, `type`, `key`, `action`, `wait`, `snapshot`, `burst` (with an optional nested action), `highlight`, `hover`, and `motion_scale`. Script paths are relative to the CLI's working directory.
+
+### Live TSX/JSX UI preview (`hobel preview`)
+
+Use `hobel preview` for interactive design rounds, questionnaires, and live UI prototyping without Rust rebuilds per edit:
+
+```sh
+hobel preview examples/preview-wizard --theme fluent --viewport split --answers answers.jsonl
+hobel preview ./round1 --widgets ./custom-widgets.tsx --host 0.0.0.0 --port 4173
+hobel preview ./round1 --player my-preview-player --player-manifest Cargo.toml
+hobel preview --catalog
+```
+
+- Built-in themes: `kit`, `opencode`, `fluent`, `islands`, `islands-navy`, `islands-slate` (plus any custom theme registered by `--player`).
+- Stateful widgets (`textInput`, `textArea`, `searchBox`, `select`, `accordion`, `slider`, `rating`) require an explicit `key` prop and store their `TextEdit`/UI state in Rust outside the JS VM so SSE hot reloads keep user input intact.
+- Custom widgets work in two modes: zero-compile TSX modules (`--widgets ./widgets.tsx` or local `widgets.tsx`, imported via `@hobel/widgets`) and custom Rust widgets via `hobel_preview::PreviewApp::with_widget(...)` + `--player <crate>`.
+- `@hobel/preview` exports `submit(payload)` (appends JSONL to `--answers`), `draft(payload)`, `fieldValue(key)`, `setFieldValue(key, value)`, `notify(msg)`, `theme()`, `viewport()`, and `dark()`.
 
 ## Linux build prerequisites
 

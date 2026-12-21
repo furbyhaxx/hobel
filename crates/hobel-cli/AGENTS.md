@@ -10,6 +10,7 @@ Verb-first CLI and Cargo subcommand (`hobel` and `cargo-hobel`) driven by `Hobel
 - `src/dev/`: `hobel run` dispatcher (`desktop` hot/restart, `web`, `android`, `ios`), `dx` hot-patching loop, process-group lifecycle, compiler mirror.
 - `src/build_cmd.rs`, `src/ops.rs`: `hobel build <desktop|web|apk|aab|macos|ios|ipa>`, `install`, `logs`, `test`, `clean`, `screenshot`.
 - `src/web.rs`, `src/web_server.rs`: pure-Rust `wasm32` builder and built-in localhost HTTP server with COOP/COEP headers and live reload.
+- `src/preview/{mod,server}.rs`, `src/args/preview.rs`: `hobel preview` zero-recompile GPU preview server (cached WASM player, SSE reload, `--widgets`, `--player`, `answers.jsonl`).
 - `src/android.rs`, `src/apple.rs`: embedded `scripts/android_app.py`, `scripts/mac_app_{bundle,install}.py`, and `scripts/ios-app` drivers so installed binaries work outside a Hobel checkout.
 - `src/devices.rs`, `src/completions.rs`: `hobel devices`, `hobel emulators`, and `hobel completions <bash|zsh|fish|powershell>`.
 - `src/new.rs`, `src/pins.rs`, `src/git_rev.rs`, `src/doctor.rs`, `src/audit.rs`, `src/guard.rs`, `src/watch.rs`, `src/dx.rs`: project scaffolding (`create`), pin verification (`check`), toolchain diagnostics (`doctor`), static performance audit, AST hot-reload guard.

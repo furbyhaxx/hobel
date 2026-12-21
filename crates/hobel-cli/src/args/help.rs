@@ -189,6 +189,32 @@ For TCP, pass --socket <port> and HOBEL_INSPECT_TOKEN (or --token).
 For mobile, --device (also -d) uses an adb or iOS USB tunnel, or simulator
 loopback. --port defaults to 19847. Launch the app with the same port and token.
 ",
+        Some("preview") => "Serve or run a zero-recompile Hobel GPU UI preview from TSX/JSX/TS/JS scripts.
+
+Usage:
+  hobel preview [dir|file] [options]
+
+Options:
+  --entry <file>               Entry script file (default: auto-detect init.tsx/jsx/ts/js)
+  --host <addr>                HTTP bind address (default: 127.0.0.1; use 0.0.0.0 for LAN)
+  -p, --port <port>            HTTP port (default: 4173; 0 for OS-assigned)
+  --theme <name>               Theme: kit, opencode, fluent, islands, islands-navy, islands-slate, or custom
+  --dark / --light             Force dark or light color scheme
+  --viewport <mode>            Initial viewport: desktop, phone, or split (default: desktop)
+  --frameless                  Hide preview toolbar chrome
+  --title <text>               Override preview title
+  --answers <path>             JSONL file for preview.submit() records (default: <dir>/answers.jsonl)
+  --widgets <file>             Extra TSX/JSX widget module imported as `@hobel/widgets` (repeatable)
+  --player <pkg>               Custom Rust player crate built on `hobel-preview` (cached once as WASM)
+  --player-manifest <Cargo>    Manifest path for `--player` or custom Hobel checkout
+  --player-dir <dir>           Prebuilt WASM player directory (contains app.js + app_bg.wasm)
+  --desktop                    Launch native desktop preview window instead of browser WASM
+  --open                       Open default browser automatically
+  --catalog                    Print machine-readable JSON catalog of all widgets and themes
+  --rebuild-player             Force rebuild of the cached WASM player
+  --no-watch                   Disable live file watching
+  -h, --help                   Show this help message
+",
         Some("skill") => "List or install Hobel's embedded Agent Skills (`hobel` hub + `hobel-*` satellites).
 
 Usage:
@@ -228,6 +254,7 @@ Commands:
   clean             Clean Cargo and Hobel build staging directories
   screenshot        Render a headless PNG or capture a running app
   inspect           Inspect, capture, or drive a running Hobel app
+  preview [path]    Serve live GPU UI preview from TSX/JSX scripts with SSE hot reload
   skill             List or install Hobel's bundled Agent Skills (`hobel`, `hobel-*`)
   completions       Print shell completions (`bash`, `zsh`, `fish`, `powershell`)
   help [command]    Show help for a command

@@ -421,6 +421,56 @@ pub enum SkillAction {
     },
 }
 
+/// Options for `hobel preview [path] [options]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreviewArgs {
+    pub path: Option<std::path::PathBuf>,
+    pub entry: Option<String>,
+    pub host: String,
+    pub port: u16,
+    pub theme: String,
+    pub dark: Option<bool>,
+    pub viewport: String,
+    pub frameless: bool,
+    pub title: Option<String>,
+    pub answers: Option<std::path::PathBuf>,
+    pub widgets: Vec<std::path::PathBuf>,
+    pub player: Option<String>,
+    pub player_manifest: Option<std::path::PathBuf>,
+    pub player_dir: Option<std::path::PathBuf>,
+    pub desktop: bool,
+    pub open: bool,
+    pub catalog: bool,
+    pub rebuild_player: bool,
+    pub watch: bool,
+}
+
+impl Default for PreviewArgs {
+    fn default() -> Self {
+        Self {
+            path: None,
+            entry: None,
+            host: "127.0.0.1".to_owned(),
+            port: 4173,
+            theme: "kit".to_owned(),
+            dark: None,
+            viewport: "desktop".to_owned(),
+            frameless: false,
+            title: None,
+            answers: None,
+            widgets: Vec::new(),
+            player: None,
+            player_manifest: None,
+            player_dir: None,
+            desktop: false,
+            open: false,
+            catalog: false,
+            rebuild_player: false,
+            watch: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     Create(CreateArgs),
@@ -437,6 +487,7 @@ pub enum Command {
     Clean(CleanArgs),
     Screenshot(ScreenshotArgs),
     Inspect(InspectArgs),
+    Preview(PreviewArgs),
     Skill(SkillArgs),
     Completions(ShellKind),
     Help(Option<String>),
@@ -479,6 +530,7 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
         "clean" => parse::parse_clean(&slice[1..]),
         "screenshot" => screenshot::parse_screenshot(&slice[1..]),
         "inspect" => inspect::parse(&slice[1..]),
+        "preview" => preview::parse(&slice[1..]),
         "skill" => skill::parse(&slice[1..]),
         "completions" => help::parse_completions(&slice[1..]),
         other => Err(CliError::usage(format!(
@@ -490,6 +542,7 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
 mod help;
 mod inspect;
 mod parse;
+mod preview;
 mod screenshot;
 mod skill;
 pub use help::help_text;

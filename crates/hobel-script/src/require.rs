@@ -221,9 +221,13 @@ impl ModuleLoader {
             return Ok(ctx.get_val(handle));
         }
 
-        // 2. Confined script-relative paths: @self/..., ./..., ../...
+        // 2. Confined script-relative paths: @self/..., @hobel/widgets[/...], ./..., ../...
         let resolved = if let Some(rest) = spec.strip_prefix("@self/") {
             resolve_confined("", rest)
+        } else if spec == "@hobel/widgets" {
+            resolve_confined("", "__hobel_widgets/index")
+        } else if let Some(rest) = spec.strip_prefix("@hobel/widgets/") {
+            resolve_confined("__hobel_widgets", rest)
         } else if spec.starts_with("./") || spec.starts_with("../") {
             let dir = parent_dir(from_file);
             resolve_confined(dir, spec)

@@ -29,6 +29,7 @@ members = [
     "crates/hobel-mermaid",
     "crates/hobel-perf",
     "crates/hobel-script",
+    "crates/hobel-preview",
     "crates/hobel-taffy",
     "themes/opencode",
     "examples/android-alarm-clock",
@@ -238,6 +239,7 @@ hobel-kit = { path = "crates/hobel-kit", default-features = false }
 hobel-knobs = { path = "crates/hobel-knobs" }
 hobel-light = { path = "crates/hobel-light" }
 hobel-script = { path = "crates/hobel-script" }
+hobel-preview = { path = "crates/hobel-preview" }
 hobel-media = { path = "crates/hobel-media", default-features = false }
 hobel-mermaid = { path = "crates/hobel-mermaid" }
 hobel-motion = { path = "crates/hobel-motion" }

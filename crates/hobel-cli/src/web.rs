@@ -55,11 +55,10 @@ pub fn run(args: &WebArgs) -> Result<(), CliError> {
     let cwd = env::current_dir()
         .map_err(|e| CliError::new(format!("cannot read current directory: {e}")))?;
     let manifest_path = config::find_manifest(args.manifest_path.as_deref(), &cwd)?;
-    let crate_meta = config::load_crate_meta(&manifest_path)?;
-    let package = args
-        .package
-        .clone()
-        .unwrap_or_else(|| crate_meta.package_name.clone());
+    let package = match &args.package {
+        Some(pkg) => pkg.clone(),
+        None => config::load_crate_meta(&manifest_path)?.package_name,
+    };
 
     let dev = args.dev || args.action == WebAction::Dev;
     let watch = args.watch || args.action == WebAction::Dev;

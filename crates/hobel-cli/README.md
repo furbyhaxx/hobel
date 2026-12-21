@@ -34,6 +34,7 @@ Installing `hobel-cli` puts both `hobel` and `cargo-hobel` on `PATH`, so `hobel 
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus the hot-reload staging mirror. |
 | `hobel screenshot [-o out.png] [--tree]` | Render headlessly. Add `--device` or `--socket` to capture a running debug app instead. |
 | `hobel inspect [--socket <path\|port> \| --device <id>] [options]` | Query, capture, or drive a running debug app. |
+| `hobel preview [dir\|file]` | Zero-recompile GPU UI preview from TSX/JSX/TS/JS scripts with browser WASM + SSE hot reload, stateful widgets, and `answers.jsonl` submission. |
 | `hobel skill <list\|install>` | List or install Hobel's embedded Agent Skills (`--dir`, `--global`, `--only`, `--claude-symlink`). |
 | `hobel completions <shell>` | Print shell completions for `bash`, `zsh`, `fish`, or `powershell`. |
 
@@ -71,6 +72,19 @@ Combine `--gestures` with `--record` to compare `gestures.events[].t` and `query
 For timing data without images, use `--record <1..240>` or read already recorded timings with `--frames` (no count argument). Temporary controls (`--highlight`, `--hover`, `--motion-scale`) reset on disconnect. Run `hobel inspect --help` for all options.
 
 See [Android](../../ANDROID.md#inspect-a-running-debug-app) and [iOS](../../IOS.md#inspect-a-running-debug-app) for mobile attachment.
+
+## Live TSX/JSX preview
+
+```sh
+hobel preview examples/preview-wizard --theme fluent --viewport split --answers answers.jsonl
+hobel preview ./round1 --widgets ./my-widgets.tsx --host 0.0.0.0 --port 4173
+hobel preview ./round1 --player my-custom-player --player-manifest Cargo.toml
+hobel preview --catalog
+```
+
+- Compiles the reusable `hobel-preview` WASM player once and caches it locally; saving any `.tsx`/`.jsx`/`.ts`/`.js` file pushes the updated bundle over SSE (`EventSource('/api/events')`) in milliseconds without restarting the GPU renderer or losing host-owned `textInput`/`textArea` drafts.
+- Built-in widgets cover `hobel-kit`, `hobel-theme-opencode`, `hobel-fluent`, `hobel-islands`, Markdown, Mermaid, and Charts. Add custom TSX components via `--widgets <file>` (imported as `@hobel/widgets`) or custom Rust widgets & themes by building a thin crate on `hobel-preview` (`PreviewApp::with_widget` / `with_theme`) and passing `--player <pkg>`.
+- Calling `await require("@hobel/preview").submit(payload)` appends a timestamped JSONL record to `--answers` (`POST /api/answers`).
 
 ## `Hobel.toml`
 
