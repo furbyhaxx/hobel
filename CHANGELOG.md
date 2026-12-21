@@ -5,6 +5,12 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.27 — 2026-12-21
+
+- `hobel-cli` web builds & `hobel preview`: automatically resolves and caches the `wasm-bindgen-cli` matching `Cargo.lock` into an isolated versioned cache directory (`HOBEL_CACHE_DIR` / `XDG_CACHE_HOME/hobel/tools/wasm-bindgen-<ver>`) without touching global `~/.cargo/bin`, and falls back to `PATH` when offline so any compatible `wasm-bindgen` works out of the box.
+- `hobel-cli` web builds: keep the `cargo` proxy (with `current_dir` set to the workspace root) instead of bypassing `rustup` via `rustup which cargo`, so `rust-toolchain.toml` applies consistently across workspace and crates.io crates.
+- Bundled Agent Skills: added the `hobel-preview` satellite skill (`.agents/skills/hobel-preview/`) and routed it from the `hobel` hub skill so agents can author zero-recompile TSX/JSX previews, custom `@hobel/widgets` / `--player` Rust widgets, and `answers.jsonl` design rounds accurately.
+
 ## v0.0.26 — 2026-12-21
 
 - `hobel-preview` & `hobel preview`: added a reusable GPU preview player crate (`crates/hobel-preview`) and `hobel preview` CLI command that compiles the WASM player once and live-reloads TSX/JSX/TS/JS scripts over SSE while preserving host-owned `TextEdit` and widget state across reloads, supporting all built-in widgets (`hobel-kit`, `hobel-theme-opencode`, `hobel-fluent`, `hobel-islands`, Markdown, Mermaid, Charts), custom TSX widgets (`@hobel/widgets` / `--widgets`), custom Rust widgets and themes (`PreviewApp::with_widget` / `with_theme` / `--player`), responsive Desktop/Phone/Split viewport chrome, and `preview.submit(...)` -> `answers.jsonl`.
