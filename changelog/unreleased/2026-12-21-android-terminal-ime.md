@@ -1,1 +1,0 @@
-- Android: an `El::ime_cursor` caret marked `ImePurpose::Terminal` now gets a keyboard without suggestions, autocorrection, auto-capitals or learning (`TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | TYPE_TEXT_FLAG_NO_SUGGESTIONS`, `IME_FLAG_NO_PERSONALIZED_LEARNING`), so terminal apps no longer have shell input rewritten by the keyboard.

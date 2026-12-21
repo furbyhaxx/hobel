@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.28 — 2026-12-21
+
+- Android: an `El::ime_cursor` caret marked `ImePurpose::Terminal` now gets a keyboard without suggestions, autocorrection, auto-capitals or learning (`TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | TYPE_TEXT_FLAG_NO_SUGGESTIONS`, `IME_FLAG_NO_PERSONALIZED_LEARNING`), so terminal apps no longer have shell input rewritten by the keyboard.
+
 ## v0.0.27 — 2026-12-21
 
 - `hobel-cli` web builds & `hobel preview`: automatically resolves and caches the `wasm-bindgen-cli` matching `Cargo.lock` into an isolated versioned cache directory (`HOBEL_CACHE_DIR` / `XDG_CACHE_HOME/hobel/tools/wasm-bindgen-<ver>`) without touching global `~/.cargo/bin`, and falls back to `PATH` when offline so any compatible `wasm-bindgen` works out of the box.
