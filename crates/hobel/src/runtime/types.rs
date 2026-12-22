@@ -123,7 +123,7 @@ impl crate::cold::Empty for NodeCold {
         above: None, above_boundary: None, dropdown_width: false, resolved_anchor: None,
         scroll: None,
         scroll_axes: crate::el::ScrollAxes::Y,
-        scroll_edges: crate::el::ScrollEdges { overscroll: crate::Overscroll::Auto, fade: 0.0, fade_style: crate::el::FadeStyle::SMOOTH, margin: 0.0, anchor: false, no_anchor: false },
+        scroll_edges: crate::el::ScrollEdges { overscroll: crate::Overscroll::Auto, fade: 0.0, fade_style: crate::el::FadeStyle::SMOOTH, margin: 0.0, anchor: false, no_anchor: false, coordinated: false },
         wheel_scrolls: None,
         sticky: None,
         growth: None,

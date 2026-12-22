@@ -13,6 +13,19 @@ impl El {
         self
     }
 
+    /// Share vertical input with the nearest enclosing vertical scroll viewport.
+    ///
+    /// Apply this to a bounded inner list in a page with a collapsing header.
+    /// Scrolling forward first moves the page to its end and passes the remainder
+    /// to this list. Scrolling back unwinds the list before revealing the header.
+    /// Wheel input moves directly and touch momentum follows the same route.
+    /// The pair clamps at its ends. Horizontal gestures and programmatic scroll
+    /// requests keep their usual targets. With no outer viewport this is inert.
+    pub fn coordinated_scroll(mut self) -> Self {
+        self.cold_mut().scroll_edges.coordinated = true;
+        self
+    }
+
     /// A vertical scroll viewport over its children.
     ///
     /// The viewport needs a bounded height to scroll: a fixed `.h(..)`, or a `.grow(1.0)` share
@@ -445,6 +458,7 @@ pub(crate) struct ScrollEdges {
     /// Excludes this element and its subtree from anchor selection, or disables automatic scroll
     /// anchoring on a scroll viewport or virtual list (`El::no_scroll_anchor`).
     pub(crate) no_anchor: bool,
+    pub(crate) coordinated: bool,
 }
 
 /// The axes a scroll viewport moves on: `El::scroll` (vertical), `El::scroll_x`, `El::scroll_xy`.

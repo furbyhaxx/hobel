@@ -284,6 +284,12 @@ impl RuntimeCore {
                     if let Some(st) = self.scroll.scrolls.get_mut(&id) && matches!(st.x.motion, XMotion::Momentum(_) | XMotion::Wheel(_)) { st.x.motion = XMotion::Rest; }
                 }
                 TouchEffect::Fling { id, horizontal, velocity } => {
+                    if !horizontal && self.coordinated_parent(id).is_some()
+                        && let Some(st) = self.scroll.scrolls.get_mut(&id)
+                    {
+                        st.mode = st.mode.to_momentum(-velocity.clamp(-8000.0, 8000.0));
+                        continue;
+                    }
                     let policy = self.overscroll(id);
                     let Some(st) = self.scroll.scrolls.get_mut(&id) else { continue };
                     let v = f64::from(velocity.clamp(-8000.0, 8000.0));
@@ -298,6 +304,16 @@ impl RuntimeCore {
                     if horizontal { st.x.set_coast(v) } else { st.mode = st.mode.to_momentum(v) }
                 }
                 TouchEffect::Pan { id, origin, horizontal, d } => {
+                    if !horizontal && let Some(outer) = self.coordinated_parent(id) {
+                        let target = origin - f64::from(d);
+                        let delta = target - self.scroll.scrolls[&id].offset;
+                        self.share_scroll(id, outer, delta, crate::ScrollSource::Direct);
+                        // Pan distances are absolute. Rebase for travel consumed by
+                        // the parent or clamped at the combined hard edge.
+                        let over = target - self.scroll.scrolls[&id].offset;
+                        let _ = step(self.pointer.touch_scroll_mut(), TouchEvent::Clamped { over });
+                        continue;
+                    }
                     let policy = self.overscroll(id);
                     let Some(st) = self.scroll.scrolls.get_mut(&id) else { continue };
                     let toward = if horizontal { st.x.toward(f64::from(d)) } else { -f64::from(d) };
@@ -338,6 +354,12 @@ impl RuntimeCore {
                     active = Some(false);
                 }
                 TouchEffect::Coast { id, horizontal, overflow, dt } => {
+                    if !horizontal && let Some(outer) = self.coordinated_parent(id) {
+                        let moving = self.share_coast(id, outer, overflow, dt);
+                        self.step_touch(TouchEvent::Settled { moving });
+                        active = Some(moving);
+                        continue;
+                    }
                     let policy = self.overscroll(id);
                     let moving = {
                         let Some(st) = self.scroll.scrolls.get_mut(&id) else { continue };
