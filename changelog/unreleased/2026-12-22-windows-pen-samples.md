@@ -1,0 +1,1 @@
+- Windows pen contacts now expose `TouchTool::Stylus` and available pressure in pointer and drag callbacks.

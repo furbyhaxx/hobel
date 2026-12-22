@@ -167,6 +167,7 @@ fn tablet_setting_change_area_matches_slate_and_interaction_mode() {
 fn windows_touch_core_distinguishes_finger_touch_from_pen_without_breaking_clicks() {
     struct State {
         clicks: usize,
+        sample: Option<crate::TouchSample>,
         seen_touch: Rc<Cell<bool>>,
         seen_hover_none: Rc<Cell<bool>>,
     }
@@ -178,6 +179,7 @@ fn windows_touch_core_distinguishes_finger_touch_from_pen_without_breaking_click
         col().size(200.0, 100.0).child(
             el().key("btn")
                 .size(120.0, 60.0)
+                .on_any_press(|s: &mut State, _, p, _| s.sample = p.touch)
                 .on_press(|s: &mut State| s.clicks += 1)
                 .child(text(if touch { "Touch targets" } else { "Mouse targets" })),
         )
@@ -186,7 +188,7 @@ fn windows_touch_core_distinguishes_finger_touch_from_pen_without_breaking_click
     let seen_touch = Rc::new(Cell::new(false));
     let seen_hover_none = Rc::new(Cell::new(false));
     let mut rt = Runtime::new(
-        State { clicks: 0, seen_touch: seen_touch.clone(), seen_hover_none: seen_hover_none.clone() },
+        State { clicks: 0, sample: None, seen_touch: seen_touch.clone(), seen_hover_none: seen_hover_none.clone() },
         view,
         (200.0, 100.0),
         Env::new(true, 1.0),
@@ -199,7 +201,7 @@ fn windows_touch_core_distinguishes_finger_touch_from_pen_without_breaking_click
         device_id: DeviceId::dummy(),
         phase,
         location: PhysicalPosition::new(40.0, 25.0),
-        force: None,
+        force: Some(winit::event::Force::Normalized(0.625)),
         id,
     };
 
@@ -224,6 +226,9 @@ fn windows_touch_core_distinguishes_finger_touch_from_pen_without_breaking_click
     assert!(!seen_touch.get(), "pen input leaves Cx::touch_controls false");
     assert!(!seen_hover_none.get(), "pen input leaves Cx::hover_none false");
     assert_eq!(rt.state.clicks, 2, "pen tap still clicks normally");
+    let sample = rt.state.sample.unwrap();
+    assert_eq!(sample.tool, crate::TouchTool::Stylus);
+    assert_eq!(sample.pressure, 0.625);
 
     // Synthetic touch outside a Win32 message defaults to finger touch.
     with_current_pointer_for_test(None, || {
@@ -234,6 +239,7 @@ fn windows_touch_core_distinguishes_finger_touch_from_pen_without_breaking_click
     rt.frame(0.0);
     assert!(seen_touch.get());
     assert_eq!(rt.state.clicks, 3);
+    assert!(rt.state.sample.is_none());
 }
 
 #[test]

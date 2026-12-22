@@ -103,9 +103,17 @@ pub(crate) fn touch_core_at(
     #[cfg(not(target_os = "windows"))]
     let pointer = crate::runtime::PrimaryPointer::Touch;
     #[cfg(target_os = "windows")]
-    let pen = crate::platform::win32::touch_input::current_pointer_is_pen();
-    #[cfg(not(target_os = "windows"))]
-    let pen = false;
+    if crate::platform::win32::touch_input::current_pointer_is_pen() {
+        let sample = crate::TouchSample {
+            tool: crate::TouchTool::Stylus,
+            pressure: touch.force.map_or(0.0, |force| force.normalized() as f32),
+            tilt: 0.0,
+            orientation: 0.0,
+        };
+        let pos = (touch.location.x as f32 / scale, touch.location.y as f32 / scale);
+        rt.touch_sample(app, touch.id, phase, pos, time, Some(sample));
+        return;
+    }
     rt.touch_with_pointer(
         app,
         touch.id,
@@ -114,7 +122,7 @@ pub(crate) fn touch_core_at(
         touch.location.y as f32 / scale,
         time,
         pointer,
-        pen,
+        false,
     );
 }
 

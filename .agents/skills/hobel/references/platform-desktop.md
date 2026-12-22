@@ -42,3 +42,7 @@ Read this reference when building desktop shells, multi-window apps, title bars,
 - On Windows and Linux, `CpuFirst::Auto` paints frame 1 immediately on CPU and swaps in the GPU asynchronously.
 - When launching a Windows app from an installer, strip `__COMPAT_LAYER` so `apphelp.dll` shims do not slow startup.
 - Use `hobel build macos --release` (or `scripts/mac-app` + `hobel-mac`) for macOS `.app` bundles.
+
+## Windows pen contacts
+
+`WM_POINTER` pen contacts report `TouchTool::Stylus` and normalized pressure when supplied by winit. The host uses a 4-point movement threshold. The winit contact carries no eraser flag, tilt or orientation. Ordinary mouse messages and unidentified contacts keep the existing paths.
