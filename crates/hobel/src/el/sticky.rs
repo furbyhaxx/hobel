@@ -12,6 +12,8 @@ pub(crate) enum StickyEdge { Top, Bottom, Left }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Sticky {
     pub edge: Option<StickyEdge>,
+    /// A mixed viewport header clips the other rows below its visible edge.
+    pub section: Option<SectionHeader>,
     pub inset: f32,
     /// `inset` counts from the element's bottom (`El::sticky_top_showing`).
     pub tail: bool,
@@ -21,6 +23,9 @@ pub(crate) struct Sticky {
     /// `El::stuck_reveal`: the parent's shift, in points, at which this element shows whole.
     pub reveal: Option<f32>,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum SectionHeader { Pinned, Floating }
 
 impl El {
     /// Hold this element `inset` points below the top of the nearest vertical scroll viewport
