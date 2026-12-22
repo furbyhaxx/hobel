@@ -411,6 +411,9 @@ impl MediaControls {
     }
 
     /// Installs or replaces the waker notified when OS media actions arrive.
+    ///
+    /// A UI waker only runs while the app's UI loop does. Android stops that loop while the app
+    /// is hidden, so a player that must answer in the background signals its own thread here.
     pub fn set_waker(&self, waker: hobel_core::Waker) {
         self.0.waker.set(waker);
         let gen_id = self.0.generation.load(Ordering::Acquire);

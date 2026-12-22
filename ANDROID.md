@@ -723,7 +723,7 @@ fn start(&mut self) {
     self.controls.set_playback(MediaPlaybackStatus::Playing, self.position, 1.0);
 }
 
-/// Call from `poll`. `set_waker` wakes the app when actions arrive.
+/// Call on your player thread each time the waker passed to `set_waker` fires.
 fn on_actions(&mut self) {
     for action in self.controls.take_actions() {
         match action {
@@ -748,6 +748,7 @@ fn user_pause(&mut self) {
 # }
 ```
 
+- **Answer on your player thread.** Android stops the UI loop while the app is hidden or the screen is off, so `poll` does not run then. Pass `set_waker` a waker that signals a thread of your own, and call `take_actions` there. A call or a headset button then pauses playback with the screen off.
 - **Ask before you play.** Android answers `request_focus()` later, with `MediaAction::FocusGained` or `MediaAction::FocusLost`. `has_focus()` is false until the answer arrives. A phone call refuses the request: stay paused and let the user try again.
 - **Acknowledge a system pause.** A call or a navigation prompt sends `Pause`. Stop output and publish `Paused`. When the interruption ends, the session sends `Play` once.
 - **Cancel on a user pause.** If the user pauses or opens another book during the interruption, call `cancel_resume()` so nothing restarts. Unplugged headphones, `Stop` and losing focus to another player cancel it too.
