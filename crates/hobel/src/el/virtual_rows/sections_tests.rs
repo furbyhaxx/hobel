@@ -54,13 +54,13 @@ fn view(_: &Feed, _: &mut Cx<Feed>) -> El {
                 ScrollSection::rows(0, |_, _| unreachable!(), |_, _| unreachable!()),
                 ScrollSection::rows(
                     100_000,
-                    |_, i| format!("post-{i}").into(),
+                    |_: &Feed, i| format!("post-{i}").into(),
                     |s, i| {
                         s.built.borrow_mut().push(i);
                         el().w_full().h(if i % 2 == 0 { 32.0 } else { 48.0 })
                     },
                 ),
-                ScrollSection::block("end", |s| {
+                ScrollSection::block("end", |s: &Feed| {
                     s.end_built.set(true);
                     el().w_full().h(64.0)
                 }),
