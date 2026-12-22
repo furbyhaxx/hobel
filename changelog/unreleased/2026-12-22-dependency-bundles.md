@@ -1,1 +1,0 @@
-- `hobel build` collects content-hashed assets from Cargo dependencies. The embedded macOS packager now accepts its CLI arguments. Android and iOS builds and runs also merge permissions, Kotlin or Swift sources and native library requirements from `[package.metadata.hobel]`.

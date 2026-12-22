@@ -1,1 +1,0 @@
-- Web canvas pointer and drag callbacks receive pen and eraser samples while keeping mouse-compatible pen routing.

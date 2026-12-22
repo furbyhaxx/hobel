@@ -5,6 +5,56 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.29 — 2026-12-22
+
+- Avoid a Vulkan driver crash during debug texture creation on x86_64 Android emulators by disabling Vulkan debug object names on that ABI.
+
+- Android and iOS Simulator debug reload sessions reject registered sources changed during packaging and recheck that literal files resolve beneath the config directory before each read.
+
+- `hobel build` collects content-hashed assets from Cargo dependencies. The embedded macOS packager now accepts its CLI arguments. Android and iOS builds and runs also merge permissions, Kotlin or Swift sources and native library requirements from `[package.metadata.hobel]`.
+
+- `Runtime::section_geometry` reports measured and estimated section extents, visible and mounted content, and pinned overlap without building offscreen items.
+
+- Stream debug tokens, assets and registered literal edits to Android over adb reverse and to iOS Simulator over loopback. The Android packager also detects Windows SDK and NDK tools.
+
+- Desktop sessions with registered literals check Rust-only fallback edits before replacing the running app. A failed check leaves the previous view open with an optional inline diagnostic.
+
+- Virtual row measurement updates now adjust a logarithmic number of indexed extents. Double-precision sums reduce accumulated rounding error in long lists.
+
+- Web canvas pointer and drag callbacks receive pen and eraser samples while keeping mouse-compatible pen routing.
+
+- Desktop debug runs can patch registered `hobel::dev_literal!` strings and numbers without invoking Cargo, with syntax diagnostics and an ordinary compiler fallback. Mobile Lab exercises live text, spacing and asset edits.
+
+- `El::coordinated_scroll()` on an inner list lets the outer page collapse first and takes any remaining distance. Scrolling back reveals the page after the inner list reaches its top.
+
+- Windows pen contacts now expose `TouchTool::Stylus` and available pressure in pointer and drag callbacks.
+
+- Add `AnchorSpec`, `anchor_target` and `anchor_follower`. Kit floating panels follow scrolling targets and hide when their targets leave the clip.
+
+- Mixed virtual lists report accessible item positions across row runs without counting headers, blocks or grid rows. An explicit `virtual_row_set_pos` still takes precedence.
+
+- Desktop debug apps can watch small binary assets with `[run] reload_assets`, receive complete snapshots with `AppHandle::watch_dev_reload` and show an optional status badge with `DevReload::overlay`.
+
+- Mixed viewport rows clip below pinned headers. `ScrollSection::collapsing_header` keeps a bottom strip visible and `ScrollSection::floating_header` expands when the user scrolls back.
+
+- Desktop debug runs can refresh flat TOML themes and use the token channel in either guarded hot mode or restart mode.
+
+- The iOS host recognizes Apple Pencil contacts with the 4-point pen threshold and forwards force, tilt and orientation to pointer and drag handlers.
+
+- Desktop `hobel run` in debug restart mode can watch a `[run] tokens` JSON file and send edits to the running app over authenticated loopback without invoking Cargo again.
+
+- `ScrollSection::grid` packs lazy equal-width tiles into measured scroll sections, with grid-wide accessible positions for item cells. `ScrollSection::sticky_header` pins a block until the next header takes over.
+
+- `El::touch_gesture_priority` lets a custom drag or scroll viewport take precedence over competing touch gestures on the same axis. Equal priorities preserve existing behavior. `El::touch_gesture_team` groups two-finger pan, pinch and rotation handlers along a hit path.
+
+- Added `mobile-lab`, a runnable journal with a horizontal site picker and 100,000 expandable sightings in a virtual feed.
+
+- Android uses the system movement threshold for single-finger taps and drags and the system double-tap interval for touch. Pens and erasers keep their 4-point threshold. Rebuild the Kotlin host and native library together for the new JNI callback.
+
+- Desktop `hobel run` hot mode now wakes on native source changes and batches repeated saves, with periodic checks for missed events and polling on hosts without a working file watcher.
+
+- `El::virtual_sections` mixes lazy `ScrollSection::block` banners and footers with `ScrollSection::rows` in one vertical scroll window. Sections share measured heights, scroll anchoring and overscan.
+
 ## v0.0.28 — 2026-12-21
 
 - Android: an `El::ime_cursor` caret marked `ImePurpose::Terminal` now gets a keyboard without suggestions, autocorrection, auto-capitals or learning (`TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | TYPE_TEXT_FLAG_NO_SUGGESTIONS`, `IME_FLAG_NO_PERSONALIZED_LEARNING`), so terminal apps no longer have shell input rewritten by the keyboard.

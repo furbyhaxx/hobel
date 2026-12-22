@@ -1,1 +1,0 @@
-* Desktop debug runs can patch registered `hobel::dev_literal!` strings and numbers without invoking Cargo, with syntax diagnostics and an ordinary compiler fallback. Mobile Lab exercises live text, spacing and asset edits.

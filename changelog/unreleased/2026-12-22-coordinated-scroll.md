@@ -1,1 +1,0 @@
-- `El::coordinated_scroll()` on an inner list lets the outer page collapse first and takes any remaining distance. Scrolling back reveals the page after the inner list reaches its top.

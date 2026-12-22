@@ -1,1 +1,0 @@
-- Mixed virtual lists report accessible item positions across row runs without counting headers, blocks or grid rows. An explicit `virtual_row_set_pos` still takes precedence.
