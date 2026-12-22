@@ -143,6 +143,10 @@ fn byte_at(text: &str, utf16: usize) -> Option<usize> {
 }
 
 impl RuntimeCore {
+    pub(crate) fn web_pointer_sample(&mut self, sample: Option<crate::TouchSample>) {
+        self.pointer.touch.sample = sample;
+    }
+
     /// An action whose handler may ask for what a browser allows only inside the input's event
     /// (the clipboard, a new tab, a menu, a dialog) or that routes keys and focus: it runs in a
     /// frame inside that event. The rest (a move's hover, enter and leave, what a frame reports

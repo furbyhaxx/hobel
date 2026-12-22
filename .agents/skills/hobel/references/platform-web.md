@@ -52,3 +52,7 @@ wasm-bindgen = "0.2"
 - `cargo check-wasm` and `cargo check-webgl` (fast checks inside a Hobel workspace).
 - `cargo lint-wasm` and `cargo lint-webgl` (strict warnings-denied checks).
 - Always test an interactive browser run (`hobel run -d web --open`) for canvas resize, keyboard/IME input, and dark mode before shipping.
+
+## Pen input
+
+Canvas pen input follows winit mouse routing. `PointerEvent::touch` and `Drag::touch` receive the current browser pen sample, including eraser identity when reported. Coalesced positions share the enclosing event sample. The browser controls gesture timing and exposes no system tap or press interval.

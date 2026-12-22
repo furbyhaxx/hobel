@@ -148,6 +148,8 @@ For a canvas that pans in a child and zooms in a parent, give both handlers `.to
 
 Windows `WM_POINTER` pen contacts report a `TouchTool::Stylus` sample and normalized pressure when available. Winit supplies no tilt, orientation or eraser distinction for these contacts.
 
+On the web, canvas pen events retain mouse routing and attach the current browser pressure, tilt, orientation and tool identity. Coalesced positions share the enclosing event sample.
+
 ### Motion, rendering, and materials
 
 - **Analytic springs:** `Spring::new(duration, bounce)` tracks retarget keeping exact position and
