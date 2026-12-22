@@ -54,7 +54,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
         &opts.defines,
     )?;
 
-    let bundle = Bundle::discover(opts, &pkg.manifest_path, &hobel_cfg, &flavor_features)?;
+    let bundle = Bundle::discover_build(opts, &pkg.manifest_path, &hobel_cfg, &flavor_features)?;
     match opts.target {
         BuildTarget::Desktop => build_desktop(
             &bundle,

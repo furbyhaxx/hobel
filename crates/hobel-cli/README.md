@@ -247,7 +247,9 @@ from Google and Maven Central for Kotlin compilation and D8. AAR resources
 require an Android Gradle app. Swift sources are individual files compiled
 together with the Apple SDK. Extra plist entries are strings with identifier
 keys and cannot replace generated keys. Review dependency permissions and
-native code before distribution.
+native code before distribution. If Android `run` automatically selects a
+device, discovery includes both supported ABIs. Set `[build.android].abis`
+to a single ABI to restrict discovery for a device-specific bridge.
 
 The version 1 `manifest.json` maps each logical ID to a BLAKE3 hex filename
 under `blake3`. Equal contents share a file beside the manifest. Desktop
