@@ -1,0 +1,1 @@
+* Desktop debug apps can watch small binary assets with `[run] reload_assets`, receive complete snapshots with `AppHandle::watch_dev_reload` and show an optional status badge with `DevReload::overlay`.

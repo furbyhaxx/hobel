@@ -35,6 +35,7 @@ enum Batch {
 pub(super) struct SourceWatch {
     backend: Backend,
     keys: BTreeMap<PathBuf, String>,
+    excluded: BTreeSet<PathBuf>,
     reconcile_at: Instant,
 }
 
@@ -97,8 +98,18 @@ impl SourceWatch {
         Self {
             backend,
             keys,
+            excluded: BTreeSet::new(),
             reconcile_at: Instant::now() + RECONCILE,
         }
+    }
+
+    pub(super) fn exclude(
+        &mut self,
+        sources: &mut Vec<(String, PathBuf)>,
+        server: &crate::dev::tokens::TokenServer,
+    ) {
+        server.exclude(sources);
+        self.excluded.extend(server.excluded_paths().cloned());
     }
 
     fn wait(&mut self) -> Batch {
@@ -142,13 +153,18 @@ impl SourceWatch {
             Batch::Rescan => *cache = FileCache::default(),
         }
         self.reconcile_at = Instant::now() + RECONCILE;
-        let Ok(mut next) = scan_sources(cache, &layout.source_entries()) else {
+        let scan = |cache: &mut FileCache| {
+            let mut files = layout.source_entries();
+            files.retain(|(_, path)| !self.excluded.contains(path));
+            scan_sources(cache, &files)
+        };
+        let Ok(mut next) = scan(cache) else {
             return false;
         };
         if current.keys().ne(next.keys()) {
             // Confirm additions and deletions after the editor has renamed its temporary file.
             thread::sleep(POLL);
-            let Ok(retry) = scan_sources(cache, &layout.source_entries()) else {
+            let Ok(retry) = scan(cache) else {
                 return false;
             };
             next = retry;
@@ -173,6 +189,9 @@ impl SourceWatch {
         }
         let mut sources = Vec::new();
         for path in paths {
+            if self.excluded.contains(&path) {
+                continue;
+            }
             let Some(key) = self.keys.get(&path) else {
                 if path.exists() {
                     return None;

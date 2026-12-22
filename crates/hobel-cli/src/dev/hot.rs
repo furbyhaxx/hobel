@@ -398,8 +398,12 @@ where
         ensure_workspace_lockfile(&cfg.meta.manifest_path, &cfg.meta.workspace_root)?;
 
         let layout = discover_layout(&cfg.meta.manifest_path)?;
-        let sources = layout.source_entries();
+        let tokens = crate::dev::tokens::TokenServer::for_run(&cfg)?;
+        let mut sources = layout.source_entries();
         let mut changes = changes::SourceWatch::new(&sources);
+        if let Some(server) = &tokens {
+            changes.exclude(&mut sources, server);
+        }
         let mut cache = FileCache::default();
         let mut baseline = scan_sources(&mut cache, &sources).map_err(|err| {
             CliError::new(format!("failed to scan project files: {err}"))
@@ -433,6 +437,9 @@ where
             h.apply_env(&mut cmd);
         }
 
+        if let Some(server) = &tokens {
+            server.apply_env(&mut cmd);
+        }
         let spawn_result = if interactive {
             ChildGuard::spawn_interactive(&mut cmd)
         } else {
