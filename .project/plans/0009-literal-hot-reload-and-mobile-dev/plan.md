@@ -5,15 +5,15 @@ document:
   title: "Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata"
   description: "Close the edit-to-visible gap below 100 ms for token/literal/asset changes, add device-selected Android/iOS dev tunnels to hobel CLI, and let crates declare bundled assets and native Kotlin/Swift bridges."
   status: "draft"
-  revision: 10
+  revision: 11
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:35:37+01:00"
+  updated_at: "2026-12-22T12:48:43+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 10
-      reason: "Keep the running app through failed Rust checks"
-      changes: ["Cover syntax, type and restart behavior with a real child process fixture"]
+    - revision: 11
+      reason: "Integrate device launch and dependency packaging"
+      changes: ["Track mobile validation and distinguish wire latency from presentation"]
 ---
 
 # Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata
@@ -32,8 +32,9 @@ Editing a color token, spacing value, copy string, or bundled asset updates a ru
 - **Done** — Declared reload assets carry their content hash and bytes beside tokens. The receiver verifies lengths and hashes before delivering one pending snapshot. App-owned `DevReload` exposes status and errors. Binary decoding remains an app responsibility.
 - **Done** — Desktop `[run] literals` and `hobel::dev_literal!` use stable string IDs. Only a registered full snapshot receiver can enable AST-checked literal patching. Test syntax recovery and value reversion in mobile-lab. Real latency measurements remain pending.
 - **Done** — With an active literal receiver, Rust-only compiler fallback uses Cargo check before replacing the app. A failed check preserves the last successful values. The CLI smoke fixture in `crates/hobel-cli/tests/desktop_reload.rs` records frames from a small protocol peer. It does not establish presented latency or cover linker failures.
-- **Now** — Slice 1: measure save-to-presentation latency, add asset and TOML support and implement compiler-free literal sites.
-- **Next** — Slice 2: Android `adb reverse` / iOS USB dev transport with build-ID verification and clean fallback.
+- **Done** — Desktop structural fallback, syntax and compiler recovery passed in a real CLI child. Warm save-to-receipt medians across 20 samples per input were 17.9 ms for TOML, 17.5 ms for a small asset and 35.4 ms for a string literal. These exclude rendering. Android debug launch uses adb reverse and compares the installed APK digest. Simulator launch isolation passed with stubbed Apple commands.
+- **Now** — Verify the Android journal, desktop frame timing and integrated metadata tests. The API 29 software emulator could not initialize a GPU surface.
+- **Next** — Exercise native Apple packaging and touch hardware. Physical iPhone reload requires a paired USB bridge for the authenticated stream. The simulator shares the desktop loopback framing.
 - **Later** — Slice 3: cross-crate asset, permission, and Kotlin/Swift bridge metadata discovery in `hobel-cli`.
 
 ## Implementation order and verification
@@ -79,12 +80,12 @@ Desktop Rust literal edits currently use the compiled patch or restart path. Mob
 
 **Goal:** bring the same live token/literal/asset/inspector loop to Android devices/emulators and iOS simulators/devices.
 
-- [ ] Extend `crates/hobel-cli/src/android.rs` for `hobel run -d android` and `hobel run -d <serial>`:
+- [x] Extend `crates/hobel-cli/src/android.rs` for `hobel run -d android` and `hobel run -d <serial>`:
   - Select target device via `devices.rs`, set up `adb -s <serial> reverse tcp:<port> tcp:<port>`, inject per-session random dev token + build fingerprint via launch intent extras (debug builds only).
   - Clean up `adb reverse --remove` reliably on Ctrl-C, crash, or exit.
-- [ ] Reject mismatched build fingerprints cleanly with an actionable message ("app build out of date — rebuilding APK").
+- [x] Reject mismatched build fingerprints cleanly with an actionable message ("app build out of date — rebuilding APK").
 - [ ] Support unrooted physical Android devices (never require `adb root`).
-- [ ] Wire the same dev-channel framing for iOS simulator (`127.0.0.1`) and prepare the framing for USB `usbmuxd` tunneling on physical iPhones (where binary code patching is blocked by code signing, making literal/token/asset reload especially valuable).
+- [x] Wire the same dev-channel framing for iOS simulator (`127.0.0.1`) and prepare the framing for USB `usbmuxd` tunneling on physical iPhones (where binary code patching is blocked by code signing, making literal/token/asset reload especially valuable).
 
 **Tests:**
 - Unit tests for device selection, build-ID mismatch handling, and tunnel teardown state machine (`hobel::machine`).

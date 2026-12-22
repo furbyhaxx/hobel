@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 17
+  revision: 18
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:24:43+01:00"
+  updated_at: "2026-12-22T12:48:43+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 17
-      reason: "Preserve DOM pen samples through winit mouse routing"
-      changes: ["Preserve DOM pen samples through winit mouse routing"]
+    - revision: 18
+      reason: "Record host and arena integration checks"
+      changes: ["Keep physical pen and native threshold validation explicit"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -33,8 +33,9 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 - **Done** — `El::touch_gesture_team(u32)` scopes two-finger pan, pinch and rotation to matching members along the hit path. `touch_gesture_team` tests channel sharing, decline and cancellation.
 - **Done** — `WM_POINTER` pens report `TouchTool::Stylus` and available pressure through the shared contact route. `windows_touch_core_distinguishes` checks that synthetic contacts do not inherit the sample.
 - **Done** — Web canvas pointer and drag callbacks receive the current pen sample without changing winit mouse routing or adding per-move JSON. Check the bridge pen regression and `pen_sample` angle conversion.
-- **Now** — Verify native contacts and thresholds on hardware and exercise the integrated controls. The platform matrix below distinguishes code paths from device evidence.
-- **Next** — Check an integrated custom control, allocation counts and physical-device replay.
+- **Done** — Android Kotlin and Rust builds, WebAssembly checking and 102 web fixture tests passed. The combined Windows run passed the touch routes including team arbitration. The custom mobile journal combines horizontal site selection with vertical scrolling.
+- **Now** — Run the complete gesture, arena, pointer and allocation filters alongside the merged scrolling changes.
+- **Next** — Exercise device-specific thresholds with real pen and touch hardware. Emulator input verifies dispatch but cannot establish physical ergonomics.
 
 ## Implementation order and verification
 

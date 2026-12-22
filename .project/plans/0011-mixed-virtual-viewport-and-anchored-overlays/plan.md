@@ -5,15 +5,15 @@ document:
   title: "Mixed-section virtual viewport (slivers) and leader/follower composited overlays"
   description: "Extend virtual_rows and virtual sticky headers into a unified mixed-section scroll viewport and add live-transform leader/follower anchoring so popovers and tooltips track scrolled targets without relayout."
   status: "draft"
-  revision: 10
+  revision: 11
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:39:10+01:00"
+  updated_at: "2026-12-22T12:48:43+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 10
-      reason: "Expose section geometry from the shared measured index"
-      changes: ["Track caller section indices including empty runs and account for pinned overlap"]
+    - revision: 11
+      reason: "Integrate viewport indexing and painted followers"
+      changes: ["Track clip handling, safe-area behavior and focus checks"]
 ---
 
 # Mixed-section virtual viewport (slivers) and leader/follower composited overlays
@@ -32,8 +32,9 @@ Apps can compose heterogeneous lazy content inside **one scroll container** — 
 - **Done** - `El::coordinated_scroll` on a bounded inner list uses the nearest vertical scroll parent. `runtime/scroll/handoff.rs` consumes outer distance first when advancing, inner distance first on reversal, and keeps one coast owner. Test with `cargo test -p hobel --lib -- scroll::handoff`.
 - **Done** - A Fenwick index updates affected extents as rows measure. Initial indexing, rekeys and global gap or estimate changes remain linear. The indexed sums use eight bytes per row, with logical coordinates converted back to f32. The oracle checks empty, fractional and repeated boundaries, and a million-row lookup checks the number of probes.
 - **Done** - `Runtime::section_geometry` reads the mounted range and cache, scroll, overlap and visible extents for a requested section without mounting it. The viewport slice uses the current measured index and active header edge.
-- **Now** - Verify the paired viewport benchmark, motion audit and integrated overlay checks. Record real-device cadence separately from headless measurements.
-- **Next** — Slice 2: keyed leader/follower composited overlay transform links.
+- **Done** — The mixed feed regression preserves the same reader pixel after a preceding measurement change and reorder. Set positions skip non-rows. Kit floating panels use AnchorSpec to follow the painted target and suppress clipped descendants.
+- **Now** — Check accessibility bounds, focus and keyboard avoidance after distinguishing window clipping from placement limits.
+- **Next** — Record the paired benchmark and motion audit alongside the Kit regression. Separate headless CPU results from physical presentation cadence.
 - **Later** - Add a frozen two-dimensional grid only for a concrete table or spreadsheet consumer.
 
 ## Implementation order and verification
@@ -68,7 +69,7 @@ The mixed stack shares a single height estimate. First key collection visits eve
   - [x] `ScrollSection::grid(name, count, columns, row_height, key, build)` packs lazily mounted cells in equal-width tracks.
 - [x] Compute `SectionGeometry { scroll_extent, visible_extent, cache_extent, overlap, mounted_range }` on demand from the current `ViewportSlice`, the shared row index and the mounted range.
 - [x] Add header-safe clipping (Flutter 3.50 `SliverClipRect` lesson): scrolling content clips to `viewport.top + pinned_overlap` so items never bleed behind translucent pinned headers without clipping the header itself.
-- [ ] Preserve scroll anchoring (`runtime/scroll/anchor.rs`) when an earlier section's estimated extent is corrected by real measurement, and report AccessKit `size_of_set` / `position_in_set` without mounting unmounted rows.
+- [x] Preserve scroll anchoring (`runtime/scroll/anchor.rs`) when an earlier section's estimated extent is corrected by real measurement, and report AccessKit `size_of_set` / `position_in_set` without mounting unmounted rows.
 
 **Tests:**
 - Integration test mixing `StickyHeader` + `VirtualGrid` (10,000 cells) + `VirtualRows` (100,000 variable-height rows) + `Block` footer: verifies ≤ 200 mounted items, zero scroll jump when estimates refine, hit-test accuracy, header-safe clipping, and AccessKit set counts.
@@ -80,10 +81,10 @@ The mixed stack shares a single height estimate. First key collection visits eve
 
 **Goal:** let overlays track moving or scrolling anchors at paint/compositing time via live transforms, with consistent hit testing, clipping, focus, and unmount handling.
 
-- [ ] Add `El::anchor_target(key: impl Into<Key>)` and `El::anchor_follower(target: impl Into<Key>, spec: AnchorSpec)` (placement, offset, viewport-flip bounds, hide-when-target-clipped).
-- [ ] Resolve follower screen position during paint/live-transform step from the leader's presented transform (after scroll + active springs) without triggering a view rebuild or Taffy relayout (`Tx::live_only()` path).
+- [x] Add `El::anchor_target(key: impl Into<Key>)` and `El::anchor_follower(target: impl Into<Key>, spec: AnchorSpec)` (placement, offset, viewport-flip bounds, hide-when-target-clipped).
+- [x] Resolve follower screen position during paint/live-transform step from the leader's presented transform (after scroll + active springs) without triggering a view rebuild or Taffy relayout (`Tx::live_only()` path).
 - [ ] Apply the same resolved transform to `HitState` hit-test bounds, AccessKit bounds, and focus ring so pointer/keyboard interaction matches visual position frame-for-frame.
-- [ ] Cleanly hide or notify when the leader unmounts or scrolls outside its clip rect.
+- [x] Cleanly hide or notify when the leader unmounts or scrolls outside its clip rect.
 
 **Tests:**
 - Scroll-while-popover-open test verifying 0 view rebuilds and 0 Taffy layouts during scroll frames, while hit-testing the popover button at its new scrolled coordinates succeeds.
