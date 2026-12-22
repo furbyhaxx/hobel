@@ -5,8 +5,8 @@ use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
-use crate::build_cmd::apply_define_envs;
 use crate::CliError;
+use crate::build_cmd::apply_define_envs;
 
 const DRIVER: &str = include_str!("../../../scripts/android_app.py");
 const CHECKER: &str = include_str!("../../../scripts/check_android_so.py");
@@ -15,10 +15,11 @@ pub(crate) const MANIFEST: &str = include_str!("../../../scripts/android-manifes
 
 const BOOTSTRAP: &str = r#"
 import json, sys, types
-checker, capabilities, driver, template = json.load(sys.stdin)
-for name, source in [('check_android_so', checker), ('android_capabilities', capabilities), ('android_app', driver)]:
+checker, capabilities, reload_source, driver, template, session = json.load(sys.stdin.buffer)
+for name, source in [('check_android_so', checker), ('android_capabilities', capabilities), ('android_reload', reload_source), ('android_app', driver)]:
     module = sys.modules[name] = types.ModuleType(name)
     exec(compile(source, name + '.py', 'exec'), module.__dict__)
+module.RELOAD_SESSION = session
 sys.exit(module.main(['hobel', *sys.argv[1:]], template))
 "#;
 
@@ -34,7 +35,17 @@ pub(crate) fn invoke_with_defines(
     args: impl IntoIterator<Item = impl AsRef<OsStr>>,
     defines: &BTreeMap<String, String>,
 ) -> Result<i32, CliError> {
+    invoke_with_reload(mode, args, defines, None)
+}
+
+pub(crate) fn invoke_with_reload(
+    mode: &str,
+    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+    defines: &BTreeMap<String, String>,
+    server: Option<&crate::dev::tokens::TokenServer>,
+) -> Result<i32, CliError> {
     let mut cmd = Command::new("python3");
+    cmd.env("PYTHONUTF8", "1");
     cmd.args(["-B", "-c", BOOTSTRAP, mode])
         .args(args)
         .stdin(Stdio::piped());
@@ -45,7 +56,12 @@ pub(crate) fn invoke_with_defines(
         ))
     })?;
     let sent = child.stdin.take().map(|mut stdin| -> io::Result<()> {
-        serde_json::to_writer(&mut stdin, &[CHECKER, CAPABILITIES, DRIVER, MANIFEST])?;
+        let reload = include_str!("../../../scripts/android_reload.py");
+        let session = server.map(|server| (server.addr.port(), &server.secret));
+        serde_json::to_writer(
+            &mut stdin,
+            &(CHECKER, CAPABILITIES, reload, DRIVER, MANIFEST, session),
+        )?;
         stdin.flush()
     });
     let status = child

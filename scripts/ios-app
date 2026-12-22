@@ -33,6 +33,9 @@
 #   --install                     Install and launch on the booted iOS Simulator (sim targets only)
 #   -h, --help                    Show this help and exit
 set -euo pipefail
+reload_addr="${HOBEL_SIM_ADDR:-}"
+reload_secret="${HOBEL_SIM_SECRET:-}"
+unset HOBEL_SIM_ADDR HOBEL_SIM_SECRET
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MANIFEST_PATH="$ROOT/Cargo.toml"
@@ -523,5 +526,11 @@ if [ "$INSTALL_SIM" -eq 1 ]; then
   echo "Installing $APP_DIR on booted iOS Simulator..."
   xcrun simctl install booted "$APP_DIR"
   echo "Launching $BUNDLE_ID..."
-  xcrun simctl launch booted "$BUNDLE_ID"
+  if [[ "$PROFILE" == debug && -n "$reload_addr" && -n "$reload_secret" ]]; then
+    SIMCTL_CHILD_HOBEL_DEV_TOKENS_ADDR="$reload_addr" \
+    SIMCTL_CHILD_HOBEL_DEV_TOKENS_SECRET="$reload_secret" \
+      xcrun simctl launch --terminate-running-process --console-pty booted "$BUNDLE_ID"
+  else
+    xcrun simctl launch booted "$BUNDLE_ID"
+  fi
 fi

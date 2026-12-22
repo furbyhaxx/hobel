@@ -196,3 +196,35 @@ fn literal_only_edits_round_trip_with_syntax_recovery_and_revert() {
     assert!(!line.contains("world"));
     assert!(!server.try_literals(&registered, &baseline, &src("fn other() {}")));
 }
+
+#[test]
+fn mobile_watcher_keeps_last_good_values_across_structural_changes() {
+    let fixture = Fixture::new();
+    let mut files = fixture.sources();
+    let path = fixture.0.with_extension("rs");
+    let original = r#"fn body() { let a = hobel::dev_literal!(s.dev, "label", "hello"); }"#;
+    fs::write(&path, original).expect("source");
+    files.literals.push(path.clone());
+    files.mobile_baseline = Some(files.literal_snapshot().expect("baseline"));
+    let server = TokenServer::start(files).expect("server");
+    let mut session = connect(&server, &server.secret);
+    session.get_mut().write_all(b"L").expect("capability");
+    let mut line = String::new();
+    session.read_line(&mut line).expect("initial");
+    for (source, expected) in [
+        (original.replace("hello", "world"), "world"),
+        ("fn changed() {}".into(), "Structural edit"),
+        (original.into(), "one"),
+    ] {
+        fs::write(&path, source).expect("edit");
+        line.clear();
+        session.read_line(&mut line).expect("frame");
+        assert!(line.contains(expected), "{line}");
+        if expected == "Structural edit" {
+            assert!(line.contains("world"));
+        }
+    }
+    assert!(!line.contains("world"));
+    drop(server);
+    fs::remove_file(path).expect("cleanup");
+}

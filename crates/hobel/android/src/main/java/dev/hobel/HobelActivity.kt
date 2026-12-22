@@ -118,6 +118,9 @@ open class HobelActivity : Activity() {
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (debuggable && intent?.component?.className == INSPECT_ACTIVITY) {
             // The debug manifest protects this alias with android.permission.DUMP.
+            intent.getStringExtra("hobel.dev.secret")?.let { secret ->
+                hobelView.startDevReload(debuggable, intent.getIntExtra("hobel.dev.port", 0), secret)
+            }
             val port = intent.getIntExtra("hobel.inspect.port", 0)
             val token = intent.getStringExtra("hobel.inspect.token")
             if (token != null) hobelView.startInspector(debuggable, port, token)

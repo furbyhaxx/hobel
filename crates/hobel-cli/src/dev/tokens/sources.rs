@@ -6,6 +6,7 @@ const ASSET_BYTES: usize = 768 * 1024;
 #[derive(Clone)]
 pub(super) struct Sources {
     theme: Option<PathBuf>,
+    pub(super) mobile_baseline: Option<crate::watch::Snapshot>,
     pub(super) literals: Vec<PathBuf>,
     assets: BTreeMap<String, PathBuf>,
 }
@@ -34,6 +35,7 @@ impl Sources {
         }
         Ok(Self {
             theme,
+            mobile_baseline: None,
             literals: Vec::new(),
             assets: files,
         })
@@ -41,6 +43,53 @@ impl Sources {
 
     pub(super) fn files(&self) -> impl Iterator<Item = &PathBuf> {
         self.theme.iter().chain(self.assets.values())
+    }
+
+    pub(super) fn watched(&self) -> impl Iterator<Item = &PathBuf> {
+        self.files().chain(
+            self.literals
+                .iter()
+                .filter(|_| self.mobile_baseline.is_some()),
+        )
+    }
+
+    pub(super) fn literal_snapshot(&self) -> io::Result<crate::watch::Snapshot> {
+        let mut budget = 4 * 1024 * 1024;
+        self.literals
+            .iter()
+            .enumerate()
+            .map(|(i, path)| {
+                let bytes = read(path, budget)?;
+                budget -= bytes.len();
+                Ok((format!("site-{i}.rs"), bytes))
+            })
+            .collect()
+    }
+
+    pub(super) fn update_mobile(&self, overrides: &super::Overrides) -> io::Result<()> {
+        use crate::guard::literals::{Edit, classify};
+        let Some(base) = &self.mobile_baseline else {
+            return Ok(());
+        };
+        let mut patch = overrides
+            .snapshot
+            .lock()
+            .map_err(|_| io::Error::other("reload channel closed"))?;
+        let edit = self
+            .literal_snapshot()
+            .map(|next| classify(&base.keys().cloned().collect(), base, &next));
+        patch.error = match edit {
+            Ok(Edit::Values(values)) => {
+                patch.values = values;
+                None
+            }
+            Ok(Edit::Syntax(message)) => Some(message.chars().take(240).collect()),
+            Ok(Edit::Compile) => {
+                Some("Structural edit. Restart hobel run to rebuild the mobile app.".into())
+            }
+            Err(_) => Some("Cannot read literal sites. Keeping previous values.".into()),
+        };
+        Ok(())
     }
 
     pub(super) fn content(&self) -> io::Result<Content> {

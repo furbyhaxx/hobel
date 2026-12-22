@@ -52,10 +52,7 @@ impl TokenServer {
         desktop: bool,
     ) -> Result<Option<Self>, CliError> {
         let run = &cfg.hobel_config.run;
-        if run.tokens.is_none()
-            && run.reload_assets.is_empty()
-            && (!desktop || run.literals.is_empty())
-        {
+        if run.tokens.is_none() && run.reload_assets.is_empty() && run.literals.is_empty() {
             return Ok(None);
         }
         if !enabled {
@@ -68,8 +65,9 @@ impl TokenServer {
             .unwrap_or(&cfg.meta.crate_dir);
         Sources::new(base, run.tokens.as_deref(), &run.reload_assets)
             .and_then(|mut sources| {
-                if desktop {
-                    sources.literals = run.literals.iter().map(|path| base.join(path)).collect();
+                sources.literals = run.literals.iter().map(|path| base.join(path)).collect();
+                if !desktop && !sources.literals.is_empty() {
+                    sources.mobile_baseline = Some(sources.literal_snapshot()?);
                 }
                 Self::start(sources)
             })
@@ -243,7 +241,7 @@ fn watch(
     sources: &Sources,
     signal: mpsc::SyncSender<()>,
 ) -> notify::Result<notify::RecommendedWatcher> {
-    let targets: Vec<_> = sources.files().cloned().collect();
+    let targets: Vec<_> = sources.watched().cloned().collect();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         if let Ok(event) = event
             && !event.need_rescan()
@@ -254,7 +252,7 @@ fn watch(
         let _ = signal.try_send(());
     })?;
     let parents: std::collections::BTreeSet<_> =
-        sources.files().filter_map(|f| f.parent()).collect();
+        sources.watched().filter_map(|f| f.parent()).collect();
     for parent in parents {
         watcher.watch(parent, RecursiveMode::NonRecursive)?;
     }
@@ -285,7 +283,7 @@ fn serve(
     let mut notified = true;
     while !closed.load(Ordering::Acquire) {
         let stamps = sources
-            .files()
+            .watched()
             .map(|path| {
                 let meta = path.symlink_metadata().ok()?;
                 Some((meta.is_file(), meta.len(), meta.modified().ok()?))
@@ -307,6 +305,9 @@ fn serve(
                 error = Some("Invalid theme or asset. Keeping previous values.");
             }
             Err(_) => {}
+        }
+        if sources.mobile_baseline.is_some() && overrides.connected.load(Ordering::Acquire) {
+            sources.update_mobile(overrides)?;
         }
         let line = {
             let patch = overrides

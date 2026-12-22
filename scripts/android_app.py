@@ -21,6 +21,9 @@ from typing import TypedDict
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import android_capabilities as capabilities
+import android_reload
+
+RELOAD_SESSION: tuple[int, str] | None = None
 from android_capabilities import AndroidError
 from check_android_so import verify_android_so
 
@@ -83,6 +86,9 @@ def installed_dirs(root: Path | None, prefix: str = "") -> list[Path]:
 
 
 def executable(path: Path | None) -> Path | None:
+    if path is not None and os.name == "nt":
+        return next((p for ext in (".exe", ".bat", ".cmd")
+                     if (p := Path(str(path) + ext)).is_file()), None)
     return (
         path
         if path is not None and path.is_file() and os.access(path, os.X_OK)
@@ -143,7 +149,7 @@ class Toolchain:
             if ndk_env
             else installed_dirs(sdk / "ndk" if sdk else None)
         )
-        host = {"Linux": "linux-x86_64", "Darwin": "darwin-x86_64"}.get(
+        host = {"Linux": "linux-x86_64", "Darwin": "darwin-x86_64", "Windows": "windows-x86_64"}.get(
             platform.system()
         )
         ndk_bins = (
@@ -272,6 +278,8 @@ def command(
     capture: bool = False,
     label: str | None = None,
 ) -> str:
+    if os.name == "nt" and isinstance(argv[0], Path) and not argv[0].suffix:
+        argv = [executable(argv[0]) or argv[0], *argv[1:]]
     result = subprocess.run(
         argv,
         cwd=cwd,
@@ -445,11 +453,11 @@ def rust_library(
     profile: str,
     features: list[str],
 ) -> Path:
-    clang = ndk / f"{target}{MIN_API}-clang"
+    clang = executable(ndk / f"{target}{MIN_API}-clang") or ndk / f"{target}{MIN_API}-clang"
     target_env = target.replace("-", "_")
     env = os.environ | {
         f"CC_{target_env}": str(clang),
-        f"AR_{target_env}": str(ndk / "llvm-ar"),
+        f"AR_{target_env}": str(executable(ndk / "llvm-ar") or ndk / "llvm-ar"),
         f"CARGO_TARGET_{target_env.upper()}_LINKER": str(clang),
     }
     print(f"Building {app.package['name']} ({target}, {profile})…", flush=True)
@@ -1090,7 +1098,7 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
     profile = (
         "release"
         if args.release
-        else ("debug-unoptimized" if args.unoptimized_dev else "debug")
+        else ("debug-unoptimized" if args.unoptimized_dev or setting("HOBEL_ANDROID_UNOPTIMIZED_DEV") == "1" else "debug")
     )
     out = args.out or app.target_dir / "android" / app.package["name"] / abi
     if args.out is None and args.release:
@@ -1173,6 +1181,11 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
             print(f"Built AAB: {aab_out}", flush=True)
         apk.replace(apk_out)
     print(f"Built APK: {apk_out}", flush=True)
+    if adb and args.launch and RELOAD_SESSION and not args.release:
+        if manifest.find(f"application/activity-alias[@{A}name='{INSPECT_ALIAS}']") is None:
+            raise AndroidError("live reload needs the debug HobelActivity alias")
+        android_reload.run(adb, app_id, apk_out, *RELOAD_SESSION)
+        return
     if adb and args.install:
         command(
             [*adb, "install", "-r", apk_out],

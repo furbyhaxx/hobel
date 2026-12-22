@@ -848,6 +848,10 @@ open class HobelView(
         mainHandler.post(inspectWakeRunnable)
     }
 
+    internal fun startDevReload(debuggable: Boolean, port: Int, secret: String) {
+        nativeStartDevReload(debuggable, port, secret)
+    }
+
     internal fun startInspector(debuggable: Boolean, port: Int, token: String) {
         nativeStartInspector(debuggable, port, token)
     }
@@ -1410,6 +1414,7 @@ open class HobelView(
         downloadsDir: String?,
         languageTags: String,
     )
+    private external fun nativeStartDevReload(debuggable: Boolean, port: Int, secret: String)
     private external fun nativeStartInspector(debuggable: Boolean, port: Int, token: String)
     private external fun nativeInspectWake()
     private external fun nativeLocalesChanged(languageTags: String)

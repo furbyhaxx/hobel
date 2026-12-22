@@ -36,3 +36,8 @@ cargo run -p mobile-lab -- --script examples/mobile-lab/totals.json --at 1 --sna
 ```
 
 For a live file edit, append `-- --realtime --script expanded.json --at 10 --snap live.png` to the CLI command above. The CLI starts the app in this example directory. Edit the accent after the first two seconds and before the final capture. Check that the new color appears and record 4 still shows Headland with seven birds.
+
+For Android, run `hobel run -d android` from this directory. On macOS with a booted
+iOS Simulator use `hobel run -d simulator`. Expand a record, then change the accent
+in `tokens.json`, the text in `region.txt`, or the title at the `journal.title` site in
+`src/lib.rs`. The record should remain expanded. Relaunch for structural Rust edits.

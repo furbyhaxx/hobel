@@ -291,7 +291,10 @@ fn run_android_target(
         &cfg.app,
         &[],
     );
-    let code = crate::android::invoke_with_defines("run", packager_args, &cfg.app.defines)?;
+    let server = tokens::TokenServer::for_mobile(cfg)?;
+    let code = crate::android::invoke_with_reload(
+        "run", packager_args, &cfg.app.defines, server.as_ref(),
+    )?;
     if code == 0 {
         Ok(())
     } else {
@@ -339,7 +342,8 @@ fn run_ios_target(args: &RunArgs, cfg: &ResolvedRunConfig, cwd: &Path) -> Result
         &cfg.app,
         &[],
     );
-    crate::apple::run_ios_app(&ios_args, cwd)
+    let server = tokens::TokenServer::for_mobile(cfg)?;
+    crate::apple::run_ios_session(&ios_args, cwd, server.as_ref())
 }
 
 #[cfg(test)]

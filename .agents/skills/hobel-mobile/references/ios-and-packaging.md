@@ -52,3 +52,13 @@ scripts/ios-lib examples/ios-hello       # produces target/ios/HobelView.xcframe
 ## Pencil input
 
 UIKit identifies Apple Pencil contacts as `TouchTool::Stylus` with a 4-point drag threshold. Read `Drag::touch` or `PointerEvent::touch` for force, tilt from perpendicular and clockwise orientation from screen up. Synthetic cancellation carries no sample.
+
+## Live edits in debug apps
+
+Register `AppHandle::watch_dev_reload` on ready. Configure `[run]` tokens, reload_assets
+and literals as in `examples/mobile-lab`. Use `hobel run -d <serial>` with USB debugging
+or `hobel run -d simulator` on a Mac. Keep the CLI attached. Android uses an ephemeral
+adb reverse port and the protected debug alias. Set a random 64-character hex
+`HOBEL_INSPECT_TOKEN` to enable the inspector alongside reload. Rerun for structural
+edits. Physical iPhone USB reload requires a separate paired bridge. Release apps skip
+reload. Windows builds need Kotlin and the JDK on PATH and ANDROID_HOME set.

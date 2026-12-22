@@ -1,4 +1,4 @@
-//! Optional desktop dev token snapshots. Only the receiving worker touches the socket.
+//! Optional dev token snapshots. Only the receiving worker touches the socket.
 use std::collections::BTreeMap;
 
 use super::AppHandle;
@@ -166,7 +166,9 @@ mod desktop {
             }
         }
         writeln!(stream, "{secret}")?;
-        if std::env::var_os("HOBEL_DEV_LITERALS").is_some() {
+        if cfg!(any(target_os = "android", target_os = "ios"))
+            || std::env::var_os("HOBEL_DEV_LITERALS").is_some()
+        {
             stream.write_all(if literals { b"L" } else { b"T" })?;
         }
         let mut input = BufReader::new(stream);

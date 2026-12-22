@@ -62,6 +62,14 @@ pub fn run_mac_app(args: &[String], cwd: &Path) -> Result<(), CliError> {
 
 /// Runs the embedded `scripts/ios-app` driver on macOS.
 pub fn run_ios_app(args: &[String], cwd: &Path) -> Result<(), CliError> {
+    run_ios_session(args, cwd, None)
+}
+
+pub(crate) fn run_ios_session(
+    args: &[String],
+    cwd: &Path,
+    server: Option<&crate::dev::tokens::TokenServer>,
+) -> Result<(), CliError> {
     if !cfg!(target_os = "macos") {
         return Err(CliError::new(
             "iOS builds require a macOS host with Xcode and the iOS SDK installed",
@@ -77,11 +85,14 @@ pub fn run_ios_app(args: &[String], cwd: &Path) -> Result<(), CliError> {
         ))
     })?;
 
-    let status = Command::new("bash")
-        .arg(&tmp_script)
-        .args(args)
-        .current_dir(cwd)
-        .status();
+    let mut cmd = Command::new("bash");
+    cmd.env_remove("HOBEL_SIM_ADDR")
+        .env_remove("HOBEL_SIM_SECRET");
+    if let Some(server) = server {
+        cmd.env("HOBEL_SIM_ADDR", server.addr.to_string())
+            .env("HOBEL_SIM_SECRET", &server.secret);
+    }
+    let status = cmd.arg(&tmp_script).args(args).current_dir(cwd).status();
     fs::remove_file(&tmp_script).ok();
 
     let status = status.map_err(|err| CliError::new(format!("failed to run ios-app: {err}")))?;

@@ -70,6 +70,31 @@ For a desktop debug run set `literals = ["src/lib.rs"]` under `[run]`, register 
 
 Only literal edits matching the compiled syntax and type bypass compilation. Editing a site ID or expression, changing structure or touching unregistered files uses the usual compile path. The previous view stays visible while you repair a syntax error in a registered file. Non-debug builds expand the macro to its fallback literal.
 
+### Live edits on a device
+
+With the same debug configuration and callback, use `hobel run -d android` or
+`hobel run -d <serial>` on a USB-debugging device or emulator. Run `hobel devices`
+to find its serial. The CLI builds the APK, compares its SHA-256 with the installed
+base APK when readable, and installs a replacement if needed. A fresh loopback
+port and launch secret reach the app through the debug-only, DUMP-protected
+activity alias. Root access is unnecessary. Keep the terminal open for logs.
+Set `HOBEL_INSPECT_TOKEN` to a random 32-byte hex string before launch to enable
+`hobel inspect --device android:<serial>` from a second terminal with the same token.
+Ctrl-C detaches. The session removes only its own reverse mapping on exit.
+
+On Windows, put the Kotlin command-line compiler and JDK on PATH and set
+`ANDROID_HOME` to the SDK root. Set `HOBEL_ANDROID_UNOPTIMIZED_DEV=1` to use
+Cargo's unoptimized development profile for faster initial builds.
+
+On a Mac, `hobel run -d simulator` uses the booted iOS simulator's loopback
+interface and keeps its console attached. A physical iPhone still needs a
+paired USB bridge that forwards the same authenticated stream. Physical iOS
+code patching is unsupported.
+
+The mobile watcher checks up to 4 MiB of registered Rust sources in total.
+A structural edit keeps the previous UI and requests a fresh `hobel run`.
+Restart for changes outside registered inputs. Release builds skip this channel.
+
 ## Inspect a running app
 
 ```sh

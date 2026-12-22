@@ -37,6 +37,8 @@ pub(crate) mod dev_state;
 mod dev_tokens;
 mod handle;
 mod hooks;
+#[cfg(all(debug_assertions, any(target_os = "android", target_os = "ios")))]
+pub(crate) mod mobile_reload;
 mod observability;
 mod options;
 mod quit_request;

@@ -54,6 +54,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
 
         let mut methods = vec![
             jni_method(c"nativeInit", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", native_init as *const () as *mut c_void),
+            jni_method(c"nativeStartDevReload", c"(ZILjava/lang/String;)V", native_start_dev_reload as *const () as *mut c_void),
             jni_method(c"nativeStartInspector", c"(ZILjava/lang/String;)V", native_start_inspector as *const () as *mut c_void),
             jni_method(c"nativeInspectWake", c"()V", native_inspect_wake as *const () as *mut c_void),
             jni_method(c"nativeSurfaceCreated", c"(Landroid/view/Surface;IIFZZ)Z", native_surface_created as *const () as *mut c_void),
@@ -312,6 +313,26 @@ unsafe extern "system" fn native_init(
         }
         system_api::sync_bars_appearance();
     })
+}
+
+unsafe extern "system" fn native_start_dev_reload(
+    _env: *mut JNIEnv,
+    _: jobject,
+    _debuggable: jboolean,
+    _port: jint,
+    _token: jstring,
+) {
+    #[cfg(debug_assertions)]
+    jni_guard((), || {
+        if _debuggable != JNI_TRUE {
+            return;
+        }
+        let Ok(port) = u16::try_from(_port) else { return };
+        // SAFETY: the string and environment belong to this call on the Android UI thread.
+        if let Some(secret) = unsafe { bridge::from_jstring(_env, _token) } {
+            crate::app::mobile_reload::set_android(port, secret);
+        }
+    });
 }
 
 unsafe extern "system" fn native_start_inspector(
