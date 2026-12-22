@@ -34,7 +34,7 @@ Hobel's Android host (`dev.hobel.HobelActivity` + `dev.hobel.HobelView`) is **An
 
 ## System bar icons
 
-Use `Tx::set_system_bars_appearance(SystemBarsAppearance::both(SystemBarIcons::Light))` for white icons over a dark background. `Dark` requests dark icons over a light surface (Android calls this the light-appearance flag). For different backgrounds use `SystemBarsAppearance::new(status, navigation)`. Restore `SystemBarsAppearance::AUTO` to follow the OS. Set the policy when the theme changes, independently of bar visibility. It survives rotation, immersive mode and activity recreation. Only Android applies it to native bars; desktop, iOS and web record the request. The gallery's System bar icons page shows every combination over light, dark and split surfaces.
+Use `Tx::set_system_bars_appearance(SystemBarsAppearance::both(SystemBarIcons::Light))` for white icons over a dark background. `Dark` requests dark icons over a light surface (Android calls this the light-appearance flag). For different backgrounds use `SystemBarsAppearance::new(status, navigation)`. Restore `SystemBarsAppearance::AUTO` to follow the OS. Set the policy when the theme changes, independently of bar visibility. It survives rotation, immersive mode and activity recreation. A recreated activity restarts the app at its first page with the old policy still applied, so set the policy for that page from `App::on_ready`. Only Android applies it to native bars; desktop, iOS and web record the request. The gallery's System bar icons page shows every combination over light, dark and split surfaces.
 
 ## Media focus and interruption
 
