@@ -222,6 +222,7 @@ pub(in crate::runtime) struct Touch {
     /// Host-supplied long-press delay in seconds (`None` uses [`LONG_PRESS`]).
     long_press: Option<f64>,
     finger_slop: Option<f32>,
+    double_tap_secs: Option<f64>,
     hold_command: Option<TouchHoldCommand>,
     /// [`Drag::data`] kept across an `El::on_edge_drag` gesture's phases.
     pub(in crate::runtime) edge_data: f32,
@@ -299,10 +300,16 @@ impl RuntimeCore {
         self.pointer.touch.policy = policy;
     }
 
-    /// Logical points for future single-finger contacts. Active contacts retain their down-time value.
+    /// Logical points and tap interval for future presses. Active contacts keep their initial slop.
     #[cfg(any(target_os = "android", test))]
-    pub(crate) fn set_touch_slop(&mut self, points: Option<f32>) {
+    pub(crate) fn set_touch_settings(&mut self, points: Option<f32>, double_tap_secs: Option<f64>) {
         self.pointer.touch.finger_slop = points.filter(|p| p.is_finite() && *p > 0.0);
+        self.pointer.touch.double_tap_secs = double_tap_secs.filter(|s| s.is_finite() && *s > 0.0);
+    }
+
+    pub(super) fn press_interval(&self, touch: bool) -> f64 {
+        if touch { self.pointer.touch.double_tap_secs.unwrap_or(self.double_click_interval) }
+        else { self.double_click_interval }
     }
 
     /// Configures the touch long-press delay in seconds (for example from Android's
@@ -427,7 +434,13 @@ impl RuntimeCore {
             if self.subtree_exiting(i) || !self.allowed(i) {
                 break;
             }
-            if let Some(g) = self.tree.nodes[i].handlers.gestures.as_deref() {
+            if let Some(g) = self.tree.nodes[i].handlers.gestures.as_deref()
+                && (g.wheel.is_some() || g.magnify.is_some() || g.rotate.is_some())
+                && targets.team.is_none_or(|team| g.touch_team == Some(team))
+            {
+                if !targets.any() {
+                    targets.team = g.touch_team;
+                }
                 targets.wheel |= g.wheel.is_some();
                 targets.magnify |= g.magnify.is_some();
                 targets.rotate |= g.rotate.is_some();
@@ -441,6 +454,11 @@ impl RuntimeCore {
     }
 
     fn apply_touch_effects(&mut self, app: &dyn ViewDriver, effects: Effects<TouchEffect>) {
+        // Only Began needs the filter. Ended uses the owners already locked by each channel.
+        let team = match &self.pointer.touch.state {
+            TouchState::TwoFinger(pair) => pair.team,
+            _ => None,
+        };
         for effect in effects {
             match effect {
                 TouchEffect::CancelHold => self.cancel_touch_hold(),
@@ -488,18 +506,21 @@ impl RuntimeCore {
                     self.touch_wheel_event_at(
                         crate::WheelEvent::new(dx, dy).at(mid.0, mid.1).phase(phase).precise(true).touch(true),
                         hit,
+                        team,
                     );
                 }
                 TouchEffect::EmitMagnify { delta, mid, hit, phase } => {
                     self.magnify_event_at(
                         crate::MagnifyEvent::new(delta).at(mid.0, mid.1).phase(phase),
                         hit,
+                        team,
                     );
                 }
                 TouchEffect::EmitRotate { degrees, mid, hit, phase } => {
                     self.rotate_event_at(
                         crate::RotateEvent::new(degrees).at(mid.0, mid.1).phase(phase),
                         hit,
+                        team,
                     );
                 }
             }

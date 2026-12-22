@@ -48,3 +48,7 @@ scripts/ios-lib examples/ios-hello       # produces target/ios/HobelView.xcframe
 - Standalone apps use `hobel::run` / `App::run`; embedded UIKit/SwiftUI views use `hobel::ios::view` / `ios/HobelView/` Swift package over `CAMetalLayer` + `CADisplayLink`.
 - iOS supports `Cx::safe_area()`, `system_dark()`, `system_text_scale()`, `accent()`, VoiceOver (`UIAccessibilityElement`), status-bar scroll-to-top, haptics, `UIDocumentPickerViewController`, and universal links (`App::on_open_url`).
 - Note current iOS gaps: `hobel-media` and `hobel-notify` are stubbed (`B-0003`), and iOS `UITextInput` handles/loupe/floating cursor polish is in progress (`PLAN-0008`).
+
+## Pencil input
+
+UIKit identifies Apple Pencil contacts as `TouchTool::Stylus` with a 4-point drag threshold. Read `Drag::touch` or `PointerEvent::touch` for force, tilt from perpendicular and clockwise orientation from screen up. Synthetic cancellation carries no sample.

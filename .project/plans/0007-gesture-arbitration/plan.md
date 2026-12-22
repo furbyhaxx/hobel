@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 12
+  revision: 15
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T11:28:26+01:00"
+  updated_at: "2026-12-22T12:21:38+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 12
-      reason: "Expose opt-in touch priority for same-axis gestures"
-      changes: ["Document priority, ties, cancellation and remaining multi-pointer work"]
+    - revision: 15
+      reason: "Group two-finger pan, pinch and rotation handlers by hit path"
+      changes: ["Group two-finger pan, pinch and rotation handlers by hit path"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -28,8 +28,11 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 - **Done** — `hobel inspect --gestures` captures arena candidates, slop, timers, winners and cancellations independently of frame submissions.
 - **Done** — Android `HobelView` supplies scaled touch slop at initialization and configuration changes. The page stack caches logical points and new contacts snapshot the threshold. Check `host_touch_slop` and `touch_slop_uses` plus the Android stack touch test.
 - **Done** — `El::touch_gesture_priority(i8)` ranks eligible same-axis touch claims and drags against the nearest viewport at slop. Equal priorities keep the direct drag or innermost claimant and viewport order. Run `touch_gesture_priority` in `arena_integration_tests.rs` to cover ties, axis filtering, cancellation and slop.
+- **Done** — UIKit forwards Apple Pencil force and angles as `TouchTool::Stylus` on real contact events. Synthetic cancellation uses no sample. Verify `pencil_preserves` and `touch_forwarding_skips` plus a Pencil stroke on hardware.
+- **Done** — Android reads `ViewConfiguration.getDoubleTapTimeout()` with touch slop. `touch_double_tap_interval` exercises the independent mouse and touch intervals.
+- **Done** — `El::touch_gesture_team(u32)` scopes two-finger pan, pinch and rotation to matching members along the hit path. `touch_gesture_team` tests channel sharing, decline and cancellation.
 - **Now** — Verify Android on hardware, finish platform slop parity and propagate pen identity from the remaining hosts.
-- **Next** — Expose multi-pointer teams to custom widgets.
+- **Next** — Check an integrated custom control, allocation counts and physical-device replay.
 
 ## Implementation order and verification
 
@@ -79,7 +82,7 @@ Touch presses register their hit-path candidates in pointer-owned arenas. Crossi
 - [x] Enforce touch slop before `Drag` or `Scroll` accepts; ensure `TextSelect` inside a horizontal `Scroll`/pager wins drag when selection handles or drag-select is active.
 - [x] Distinguish pen slop where identity is available: Windows `WM_POINTER` and Android `MotionEvent` stylus/eraser contacts (`TouchTool`, `TouchSample`). Non-Windows winit touch routing still reports all contacts as touch in `crates/hobel/src/window/helpers.rs`.
 - [x] Move competing mouse ancestor threshold decisions into the arena, reusing the claim machine and preserving selection rules.
-- [x] Handle second-finger down: `PinchRotate` claims each pointer and preempts single-finger `Tap`/`LongPress` before they fire. General multi-pointer teams remain in Slice 3.
+- [x] Handle second-finger down: `PinchRotate` claims each pointer and preempts single-finger `Tap`/`LongPress` before they fire. Team membership is captured on the second contact.
 - [x] Keep `PointerState` in `RuntimeCore` as the single owner of active arenas (no flat `Runtime` fields).
 
 **Tests:**
@@ -97,7 +100,7 @@ Touch presses register their hit-path candidates in pointer-owned arenas. Crossi
 
 - Tune slop, double-tap, and long-press defaults from OS settings on macOS, Windows, Linux, iOS, Android, and web.
 - Propagate pen identity from other platform hosts where available and tune their pen thresholds.
-- Expose a clean public `El` arena-team opt-in for custom widgets (`hobel-kit` sliders, rotary knobs, swipe actions) without exposing raw internal arena plumbing.
+- [x] Expose a clean public `El` arena-team opt-in for custom widgets (`hobel-kit` sliders, rotary knobs, swipe actions) without exposing raw internal arena plumbing.
 - [x] Surface arena resolution logs with `hobel inspect --gestures`.
 
 ## What not to do

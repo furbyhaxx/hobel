@@ -1,0 +1,1 @@
+- The iOS host recognizes Apple Pencil contacts with the 4-point pen threshold and forwards force, tilt and orientation to pointer and drag handlers.

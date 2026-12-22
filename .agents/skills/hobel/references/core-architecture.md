@@ -66,3 +66,5 @@ Keys route in fixed priority order until consumed:
 ### Touch gesture priority
 
 Use `.touch_gesture_priority(1)` on a scroll viewport to let it pan over a draggable row on the same axis. A row with `.touch_gesture_priority(2)` can keep that drag. Priority is an `i8` and defaults to zero. The arena compares eligible candidates when the contact passes its movement threshold. A direct drag wins a tie with the viewport. For pressable children, the innermost tied `.claims_drag_axis(...)` ancestor or viewport wins. Ancestor claims still leave direct drags alone. Check `Drag::cancelled()` on `Phase::Up` before committing a value. Mouse input, immediate drags, selection and multi-touch keep their existing rules.
+
+For a canvas that pans in a child and zooms in a parent, give both handlers `.touch_gesture_team(7)`. The innermost two-finger handler at the initial midpoint selects the team for that contact pair. Only matching ancestors may receive the other channels or accept a declined channel. Leave the innermost handler untagged for ordinary bubbling. Trackpad events keep their existing routing.

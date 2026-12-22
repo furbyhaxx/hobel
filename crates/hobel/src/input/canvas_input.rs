@@ -171,6 +171,7 @@ type ButtonFn = Rc<dyn Fn(crate::states::States<'_>, PointerButton, &mut Tx) -> 
 /// An element's canvas handlers, boxed: few elements have any.
 #[derive(Clone, Default)]
 pub(crate) struct CanvasInput {
+    pub touch_team: Option<u32>,
     pub wheel: Option<WheelFn>,
     pub magnify: Option<MagnifyFn>,
     pub rotate: Option<RotateFn>,
@@ -200,6 +201,19 @@ fn state<S: 'static>(s: crate::states::States<'_>) -> &mut S {
 impl El {
     fn canvas_input(&mut self) -> &mut CanvasInput {
         self.handlers.gestures.get_or_insert_with(Default::default)
+    }
+
+    /// Groups two-finger touchscreen handlers along the hit path. The innermost element
+    /// with a pan, pinch or rotation handler at the initial midpoint selects the team.
+    /// If it has a team, only handlers with the same ID can accept [`El::on_wheel`],
+    /// [`El::on_magnify`] and [`El::on_rotate`] for that pair. Each channel still locks
+    /// independently to its first accepting member. IDs are local to the hit path.
+    ///
+    /// Leave that innermost element untagged for normal bubbling. Trackpad gestures,
+    /// mouse wheels, single-contact drags and siblings outside the path are unaffected.
+    pub fn touch_gesture_team(mut self, team: u32) -> Self {
+        self.canvas_input().touch_team = Some(team);
+        self
     }
 
     /// Wheel and trackpad scrolls over this element, before any scroll view around or under

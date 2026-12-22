@@ -161,9 +161,10 @@ impl RuntimeCore {
                 self.select_step(selectable::phase::Event::Release);
             }
         }
+        let interval = self.press_interval(touch);
         let Some(ti) = target else {
             let now = self.input_clock();
-            self.host.titlebar.press_empty(now, x, y, self.double_click_interval);
+            self.host.titlebar.press_empty(now, x, y, interval);
             if !touch && self.kbd.focus.path().is_some() && !self.armed_marker_in_focused_caret_host() {
                 self.frame.queue.push(Action::Blur);
             }
@@ -176,7 +177,7 @@ impl RuntimeCore {
         if self.bare_drag_region(ti) {
             let now = self.input_clock();
             let defer = !touch && self.host.titlebar.defer_mouse_drag();
-            self.host.titlebar.press_region(now, x, y, self.double_click_interval, defer);
+            self.host.titlebar.press_region(now, x, y, interval, defer);
             if !touch && self.kbd.focus.path().is_some() {
                 self.frame.queue.push(Action::Blur);
             }
@@ -189,9 +190,9 @@ impl RuntimeCore {
         self.host.titlebar.other_press();
         let now = self.now_clock();
         let n = &self.tree.nodes[ti];
-        let clicks = self.pointer.press_click(&n.path, now, (x, y), self.double_click_interval);
+        let clicks = self.pointer.press_click(&n.path, now, (x, y), interval);
         let second = n.handlers.on_double_press.is_some() && pending.is_some_and(|first| {
-            first.path == n.path && press_run::follows(first.at, first.point, now, (x, y), self.double_click_interval)
+            first.path == n.path && press_run::follows(first.at, first.point, now, (x, y), interval)
         });
         if let Some(ji) = self.textbox_input(ti) {
             if touch {
@@ -320,8 +321,8 @@ impl RuntimeCore {
         let input_capture = self.edit.input_click.end_press();
         self.pointer.end_press_repeat();
         let now = self.now_clock();
-        let interval = self.double_click_interval;
         let Some(h) = self.pointer.press.held() else { return false };
+        let interval = self.press_interval(h.touch);
         // Only clicks pair: a press that dragged or was held past the interval is neither half.
         let first = (!input_capture && !h.hit.second() && h.inside() && !h.moved && now - h.down_at <= interval
             && h.button == crate::PointerButton::Primary

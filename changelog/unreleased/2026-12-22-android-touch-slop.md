@@ -1,1 +1,1 @@
-- Android uses the system movement threshold for single-finger taps and drags. Pens and erasers keep their 4-point threshold. Rebuild the Kotlin host and native library together for the new JNI callback.
+- Android uses the system movement threshold for single-finger taps and drags and the system double-tap interval for touch. Pens and erasers keep their 4-point threshold. Rebuild the Kotlin host and native library together for the new JNI callback.

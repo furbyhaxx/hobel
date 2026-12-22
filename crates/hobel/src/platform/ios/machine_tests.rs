@@ -79,6 +79,7 @@ fn background_stops_display_link_cancels_touches_trims_memory_and_foreground_res
     let _ = collect(
         &mut s,
         Event::Touch {
+            sample: None,
             id: 7,
             raw_phase: UI_TOUCH_PHASE_BEGAN,
             x: 100.0,
@@ -93,6 +94,7 @@ fn background_stops_display_link_cancels_touches_trims_memory_and_foreground_res
         bg,
         vec![
             Effect::Touch {
+                sample: None,
                 id: 7,
                 phase: TouchPhase::Cancelled,
                 x: 0.0,
@@ -460,6 +462,7 @@ fn touch_forwarding_skips_stationary_and_wakes_idle_link() {
         collect(
             &mut s,
             Event::Touch {
+                sample: Some(super::touch::pencil_sample(1.0, 0.75, 0.0)),
                 id: 42,
                 raw_phase: UI_TOUCH_PHASE_STATIONARY,
                 x: 50.0,
@@ -476,6 +479,7 @@ fn touch_forwarding_skips_stationary_and_wakes_idle_link() {
         collect(
             &mut s,
             Event::Touch {
+                sample: Some(super::touch::pencil_sample(1.0, 0.75, 0.0)),
                 id: 42,
                 raw_phase: UI_TOUCH_PHASE_BEGAN,
                 x: 50.0,
@@ -485,6 +489,7 @@ fn touch_forwarding_skips_stationary_and_wakes_idle_link() {
         ),
         vec![
             Effect::Touch {
+                sample: Some(super::touch::pencil_sample(1.0, 0.75, 0.0)),
                 id: 42,
                 phase: TouchPhase::Started,
                 x: 50.0,
@@ -498,6 +503,7 @@ fn touch_forwarding_skips_stationary_and_wakes_idle_link() {
         collect(
             &mut s,
             Event::Touch {
+                sample: Some(super::touch::pencil_sample(1.0, 0.75, 0.0)),
                 id: 42,
                 raw_phase: UI_TOUCH_PHASE_MOVED,
                 x: 55.0,
@@ -506,6 +512,7 @@ fn touch_forwarding_skips_stationary_and_wakes_idle_link() {
             }
         ),
         vec![Effect::Touch {
+            sample: Some(super::touch::pencil_sample(1.0, 0.75, 0.0)),
             id: 42,
             phase: TouchPhase::Moved,
             x: 55.0,
@@ -517,6 +524,7 @@ fn touch_forwarding_skips_stationary_and_wakes_idle_link() {
         collect(
             &mut s,
             Event::Touch {
+                sample: Some(super::touch::pencil_sample(1.0, 0.75, 0.0)),
                 id: 42,
                 raw_phase: UI_TOUCH_PHASE_ENDED,
                 x: 55.0,
@@ -525,6 +533,7 @@ fn touch_forwarding_skips_stationary_and_wakes_idle_link() {
             }
         ),
         vec![Effect::Touch {
+            sample: Some(super::touch::pencil_sample(1.0, 0.75, 0.0)),
             id: 42,
             phase: TouchPhase::Ended,
             x: 55.0,

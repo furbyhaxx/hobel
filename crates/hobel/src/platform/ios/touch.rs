@@ -33,6 +33,17 @@ pub(crate) fn phase_from_raw(raw: isize) -> Option<TouchPhase> {
     }
 }
 
+/// UIKit reports altitude above the screen and clockwise azimuth from the positive x axis.
+pub(super) fn pencil_sample(force: f32, altitude: f32, azimuth: f32) -> crate::TouchSample {
+    use std::f32::consts::{FRAC_PI_2, PI, TAU};
+    crate::TouchSample {
+        tool: crate::TouchTool::Stylus,
+        pressure: if force.is_finite() { force.max(0.0) } else { 0.0 },
+        tilt: if altitude.is_finite() { FRAC_PI_2 - altitude.clamp(0.0, FRAC_PI_2) } else { 0.0 },
+        orientation: if azimuth.is_finite() { (azimuth + FRAC_PI_2 + PI).rem_euclid(TAU) - PI } else { 0.0 },
+    }
+}
+
 /// Converts a live `UITouch *` pointer address into a stable Hobel touch identifier.
 /// UIKit reuses the same `UITouch` object for the entire lifetime of one finger contact.
 #[inline]

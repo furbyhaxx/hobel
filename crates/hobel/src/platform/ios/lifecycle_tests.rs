@@ -293,6 +293,7 @@ fn destroy_closes_wake_gate_before_touch_cancel_and_detach_callbacks() {
     MockView::step(
         &view,
         Event::Touch {
+            sample: None,
             id: 1,
             raw_phase: UI_TOUCH_PHASE_BEGAN,
             x: 10.0,

@@ -60,7 +60,7 @@ impl RuntimeCore {
         let (x, y) = self.locked_point(ev.x, ev.y);
         let ev = WheelEvent { x, y, ..ev };
         if ev.touch {
-            self.touch_wheel_event_at(ev, (x, y));
+            self.touch_wheel_event_at(ev, (x, y), None);
             return;
         }
         if !self.pointer.is_touch_input() {
@@ -232,14 +232,14 @@ impl RuntimeCore {
     /// Handler-only two-finger touchscreen pan (`WheelEvent::touch == true`): locked to its
     /// accepting `Began` `on_wheel` handler until `Ended`, never falling through to scroll views
     /// or mutating `WheelLock`.
-    pub(in crate::runtime) fn touch_wheel_event_at(&mut self, ev: WheelEvent, hit: (f32, f32)) {
+    pub(in crate::runtime) fn touch_wheel_event_at(&mut self, ev: WheelEvent, hit: (f32, f32), team: Option<u32>) {
         let ev = WheelEvent { touch: true, ..ev };
         self.offer_phased_gesture(
             PhasedChannel::TouchWheel,
             ev.phase,
             (ev.x, ev.y),
             hit,
-            |g| g.wheel.is_some(),
+            |g| g.wheel.is_some() && team.is_none_or(|id| g.touch_team == Some(id)),
             Gesture::TouchWheel(ev),
         );
     }
@@ -248,12 +248,12 @@ impl RuntimeCore {
     /// [`El::on_magnify`] handlers there, innermost first. Phased non-wheel pinches
     /// (`Began` / `Moved` / `Ended`) lock the accepting `Began` handler until `Ended`.
     pub fn magnify_event(&mut self, ev: MagnifyEvent) {
-        self.magnify_event_at(ev, (ev.x, ev.y));
+        self.magnify_event_at(ev, (ev.x, ev.y), None);
     }
 
     /// Like [`Self::magnify_event`], resolving `Began`'s candidate chain at `hit` while
     /// delivering `(ev.x, ev.y)` in the owning handler's local coordinates.
-    pub(in crate::runtime) fn magnify_event_at(&mut self, ev: MagnifyEvent, hit: (f32, f32)) {
+    pub(in crate::runtime) fn magnify_event_at(&mut self, ev: MagnifyEvent, hit: (f32, f32), team: Option<u32>) {
         if ev.wheel {
             self.offer_gesture(ev.x, ev.y, |g| g.magnify.is_some(), Gesture::Magnify(ev));
             return;
@@ -263,7 +263,7 @@ impl RuntimeCore {
             ev.phase,
             (ev.x, ev.y),
             hit,
-            |g| g.magnify.is_some(),
+            |g| g.magnify.is_some() && team.is_none_or(|id| g.touch_team == Some(id)),
             Gesture::Magnify(ev),
         );
     }
@@ -272,18 +272,18 @@ impl RuntimeCore {
     /// [`El::on_rotate`] handlers there, innermost first. Phased rotations (`Began` / `Moved` /
     /// `Ended`) lock the accepting `Began` handler until `Ended`.
     pub fn rotate_event(&mut self, ev: RotateEvent) {
-        self.rotate_event_at(ev, (ev.x, ev.y));
+        self.rotate_event_at(ev, (ev.x, ev.y), None);
     }
 
     /// Like [`Self::rotate_event`], resolving `Began`'s candidate chain at `hit` while
     /// delivering `(ev.x, ev.y)` in the owning handler's local coordinates.
-    pub(in crate::runtime) fn rotate_event_at(&mut self, ev: RotateEvent, hit: (f32, f32)) {
+    pub(in crate::runtime) fn rotate_event_at(&mut self, ev: RotateEvent, hit: (f32, f32), team: Option<u32>) {
         self.offer_phased_gesture(
             PhasedChannel::Rotate,
             ev.phase,
             (ev.x, ev.y),
             hit,
-            |g| g.rotate.is_some(),
+            |g| g.rotate.is_some() && team.is_none_or(|id| g.touch_team == Some(id)),
             Gesture::Rotate(ev),
         );
     }
