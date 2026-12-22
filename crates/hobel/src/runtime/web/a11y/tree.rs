@@ -172,7 +172,7 @@ impl RuntimeCore {
                 last_flow_parent = None;
                 continue;
             }
-            if n.inert || self.subtree_exiting(i) || n.vis.opacity <= 0.01 || n.a11y.hidden
+            if self.presented_anchor_hidden(i) || n.inert || self.subtree_exiting(i) || n.vis.opacity <= 0.01 || n.a11y.hidden
                 || n.role == "list-marker"
                 || crate::runtime::commit::inline::is_elided_inline_child(&self.tree.nodes, i)
             {

@@ -158,7 +158,7 @@ impl RuntimeCore {
     /// Input may reach node `i`: it's outside any `El::inert` subtree and not behind a modal.
     #[inline]
     pub(crate) fn allowed(&self, i: usize) -> bool {
-        self.kbd.allowed(&self.tree.nodes, i)
+        !self.presented_anchor_hidden(i) && self.kbd.allowed(&self.tree.nodes, i)
     }
 
     /// `El::focusable`, or under `Cx::web_focus` a pressable control that didn't opt out.

@@ -634,6 +634,11 @@ impl RuntimeCore {
         anchor_index_live_in(&self.tree.nodes, self.key_index_for(&self.tree.nodes), overlay, a, |j| self.subtree_exiting(j))
     }
 
+    /// Only use the inherited flag after paint has resolved this committed tree.
+    pub(crate) fn presented_anchor_hidden(&self, i: usize) -> bool {
+        self.tree.built && self.paint.inh_scratch.get(i).is_some_and(|inh| inh.anchor_hidden())
+    }
+
     /// Presented boxes use points and inherited clips use device pixels.
     /// Point anchors (context menus) remain valid inside the clip.
     pub(super) fn follower_hidden(&self, i: usize) -> bool {
