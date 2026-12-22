@@ -292,6 +292,11 @@ impl capture::PointerState {
 }
 
 impl RuntimeCore {
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn web_pointer_sample(&mut self, sample: Option<crate::TouchSample>) {
+        self.pointer.touch.sample = sample;
+    }
+
     /// Configures how touch holds turn into secondary presses (the web host selects
     /// `ConfirmingTimer`; native and headless keep `DirectTimer`).
     #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
