@@ -1929,6 +1929,7 @@ name = "hobel-cli"
 version = "0.0.28"
 dependencies = [
  "blake3",
+ "getrandom 0.4.3",
  "hobel",
  "hobel-script",
  "image",

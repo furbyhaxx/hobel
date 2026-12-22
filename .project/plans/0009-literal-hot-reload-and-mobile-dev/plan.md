@@ -5,15 +5,15 @@ document:
   title: "Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata"
   description: "Close the edit-to-visible gap below 100 ms for token/literal/asset changes, add device-selected Android/iOS dev tunnels to hobel CLI, and let crates declare bundled assets and native Kotlin/Swift bridges."
   status: "draft"
-  revision: 4
+  revision: 5
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T10:45:23+01:00"
+  updated_at: "2026-12-22T11:30:00+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 4
-      reason: "Land event-driven desktop source detection independently of patch delivery"
-      changes: ["Record native watcher, bounded batching, fallback and remaining delivery work"]
+    - revision: 5
+      reason: "Separate desktop token delivery from the compiler restart watcher"
+      changes: ["Track authenticated debug token channel and remaining runtime verification"]
 ---
 
 # Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata
@@ -26,6 +26,7 @@ Editing a color token, spacing value, copy string, or bundled asset updates a ru
 
 - **Done** — Desktop `hobel run` (`crates/hobel-cli/src/dev/`), AST hot-patch guard (`crates/hobel-cli/src/guard.rs`), `subsecond::HotFn` runtime (`crates/hobel/src/hot.rs`), Android/Apple build & install commands (`crates/hobel-cli/src/{android,apple,devices}.rs`).
 - **Done** — Desktop hot mode watches known source directories in `crates/hobel-cli/src/dev/hot/changes.rs`. Ordinary edits reread only notified paths. A periodic scan covers missed events, polling covers unsupported hosts, and changes still go through `classify_change`.
+- **Done** — Desktop debug restart mode handles `[run] tokens` in `crates/hobel-cli/src/dev/tokens.rs`. The CLI excludes the configured JSON file from source changes, authenticates one loopback peer with a per-launch secret and delivers bounded string maps. Tests in `dev/tokens_tests.rs` cover stale peers, initial delivery, atomic edits, malformed values and size limits.
 - **Now** — Slice 1: live token/asset reload and compiler-free literal-site patching table.
 - **Next** — Slice 2: Android `adb reverse` / iOS USB dev transport with build-ID verification and clean fallback.
 - **Later** — Slice 3: cross-crate asset, permission, and Kotlin/Swift bridge metadata discovery in `hobel-cli`.

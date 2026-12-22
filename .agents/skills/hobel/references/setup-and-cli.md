@@ -101,6 +101,7 @@ package = "my-app"
 bin = "my-app"
 features = []
 mode = "auto"            # auto | hot | restart
+# tokens = "tokens.json" # desktop debug, mode = "restart"
 port = 18745
 web_port = 8080
 patch = ["src/view.rs", "src/ui/**/*.rs", "src/main.rs"]
@@ -233,6 +234,8 @@ hobel preview --catalog
 - `@hobel/preview` exports `submit(payload)` (appends JSONL to `--answers`), `draft(payload)`, `fieldValue(key)`, `setFieldValue(key, value)`, `notify(msg)`, `theme()`, `viewport()`, and `dark()`.
 
 Desktop hot mode uses native filesystem notifications with periodic reconciliation and a polling fallback. Rust function-body patches still use the AST guard and compiler. Structural edits restart the app.
+
+To refresh a theme without recompiling, set `[run]` keys `mode = "restart"` and `tokens = "tokens.json"` in `Hobel.toml`. Create a flat JSON object of string values in that relative file (65,536 bytes maximum). Register `AppHandle::watch_dev_tokens` from `App::on_ready` and return true from its callback when visible state changes. The desktop default debug profile receives the initial snapshot and later valid edits over authenticated loopback. Invalid edits leave the last valid snapshot in place.
 
 ## Linux build prerequisites
 

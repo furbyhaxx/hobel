@@ -6,6 +6,7 @@ pub mod mirror;
 pub mod proc;
 pub mod restart;
 pub mod state;
+mod tokens;
 
 use std::path::{Path, PathBuf};
 

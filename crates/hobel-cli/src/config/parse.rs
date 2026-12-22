@@ -187,12 +187,25 @@ fn parse_run_table(tbl: &dyn TableLike, path: &Path) -> Result<RunConfig, CliErr
             "port",
             "web_port",
             "patch",
+            "tokens",
             "interactive",
         ],
         "[run]",
         path,
     )?;
     let mut cfg = RunConfig::default();
+    if let Some(v) = tbl.get("tokens") {
+        let file = Path::new(expect_str(v, "run.tokens", path)?);
+        if file.extension().and_then(|s| s.to_str()) != Some("json")
+            || file.components().any(|part| !matches!(part, std::path::Component::Normal(_) | std::path::Component::CurDir))
+        {
+            return Err(CliError::new(format!(
+                "{}: run.tokens requires a relative .json path beneath Hobel.toml",
+                path.display()
+            )));
+        }
+        cfg.tokens = Some(file.to_path_buf());
+    }
     if let Some(v) = tbl.get("patch") {
         cfg.patch = Some(parse_string_array(v, "run.patch", path)?);
     }

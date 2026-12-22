@@ -38,6 +38,7 @@ port = 18888
 web_port = 8123
 patch = ["src/view.rs", "src/pages/**/*.rs"]
 interactive = false
+tokens = "themes/dev.json"
 
 [build.desktop]
 profile = "perf"
@@ -90,6 +91,7 @@ define = { API_URL = "https://staging.example.com", REGION = "eu-central" }
     assert_eq!(cfg.run.port, Some(18888));
     assert_eq!(cfg.run.web_port, Some(8123));
     assert_eq!(cfg.run.interactive, Some(false));
+    assert_eq!(cfg.run.tokens.as_deref(), Some(Path::new("themes/dev.json")));
     assert_eq!(cfg.build.web.out, Some(PathBuf::from("dist/web")));
     assert_eq!(cfg.build.android.abis, vec!["arm64-v8a", "x86_64"]);
     assert_eq!(cfg.build.android.min_sdk, Some(28));
@@ -360,5 +362,13 @@ id_suffix = ".staging"
         "--home-widget",
     ] {
         assert!(!args.iter().any(|a| a == flag));
+    }
+}
+
+#[test]
+fn run_tokens_must_be_a_relative_json_path() {
+    for value in [r#""../outside.json""#, r#""/etc/file.json""#, r#""Cargo.toml""#, "7"] {
+        let input = format!("[run]\ntokens = {value}");
+        assert!(parse_hobel_toml_str(&input, Path::new(CONFIG_FILE_NAME)).is_err());
     }
 }
