@@ -1,0 +1,1 @@
+- `El::virtual_sections` mixes lazy `ScrollSection::block` banners and footers with `ScrollSection::rows` in one vertical scroll window. Sections share measured heights, scroll anchoring and overscan.

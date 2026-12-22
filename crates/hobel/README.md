@@ -112,6 +112,10 @@ libraries are linked (clipboard then uses `wl-clipboard-rs` over Wayland data-co
 - **Large lists and caching:** `El::virtual_rows` mounts only visible rows plus overscan (skipping
   `view` during pure scroll remounts when `&S` is unchanged), and `hobel::memo` shares unchanged
   subtrees, flattened nodes, and Taffy layout subtrees across commits.
+  Use `El::virtual_sections` on the same growth stack for a mix of lazy
+  `ScrollSection::block` banners, `ScrollSection::rows` runs and footers.
+  They share one height estimate and overscan window. Row builders receive
+  section-local indices. Keep keys unique across the stack.
 
 ### Layout rules
 

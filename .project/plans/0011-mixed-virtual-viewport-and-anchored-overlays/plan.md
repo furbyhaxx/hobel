@@ -5,15 +5,15 @@ document:
   title: "Mixed-section virtual viewport (slivers) and leader/follower composited overlays"
   description: "Extend virtual_rows and virtual sticky headers into a unified mixed-section scroll viewport and add live-transform leader/follower anchoring so popovers and tooltips track scrolled targets without relayout."
   status: "draft"
-  revision: 2
+  revision: 3
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T10:40:47+01:00"
+  updated_at: "2026-12-22T10:43:42+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 2
-      reason: "Stage mixed geometry, live anchoring and scroll handoff independently"
-      changes: ["Define ownership, first implementation slice, regression scenarios and measurement gates"]
+    - revision: 3
+      reason: "Share the measured row index across mixed content"
+      changes: ["Record lazy blocks and row runs, global key rules and remaining grid and clipping work"]
 ---
 
 # Mixed-section virtual viewport (slivers) and leader/follower composited overlays
@@ -25,7 +25,8 @@ Apps can compose heterogeneous lazy content inside **one scroll container** — 
 ## Progress
 
 - **Done** — `El::virtual_rows` (measured unequal heights, overscan), virtual sticky headers (`crates/hobel/src/runtime/scroll/sticky.rs`, `crates/hobel/tests/integration/virtual_sticky_headers.rs`), scroll anchoring (`crates/hobel/src/runtime/scroll/anchor.rs`), `Live<T>` (`crates/hobel-core/src/live.rs`).
-- **Now** — Slice 1: `ScrollSection` mixed-section viewport protocol atop `virtual_rows` and sticky headers.
+- **Done** - `El::virtual_sections` maps global row indices to lazy blocks and measured row runs in `crates/hobel/src/el/sections.rs`. The shared virtual list owns pixel offsets, anchoring and overscan. Section boundaries use binary search. Every item needs a stack-wide unique key.
+- **Now** - Complete Slice 1 with grid row packing, pinned overlap, clipping and accessibility verification.
 - **Next** — Slice 2: keyed leader/follower composited overlay transform links.
 - **Later** — Slice 3: coordinated nested scrolling (outer collapsing header + inner tabbed lists) and optional 2D virtual grid for tables/spreadsheets.
 
@@ -47,17 +48,17 @@ The viewport owns section geometry, range selection and clipping. It accepts a r
 | Overlays & popovers | `crates/hobel/src/overlay/`, `crates/hobel-kit/src/overlays/{popover,overlay,hover_card}.rs` |
 | Live transforms | `crates/hobel-core/src/live.rs`, `crates/hobel/src/runtime/paint/` |
 
-Today `El::virtual_rows` virtualizes one homogeneous row sequence per scroll container. Mixing a collapsing header, a virtual grid, a variable-height chat/feed list, and a footer inside one scroll view requires awkward nesting or sacrificing virtualization. Measure existing anchor updates before deciding which overlay paths require new transforms.
+The mixed stack shares a single height estimate. First key collection visits every row, and state changes can recheck all keys without a row version. Pure window movement reuses the existing key index. Run `cargo test -p hobel --lib -- el::sections` for the boundary oracle and a 100,000-row footer reveal. Measure existing anchor updates before deciding which overlay paths require new transforms.
 
 ## Slice 1 — Mixed-section virtual viewport (`ScrollSection`)
 
 **Goal:** define a clean section protocol inside Hobel's scroll/commit pipeline without replacing Taffy.
 
 - [ ] Define `ScrollSection` enum / builder API under `crates/hobel/src/el/`:
-  - `Section::Block(El)` — ordinary Taffy-laid-out header/banner/footer.
-  - `Section::StickyHeader { key, min_height, max_height, pinned, floating, build }` — pinned/collapsing header reporting `overlap` to following sections.
-  - `Section::VirtualRows { ... }` — wraps existing variable-height `virtual_rows` with shared scroll-offset and cache-extent budgets.
-  - `Section::VirtualGrid { columns, row_extent, count, build }` — lazy multi-column grid mounting only visible + overscan cells.
+  - [x] `ScrollSection::block(key, build)` lazily builds an ordinary Taffy header, banner or footer.
+  - `ScrollSection::StickyHeader { key, min_height, max_height, pinned, floating, build }` — pinned/collapsing header reporting `overlap` to following sections.
+  - [x] `ScrollSection::rows(count, key, build)` wraps variable-height rows in the shared window.
+  - `ScrollSection::VirtualGrid { columns, row_extent, count, build }` — lazy multi-column grid mounting only visible + overscan cells.
 - [ ] Each section computes `SectionGeometry { scroll_extent, visible_extent, cache_extent, overlap, mounted_range }` from `ViewportSlice { scroll_offset, viewport_extent, preceding_overlap, cache_extent }`.
 - [ ] Add header-safe clipping (Flutter 3.50 `SliverClipRect` lesson): scrolling content clips to `viewport.top + pinned_overlap` so items never bleed behind translucent pinned headers without clipping the header itself.
 - [ ] Preserve scroll anchoring (`runtime/scroll/anchor.rs`) when an earlier section's estimated extent is corrected by real measurement, and report AccessKit `size_of_set` / `position_in_set` without mounting unmounted rows.
