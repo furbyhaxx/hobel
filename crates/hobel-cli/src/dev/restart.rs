@@ -10,6 +10,7 @@ use crate::config::ResolvedRunConfig;
 use crate::dev::mirror::discover_layout;
 use crate::dev::proc::ChildGuard;
 use crate::dev::state::DevStateHandoff;
+use crate::dev::tokens::TokenServer;
 use crate::watch::{FileCache, diff_snapshots, scan_sources};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(150);
@@ -83,8 +84,15 @@ where
         first_run = false;
 
         let layout = discover_layout(&cfg.meta.manifest_path)?;
-        let sources = layout.source_entries();
-        let baseline = scan_sources(&mut cache, &sources).map_err(|err| {
+        let tokens = TokenServer::for_run(&cfg)?;
+        let sources = || {
+            let mut files = layout.source_entries();
+            if let Some(server) = &tokens {
+                server.exclude(&mut files);
+            }
+            files
+        };
+        let baseline = scan_sources(&mut cache, &sources()).map_err(|err| {
             CliError::new(format!("failed to scan project files: {err}"))
         })?;
 
@@ -99,6 +107,9 @@ where
             h.apply_env(&mut cmd);
         }
 
+        if let Some(server) = &tokens {
+            server.apply_env(&mut cmd);
+        }
         let mut child = ChildGuard::spawn(&mut cmd)
             .map_err(|err| CliError::new(format!("failed to invoke cargo run: {err}")))?;
 
@@ -122,7 +133,7 @@ where
 
             thread::sleep(POLL_INTERVAL);
 
-            let current_sources = layout.source_entries();
+            let current_sources = sources();
             let Ok(current) = scan_sources(&mut cache, &current_sources) else {
                 continue;
             };

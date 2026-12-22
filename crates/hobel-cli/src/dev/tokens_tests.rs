@@ -1,0 +1,118 @@
+#![allow(clippy::expect_used)]
+
+use std::io::{BufRead, BufReader};
+use std::sync::atomic::AtomicUsize;
+
+use super::*;
+
+struct Fixture(PathBuf);
+
+impl Fixture {
+    fn new() -> Self {
+        static ID: AtomicUsize = AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "hobel-token-{}-{}",
+            std::process::id(),
+            ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&path).expect("temp directory");
+        let file = path.join("tokens.json");
+        fs::write(&file, "{\n  \"title\": \"one\"\n}").expect("initial tokens");
+        Self(file)
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        fs::remove_file(&self.0).ok();
+        if let Some(dir) = self.0.parent() {
+            fs::remove_dir(dir).ok();
+        }
+    }
+}
+
+fn connect(server: &TokenServer, secret: &str) -> BufReader<TcpStream> {
+    let mut peer =
+        TcpStream::connect_timeout(&server.addr, Duration::from_secs(3)).expect("connect");
+    peer.set_read_timeout(Some(Duration::from_secs(4)))
+        .expect("timeout");
+    writeln!(peer, "{secret}").expect("send launch secret");
+    BufReader::new(peer)
+}
+
+#[test]
+fn stale_launch_is_rejected_then_current_launch_receives_updates() {
+    let fixture = Fixture::new();
+    let first =
+        TokenServer::start(fixture.0.parent().expect("parent"), &fixture.0).expect("first server");
+    let server =
+        TokenServer::start(fixture.0.parent().expect("parent"), &fixture.0).expect("second server");
+    assert_ne!(first.secret, server.secret);
+    assert!(server.addr.ip().is_loopback());
+    assert_eq!(server.secret.len(), 64);
+    let mut rejected = connect(&server, &first.secret);
+    let mut line = String::new();
+    assert!(matches!(rejected.read_line(&mut line), Ok(0) | Err(_)));
+    assert!(line.is_empty());
+    let mut session = connect(&server, &server.secret);
+    session.read_line(&mut line).expect("initial frame");
+    assert_eq!(line, "{\"title\":\"one\"}\n");
+    let temp = fixture.0.with_extension("tmp");
+    fs::write(&temp, r#"{"title":"two"}"#).expect("edit");
+    fs::rename(&temp, &fixture.0).expect("replace");
+    line.clear();
+    session.read_line(&mut line).expect("new frame");
+    assert_eq!(line, "{\"title\":\"two\"}\n");
+    drop(server);
+    line.clear();
+    assert_eq!(session.read_line(&mut line).expect("server exit"), 0);
+}
+
+#[test]
+fn only_configured_file_is_excluded_from_restart() {
+    let fixture = Fixture::new();
+    let server =
+        TokenServer::start(fixture.0.parent().expect("parent"), &fixture.0).expect("server");
+    let mut files = vec![
+        ("tokens.json".into(), server.file.clone()),
+        ("source".into(), PathBuf::from("src/main.rs")),
+    ];
+    server.exclude(&mut files);
+    assert_eq!(
+        files,
+        vec![("source".to_string(), PathBuf::from("src/main.rs"))]
+    );
+    let mut cmd = Command::new("cargo");
+    server.apply_env(&mut cmd);
+    let env: BTreeMap<_, _> = cmd.get_envs().collect();
+    assert_eq!(
+        env[std::ffi::OsStr::new(SECRET)].and_then(|v| v.to_str()),
+        Some(server.secret.as_str())
+    );
+    assert_eq!(
+        env[std::ffi::OsStr::new(ADDR)].and_then(|v| v.to_str()),
+        Some(server.addr.to_string().as_str())
+    );
+}
+
+#[test]
+fn invalid_edits_do_not_produce_a_frame_and_newlines_remain_escaped() {
+    let fixture = Fixture::new();
+    for text in ["{", "[]", r#"{"n":123}"#, r#"{"name":{"x":"a"}}"#] {
+        fs::write(&fixture.0, text).expect("edit");
+        assert!(snapshot(&fixture.0).is_err());
+    }
+    let full = format!("{{\"key\":\"{}\"}}", "a".repeat(MAX_BYTES - 10));
+    fs::write(&fixture.0, &full).expect("exact limit");
+    assert_eq!(
+        snapshot(&fixture.0).expect("valid limit").len(),
+        MAX_BYTES + 1
+    );
+    fs::write(&fixture.0, full + " ").expect("oversized");
+    assert!(snapshot(&fixture.0).is_err());
+    fs::write(&fixture.0, r#"{"x":"a\nb"}"#).expect("escaped newline");
+    assert_eq!(
+        snapshot(&fixture.0).expect("recovery"),
+        b"{\"x\":\"a\\nb\"}\n"
+    );
+}

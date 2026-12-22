@@ -44,6 +44,20 @@ In hot mode, `hobel run` watches source directories for native filesystem events
 
 The CLI reconciles the source tree once per second to catch missed notifications. If the host cannot start a watcher, it falls back to polling. The separate restart mode and TSX preview server keep their own file watchers.
 
+### Change tokens without restarting
+
+For a desktop debug run, add this to `Hobel.toml` and create `tokens.json` beside it.
+
+```toml
+[run]
+mode = "restart"
+tokens = "tokens.json"
+```
+
+Use a flat JSON object such as `{"accent":"#207060","title":"Inbox"}`. Register `AppHandle::watch_dev_tokens` from `App::on_ready`. Its callback takes `&mut S` and `&std::collections::BTreeMap<String, String>`. Return `true` only when the visible state changed.
+
+Start `hobel run`. The CLI sends the initial snapshot and later edits over a loopback connection authenticated with a fresh secret for each launch. The file path must be relative to the config directory. Use a regular `.json` file up to 65,536 bytes. Invalid edits keep the previous values. Only this file bypasses the rebuild watcher. The token channel requires restart mode and the default debug profile. Release builds, custom profiles, mobile and `dx` hot mode do not use it.
+
 ## Inspect a running app
 
 ```sh

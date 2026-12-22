@@ -76,6 +76,7 @@ pub struct RunConfig {
     pub port: Option<u16>,
     pub web_port: Option<u16>,
     pub patch: Option<Vec<String>>,
+    pub tokens: Option<PathBuf>,
     pub interactive: Option<bool>,
 }
 
