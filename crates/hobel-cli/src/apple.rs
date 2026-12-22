@@ -20,7 +20,7 @@ bundle_src, install_src = json.load(sys.stdin)
 for name, source in [('mac_app_bundle', bundle_src), ('mac_app_install', install_src)]:
     module = sys.modules[name] = types.ModuleType(name)
     exec(compile(source, name + '.py', 'exec'), module.__dict__)
-sys.exit(sys.modules['mac_app_install'].main(sys.argv[1:]))
+sys.exit(sys.modules['mac_app_install'].main())
 "#;
 
 /// Runs the embedded `mac_app_install.py` driver on macOS.
