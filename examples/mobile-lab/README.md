@@ -22,6 +22,16 @@ The journal should refresh without losing selection or starting Cargo. Introduce
 error in that file to check the inline diagnostic, then undo it to recover. A normal code
 change falls through to the compiler.
 
+## Viewport comparison
+
+Run `cargo run --profile perf -p mobile-lab --example viewport_bench --features hobel/tooling`.
+The comparison uses equivalent manually indexed and mixed feeds with 100,000
+variable-height items and 10,000 grid cells. It warms both approaches, alternates
+seven pairs and reports every sample. Each 240-frame run records wheel dispatch
+and frame elapsed time, commits, mounted nodes and layout nodes. Setup, GPU
+upload and presentation are excluded. Use a native high-refresh window to
+check actual presentation cadence.
+
 ## State and verification
 
 The app stores selection and expansion in the journal state. Stable keys identify record slots across site changes. The record and day counts double as a key-order version because the generated keys never reorder. Change that version if the example starts sorting or filtering records.

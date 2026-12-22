@@ -10,7 +10,9 @@ use crate::runtime::HashSet;
 
 mod append;
 mod axis;
+mod extents;
 mod places;
+use extents::Extents;
 pub(crate) use axis::{VirtualAxis, VirtualGridSpec, child_bounds, child_bounds_x, gap_x, gap_y, grid_gaps, height_bound, resolve_horizontal, width_bound};
 use places::Places;
 
@@ -35,9 +37,8 @@ pub(crate) struct VirtualList {
     pub entering: HashSet<String>,
     /// Each row's height, measured or estimated, in `keys` order.
     row_heights: Vec<f32>,
-    /// Running totals of `row_heights` (one longer), rebuilt when one changes. Every frame reads
-    /// them, so a long list doesn't hash every key to find its window.
-    sums: RefCell<Vec<f32>>,
+    /// Indexed extents for logarithmic lookup and measurement corrections.
+    sums: RefCell<Extents>,
     sums_stale: Cell<bool>,
     pub range: Range<usize>,
     pub before: f32,
@@ -447,11 +448,7 @@ impl VirtualList {
 
     pub fn set_height(&mut self, key: &str, height: f32) {
         let Some(i) = self.index_of(key) else { return };
-        self.measured[i] = Some(height);
-        if self.row_heights[i] != height {
-            self.row_heights[i] = height;
-            self.sums_stale.set(true);
-        }
+        self.set_row_height(i, height);
     }
 
     #[inline]
@@ -485,16 +482,9 @@ impl VirtualList {
         }
     }
 
-    fn sums(&self) -> Ref<'_, Vec<f32>> {
-        if self.sums_stale.replace(false) || self.sums.borrow().len() != self.row_heights.len() + 1 {
-            let mut sums = self.sums.borrow_mut();
-            sums.clear();
-            sums.push(0.0);
-            let mut y = 0.0;
-            for h in &self.row_heights {
-                y += h + self.gap;
-                sums.push(y);
-            }
+    fn sums(&self) -> Ref<'_, Extents> {
+        if self.sums_stale.replace(false) || self.sums.borrow().len() != self.row_heights.len() {
+            self.sums.borrow_mut().reset(&self.row_heights, self.gap);
         }
         self.sums.borrow()
     }
@@ -503,13 +493,13 @@ impl VirtualList {
         let sums = self.sums();
         let rows = self.row_count();
         let end = end.min(rows);
-        if end == 0 || end < rows { sums[end] } else { sums[end] - self.gap }
+        if end == 0 || end < rows { sums.prefix(end) } else { sums.prefix(end) - self.gap }
     }
 
     /// The end of the first `end` rows (without the gap after row `end - 1`).
     pub fn row_end(&self, end: usize) -> f32 {
         let end = end.min(self.row_count());
-        if end == 0 { 0.0 } else { self.sums()[end] - self.gap }
+        if end == 0 { 0.0 } else { self.sums().prefix(end) - self.gap }
     }
 
     /// The first anchor-eligible item still visible at `offset`, among those `keep` accepts, and its row start.
@@ -518,13 +508,13 @@ impl VirtualList {
         let pad = self.pad_start();
         let sums = self.sums();
         let rows = self.row_count();
-        let first_row = sums[1..].partition_point(|&s| pad + (s - self.gap) <= offset);
+        let first_row = sums.ends_while(|s| pad + (s - self.gap) <= offset);
         let cols = self.grid_cols.max(1);
         for r in first_row..rows {
             let lo = r * cols;
             let hi = (lo + cols).min(self.keys.len());
             if let Some(i) = (lo..hi).find(|&i| !self.is_row_no_anchor(i) && keep(&self.keys[i])) {
-                return Some((self.keys[i].clone(), pad + sums[r]));
+                return Some((self.keys[i].clone(), pad + sums.prefix(r)));
             }
         }
         None
@@ -536,14 +526,14 @@ impl VirtualList {
         let pad = self.pad_start();
         let sums = self.sums();
         let rows = self.row_count();
-        let first_row = sums[1..].partition_point(|&s| pad + (s - self.gap) <= offset);
+        let first_row = sums.ends_while(|s| pad + (s - self.gap) <= offset);
         let limit = offset + self.viewport;
         let cols = self.grid_cols.max(1);
-        for r in (first_row..rows).take_while(|&r| pad + sums[r] < limit) {
+        for r in (first_row..rows).take_while(|&r| pad + sums.prefix(r) < limit) {
             let lo = r * cols;
             let hi = (lo + cols).min(self.keys.len());
             if let Some(i) = (lo..hi).find(|&i| !self.is_row_no_anchor(i) && keep(&self.keys[i])) {
-                return Some((self.keys[i].clone(), pad + sums[r]));
+                return Some((self.keys[i].clone(), pad + sums.prefix(r)));
             }
         }
         None
@@ -554,11 +544,11 @@ impl VirtualList {
         let pad = self.pad_start();
         let sums = self.sums();
         let rows = self.row_count();
-        let first_row = sums[1..].partition_point(|&s| pad + (s - self.gap) <= offset);
+        let first_row = sums.ends_while(|s| pad + (s - self.gap) <= offset);
         let limit = offset + self.viewport;
         let cols = self.grid_cols.max(1);
         (first_row..rows)
-            .take_while(|&r| pad + sums[r] < limit)
+            .take_while(|&r| pad + sums.prefix(r) < limit)
             .any(|r| {
                 let lo = r * cols;
                 let hi = (lo + cols).min(self.keys.len());
@@ -580,7 +570,7 @@ impl VirtualList {
         }
         let pad = self.pad_start();
         let sums = self.sums();
-        let idx = sums[1..].partition_point(|&s| pad + s <= pos_in_list).min(rows - 1);
+        let idx = sums.ends_while(|s| pad + s <= pos_in_list).min(rows - 1);
         Some((idx * self.grid_cols.max(1)).min(self.keys.len() - 1))
     }
 
@@ -593,8 +583,8 @@ impl VirtualList {
         let offset = if pinned { self.max_offset() } else { offset.clamp(0.0, self.max_offset()) };
         let pad = self.pad_start();
         let sums = self.sums();
-        let start = sums[1..].partition_point(|&s| pad + (s - self.gap) <= offset);
-        let end = sums[..rows].partition_point(|&s| pad + s < offset + self.viewport).max(start);
+        let start = sums.ends_while(|s| pad + (s - self.gap) <= offset);
+        let end = sums.starts_while(|s| pad + s < offset + self.viewport).max(start);
         self.item_range_of_rows(start..end)
     }
 
@@ -603,7 +593,6 @@ impl VirtualList {
     /// side beyond the viewport.
     pub fn select(&mut self, offset: f32, pinned: bool, budget: Option<&HashSet<String>>) {
         let offset = if pinned { self.max_offset() } else { offset.min(self.max_offset()) };
-        let rows = self.row_count();
         let cols = self.grid_cols.max(1);
         let pad = self.pad_start();
         let (start, end) = self.overscan(offset);
@@ -615,8 +604,8 @@ impl VirtualList {
                     first_k < self.keys.len() && shown.contains(&self.keys[first_k])
                 };
                 // The viewport's own rows always mount; the overscan takes new rows up to a budget.
-                let first = sums[1..].partition_point(|&s| pad + (s - self.gap) <= offset).max(start);
-                let last = sums[..rows].partition_point(|&s| pad + s < offset + self.viewport).max(first);
+                let first = sums.ends_while(|s| pad + (s - self.gap) <= offset).max(start);
+                let last = sums.starts_while(|s| pad + s < offset + self.viewport).max(first);
                 let budget = self.viewport * INDEXED_BUDGET.min(self.overscan_vp());
                 let mut spent = 0.0;
                 let mut from = first;
@@ -694,21 +683,20 @@ impl VirtualList {
         let range = self.visible_range(offset, false);
         let sums = self.sums();
         range.into_iter().find(|&i| !self.is_row_no_anchor(i) && self.measured[self.row_of_item(i)].is_some())
-            .map(|i| (self.keys[i].clone(), pad + sums[self.row_of_item(i)]))
+            .map(|i| (self.keys[i].clone(), pad + sums.prefix(self.row_of_item(i))))
             .or_else(|| self.first_visible(offset, |_| true))
     }
 
     /// The rows within the overscan around `offset`: rows ending at or before its start go,
     /// rows starting before its end stay.
     fn overscan(&self, offset: f32) -> (usize, usize) {
-        let rows = self.row_count();
         let pad = self.pad_start();
         let overscan = self.overscan_vp();
         let lo = offset - self.viewport * overscan;
         let hi = offset + self.viewport * (1.0 + overscan);
         let sums = self.sums();
-        let start = sums[1..].partition_point(|&s| pad + (s - self.gap) <= lo);
-        (start, sums[..rows].partition_point(|&s| pad + s < hi))
+        let start = sums.ends_while(|s| pad + (s - self.gap) <= lo);
+        (start, sums.starts_while(|s| pad + s < hi))
     }
 
     /// How much mounted content lies outside the overscan around `offset`: rows that grew since

@@ -98,7 +98,7 @@ impl VirtualList {
             .filter(|(_, top)| offset.is_some_and(|o| *top < o + self.viewport));
         let held = offset.is_none_or(|o| anchor.is_some() || self.any_visible_in_viewport(o, |_| true));
         let sums_fresh =
-            !self.sums_stale.get() && self.sums.borrow().len() == self.row_heights.len() + 1;
+            !self.sums_stale.get() && self.sums.borrow().len() == self.row_heights.len();
         let added = new.len();
         let added_rows = if self.grid_cols > 0 {
             (self.keys.len() + added).div_ceil(self.grid_cols).saturating_sub(self.row_heights.len())
@@ -113,12 +113,9 @@ impl VirtualList {
         self.born.reserve(added);
         self.row_heights.reserve(added_rows);
         if sums_fresh {
-            let mut sums = self.sums.borrow_mut();
-            sums.reserve(added_rows);
-            let mut y = sums.last().copied().unwrap_or(0.0);
+            let sums = self.sums.get_mut();
             for _ in 0..added_rows {
-                y += self.estimate + self.gap;
-                sums.push(y);
+                sums.push(self.estimate + self.gap);
             }
         } else {
             self.sums_stale.set(true);

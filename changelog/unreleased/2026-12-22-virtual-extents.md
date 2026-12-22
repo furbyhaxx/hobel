@@ -1,0 +1,1 @@
+- Virtual row measurement updates now adjust a logarithmic number of indexed extents. Double-precision sums reduce accumulated rounding error in long lists.
