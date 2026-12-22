@@ -52,3 +52,11 @@ scripts/ios-lib examples/ios-hello       # produces target/ios/HobelView.xcframe
 ## Pencil input
 
 UIKit identifies Apple Pencil contacts as `TouchTool::Stylus` with a 4-point drag threshold. Read `Drag::touch` or `PointerEvent::touch` for force, tilt from perpendicular and clockwise orientation from screen up. Synthetic cancellation carries no sample.
+
+### Dependency packaging
+
+Declare individual `swift_src` files and `frameworks` in
+`[package.metadata.hobel.ios]`. The Apple SDK compiles the bridges together.
+Use `[package.metadata.hobel.ios.plist]` for additional string values.
+Generated keys cannot be replaced. Look for `hob-assets/manifest.json`
+inside the iOS app bundle or in `Contents/Resources` on macOS.

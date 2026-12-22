@@ -533,6 +533,28 @@ class CapabilityManifestTests(unittest.TestCase):
             )
         )
 
+    def test_metadata_checks_generated_permissions_and_custom_sdk(self) -> None:
+        template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
+            encoding="utf-8"
+        )
+        args = android_app.build_parser("android-app").parse_args(
+            ["--hob-min-sdk", "29", "--connectivity", "--hob-deny-permission",
+             "android.permission.ACCESS_NETWORK_STATE"]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self.make_app(Path(tmp))
+            with self.assertRaisesRegex(android_app.AndroidError, "conflicting Android permission"):
+                android_app.manifest_for(app, args, template)
+            args.hob_deny_permission = []
+            root, _, api = android_app.manifest_for(app, args, template)
+            self.assertEqual(api, 29)
+            self.assertEqual(root.find("uses-sdk").get(android_app.A + "minSdkVersion"), "29")
+            args.android_manifest = Path(tmp) / "custom.xml"
+            args.android_manifest.write_text(template, encoding="utf-8")
+            args.app_id = "org.example.app"
+            with self.assertRaisesRegex(android_app.AndroidError, "below required"):
+                android_app.manifest_for(app, args, template)
+
     def test_connectivity_and_biometrics_flags_add_only_their_permissions(self) -> None:
         template = (Path(__file__).resolve().parent / "android-manifest.xml").read_text(
             encoding="utf-8"

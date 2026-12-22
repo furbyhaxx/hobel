@@ -242,3 +242,12 @@ For binary assets add `reload_assets = ["icons/mark.svg"]` under `[run]` (32 fil
 ## Linux build prerequisites
 
 Desktop Linux links `libxkbcommon` and `libwayland-client` (`libxkbcommon-dev libwayland-dev` on Debian/Ubuntu, plus `libxkbcommon-x11-0` and `mesa-vulkan-drivers` for X11/Vulkan). Wayland-only apps can turn off default `x11` via `default-features = false` on `hobel`.
+
+### Packaging Cargo dependencies
+
+`hobel build` collects `[package.metadata.hobel.assets]` from reachable
+packages. Map globally unique IDs to files inside each declaring crate.
+Desktop profile and web output directories contain
+`hob-assets/<package>/manifest.json` with version 1 and a `blake3` map
+from IDs to sibling content filenames. See `crates/hobel-cli/README.md`
+for the full schema and native bridge options.

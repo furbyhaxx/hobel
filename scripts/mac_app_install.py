@@ -121,6 +121,8 @@ def build(stage, args):
     resources = stage / "Contents/Resources"
     macos.mkdir(parents=True)
     resources.mkdir()
+    if getattr(args, "hob_assets", None):
+        shutil.copytree(args.hob_assets / "hob-assets", resources / "hob-assets")
     shutil.copy2(args.bin, macos / args.exe)
     if args.icon:
         shutil.copy2(args.icon, resources / "icon.icns")
@@ -152,6 +154,7 @@ def main():
     source.add_argument("--bundle", help="install an already signed bundle")
     for name in ("icon", "scheme", "mic"):
         parser.add_argument(f"--{name}")
+    parser.add_argument("--hob-assets", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--wait-idle", type=float)
     parser.add_argument("--no-hobel-ready", action="store_true", help="for binaries predating Hobel readiness")
     parser.add_argument("--only-relaunch", action="store_true", help="do not open an app that was not running")

@@ -48,3 +48,12 @@ Acknowledge a transient focus pause with `set_playback(MediaPlaybackStatus::Paus
 - Set `El::input_mode(InputMode::Email | Url | Search | Numeric | Decimal | Tel | Text)` and `.single_line()` / `.secure()` for appropriate soft keyboards and IME actions.
 - Check `cx.is_round_screen()` on Wear OS and wrap content in `WearScaffold` (rotary crown `SOURCE_ROTARY_ENCODER` scroll events route automatically).
 - Add custom Kotlin helpers under `<crate>/android/src/` (or `build.android.kotlin_src` in `Hobel.toml`) — `hobel build` compiles them alongside `dev.hobel.*` with zero Gradle setup.
+
+### Dependency packaging
+
+Android builds and runs merge `[package.metadata.hobel.android]` from
+Cargo dependencies. Use `permissions`, `deny_permissions`, `min_sdk`,
+`kotlin_src` directories and fixed `gradle` coordinates. Gradle must be
+on PATH for JVM JAR resolution. AAR resources need an Android Gradle app.
+Conflicting permissions or an explicitly inadequate minimum SDK fail packaging.
+Bundled files are indexed in `assets/hob-assets/manifest.json`.

@@ -183,7 +183,12 @@ fn run_desktop(
         dx::detect()
     };
 
-    let selected = select_mode(requested, cfg!(windows), cfg.meta.has_hot_feature, &dx_status)?;
+    let selected = select_mode(
+        requested,
+        cfg!(windows),
+        cfg.meta.has_hot_feature,
+        &dx_status,
+    )?;
     match fit_app_args(selected, requested, &cfg.app_args)? {
         SelectedMode::Hot {
             dx_path,
@@ -280,7 +285,7 @@ fn run_android_target(
         jobs: Some(cfg.jobs),
         target_dir: cfg.target_dir.clone(),
     };
-    let packager_args = build_android_packager_args(
+    let mut packager_args = build_android_packager_args(
         &synthetic,
         false,
         Some(serial),
@@ -291,6 +296,13 @@ fn run_android_target(
         &cfg.app,
         &[],
     );
+    let bundle = crate::cargo_meta::bundle::Bundle::discover(
+        &synthetic,
+        &cfg.meta.manifest_path,
+        &cfg.hobel_config,
+        &[],
+    )?;
+    let _stage = bundle.append_args(&mut packager_args)?;
     let code = crate::android::invoke_with_defines("run", packager_args, &cfg.app.defines)?;
     if code == 0 {
         Ok(())
@@ -328,7 +340,7 @@ fn run_ios_target(args: &RunArgs, cfg: &ResolvedRunConfig, cwd: &Path) -> Result
         jobs: Some(cfg.jobs),
         target_dir: cfg.target_dir.clone(),
     };
-    let ios_args = build_ios_args(
+    let mut ios_args = build_ios_args(
         &synthetic,
         false,
         true,
@@ -339,6 +351,13 @@ fn run_ios_target(args: &RunArgs, cfg: &ResolvedRunConfig, cwd: &Path) -> Result
         &cfg.app,
         &[],
     );
+    let bundle = crate::cargo_meta::bundle::Bundle::discover(
+        &synthetic,
+        &cfg.meta.manifest_path,
+        &cfg.hobel_config,
+        &[],
+    )?;
+    let _stage = bundle.append_args(&mut ios_args)?;
     crate::apple::run_ios_app(&ios_args, cwd)
 }
 

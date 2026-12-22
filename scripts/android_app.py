@@ -582,6 +582,13 @@ def manifest_for(
         raise AndroidError(
             f"Hobel requires minSdkVersion >= {MIN_API}; update {supplied}"
         )
+    required = getattr(args, "hob_min_sdk", None)
+    if required is not None:
+        if required < MIN_API:
+            raise AndroidError(f"Hobel requires min_sdk >= {MIN_API}")
+        if supplied.is_file() and required > api:
+            raise AndroidError(f"manifest minSdkVersion {api} is below required min_sdk {required}")
+        api = max(api, required)
     sdk.set(A + "minSdkVersion", str(api))
     sdk.attrib.setdefault(A + "targetSdkVersion", "35")
     application = root.find("application")
@@ -739,6 +746,10 @@ def manifest_for(
                 (CAPTURE_PROVIDER, f"{old_id}.hobel.capture"),
             ):
                 element.set(key, f"{app_id}.{value.removeprefix(f'{old_id}.')}")
+    denied = set(getattr(args, "hob_deny_permission", ()))
+    for item in root:
+        if item.tag in ("uses-permission", "uses-permission-sdk-23") and item.get(A + "name") in denied:
+            raise AndroidError(f"conflicting Android permission {item.get(A + 'name')}")
     return root, app_id, api
 
 
@@ -790,12 +801,50 @@ def extra_kotlin_sources(app: AppCrate, args: argparse.Namespace) -> list[Path]:
     return sources
 
 
+def gradle_jars(stage: Path, coordinates: Sequence[str]) -> list[Path]:
+    """Resolve only JVM libraries. Android resource archives need an Android Gradle project."""
+    if not coordinates:
+        return []
+    gradle = shutil.which("gradle")
+    if not gradle:
+        raise AndroidError("package.metadata.hobel.android.gradle requires gradle on PATH")
+    project = stage / "gradle-jars"
+    project.mkdir()
+    (project / "settings.gradle").write_text("rootProject.name = 'hobellibs'", encoding="utf-8")
+    # Coordinates stay in a data file, never interpolated into the build script.
+    (project / "modules.txt").write_text("\n".join(coordinates), encoding="utf-8")
+    (project / "build.gradle").write_text(
+        """
+repositories { google(); mavenCentral() }
+configurations {
+    bridges {
+        resolutionStrategy.failOnVersionConflict()
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib'
+    }
+}
+dependencies {
+    file('modules.txt').readLines('UTF-8').each { spec -> add('bridges', spec) }
+}
+tasks.register('collectJars', Copy) {
+    from configurations.bridges
+    into 'libs'
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+""", encoding="utf-8")
+    command([gradle, "--quiet", "collectJars"], cwd=project)
+    jars = sorted((project / "libs").glob("*"))
+    if not jars or any(p.suffix != ".jar" for p in jars):
+        raise AndroidError("Gradle bridge dependencies must resolve to JARs. AAR resources require an Android Gradle app.")
+    return jars
+
+
 def compile_host(
     toolchain: Toolchain,
     app: AppCrate,
     stage: Path,
     api: int,
     extra_kotlin: Sequence[Path] = (),
+    jars: Sequence[Path] = (),
 ) -> list[Path]:
     kotlinc = Path(toolchain.kotlin_check().require())
     stdlib = toolchain.kotlin_stdlib
@@ -818,7 +867,7 @@ def compile_host(
         [
             kotlinc,
             "-cp",
-            toolchain.platform,
+            os.pathsep.join(map(str, (toolchain.platform, *jars))),
             "-jvm-target",
             "11",
             "-d",
@@ -838,6 +887,7 @@ def compile_host(
             dex,
             classes,
             stdlib,
+            *jars,
         ],
         label="Kotlin host dex compilation",
     )
@@ -1107,6 +1157,8 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
             manifest_path, encoding="utf-8", xml_declaration=True
         )
         res_args: list[str | Path] = []
+        if getattr(args, "hob_assets", None):
+            res_args.extend(["-A", args.hob_assets])
         resources: list[Path] = []
         app_res = (
             args.android_manifest or app.manifest.with_name("AndroidManifest.xml")
@@ -1154,7 +1206,8 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
             for name in names
         ]
         extra_kotlin = [*extra_kotlin_sources(app, args), *generated_kotlin]
-        dex = compile_host(toolchain, app, stage, api, extra_kotlin)
+        jars = gradle_jars(stage, getattr(args, "hob_gradle", ()))
+        dex = compile_host(toolchain, app, stage, api, extra_kotlin, jars)
         print(f"Packaging {app_id} ({', '.join(names)})…", flush=True)
         apk, aab = package_app(
             toolchain,
@@ -1274,6 +1327,10 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         type=Path,
         help="custom AndroidManifest.xml (default: next to Cargo.toml, or generated)",
     )
+    parser.add_argument("--hob-assets", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--hob-min-sdk", type=int, help=argparse.SUPPRESS)
+    parser.add_argument("--hob-deny-permission", type=permission_name, action="append", default=[], help=argparse.SUPPRESS)
+    parser.add_argument("--hob-gradle", action="append", default=[], help=argparse.SUPPRESS)
     parser.add_argument(
         "--kotlin-src",
         type=Path,
