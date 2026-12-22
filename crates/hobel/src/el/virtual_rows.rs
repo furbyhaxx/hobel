@@ -3,6 +3,9 @@
 //! the mounted window, so a commit costs a key check per row plus the rows it mounts, however
 //! long the list is.
 
+mod sections;
+pub use sections::ScrollSection;
+
 use std::borrow::Cow;
 use std::rc::Rc;
 

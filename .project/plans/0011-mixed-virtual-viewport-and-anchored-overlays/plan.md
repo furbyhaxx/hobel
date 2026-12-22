@@ -5,15 +5,15 @@ document:
   title: "Mixed-section virtual viewport (slivers) and leader/follower composited overlays"
   description: "Extend virtual_rows and virtual sticky headers into a unified mixed-section scroll viewport and add live-transform leader/follower anchoring so popovers and tooltips track scrolled targets without relayout."
   status: "draft"
-  revision: 3
+  revision: 4
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T10:43:42+01:00"
+  updated_at: "2026-12-22T10:45:49+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 3
-      reason: "Share the measured row index across mixed content"
-      changes: ["Record lazy blocks and row runs, global key rules and remaining grid and clipping work"]
+    - revision: 4
+      reason: "Group section geometry under virtual rows"
+      changes: ["Point the implementation notes and test filter at the owning module"]
 ---
 
 # Mixed-section virtual viewport (slivers) and leader/follower composited overlays
@@ -25,7 +25,7 @@ Apps can compose heterogeneous lazy content inside **one scroll container** — 
 ## Progress
 
 - **Done** — `El::virtual_rows` (measured unequal heights, overscan), virtual sticky headers (`crates/hobel/src/runtime/scroll/sticky.rs`, `crates/hobel/tests/integration/virtual_sticky_headers.rs`), scroll anchoring (`crates/hobel/src/runtime/scroll/anchor.rs`), `Live<T>` (`crates/hobel-core/src/live.rs`).
-- **Done** - `El::virtual_sections` maps global row indices to lazy blocks and measured row runs in `crates/hobel/src/el/sections.rs`. The shared virtual list owns pixel offsets, anchoring and overscan. Section boundaries use binary search. Every item needs a stack-wide unique key.
+- **Done** - `El::virtual_sections` maps global row indices to lazy blocks and measured row runs in `crates/hobel/src/el/virtual_rows/sections.rs`. The shared virtual list owns pixel offsets, anchoring and overscan. Section boundaries use binary search. Every item needs a stack-wide unique key.
 - **Now** - Complete Slice 1 with grid row packing, pinned overlap, clipping and accessibility verification.
 - **Next** — Slice 2: keyed leader/follower composited overlay transform links.
 - **Later** — Slice 3: coordinated nested scrolling (outer collapsing header + inner tabbed lists) and optional 2D virtual grid for tables/spreadsheets.
@@ -48,7 +48,7 @@ The viewport owns section geometry, range selection and clipping. It accepts a r
 | Overlays & popovers | `crates/hobel/src/overlay/`, `crates/hobel-kit/src/overlays/{popover,overlay,hover_card}.rs` |
 | Live transforms | `crates/hobel-core/src/live.rs`, `crates/hobel/src/runtime/paint/` |
 
-The mixed stack shares a single height estimate. First key collection visits every row, and state changes can recheck all keys without a row version. Pure window movement reuses the existing key index. Run `cargo test -p hobel --lib -- el::sections` for the boundary oracle and a 100,000-row footer reveal. Measure existing anchor updates before deciding which overlay paths require new transforms.
+The mixed stack shares a single height estimate. First key collection visits every row, and state changes can recheck all keys without a row version. Pure window movement reuses the existing key index. Run `cargo test -p hobel --lib -- el::virtual_rows::sections` for the boundary oracle and a 100,000-row footer reveal. Measure existing anchor updates before deciding which overlay paths require new transforms.
 
 ## Slice 1 — Mixed-section virtual viewport (`ScrollSection`)
 
