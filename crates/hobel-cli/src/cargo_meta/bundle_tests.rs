@@ -175,3 +175,61 @@ fn bundle_native_bridges_merge_in_a_stable_order_and_report_conflicts() {
         .is_err()
     );
 }
+
+#[test]
+fn bundle_resolves_transitive_metadata_from_the_selected_cargo_package_and_platform() {
+    let f = Fixture::new();
+    let make = |name: &str, tail: &str| {
+        let dir = f.0.join(name);
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::write(dir.join("src/lib.rs"), "").unwrap();
+        fs::write(
+            dir.join("Cargo.toml"),
+            format!("[package]\nname = '{name}'\nversion = '0.1.0'\nedition = '2024'\n{tail}"),
+        )
+        .unwrap();
+    };
+    fs::write(
+        f.0.join("Cargo.toml"),
+        "[workspace]\nresolver='3'\nmembers=['app','bridge','images','mobile']",
+    )
+    .unwrap();
+    make(
+        "app",
+        r#"[dependencies]
+bridge = { path = "../bridge" }
+[target.'cfg(target_os = "android")'.dependencies]
+mobile = { path = "../mobile" }
+"#,
+    );
+    make("bridge", "[dependencies]\nimages = { path = '../images' }");
+    make(
+        "images",
+        "[package.metadata.hobel.assets]\nlogo = 'logo.png'",
+    );
+    make(
+        "mobile",
+        "[package.metadata.hobel.android]\npermissions = ['CAMERA']\n[package.metadata.hobel.assets]\nmobile = 'src/lib.rs'",
+    );
+    fs::write(f.0.join("images/logo.png"), "data").unwrap();
+
+    let manifest = f.0.join("app/Cargo.toml");
+    for target in ["desktop", "apk"] {
+        let crate::args::Command::Build(mut opts) =
+            crate::args::parse(&["hobel".into(), "build".into(), target.into()]).unwrap()
+        else {
+            panic!("expected build");
+        };
+        if target == "apk" {
+            opts.abi = Some("arm64-v8a".into());
+        }
+        let bundle =
+            Bundle::discover_build(&opts, &manifest, &HobelConfig::default(), &[]).unwrap();
+        assert_eq!(fs::read(&bundle.assets["logo"]).unwrap(), b"data");
+        assert_eq!(bundle.assets.contains_key("mobile"), target == "apk");
+        assert_eq!(
+            bundle.permissions.contains("android.permission.CAMERA"),
+            target == "apk"
+        );
+    }
+}

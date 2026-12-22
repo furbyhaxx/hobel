@@ -226,6 +226,31 @@ impl Bundle {
         Ok(())
     }
 
+    /// The standalone packager defaults to ARM64. A run with automatic
+    /// device selection can use either ABI, so it keeps the union until
+    /// the packager has selected a device.
+    pub(crate) fn discover_build(
+        opts: &BuildArgs,
+        manifest: &Path,
+        config: &HobelConfig,
+        flavor: &[String],
+    ) -> Result<Self, CliError> {
+        if matches!(opts.target, BuildTarget::Apk | BuildTarget::Aab)
+            && opts.abi.is_none()
+            && config.build.android.abis.is_empty()
+        {
+            let mut selected = opts.clone();
+            selected.abi = Some(
+                std::env::var("HOBEL_ANDROID_DEFAULT_ABI")
+                    .ok()
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "arm64-v8a".into()),
+            );
+            return Self::discover(&selected, manifest, config, flavor);
+        }
+        Self::discover(opts, manifest, config, flavor)
+    }
+
     pub(crate) fn discover(
         opts: &BuildArgs,
         manifest: &Path,
@@ -305,6 +330,10 @@ impl Bundle {
                 )));
             }
             self.min_sdk = min;
+        }
+        // A library that supports older releases imposes no extra constraint.
+        if app.is_none() && self.min_sdk < 26 {
+            self.min_sdk = 0;
         }
         Ok(())
     }

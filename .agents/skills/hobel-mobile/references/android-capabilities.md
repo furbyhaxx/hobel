@@ -57,3 +57,5 @@ Cargo dependencies. Use `permissions`, `deny_permissions`, `min_sdk`,
 on PATH for JVM JAR resolution. AAR resources need an Android Gradle app.
 Conflicting permissions or an explicitly inadequate minimum SDK fail packaging.
 Bundled files are indexed in `assets/hob-assets/manifest.json`.
+Set `[build.android].abis` to one ABI for architecture-specific metadata
+when running on a device. Automatic device selection considers both ABIs.
