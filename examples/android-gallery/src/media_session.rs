@@ -1,5 +1,8 @@
 //! Media session page: a player that starts output only with audio focus, acknowledges system
 //! pauses, and changes metadata without touching the playback clock.
+//!
+//! The player answers the system on its own thread. Android stops the UI loop while the app is
+//! hidden, and a call or a headset button still has to pause playback then.
 
 use hobel::color::oklch;
 use hobel::time::{self, Instant};
@@ -8,8 +11,9 @@ use hobel::{
     MediaMetadata, MediaPlaybackStatus, SampleFormat, ScrollSpec, Tx, Waker, WindowSpec, col, el,
     row, text,
 };
-use std::sync::Arc;
+use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc};
 use std::time::Duration;
 
 const SAMPLE_RATE: u32 = 48_000;
@@ -29,8 +33,10 @@ enum Intent {
     Paused,
 }
 
-struct Session {
+struct Player {
     controls: MediaControls,
+    /// Redraws the page after the player thread changed something.
+    ui: Option<Waker>,
     /// Bumped to end the running tone thread.
     tone: Arc<AtomicU64>,
     ducked: Arc<AtomicBool>,
@@ -42,14 +48,23 @@ struct Session {
     cover: usize,
     long_skips: bool,
     log: Vec<String>,
+    revision: u64,
+}
+
+struct Session {
+    player: Arc<Mutex<Player>>,
+    drawn: u64,
 }
 
 pub(crate) fn open() {
     hobel::open_window(WindowSpec::from_app(
         "media-session",
         App::new(AppSpec {
-            setup: Some(|s: &mut Session, waker: Waker| s.controls.set_waker(waker)),
-            poll: Some(|s, _, _| s.poll()),
+            setup: Some(|s: &mut Session, waker: Waker| s.player().ui = Some(waker)),
+            poll: Some(|s, _, _| {
+                let revision = s.player().revision;
+                std::mem::replace(&mut s.drawn, revision) != revision
+            }),
             ..AppSpec::new("Media session", (430.0, 780.0), Session::new, view)
         }),
     ));
@@ -57,8 +72,14 @@ pub(crate) fn open() {
 
 impl Session {
     fn new() -> Self {
-        let session = Self {
-            controls: MediaControls::new("Hobel Gallery"),
+        let controls = MediaControls::new("Hobel Gallery");
+        let (signal, actions) = mpsc::channel();
+        controls.set_waker(Arc::new(move || {
+            signal.send(()).ok();
+        }));
+        let player = Arc::new(Mutex::new(Player {
+            controls,
+            ui: None,
             tone: Arc::default(),
             ducked: Arc::default(),
             intent: Intent::Stopped,
@@ -69,11 +90,41 @@ impl Session {
             cover: 0,
             long_skips: false,
             log: Vec::new(),
-        };
-        session.publish_metadata();
-        session
+            revision: 0,
+        }));
+        lock(&player).publish_metadata();
+        // The thread ends with the page: dropping the player drops the session and its waker.
+        let weak: Weak<Mutex<Player>> = Arc::downgrade(&player);
+        let served = hobel::task::serve("gallery-media-session", actions, move |()| {
+            let Some(player) = weak.upgrade() else {
+                return ControlFlow::Break(());
+            };
+            lock(&player).on_actions();
+            ControlFlow::Continue(())
+        });
+        if let Err(error) = served {
+            lock(&player).note(format!("session thread failed: {error}"));
+        }
+        Self { player, drawn: 0 }
     }
 
+    fn player(&self) -> MutexGuard<'_, Player> {
+        lock(&self.player)
+    }
+}
+
+fn lock(player: &Mutex<Player>) -> MutexGuard<'_, Player> {
+    player.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        self.tone.fetch_add(1, Ordering::Relaxed);
+        self.controls.stop();
+    }
+}
+
+impl Player {
     fn position(&self) -> f64 {
         let played = self.since.map_or(0.0, |t| t.elapsed().as_secs_f64() * self.rate);
         (self.base_secs + played).min(BOOK_SECS)
@@ -86,6 +137,7 @@ impl Session {
             self.log.remove(0);
         }
         self.log.push(line);
+        self.revision += 1;
     }
 
     /// Metadata alone: the system keeps extrapolating from the last published position.
@@ -100,7 +152,8 @@ impl Session {
     }
 
     /// Publishes the position. Call on transport changes only: start, pause, seek and rate.
-    fn publish_playback(&self) {
+    fn publish_playback(&mut self) {
+        self.revision += 1;
         let status = match self.intent {
             Intent::Stopped => return,
             Intent::Playing => MediaPlaybackStatus::Playing,
@@ -159,6 +212,7 @@ impl Session {
         self.since = None;
         self.intent = Intent::Stopped;
         self.controls.stop();
+        self.revision += 1;
     }
 
     fn seek(&mut self, to: f64) {
@@ -169,11 +223,11 @@ impl Session {
         self.publish_playback();
     }
 
-    fn poll(&mut self) -> bool {
-        let actions = self.controls.take_actions();
-        for action in &actions {
+    /// Runs on the player thread whenever the session has actions.
+    fn on_actions(&mut self) {
+        for action in self.controls.take_actions() {
             self.note(format!("{action:?}"));
-            match *action {
+            match action {
                 MediaAction::FocusGained if self.intent == Intent::AwaitingFocus => self.start(),
                 MediaAction::FocusLost if self.intent == Intent::AwaitingFocus => {
                     self.intent = Intent::Paused;
@@ -193,7 +247,9 @@ impl Session {
                 _ => {}
             }
         }
-        !actions.is_empty()
+        if let Some(ui) = &self.ui {
+            ui();
+        }
     }
 }
 
@@ -228,7 +284,7 @@ fn tone(token: u64, live: &AtomicU64, ducked: &AtomicBool) {
     output.pause();
 }
 
-fn button(id: &'static str, label: &str, press: impl Fn(&mut Session, &mut Tx) + 'static) -> El {
+fn button(id: &'static str, label: &str, press: impl Fn(&mut Player) + 'static) -> El {
     el().key(id)
         .role("button")
         .label(label)
@@ -236,7 +292,7 @@ fn button(id: &'static str, label: &str, press: impl Fn(&mut Session, &mut Tx) +
         .radius(8.0)
         .fill(oklch(0.40, 0.11, 251.0))
         .padding(12.0)
-        .on_press_tx(press)
+        .on_press_tx(move |s: &mut Session, _: &mut Tx| press(&mut s.player()))
         .child(text(label).color(Color::WHITE))
 }
 
@@ -246,53 +302,64 @@ fn view(state: &Session, cx: &mut Cx<Session>) -> El {
     let ink = if dark { Color::WHITE } else { Color::BLACK };
     let page = if dark { oklch(0.22, 0.025, 251.0) } else { oklch(0.97, 0.012, 251.0) };
     let label = |s: String| text(s).color(ink);
-    let skips = if state.long_skips { "10 s back, 45 s forward" } else { "15 s back, 30 s forward" };
+    let player = state.player();
+    let skips = if player.long_skips { "10 s back, 45 s forward" } else { "15 s back, 30 s forward" };
     let mut body = col()
         .w_full()
         .gap(10.0)
         .padding(18.0)
-        .child(button("back", "Back to components", |_, tx| tx.close_window()))
+        .child(
+            el().key("back")
+                .role("button")
+                .label("Back to components")
+                .focusable(true)
+                .radius(8.0)
+                .fill(oklch(0.40, 0.11, 251.0))
+                .padding(12.0)
+                .on_press_tx(|_: &mut Session, tx: &mut Tx| tx.close_window())
+                .child(text("Back to components").color(Color::WHITE)),
+        )
         .child(label("Media session".into()))
-        .child(label(format!("Player: {:?}", state.intent)).key("session-intent"))
-        .child(label(format!("Focus: {:?}", state.controls.focus_state())).key("session-focus"))
-        .child(label(format!("Published: {:?}", state.controls.playback_status())))
-        .child(label(format!("Position at last update: {:.1} s at {}x", state.position(), state.rate)))
-        .child(label(format!("Chapter {}, cover {}, skips {skips}", state.chapter, state.cover + 1)))
+        .child(label(format!("Player: {:?}", player.intent)).key("session-intent"))
+        .child(label(format!("Focus: {:?}", player.controls.focus_state())).key("session-focus"))
+        .child(label(format!("Published: {:?}", player.controls.playback_status())))
+        .child(label(format!("Position at last update: {:.1} s at {}x", player.position(), player.rate)))
+        .child(label(format!("Chapter {}, cover {}, skips {skips}", player.chapter, player.cover + 1)))
         .child(
             row()
                 .gap(8.0)
-                .child(button("play", "Play", |s, _| s.play()))
-                .child(button("pause", "Pause", |s, _| s.user_pause()))
-                .child(button("stop", "Stop", |s, _| s.stop())),
+                .child(button("play", "Play", Player::play))
+                .child(button("pause", "Pause", Player::user_pause))
+                .child(button("stop", "Stop", Player::stop)),
         )
         .child(
             row()
                 .gap(8.0)
-                .child(button("seek-back", "Back 20 s", |s, _| s.seek(s.position() - 20.0)))
-                .child(button("rate", "Rate 1x / 1.5x", |s, _| {
-                    s.base_secs = s.position();
-                    s.rate = if s.rate == 1.0 { 1.5 } else { 1.0 };
-                    s.seek(s.base_secs);
+                .child(button("seek-back", "Back 20 s", |p| p.seek(p.position() - 20.0)))
+                .child(button("rate", "Rate 1x / 1.5x", |p| {
+                    let at = p.position();
+                    p.rate = if p.rate == 1.0 { 1.5 } else { 1.0 };
+                    p.seek(at);
                 })),
         )
         .child(
             row()
                 .gap(8.0)
-                .child(button("chapter", "Next chapter", |s, _| {
-                    s.chapter += 1;
-                    s.publish_metadata();
+                .child(button("chapter", "Next chapter", |p| {
+                    p.chapter += 1;
+                    p.publish_metadata();
                 }))
-                .child(button("cover", "New artwork", |s, _| {
-                    s.cover = (s.cover + 1) % COVERS.len();
-                    s.publish_metadata();
+                .child(button("cover", "New artwork", |p| {
+                    p.cover = (p.cover + 1) % COVERS.len();
+                    p.publish_metadata();
                 })),
         )
-        .child(button("skips", "Change skip intervals", |s, _| {
-            s.long_skips = !s.long_skips;
-            let (back, forward) = if s.long_skips { (10.0, 45.0) } else { (15.0, 30.0) };
-            s.controls.set_skip_intervals(back, forward);
+        .child(button("skips", "Change skip intervals", |p| {
+            p.long_skips = !p.long_skips;
+            let (back, forward) = if p.long_skips { (10.0, 45.0) } else { (15.0, 30.0) };
+            p.controls.set_skip_intervals(back, forward);
         }));
-    for (index, line) in state.log.iter().enumerate() {
+    for (index, line) in player.log.iter().enumerate() {
         body = body.child(label(line.clone()).key(format!("session-log/{index}")));
     }
     col().w_full().h_full().pt(top).pr(right).pb(bottom).pl(left).fill(page).child(
