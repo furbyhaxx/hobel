@@ -5,15 +5,15 @@ document:
   title: "Mixed-section virtual viewport (slivers) and leader/follower composited overlays"
   description: "Extend virtual_rows and virtual sticky headers into a unified mixed-section scroll viewport and add live-transform leader/follower anchoring so popovers and tooltips track scrolled targets without relayout."
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T14:52:18+01:00"
+  updated_at: "2026-12-22T10:40:47+01:00"
   created_by: "nukii"
-  updated_by: "nukii"
+  updated_by: "agent"
   changelog:
-    - revision: 1
-      reason: "Initial plan derived from RES-ui-framework-landscape-2026 (Flutter Slivers, CompositedTransformFollower)"
-      changes: ["Created PLAN-0011 covering mixed-section virtual viewport and composited leader/follower overlays"]
+    - revision: 2
+      reason: "Stage mixed geometry, live anchoring and scroll handoff independently"
+      changes: ["Define ownership, first implementation slice, regression scenarios and measurement gates"]
 ---
 
 # Mixed-section virtual viewport (slivers) and leader/follower composited overlays
@@ -29,6 +29,15 @@ Apps can compose heterogeneous lazy content inside **one scroll container** — 
 - **Next** — Slice 2: keyed leader/follower composited overlay transform links.
 - **Later** — Slice 3: coordinated nested scrolling (outer collapsing header + inner tabbed lists) and optional 2D virtual grid for tables/spreadsheets.
 
+## Implementation order and verification
+
+The viewport owns section geometry, range selection and clipping. It accepts a resolved scroll stream. Only coordinated handoff needs joint input testing. Coordinate shared exports and mobile-lab on the integration branch.
+
+1. Run `cargo test -p hobel --lib -- virtual_ anchor sticky` and `cargo test -p hobel --test integration -- virtual_sticky_headers` with HOBEL_PAINT_KEEP_STRICT=1. Inspect `crates/hobel/src/el/virtual_rows.rs`, `runtime/virtual_list/window.rs` and `runtime/commit/measure/virtuals.rs` under the same source root. Start with an indexed section range calculation exercised by an actual mixed block and row viewport. Use half-open intervals, bounded overscan and stable keys. Compare boundary lookups with a linear test oracle, including empty sections, exact edges, large jumps and extent corrections.
+2. Add grid row packing, incomplete final rows and pinned overlap. Use one content-coordinate system for mounting, hit testing and accessibility. Verify the large fixture below, including a correction above the visible anchor and a keyed reorder. Compare paired perf runs against a homogeneous list with the same visible work. Report mounted counts, commits, layout, median and p95 frame time. Verify 120 Hz presentation separately on hardware.
+3. Trace existing keyed placement in `crates/hobel/src/runtime/anchor.rs` and `el/anchor.rs` before extending it. Reuse placement, clipping and flip rules. Test a moving target in mobile-lab with a menu open. Count transform-only frames separately from window remounts. Require zero overlay-induced layouts and consistent pointer, focus and AccessKit coordinates. Recycle the target and check dismissal.
+4. Test nested handoff with the carousel and feed. Consume each delta once, transfer only residual distance and stop on cancellation. Defer frozen two-dimensional grids until a consumer needs them.
+
 ## Current behavior and entry points
 
 | Area | Current files |
@@ -38,7 +47,7 @@ Apps can compose heterogeneous lazy content inside **one scroll container** — 
 | Overlays & popovers | `crates/hobel/src/overlay/`, `crates/hobel-kit/src/overlays/{popover,overlay,hover_card}.rs` |
 | Live transforms | `crates/hobel-core/src/live.rs`, `crates/hobel/src/runtime/paint/` |
 
-Today `El::virtual_rows` virtualizes one homogeneous row sequence per scroll container. Mixing a collapsing header, a virtual grid, a variable-height chat/feed list, and a footer inside one scroll view requires awkward nesting or sacrificing virtualization. Anchored popovers/tooltips recompute layout when their anchor scrolls.
+Today `El::virtual_rows` virtualizes one homogeneous row sequence per scroll container. Mixing a collapsing header, a virtual grid, a variable-height chat/feed list, and a footer inside one scroll view requires awkward nesting or sacrificing virtualization. Measure existing anchor updates before deciding which overlay paths require new transforms.
 
 ## Slice 1 — Mixed-section virtual viewport (`ScrollSection`)
 
