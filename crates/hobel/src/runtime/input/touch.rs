@@ -434,7 +434,13 @@ impl RuntimeCore {
             if self.subtree_exiting(i) || !self.allowed(i) {
                 break;
             }
-            if let Some(g) = self.tree.nodes[i].handlers.gestures.as_deref() {
+            if let Some(g) = self.tree.nodes[i].handlers.gestures.as_deref()
+                && (g.wheel.is_some() || g.magnify.is_some() || g.rotate.is_some())
+                && targets.team.is_none_or(|team| g.touch_team == Some(team))
+            {
+                if !targets.any() {
+                    targets.team = g.touch_team;
+                }
                 targets.wheel |= g.wheel.is_some();
                 targets.magnify |= g.magnify.is_some();
                 targets.rotate |= g.rotate.is_some();
@@ -448,6 +454,11 @@ impl RuntimeCore {
     }
 
     fn apply_touch_effects(&mut self, app: &dyn ViewDriver, effects: Effects<TouchEffect>) {
+        // Only Began needs the filter. Ended uses the owners already locked by each channel.
+        let team = match &self.pointer.touch.state {
+            TouchState::TwoFinger(pair) => pair.team,
+            _ => None,
+        };
         for effect in effects {
             match effect {
                 TouchEffect::CancelHold => self.cancel_touch_hold(),
@@ -495,18 +506,21 @@ impl RuntimeCore {
                     self.touch_wheel_event_at(
                         crate::WheelEvent::new(dx, dy).at(mid.0, mid.1).phase(phase).precise(true).touch(true),
                         hit,
+                        team,
                     );
                 }
                 TouchEffect::EmitMagnify { delta, mid, hit, phase } => {
                     self.magnify_event_at(
                         crate::MagnifyEvent::new(delta).at(mid.0, mid.1).phase(phase),
                         hit,
+                        team,
                     );
                 }
                 TouchEffect::EmitRotate { degrees, mid, hit, phase } => {
                     self.rotate_event_at(
                         crate::RotateEvent::new(degrees).at(mid.0, mid.1).phase(phase),
                         hit,
+                        team,
                     );
                 }
             }

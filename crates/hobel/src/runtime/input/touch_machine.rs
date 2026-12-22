@@ -108,6 +108,7 @@ pub(super) struct Finger {
 /// Which two-finger gesture channels have a live, allowed handler under the initial midpoint.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct TwoFingerTargets {
+    pub(super) team: Option<u32>,
     pub(super) wheel: bool,
     pub(super) magnify: bool,
     pub(super) rotate: bool,
@@ -157,6 +158,8 @@ pub(super) enum RotateChannel {
 /// Two active fingers tracked together after cancelling any single-finger press/hold/pan.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct TwoFinger {
+    /// Frozen when the second contact lands, shared by every phased channel.
+    pub(super) team: Option<u32>,
     pub(super) first: Contact,
     pub(super) second: Contact,
     /// Midpoint where the two-finger gesture began; used to resolve `Began`'s handler chain
@@ -189,7 +192,7 @@ impl TwoFinger {
         } else {
             RotateChannel::Disabled
         };
-        Self { first, second, initial_mid, mid: initial_mid, pan, pinch, rotate }
+        Self { first, second, team: targets.team, initial_mid, mid: initial_mid, pan, pinch, rotate }
     }
 }
 

@@ -331,6 +331,7 @@ fn same_gestures(
         (None, None) => true,
         (Some(x), Some(y)) => {
             let crate::input::canvas_input::CanvasInput {
+                touch_team,
                 wheel,
                 magnify,
                 rotate,
@@ -338,7 +339,8 @@ fn same_gestures(
                 button,
                 buttons,
             } = &**y;
-            x.buttons == *buttons
+            x.touch_team == *touch_team
+                && x.buttons == *buttons
                 && opt_rc_eq(&x.wheel, wheel)
                 && opt_rc_eq(&x.magnify, magnify)
                 && opt_rc_eq(&x.rotate, rotate)

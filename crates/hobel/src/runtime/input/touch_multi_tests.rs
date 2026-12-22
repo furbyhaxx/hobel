@@ -470,3 +470,38 @@ fn split_ancestor_owners_and_phased_trackpad_rotate_lock_independently() {
     assert_eq!(rt.state.inner_rotates[1].degrees, 12.0);
     assert_eq!(rt.state.inner_rotates[3].degrees, 7.0);
 }
+
+#[test]
+fn touch_gesture_team_shares_channels_without_bubbling_outside_the_team() {
+    fn view(_: &CanvasState, _: &mut Cx<CanvasState>) -> El {
+        col().size(300.0, 300.0)
+            .touch_gesture_team(1)
+            .on_rotate(|s: &mut CanvasState, ev, _| { s.sibling_log.push(EvKind::Rotate(ev)); true })
+            .on_magnify(|s: &mut CanvasState, ev, _| { s.sibling_log.push(EvKind::Magnify(ev)); true })
+            .child(
+                col().size(300.0, 300.0)
+                    .touch_gesture_team(2)
+                    .on_magnify(|s: &mut CanvasState, ev, _| { s.log.push(EvKind::Magnify(ev)); s.accept_magnify })
+                    .child(
+                        el().size(300.0, 300.0)
+                            .touch_gesture_team(2)
+                            .on_wheel(|s: &mut CanvasState, ev, _| { s.log.push(EvKind::Wheel(ev)); true }),
+                    ),
+            )
+    }
+    for accept in [true, false] {
+        let mut rt = Runtime::new(CanvasState { accept_magnify: accept, ..CanvasState::all() }, view, (300.0, 300.0), Env::default());
+        rt.frame(0.0);
+        rt.touch(1, TouchPhase::Started, 50.0, 100.0, 0.0);
+        rt.touch(2, TouchPhase::Started, 150.0, 100.0, 0.01);
+        rt.touch(2, TouchPhase::Moved, 220.0, 180.0, 0.02);
+        rt.touch(2, TouchPhase::Cancelled, 220.0, 180.0, 0.03);
+        rt.touch(1, TouchPhase::Ended, 50.0, 100.0, 0.04);
+        rt.frame(0.0);
+        assert!(rt.state.sibling_log.is_empty());
+        assert!(rt.state.log.iter().any(|e| matches!(e, EvKind::Wheel(w) if w.phase == GesturePhase::Moved)));
+        assert!(rt.state.log.iter().any(|e| matches!(e, EvKind::Magnify(m) if m.phase == GesturePhase::Began)));
+        assert_eq!(rt.state.log.iter().filter(|e| matches!(e, EvKind::Magnify(m) if m.phase == GesturePhase::Ended)).count(), usize::from(accept));
+        assert_eq!(rt.state.log.iter().filter(|e| matches!(e, EvKind::Wheel(w) if w.phase == GesturePhase::Ended)).count(), 1);
+    }
+}
