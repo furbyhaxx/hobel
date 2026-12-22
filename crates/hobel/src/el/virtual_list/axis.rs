@@ -343,8 +343,10 @@ impl super::VirtualList {
         if row >= self.row_heights.len() { return; }
         self.measured[row] = Some(height);
         if self.row_heights[row] != height {
+            if !self.sums_stale.get() {
+                self.sums.get_mut().replace(row, self.row_heights[row] + self.gap, height + self.gap);
+            }
             self.row_heights[row] = height;
-            self.sums_stale.set(true);
         }
     }
 }

@@ -5,15 +5,15 @@ document:
   title: "Mixed-section virtual viewport (slivers) and leader/follower composited overlays"
   description: "Extend virtual_rows and virtual sticky headers into a unified mixed-section scroll viewport and add live-transform leader/follower anchoring so popovers and tooltips track scrolled targets without relayout."
   status: "draft"
-  revision: 8
+  revision: 9
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:24:38+01:00"
+  updated_at: "2026-12-22T12:35:23+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 8
-      reason: "Share one vertical gesture between a header page and inner list"
-      changes: ["Record opt-in nested handoff and reversal, cancellation and coast regressions"]
+    - revision: 9
+      reason: "Keep single measured row corrections logarithmic"
+      changes: ["Document Fenwick indexing and the paired viewport comparison"]
 ---
 
 # Mixed-section virtual viewport (slivers) and leader/follower composited overlays
@@ -30,7 +30,8 @@ Apps can compose heterogeneous lazy content inside **one scroll container** — 
 - **Done** - `runtime/scroll/sections.rs` resolves the visible edge for mixed sticky, collapsing and floating headers. The non-header paint and hit clips follow it. Test with `cargo test -p hobel --lib -- scroll::sections` and `scripts/motion-audit/run.sh target/motion-audit sections`.
 - **Done** - Row runs share item ordinals, excluding blocks and packed grid rows. The mixed runtime regression changes an earlier block height and swaps the visible key with a later key without changing row count. Run `cargo test -p hobel --lib -- el::virtual_rows::sections`.
 - **Done** - `El::coordinated_scroll` on a bounded inner list uses the nearest vertical scroll parent. `runtime/scroll/handoff.rs` consumes outer distance first when advancing, inner distance first on reversal, and keeps one coast owner. Test with `cargo test -p hobel --lib -- scroll::handoff`.
-- **Now** - Run strict mixed viewport and nested scroll regressions, motion audit and paired hardware frame measurements. Verify overlay behavior in the integrated lab.
+- **Done** - A Fenwick index updates affected extents as rows measure. Initial indexing, rekeys and global gap or estimate changes remain linear. The indexed sums use eight bytes per row, with logical coordinates converted back to f32. The oracle checks empty, fractional and repeated boundaries, and a million-row lookup checks the number of probes.
+- **Now** - Compare mounted counts and frame timings via `cargo run --profile perf -p mobile-lab --example viewport_bench --features hobel/tooling`. Record the paired medians and retain outliers, then verify presentation separately on a 120 Hz host.
 - **Next** — Slice 2: keyed leader/follower composited overlay transform links.
 - **Later** - Add a frozen two-dimensional grid only for a concrete table or spreadsheet consumer.
 
@@ -58,7 +59,7 @@ The mixed stack shares a single height estimate. First key collection visits eve
 
 **Goal:** define a clean section protocol inside Hobel's scroll/commit pipeline without replacing Taffy.
 
-- [ ] Define `ScrollSection` enum / builder API under `crates/hobel/src/el/`:
+- [x] Define `ScrollSection` enum / builder API under `crates/hobel/src/el/`:
   - [x] `ScrollSection::block(key, build)` lazily builds an ordinary Taffy header, banner or footer.
   - [x] `ScrollSection::sticky_header(key, build)` pins a header until the next one pushes it away.
   - [x] Add collapsing and floating behavior with explicit overlap geometry.
