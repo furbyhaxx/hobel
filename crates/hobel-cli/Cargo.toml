@@ -31,6 +31,7 @@ hobel = { workspace = true, default-features = true }
 hobel-script = { workspace = true, default-features = false, features = ["compiler"] }
 image = { workspace = true, features = ["png"] }
 blake3 = { workspace = true }
+notify = "8.2"
 quote = "1"
 serde_json = { workspace = true }
 syn = { version = "2", features = ["full", "visit", "visit-mut"] }

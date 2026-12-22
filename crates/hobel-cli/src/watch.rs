@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-const SKIP_DIRS: &[&str] = &["target", ".git", "__pycache__", "node_modules"];
+pub(crate) const SKIP_DIRS: &[&str] = &["target", ".git", "__pycache__", "node_modules"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct FileStamp {
@@ -58,6 +58,13 @@ pub type Snapshot = BTreeMap<String, Vec<u8>>;
 #[derive(Debug, Default)]
 pub struct FileCache {
     entries: BTreeMap<String, (FileStamp, Vec<u8>)>,
+}
+
+impl FileCache {
+    /// OS events can identify replacements even when size and modification time match.
+    pub(crate) fn invalidate(&mut self, key: &str) {
+        self.entries.remove(key);
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
