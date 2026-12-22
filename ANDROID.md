@@ -193,7 +193,8 @@ Text selected with a mouse gets the text toolbar without touch handles; the next
 the handles back. Finger and pen contact use touch gestures, including the touch-and-hold
 delay. Pens and erasers use a 4-point movement threshold. For a single finger the host
 converts `ViewConfiguration.scaledTouchSlop` to points using the display density.
-Invalid settings fall back to 8 points. Changes apply to the next contact.
+Single-finger double taps use `ViewConfiguration.getDoubleTapTimeout()` independently of mouse clicks.
+Invalid movement thresholds fall back to 8 points. Changes apply to the next contact.
 Rebuild the Kotlin host and native library together when updating the JNI bindings.
 A hovering pen can highlight controls and show tooltips.
 

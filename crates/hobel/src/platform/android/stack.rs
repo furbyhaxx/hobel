@@ -169,10 +169,14 @@ impl PageStack {
         self.sync_env(|env| env.dark = dark);
     }
 
-    pub(crate) fn set_touch_slop(&mut self, pixels: i32, density: f32) {
+    pub(crate) fn set_touch_settings(&mut self, pixels: i32, density: f32, double_tap_ms: i32) {
         let points = super::touch::touch_slop_points(pixels, density);
-        if self.env.touch_slop != points {
-            self.sync_env(|env| env.touch_slop = points);
+        let double_tap_secs = (double_tap_ms > 0).then(|| f64::from(double_tap_ms) / 1000.0);
+        if self.env.touch_slop != points || self.env.double_tap_secs != double_tap_secs {
+            self.sync_env(|env| {
+                env.touch_slop = points;
+                env.double_tap_secs = double_tap_secs;
+            });
         }
     }
 

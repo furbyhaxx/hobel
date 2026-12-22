@@ -222,6 +222,7 @@ pub(in crate::runtime) struct Touch {
     /// Host-supplied long-press delay in seconds (`None` uses [`LONG_PRESS`]).
     long_press: Option<f64>,
     finger_slop: Option<f32>,
+    double_tap_secs: Option<f64>,
     hold_command: Option<TouchHoldCommand>,
     /// [`Drag::data`] kept across an `El::on_edge_drag` gesture's phases.
     pub(in crate::runtime) edge_data: f32,
@@ -299,10 +300,16 @@ impl RuntimeCore {
         self.pointer.touch.policy = policy;
     }
 
-    /// Logical points for future single-finger contacts. Active contacts retain their down-time value.
+    /// Logical points and tap interval for future presses. Active contacts keep their initial slop.
     #[cfg(any(target_os = "android", test))]
-    pub(crate) fn set_touch_slop(&mut self, points: Option<f32>) {
+    pub(crate) fn set_touch_settings(&mut self, points: Option<f32>, double_tap_secs: Option<f64>) {
         self.pointer.touch.finger_slop = points.filter(|p| p.is_finite() && *p > 0.0);
+        self.pointer.touch.double_tap_secs = double_tap_secs.filter(|s| s.is_finite() && *s > 0.0);
+    }
+
+    pub(super) fn press_interval(&self, touch: bool) -> f64 {
+        if touch { self.pointer.touch.double_tap_secs.unwrap_or(self.double_click_interval) }
+        else { self.double_click_interval }
     }
 
     /// Configures the touch long-press delay in seconds (for example from Android's

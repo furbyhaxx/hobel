@@ -14,7 +14,7 @@ use super::emit::dispatch;
 
 pub(super) fn native_methods() -> [JNINativeMethod; 7] {
     [
-        jni_method(c"nativeTouchSlop", c"(IF)V", native_touch_slop as *const () as *mut c_void),
+        jni_method(c"nativeTouchSettings", c"(IFI)V", native_touch_settings as *const () as *mut c_void),
         jni_method(c"nativeDisplayFeatures", c"([IF)V", native_display_features as *const () as *mut c_void),
         jni_method(c"nativeHardwareKeyboardPresent", c"(Z)V", native_hardware_keyboard as *const () as *mut c_void),
         jni_method(c"nativeSystemPreferences", c"(ZFZZJJ[IZZ)V", native_preferences as *const () as *mut c_void),
@@ -24,11 +24,11 @@ pub(super) fn native_methods() -> [JNINativeMethod; 7] {
     ]
 }
 
-unsafe extern "system" fn native_touch_slop(
-    _env: *mut JNIEnv, _this: jobject, pixels: jint, density: jfloat,
+unsafe extern "system" fn native_touch_settings(
+    _env: *mut JNIEnv, _this: jobject, pixels: jint, density: jfloat, double_tap_ms: jint,
 ) {
     jni_guard((), || {
-        super::with_host_mut(|host| host.stack.set_touch_slop(pixels, density));
+        super::with_host_mut(|host| host.stack.set_touch_settings(pixels, density, double_tap_ms));
     });
 }
 

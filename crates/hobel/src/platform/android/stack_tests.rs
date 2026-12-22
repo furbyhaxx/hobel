@@ -897,7 +897,7 @@ fn touch_input_routes_only_to_top_page_not_covered_root() {
     let (mut stack, _) = make_stack();
     stack.set_viewport((360.0, 800.0), 3.0);
     stack.set_touch_long_press(Some(0.4));
-    stack.set_touch_slop(36, 3.0);
+    stack.set_touch_settings(36, 3.0, 300);
     stack.set_initial(vec![WindowSpec::from_app("main", main_app).into()]);
     stack.step_top_frame(0.0);
 

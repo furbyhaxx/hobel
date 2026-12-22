@@ -435,9 +435,9 @@ fn host_touch_slop_is_fixed_at_down_and_refreshes_on_pointer_reuse() {
     }
     let mut rt = Runtime::new(State::default(), view, (100.0, 100.0), Env::default());
     rt.frame(0.0);
-    rt.core_mut().set_touch_slop(Some(12.0));
+    rt.core_mut().set_touch_settings(Some(12.0), None);
     rt.touch(1, TouchPhase::Started, 20.0, 20.0, 0.0);
-    rt.core_mut().set_touch_slop(Some(5.0));
+    rt.core_mut().set_touch_settings(Some(5.0), None);
     rt.touch(1, TouchPhase::Moved, 31.5, 20.0, 0.01);
     assert_eq!(rt.pointer.arena.winner(1), None);
     rt.touch(1, TouchPhase::Moved, 32.0, 20.0, 0.02);
@@ -452,7 +452,7 @@ fn host_touch_slop_is_fixed_at_down_and_refreshes_on_pointer_reuse() {
     assert_eq!(rt.pointer.arena.winner(1).map(|winner| winner.0), drag);
     rt.touch(1, TouchPhase::Ended, 25.5, 20.0, 1.02);
 
-    rt.core_mut().set_touch_slop(Some(f32::NAN));
+    rt.core_mut().set_touch_settings(Some(f32::NAN), None);
     rt.touch(1, TouchPhase::Started, 20.0, 20.0, 2.0);
     rt.touch(1, TouchPhase::Moved, 28.0, 20.0, 2.01);
     assert_eq!(rt.pointer.arena.winner(1), None);
@@ -601,4 +601,32 @@ fn touch_gesture_priority_viewport_cancels_a_direct_drag_once_and_respects_the_a
     rt.touch(2, TouchPhase::Moved, 90.0, 100.0, 1.01);
     assert_eq!(rt.pointer.arena.winner(2), Some((RecognizerKind::Drag(Axis::Horizontal), node(&rt, "handle"))));
     rt.touch(2, TouchPhase::Ended, 90.0, 100.0, 1.02);
+}
+
+#[test]
+fn touch_double_tap_interval_leaves_mouse_timing_unchanged() {
+    fn view(_: &State, _: &mut Cx<State>) -> El {
+        el().size(100.0, 100.0)
+            .on_press(|s: &mut State| s.presses += 1)
+            .on_double_press(|s: &mut State| s.doubles += 1)
+    }
+    let mut rt = Runtime::new(State::default(), view, (100.0, 100.0), Env::default());
+    rt.frame.set_test_clock(crate::ManualClock::new(60.0));
+    rt.frame(0.0);
+    rt.core_mut().set_touch_settings(None, Some(0.3));
+    for (id, at) in [(1, 0.0), (2, 0.4), (3, 0.6)] {
+        rt.frame.test_clock_mut().unwrap().seek(at);
+        rt.touch(id, TouchPhase::Started, 30.0, 30.0, at);
+        rt.touch(id, TouchPhase::Ended, 30.0, 30.0, at);
+        rt.frame(0.0);
+        assert_eq!(rt.state.doubles, usize::from(id == 3));
+    }
+    for at in [2.0, 2.4] {
+        rt.frame.test_clock_mut().unwrap().seek(at);
+        rt.pointer_move(30.0, 30.0);
+        rt.pointer_down(30.0, 30.0);
+        rt.pointer_up(30.0, 30.0);
+        rt.frame(0.0);
+    }
+    assert_eq!(rt.state.doubles, 2);
 }
