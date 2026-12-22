@@ -95,6 +95,8 @@ const DEMOS: &[(&str, fn())] = &[
     ("Mobile shell", crate::mobile_shell::open),
     ("Keyboard dialog", crate::keyboard_dialog::open),
     ("Native message dialog", crate::dialog_scene::open),
+    ("Media session", crate::media_session::open),
+    ("System bar icons", crate::system_bars::open),
     #[cfg(target_os = "android")]
     ("Notifications", crate::notify_scene::open),
     #[cfg(target_os = "android")]
