@@ -113,9 +113,14 @@ libraries are linked (clipboard then uses `wl-clipboard-rs` over Wayland data-co
   `view` during pure scroll remounts when `&S` is unchanged), and `hobel::memo` shares unchanged
   subtrees, flattened nodes, and Taffy layout subtrees across commits.
   Use `El::virtual_sections` on the same growth stack for a mix of lazy
-  `ScrollSection::block` banners, `ScrollSection::rows` runs and footers.
+  `ScrollSection::block` banners, `ScrollSection::sticky_header` titles,
+  `ScrollSection::grid` tiles and `ScrollSection::rows` runs.
   They share one height estimate and overscan window. Row builders receive
-  section-local indices. Keep keys unique across the stack.
+  section-local indices. Keep keys unique across the stack. For a grid
+  named `photos` with three columns, reveal cell 8 by scrolling to
+  `photos:row:2`. Only mounted rows build their cells, including the last
+  partial row. Give cells an item role such as `listitem` for grid-wide
+  accessible positions and totals.
 
 ### Layout rules
 

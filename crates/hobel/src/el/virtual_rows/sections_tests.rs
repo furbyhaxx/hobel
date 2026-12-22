@@ -105,3 +105,124 @@ fn mixed_feed_measures_blocks_and_reveals_footer_without_building_middle() {
     );
     assert!(rt.elements().len() <= 200);
 }
+
+#[test]
+fn grid_preserves_item_keys_and_explicit_positions_in_a_partial_row() {
+    let grid = ScrollSection::grid(
+        "tiles",
+        5,
+        3,
+        48.0,
+        |ids: &[String; 5], i| ids[i].as_str().into(),
+        |_, _| el().role("listitem").position_in_set(7, 42),
+    );
+    let mut ids = ["a", "b", "c", "d", "e"].map(String::from);
+    assert_eq!(grid.count, 2);
+    assert_eq!((grid.key)(&ids, 1), "tiles:row:1");
+    let last = (grid.build)(&ids, 1);
+    assert_eq!(last.children.len(), 2);
+    assert_eq!(last.children[0].key.as_deref(), Some("d"));
+    assert_eq!(
+        last.children[0].cold.a11y.more.as_ref().unwrap().set,
+        Some((7, 42))
+    );
+    ids.swap(3, 4);
+    let reordered = (grid.build)(&ids, 1);
+    assert_eq!(reordered.children[1].key.as_deref(), Some("d"));
+}
+
+#[test]
+fn grid_and_sticky_header_share_a_bounded_window_with_a_long_list() {
+    fn gallery(_: &Feed, _: &mut Cx<Feed>) -> El {
+        let rows = col()
+            .key("sections")
+            .w_full()
+            .growth(GrowthSpec::default())
+            .virtual_sections(
+                40.0,
+                [
+                    ScrollSection::block("intro", |_: &Feed| el().w_full().h(40.0)),
+                    ScrollSection::grid(
+                        "empty",
+                        0,
+                        3,
+                        40.0,
+                        |_: &Feed, _| unreachable!(),
+                        |_, _| unreachable!(),
+                    ),
+                    ScrollSection::sticky_header("photos", |_: &Feed| el().w_full().h(32.0)),
+                    ScrollSection::grid(
+                        "tiles",
+                        10_000,
+                        3,
+                        40.0,
+                        |_: &Feed, i| format!("tile-{i}").into(),
+                        |s: &Feed, i| {
+                            s.built.borrow_mut().push(i);
+                            el().role("listitem").w_full().h(40.0)
+                        },
+                    ),
+                    ScrollSection::rows(
+                        100_000,
+                        |_: &Feed, i| format!("item-{i}").into(),
+                        |_: &Feed, i| el().w_full().h(if i % 2 == 0 { 32.0 } else { 48.0 }),
+                    ),
+                    ScrollSection::block("footer", |_: &Feed| el().w_full().h(60.0)),
+                ],
+            );
+        col()
+            .key("viewport")
+            .w_full()
+            .h_full()
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(rows)
+    }
+
+    let mut rt = Runtime::new(
+        Feed::default(),
+        gallery,
+        (300.0, 240.0),
+        Env::new(true, 1.0),
+    );
+    rt.frame(0.0);
+    assert!(rt.state.built.borrow().iter().all(|&i| i < 150));
+    rt.update(|_, tx| tx.scroll_into_view("tiles:row:3333"));
+    for _ in 0..3 {
+        rt.frame(1.0 / 120.0);
+    }
+    let elements = rt.elements();
+    let find = |key: &str| {
+        elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap()
+    };
+    assert_eq!(find("photos").rect[1], 0.0);
+    let last = find("tile-9999");
+    assert!(last.visible[3] > 0.0);
+    assert_eq!(last.rect[2], 100.0);
+    assert_eq!(last.rect[0], find("tile-9996").rect[0]);
+    assert!(elements.len() <= 200);
+    assert!(
+        rt.state
+            .built
+            .borrow()
+            .iter()
+            .all(|&i| i < 150 || (9850..10_000).contains(&i))
+    );
+
+    fn by_key<'a>(node: &'a serde_json::Value, key: &str) -> Option<&'a serde_json::Value> {
+        if node["key"] == key {
+            return Some(node);
+        }
+        node["children"]
+            .as_array()?
+            .iter()
+            .find_map(|child| by_key(child, key))
+    }
+    let tree = rt.accessibility_json();
+    assert_eq!(by_key(&tree, "tile-9999").unwrap()["position"], 10_000);
+    assert_eq!(by_key(&tree, "tiles:row:3333").unwrap()["setSize"], 10_000);
+}

@@ -1,0 +1,1 @@
+- `ScrollSection::grid` packs lazy equal-width tiles into measured scroll sections, with grid-wide accessible positions for item cells. `ScrollSection::sticky_header` pins a block until the next header takes over.
