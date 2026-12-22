@@ -188,12 +188,24 @@ fn parse_run_table(tbl: &dyn TableLike, path: &Path) -> Result<RunConfig, CliErr
             "web_port",
             "patch",
             "tokens",
+            "reload_assets",
             "interactive",
         ],
         "[run]",
         path,
     )?;
     let mut cfg = RunConfig::default();
+    if let Some(v) = tbl.get("reload_assets") {
+        cfg.reload_assets = parse_string_array(v, "run.reload_assets", path)?;
+        if cfg.reload_assets.len() > 32 || cfg.reload_assets.iter().any(|name| {
+            name.len() > 256 || name.contains('\\') || name.split('/').any(|part| {
+                part.is_empty() || part.starts_with('.') || part == "target"
+            }) || matches!(Path::new(name).extension().and_then(|ext| ext.to_str()),
+               Some("rs" | "toml" | "lock" | "pem" | "key"))
+        }) {
+            return Err(CliError::new(format!("{}: run.reload_assets expects up to 32 relative asset paths using /", path.display())));
+        }
+    }
     if let Some(v) = tbl.get("tokens") {
         let file = Path::new(expect_str(v, "run.tokens", path)?);
         if !matches!(file.extension().and_then(|s| s.to_str()), Some("json" | "toml"))

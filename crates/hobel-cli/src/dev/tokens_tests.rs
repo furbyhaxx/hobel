@@ -8,6 +8,15 @@ use super::*;
 struct Fixture(PathBuf);
 
 impl Fixture {
+    fn sources(&self) -> Sources {
+        Sources::new(
+            self.0.parent().expect("parent"),
+            Some(Path::new("tokens.json")),
+            &[],
+        )
+        .expect("sources")
+    }
+
     fn new() -> Self {
         static ID: AtomicUsize = AtomicUsize::new(0);
         let path = std::env::temp_dir().join(format!(
@@ -43,10 +52,8 @@ fn connect(server: &TokenServer, secret: &str) -> BufReader<TcpStream> {
 #[test]
 fn stale_launch_is_rejected_then_current_launch_receives_updates() {
     let fixture = Fixture::new();
-    let first =
-        TokenServer::start(fixture.0.parent().expect("parent"), &fixture.0).expect("first server");
-    let server =
-        TokenServer::start(fixture.0.parent().expect("parent"), &fixture.0).expect("second server");
+    let first = TokenServer::start(fixture.sources()).expect("first server");
+    let server = TokenServer::start(fixture.sources()).expect("second server");
     assert_ne!(first.secret, server.secret);
     assert!(server.addr.ip().is_loopback());
     assert_eq!(server.secret.len(), 64);
@@ -71,10 +78,12 @@ fn stale_launch_is_rejected_then_current_launch_receives_updates() {
 #[test]
 fn only_configured_file_is_excluded_from_restart() {
     let fixture = Fixture::new();
-    let server =
-        TokenServer::start(fixture.0.parent().expect("parent"), &fixture.0).expect("server");
+    let server = TokenServer::start(fixture.sources()).expect("server");
     let mut files = vec![
-        ("tokens.json".into(), server.file.clone()),
+        (
+            "tokens.json".into(),
+            server.excluded_paths().next().expect("file").clone(),
+        ),
         ("source".into(), PathBuf::from("src/main.rs")),
     ];
     server.exclude(&mut files);
@@ -131,4 +140,27 @@ fn toml_tokens_are_flat_string_maps() {
         assert!(snapshot(&file).is_err());
     }
     fs::remove_file(&file).expect("remove");
+}
+
+#[test]
+fn asset_frames_are_bounded_and_content_addressed() {
+    let fixture = Fixture::new();
+    let base = fixture.0.parent().expect("parent");
+    let asset = base.join("mark.bin");
+    fs::write(&asset, [0, 255]).expect("asset");
+    let sources = Sources::new(base, None, &["mark.bin".into()]).expect("sources");
+    let frame = sources
+        .content()
+        .expect("snapshot")
+        .frame(None)
+        .expect("frame");
+    assert_eq!(frame.first(), Some(&b'@'));
+    let parsed: serde_json::Value = serde_json::from_slice(&frame[1..]).expect("envelope");
+    assert_eq!(
+        parsed["assets"]["mark.bin"],
+        format!("{}00ff", blake3::hash(&[0, 255]).to_hex())
+    );
+    fs::write(&asset, vec![0; 768 * 1024 + 1]).expect("oversized");
+    assert!(sources.content().is_err());
+    fs::remove_file(&asset).expect("cleanup");
 }

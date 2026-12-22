@@ -28,7 +28,7 @@ fn run(bytes: &[u8]) -> (Arc<Shared<State>>, io::Result<()>) {
     let weak = Arc::downgrade(&shared);
     let worker = std::thread::spawn(move || {
         receive(weak, addr, &"b".repeat(64), |state, tokens| {
-            let Some(accent) = tokens.get("accent") else {
+            let Some(accent) = tokens.tokens().get("accent") else {
                 return false;
             };
             if *accent == state.accent {
@@ -82,4 +82,19 @@ fn oversized_and_incomplete_lines_do_not_queue_updates() {
         assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
         assert!(shared.take().updates.is_empty());
     }
+}
+
+#[test]
+fn binary_snapshots_validate_hashes_and_preserve_error_context() {
+    let hash = blake3::hash(&[0, 255]).to_hex();
+    let frame = format!(
+        r#"@{{"tokens":{{"accent":"red"}},"assets":{{"mark.bin":"{hash}00ff"}},"error":"invalid edit"}}"#
+    );
+    let result = DevReload::parse(frame.as_bytes()).unwrap();
+    assert_eq!(result.tokens()["accent"], "red");
+    assert_eq!(result.asset("mark.bin"), Some(&[0, 255][..]));
+    assert_eq!(result.error(), Some("invalid edit"));
+    assert!(result.overlay().is_some());
+    assert!(DevReload::default().overlay().is_none());
+    assert!(DevReload::parse(frame.replace("00ff", "00fe").as_bytes()).is_none());
 }

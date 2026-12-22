@@ -237,6 +237,8 @@ Desktop hot mode uses native filesystem notifications with periodic reconciliati
 
 To refresh a theme without recompiling, set `[run]` key `tokens = "tokens.json"` or `tokens = "theme.toml"` in `Hobel.toml`. Create a flat JSON object or TOML table of string values in that relative file (65,536 bytes maximum). Register `AppHandle::watch_dev_tokens` from `App::on_ready` and return true from its callback when visible state changes. The desktop default debug profile receives the initial snapshot and later valid edits over authenticated loopback. Invalid edits leave the last valid snapshot in place. For an existing `App`, capture `let handle = app.handle();` before `app.on_ready(move |_| handle.watch_dev_tokens(apply)).run();`. Use a function `apply(&mut State, &std::collections::BTreeMap<String, String>) -> bool` that validates all values before mutating app state.
 
+For binary assets add `reload_assets = ["icons/mark.svg"]` under `[run]` (32 files, 768 KiB total). Use `AppHandle::watch_dev_reload` instead of `watch_dev_tokens`, store a clone of the `&hobel::DevReload` snapshot in app state, access `.tokens()` or `.asset("icons/mark.svg")` and optionally append `.children(state.dev.overlay())` to the root for reload status and errors. Decode on a worker with bounded decoded pixels.
+
 ## Linux build prerequisites
 
 Desktop Linux links `libxkbcommon` and `libwayland-client` (`libxkbcommon-dev libwayland-dev` on Debian/Ubuntu, plus `libxkbcommon-x11-0` and `mesa-vulkan-drivers` for X11/Vulkan). Wayland-only apps can turn off default `x11` via `default-features = false` on `hobel`.
