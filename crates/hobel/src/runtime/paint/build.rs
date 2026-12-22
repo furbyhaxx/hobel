@@ -63,7 +63,7 @@ impl RuntimeCore {
                 p.rect = exact;
             }
             let parent_cold = pinh.cold;
-            if pinh.anchor_hidden() || super::super::commit::inline::is_elided_inline_child(&self.tree.nodes, i) {
+            if pinh.anchor_hidden() || (n.hide_clipped_anchor && self.follower_hidden(i)) || super::super::commit::inline::is_elided_inline_child(&self.tree.nodes, i) {
                 pinh.set_anchor_hidden(true);
                 self.paint.inh_scratch[i] = pinh;
                 self.paint.drawn[i] = [0.0; 4];

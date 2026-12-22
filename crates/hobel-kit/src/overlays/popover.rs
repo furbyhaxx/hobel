@@ -43,7 +43,7 @@ pub fn anchored(k: &Kit, content: El, anchor_key: &str, placement: Placement, ga
 /// Anchors `content` with [`El::anchored_fit`](hobel::El::anchored_fit) on all four sides so
 /// overflowing dropdowns and side-placed submenus shrink and scroll inside the window.
 pub(crate) fn fit(content: El, anchor: &str, side: Side, align: Align, gap: f32) -> El {
-    content.anchored_fit(anchor, side, align, gap)
+    content.anchor_follower(anchor, hobel::AnchorSpec::new(side, align, gap).fit(true))
 }
 
 /// The popover surface style: raised fill (plus any [`Kit::metrics`](crate::Kit::metrics)

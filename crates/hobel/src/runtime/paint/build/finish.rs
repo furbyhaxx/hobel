@@ -160,6 +160,7 @@ impl RuntimeCore {
         self.paint.seen.resize(n_nodes, false);
         self.scroll.stuck.clear();
         self.scroll.sticky_bands.clear();
+        self.scroll.sections.begin_frame();
         self.scroll.sticky_frame.clear();
         if self.tree.has_sticky {
             self.scroll.stuck.resize(n_nodes, 0.0);
@@ -433,6 +434,7 @@ impl RuntimeCore {
             self.register_node_hits(i, pinh.clip, (hit_opacity, visible), hit_rect, (press_k, press_anchor, hit_press_off));
             if self.tree.has_sticky {
                 self.fade_below_header(i, s);
+                if self.tree.nodes[i].virtual_list { self.prepare_section_band(i, s); }
             }
             self.keep_painted(i, !self.paint.node_animated_icon && own_turn.is_none() && !opens_snap_layer && snap_layer == 0 && !in_cache && !skip_paint && cover.is_none() && !is_flight && !raised, Some(paint_keep::ShiftNode { screen_r, r, rect_pt, m, visible, can_snap, gliding, isolate, unmasked: p.mask.is_none(), hover_owner, effective_opacity }));
     }

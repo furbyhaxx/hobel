@@ -89,6 +89,7 @@ fn polling_confirms_deletions_and_recovers_missed_additions() {
     let mut watch = SourceWatch {
         backend: Backend::Poll,
         keys: BTreeMap::new(),
+        excluded: BTreeSet::new(),
         reconcile_at: Instant::now(),
     };
     let path = layout.base.join("src/main.rs");

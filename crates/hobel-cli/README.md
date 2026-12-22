@@ -56,7 +56,13 @@ tokens = "tokens.json"
 
 Use a flat JSON object such as `{"accent":"#207060","title":"Inbox"}`. Register `AppHandle::watch_dev_tokens` from `App::on_ready`. Its callback takes `&mut S` and `&std::collections::BTreeMap<String, String>`. Return `true` only when the visible state changed.
 
-Start `hobel run`. The CLI sends the initial snapshot and later edits over a loopback connection authenticated with a fresh secret for each launch. The file path must be relative to the config directory. Use a regular `.json` file up to 65,536 bytes. Invalid edits keep the previous values. Only this file bypasses the rebuild watcher. The token channel requires restart mode and the default debug profile. Release builds, custom profiles, mobile and `dx` hot mode do not use it.
+Start `hobel run`. The CLI sends the initial snapshot and later edits over a loopback connection authenticated with a fresh secret for each launch. The file path must be relative to the config directory. Use a regular `.json` file up to 65,536 bytes. Invalid edits keep the previous values. Only this file bypasses the rebuild watcher. The default desktop debug profile supports both restart and `dx` hot mode. You can also choose a flat TOML theme such as `tokens.toml` with `accent = "#207060"`. Release builds and custom profiles skip the channel.
+
+### Reload binary assets and show inline diagnostics
+
+Set `reload_assets = ["icons/mark.svg"]` under `[run]` to send full, content-checked snapshots. Give paths relative to `Hobel.toml`, with forward slashes. The limit is 32 regular asset files and 768 KiB of encoded data in total. Keep image decoding on a worker and limit decoded pixel memory separately.
+
+Register `handle.watch_dev_reload(apply)` once, in place of `watch_dev_tokens`. In `fn apply(state: &mut State, next: &hobel::DevReload) -> bool`, clone `next` into app state and return true for a visible update. Read `next.asset("icons/mark.svg")` and `next.tokens()`. Append `.children(state.dev.overlay())` to the root for an optional status badge. Invalid files preserve the last complete snapshot and report a diagnostic.
 
 ## Inspect a running app
 

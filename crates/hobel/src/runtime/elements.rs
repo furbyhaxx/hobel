@@ -335,7 +335,7 @@ impl RuntimeCore {
                         });
                     self.motion.launches().slot_clip(&self.scene, n.id, rect[1], dest_top, s).unwrap_or(NO_CLIP)
                 } else {
-                    flight.map_or_else(|| self.screen_clip_of_parent(n.parent), |f| f.clip.map(|v| v * s))
+                    flight.map_or_else(|| self.section_screen_clip(i), |f| f.clip.map(|v| v * s))
                 };
                 let (x0, y0) = (rect[0].max(clip[0] / s), rect[1].max(clip[1] / s));
                 let (x1, y1) = ((rect[0] + rect[2]).min(clip[2] / s), (rect[1] + rect[3]).min(clip[3] / s));

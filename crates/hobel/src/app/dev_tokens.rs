@@ -2,10 +2,11 @@
 use std::collections::BTreeMap;
 
 use super::AppHandle;
+use crate::DevReload;
 
 impl<S: 'static> AppHandle<S> {
-    /// Receive complete string-valued JSON theme snapshots from desktop
-    /// `hobel run` in restart mode with `[run] tokens = "tokens.json"`.
+    /// Receive complete string-valued JSON or TOML theme snapshots from
+    /// `hobel run` with `[run] tokens = "tokens.json"`.
     ///
     /// Call from [`App::on_ready`](super::App::on_ready) for one window. The first
     /// registration for that app wins, including across window recreation.
@@ -13,14 +14,37 @@ impl<S: 'static> AppHandle<S> {
     /// to commit it without animation. Rapid updates coalesce before the next drain.
     /// In release builds, on other targets or outside a configured run this is inert.
     pub fn watch_dev_tokens(&self, apply: fn(&mut S, &BTreeMap<String, String>) -> bool) {
+        self.start_reload(move |state, reload| apply(state, reload.tokens()));
+    }
+
+    /// Register one debug snapshot callback from `App::on_ready`. Use instead of
+    /// `watch_dev_tokens` for assets and inline reload diagnostics. The first registration
+    /// wins. Return true for a visible change. Release builds ignore this registration.
+    pub fn watch_dev_reload(&self, apply: fn(&mut S, &DevReload) -> bool) {
+        self.start_reload(apply);
+    }
+
+    fn start_reload(&self, apply: impl Fn(&mut S, &DevReload) -> bool + Copy + Send + 'static) {
         #[cfg(all(
             debug_assertions,
-            any(target_os = "windows", target_os = "linux", target_os = "macos")
+            any(
+                target_os = "windows",
+                target_os = "linux",
+                target_os = "macos",
+                target_os = "android",
+                target_os = "ios"
+            )
         ))]
         desktop::start(self, apply);
         #[cfg(not(all(
             debug_assertions,
-            any(target_os = "windows", target_os = "linux", target_os = "macos")
+            any(
+                target_os = "windows",
+                target_os = "linux",
+                target_os = "macos",
+                target_os = "android",
+                target_os = "ios"
+            )
         )))]
         let _ = apply;
     }
@@ -28,13 +52,25 @@ impl<S: 'static> AppHandle<S> {
 
 #[cfg(all(
     debug_assertions,
-    any(target_os = "windows", target_os = "linux", target_os = "macos")
+    any(
+        target_os = "windows",
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "android",
+        target_os = "ios"
+    )
 ))]
 pub(super) use desktop::Session;
 
 #[cfg(all(
     debug_assertions,
-    any(target_os = "windows", target_os = "linux", target_os = "macos")
+    any(
+        target_os = "windows",
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "android",
+        target_os = "ios"
+    )
 ))]
 mod desktop {
     use std::io::{self, BufRead, BufReader, Read, Write};
@@ -42,11 +78,9 @@ mod desktop {
     use std::sync::{Arc, Mutex, OnceLock, Weak};
     use std::time::Duration;
 
-    use super::{AppHandle, BTreeMap};
+    use super::{AppHandle, DevReload};
     use crate::app::Shared;
 
-    type Tokens = BTreeMap<String, String>;
-    type Apply<S> = fn(&mut S, &Tokens) -> bool;
     const MAX_BYTES: u64 = 65_536;
 
     #[derive(Default)]
@@ -71,7 +105,15 @@ mod desktop {
         .then_some(addr)
     }
 
-    pub(super) fn start<S: 'static>(handle: &AppHandle<S>, apply: Apply<S>) {
+    pub(super) fn start<S: 'static>(
+        handle: &AppHandle<S>,
+        apply: impl Fn(&mut S, &DevReload) -> bool + Copy + Send + 'static,
+    ) {
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        let Some((addr, secret)) = crate::app::mobile_reload::credentials() else {
+            return;
+        };
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         let (Ok(addr), Ok(secret)) = (
             std::env::var("HOBEL_DEV_TOKENS_ADDR"),
             std::env::var("HOBEL_DEV_TOKENS_SECRET"),
@@ -101,7 +143,7 @@ mod desktop {
         owner: Weak<Shared<S>>,
         addr: SocketAddrV4,
         secret: &str,
-        apply: Apply<S>,
+        apply: impl Fn(&mut S, &DevReload) -> bool + Copy + Send + 'static,
     ) -> io::Result<()> {
         let timeout = Duration::from_secs(2);
         let mut stream = TcpStream::connect_timeout(&addr.into(), timeout)?;
@@ -123,9 +165,14 @@ mod desktop {
         let pending = Arc::new(Mutex::new(None));
         loop {
             line.clear();
+            let limit = if input.fill_buf()?.first() == Some(&b'@') {
+                2 * 1024 * 1024
+            } else {
+                MAX_BYTES
+            };
             let n = input
                 .by_ref()
-                .take(MAX_BYTES + 1)
+                .take(limit + 1)
                 .read_until(b'\n', &mut line)?;
             if n == 0 {
                 return Ok(());
@@ -136,7 +183,7 @@ mod desktop {
                     "incomplete or oversized token frame",
                 ));
             }
-            let Ok(tokens) = serde_json::from_slice::<Tokens>(&line) else {
+            let Some(tokens) = DevReload::parse(&line) else {
                 continue;
             };
             let Some(shared) = owner.upgrade() else {

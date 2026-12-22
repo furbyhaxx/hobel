@@ -213,16 +213,134 @@ fn grid_and_sticky_header_share_a_bounded_window_with_a_long_list() {
             .all(|&i| i < 150 || (9850..10_000).contains(&i))
     );
 
-    fn by_key<'a>(node: &'a serde_json::Value, key: &str) -> Option<&'a serde_json::Value> {
-        if node["key"] == key {
-            return Some(node);
-        }
-        node["children"]
-            .as_array()?
-            .iter()
-            .find_map(|child| by_key(child, key))
-    }
     let tree = rt.accessibility_json();
     assert_eq!(by_key(&tree, "tile-9999").unwrap()["position"], 10_000);
     assert_eq!(by_key(&tree, "tiles:row:3333").unwrap()["setSize"], 10_000);
+}
+
+fn by_key<'a>(node: &'a serde_json::Value, key: &str) -> Option<&'a serde_json::Value> {
+    if node["key"] == key {
+        return Some(node);
+    }
+    node["children"]
+        .as_array()?
+        .iter()
+        .find_map(|child| by_key(child, key))
+}
+
+#[test]
+fn mixed_list_positions_ignore_non_rows_and_keep_offscreen_items_in_the_count() {
+    fn list(_: &(), _: &mut Cx<()>) -> El {
+        let stack = col()
+            .key("list")
+            .role("list")
+            .w_full()
+            .growth(GrowthSpec::default())
+            .virtual_sections(
+                32.0,
+                [
+                    ScrollSection::block("intro", |_: &()| el().role("heading").h(32.0)),
+                    ScrollSection::rows(
+                        2,
+                        |_: &(), i| format!("first-{i}").into(),
+                        |_, _| el().role("listitem").h(32.0),
+                    ),
+                    ScrollSection::grid(
+                        "photos",
+                        3,
+                        3,
+                        32.0,
+                        |_: &(), i| format!("photo-{i}").into(),
+                        |_, _| el().role("listitem").h(32.0),
+                    ),
+                    ScrollSection::sticky_header("heading", |_: &()| el().role("heading").h(32.0)),
+                    ScrollSection::rows(
+                        500,
+                        |_: &(), i| format!("second-{i}").into(),
+                        |_, _| el().role("listitem").h(32.0),
+                    ),
+                ],
+            );
+        col()
+            .w_full()
+            .h_full()
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(stack)
+    }
+    let mut rt = Runtime::new((), list, (320.0, 300.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    let tree = rt.accessibility_json();
+    assert_eq!(by_key(&tree, "list").unwrap()["setSize"], 502);
+    assert_eq!(by_key(&tree, "first-0").unwrap()["position"], 1);
+    assert_eq!(by_key(&tree, "second-0").unwrap()["position"], 3);
+    assert!(by_key(&tree, "second-499").is_none());
+    assert!(by_key(&tree, "heading").unwrap()["position"].is_null());
+}
+
+#[test]
+fn measured_block_change_and_same_length_reorder_preserve_reader_key_and_pixel() {
+    struct Page {
+        height: f32,
+        keys: Vec<String>,
+    }
+    fn page(s: &Page, _: &mut Cx<Page>) -> El {
+        let stack = col()
+            .key("list")
+            .w_full()
+            .growth(GrowthSpec::default())
+            .virtual_sections(
+                40.0,
+                [
+                    ScrollSection::block("banner", |s: &Page| el().w_full().h(s.height)),
+                    ScrollSection::rows(
+                        s.keys.len(),
+                        |s: &Page, i| s.keys[i].as_str().into(),
+                        |_, _| el().w_full().h(40.0),
+                    ),
+                ],
+            );
+        col()
+            .key("viewport")
+            .w_full()
+            .h_full()
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(stack)
+    }
+    let mut rt = Runtime::new(
+        Page {
+            height: 40.0,
+            keys: (0..300).map(|i| format!("id-{i}")).collect(),
+        },
+        page,
+        (320.0, 320.0),
+        Env::new(true, 1.0),
+    );
+    rt.frame(0.0);
+    rt.update(|_, tx| tx.scroll_to_instant("viewport", 0.0, 130.0));
+    rt.frame(1.0 / 120.0);
+    let top = |rt: &Runtime<Page>| {
+        rt.elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some("id-2"))
+            .unwrap()
+            .rect[1]
+    };
+    let before = top(&rt);
+    assert_eq!(before, -10.0);
+    rt.update(|s, tx| {
+        tx.instant();
+        s.height = 96.0;
+    });
+    rt.frame(1.0 / 120.0);
+    assert_eq!(top(&rt), before);
+    rt.update(|s, tx| {
+        tx.instant();
+        s.keys.swap(2, 4);
+    });
+    rt.frame(1.0 / 120.0);
+    assert_eq!(top(&rt), before);
 }

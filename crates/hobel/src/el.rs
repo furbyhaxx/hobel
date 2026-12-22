@@ -71,7 +71,7 @@ mod visuals;
 
 pub use a11y::{AutoComplete, Current, HasPopup, LiveRegion, Orientation};
 pub(crate) use a11y::{A11y, Checked};
-pub use anchor::{Anchor, Side, anchor_rect, anchor_rect_in};
+pub use anchor::{Anchor, AnchorSpec, Side, anchor_rect, anchor_rect_in};
 pub(crate) use crate::clipboard::tx::{
     ClipboardFormatRead, ClipboardFormatsRead, ClipboardRead, CopyImageCallback, CopyImageFn,
     FormatReadFn, FormatsFn, PrimaryReadFn, PrimarySelectionRead, ReadFn,
@@ -111,7 +111,7 @@ pub use shader::MAX_SHADER_UNIFORM_BYTES;
 pub use shader::MAX_SHADER_UNIFORM_FLOATS;
 pub use shader::ShaderSpec;
 pub use shader::ShaderUniforms;
-pub(crate) use sticky::{Sticky, StickyEdge};
+pub(crate) use sticky::{SectionHeader, Sticky, StickyEdge};
 pub(crate) use text_spec::{Elide, Extract, InlineAnchor, LinkIds, TextDir, TextDirEvent, TextFlags, TrailingLastLine, step_text_dir, wipe_links, wipe_string};
 pub use text_spec::LineFill;
 pub use text_spec::TextShadow;

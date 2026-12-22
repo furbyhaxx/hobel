@@ -120,7 +120,12 @@ libraries are linked (clipboard then uses `wl-clipboard-rs` over Wayland data-co
   named `photos` with three columns, reveal cell 8 by scrolling to
   `photos:row:2`. Only mounted rows build their cells, including the last
   partial row. Give cells an item role such as `listitem` for grid-wide
-  accessible positions and totals.
+  accessible positions and totals. A mixed sticky header clips the rows below
+  its visible edge. Use `ScrollSection::collapsing_header(key, min_height, build)`
+  to pin the bottom strip of a measured header, or `floating_header` to
+  reveal more of it immediately on reverse scroll. List item positions span
+  row runs and exclude blocks, headers and packed grid rows. Set
+  `virtual_row_set_pos` when row runs include non-items such as dividers.
 
 ### Layout rules
 
@@ -139,6 +144,10 @@ layout width unless `.border_layout()` is set.
   key, flipping and clamping inside the window (or `.anchored_in(key)` boundary; `.anchored_fit`
   clamps both axes so long menus scroll). `.sticky_top`, `.sticky_bottom`, and `.sticky_left` pin
   headers during paint and hit testing without re-running layout.
+  Give a row `.anchor_target("row")` or use its existing key. Mount the overlay later outside
+  the scroll clip with `.anchor_follower("row", AnchorSpec::new(Side::Bottom, Align::Start, 4.0).fit(true))`.
+  It follows the painted row, hiding when fully clipped or unmounted. Set
+  `.hide_when_clipped(false)` on the spec to keep a mounted row's overlay at the edge.
 
 ### Touch gesture priority
 

@@ -260,7 +260,7 @@ impl RuntimeCore {
                 p.rect = exact;
             }
             let parent_cold = pinh.cold;
-            if pinh.anchor_hidden() || super::super::super::commit::inline::is_elided_inline_child(&self.tree.nodes, i) {
+            if pinh.anchor_hidden() || (n.hide_clipped_anchor && self.follower_hidden(i)) || super::super::super::commit::inline::is_elided_inline_child(&self.tree.nodes, i) {
                 if is_root {
                     return Err(format!("element {key:?} is hidden"));
                 }

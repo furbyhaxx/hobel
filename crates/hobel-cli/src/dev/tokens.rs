@@ -17,26 +17,38 @@ use notify::{RecursiveMode, Watcher};
 use crate::CliError;
 use crate::config::{ResolvedRunConfig, strip_windows_verbatim};
 
+mod sources;
+use sources::Sources;
+
 const MAX_BYTES: usize = 65_536;
 const TIMEOUT: Duration = Duration::from_millis(500);
 const ADDR: &str = "HOBEL_DEV_TOKENS_ADDR";
 const SECRET: &str = "HOBEL_DEV_TOKENS_SECRET";
 
-pub(super) struct TokenServer {
-    file: PathBuf,
-    addr: SocketAddr,
-    secret: String,
+pub(crate) struct TokenServer {
+    sources: Sources,
+    pub(crate) addr: SocketAddr,
+    pub(crate) secret: String,
     stop: Arc<AtomicBool>,
     wake: mpsc::SyncSender<()>,
     worker: Option<thread::JoinHandle<()>>,
 }
 
 impl TokenServer {
-    pub(super) fn for_run(cfg: &ResolvedRunConfig) -> Result<Option<Self>, CliError> {
-        let Some(relative) = &cfg.hobel_config.run.tokens else {
+    pub(crate) fn for_mobile(cfg: &ResolvedRunConfig) -> Result<Option<Self>, CliError> {
+        Self::configured(cfg, !cfg.release)
+    }
+
+    pub(crate) fn for_run(cfg: &ResolvedRunConfig) -> Result<Option<Self>, CliError> {
+        Self::configured(cfg, !cfg.release && cfg.profile.is_none())
+    }
+
+    fn configured(cfg: &ResolvedRunConfig, enabled: bool) -> Result<Option<Self>, CliError> {
+        let run = &cfg.hobel_config.run;
+        if run.tokens.is_none() && run.reload_assets.is_empty() {
             return Ok(None);
-        };
-        if cfg.release || cfg.profile.is_some() {
+        }
+        if !enabled {
             return Ok(None);
         }
         let base = cfg
@@ -44,25 +56,18 @@ impl TokenServer {
             .as_deref()
             .and_then(Path::parent)
             .unwrap_or(&cfg.meta.crate_dir);
-        let path = base.join(relative);
-        Self::start(base, &path).map(Some).map_err(|err| {
-            CliError::new(format!(
-                "cannot start run.tokens for {}: {err}",
-                path.display()
-            ))
-        })
+        Sources::new(base, run.tokens.as_deref(), &run.reload_assets)
+            .and_then(Self::start)
+            .map(Some)
+            .map_err(|err| {
+                CliError::new(format!(
+                    "cannot start dev reload for {}: {err}",
+                    base.display()
+                ))
+            })
     }
 
-    fn start(base: &Path, path: &Path) -> io::Result<Self> {
-        if !path.symlink_metadata()?.is_file() {
-            return Err(io::Error::other("expected a regular JSON file"));
-        }
-        let file = strip_windows_verbatim(path.canonicalize()?);
-        if !file.starts_with(strip_windows_verbatim(base.canonicalize()?)) {
-            return Err(io::Error::other(
-                "run.tokens points outside the config directory",
-            ));
-        }
+    fn start(sources: Sources) -> io::Result<Self> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let addr = listener.local_addr()?;
         listener.set_nonblocking(true)?;
@@ -73,7 +78,7 @@ impl TokenServer {
         let (wake, events) = mpsc::sync_channel(1);
         let stop = Arc::new(AtomicBool::new(false));
         let closed = stop.clone();
-        let source = file.clone();
+        let source = sources.clone();
         let signal = wake.clone();
         let expected = format!("{secret}\n");
         let worker = thread::Builder::new()
@@ -103,7 +108,7 @@ impl TokenServer {
                 }
             })?;
         Ok(Self {
-            file,
+            sources,
             addr,
             secret,
             stop,
@@ -112,8 +117,12 @@ impl TokenServer {
         })
     }
 
+    pub(super) fn excluded_paths(&self) -> impl Iterator<Item = &PathBuf> {
+        self.sources.files()
+    }
+
     pub(super) fn exclude(&self, files: &mut Vec<(String, PathBuf)>) {
-        files.retain(|(_, path)| *path != self.file);
+        files.retain(|(_, path)| !self.excluded_paths().any(|file| file == path));
     }
 
     pub(super) fn apply_env(&self, cmd: &mut Command) {
@@ -154,22 +163,40 @@ fn authenticate(stream: &mut TcpStream, expected: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-fn snapshot(path: &Path) -> io::Result<Vec<u8>> {
+fn read(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
     let meta = path.symlink_metadata()?;
-    if !meta.is_file() || meta.len() > MAX_BYTES as u64 {
-        return Err(io::Error::other(
-            "expected a regular file up to 65536 bytes",
-        ));
+    if !meta.is_file() || meta.len() > limit as u64 {
+        return Err(io::Error::other("invalid or oversized reload file"));
     }
     let mut bytes = Vec::new();
     fs::File::open(path)?
-        .take(MAX_BYTES as u64 + 1)
+        .take(limit as u64 + 1)
         .read_to_end(&mut bytes)?;
     if bytes.len() as u64 != meta.len() || path.metadata()?.modified()? != meta.modified()? {
         return Err(io::Error::other("file changed during read"));
     }
-    let tokens: BTreeMap<String, String> = serde_json::from_slice(&bytes)
-        .map_err(|_| io::Error::other("expected a JSON object of string values"))?;
+    Ok(bytes)
+}
+
+fn snapshot(path: &Path) -> io::Result<Vec<u8>> {
+    let bytes = read(path, MAX_BYTES)?;
+    let tokens: BTreeMap<String, String> = if path.extension().is_some_and(|ext| ext == "toml") {
+        let doc = std::str::from_utf8(&bytes)
+            .ok()
+            .and_then(|text| text.parse::<toml_edit::DocumentMut>().ok())
+            .ok_or_else(|| io::Error::other("invalid token TOML"))?;
+        doc.iter()
+            .map(|(name, item)| {
+                let value = item
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("expected flat TOML string values"))?;
+                Ok::<_, io::Error>((name.to_owned(), value.to_owned()))
+            })
+            .collect::<io::Result<_>>()?
+    } else {
+        serde_json::from_slice(&bytes)
+            .map_err(|_| io::Error::other("expected a JSON object of string values"))?
+    };
     let mut line = serde_json::to_vec(&tokens)?;
     if line.len() > MAX_BYTES {
         return Err(io::Error::other(
@@ -180,31 +207,38 @@ fn snapshot(path: &Path) -> io::Result<Vec<u8>> {
     Ok(line)
 }
 
-fn watch(file: &Path, signal: mpsc::SyncSender<()>) -> notify::Result<notify::RecommendedWatcher> {
-    let target = file.to_owned();
+fn watch(
+    sources: &Sources,
+    signal: mpsc::SyncSender<()>,
+) -> notify::Result<notify::RecommendedWatcher> {
+    let targets: Vec<_> = sources.files().cloned().collect();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         if let Ok(event) = event
             && !event.need_rescan()
-            && (event.kind.is_access() || !event.paths.contains(&target))
+            && (event.kind.is_access() || !event.paths.iter().any(|path| targets.contains(path)))
         {
             return;
         }
         let _ = signal.try_send(());
     })?;
-    watcher.watch(file.parent().unwrap_or(file), RecursiveMode::NonRecursive)?;
+    let parents: std::collections::BTreeSet<_> =
+        sources.files().filter_map(|f| f.parent()).collect();
+    for parent in parents {
+        watcher.watch(parent, RecursiveMode::NonRecursive)?;
+    }
     Ok(watcher)
 }
 
 fn serve(
     mut stream: TcpStream,
-    file: &Path,
+    sources: &Sources,
     signal: mpsc::SyncSender<()>,
     events: mpsc::Receiver<()>,
     closed: &AtomicBool,
 ) -> io::Result<()> {
     stream.set_nodelay(true)?;
     stream.set_write_timeout(Some(TIMEOUT))?;
-    let watcher = watch(file, signal);
+    let watcher = watch(sources, signal);
     let interval = if watcher.is_ok() {
         Duration::from_secs(1)
     } else {
@@ -212,26 +246,42 @@ fn serve(
         Duration::from_millis(100)
     };
     let mut last = Vec::new();
-    let mut last_error = None;
+    let mut previous = sources::Content::default();
+    let mut error = None;
+    let mut previous_stamps = None;
+    let mut notified = true;
     while !closed.load(Ordering::Acquire) {
-        match snapshot(file) {
-            Ok(line) => {
-                last_error = None;
-                if line != last {
-                    stream.write_all(&line)?;
-                    last = line;
-                }
+        let stamps = sources
+            .files()
+            .map(|path| {
+                let meta = path.symlink_metadata().ok()?;
+                Some((meta.is_file(), meta.len(), meta.modified().ok()?))
+            })
+            .collect::<Option<Vec<_>>>();
+        if !notified && stamps.is_some() && stamps == previous_stamps {
+            notified = events.recv_timeout(interval).is_ok();
+            continue;
+        }
+        previous_stamps = stamps;
+        match sources.content() {
+            Ok(next) => {
+                previous = next;
+                error = None;
             }
-            Err(err) if last_error != Some(err.kind()) => {
-                eprintln!(
-                    "hobel run: keeping previous tokens for {}: {err}",
-                    file.display()
-                );
-                last_error = Some(err.kind());
+            Err(err) if error.is_none() => {
+                previous_stamps = None;
+                eprintln!("hobel run: keeping previous dev snapshot: {err}");
+                error = Some("Invalid theme or asset. Keeping previous values.");
             }
             Err(_) => {}
         }
-        if events.recv_timeout(interval).is_ok() {
+        let line = previous.frame(error)?;
+        if line != last {
+            stream.write_all(&line)?;
+            last = line;
+        }
+        notified = events.recv_timeout(interval).is_ok();
+        if notified {
             thread::sleep(Duration::from_millis(5));
         }
     }
