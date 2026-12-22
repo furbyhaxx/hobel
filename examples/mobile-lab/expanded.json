@@ -1,0 +1,5 @@
+{"events": [
+  {"t": 0.20, "type": "tap", "key": "site-1"},
+  {"t": 0.50, "type": "tap", "key": "entry-3"},
+  {"t": 0.80, "type": "scroll", "key": "feed", "dy": -132, "dur": 0.5}
+]}

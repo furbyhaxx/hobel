@@ -391,6 +391,8 @@ pub(crate) struct Shared<S: 'static> {
     pub(crate) shortcuts: crate::shortcuts::Hub<S>,
     #[cfg(any(target_os = "android", test))]
     pub(crate) on_receive_share: Mutex<Option<crate::share::incoming::OnReceiveShare<S>>>,
+    #[cfg(all(debug_assertions, any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+    pub(super) dev_tokens: std::sync::OnceLock<super::dev_tokens::Session>,
     updates: Mutex<Vec<Update<S>>>,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     shared_windows: Mutex<SharedWindowQueue<S>>,
@@ -406,6 +408,8 @@ impl<S: 'static> Default for Shared<S> {
             shortcuts: crate::shortcuts::Hub::default(),
             #[cfg(any(target_os = "android", test))]
             on_receive_share: Mutex::default(),
+            #[cfg(all(debug_assertions, any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+            dev_tokens: Default::default(),
             updates: Mutex::default(),
             shared_windows: Mutex::default(),
             web_islands: Mutex::default(),

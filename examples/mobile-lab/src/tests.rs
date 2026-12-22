@@ -86,3 +86,46 @@ fn vertical_swipe_over_a_site_scrolls_only_the_journal() {
     settle(&mut rt);
     assert_eq!(rt.state.site, 0);
 }
+
+#[test]
+fn daily_totals_and_observations_share_one_scroll_position() {
+    let mut rt = journal();
+    tap(&mut rt, "jump-days", 0.1);
+    assert!(rt.find("day-0").is_some());
+    assert!(rt.find("entry-0").is_none());
+    let feed = rt
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("feed"))
+        .unwrap();
+    let header = rt
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("days"))
+        .unwrap();
+    assert_eq!(header.rect[1], feed.rect[1]);
+    tap(&mut rt, "jump-selector", 1.0);
+    assert!(rt.find("site-0").is_some());
+    assert!(rt.find("day-0").is_none());
+}
+
+#[test]
+fn accent_edits_preserve_the_open_record_and_vertical_offset() {
+    let mut rt = journal();
+    tap(&mut rt, "site-1", 0.1);
+    tap(&mut rt, "entry-2", 1.0);
+    rt.update(|_, tx| tx.scroll_to_instant("feed", 0.0, 120.0));
+    settle(&mut rt);
+    let before = rt.find("entry-2").unwrap();
+    let edit =
+        |value: &str| std::collections::BTreeMap::from([("accent".to_owned(), value.to_owned())]);
+    assert!(rt.update_if(|s, _| s.apply_tokens(&edit("#713073"))));
+    settle(&mut rt);
+    for value in ["invalid", "#713073", "#xyz123"] {
+        assert!(!rt.update_if(|s, _| s.apply_tokens(&edit(value))));
+    }
+    assert_eq!(rt.state.accent, hobel::color::hex("#713073"));
+    assert_eq!(rt.state.site, 1);
+    assert_eq!(rt.state.expanded, Some(2));
+    assert_eq!(rt.find("entry-2"), Some(before));
+}

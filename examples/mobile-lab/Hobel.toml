@@ -1,0 +1,5 @@
+[run]
+package = "mobile-lab"
+bin = "mobile-lab-app"
+mode = "restart"
+tokens = "tokens.json"

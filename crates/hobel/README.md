@@ -329,6 +329,12 @@ scripts/hobel-dev --local settings              # workspace example on this mach
 scripts/hobel-hot --manifest ../my-app/Cargo.toml --patch 'src/ui/**/*.rs'
 ```
 
+- **Theme edits in desktop debug builds.** Set `mode = "restart"` and `tokens = "tokens.json"` under
+  `[run]` in `Hobel.toml`. Register `AppHandle::watch_dev_tokens` from `App::on_ready` on one window.
+  The CLI sends complete JSON string maps over a per-launch loopback connection. Validate the
+  snapshot before updating state and return true only for a visible change. The next app drain
+  applies the latest snapshot. Invalid files leave the previous theme in place. See the
+  [mobile lab](../../examples/mobile-lab) for a color edit with a scrolled journal.
 - **What patches live vs restarts:** function-body edits (free functions excluding `main`, and
   inherent `impl` methods) plus value-only `const` edits (when not used in layout/type/discriminant,
   `const fn`, `static`, or startup contracts) hot-patch in place while preserving `AppSpec::init`

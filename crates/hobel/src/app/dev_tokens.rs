@@ -1,0 +1,165 @@
+//! Optional desktop dev token snapshots. Only the receiving worker touches the socket.
+use std::collections::BTreeMap;
+
+use super::AppHandle;
+
+impl<S: 'static> AppHandle<S> {
+    /// Receive complete string-valued JSON theme snapshots from desktop
+    /// `hobel run` in restart mode with `[run] tokens = "tokens.json"`.
+    ///
+    /// Call from [`App::on_ready`](super::App::on_ready) for one window. The first
+    /// registration for that app wins, including across window recreation.
+    /// Validate all values before mutating state. Return true for a visible change
+    /// to commit it without animation. Rapid updates coalesce before the next drain.
+    /// In release builds, on other targets or outside a configured run this is inert.
+    pub fn watch_dev_tokens(&self, apply: fn(&mut S, &BTreeMap<String, String>) -> bool) {
+        #[cfg(all(
+            debug_assertions,
+            any(target_os = "windows", target_os = "linux", target_os = "macos")
+        ))]
+        desktop::start(self, apply);
+        #[cfg(not(all(
+            debug_assertions,
+            any(target_os = "windows", target_os = "linux", target_os = "macos")
+        )))]
+        let _ = apply;
+    }
+}
+
+#[cfg(all(
+    debug_assertions,
+    any(target_os = "windows", target_os = "linux", target_os = "macos")
+))]
+pub(super) use desktop::Session;
+
+#[cfg(all(
+    debug_assertions,
+    any(target_os = "windows", target_os = "linux", target_os = "macos")
+))]
+mod desktop {
+    use std::io::{self, BufRead, BufReader, Read, Write};
+    use std::net::{Ipv4Addr, Shutdown, SocketAddrV4, TcpStream};
+    use std::sync::{Arc, Mutex, OnceLock, Weak};
+    use std::time::Duration;
+
+    use super::{AppHandle, BTreeMap};
+    use crate::app::Shared;
+
+    type Tokens = BTreeMap<String, String>;
+    type Apply<S> = fn(&mut S, &Tokens) -> bool;
+    const MAX_BYTES: u64 = 65_536;
+
+    #[derive(Default)]
+    pub(crate) struct Session(OnceLock<TcpStream>);
+
+    impl Drop for Session {
+        fn drop(&mut self) {
+            if let Some(stream) = self.0.get() {
+                let _ = stream.shutdown(Shutdown::Both);
+            }
+        }
+    }
+
+    fn endpoint(addr: &str, secret: &str) -> Option<SocketAddrV4> {
+        let addr: SocketAddrV4 = addr.parse().ok()?;
+        (*addr.ip() == Ipv4Addr::LOCALHOST
+            && addr.port() != 0
+            && secret.len() == 64
+            && secret
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()))
+        .then_some(addr)
+    }
+
+    pub(super) fn start<S: 'static>(handle: &AppHandle<S>, apply: Apply<S>) {
+        let (Ok(addr), Ok(secret)) = (
+            std::env::var("HOBEL_DEV_TOKENS_ADDR"),
+            std::env::var("HOBEL_DEV_TOKENS_SECRET"),
+        ) else {
+            return;
+        };
+        let Some(addr) = endpoint(&addr, &secret) else {
+            return;
+        };
+        if handle.shared.dev_tokens.set(Session::default()).is_err() {
+            return;
+        }
+        let owner = Arc::downgrade(&handle.shared);
+        if let Err(err) = std::thread::Builder::new()
+            .name("hobel-dev-tokens".into())
+            .spawn(move || {
+                if let Err(err) = receive(owner, addr, &secret, apply) {
+                    eprintln!("hobel run: token stream ended ({err})");
+                }
+            })
+        {
+            eprintln!("hobel run: could not start token receiver ({err})");
+        }
+    }
+
+    fn receive<S: 'static>(
+        owner: Weak<Shared<S>>,
+        addr: SocketAddrV4,
+        secret: &str,
+        apply: Apply<S>,
+    ) -> io::Result<()> {
+        let timeout = Duration::from_secs(2);
+        let mut stream = TcpStream::connect_timeout(&addr.into(), timeout)?;
+        stream.set_write_timeout(Some(timeout))?;
+        {
+            let Some(shared) = owner.upgrade() else {
+                return Ok(());
+            };
+            let Some(session) = shared.dev_tokens.get() else {
+                return Ok(());
+            };
+            if session.0.set(stream.try_clone()?).is_err() {
+                return Ok(());
+            }
+        }
+        writeln!(stream, "{secret}")?;
+        let mut input = BufReader::new(stream);
+        let mut line = Vec::new();
+        let pending = Arc::new(Mutex::new(None));
+        loop {
+            line.clear();
+            let n = input
+                .by_ref()
+                .take(MAX_BYTES + 1)
+                .read_until(b'\n', &mut line)?;
+            if n == 0 {
+                return Ok(());
+            }
+            if line.last() != Some(&b'\n') {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "incomplete or oversized token frame",
+                ));
+            }
+            let Ok(tokens) = serde_json::from_slice::<Tokens>(&line) else {
+                continue;
+            };
+            let Some(shared) = owner.upgrade() else {
+                return Ok(());
+            };
+            // One pending snapshot and at most one queued update, even while hidden.
+            if pending.lock().unwrap().replace(tokens).is_some() {
+                continue;
+            }
+            let slot = Arc::clone(&pending);
+            AppHandle { shared }.update_if(move |state, tx| {
+                let Some(tokens) = slot.lock().unwrap().take() else {
+                    return false;
+                };
+                let changed = apply(state, &tokens);
+                if changed {
+                    tx.instant();
+                }
+                changed
+            });
+        }
+    }
+
+    #[cfg(test)]
+    mod tests;
+}

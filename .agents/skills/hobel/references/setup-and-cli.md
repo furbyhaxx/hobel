@@ -235,7 +235,7 @@ hobel preview --catalog
 
 Desktop hot mode uses native filesystem notifications with periodic reconciliation and a polling fallback. Rust function-body patches still use the AST guard and compiler. Structural edits restart the app.
 
-To refresh a theme without recompiling, set `[run]` keys `mode = "restart"` and `tokens = "tokens.json"` in `Hobel.toml`. Create a flat JSON object of string values in that relative file (65,536 bytes maximum). Register `AppHandle::watch_dev_tokens` from `App::on_ready` and return true from its callback when visible state changes. The desktop default debug profile receives the initial snapshot and later valid edits over authenticated loopback. Invalid edits leave the last valid snapshot in place.
+To refresh a theme without recompiling, set `[run]` keys `mode = "restart"` and `tokens = "tokens.json"` in `Hobel.toml`. Create a flat JSON object of string values in that relative file (65,536 bytes maximum). Register `AppHandle::watch_dev_tokens` from `App::on_ready` and return true from its callback when visible state changes. The desktop default debug profile receives the initial snapshot and later valid edits over authenticated loopback. Invalid edits leave the last valid snapshot in place. For an existing `App`, capture `let handle = app.handle();` before `app.on_ready(move |_| handle.watch_dev_tokens(apply)).run();`. Use a function `apply(&mut State, &std::collections::BTreeMap<String, String>) -> bool` that validates all values before mutating app state.
 
 ## Linux build prerequisites
 
