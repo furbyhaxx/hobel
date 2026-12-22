@@ -5,15 +5,15 @@ document:
   title: "Mixed-section virtual viewport (slivers) and leader/follower composited overlays"
   description: "Extend virtual_rows and virtual sticky headers into a unified mixed-section scroll viewport and add live-transform leader/follower anchoring so popovers and tooltips track scrolled targets without relayout."
   status: "draft"
-  revision: 4
+  revision: 5
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T10:45:49+01:00"
+  updated_at: "2026-12-22T11:29:12+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 4
-      reason: "Group section geometry under virtual rows"
-      changes: ["Point the implementation notes and test filter at the owning module"]
+    - revision: 5
+      reason: "Pack lazy grid cells and sticky headers into the shared row window"
+      changes: ["Record fixed-height grids, cell accessibility positions and pinned headers", "Keep overlap clipping and anchor correction verification open"]
 ---
 
 # Mixed-section virtual viewport (slivers) and leader/follower composited overlays
@@ -26,7 +26,8 @@ Apps can compose heterogeneous lazy content inside **one scroll container** — 
 
 - **Done** — `El::virtual_rows` (measured unequal heights, overscan), virtual sticky headers (`crates/hobel/src/runtime/scroll/sticky.rs`, `crates/hobel/tests/integration/virtual_sticky_headers.rs`), scroll anchoring (`crates/hobel/src/runtime/scroll/anchor.rs`), `Live<T>` (`crates/hobel-core/src/live.rs`).
 - **Done** - `El::virtual_sections` maps global row indices to lazy blocks and measured row runs in `crates/hobel/src/el/virtual_rows/sections.rs`. The shared virtual list owns pixel offsets, anchoring and overscan. Section boundaries use binary search. Every item needs a stack-wide unique key.
-- **Now** - Complete Slice 1 with grid row packing, pinned overlap, clipping and accessibility verification.
+- **Done** - Fixed-height grid sections pack rows lazily. Cell keys preserve identity within a row and item roles expose positions across the grid. Sticky headers use the existing virtual sticky header mechanism. The mixed fixture in `crates/hobel/src/el/virtual_rows/sections_tests.rs` jumps to the partial row of a 10,000-cell grid followed by 100,000 variable-height rows.
+- **Now** - Complete Slice 1 with pinned overlap clipping, collapsing headers, same-length measurement changes and anchor correction verification. Check mixed item totals beyond the grid and exercise actual frame times.
 - **Next** — Slice 2: keyed leader/follower composited overlay transform links.
 - **Later** — Slice 3: coordinated nested scrolling (outer collapsing header + inner tabbed lists) and optional 2D virtual grid for tables/spreadsheets.
 
@@ -56,9 +57,10 @@ The mixed stack shares a single height estimate. First key collection visits eve
 
 - [ ] Define `ScrollSection` enum / builder API under `crates/hobel/src/el/`:
   - [x] `ScrollSection::block(key, build)` lazily builds an ordinary Taffy header, banner or footer.
-  - `ScrollSection::StickyHeader { key, min_height, max_height, pinned, floating, build }` — pinned/collapsing header reporting `overlap` to following sections.
+  - [x] `ScrollSection::sticky_header(key, build)` pins a header until the next one pushes it away.
+  - [ ] Add collapsing and floating behavior with explicit overlap geometry.
   - [x] `ScrollSection::rows(count, key, build)` wraps variable-height rows in the shared window.
-  - `ScrollSection::VirtualGrid { columns, row_extent, count, build }` — lazy multi-column grid mounting only visible + overscan cells.
+  - [x] `ScrollSection::grid(name, count, columns, row_height, key, build)` packs lazily mounted cells in equal-width tracks.
 - [ ] Each section computes `SectionGeometry { scroll_extent, visible_extent, cache_extent, overlap, mounted_range }` from `ViewportSlice { scroll_offset, viewport_extent, preceding_overlap, cache_extent }`.
 - [ ] Add header-safe clipping (Flutter 3.50 `SliverClipRect` lesson): scrolling content clips to `viewport.top + pinned_overlap` so items never bleed behind translucent pinned headers without clipping the header itself.
 - [ ] Preserve scroll anchoring (`runtime/scroll/anchor.rs`) when an earlier section's estimated extent is corrected by real measurement, and report AccessKit `size_of_set` / `position_in_set` without mounting unmounted rows.
