@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 18
+  revision: 19
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:48:43+01:00"
+  updated_at: "2026-12-22T13:08:46+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 18
-      reason: "Record host and arena integration checks"
-      changes: ["Keep physical pen and native threshold validation explicit"]
+    - revision: 19
+      reason: "Record touch replay and inspector evidence"
+      changes: ["Distinguish the Android emulator and deterministic tests from hardware coverage"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -34,8 +34,9 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 - **Done** — `WM_POINTER` pens report `TouchTool::Stylus` and available pressure through the shared contact route. `windows_touch_core_distinguishes` checks that synthetic contacts do not inherit the sample.
 - **Done** — Web canvas pointer and drag callbacks receive the current pen sample without changing winit mouse routing or adding per-move JSON. Check the bridge pen regression and `pen_sample` angle conversion.
 - **Done** — Android Kotlin and Rust builds, WebAssembly checking and 102 web fixture tests passed. The combined Windows run passed the touch routes including team arbitration. The custom mobile journal combines horizontal site selection with vertical scrolling.
-- **Now** — Run the complete gesture, arena, pointer and allocation filters alongside the merged scrolling changes.
-- **Next** — Exercise device-specific thresholds with real pen and touch hardware. Emulator input verifies dispatch but cannot establish physical ergonomics.
+- **Done** — On the Android 16 emulator, a horizontal swipe over the site picker preserved the expanded record and feed position. A vertical swipe there scrolled the journal and pinned the section heading. The inspector showed the slop transition cancelling tap, double tap and hold before accepting vertical scroll. Both steady-state arena allocation tests passed for 1,000 iterations.
+- **Now** — The five canonical conflicts have regression coverage. The emulator accepted an injected stylus swipe, which does not establish hardware pressure or tilt behavior.
+- **Next** — Replay with a physical Android stylus and Apple Pencil, including foreground loss and pointer reuse.
 
 ## Implementation order and verification
 

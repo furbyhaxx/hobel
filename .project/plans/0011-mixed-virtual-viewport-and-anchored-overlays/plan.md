@@ -5,15 +5,15 @@ document:
   title: "Mixed-section virtual viewport (slivers) and leader/follower composited overlays"
   description: "Extend virtual_rows and virtual sticky headers into a unified mixed-section scroll viewport and add live-transform leader/follower anchoring so popovers and tooltips track scrolled targets without relayout."
   status: "draft"
-  revision: 11
+  revision: 12
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:48:43+01:00"
+  updated_at: "2026-12-22T13:08:46+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 11
-      reason: "Integrate viewport indexing and painted followers"
-      changes: ["Track clip handling, safe-area behavior and focus checks"]
+    - revision: 12
+      reason: "Record integrated geometry, motion and interaction results"
+      changes: ["Separate headless timing, emulator interaction and physical cadence"]
 ---
 
 # Mixed-section virtual viewport (slivers) and leader/follower composited overlays
@@ -33,8 +33,9 @@ Apps can compose heterogeneous lazy content inside **one scroll container** — 
 - **Done** - A Fenwick index updates affected extents as rows measure. Initial indexing, rekeys and global gap or estimate changes remain linear. The indexed sums use eight bytes per row, with logical coordinates converted back to f32. The oracle checks empty, fractional and repeated boundaries, and a million-row lookup checks the number of probes.
 - **Done** - `Runtime::section_geometry` reads the mounted range and cache, scroll, overlap and visible extents for a requested section without mounting it. The viewport slice uses the current measured index and active header edge.
 - **Done** — The mixed feed regression preserves the same reader pixel after a preceding measurement change and reorder. Set positions skip non-rows. Kit floating panels use AnchorSpec to follow the painted target and suppress clipped descendants.
-- **Now** — Check accessibility bounds, focus and keyboard avoidance after distinguishing window clipping from placement limits.
-- **Next** — Record the paired benchmark and motion audit alongside the Kit regression. Separate headless CPU results from physical presentation cadence.
+- **Done** — All 484 Kit tests passed. The scrolling popover test drives 120 Hz steps without commits, rebuilds or relayouts. AccessKit, focus eligibility, unmount and keyboard avoidance regressions passed. The Android 16 emulator preserved the expanded row as its heading pinned.
+- **Now** — The sections motion audit passed 216 virtual frames with zero findings. After startup, CPU p50 was 1.023 ms, p95 1.490 ms and p99 3.078 ms. The first frame took 37.03 ms. Seven alternating pairs of 240 frames in the perf profile measured median p95 times of 0.1391 ms for mixed rows and 0.3371 ms for grids versus 0.1728 and 0.3657 ms for flattened rows. Peak mounted nodes were 44 and 167 respectively. Both implementations committed 48 times per 240 frames.
+- **Next** — Verify physical 120 Hz display cadence on supported hardware. The paired benchmark excludes setup, GPU upload and presentation.
 - **Later** - Add a frozen two-dimensional grid only for a concrete table or spreadsheet consumer.
 
 ## Implementation order and verification
@@ -55,7 +56,7 @@ The viewport owns section geometry, range selection and clipping. It accepts a r
 | Overlays & popovers | `crates/hobel/src/overlay/`, `crates/hobel-kit/src/overlays/{popover,overlay,hover_card}.rs` |
 | Live transforms | `crates/hobel-core/src/live.rs`, `crates/hobel/src/runtime/paint/` |
 
-The mixed stack shares a single height estimate. First key collection visits every row, and state changes can recheck all keys without a row version. Pure window movement reuses the existing key index. Run `cargo test -p hobel --lib -- el::virtual_rows::sections` for the boundary oracle and a 100,000-row footer reveal. Measure existing anchor updates before deciding which overlay paths require new transforms.
+The mixed stack shares a single height estimate. First key collection visits every row, and state changes can recheck all keys without a row version. Pure window movement reuses the existing key index. Run `cargo test -p hobel --lib -- el::virtual_rows::sections` for the boundary oracle and a 100,000-row footer reveal. Followers use the existing painted anchor transform and suppress clipped subtrees during paint.
 
 ## Slice 1 — Mixed-section virtual viewport (`ScrollSection`)
 
@@ -83,7 +84,7 @@ The mixed stack shares a single height estimate. First key collection visits eve
 
 - [x] Add `El::anchor_target(key: impl Into<Key>)` and `El::anchor_follower(target: impl Into<Key>, spec: AnchorSpec)` (placement, offset, viewport-flip bounds, hide-when-target-clipped).
 - [x] Resolve follower screen position during paint/live-transform step from the leader's presented transform (after scroll + active springs) without triggering a view rebuild or Taffy relayout (`Tx::live_only()` path).
-- [ ] Apply the same resolved transform to `HitState` hit-test bounds, AccessKit bounds, and focus ring so pointer/keyboard interaction matches visual position frame-for-frame.
+- [x] Apply the same resolved transform to `HitState` hit-test bounds, AccessKit bounds, and focus ring so pointer/keyboard interaction matches visual position frame-for-frame.
 - [x] Cleanly hide or notify when the leader unmounts or scrolls outside its clip rect.
 
 **Tests:**

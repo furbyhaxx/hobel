@@ -5,15 +5,15 @@ document:
   title: "Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata"
   description: "Close the edit-to-visible gap below 100 ms for token/literal/asset changes, add device-selected Android/iOS dev tunnels to hobel CLI, and let crates declare bundled assets and native Kotlin/Swift bridges."
   status: "draft"
-  revision: 11
+  revision: 12
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:48:43+01:00"
+  updated_at: "2026-12-22T13:08:46+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 11
-      reason: "Integrate device launch and dependency packaging"
-      changes: ["Track mobile validation and distinguish wire latency from presentation"]
+    - revision: 12
+      reason: "Record debug frame timing and Android state retention"
+      changes: ["Cover Android emulator transport, bundle fixtures and desktop recovery"]
 ---
 
 # Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata
@@ -33,15 +33,15 @@ Editing a color token, spacing value, copy string, or bundled asset updates a ru
 - **Done** — Desktop `[run] literals` and `hobel::dev_literal!` use stable string IDs. Only a registered full snapshot receiver can enable AST-checked literal patching. Test syntax recovery and value reversion in mobile-lab. Real latency measurements remain pending.
 - **Done** — With an active literal receiver, Rust-only compiler fallback uses Cargo check before replacing the app. A failed check preserves the last successful values. The CLI smoke fixture in `crates/hobel-cli/tests/desktop_reload.rs` records frames from a small protocol peer. It does not establish presented latency or cover linker failures.
 - **Done** — Desktop structural fallback, syntax and compiler recovery passed in a real CLI child. Warm save-to-receipt medians across 20 samples per input were 17.9 ms for TOML, 17.5 ms for a small asset and 35.4 ms for a string literal. These exclude rendering. Android debug launch uses adb reverse and compares the installed APK digest. Simulator launch isolation passed with stubbed Apple commands.
-- **Now** — Verify the Android journal, desktop frame timing and integrated metadata tests. The API 29 software emulator could not initialize a GPU surface.
-- **Next** — Exercise native Apple packaging and touch hardware. Physical iPhone reload requires a paired USB bridge for the authenticated stream. The simulator shares the desktop loopback framing.
-- **Later** — Slice 3: cross-crate asset, permission, and Kotlin/Swift bridge metadata discovery in `hobel-cli`.
+- **Done** — The Android 16 emulator ran the journal through the CLI with a selected serial, adb reverse, authenticated inspector and no root. Edits to the accent, region asset and title updated the same process with Headland selected and record 4 expanded. Reverting restored the original UI. Exiting removed the reverse rule. Windows debug timing from start of file write to the first changed on_frame_drawn callback measured medians of 12.9 ms for tokens, 13.6 ms for assets and 44.2 ms for literals. Ten samples per input after two warmups each included maxima of 15.1, 17.9 and 99.1 ms. These measurements exclude display scanout.
+- **Now** — All 57 CLI unit tests and the desktop recovery fixture passed. Cargo fixtures resolved assets for desktop, web, APK and iOS. Android packaging supports Gradle JAR dependencies and iOS plist metadata currently accepts strings.
+- **Next** — Confirm unrooted physical Android, native Apple packaging and live simulator execution. Physical iPhone development still requires a paired USB bridge. Reconnect after a disconnect by restarting the CLI.
 
 ## Implementation order and verification
 
 The CLI owns file observation, reading and patch classification. The dev runtime owns validation and frame-boundary application. Coordinate frame hooks and the mobile-lab fixture on the integration branch. The TSX preview server in `crates/hobel-cli/src/preview/server.rs` serves a separate player. Preserve its reload behavior and keep native patch traffic off that endpoint.
 
-1. Keep `cargo test -p hobel-cli --lib -- watch guard dev::` green. The native source watcher batches events for 8 ms, checks the child within 120 ms while idle and reconciles the source set every second. These are scheduling intervals. Save-to-visible latency remains unmeasured. Preserve atomic replacement, temporary disappearance, ignored build output, shutdown and structural fallback coverage when adding token and asset routing.
+1. Keep `cargo test -p hobel-cli --lib -- watch guard dev::` green. The native source watcher batches events for 8 ms, checks the child within 120 ms while idle and reconciles the source set every second. These are scheduling intervals. Measure a changed frame separately from a protocol acknowledgment. Preserve atomic replacement, temporary disappearance, ignored build output, shutdown and structural fallback coverage when adding token and asset routing.
 2. Extend the verified desktop JSON path to declared assets and the compiled hot runner. Use authenticated loopback, a build fingerprint and bounded messages. Reject malformed or stale updates without losing the last good frame. In mobile-lab, change a color with an open menu and a scrolled feed. Assert preserved state, no compiler invocation and no idle frames. Extend to literals, including edits that shift source locations and mixed structural edits.
 3. Measure save completion to first presented changed frame with separate detection, delivery and application timings. Alternate baseline and candidate runs on the same app and device. Retain outliers and report median and p95 separately for assets and literals. A socket acknowledgment alone does not establish the 50/100 ms targets.
 4. Reuse the verified protocol for Android first, then iOS. Test reconnect, wrong device, obsolete build, unauthorized peer and tunnel cleanup. Record simulator and hardware evidence separately. Keep cross-crate packaging independent of the fast edit path.
@@ -55,7 +55,7 @@ The CLI owns file observation, reading and patch classification. The dev runtime
 | Mobile CLI & device discovery | `crates/hobel-cli/src/{android,apple,devices,build_cmd}.rs`, `crates/hobel-cli/src/config/mod.rs` |
 | Theme tokens | `crates/hobel-core/src/theme.rs`, `crates/hobel-kit/src/tokens/` |
 
-Desktop Rust literal edits currently use the compiled patch or restart path. Mobile builds require manual rebuild/reinstall cycles, and apps manually duplicate library asset/permission entries in `Hobel.toml`.
+Registered literals use a guarded syntax comparison. Structural desktop edits use the compiler. Structural mobile edits request a new launch and retain the last valid view. Optional package metadata is merged in `crates/hobel-cli/src/cargo_meta/bundle.rs`.
 
 ## Slice 1 — Live token/asset reload and literal-site patching
 
@@ -92,11 +92,11 @@ Desktop Rust literal edits currently use the compiled patch or restart path. Mob
 
 **Done when:** `hobel run -d android` connects to an emulator or physical device over `adb reverse`, streams logs/inspector data, and hot-reloads tokens/assets/literals without reinstalling the APK.
 
-## Slice 3 — Cross-crate asset, permission, and Kotlin/Swift bridge metadata (sparse)
+## Slice 3 — Cross-crate asset, permission, and Kotlin/Swift bridge metadata
 
-- Define an optional `[package.metadata.hobel]` schema in `Cargo.toml` (assets, Android permissions/Gradle deps/Kotlin sources, iOS Info.plist keys/Swift sources/frameworks) discovered via `cargo metadata` in `crates/hobel-cli/src/cargo_meta.rs`.
-- Merge metadata deterministically with clear conflict diagnostics (duplicate asset IDs, incompatible min-SDK, conflicting permissions) instead of silent overwrites.
-- Generate content-hashed asset manifests for desktop, web, Android, and iOS bundles.
+- [x] Define an optional `[package.metadata.hobel]` schema in `Cargo.toml` (assets, Android permissions/Gradle deps/Kotlin sources, iOS Info.plist keys/Swift sources/frameworks) discovered via `cargo metadata` in `crates/hobel-cli/src/cargo_meta.rs`.
+- [x] Merge metadata deterministically with clear conflict diagnostics (duplicate asset IDs, incompatible min-SDK, conflicting permissions) instead of silent overwrites.
+- [x] Generate content-hashed asset manifests for desktop, web, Android, and iOS bundles.
 
 ## What not to do
 
