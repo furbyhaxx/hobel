@@ -7,6 +7,10 @@ license.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[[bin]]
+name = "mobile-lab-app"
+path = "src/main.rs"
+
 [dependencies]
 hobel = { workspace = true, default-features = true }
 
