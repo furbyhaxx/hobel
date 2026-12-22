@@ -61,4 +61,6 @@ or `hobel run -d simulator` on a Mac. Keep the CLI attached. Android uses an eph
 adb reverse port and the protected debug alias. Set a random 64-character hex
 `HOBEL_INSPECT_TOKEN` to enable the inspector alongside reload. Rerun for structural
 edits. Physical iPhone USB reload requires a separate paired bridge. Release apps skip
-reload. Windows builds need Kotlin and the JDK on PATH and ANDROID_HOME set.
+reload. On Android and iOS Simulator, keep registered Rust files under the directory
+containing `Hobel.toml` and wait for launch before editing them. If a registered source
+changes during packaging, rerun `hobel run` to establish a fresh baseline. Windows builds need Kotlin and the JDK on PATH and ANDROID_HOME set.

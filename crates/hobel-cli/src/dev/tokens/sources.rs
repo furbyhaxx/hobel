@@ -1,12 +1,21 @@
 //! Complete snapshots keep rapid token and binary edits coherent across frame coalescing.
 use super::{BTreeMap, Path, PathBuf, io, read, snapshot, strip_windows_verbatim};
 
+use crate::watch::{FileStamp, Snapshot};
+
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct LiteralSnapshot {
+    bytes: Snapshot,
+    stamps: Vec<FileStamp>,
+}
+
 const ASSET_BYTES: usize = 768 * 1024;
 
 #[derive(Clone)]
 pub(super) struct Sources {
+    root: PathBuf,
     theme: Option<PathBuf>,
-    pub(super) mobile_baseline: Option<crate::watch::Snapshot>,
+    pub(super) mobile_baseline: Option<LiteralSnapshot>,
     pub(super) literals: Vec<PathBuf>,
     assets: BTreeMap<String, PathBuf>,
 }
@@ -34,6 +43,7 @@ impl Sources {
             }
         }
         Ok(Self {
+            root,
             theme,
             mobile_baseline: None,
             literals: Vec::new(),
@@ -53,17 +63,46 @@ impl Sources {
         )
     }
 
-    pub(super) fn literal_snapshot(&self) -> io::Result<crate::watch::Snapshot> {
+    fn contained(&self, path: &Path) -> io::Result<PathBuf> {
+        let resolved = strip_windows_verbatim(path.canonicalize()?);
+        if !resolved.starts_with(&self.root) || !path.symlink_metadata()?.is_file() {
+            return Err(io::Error::other(
+                "expected a regular reload file beneath Hobel.toml",
+            ));
+        }
+        Ok(resolved)
+    }
+
+    pub(super) fn literal_snapshot(&self) -> io::Result<LiteralSnapshot> {
         let mut budget = 4 * 1024 * 1024;
-        self.literals
-            .iter()
-            .enumerate()
-            .map(|(i, path)| {
-                let bytes = read(path, budget)?;
-                budget -= bytes.len();
-                Ok((format!("site-{i}.rs"), bytes))
-            })
-            .collect()
+        let mut stamps = Vec::with_capacity(self.literals.len());
+        let mut bytes = Snapshot::new();
+        for (i, path) in self.literals.iter().enumerate() {
+            // Re-resolve on every read. A parent directory can become a symlink after launch.
+            let file = self.contained(path)?;
+            let stamp = FileStamp::from_path(&file)?;
+            let data = read(&file, budget)?;
+            if self.contained(path)? != file || FileStamp::from_path(&file)? != stamp {
+                return Err(io::Error::other("literal source changed during read"));
+            }
+            budget -= data.len();
+            stamps.push(stamp);
+            bytes.insert(format!("site-{i}.rs"), data);
+        }
+        Ok(LiteralSnapshot { bytes, stamps })
+    }
+
+    // The CLI records sources before packaging. Only the authenticated app connects
+    // after installation, when the Rust compiler has finished consuming those sources.
+    pub(super) fn verify_mobile_build(&self) -> io::Result<()> {
+        if let Some(base) = &self.mobile_baseline
+            && self.literal_snapshot()? != *base
+        {
+            return Err(io::Error::other(
+                "registered sources changed during packaging",
+            ));
+        }
+        Ok(())
     }
 
     pub(super) fn update_mobile(&self, overrides: &super::Overrides) -> io::Result<()> {
@@ -75,9 +114,13 @@ impl Sources {
             .snapshot
             .lock()
             .map_err(|_| io::Error::other("reload channel closed"))?;
-        let edit = self
-            .literal_snapshot()
-            .map(|next| classify(&base.keys().cloned().collect(), base, &next));
+        let edit = self.literal_snapshot().map(|next| {
+            classify(
+                &base.bytes.keys().cloned().collect(),
+                &base.bytes,
+                &next.bytes,
+            )
+        });
         patch.error = match edit {
             Ok(Edit::Values(values)) => {
                 patch.values = values;
