@@ -152,7 +152,7 @@ fn asset_frames_are_bounded_and_content_addressed() {
     let frame = sources
         .content()
         .expect("snapshot")
-        .frame(None)
+        .frame(None, &BTreeMap::new())
         .expect("frame");
     assert_eq!(frame.first(), Some(&b'@'));
     let parsed: serde_json::Value = serde_json::from_slice(&frame[1..]).expect("envelope");
@@ -163,4 +163,36 @@ fn asset_frames_are_bounded_and_content_addressed() {
     fs::write(&asset, vec![0; 768 * 1024 + 1]).expect("oversized");
     assert!(sources.content().is_err());
     fs::remove_file(&asset).expect("cleanup");
+}
+
+#[test]
+fn literal_only_edits_round_trip_with_syntax_recovery_and_revert() {
+    let fixture = Fixture::new();
+    let mut files = fixture.sources();
+    let path = fixture.0.with_extension("rs");
+    files.literals.push(path.clone());
+    let server = TokenServer::start(files).expect("server");
+    let registered = vec![("lib.rs".to_string(), path)];
+    let src =
+        |code: &str| crate::watch::Snapshot::from([("lib.rs".into(), code.as_bytes().to_vec())]);
+    let original = r#"fn body() { let a = hobel::dev_literal!(s.dev, "label", "hello"); }"#;
+    let baseline = src(original);
+    let change = src(&original.replace("hello", "world"));
+    assert!(!server.try_literals(&registered, &baseline, &change));
+    let mut session = connect(&server, &server.secret);
+    session.get_mut().write_all(b"L").expect("capability");
+    let mut line = String::new();
+    session.read_line(&mut line).expect("initial");
+    for (next, expected) in [
+        (&change, "\"label\":\"world\""),
+        (&src("fn body() {"), "Rust syntax"),
+        (&baseline, "\"title\":\"one\""),
+    ] {
+        assert!(server.try_literals(&registered, &baseline, next));
+        line.clear();
+        session.read_line(&mut line).expect("snapshot");
+        assert!(line.contains(expected), "{line}");
+    }
+    assert!(!line.contains("world"));
+    assert!(!server.try_literals(&registered, &baseline, &src("fn other() {}")));
 }

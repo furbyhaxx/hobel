@@ -78,6 +78,7 @@ pub struct RunConfig {
     pub patch: Option<Vec<String>>,
     pub tokens: Option<PathBuf>,
     pub reload_assets: Vec<String>,
+    pub literals: Vec<String>,
     pub interactive: Option<bool>,
 }
 

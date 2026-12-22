@@ -18,7 +18,7 @@ use crate::glob;
 use crate::guard::{self, GuardOutcome};
 use crate::watch::{FileCache, Snapshot, diff_snapshots, scan_sources};
 
-mod changes;
+pub(super) mod changes;
 
 const HOT_PROFILE_NAME: &str = "hobel-hot";
 
@@ -482,6 +482,9 @@ where
                 continue;
             }
 
+            if tokens.as_ref().is_some_and(|server| server.try_literals(&sources, &baseline, &current)) {
+                continue;
+            }
             let Some(decision) =
                 classify_change(&layout.crate_key, &cfg.patch, &baseline, &current)
             else {

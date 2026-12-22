@@ -14,17 +14,21 @@ impl<S: 'static> AppHandle<S> {
     /// to commit it without animation. Rapid updates coalesce before the next drain.
     /// In release builds, on other targets or outside a configured run this is inert.
     pub fn watch_dev_tokens(&self, apply: fn(&mut S, &BTreeMap<String, String>) -> bool) {
-        self.start_reload(move |state, reload| apply(state, reload.tokens()));
+        self.start_reload(false, move |state, reload| apply(state, reload.tokens()));
     }
 
     /// Register one debug snapshot callback from `App::on_ready`. Use instead of
     /// `watch_dev_tokens` for assets and inline reload diagnostics. The first registration
     /// wins. Return true for a visible change. Release builds ignore this registration.
     pub fn watch_dev_reload(&self, apply: fn(&mut S, &DevReload) -> bool) {
-        self.start_reload(apply);
+        self.start_reload(true, apply);
     }
 
-    fn start_reload(&self, apply: impl Fn(&mut S, &DevReload) -> bool + Copy + Send + 'static) {
+    fn start_reload(
+        &self,
+        literals: bool,
+        apply: impl Fn(&mut S, &DevReload) -> bool + Copy + Send + 'static,
+    ) {
         #[cfg(all(
             debug_assertions,
             any(
@@ -35,7 +39,7 @@ impl<S: 'static> AppHandle<S> {
                 target_os = "ios"
             )
         ))]
-        desktop::start(self, apply);
+        desktop::start(self, literals, apply);
         #[cfg(not(all(
             debug_assertions,
             any(
@@ -46,7 +50,7 @@ impl<S: 'static> AppHandle<S> {
                 target_os = "ios"
             )
         )))]
-        let _ = apply;
+        let _ = (literals, apply);
     }
 }
 
@@ -107,6 +111,7 @@ mod desktop {
 
     pub(super) fn start<S: 'static>(
         handle: &AppHandle<S>,
+        literals: bool,
         apply: impl Fn(&mut S, &DevReload) -> bool + Copy + Send + 'static,
     ) {
         #[cfg(any(target_os = "android", target_os = "ios"))]
@@ -130,7 +135,7 @@ mod desktop {
         if let Err(err) = std::thread::Builder::new()
             .name("hobel-dev-tokens".into())
             .spawn(move || {
-                if let Err(err) = receive(owner, addr, &secret, apply) {
+                if let Err(err) = receive(owner, addr, &secret, literals, apply) {
                     eprintln!("hobel run: token stream ended ({err})");
                 }
             })
@@ -143,6 +148,7 @@ mod desktop {
         owner: Weak<Shared<S>>,
         addr: SocketAddrV4,
         secret: &str,
+        literals: bool,
         apply: impl Fn(&mut S, &DevReload) -> bool + Copy + Send + 'static,
     ) -> io::Result<()> {
         let timeout = Duration::from_secs(2);
@@ -160,6 +166,9 @@ mod desktop {
             }
         }
         writeln!(stream, "{secret}")?;
+        if std::env::var_os("HOBEL_DEV_LITERALS").is_some() {
+            stream.write_all(if literals { b"L" } else { b"T" })?;
+        }
         let mut input = BufReader::new(stream);
         let mut line = Vec::new();
         let pending = Arc::new(Mutex::new(None));

@@ -32,6 +32,7 @@ struct Journal {
     site: usize,
     expanded: Option<usize>,
     accent: Option<Color>,
+    dev: hobel::DevReload,
 }
 
 impl Journal {
@@ -41,6 +42,12 @@ impl Journal {
 
     fn accent(&self) -> Color {
         self.accent.unwrap_or_else(|| oklch(0.37, 0.075, 174.0))
+    }
+
+    fn apply_reload(&mut self, next: &hobel::DevReload) -> bool {
+        self.apply_tokens(next.tokens());
+        self.dev = next.clone();
+        true
     }
 
     fn apply_tokens(&mut self, tokens: &std::collections::BTreeMap<String, String>) -> bool {
@@ -218,6 +225,13 @@ fn day(s: &Journal, i: usize) -> El {
 
 fn view(s: &Journal, cx: &mut Cx<Journal>) -> El {
     let [top, right, bottom, left] = cx.safe_area();
+    let region = s
+        .dev
+        .asset("region.txt")
+        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+        .map(str::trim)
+        .filter(|label| !label.is_empty() && label.len() <= 18)
+        .unwrap_or("COAST");
     let list = col()
         .key("journal")
         .w_full()
@@ -269,14 +283,21 @@ fn view(s: &Journal, cx: &mut Cx<Journal>) -> El {
                 .py(18.0)
                 .gap(4.0)
                 .child(
-                    text("FIELD NOTES    /    COAST")
+                    text(format!("FIELD NOTES    /    {region}"))
                         .font(TextStyle::new(11.0, 700.0))
                         .color(s.accent()),
                 )
                 .child(
-                    text("Bird sightings")
-                        .font(TextStyle::new(30.0, 700.0))
-                        .color(oklch(0.27, 0.045, 174.0)),
+                    text(hobel::dev_literal!(
+                        s.dev,
+                        "journal.title",
+                        "Bird sightings"
+                    ))
+                    .font(TextStyle::new(
+                        hobel::dev_literal!(s.dev, "journal.size", 30.0f32),
+                        700.0,
+                    ))
+                    .color(oklch(0.27, 0.045, 174.0)),
                 ),
         )
         .child(
@@ -289,6 +310,11 @@ fn view(s: &Journal, cx: &mut Cx<Journal>) -> El {
                 })
                 .child(list),
         )
+        .children(
+            s.dev
+                .overlay()
+                .map(|badge| badge.pin(None, Some(top + 8.0), Some(right + 12.0), None)),
+        )
 }
 
 /// Run the same fixture on desktop and mobile hosts.
@@ -300,7 +326,7 @@ pub fn start() {
         view,
     ));
     let handle = app.handle();
-    app.on_ready(move |_| handle.watch_dev_tokens(Journal::apply_tokens))
+    app.on_ready(move |_| handle.watch_dev_reload(Journal::apply_reload))
         .run();
 }
 

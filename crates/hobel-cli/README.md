@@ -64,6 +64,12 @@ Set `reload_assets = ["icons/mark.svg"]` under `[run]` to send full, content-che
 
 Register `handle.watch_dev_reload(apply)` once, in place of `watch_dev_tokens`. In `fn apply(state: &mut State, next: &hobel::DevReload) -> bool`, clone `next` into app state and return true for a visible update. Read `next.asset("icons/mark.svg")` and `next.tokens()`. Append `.children(state.dev.overlay())` to the root for an optional status badge. Invalid files preserve the last complete snapshot and report a diagnostic.
 
+### Patch registered literals
+
+For a desktop debug run set `literals = ["src/lib.rs"]` under `[run]`, register `watch_dev_reload`, and store the received snapshot as `state.dev`. Use `hobel::dev_literal!(state.dev, "journal.gap", 12.0f32)` or `hobel::dev_literal!(state.dev, "journal.title", "Inbox")` directly in the view. Strings can hold hex colors. Numeric values need an explicit `f32`, `f64`, `i32`, `u32` or `usize` suffix. Use a unique stable string ID for each site. Keep sites outside other macros.
+
+Only literal edits matching the compiled syntax and type bypass compilation. Editing a site ID or expression, changing structure or touching unregistered files uses the usual compile path. The previous view stays visible while you repair a syntax error in a registered file. Non-debug builds expand the macro to its fallback literal.
+
 ## Inspect a running app
 
 ```sh

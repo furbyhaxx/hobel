@@ -6,6 +6,7 @@ const ASSET_BYTES: usize = 768 * 1024;
 #[derive(Clone)]
 pub(super) struct Sources {
     theme: Option<PathBuf>,
+    pub(super) literals: Vec<PathBuf>,
     assets: BTreeMap<String, PathBuf>,
 }
 
@@ -33,6 +34,7 @@ impl Sources {
         }
         Ok(Self {
             theme,
+            literals: Vec::new(),
             assets: files,
         })
     }
@@ -73,8 +75,12 @@ pub(super) struct Content {
 }
 
 impl Content {
-    pub(super) fn frame(&self, error: Option<&str>) -> io::Result<Vec<u8>> {
-        if self.assets.is_empty() && error.is_none() {
+    pub(super) fn frame(
+        &self,
+        error: Option<&str>,
+        literals: &BTreeMap<String, String>,
+    ) -> io::Result<Vec<u8>> {
+        if self.assets.is_empty() && error.is_none() && literals.is_empty() {
             return Ok(self.tokens.clone());
         }
         let tokens: BTreeMap<String, String> = if self.tokens.is_empty() {
@@ -86,7 +92,7 @@ impl Content {
         serde_json::to_writer(
             &mut line,
             &serde_json::json!({
-                "tokens": tokens, "assets": self.assets, "error": error
+                "tokens": tokens, "assets": self.assets, "error": error, "literals": literals
             }),
         )?;
         if line.len() > 2 * 1024 * 1024 {

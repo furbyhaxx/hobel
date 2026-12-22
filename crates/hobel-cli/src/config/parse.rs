@@ -189,12 +189,22 @@ fn parse_run_table(tbl: &dyn TableLike, path: &Path) -> Result<RunConfig, CliErr
             "patch",
             "tokens",
             "reload_assets",
+            "literals",
             "interactive",
         ],
         "[run]",
         path,
     )?;
     let mut cfg = RunConfig::default();
+    if let Some(v) = tbl.get("literals") {
+        cfg.literals = parse_string_array(v, "run.literals", path)?;
+        if cfg.literals.len() > 32 || cfg.literals.iter().any(|name| {
+            !name.ends_with(".rs") || name.contains([':', '\\']) ||
+            name.split('/').any(|part| part.is_empty() || part.starts_with('.') || part == "target")
+        }) {
+            return Err(CliError::new(format!("{}: run.literals expects up to 32 relative Rust paths using /", path.display())));
+        }
+    }
     if let Some(v) = tbl.get("reload_assets") {
         cfg.reload_assets = parse_string_array(v, "run.reload_assets", path)?;
         if cfg.reload_assets.len() > 32 || cfg.reload_assets.iter().any(|name| {
