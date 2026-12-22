@@ -603,3 +603,15 @@ mod startup_tests;
 #[cfg(test)]
 #[path = "web_math/frame_host_tests.rs"]
 mod frame_host_tests;
+
+/// DOM tilt components are signed angles in the x/z and y/z planes, positive right and down.
+pub(crate) fn pen_sample(pressure: f32, tilt_x: i32, tilt_y: i32, eraser: bool) -> crate::TouchSample {
+    let slope = |deg: i32| (deg as f32).clamp(-89.999, 89.999).to_radians().tan();
+    let (x, y) = (slope(tilt_x), slope(tilt_y));
+    crate::TouchSample {
+        tool: if eraser { crate::TouchTool::Eraser } else { crate::TouchTool::Stylus },
+        pressure: if pressure.is_finite() { pressure.clamp(0.0, 1.0) } else { 0.0 },
+        tilt: x.hypot(y).atan(),
+        orientation: if x == 0.0 && y == 0.0 { 0.0 } else { x.atan2(-y) },
+    }
+}

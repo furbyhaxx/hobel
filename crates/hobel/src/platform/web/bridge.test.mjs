@@ -6568,3 +6568,19 @@ test('automation mode: clearing focus in island A never steals DOM focus from is
         bridge.destroy(hB);
     }
 });
+
+test('pen samples follow the canvas pointer without per-move messages or mouse leakage', () => {
+    const { win, h, events, canvas } = setup();
+    const pen = { type: 'pointerdown', target: canvas, pointerType: 'pen', pointerId: 2, pressure: 0.25 };
+    win.dispatchEvent(pen);
+    assert.equal(bridge.currentPenEvent(h).pressure, 0.25);
+    win.dispatchEvent({ ...pen, type: 'pointermove', pressure: 0.7 });
+    assert.equal(bridge.currentPenEvent(h).pressure, 0.7);
+    win.dispatchEvent({ ...pen, type: 'pointermove', target: {}, pressure: 0.9 });
+    assert.equal(bridge.currentPenEvent(h).pressure, 0.7);
+    win.dispatchEvent({ ...pen, type: 'pointerup', pressure: 0 });
+    win.dispatchEvent({ type: 'pointermove', target: canvas, pointerType: 'mouse' });
+    assert.equal(bridge.currentPenEvent(h), null);
+    assert.deepEqual(events.filter(e => e.kind === 'pen_source').map(e => e.pen), [true, false]);
+    bridge.destroy(h);
+});

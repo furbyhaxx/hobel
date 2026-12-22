@@ -426,7 +426,17 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
     // ModifiersChanged on pointer/wheel when the canvas lacks focus (e.g. while a text field is
     // focused or in document mode) and emits KeyboardInput before ModifiersChanged.
     for (const name of ['pointerdown', 'pointermove', 'pointerup', 'pointerover', 'pointerout', 'wheel', 'keydown']) {
-        listen(window, name, event => { if (ownsTarget(event.target)) syncMods(event); }, { capture: true, passive: true });
+        listen(window, name, event => {
+            if (!ownsTarget(event.target)) return;
+            syncMods(event);
+            if (event.target !== canvas || !name.startsWith('pointer')) return;
+            // winit routes pens through mouse input. Keep the current sample on the canvas
+            // bridge and notify Rust only when switching devices, never once per move.
+            const pen = event.pointerType === 'pen';
+            const changed = !!h.penEvent !== pen;
+            h.penEvent = pen ? event : null;
+            if (changed) send({ kind: 'pen_source', pen });
+        }, { capture: true, passive: true });
     }
     // Capture hardware PointerEvent.timeStamp before winit's canvas listeners drop it, so Hobel
     // gets real event times for pan velocity, fling hold, and long-press delay compensation
@@ -3157,6 +3167,10 @@ export function takeTouchTimestamp(h, id) {
     if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) return Number.NaN;
     const now = performance.now();
     return Number.isFinite(now) && now > 0 ? Math.min(ts, now) : ts;
+}
+
+export function currentPenEvent(h) {
+    return h.penEvent ?? null;
 }
 
 export function performanceNow() {

@@ -7,6 +7,8 @@ use winit::keyboard::ModifiersState;
 extern "C" {
     #[wasm_bindgen(js_name = isMac)]
     fn is_mac() -> bool;
+    #[wasm_bindgen(js_name = currentPenEvent)]
+    fn current_pen_event(handle: &JsValue) -> Option<web_sys::PointerEvent>;
     fn mount(canvas: &web_sys::HtmlCanvasElement, callback: &js_sys::Function, embedded: bool, fit_height: bool, document: bool, test_id_attr: &str, automation: bool) -> JsValue;
     fn sync(handle: &JsValue, key: &str, text: &str, base: usize, anchor: u32, focus: u32, secure: bool, single_line: bool, input_mode: &str, autofill: &str, peer_key: &str, peer_secure: bool, peer_autofill: &str, peer_type: &str, test_id: &str);
     #[wasm_bindgen(js_name = syncCopy)]
@@ -93,6 +95,7 @@ pub(super) struct Bridge {
     dispose_viewport: js_sys::Function,
     pub(super) mods: ModifiersState,
     is_mac: bool,
+    pen_source: bool,
     pub(super) control_click: bool,
     pub(super) mirror: crate::runtime::web_runtime::Mirror,
     a11y: crate::runtime::web_a11y::A11yMirror,
@@ -143,7 +146,7 @@ impl Bridge {
         // around the notch itself.
         let dispose_viewport = platform::viewport(canvas, callback.as_ref().unchecked_ref(), embedded || document);
         let handle = mount(canvas, callback.as_ref().unchecked_ref(), embedded, fit_height, document, test_id_attr, automation);
-        Self { handle, _callback: callback, dispose_viewport, mods: ModifiersState::empty(), is_mac: is_mac(), control_click: false,
+        Self { handle, _callback: callback, dispose_viewport, mods: ModifiersState::empty(), is_mac: is_mac(), pen_source: false, control_click: false,
             mirror: Default::default(), a11y: Default::default(),
             copy_cache: String::new(), fit_height, document, page: None, scroll_x: Vec::new(), caret: None, visual_viewport: None, visual_viewport_sent: None, announced: 0, a11y_seq: Default::default(), a11y_schedule: Default::default(), families: Default::default(), media_keys: false }
     }
@@ -400,6 +403,10 @@ impl Running {
             return true;
         }
         match event["kind"].as_str() {
+            Some("pen_source") => {
+                self.input.pen_source = event["pen"].as_bool().unwrap_or(false);
+                return false;
+            }
             Some("a11y_settle") => {
                 let attempt = crate::machine::Attempt(event["attempt"].as_u64().unwrap_or(0) as u32);
                 let ev = self.app.rt().web_a11y_settle_event(attempt, crate::time::Instant::now());
@@ -652,6 +659,19 @@ impl Running {
     }
 
     pub(super) fn window_input(&mut self, event: &WindowEvent, window: &Arc<Window>) -> bool {
+        if !self.input.pen_source || !matches!(event, WindowEvent::CursorMoved { .. } | WindowEvent::MouseInput { .. }) {
+            return self.dispatch_window_input(event, window);
+        }
+        let sample = current_pen_event(&self.input.handle).map(|e| {
+            web_math::pen_sample(e.pressure(), e.tilt_x(), e.tilt_y(), e.button() == 5 || e.buttons() & 32 != 0)
+        });
+        self.app.rt_mut().web_pointer_sample(sample);
+        let changed = self.dispatch_window_input(event, window);
+        self.app.rt_mut().web_pointer_sample(None);
+        changed
+    }
+
+    fn dispatch_window_input(&mut self, event: &WindowEvent, window: &Arc<Window>) -> bool {
         let scale = window.scale_factor() as f32;
         let mut activate = crate::input::host_events::WebActivate::Never;
         let (mut immediate, mut is_key_down) = (false, false);

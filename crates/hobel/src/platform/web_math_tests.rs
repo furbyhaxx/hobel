@@ -527,3 +527,18 @@ fn start_web_runtime_honors_window_options_transparent() {
     assert!(transparent.core().transparent, "WindowOptions::transparent propagates to web runtime");
     assert_eq!(transparent.clear_color(), [0.0; 4], "transparent web runtime clears to transparent black");
 }
+
+#[test]
+fn pen_sample_maps_dom_tilt_to_clockwise_screen_angles() {
+    use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
+    let up = pen_sample(0.75, 0, -45, false);
+    assert_eq!(up.tool, crate::TouchTool::Stylus);
+    assert_eq!(up.pressure, 0.75);
+    assert!((up.tilt - FRAC_PI_4).abs() < 0.0001);
+    assert_eq!(up.orientation, 0.0);
+    let right = pen_sample(f32::NAN, 90, 0, true);
+    assert_eq!(right.tool, crate::TouchTool::Eraser);
+    assert_eq!(right.pressure, 0.0);
+    assert!((right.orientation - FRAC_PI_2).abs() < 0.0001);
+    assert!((right.tilt - FRAC_PI_2).abs() < 0.0001);
+}

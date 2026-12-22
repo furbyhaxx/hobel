@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 16
+  revision: 17
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:23:36+01:00"
+  updated_at: "2026-12-22T12:24:43+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 16
-      reason: "Forward Windows pen pressure from winit contact events"
-      changes: ["Forward Windows pen pressure from winit contact events"]
+    - revision: 17
+      reason: "Preserve DOM pen samples through winit mouse routing"
+      changes: ["Preserve DOM pen samples through winit mouse routing"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -32,7 +32,8 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 - **Done** — Android reads `ViewConfiguration.getDoubleTapTimeout()` with touch slop. `touch_double_tap_interval` exercises the independent mouse and touch intervals.
 - **Done** — `El::touch_gesture_team(u32)` scopes two-finger pan, pinch and rotation to matching members along the hit path. `touch_gesture_team` tests channel sharing, decline and cancellation.
 - **Done** — `WM_POINTER` pens report `TouchTool::Stylus` and available pressure through the shared contact route. `windows_touch_core_distinguishes` checks that synthetic contacts do not inherit the sample.
-- **Now** — Verify Android on hardware, finish platform slop parity and propagate pen identity from the remaining hosts.
+- **Done** — Web canvas pointer and drag callbacks receive the current pen sample without changing winit mouse routing or adding per-move JSON. Check the bridge pen regression and `pen_sample` angle conversion.
+- **Now** — Verify native contacts and thresholds on hardware and exercise the integrated controls. The platform matrix below distinguishes code paths from device evidence.
 - **Next** — Check an integrated custom control, allocation counts and physical-device replay.
 
 ## Implementation order and verification
@@ -41,7 +42,7 @@ The input runtime owns contact classification and arbitration. The viewport cons
 
 1. Capture the existing arena, touch, pointer and phased gesture results with HOBEL_PAINT_KEEP_STRICT=1 and `cargo test -p hobel --lib -- arena touch pointer gesture`. In `crates/hobel/src/runtime/input/touch_machine.rs`, start with the existing 8 pt finger and 4 pt pen defaults. Trace both the pending query and the actual transition. Use one resolved logical threshold per contact for both, including after a scale change. Wire a real host setting where available, sanitize invalid inputs and keep unidentified tools on touch defaults. Exercise just below, equal and just above the threshold, cancellation and reused pointer IDs.
 2. Audit each host for pen identity and OS timing settings. Record supported values and fallback behavior per host. Preserve the virtual clock and fence late timer delivery. Verify the same swipe on a touch device and in deterministic replay, with `hobel inspect --gestures` showing the same winner.
-3. Add opt-in teams only after default routing passes. Resolve ties by existing hit-path order. Verify competing axes, cancellation exactly once on preemption, lost focus or unmount, and no ghost tap after pinch. Exercise a Kit control before stabilizing builders.
+3. Test opt-in teams alongside default routing. Resolve ties by existing hit-path order. Verify competing axes, cancellation exactly once on preemption, lost focus or unmount, and no ghost tap after pinch. Exercise a Kit control before stabilizing builders.
 4. In mobile-lab, swipe a carousel inside a vertical feed, then interrupt a drag with pinch. Compare allocation counts for repeated moves with tracing disabled, using paired perf builds. Record host, tool, trace and untested devices separately. Require no steady-state allocations and no change to default mouse behavior.
 
 ## Current behavior and entry points
@@ -97,10 +98,21 @@ Touch presses register their hit-path candidates in pointer-owned arenas. Crossi
 
 **Done when:** all five conflict scenarios and the focused arena, touch, pointer and gesture tests pass with `HOBEL_PAINT_KEEP_STRICT=1`.
 
-## Slice 3 — Platform slop parity and multi-pointer teams (sparse)
+## Slice 3 — Platform slop parity and multi-pointer teams
 
-- Tune slop, double-tap, and long-press defaults from OS settings on macOS, Windows, Linux, iOS, Android, and web.
-- Propagate pen identity from other platform hosts where available and tune their pen thresholds.
+| Host | Timing and movement | Tool source and validation |
+|---|---|---|
+| Android | `ViewConfiguration` slop, double tap and long press. Invalid values fall back to runtime defaults. | `MotionEvent` tool, pressure, tilt and orientation including history. Compile the native library and Kotlin host together. |
+| Windows | `GetDoubleClickTime`. The winit contact exposes no touch-specific hold or drag settings. Retain 8 pt finger, 4 pt pen and 500 ms hold. | `WM_POINTER` pen, pressure when supplied, no eraser or angle fields from winit. Test normalized pressure on a tablet. |
+| Linux | Portal or cached KDE/GSettings double-click interval. Keep 8 pt and 500 ms for unidentified contacts. | X11 and Wayland winit touch records carry no tool identity. Do not infer pens from pressure. |
+| macOS | AppKit double-click interval, phased trackpad events. | The desktop winit pointer stream has no tablet tool field. Trackpad gestures stay separate from raw touch. |
+| UIKit | Runtime double tap and hold defaults of 500 ms. 8 pt finger and 4 pt Pencil. | `UITouch.type` and Pencil samples. Verify foreground loss and subsequent reuse on hardware. |
+| Web | winit routes pen as mouse. Browser context menu takes precedence when available with 1.7 s safety timeout. Otherwise retain 500 ms and touch confirmation. | DOM capture supplies current pen identity and pressure. Test mouse after pen and simultaneous independent canvases. |
+
+Check `crates/hobel/src/window/host/create/mod.rs`, `platform/preferences.rs`, `platform/web/input.rs` and `runtime/input/touch.rs` under the same source root. Mouse drag rectangles and trackpad phases do not define radial finger slop.
+
+- [x] Use available host timing and threshold settings. Validate defaults across the hardware matrix before closeout.
+- [x] Propagate pen identity where the host exposes a tool type. Confirm the 4 pt pen threshold against device traces.
 - [x] Expose a clean public `El` arena-team opt-in for custom widgets (`hobel-kit` sliders, rotary knobs, swipe actions) without exposing raw internal arena plumbing.
 - [x] Surface arena resolution logs with `hobel inspect --gestures`.
 
