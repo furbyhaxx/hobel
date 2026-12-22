@@ -214,7 +214,7 @@ mobile = { path = "../mobile" }
     fs::write(f.0.join("images/logo.png"), "data").unwrap();
 
     let manifest = f.0.join("app/Cargo.toml");
-    for target in ["desktop", "apk"] {
+    for target in ["desktop", "web", "apk", "ios"] {
         let crate::args::Command::Build(mut opts) =
             crate::args::parse(&["hobel".into(), "build".into(), target.into()]).unwrap()
         else {
@@ -226,6 +226,21 @@ mobile = { path = "../mobile" }
         let bundle =
             Bundle::discover_build(&opts, &manifest, &HobelConfig::default(), &[]).unwrap();
         assert_eq!(fs::read(&bundle.assets["logo"]).unwrap(), b"data");
+        let mut args = Vec::new();
+        let _stage = bundle.append_args(&mut args).unwrap();
+        let output = if matches!(target, "desktop" | "web") {
+            let base = f.0.join(target);
+            bundle.publish(&base, "app").unwrap();
+            base.join("hob-assets/app")
+        } else {
+            assert_eq!(args[0], "--hob-assets");
+            Path::new(&args[1]).join("hob-assets")
+        };
+        let index: Value =
+            serde_json::from_slice(&fs::read(output.join("manifest.json")).unwrap()).unwrap();
+        let digest = index["blake3"]["logo"].as_str().unwrap();
+        assert_eq!(digest, blake3::hash(b"data").to_hex().as_str());
+        assert_eq!(fs::read(output.join(digest)).unwrap(), b"data");
         assert_eq!(bundle.assets.contains_key("mobile"), target == "apk");
         assert_eq!(
             bundle.permissions.contains("android.permission.CAMERA"),
