@@ -2,6 +2,7 @@
 //! each bar chosen by the app instead of the system theme.
 
 use hobel::color::oklch;
+use hobel::system_ui::{system_bars, system_bars_appearance};
 use hobel::{
     AppSpec, Color, Cx, El, SystemBarIcons, SystemBarsAppearance, SystemBarsMode, Tx, WindowSpec,
     col, el, text,
@@ -14,7 +15,6 @@ const ICONS: [SystemBarIcons; 3] = [
 ];
 const SURFACES: [&str; 4] = ["Light", "Dark", "Light top, dark bottom", "Dark top, light bottom"];
 
-#[derive(Default)]
 struct Bars {
     status: usize,
     navigation: usize,
@@ -22,10 +22,24 @@ struct Bars {
     immersive: bool,
 }
 
+impl Bars {
+    /// Starts from what the app last asked for: the policy outlives this page and the activity.
+    fn current() -> Self {
+        let icons = system_bars_appearance();
+        let index = |choice| ICONS.iter().position(|icons| *icons == choice).unwrap_or(0);
+        Self {
+            status: index(icons.status_bar),
+            navigation: index(icons.navigation_bar),
+            surface: 0,
+            immersive: system_bars() == SystemBarsMode::Immersive,
+        }
+    }
+}
+
 pub(crate) fn open() {
     hobel::open_window(WindowSpec::new(
         "system-bars",
-        AppSpec::new("System bar icons", (390.0, 844.0), Bars::default, view),
+        AppSpec::new("System bar icons", (390.0, 844.0), Bars::current, view),
     ));
 }
 
