@@ -72,3 +72,5 @@ Declare individual `swift_src` files and `frameworks` in
 Use `[package.metadata.hobel.ios.plist]` for additional string values.
 Generated keys cannot be replaced. Look for `hob-assets/manifest.json`
 inside the iOS app bundle or in `Contents/Resources` on macOS.
+
+On x86_64 Android, Vulkan debug object names are disabled because the emulator driver can crash when a texture receives a label. Validation remains available.

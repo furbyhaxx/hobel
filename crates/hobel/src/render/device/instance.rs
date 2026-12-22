@@ -12,6 +12,13 @@ impl Gpu {
     ) -> wgpu::InstanceDescriptor {
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = backends;
+        // Android 16's x86_64 emulator advertises EXT_debug_utils but crashes in
+        // vulkan.ranchu when naming a texture, with both host and software graphics.
+        // Leave validation enabled and skip only the debug extension on this ABI.
+        #[cfg(all(target_os = "android", target_arch = "x86_64"))]
+        if backends.contains(wgpu::Backends::VULKAN) {
+            descriptor.flags.remove(wgpu::InstanceFlags::DEBUG);
+        }
         descriptor.flags.remove(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL);
         if allow_noncompliant {
             descriptor.flags.insert(wgpu::InstanceFlags::ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER);
