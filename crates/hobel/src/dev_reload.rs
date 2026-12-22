@@ -9,11 +9,20 @@ type Values = BTreeMap<String, String>;
 #[derive(Clone, Default)]
 pub struct DevReload {
     tokens: Values,
+    literals: Values,
     assets: BTreeMap<String, Arc<[u8]>>,
     status: Option<Result<(), String>>,
 }
 
 impl DevReload {
+    #[doc(hidden)]
+    pub fn __literal<'a, T: DevLiteral<'a>>(&'a self, id: &str, fallback: T) -> T {
+        self.literals
+            .get(id)
+            .and_then(|raw| T::read(raw))
+            .unwrap_or(fallback)
+    }
+
     /// Complete theme, keyed by the original JSON or TOML names.
     pub fn tokens(&self) -> &BTreeMap<String, String> {
         &self.tokens
@@ -68,6 +77,12 @@ impl DevReload {
         if let Some(error) = envelope.get("error")?.as_str() {
             result.status = Some(Err(error.chars().take(240).collect()));
         }
+        if let Some(literals) = envelope.get_mut("literals") {
+            result.literals = serde_json::from_value(literals.take()).ok()?;
+            if result.literals.len() > 1024 {
+                return None;
+            }
+        }
         let assets = envelope.get("assets")?.as_object()?;
         if assets.len() > 32 {
             return None;
@@ -93,4 +108,42 @@ impl DevReload {
         }
         Some(result)
     }
+}
+
+#[doc(hidden)]
+pub trait DevLiteral<'a>: Sized {
+    fn read(raw: &'a str) -> Option<Self>;
+}
+
+impl<'a> DevLiteral<'a> for &'a str {
+    fn read(raw: &'a str) -> Option<Self> {
+        Some(raw)
+    }
+}
+
+macro_rules! numeric_literals {
+    ($($ty:ty),*) => {
+        $(impl<'a> DevLiteral<'a> for $ty {
+            fn read(raw: &'a str) -> Option<Self> { raw.parse().ok() }
+        })*
+    }
+}
+numeric_literals!(i32, u32, usize, f32, f64);
+
+/// Register an opt-in value with a stable ID in a file listed in `[run] literals`.
+/// Use `hobel::dev_literal!(state.dev, "gap", 12.0f32)` or a string such as
+/// `hobel::dev_literal!(state.dev, "title", "Inbox")`. IDs must be unique.
+/// Non-debug builds expand to the original value without looking up the ID.
+#[macro_export]
+macro_rules! dev_literal {
+    ($snapshot:expr, $id:literal, $fallback:literal $(,)?) => {{
+        #[cfg(debug_assertions)]
+        {
+            ($snapshot).__literal($id, $fallback)
+        }
+        #[cfg(not(debug_assertions))]
+        {
+            $fallback
+        }
+    }};
 }

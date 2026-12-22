@@ -16,6 +16,12 @@ to `"#713073"` and save. The selected site, section action and journal label cha
 without restarting. Invalid colors keep the last valid accent. A plain `cargo run -p mobile-lab`
 uses the built-in theme and starts no token receiver.
 
+In a desktop debug run, edit the short site label in [region.txt](region.txt).
+Change the title or the `30.0f32` size inside `hobel::dev_literal!` in [src/lib.rs](src/lib.rs).
+The journal should refresh without losing selection or starting Cargo. Introduce a Rust syntax
+error in that file to check the inline diagnostic, then undo it to recover. A normal code
+change falls through to the compiler.
+
 ## State and verification
 
 The app stores selection and expansion in the journal state. Stable keys identify record slots across site changes. The record and day counts double as a key-order version because the generated keys never reorder. Change that version if the example starts sorting or filtering records.

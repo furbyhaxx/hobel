@@ -239,6 +239,8 @@ To refresh a theme without recompiling, set `[run]` key `tokens = "tokens.json"`
 
 For binary assets add `reload_assets = ["icons/mark.svg"]` under `[run]` (32 files, 768 KiB total). Use `AppHandle::watch_dev_reload` instead of `watch_dev_tokens`, store a clone of the `&hobel::DevReload` snapshot in app state, access `.tokens()` or `.asset("icons/mark.svg")` and optionally append `.children(state.dev.overlay())` to the root for reload status and errors. Decode on a worker with bounded decoded pixels.
 
+For desktop compiler-free Rust literals, set `literals = ["src/lib.rs"]` under `[run]`. Store the full `watch_dev_reload` snapshot and use `hobel::dev_literal!(s.dev, "gap", 12.0f32)` in an ordinary expression. Use unique stable string IDs and string or explicitly typed numeric defaults. Structural changes still use the compiler. See `examples/mobile-lab`.
+
 ## Linux build prerequisites
 
 Desktop Linux links `libxkbcommon` and `libwayland-client` (`libxkbcommon-dev libwayland-dev` on Debian/Ubuntu, plus `libxkbcommon-x11-0` and `mesa-vulkan-drivers` for X11/Vulkan). Wayland-only apps can turn off default `x11` via `default-features = false` on `hobel`.

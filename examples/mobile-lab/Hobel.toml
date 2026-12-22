@@ -3,3 +3,5 @@ package = "mobile-lab"
 bin = "mobile-lab-app"
 mode = "restart"
 tokens = "tokens.json"
+reload_assets = ["region.txt"]
+literals = ["src/lib.rs"]

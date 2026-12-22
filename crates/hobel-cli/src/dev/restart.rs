@@ -92,7 +92,14 @@ where
             }
             files
         };
-        let baseline = scan_sources(&mut cache, &sources()).map_err(|err| {
+        let registered = sources();
+        let mut changes = tokens.as_ref().filter(|t| t.registers_literals()).map(|server| {
+            let mut files = layout.source_entries();
+            let mut watcher = super::hot::changes::SourceWatch::new(&files);
+            watcher.exclude(&mut files, server);
+            watcher
+        });
+        let baseline = scan_sources(&mut cache, &registered).map_err(|err| {
             CliError::new(format!("failed to scan project files: {err}"))
         })?;
 
@@ -113,6 +120,7 @@ where
         let mut child = ChildGuard::spawn(&mut cmd)
             .map_err(|err| CliError::new(format!("failed to invoke cargo run: {err}")))?;
 
+        let mut current = if changes.is_some() {baseline.clone()} else {Default::default()};
         let mut waiting_after_error = false;
 
         loop {
@@ -131,12 +139,22 @@ where
                 waiting_after_error = true;
             }
 
-            thread::sleep(POLL_INTERVAL);
-
-            let current_sources = sources();
-            let Ok(current) = scan_sources(&mut cache, &current_sources) else {
-                continue;
-            };
+            if let Some(watcher) = changes.as_mut() {
+                if !watcher.refresh(&layout, &mut cache, &mut current) {
+                    continue;
+                }
+                if !waiting_after_error && tokens.as_ref().is_some_and(|server| {
+                    server.try_literals(&registered, &baseline, &current)
+                }) {
+                    continue;
+                }
+            } else {
+                thread::sleep(POLL_INTERVAL);
+                let Ok(next) = scan_sources(&mut cache, &sources()) else {
+                    continue;
+                };
+                current = next;
+            }
             let diff = diff_snapshots(&baseline, &current);
             if !diff.is_empty() {
                 let changed = diff.all_changed();

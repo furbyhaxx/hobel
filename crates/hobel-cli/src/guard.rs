@@ -8,6 +8,8 @@
 //! constants, const fn bodies, function signatures, trait impls, imports, unknown attributes, or
 //! non-safe macros triggers a rebuild and restart.
 
+pub(crate) mod literals;
+
 use std::collections::HashSet;
 
 use quote::ToTokens;

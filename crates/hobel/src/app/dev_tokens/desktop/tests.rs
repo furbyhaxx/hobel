@@ -27,7 +27,7 @@ fn run(bytes: &[u8]) -> (Arc<Shared<State>>, io::Result<()>) {
     assert!(shared.dev_tokens.set(Session::default()).is_ok());
     let weak = Arc::downgrade(&shared);
     let worker = std::thread::spawn(move || {
-        receive(weak, addr, &"b".repeat(64), |state, tokens| {
+        receive(weak, addr, &"b".repeat(64), false, |state, tokens| {
             let Some(accent) = tokens.tokens().get("accent") else {
                 return false;
             };
@@ -97,4 +97,15 @@ fn binary_snapshots_validate_hashes_and_preserve_error_context() {
     assert!(result.overlay().is_some());
     assert!(DevReload::default().overlay().is_none());
     assert!(DevReload::parse(frame.replace("00ff", "00fe").as_bytes()).is_none());
+}
+
+#[test]
+fn literal_snapshots_apply_typed_values_and_keep_unregistered_defaults() {
+    let result = DevReload::parse(
+        br#"@{"tokens":{},"assets":{},"error":null,"literals":{"gap":"24.0","title":"Estuary"}}"#,
+    )
+    .unwrap();
+    assert_eq!(crate::dev_literal!(result, "gap", 12.0f32), 24.0);
+    assert_eq!(crate::dev_literal!(result, "title", "Title"), "Estuary");
+    assert_eq!(crate::dev_literal!(result, "missing", 1u32), 1);
 }

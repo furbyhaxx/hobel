@@ -32,7 +32,7 @@ enum Batch {
     Rescan,
 }
 
-pub(super) struct SourceWatch {
+pub(in crate::dev) struct SourceWatch {
     backend: Backend,
     keys: BTreeMap<PathBuf, String>,
     excluded: BTreeSet<PathBuf>,
@@ -86,7 +86,7 @@ fn collect(first: notify::Result<Event>, events: &Receiver<notify::Result<Event>
 }
 
 impl SourceWatch {
-    pub(super) fn new(sources: &[(String, PathBuf)]) -> Self {
+    pub(in crate::dev) fn new(sources: &[(String, PathBuf)]) -> Self {
         let keys = sources
             .iter()
             .map(|(key, path)| (path.clone(), key.clone()))
@@ -103,7 +103,7 @@ impl SourceWatch {
         }
     }
 
-    pub(super) fn exclude(
+    pub(in crate::dev) fn exclude(
         &mut self,
         sources: &mut Vec<(String, PathBuf)>,
         server: &crate::dev::tokens::TokenServer,
@@ -135,7 +135,7 @@ impl SourceWatch {
         }
     }
 
-    pub(super) fn refresh(
+    pub(in crate::dev) fn refresh(
         &mut self,
         layout: &ProjectLayout,
         cache: &mut FileCache,

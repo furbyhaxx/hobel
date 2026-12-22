@@ -17,7 +17,9 @@ use notify::{RecursiveMode, Watcher};
 use crate::CliError;
 use crate::config::{ResolvedRunConfig, strip_windows_verbatim};
 
+mod literals;
 mod sources;
+use literals::Overrides;
 use sources::Sources;
 
 const MAX_BYTES: usize = 65_536;
@@ -27,6 +29,7 @@ const SECRET: &str = "HOBEL_DEV_TOKENS_SECRET";
 
 pub(crate) struct TokenServer {
     sources: Sources,
+    overrides: Arc<Overrides>,
     pub(crate) addr: SocketAddr,
     pub(crate) secret: String,
     stop: Arc<AtomicBool>,
@@ -36,16 +39,23 @@ pub(crate) struct TokenServer {
 
 impl TokenServer {
     pub(crate) fn for_mobile(cfg: &ResolvedRunConfig) -> Result<Option<Self>, CliError> {
-        Self::configured(cfg, !cfg.release)
+        Self::configured(cfg, !cfg.release, false)
     }
 
     pub(crate) fn for_run(cfg: &ResolvedRunConfig) -> Result<Option<Self>, CliError> {
-        Self::configured(cfg, !cfg.release && cfg.profile.is_none())
+        Self::configured(cfg, !cfg.release && cfg.profile.is_none(), true)
     }
 
-    fn configured(cfg: &ResolvedRunConfig, enabled: bool) -> Result<Option<Self>, CliError> {
+    fn configured(
+        cfg: &ResolvedRunConfig,
+        enabled: bool,
+        desktop: bool,
+    ) -> Result<Option<Self>, CliError> {
         let run = &cfg.hobel_config.run;
-        if run.tokens.is_none() && run.reload_assets.is_empty() {
+        if run.tokens.is_none()
+            && run.reload_assets.is_empty()
+            && (!desktop || run.literals.is_empty())
+        {
             return Ok(None);
         }
         if !enabled {
@@ -57,7 +67,12 @@ impl TokenServer {
             .and_then(Path::parent)
             .unwrap_or(&cfg.meta.crate_dir);
         Sources::new(base, run.tokens.as_deref(), &run.reload_assets)
-            .and_then(Self::start)
+            .and_then(|mut sources| {
+                if desktop {
+                    sources.literals = run.literals.iter().map(|path| base.join(path)).collect();
+                }
+                Self::start(sources)
+            })
             .map(Some)
             .map_err(|err| {
                 CliError::new(format!(
@@ -78,6 +93,8 @@ impl TokenServer {
         let (wake, events) = mpsc::sync_channel(1);
         let stop = Arc::new(AtomicBool::new(false));
         let closed = stop.clone();
+        let overrides = Arc::new(Overrides::default());
+        let live = overrides.clone();
         let source = sources.clone();
         let signal = wake.clone();
         let expected = format!("{secret}\n");
@@ -89,11 +106,22 @@ impl TokenServer {
                         Ok((mut stream, _)) => {
                             if authenticate(&mut stream, expected.as_bytes()).is_ok() {
                                 drop(listener);
-                                if let Err(err) = serve(stream, &source, signal, events, &closed)
+                                if !source.literals.is_empty() {
+                                    let mut capability = [0];
+                                    if stream.set_read_timeout(Some(TIMEOUT)).is_ok()
+                                        && stream.read_exact(&mut capability).is_ok()
+                                        && capability == [b'L']
+                                    {
+                                        live.connected.store(true, Ordering::Release);
+                                    }
+                                }
+                                if let Err(err) =
+                                    serve(stream, &source, signal, events, &closed, &live)
                                     && !closed.load(Ordering::Acquire)
                                 {
                                     eprintln!("hobel run: token stream ended: {err}");
                                 }
+                                live.connected.store(false, Ordering::Release);
                                 return;
                             }
                         }
@@ -109,6 +137,7 @@ impl TokenServer {
             })?;
         Ok(Self {
             sources,
+            overrides,
             addr,
             secret,
             stop,
@@ -126,6 +155,9 @@ impl TokenServer {
     }
 
     pub(super) fn apply_env(&self, cmd: &mut Command) {
+        if !self.sources.literals.is_empty() {
+            cmd.env("HOBEL_DEV_LITERALS", "1");
+        }
         cmd.env(ADDR, self.addr.to_string())
             .env(SECRET, &self.secret);
     }
@@ -235,6 +267,7 @@ fn serve(
     signal: mpsc::SyncSender<()>,
     events: mpsc::Receiver<()>,
     closed: &AtomicBool,
+    overrides: &Overrides,
 ) -> io::Result<()> {
     stream.set_nodelay(true)?;
     stream.set_write_timeout(Some(TIMEOUT))?;
@@ -275,7 +308,13 @@ fn serve(
             }
             Err(_) => {}
         }
-        let line = previous.frame(error)?;
+        let line = {
+            let patch = overrides
+                .snapshot
+                .lock()
+                .map_err(|_| io::Error::other("reload channel closed"))?;
+            previous.frame(error.or(patch.error.as_deref()), &patch.values)?
+        };
         if line != last {
             stream.write_all(&line)?;
             last = line;
