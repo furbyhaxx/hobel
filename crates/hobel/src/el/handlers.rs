@@ -117,7 +117,7 @@ impl El {
         self.handlers.drag_out = Some(Rc::new(move |s| f(s.cast::<S>().expect("handler registered for a different state type than the app's"))));
         self
     }
-    /// A finger on this [`El::on_drag`] element drags it from where it lands: no 8-point slop,
+    /// A finger on this [`El::on_drag`] element drags it from where it lands: no touch slop,
     /// no long press (a finger held still keeps dragging, as a game's paddle wants), and never a
     /// pan of the page under it. A mouse is unchanged.
     pub fn touch_drags_at_once(mut self) -> Self {
@@ -125,11 +125,24 @@ impl El {
         self
     }
     /// A finger on this [`El::on_drag`] element drags it only along one axis (`true` for
-    /// horizontal, `false` for vertical). When the finger leaves the 8-point touch slop mostly
+    /// horizontal, `false` for vertical). When the finger leaves the touch slop mostly
     /// along the other axis, the scroll viewport under it pans instead and this element's drag
     /// hears a cancelled `Phase::Up`. Mouse input is unchanged.
     pub fn touch_drag_axis(mut self, horizontal: bool) -> Self {
         self.handlers.touch_drag_axis = Some(horizontal);
+        self
+    }
+    /// Ranks eligible touch drags against the nearest scroll viewport on the same axis
+    /// when movement crosses the contact threshold. Higher values win (default zero).
+    /// A direct [`El::on_drag`] beats a tied viewport. For a pressable child, ties among
+    /// [`El::claims_drag_axis`] ancestors and the viewport favor the innermost element.
+    /// A claiming ancestor cannot take a direct child's drag.
+    ///
+    /// For example, `.touch_gesture_priority(1)` on a list lets it pan over draggable rows
+    /// with priority zero. Axis constraints, active text selection, edge swipes, immediate
+    /// drags, mouse input and multi-touch preemption keep their usual rules.
+    pub fn touch_gesture_priority(mut self, priority: i8) -> Self {
+        self.handlers.touch_gesture_priority = priority;
         self
     }
     /// Lets this [`El::on_drag`] element take over a primary press that began on a descendant
@@ -147,7 +160,8 @@ impl El {
     /// `drag_out`), and under a mouse text inputs and selectable text, keep their press. The
     /// innermost live, non-inert, non-modal-occluded claiming ancestor for the axis wins.
     ///
-    /// On touchscreens, the decision happens when the finger leaves the 8-point touch slop: along
+    /// On touchscreens, [`El::touch_gesture_priority`] can change the ranking. By default,
+    /// the decision happens when the finger leaves the touch slop: along
     /// the axis this element claims unless an inner scroll viewport pans along that same axis
     /// first; across the axis the scroll viewport under the finger pans instead.
     pub fn claims_drag_axis(mut self, horizontal: bool) -> Self {

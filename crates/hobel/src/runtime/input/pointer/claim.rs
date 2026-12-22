@@ -193,9 +193,8 @@ impl RuntimeCore {
         candidates
     }
 
-    /// Resolves the innermost live, allowed [`El::claims_drag_axis`] ancestor for `horizontal`
-    /// when a touch finger leaves `TOUCH_SLOP`, yielding to `same_axis_scroll` if that scroll
-    /// viewport sits strictly inside the claiming ancestor.
+    /// The strongest matching claimant competes with the nearest same-axis scroll viewport.
+    /// Equal priorities retain the original innermost-first order.
     pub(in crate::runtime) fn touch_drag_claim(
         &self,
         horizontal: bool,
@@ -214,22 +213,33 @@ impl RuntimeCore {
         if n.handlers.on_drag.is_some() || self.drags_out(n) || n.handlers.app_drag.is_some() {
             return None;
         }
+        let mut best: Option<usize> = None;
         let mut p = n.parent;
         while let Some(a) = p {
-            if !self.subtree_exiting(a)
+            let node = &self.tree.nodes[a];
+            if node.handlers.claims_drag_axis == Some(horizontal)
+                && best.is_none_or(|b| node.handlers.touch_gesture_priority > self.tree.nodes[b].handlers.touch_gesture_priority)
+                && !self.subtree_exiting(a)
                 && !self.subtree_unmounted(a)
                 && self.allowed(a)
                 && self.drags_with(a, crate::PointerButton::Primary)
-                && self.tree.nodes[a].handlers.claims_drag_axis == Some(horizontal)
             {
-                let inner_scroll_wins = same_axis_scroll
-                    .and_then(|sid| self.tree.node_index.get(&sid).copied())
-                    .is_some_and(|si| si != a && self.node_holds(a, si));
-                return (!inner_scroll_wins).then_some(self.tree.nodes[a].id);
+                best = Some(a);
             }
-            p = self.tree.nodes[a].parent;
+            p = node.parent;
         }
-        None
+        let a = best?;
+        let claim = &self.tree.nodes[a];
+        if let Some(&si) = same_axis_scroll.and_then(|sid| self.tree.node_index.get(&sid)) {
+            let scroll_priority = self.tree.nodes[si].handlers.touch_gesture_priority;
+            let claim_priority = claim.handlers.touch_gesture_priority;
+            if scroll_priority > claim_priority
+                || (scroll_priority == claim_priority && si != a && self.node_holds(a, si))
+            {
+                return None;
+            }
+        }
+        Some(claim.id)
     }
 
     /// Transfers the held primary press from its pressed descendant to claiming ancestor `node`:

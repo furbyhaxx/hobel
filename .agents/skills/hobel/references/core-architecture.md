@@ -62,3 +62,7 @@ Keys route in fixed priority order until consumed:
 - **`hobel::dirs::AppDirs::new("ch.example.app")`:** cross-platform sandboxed `config()`, `data()`, `state()`, `cache()`, `logs()`, `home()`, `downloads()` (works automatically on desktop and Android sandbox).
 - **`hobel::Prefs`:** lightweight app preferences backed by `AppDirs`. Keep persistence interfaces free of `std::fs`/`PathBuf` in code shared with `wasm32`.
 - **`hobel::credentials::Credentials::system()`:** OS Keychain (macOS), Credential Manager (Windows), Secret Service (Linux), Android Keystore AES-256-GCM. Always call off the UI thread.
+
+### Touch gesture priority
+
+Use `.touch_gesture_priority(1)` on a scroll viewport to let it pan over a draggable row on the same axis. A row with `.touch_gesture_priority(2)` can keep that drag. Priority is an `i8` and defaults to zero. The arena compares eligible candidates when the contact passes its movement threshold. A direct drag wins a tie with the viewport. For pressable children, the innermost tied `.claims_drag_axis(...)` ancestor or viewport wins. Ancestor claims still leave direct drags alone. Check `Drag::cancelled()` on `Phase::Up` before committing a value. Mouse input, immediate drags, selection and multi-touch keep their existing rules.

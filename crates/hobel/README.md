@@ -135,6 +135,10 @@ layout width unless `.border_layout()` is set.
   clamps both axes so long menus scroll). `.sticky_top`, `.sticky_bottom`, and `.sticky_left` pin
   headers during paint and hit testing without re-running layout.
 
+### Touch gesture priority
+
+Use `.touch_gesture_priority(1)` on a scroll viewport to let it pan over a draggable row on the same axis. A row with `.touch_gesture_priority(2)` can keep that drag. Priority is an `i8` and defaults to zero. The arena compares eligible candidates when the contact passes its movement threshold. A direct drag wins a tie with the viewport. For pressable children, the innermost tied `.claims_drag_axis(...)` ancestor or viewport wins. Ancestor claims still leave direct drags alone. Check `Drag::cancelled()` on `Phase::Up` before committing a value. Mouse input, immediate drags, selection and multi-touch keep their existing rules.
+
 ### Motion, rendering, and materials
 
 - **Analytic springs:** `Spring::new(duration, bounce)` tracks retarget keeping exact position and

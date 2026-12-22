@@ -539,3 +539,66 @@ fn release_only_motion_past_contact_slop_cancels_the_pending_press() {
     rt.frame(0.0);
     assert_eq!(rt.state.presses, 1);
 }
+
+#[test]
+fn touch_gesture_priority_ranks_claimants_only_after_matching_axis_slop() {
+    fn view(s: &State, _: &mut Cx<State>) -> El {
+        row().key("outer")
+            .size(200.0, 120.0)
+            .on_drag(|_: &mut State, _: &mut Drag, _| {})
+            .claims_drag_axis(true)
+            .touch_gesture_priority(if s.show { 2 } else { 1 })
+            .child(
+                row().key("inner")
+                    .size(200.0, 120.0)
+                    .on_drag(|_: &mut State, _: &mut Drag, _| {})
+                    .claims_drag_axis(true)
+                    .touch_gesture_priority(1)
+                    .child(el().size(200.0, 120.0).on_press(|s: &mut State| s.presses += 1)),
+            )
+    }
+    for (show, key) in [(false, "inner"), (true, "outer")] {
+        let mut rt = Runtime::new(State { show, ..State::default() }, view, (200.0, 120.0), Env::default());
+        rt.frame(0.0);
+        rt.touch(1, TouchPhase::Started, 20.0, 40.0, 0.0);
+        rt.touch(1, TouchPhase::Moved, 28.0, 40.0, 0.01);
+        assert_eq!(rt.pointer.arena.winner(1), None);
+        rt.touch(1, TouchPhase::Moved, 35.0, 40.0, 0.02);
+        assert_eq!(rt.pointer.arena.winner(1), Some((RecognizerKind::Drag(Axis::Horizontal), node(&rt, key))));
+        rt.touch(1, TouchPhase::Cancelled, 35.0, 40.0, 0.03);
+        rt.frame(0.0);
+        assert_eq!(rt.state.presses, 0);
+    }
+}
+
+#[test]
+fn touch_gesture_priority_viewport_cancels_a_direct_drag_once_and_respects_the_axis() {
+    fn view(_: &State, _: &mut Cx<State>) -> El {
+        col().key("list")
+            .size(200.0, 200.0)
+            .scroll(ScrollSpec::default())
+            .touch_gesture_priority(1)
+            .child(
+                el().key("handle")
+                    .size(200.0, 600.0)
+                    .on_press(|s: &mut State| s.presses += 1)
+                    .on_drag(|s: &mut State, d: &mut Drag, _| s.drags.push((d.phase, d.cancelled()))),
+            )
+    }
+    let mut rt = Runtime::new(State::default(), view, (200.0, 200.0), Env::default());
+    rt.frame(0.0);
+    let list = node(&rt, "list");
+    rt.touch(1, TouchPhase::Started, 50.0, 100.0, 0.0);
+    rt.touch(1, TouchPhase::Moved, 50.0, 70.0, 0.01);
+    assert_eq!(rt.pointer.arena.winner(1), Some((RecognizerKind::Scroll(Axis::Vertical), list)));
+    rt.touch(1, TouchPhase::Ended, 50.0, 70.0, 0.02);
+    rt.frame(0.0);
+    assert_eq!(rt.state.drags, [(Phase::Down, false), (Phase::Up, true)]);
+    assert_eq!(rt.state.presses, 0);
+    assert!(rt.scroll.scrolls[&list].offset > 0.0);
+
+    rt.touch(2, TouchPhase::Started, 50.0, 100.0, 1.0);
+    rt.touch(2, TouchPhase::Moved, 90.0, 100.0, 1.01);
+    assert_eq!(rt.pointer.arena.winner(2), Some((RecognizerKind::Drag(Axis::Horizontal), node(&rt, "handle"))));
+    rt.touch(2, TouchPhase::Ended, 90.0, 100.0, 1.02);
+}

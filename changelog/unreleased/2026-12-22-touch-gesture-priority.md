@@ -1,0 +1,1 @@
+- `El::touch_gesture_priority` lets a custom drag or scroll viewport take precedence over competing touch gestures on the same axis. Equal priorities preserve existing behavior.

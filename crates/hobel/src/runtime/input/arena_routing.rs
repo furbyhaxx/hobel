@@ -198,12 +198,17 @@ impl RuntimeCore {
         let claim = (!press_drags)
             .then(|| self.touch_drag_claim(horizontal, same_axis_scroll))
             .flatten();
+        // A higher-priority viewport uses the same cancellation path as an off-axis drag.
+        let yield_to_scroll = press_drags && direct.zip(same_axis_scroll).is_some_and(|(drag, viewport)| {
+            let priority = |node| self.tree.node_by_id(node).map_or(0, |n| n.handlers.touch_gesture_priority);
+            priority(viewport) > priority(drag)
+        });
         let selection = self.touch_selection_active();
         let tracked = self.pointer.arena.contains(id);
         let arena = &mut self.pointer.arena;
         if selection && tracked && arena.accept(id, RecognizerKind::TextSelect) {
             SlopResolution::Selection
-        } else if press_drags && drag_axis.is_none_or(|want| want == horizontal) {
+        } else if press_drags && !yield_to_scroll && drag_axis.is_none_or(|want| want == horizontal) {
             if !tracked
                 || direct.is_some_and(|node| {
                     arena.accept_on(id, RecognizerKind::Drag(axis(horizontal)), Some(node))

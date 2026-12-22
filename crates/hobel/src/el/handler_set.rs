@@ -68,6 +68,8 @@ pub(crate) struct Handlers {
     pub touch_at_once: bool,
     /// `El::touch_drag_axis`: `Some(true)` drags horizontally on touch, `Some(false)` vertically.
     pub touch_drag_axis: Option<bool>,
+    /// `El::touch_gesture_priority` for same-axis drag and pan arbitration.
+    pub touch_gesture_priority: i8,
     /// `El::claims_drag_axis`: `Some(true)` claims horizontal drags from descendants, `Some(false)` vertical.
     pub claims_drag_axis: Option<bool>,
     /// `El::on_edge_drag`: per-edge registrations (boxed so elements without one pay 8 bytes).
@@ -211,6 +213,7 @@ impl Empty for Handlers {
         drag_threshold: None,
         touch_at_once: false,
         touch_drag_axis: None,
+        touch_gesture_priority: 0,
         claims_drag_axis: None,
         edge_drags: None,
         press_on_down: false,

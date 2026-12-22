@@ -456,6 +456,7 @@ fn same_handlers(
         drag_threshold,
         touch_at_once,
         touch_drag_axis,
+        touch_gesture_priority,
         claims_drag_axis,
         edge_drags,
         press_on_down,
@@ -534,6 +535,7 @@ fn same_handlers(
         && a.drag_threshold == *drag_threshold
         && a.touch_at_once == *touch_at_once
         && a.touch_drag_axis == *touch_drag_axis
+        && a.touch_gesture_priority == *touch_gesture_priority
         && a.claims_drag_axis == *claims_drag_axis
         && match (&a.edge_drags, edge_drags) {
             (None, None) => true,
