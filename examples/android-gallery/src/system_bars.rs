@@ -3,7 +3,8 @@
 
 use hobel::color::oklch;
 use hobel::{
-    AppSpec, Color, Cx, El, SystemBarIcons, SystemBarsAppearance, Tx, WindowSpec, col, el, text,
+    AppSpec, Color, Cx, El, SystemBarIcons, SystemBarsAppearance, SystemBarsMode, Tx, WindowSpec,
+    col, el, text,
 };
 
 const ICONS: [SystemBarIcons; 3] = [
@@ -18,6 +19,7 @@ struct Bars {
     status: usize,
     navigation: usize,
     surface: usize,
+    immersive: bool,
 }
 
 pub(crate) fn open() {
@@ -70,6 +72,7 @@ fn view(bars: &Bars, cx: &mut Cx<Bars>) -> El {
                 .pl(left + 18.0)
                 .fill(upper)
                 .child(button("back", "Back to components".into(), |_, tx| {
+                    tx.set_system_bars(SystemBarsMode::Normal);
                     tx.set_system_bars_appearance(SystemBarsAppearance::AUTO);
                     tx.close_window();
                 }))
@@ -93,6 +96,18 @@ fn view(bars: &Bars, cx: &mut Cx<Bars>) -> El {
                     "surface",
                     format!("Surface: {}", SURFACES[bars.surface]),
                     |s, _| s.surface = (s.surface + 1) % SURFACES.len(),
+                ))
+                .child(button(
+                    "immersive",
+                    format!("Bars: {}", if bars.immersive { "hidden until swipe" } else { "shown" }),
+                    |s, tx| {
+                        s.immersive = !s.immersive;
+                        tx.set_system_bars(if s.immersive {
+                            SystemBarsMode::Immersive
+                        } else {
+                            SystemBarsMode::Normal
+                        });
+                    },
                 ))
                 .child(text("Dark icons suit a light surface.").color(ink(upper))),
         )
