@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 15
+  revision: 16
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:21:38+01:00"
+  updated_at: "2026-12-22T12:23:36+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 15
-      reason: "Group two-finger pan, pinch and rotation handlers by hit path"
-      changes: ["Group two-finger pan, pinch and rotation handlers by hit path"]
+    - revision: 16
+      reason: "Forward Windows pen pressure from winit contact events"
+      changes: ["Forward Windows pen pressure from winit contact events"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -31,6 +31,7 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 - **Done** — UIKit forwards Apple Pencil force and angles as `TouchTool::Stylus` on real contact events. Synthetic cancellation uses no sample. Verify `pencil_preserves` and `touch_forwarding_skips` plus a Pencil stroke on hardware.
 - **Done** — Android reads `ViewConfiguration.getDoubleTapTimeout()` with touch slop. `touch_double_tap_interval` exercises the independent mouse and touch intervals.
 - **Done** — `El::touch_gesture_team(u32)` scopes two-finger pan, pinch and rotation to matching members along the hit path. `touch_gesture_team` tests channel sharing, decline and cancellation.
+- **Done** — `WM_POINTER` pens report `TouchTool::Stylus` and available pressure through the shared contact route. `windows_touch_core_distinguishes` checks that synthetic contacts do not inherit the sample.
 - **Now** — Verify Android on hardware, finish platform slop parity and propagate pen identity from the remaining hosts.
 - **Next** — Check an integrated custom control, allocation counts and physical-device replay.
 

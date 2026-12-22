@@ -146,6 +146,8 @@ Use `.touch_gesture_priority(1)` on a scroll viewport to let it pan over a dragg
 
 For a canvas that pans in a child and zooms in a parent, give both handlers `.touch_gesture_team(7)`. The innermost two-finger handler at the initial midpoint selects the team for that contact pair. Only matching ancestors may receive the other channels or accept a declined channel. Leave the innermost handler untagged for ordinary bubbling. Trackpad events keep their existing routing.
 
+Windows `WM_POINTER` pen contacts report a `TouchTool::Stylus` sample and normalized pressure when available. Winit supplies no tilt, orientation or eraser distinction for these contacts.
+
 ### Motion, rendering, and materials
 
 - **Analytic springs:** `Spring::new(duration, bounce)` tracks retarget keeping exact position and
