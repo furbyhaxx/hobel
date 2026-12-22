@@ -239,7 +239,7 @@ To refresh a theme without recompiling, set `[run]` key `tokens = "tokens.json"`
 
 For binary assets add `reload_assets = ["icons/mark.svg"]` under `[run]` (32 files, 768 KiB total). Use `AppHandle::watch_dev_reload` instead of `watch_dev_tokens`, store a clone of the `&hobel::DevReload` snapshot in app state, access `.tokens()` or `.asset("icons/mark.svg")` and optionally append `.children(state.dev.overlay())` to the root for reload status and errors. Decode on a worker with bounded decoded pixels.
 
-For desktop compiler-free Rust literals, set `literals = ["src/lib.rs"]` under `[run]`. Store the full `watch_dev_reload` snapshot and use `hobel::dev_literal!(s.dev, "gap", 12.0f32)` in an ordinary expression. Use unique stable string IDs and string or explicitly typed numeric defaults. Structural changes still use the compiler. See `examples/mobile-lab`.
+For desktop compiler-free Rust literals, set `literals = ["src/lib.rs"]` under `[run]`. Store the full `watch_dev_reload` snapshot and use `hobel::dev_literal!(s.dev, "gap", 12.0f32)` in an ordinary expression. Use unique stable string IDs and string or explicitly typed numeric defaults. Registered literal sessions run `cargo check` before handing Rust-only fallback edits to the compiler. A failed check keeps the running state and reports the first error in `DevReload::overlay`. See `examples/mobile-lab`.
 
 ## Linux build prerequisites
 

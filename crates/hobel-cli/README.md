@@ -68,7 +68,7 @@ Register `handle.watch_dev_reload(apply)` once, in place of `watch_dev_tokens`. 
 
 For a desktop debug run set `literals = ["src/lib.rs"]` under `[run]`, register `watch_dev_reload`, and store the received snapshot as `state.dev`. Use `hobel::dev_literal!(state.dev, "journal.gap", 12.0f32)` or `hobel::dev_literal!(state.dev, "journal.title", "Inbox")` directly in the view. Strings can hold hex colors. Numeric values need an explicit `f32`, `f64`, `i32`, `u32` or `usize` suffix. Use a unique stable string ID for each site. Keep sites outside other macros.
 
-Only literal edits matching the compiled syntax and type bypass compilation. Editing a site ID or expression, changing structure or touching unregistered files uses the usual compile path. The previous view stays visible while you repair a syntax error in a registered file. Non-debug builds expand the macro to its fallback literal.
+Only literal edits matching the compiled syntax and type bypass compilation. Editing a site ID or expression, changing structure or touching unregistered files uses the usual compile path. The previous view stays visible while you repair a syntax error in a registered file. With a connected full reload callback and registered literals, Rust-only changes needing a compiler first run `cargo check` with the application package, features and binary. The badge displays the first error until the next valid edit. This check does not cover link failures. Non-debug builds expand the macro to its fallback literal.
 
 ### Live edits on a device
 
