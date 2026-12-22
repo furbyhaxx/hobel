@@ -447,6 +447,10 @@ impl MediaControls {
     }
 
     /// Requests OS audio focus explicitly.
+    ///
+    /// Android answers later: [`focus_state`](Self::focus_state) is `Pending` until
+    /// `FocusGained` or `FocusLost` arrives through [`take_actions`](Self::take_actions), and a
+    /// request made while one is pending is ignored. Other backends grant before this returns.
     pub fn request_focus(&self) {
         let effects = {
             let mut state = lock(&self.0.state);
