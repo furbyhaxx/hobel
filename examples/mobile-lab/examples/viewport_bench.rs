@@ -9,7 +9,7 @@ const CELLS: usize = 10_000;
 const COLUMNS: usize = 3;
 const GRID: usize = CELLS.div_ceil(COLUMNS);
 const FRAMES: usize = 240;
-const STEP: f32 = 1.0 / 120.0;
+const STEP: f64 = 1.0 / 120.0;
 
 fn item(_: &bool, i: usize) -> El {
     el().w_full()
