@@ -101,6 +101,7 @@ pub(crate) struct VirtualList {
     pub pad_right: f32,
     /// Sorted, deduplicated row indices of sticky section headers (`El::virtual_sticky_headers`).
     pub sticky_headers: Option<Rc<[usize]>>,
+    pub(crate) section_ends: Option<Rc<[usize]>>,
     /// The out-of-window sticky header row mounted alongside `range` (always `< range.start`),
     /// if any.
     pub pinned_header: Option<usize>,

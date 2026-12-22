@@ -325,6 +325,7 @@ impl Measurement<'_> {
             assert!(el.children.is_empty(), "`.virtual_rows(..)` at {path:?} builds its own rows; it takes no children");
         }
         v.indexed = source.is_some();
+        v.section_ends = source.and_then(|rows| rows.section_ends.clone());
         v.set_pos = el.cold.virtual_row_set_pos.clone();
         v.eager_set_items = (source.is_none() && v.set_pos.is_none())
             .then(|| crate::el::virtual_rows::EagerSetItems::from_children(&el.children));

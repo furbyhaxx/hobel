@@ -91,6 +91,27 @@ fn mixed_feed_measures_blocks_and_reveals_footer_without_building_middle() {
     assert_eq!(header[3], 72.0);
     assert_eq!(shown(&rt, "post-0")[1], header[1] + header[3]);
     assert!(!rt.state.end_built.get());
+    let empty = rt.section_geometry("rows", 1).unwrap();
+    assert_eq!(empty.mounted_range, 0..0);
+    assert_eq!(
+        (
+            empty.scroll_extent,
+            empty.visible_extent,
+            empty.cache_extent
+        ),
+        (0.0, 0.0, 0.0)
+    );
+    let run = rt.section_geometry("rows", 2).unwrap();
+    assert_eq!(run.visible_extent, 328.0);
+    assert!(run.mounted_range.contains(&0));
+    assert!(run.cache_extent >= run.visible_extent);
+    assert_eq!(rt.section_geometry("rows", 3).unwrap().cache_extent, 0.0);
+    assert!(rt.section_geometry("rows", 4).is_none());
+    assert!(rt.section_geometry("feed", 0).is_none());
+    assert!(
+        !rt.state.end_built.get(),
+        "geometry must not invoke builders"
+    );
     rt.update(|_, tx| tx.scroll_into_view("end"));
     for _ in 0..3 {
         rt.frame(1.0 / 120.0);
@@ -200,6 +221,13 @@ fn grid_and_sticky_header_share_a_bounded_window_with_a_long_list() {
             .unwrap()
     };
     assert_eq!(find("photos").rect[1], 0.0);
+    let pinned = rt.section_geometry("sections", 2).unwrap();
+    assert_eq!(pinned.mounted_range, 0..1);
+    assert_eq!(pinned.visible_extent, 32.0);
+    let grid = rt.section_geometry("sections", 3).unwrap();
+    assert_eq!(grid.overlap, 32.0);
+    assert!(grid.mounted_range.contains(&3333));
+    assert!(grid.visible_extent <= 208.0);
     let last = find("tile-9999");
     assert!(last.visible[3] > 0.0);
     assert_eq!(last.rect[2], 100.0);

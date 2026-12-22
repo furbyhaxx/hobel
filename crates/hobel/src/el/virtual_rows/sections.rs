@@ -177,7 +177,6 @@ impl<S> Sections<S> {
         let mut items = 0usize;
         let spans = sections
             .into_iter()
-            .filter(|section| section.count != 0)
             .map(|mut section| {
                 count = count
                     .checked_add(section.count)
@@ -262,7 +261,14 @@ impl El {
                 }
             });
         }
-        stack.virtual_rows(
+        // Keep empty sections in the index so ordinals match the caller's
+        // sequence. Binary search skips duplicate exclusive ends.
+        let ends = sections
+            .spans
+            .iter()
+            .map(|(end, _)| *end)
+            .collect::<Rc<[_]>>();
+        let mut stack = stack.virtual_rows(
             sections.count,
             estimated_row_height,
             move |s: &S, index| {
@@ -273,7 +279,15 @@ impl El {
                 let (section, local) = sections.locate(index);
                 (section.build)(s, local)
             },
-        )
+        );
+        let source = stack
+            .cold_mut()
+            .virtual_rows
+            .as_mut()
+            .and_then(Rc::get_mut)
+            .expect("new virtual row source is unique");
+        source.section_ends = Some(ends);
+        stack
     }
 }
 

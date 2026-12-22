@@ -1,0 +1,1 @@
+- `Runtime::section_geometry` reports measured and estimated section extents, visible and mounted content, and pinned overlap without building offscreen items.

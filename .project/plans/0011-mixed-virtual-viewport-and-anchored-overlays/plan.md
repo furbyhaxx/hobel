@@ -5,15 +5,15 @@ document:
   title: "Mixed-section virtual viewport (slivers) and leader/follower composited overlays"
   description: "Extend virtual_rows and virtual sticky headers into a unified mixed-section scroll viewport and add live-transform leader/follower anchoring so popovers and tooltips track scrolled targets without relayout."
   status: "draft"
-  revision: 9
+  revision: 10
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:35:23+01:00"
+  updated_at: "2026-12-22T12:39:10+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 9
-      reason: "Keep single measured row corrections logarithmic"
-      changes: ["Document Fenwick indexing and the paired viewport comparison"]
+    - revision: 10
+      reason: "Expose section geometry from the shared measured index"
+      changes: ["Track caller section indices including empty runs and account for pinned overlap"]
 ---
 
 # Mixed-section virtual viewport (slivers) and leader/follower composited overlays
@@ -31,7 +31,8 @@ Apps can compose heterogeneous lazy content inside **one scroll container** — 
 - **Done** - Row runs share item ordinals, excluding blocks and packed grid rows. The mixed runtime regression changes an earlier block height and swaps the visible key with a later key without changing row count. Run `cargo test -p hobel --lib -- el::virtual_rows::sections`.
 - **Done** - `El::coordinated_scroll` on a bounded inner list uses the nearest vertical scroll parent. `runtime/scroll/handoff.rs` consumes outer distance first when advancing, inner distance first on reversal, and keeps one coast owner. Test with `cargo test -p hobel --lib -- scroll::handoff`.
 - **Done** - A Fenwick index updates affected extents as rows measure. Initial indexing, rekeys and global gap or estimate changes remain linear. The indexed sums use eight bytes per row, with logical coordinates converted back to f32. The oracle checks empty, fractional and repeated boundaries, and a million-row lookup checks the number of probes.
-- **Now** - Compare mounted counts and frame timings via `cargo run --profile perf -p mobile-lab --example viewport_bench --features hobel/tooling`. Record the paired medians and retain outliers, then verify presentation separately on a 120 Hz host.
+- **Done** - `Runtime::section_geometry` reads the mounted range and cache, scroll, overlap and visible extents for a requested section without mounting it. The viewport slice uses the current measured index and active header edge.
+- **Now** - Verify the paired viewport benchmark, motion audit and integrated overlay checks. Record real-device cadence separately from headless measurements.
 - **Next** — Slice 2: keyed leader/follower composited overlay transform links.
 - **Later** - Add a frozen two-dimensional grid only for a concrete table or spreadsheet consumer.
 
@@ -65,7 +66,7 @@ The mixed stack shares a single height estimate. First key collection visits eve
   - [x] Add collapsing and floating behavior with explicit overlap geometry.
   - [x] `ScrollSection::rows(count, key, build)` wraps variable-height rows in the shared window.
   - [x] `ScrollSection::grid(name, count, columns, row_height, key, build)` packs lazily mounted cells in equal-width tracks.
-- [ ] Each section computes `SectionGeometry { scroll_extent, visible_extent, cache_extent, overlap, mounted_range }` from `ViewportSlice { scroll_offset, viewport_extent, preceding_overlap, cache_extent }`.
+- [x] Compute `SectionGeometry { scroll_extent, visible_extent, cache_extent, overlap, mounted_range }` on demand from the current `ViewportSlice`, the shared row index and the mounted range.
 - [x] Add header-safe clipping (Flutter 3.50 `SliverClipRect` lesson): scrolling content clips to `viewport.top + pinned_overlap` so items never bleed behind translucent pinned headers without clipping the header itself.
 - [ ] Preserve scroll anchoring (`runtime/scroll/anchor.rs`) when an earlier section's estimated extent is corrected by real measurement, and report AccessKit `size_of_set` / `position_in_set` without mounting unmounted rows.
 
