@@ -647,7 +647,9 @@ impl RuntimeCore {
         let [x, y, w, h] = self.paint.drawn[j];
         let inh = &self.paint.inh_scratch[j];
         if inh.anchor_hidden() { return true; }
-        let window = self.visible_window_bounds();
+        // Safe areas and the keyboard constrain placement but do not clip the target.
+        // A keyboard covering an input should move its picker above the keyboard.
+        let window = window_bounds(self.viewport, [0.0; 4]);
         let clip = inh.clip.map(|v| v / self.env.scale);
         let outside = |pos: f32, len: f32, lo: usize, hi: usize| {
             let start = clip[lo].max(window[lo]);
