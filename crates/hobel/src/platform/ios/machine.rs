@@ -176,6 +176,7 @@ pub(crate) enum Event {
     WakeTimer(Attempt),
     /// One `UITouch` event in view points.
     Touch {
+        sample: Option<crate::TouchSample>,
         id: u64,
         raw_phase: isize,
         x: f32,
@@ -222,6 +223,7 @@ pub(crate) enum Effect {
     ScrollToTop,
     WillTerminate,
     Touch {
+        sample: Option<crate::TouchSample>,
         id: u64,
         phase: TouchPhase,
         x: f32,
@@ -275,6 +277,7 @@ fn ensure_link_stopped(state: &mut State, effects: &mut Effects<Effect>) {
 fn cancel_active_touches(state: &mut State, effects: &mut Effects<Effect>) {
     for id in state.touches.cancel_all() {
         effects.push(Effect::Touch {
+            sample: None,
             id,
             phase: TouchPhase::Cancelled,
             x: 0.0,
@@ -604,6 +607,7 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
             }
         }
         Event::Touch {
+            sample,
             id,
             raw_phase,
             x,
@@ -623,6 +627,7 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
                 return effects;
             }
             effects.push(Effect::Touch {
+                sample,
                 id,
                 phase,
                 x,

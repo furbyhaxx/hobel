@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 12
+  revision: 13
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T11:28:26+01:00"
+  updated_at: "2026-12-22T12:18:41+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 12
-      reason: "Expose opt-in touch priority for same-axis gestures"
-      changes: ["Document priority, ties, cancellation and remaining multi-pointer work"]
+    - revision: 13
+      reason: "Forward Apple Pencil samples through the UIKit touch machine"
+      changes: ["Forward Apple Pencil samples through the UIKit touch machine"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -28,6 +28,7 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 - **Done** — `hobel inspect --gestures` captures arena candidates, slop, timers, winners and cancellations independently of frame submissions.
 - **Done** — Android `HobelView` supplies scaled touch slop at initialization and configuration changes. The page stack caches logical points and new contacts snapshot the threshold. Check `host_touch_slop` and `touch_slop_uses` plus the Android stack touch test.
 - **Done** — `El::touch_gesture_priority(i8)` ranks eligible same-axis touch claims and drags against the nearest viewport at slop. Equal priorities keep the direct drag or innermost claimant and viewport order. Run `touch_gesture_priority` in `arena_integration_tests.rs` to cover ties, axis filtering, cancellation and slop.
+- **Done** — UIKit forwards Apple Pencil force and angles as `TouchTool::Stylus` on real contact events. Synthetic cancellation uses no sample. Verify `pencil_preserves` and `touch_forwarding_skips` plus a Pencil stroke on hardware.
 - **Now** — Verify Android on hardware, finish platform slop parity and propagate pen identity from the remaining hosts.
 - **Next** — Expose multi-pointer teams to custom widgets.
 

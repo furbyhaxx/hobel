@@ -9,7 +9,7 @@ Android launcher actions, home widgets and alarms (`app_shortcuts`, `home_widget
 - **`HobelView` (`crates/hobel/src/platform/ios/view.rs`)**:
   - Dynamically registered `UIView` subclass whose `+layerClass` returns `CAMetalLayer`.
   - Paced by a main-run-loop `CADisplayLink` (requesting 120 Hz on ProMotion via `CAFrameRateRange` on iOS 15+).
-  - Forwards multi-touch `UITouch` streams (`touchesBegan` / `Moved` / `Ended` / `Cancelled`) into `Runtime::touch`.
+  - Forwards multi-touch `UITouch` streams (`touchesBegan` / `Moved` / `Ended` / `Cancelled`) to the runtime. Apple Pencil uses the 4-point pen threshold and reports force, tilt and orientation through `Drag::touch` and `PointerEvent::touch`. Synthetic lifecycle cancellation has no device sample.
   - Forwards `safeAreaInsetsDidChange` (`UIEdgeInsets` `top, left, bottom, right` mapped to Hobel's `[top, right, bottom, left]`) into `Cx::safe_area()`.
   - Follows `traitCollectionDidChange:` (`UIUserInterfaceStyle` and `preferredContentSizeCategory`) and `tintColorDidChange` (`UIView.tintColor`) into `Cx::system_dark()`, `Cx::system_text_scale()`, and `Cx::accent()`.
   - Observes `UIApplication` foreground/background/active/terminate/memory-warning notifications plus `UIAccessibilityReduceMotionStatusDidChangeNotification` and `UIContentSizeCategoryDidChangeNotification`, wiring `App::on_visibility`, `App::on_focus`, `App::on_rest`, `App::on_memory_warning`, `App::on_close`, and `App::on_quit`, trimming caches/atlases on background and memory warnings, and pausing `CADisplayLink` before Metal forbids drawables.

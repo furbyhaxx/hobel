@@ -541,6 +541,7 @@ unsafe fn run_event(
                 }
                 Effect::WillTerminate => inner.app.will_terminate(),
                 Effect::Touch {
+                    sample,
                     id,
                     phase,
                     x,
@@ -552,7 +553,7 @@ unsafe fn run_event(
                     let arrived = pacing::touch_instant(now, media_now, time_secs);
                     crate::input::time::record_last(now);
                     let _input = crate::input::time::scope(Some(arrived));
-                    inner.app.touch(id, phase, x, y, time_secs);
+                    inner.app.touch(id, phase, x, y, time_secs, sample);
                 }
                 Effect::StartDisplayLink => {
                     // SAFETY: main-thread display-link control.
@@ -799,11 +800,21 @@ unsafe fn forward_touches(this: *mut AnyObject, touches: *mut AnyObject) {
         let point: CGPoint = unsafe { msg_send![touch_obj, locationInView: view_ptr] };
         let raw_phase: isize = unsafe { msg_send![touch_obj, phase] };
         let timestamp: f64 = unsafe { msg_send![touch_obj, timestamp] };
+        // UITouchTypePencil (2). Keep indirect pointers and fingers on their existing path.
+        let tool: isize = unsafe { msg_send![touch_obj, type] };
+        let sample = (tool == 2).then(|| {
+            // SAFETY: a live UIKit pencil contact and its owning view on the main thread.
+            let force: CGFloat = unsafe { msg_send![touch_obj, force] };
+            let altitude: CGFloat = unsafe { msg_send![touch_obj, altitudeAngle] };
+            let azimuth: CGFloat = unsafe { msg_send![touch_obj, azimuthAngleInView: view_ptr] };
+            touch::pencil_sample(force as f32, altitude as f32, azimuth as f32)
+        });
         let id = touch::touch_id_from_ptr(touch_obj as usize);
         unsafe {
             step_view_retained(
                 &view,
                 Event::Touch {
+                    sample,
                     id,
                     raw_phase,
                     x: point.x as f32,

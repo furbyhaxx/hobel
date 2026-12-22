@@ -67,3 +67,17 @@ fn touch_tracker_caps_simultaneous_touches() {
 fn touch_id_preserves_pointer_bits() {
     assert_eq!(touch_id_from_ptr(0x1_0040_2200), 0x1_0040_2200);
 }
+
+#[test]
+fn pencil_preserves_force_and_converts_screen_angles() {
+    use std::f32::consts::FRAC_PI_2;
+    let sample = pencil_sample(1.3, FRAC_PI_2, -FRAC_PI_2);
+    assert_eq!(sample.tool, crate::TouchTool::Stylus);
+    assert_eq!(sample.pressure, 1.3);
+    assert_eq!(sample.tilt, 0.0);
+    assert!(sample.orientation.abs() < 0.00001);
+    let right = pencil_sample(f32::NAN, 0.0, 0.0);
+    assert_eq!(right.pressure, 0.0);
+    assert_eq!(right.tilt, FRAC_PI_2);
+    assert!((right.orientation - FRAC_PI_2).abs() < 0.00001);
+}

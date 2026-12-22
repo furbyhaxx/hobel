@@ -70,7 +70,7 @@ pub(super) trait IosApp {
     /// Scrolls the focused or primary vertical scrollable container to the top.
     fn scroll_to_top(&mut self) -> bool;
     fn will_terminate(&mut self);
-    fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32, time_secs: f64);
+    fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32, time_secs: f64, sample: Option<crate::TouchSample>);
     fn key(&mut self, key: MappedKey, pressed: bool, repeat: bool);
     fn modifiers_changed(&mut self, mods: Mods, modifier_state: KeyModifierState);
     fn keys_lost(&mut self);
@@ -397,9 +397,10 @@ impl<S: 'static> IosApp for BoxedApp<S> {
         }
     }
 
-    fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32, time_secs: f64) {
+    fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32, time_secs: f64, sample: Option<crate::TouchSample>) {
         if let Some(host) = &mut self.host {
-            host.runtime_mut().touch(id, phase, x, y, time_secs);
+            let (core, mut app) = host.runtime_mut().split_mut();
+            core.touch_sample(&mut app, id, phase, (x, y), time_secs, sample);
         }
     }
 
