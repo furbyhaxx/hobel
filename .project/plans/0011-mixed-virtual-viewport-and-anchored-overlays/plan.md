@@ -5,15 +5,15 @@ document:
   title: "Mixed-section virtual viewport (slivers) and leader/follower composited overlays"
   description: "Extend virtual_rows and virtual sticky headers into a unified mixed-section scroll viewport and add live-transform leader/follower anchoring so popovers and tooltips track scrolled targets without relayout."
   status: "draft"
-  revision: 7
+  revision: 8
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:22:21+01:00"
+  updated_at: "2026-12-22T12:24:38+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 7
-      reason: "Compute accessible set counts from mixed section runs"
-      changes: ["Record position overrides and measurement and reorder tests"]
+    - revision: 8
+      reason: "Share one vertical gesture between a header page and inner list"
+      changes: ["Record opt-in nested handoff and reversal, cancellation and coast regressions"]
 ---
 
 # Mixed-section virtual viewport (slivers) and leader/follower composited overlays
@@ -29,9 +29,10 @@ Apps can compose heterogeneous lazy content inside **one scroll container** — 
 - **Done** - Fixed-height grid sections pack rows lazily. Cell keys preserve identity within a row and item roles expose positions across the grid. Sticky headers use the existing virtual sticky header mechanism. The mixed fixture in `crates/hobel/src/el/virtual_rows/sections_tests.rs` jumps to the partial row of a 10,000-cell grid followed by 100,000 variable-height rows.
 - **Done** - `runtime/scroll/sections.rs` resolves the visible edge for mixed sticky, collapsing and floating headers. The non-header paint and hit clips follow it. Test with `cargo test -p hobel --lib -- scroll::sections` and `scripts/motion-audit/run.sh target/motion-audit sections`.
 - **Done** - Row runs share item ordinals, excluding blocks and packed grid rows. The mixed runtime regression changes an earlier block height and swaps the visible key with a later key without changing row count. Run `cargo test -p hobel --lib -- el::virtual_rows::sections`.
-- **Now** - Exercise explicit outer and inner scroll handoff, then verify anchor and frame budget gates together.
+- **Done** - `El::coordinated_scroll` on a bounded inner list uses the nearest vertical scroll parent. `runtime/scroll/handoff.rs` consumes outer distance first when advancing, inner distance first on reversal, and keeps one coast owner. Test with `cargo test -p hobel --lib -- scroll::handoff`.
+- **Now** - Run strict mixed viewport and nested scroll regressions, motion audit and paired hardware frame measurements. Verify overlay behavior in the integrated lab.
 - **Next** — Slice 2: keyed leader/follower composited overlay transform links.
-- **Later** — Slice 3: coordinated nested scrolling (outer collapsing header + inner tabbed lists) and optional 2D virtual grid for tables/spreadsheets.
+- **Later** - Add a frozen two-dimensional grid only for a concrete table or spreadsheet consumer.
 
 ## Implementation order and verification
 
@@ -89,7 +90,7 @@ The mixed stack shares a single height estimate. First key collection visits eve
 
 ## Slice 3 — Coordinated nested scrolling and optional 2D virtual grid (sparse)
 
-- Add explicit outer/inner scroll handoff for collapsing-header + tabbed-list layouts (avoiding independent nested scroll fights).
+- [x] Add explicit outer/inner scroll handoff for collapsing-header + tabbed-list layouts (avoiding independent nested scroll fights).
 - Add 2D virtualized viewport (`VirtualTable2D`) with frozen header rows/columns when table/spreadsheet consumers require it.
 
 ## What not to do

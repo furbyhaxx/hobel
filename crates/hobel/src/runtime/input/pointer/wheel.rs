@@ -115,6 +115,12 @@ impl RuntimeCore {
         self.scroll_input_begins();
         let Some(WheelPick { now, id, held, stick }) = self.wheel_run(x, y, dy, mods, phased, start) else { return };
         self.interrupt_scroll_coast(Some((id, false)));
+        if let Some(outer) = self.coordinated_parent(id) {
+            let source = if momentum { crate::ScrollSource::Momentum } else { crate::ScrollSource::Direct };
+            let moved = self.share_scroll(id, outer, -f64::from(dy), source) != 0.0;
+            self.scroll.ran_wheel_vertical(id, now, x, y, dy, mods, phased, moved, held);
+            return;
+        }
         let Some(st) = self.scroll.scrolls.get_mut(&id) else { return };
         st.fold_slack();
         let before = st.offset;
@@ -194,6 +200,12 @@ impl RuntimeCore {
             return;
         };
         self.interrupt_scroll_coast(Some((id, false)));
+        if let Some(outer) = self.coordinated_parent(id) {
+            self.scroll_input_begins();
+            let moved = self.share_scroll(id, outer, -f64::from(dy), crate::ScrollSource::Direct) != 0.0;
+            self.scroll.ran_wheel_vertical(id, now, x, y, dy, mods, phased, moved, held);
+            return;
+        }
         // The ease's time follows the distance in device pixels, as Chromium measures it.
         let scale = f64::from(self.env.scale * self.zoom());
         let curve_cfg = self.scroll.wheel_curve();

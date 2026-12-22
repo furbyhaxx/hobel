@@ -126,6 +126,11 @@ libraries are linked (clipboard then uses `wl-clipboard-rs` over Wayland data-co
   reveal more of it immediately on reverse scroll. List item positions span
   row runs and exclude blocks, headers and packed grid rows. Set
   `virtual_row_set_pos` when row runs include non-items such as dividers.
+- **Collapsing pages with a nested list** can opt in with
+  `col().h(400.0).scroll(ScrollSpec::default()).coordinated_scroll()` on the
+  inner list. The nearest vertical scroll parent moves first on the way down,
+  then the list consumes any remaining distance. Scrolling back reverses the
+  order. The pair clamps at its ends and takes wheel notches directly.
 
 ### Layout rules
 
