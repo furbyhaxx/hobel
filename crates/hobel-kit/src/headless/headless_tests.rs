@@ -620,3 +620,77 @@ fn public_reusable_utilities_work_together_for_custom_controls() {
     assert!(grip.is_held());
     assert_eq!(grip.release(), Some(42));
 }
+
+#[test]
+fn headless_popover_follows_scroll_clips_and_restores_live_actions() {
+    #[derive(Default)]
+    struct App {
+        open: bool,
+        presses: usize,
+    }
+
+    fn view(s: &App, _: &mut Cx<App>) -> El {
+        let mut layer = Vec::new();
+        let trigger = Popover::new("details")
+            .trigger(Button::new(el().key("opener").size(80.0, 28.0))
+                .label("Open details").on_press(|s: &mut App| s.open = true).build())
+            .open(s.open)
+            .placement(Placement::BottomStart)
+            .label("Details")
+            .content(col().size(120.0, 36.0).child(Button::new(el().key("apply").size(120.0, 36.0))
+                .label("Apply").on_press(|s: &mut App| s.presses += 1).build()))
+            .dismiss(Dismiss::escape_only_tx(|s: &mut App, _| s.open = false))
+            .build(&mut layer);
+        let list = col().key("list").size(300.0, 200.0)
+            .scroll(hobel::ScrollSpec { stick_bottom: false })
+            .child(el().size(100.0, 90.0)).child(trigger).child(el().size(100.0, 500.0));
+        root(col().w_full().h_full().child(list), layer)
+    }
+
+    let mut rt = Runtime::new(App::default(), view, (400.0, 300.0), Env::new(true, 2.0));
+    settle(&mut rt);
+    let (x, y) = rt.find("opener").unwrap();
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    settle(&mut rt);
+    assert!(rt.state.open);
+    let bounds = |rt: &Runtime<App>| {
+        rt.accessibility_tree().nodes.into_iter()
+            .find(|(_, node)| node.author_id() == Some("apply"))
+            .and_then(|(_, node)| node.bounds())
+    };
+    let work = |rt: &Runtime<App>| (rt.stats.commits, rt.stats.rebuilds, rt.stats.relayouts);
+    let initial = work(&rt);
+    let start = rt.find("apply").unwrap();
+    let top = bounds(&rt).unwrap().y0;
+    for frame in 1..=12 {
+        rt.wheel(220.0, 60.0, -4.0);
+        rt.frame(1.0 / 120.0);
+        assert_eq!(rt.find("apply"), Some((start.0, start.1 - 4.0 * frame as f32)));
+        assert_eq!(bounds(&rt).unwrap().y0, top - 4.0 * frame as f64);
+    }
+    assert_eq!(work(&rt), initial);
+    let (x, y) = rt.find("apply").unwrap();
+    rt.wheel(220.0, 60.0, -130.0);
+    rt.frame(1.0 / 120.0);
+    assert!(bounds(&rt).is_none());
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    settle(&mut rt);
+    assert_eq!(rt.state.presses, 0);
+    assert!(rt.state.open);
+
+    rt.wheel(220.0, 60.0, 130.0);
+    rt.frame(1.0 / 120.0);
+    assert_eq!(rt.find("apply"), Some((x, y)));
+    assert_eq!(bounds(&rt).unwrap().y0, top - 48.0);
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    settle(&mut rt);
+    assert_eq!(rt.state.presses, 1);
+    press_key(&mut rt, Key::Escape);
+    settle(&mut rt);
+    assert!(!rt.state.open);
+    assert!(bounds(&rt).is_none());
+    assert!(has_state(find_a11y(&rt.accessibility_json(), "opener").unwrap(), "collapsed"));
+}
