@@ -171,6 +171,7 @@ open class HobelView(
             resources.configuration.locales.toLanguageTags(),
         )
         syncLongPressTimeout()
+        syncTouchSlop()
     }
 
     override fun onAttachedToWindow() {
@@ -553,6 +554,10 @@ open class HobelView(
     private fun isDarkMode(): Boolean {
         val mask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         return mask == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    private fun syncTouchSlop() {
+        nativeTouchSlop(pointerConfiguration.scaledTouchSlop, resources.displayMetrics.density)
     }
 
     private fun syncLongPressTimeout() {
@@ -1288,6 +1293,7 @@ open class HobelView(
     /** Refresh display density, insets, and preferences without rebuilding the Rust app. */
     fun onHostConfigurationChanged(configuration: Configuration) {
         pointerConfiguration = ViewConfiguration.get(context)
+        syncTouchSlop()
         syncSystemPreferences(configuration)
         val frame = holder.surfaceFrame
         if (holder.surface.isValid) nativeSurfaceChanged(frame.width(), frame.height(), density())
@@ -1484,6 +1490,7 @@ open class HobelView(
         axes: FloatArray,
         timesMs: LongArray,
     )
+    private external fun nativeTouchSlop(pixels: Int, density: Float)
     private external fun nativeLongPressTimeout(timeoutMs: Int)
     private external fun nativeWake()
     private external fun nativeDestroy()

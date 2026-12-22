@@ -428,6 +428,40 @@ fn android_stylus_and_eraser_use_pen_slop_and_keep_each_sample() {
 }
 
 #[test]
+fn host_touch_slop_is_fixed_at_down_and_refreshes_on_pointer_reuse() {
+    fn view(_: &State, _: &mut Cx<State>) -> El {
+        el().size(100.0, 100.0)
+            .on_drag(|s: &mut State, d: &mut Drag, _| s.drags.push((d.phase, d.cancelled())))
+    }
+    let mut rt = Runtime::new(State::default(), view, (100.0, 100.0), Env::default());
+    rt.frame(0.0);
+    rt.core_mut().set_touch_slop(Some(12.0));
+    rt.touch(1, TouchPhase::Started, 20.0, 20.0, 0.0);
+    rt.core_mut().set_touch_slop(Some(5.0));
+    rt.touch(1, TouchPhase::Moved, 31.5, 20.0, 0.01);
+    assert_eq!(rt.pointer.arena.winner(1), None);
+    rt.touch(1, TouchPhase::Moved, 32.0, 20.0, 0.02);
+    assert_eq!(rt.pointer.arena.winner(1), None);
+    rt.touch(1, TouchPhase::Moved, 32.5, 20.0, 0.03);
+    let drag = Some(RecognizerKind::Drag(Axis::Horizontal));
+    assert_eq!(rt.pointer.arena.winner(1).map(|winner| winner.0), drag);
+    rt.touch(1, TouchPhase::Cancelled, 32.5, 20.0, 0.04);
+    assert_eq!(rt.pointer.arena.winner(1), None);
+    rt.touch(1, TouchPhase::Started, 20.0, 20.0, 1.0);
+    rt.touch(1, TouchPhase::Moved, 25.5, 20.0, 1.01);
+    assert_eq!(rt.pointer.arena.winner(1).map(|winner| winner.0), drag);
+    rt.touch(1, TouchPhase::Ended, 25.5, 20.0, 1.02);
+
+    rt.core_mut().set_touch_slop(Some(f32::NAN));
+    rt.touch(1, TouchPhase::Started, 20.0, 20.0, 2.0);
+    rt.touch(1, TouchPhase::Moved, 28.0, 20.0, 2.01);
+    assert_eq!(rt.pointer.arena.winner(1), None);
+    rt.touch(1, TouchPhase::Moved, 28.5, 20.0, 2.02);
+    assert_eq!(rt.pointer.arena.winner(1).map(|winner| winner.0), drag);
+    rt.touch(1, TouchPhase::Ended, 28.5, 20.0, 2.03);
+}
+
+#[test]
 fn identified_pen_uses_its_own_slop_without_changing_touch() {
     fn view(_: &State, _: &mut Cx<State>) -> El {
         el().size(100.0, 100.0)

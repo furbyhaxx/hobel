@@ -12,8 +12,9 @@ use crate::platform::android::preferences::{self, Preferences, accent_from_argb,
 
 use super::emit::dispatch;
 
-pub(super) fn native_methods() -> [JNINativeMethod; 6] {
+pub(super) fn native_methods() -> [JNINativeMethod; 7] {
     [
+        jni_method(c"nativeTouchSlop", c"(IF)V", native_touch_slop as *const () as *mut c_void),
         jni_method(c"nativeDisplayFeatures", c"([IF)V", native_display_features as *const () as *mut c_void),
         jni_method(c"nativeHardwareKeyboardPresent", c"(Z)V", native_hardware_keyboard as *const () as *mut c_void),
         jni_method(c"nativeSystemPreferences", c"(ZFZZJJ[IZZ)V", native_preferences as *const () as *mut c_void),
@@ -21,6 +22,14 @@ pub(super) fn native_methods() -> [JNINativeMethod; 6] {
         jni_method(c"nativeFocusChanged", c"(Z)V", native_focus as *const () as *mut c_void),
         jni_method(c"nativeMemoryWarning", c"(I)V", native_memory_warning as *const () as *mut c_void),
     ]
+}
+
+unsafe extern "system" fn native_touch_slop(
+    _env: *mut JNIEnv, _this: jobject, pixels: jint, density: jfloat,
+) {
+    jni_guard((), || {
+        super::with_host_mut(|host| host.stack.set_touch_slop(pixels, density));
+    });
 }
 
 unsafe extern "system" fn native_hardware_keyboard(env: *mut JNIEnv, this: jobject, present: jboolean) {

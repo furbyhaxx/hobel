@@ -897,6 +897,7 @@ fn touch_input_routes_only_to_top_page_not_covered_root() {
     let (mut stack, _) = make_stack();
     stack.set_viewport((360.0, 800.0), 3.0);
     stack.set_touch_long_press(Some(0.4));
+    stack.set_touch_slop(36, 3.0);
     stack.set_initial(vec![WindowSpec::from_app("main", main_app).into()]);
     stack.step_top_frame(0.0);
 
@@ -924,10 +925,10 @@ fn touch_input_routes_only_to_top_page_not_covered_root() {
     assert!(stack.pump());
     stack.step_top_frame(0.0);
 
-    // Send a touch tap at (50, 50): only the top page receives it.
+    // A 10-point release drift stays inside the 12-point system threshold inherited by the new page.
     stack.touch(super::touch::Contact { id: 1, phase: TouchPhase::Started, x: 50.0, y: 50.0, time_secs: 0.1, sample: None });
     stack.step_top_frame(1.0 / 60.0);
-    stack.touch(super::touch::Contact { id: 1, phase: TouchPhase::Ended, x: 50.0, y: 50.0, time_secs: 0.15, sample: None });
+    stack.touch(super::touch::Contact { id: 1, phase: TouchPhase::Ended, x: 60.0, y: 50.0, time_secs: 0.15, sample: None });
     stack.step_top_frame(1.0 / 60.0);
     assert_eq!(prefs_taps.load(Ordering::Relaxed), 1);
     assert_eq!(root_taps.load(Ordering::Relaxed), 0);
