@@ -52,7 +52,8 @@ hobel run -d android
 
 The gallery opens on a page that shows what Android reports to Hobel (app data folder,
 languages, text size, reduced motion, insets, the last link) and a button for each demo:
-the component gallery, a keyboard dialog, a native message dialog, notifications, and media.
+the component gallery, a keyboard dialog, a native message dialog, a media session, system bar
+icons, notifications, and media.
 
 Or use the installed [Hobel CLI](crates/hobel-cli/README.md) in your own app:
 
