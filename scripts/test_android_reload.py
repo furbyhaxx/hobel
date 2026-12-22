@@ -41,13 +41,15 @@ class ReloadTests(unittest.TestCase):
             apk.write_bytes(b"demo")
             expected = hashlib.sha256(b"demo").hexdigest()
             with patch.object(launch, "installed_build", side_effect=[
-                expected, "old", expected, "old", "still old"
+                expected, "old", expected, "old", "still old", None, None
             ]), patch.object(launch.subprocess, "call", return_value=0) as call:
                 self.assertEqual(launch.ensure_build(self.adb, "app", apk), expected)
                 call.assert_not_called()
                 self.assertEqual(launch.ensure_build(self.adb, "app", apk), expected)
                 call.assert_called_once_with([*self.adb, "install", "-r", apk])
                 with self.assertRaisesRegex(AndroidError, "out of date"):
+                    launch.ensure_build(self.adb, "app", apk)
+                with self.assertRaisesRegex(AndroidError, "cannot verify"):
                     launch.ensure_build(self.adb, "app", apk)
 
 

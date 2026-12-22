@@ -75,7 +75,7 @@ Only literal edits matching the compiled syntax and type bypass compilation. Edi
 With the same debug configuration and callback, use `hobel run -d android` or
 `hobel run -d <serial>` on a USB-debugging device or emulator. Run `hobel devices`
 to find its serial. The CLI builds the APK, compares its SHA-256 with the installed
-base APK when readable, and installs a replacement if needed. A fresh loopback
+base APK, and installs a replacement if needed. A session requires the installed digest to match. A fresh loopback
 port and launch secret reach the app through the debug-only, DUMP-protected
 activity alias. Root access is unnecessary. Keep the terminal open for logs.
 Set `HOBEL_INSPECT_TOKEN` to a random 32-byte hex string before launch to enable

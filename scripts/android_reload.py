@@ -43,7 +43,9 @@ def ensure_build(adb, app_id, apk: Path):
         if subprocess.call([*adb, "install", "-r", apk]):
             raise AndroidError("adb install failed; check signing key and selected device")
         actual = installed_build(adb, app_id)
-        if actual is not None and actual != fingerprint:
+        if actual is None:
+            raise AndroidError("cannot verify installed APK; check adb shell pm path and sha256sum")
+        if actual != fingerprint:
             raise AndroidError("app build out of date after install; verify the selected device")
     return fingerprint
 
