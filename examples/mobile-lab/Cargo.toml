@@ -1,0 +1,14 @@
+[package]
+name = "mobile-lab"
+version = "0.0.28"
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+hobel = { workspace = true, default-features = true }
+
+[lints]
+workspace = true

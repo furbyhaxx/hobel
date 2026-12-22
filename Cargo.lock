@@ -3116,6 +3116,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mobile-lab"
+version = "0.0.28"
+dependencies = [
+ "hobel",
+]
+
+[[package]]
 name = "motion-bento"
 version = "0.0.28"
 dependencies = [
