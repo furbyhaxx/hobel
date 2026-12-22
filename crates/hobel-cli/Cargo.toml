@@ -34,6 +34,7 @@ blake3 = { workspace = true }
 getrandom = "0.4"
 notify = "8.2"
 quote = "1"
+serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 syn = { version = "2", features = ["full", "visit", "visit-mut"] }
 toml_edit = "0.25"

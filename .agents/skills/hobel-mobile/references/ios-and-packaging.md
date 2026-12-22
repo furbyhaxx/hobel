@@ -62,3 +62,11 @@ adb reverse port and the protected debug alias. Set a random 64-character hex
 `HOBEL_INSPECT_TOKEN` to enable the inspector alongside reload. Rerun for structural
 edits. Physical iPhone USB reload requires a separate paired bridge. Release apps skip
 reload. Windows builds need Kotlin and the JDK on PATH and ANDROID_HOME set.
+
+### Dependency packaging
+
+Declare individual `swift_src` files and `frameworks` in
+`[package.metadata.hobel.ios]`. The Apple SDK compiles the bridges together.
+Use `[package.metadata.hobel.ios.plist]` for additional string values.
+Generated keys cannot be replaced. Look for `hob-assets/manifest.json`
+inside the iOS app bundle or in `Contents/Resources` on macOS.

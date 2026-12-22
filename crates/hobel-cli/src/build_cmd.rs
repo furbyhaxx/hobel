@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::args::{BuildArgs, BuildTarget, WebAction, WebArgs};
+use crate::cargo_meta::bundle::Bundle;
 use crate::cargo_meta::{find_manifest, load_workspace_meta};
 use crate::config::{load_hobel_toml, resolve_app_identity, HobelConfig, ResolvedAppIdentity};
 use crate::CliError;
@@ -53,8 +54,10 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
         &opts.defines,
     )?;
 
+    let bundle = Bundle::discover(opts, &pkg.manifest_path, &hobel_cfg, &flavor_features)?;
     match opts.target {
         BuildTarget::Desktop => build_desktop(
+            &bundle,
             opts,
             &ws,
             &pkg.name,
@@ -64,6 +67,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             &flavor_features,
         ),
         BuildTarget::Web => build_web(
+            &bundle,
             opts,
             &pkg.name,
             &manifest_path,
@@ -73,6 +77,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             &flavor_features,
         ),
         BuildTarget::Apk => build_android(
+            &bundle,
             opts,
             false,
             &pkg.name,
@@ -84,6 +89,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             &cwd,
         ),
         BuildTarget::Aab => build_android(
+            &bundle,
             opts,
             true,
             &pkg.name,
@@ -95,6 +101,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             &cwd,
         ),
         BuildTarget::Macos => build_macos(
+            &bundle,
             opts,
             &ws,
             &pkg.name,
@@ -105,6 +112,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             &cwd,
         ),
         BuildTarget::Ios => build_ios(
+            &bundle,
             opts,
             false,
             &pkg.name,
@@ -116,6 +124,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             &cwd,
         ),
         BuildTarget::Ipa => build_ios(
+            &bundle,
             opts,
             true,
             &pkg.name,
@@ -141,7 +150,9 @@ fn merge_features(lists: &[&[String]]) -> Vec<String> {
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_desktop(
+    bundle: &Bundle,
     opts: &BuildArgs,
     ws: &crate::cargo_meta::WorkspaceMeta,
     pkg_name: &str,
@@ -202,7 +213,19 @@ fn build_desktop(
         .status()
         .map_err(|e| CliError::new(format!("failed to run cargo build: {e}")))?;
     if status.success() {
-        Ok(())
+        if opts.target == BuildTarget::Macos {
+            return Ok(());
+        }
+        let profile_dir = if opts.release {
+            "release"
+        } else {
+            match profile {
+                None | Some("dev" | "debug") => "debug",
+                Some(name) => name,
+            }
+        };
+        let base = opts.target_dir.as_ref().unwrap_or(&ws.target_dir);
+        bundle.publish(&base.join(profile_dir), pkg_name)
     } else {
         Err(CliError::with_code(
             "desktop cargo build failed",
@@ -211,7 +234,9 @@ fn build_desktop(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_web(
+    bundle: &Bundle,
     opts: &BuildArgs,
     pkg_name: &str,
     manifest_path: &Path,
@@ -261,7 +286,11 @@ fn build_web(
         title: Some(identity.name.clone()),
         defines: identity.defines.clone(),
     };
-    crate::web::run(&web_args)
+    crate::web::run(&web_args)?;
+    bundle.publish(
+        web_args.out.as_deref().unwrap_or(Path::new("target/web")),
+        pkg_name,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -429,6 +458,7 @@ pub fn build_android_packager_args(
 
 #[allow(clippy::too_many_arguments)]
 fn build_android(
+    bundle: &Bundle,
     opts: &BuildArgs,
     want_aab: bool,
     pkg_name: &str,
@@ -439,7 +469,7 @@ fn build_android(
     flavor_features: &[String],
     _cwd: &Path,
 ) -> Result<(), CliError> {
-    let args = build_android_packager_args(
+    let mut args = build_android_packager_args(
         opts,
         want_aab,
         None,
@@ -450,6 +480,7 @@ fn build_android(
         identity,
         flavor_features,
     );
+    let _stage = bundle.append_args(&mut args)?;
     let code = crate::android::invoke_with_defines("build", args, &identity.defines)?;
     if code == 0 {
         Ok(())
@@ -460,6 +491,7 @@ fn build_android(
 
 #[allow(clippy::too_many_arguments)]
 fn build_macos(
+    bundle: &Bundle,
     opts: &BuildArgs,
     ws: &crate::cargo_meta::WorkspaceMeta,
     pkg_name: &str,
@@ -483,6 +515,7 @@ fn build_macos(
     ]);
     desktop_opts.features = mac_features;
     build_desktop(
+        bundle,
         &desktop_opts,
         ws,
         pkg_name,
@@ -530,6 +563,7 @@ fn build_macos(
             identity.name
         ));
     }
+    let _stage = bundle.append_args(&mut mac_args)?;
     crate::apple::run_mac_app(&mac_args, cwd)
 }
 
@@ -615,6 +649,7 @@ pub fn build_ios_args(
 
 #[allow(clippy::too_many_arguments)]
 fn build_ios(
+    bundle: &Bundle,
     opts: &BuildArgs,
     want_ipa: bool,
     pkg_name: &str,
@@ -625,7 +660,7 @@ fn build_ios(
     flavor_features: &[String],
     cwd: &Path,
 ) -> Result<(), CliError> {
-    let args = build_ios_args(
+    let mut args = build_ios_args(
         opts,
         want_ipa,
         false,
@@ -636,6 +671,7 @@ fn build_ios(
         identity,
         flavor_features,
     );
+    let _stage = bundle.append_args(&mut args)?;
     crate::apple::run_ios_app(&args, cwd)
 }
 

@@ -11,6 +11,8 @@ use toml_edit::DocumentMut;
 
 use crate::CliError;
 
+pub(crate) mod bundle;
+
 /// Resolved Cargo target kind inside a package.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TargetKind {

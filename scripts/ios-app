@@ -66,6 +66,11 @@ FEATURES=""
 NO_DEFAULT_FEATURES=0
 INSTALL_SIM=0
 
+HOB_ASSETS=""
+HOB_SWIFT=()
+HOB_FRAMEWORKS=()
+HOB_KEYS=()
+HOB_VALUES=()
 CLEANUP_PATHS=()
 cleanup() {
   local p
@@ -129,6 +134,24 @@ while [ "$#" -gt 0 ]; do
       shift
       [ "$#" -gt 0 ] || die "--build-number requires a value"
       BUILD_NUMBER="$1"
+      ;;
+    --hob-assets)
+      shift
+      HOB_ASSETS="$1"
+      ;;
+    --hob-swift)
+      shift
+      HOB_SWIFT+=("$1")
+      ;;
+    --hob-framework)
+      shift
+      HOB_FRAMEWORKS+=("$1")
+      ;;
+    --hob-plist)
+      shift
+      HOB_KEYS+=("$1")
+      shift
+      HOB_VALUES+=("$1")
       ;;
     --deployment-target)
       shift
@@ -305,7 +328,29 @@ else
 
   export IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
   echo "Building $PKG (--bin $BIN_NAME, $RUST_TARGET, $PROFILE, iOS $DEPLOYMENT_TARGET)..."
-  "$CARGO_BIN" build "${CARGO_ARGS[@]}"
+  if [ "${#HOB_SWIFT[@]}" -gt 0 ] || [ "${#HOB_FRAMEWORKS[@]}" -gt 0 ]; then
+    LINK_ARGS=()
+    if [ "${#HOB_SWIFT[@]}" -gt 0 ]; then
+      SDK=iphoneos
+      SWIFT_ARCH=arm64
+      if [ "${RUST_TARGET%%-*}" = x86_64 ]; then SWIFT_ARCH=x86_64; fi
+      SWIFT_TARGET="$SWIFT_ARCH-apple-ios$DEPLOYMENT_TARGET"
+      if [ "$IS_SIM" -eq 1 ]; then SDK=iphonesimulator; SWIFT_TARGET="$SWIFT_TARGET-simulator"; fi
+      SWIFT_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/hobel-swift.XXXXXX")"
+      CLEANUP_PATHS+=("$SWIFT_STAGE")
+      SDKROOT="$(xcrun --sdk "$SDK" --show-sdk-path)"
+      xcrun --sdk "$SDK" swiftc -parse-as-library -whole-module-optimization -emit-object \
+        -module-name HobelBridges -target "$SWIFT_TARGET" -sdk "$SDKROOT" \
+        "${HOB_SWIFT[@]}" -o "$SWIFT_STAGE/bridges.o"
+      LINK_ARGS+=(-C "link-arg=$SWIFT_STAGE/bridges.o" -L "native=$SDKROOT/usr/lib/swift")
+    fi
+    for framework in "${HOB_FRAMEWORKS[@]+"${HOB_FRAMEWORKS[@]}"}"; do
+      LINK_ARGS+=(-l "framework=$framework")
+    done
+    "$CARGO_BIN" rustc "${CARGO_ARGS[@]}" -- "${LINK_ARGS[@]}"
+  else
+    "$CARGO_BIN" build "${CARGO_ARGS[@]}"
+  fi
   EXEC_SRC="$TARGET_DIR/$RUST_TARGET/$PROFILE/$BIN_NAME"
   [ -f "$EXEC_SRC" ] || die "expected binary not found: $EXEC_SRC"
 fi
@@ -452,6 +497,14 @@ ${ICON_PLIST_FRAGMENT}
 </plist>
 EOF
 fi
+
+if [ -n "$HOB_ASSETS" ]; then
+  cp -R "$HOB_ASSETS/hob-assets" "$APP_DIR/hob-assets"
+fi
+for index in "${!HOB_KEYS[@]}"; do
+  plutil -insert "${HOB_KEYS[$index]}" -string "${HOB_VALUES[$index]}" "$APP_DIR/Info.plist" \
+    || die "conflicting Info.plist key: ${HOB_KEYS[$index]}"
+done
 
 if [ -n "$PRIVACY_MANIFEST" ]; then
   [ -f "$PRIVACY_MANIFEST" ] || die "PrivacyInfo.xcprivacy not found: $PRIVACY_MANIFEST"

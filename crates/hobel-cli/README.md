@@ -238,3 +238,50 @@ Place the named resources in the app's Android resources. IDs are unique within 
 All entries and capabilities are off by default. Set `alarms = true` for reminders and additionally `exact_alarms = true` for exact reminders. Set `alarm_clock = true` for an independent alarm clock; it does not require the reminder options. `full_screen_alarms = true` requires `alarm_clock` and is for qualifying alarm apps. Android controls access to exact alarms and full-screen presentation; Play distribution may require declarations for these capabilities.
 
 `hobel run -d android`, `hobel build apk` and `hobel build aab` apply the same configuration. The direct Android script does not read `Hobel.toml`: pass each entry as JSON with repeatable `--app-shortcut` or `--home-widget`, and select capabilities with `--alarms`, `--exact-alarms`, `--alarm-clock` and `--full-screen-alarms`.
+
+## Bundling dependency assets and native code
+
+`hobel build` reads optional Cargo package metadata for the selected app and
+its transitive runtime dependencies. An example build includes direct dev
+dependencies too. Android and iOS `hobel run` use the same packaging path.
+Each crate can declare the parts it needs in its own `Cargo.toml`.
+
+```toml
+[package.metadata.hobel.assets]
+"camera.icon" = "images/camera.png"
+
+[package.metadata.hobel.android]
+permissions = ["CAMERA"]
+deny_permissions = ["READ_CONTACTS"]
+min_sdk = 28
+kotlin_src = ["android/src"]
+gradle = ["org.example:bridge:1.0"]
+
+[package.metadata.hobel.ios]
+swift_src = ["ios/Camera.swift"]
+frameworks = ["AVFoundation"]
+
+[package.metadata.hobel.ios.plist]
+NSCameraUsageDescription = "Scan a barcode"
+```
+
+Paths must resolve inside the declaring package. Include these files when
+publishing the crate. Use globally unique asset IDs. Builds fail on duplicate
+IDs, conflicting permission requests, conflicting Gradle versions or conflicting
+plist values. The highest Android SDK requirement wins. An explicitly lower
+`[build.android].min_sdk` in `Hobel.toml` or a lower custom Android manifest
+minimum causes an error. Qualify permissions outside `android.permission`.
+
+The optional Gradle list contains fixed Maven coordinates (replace the example
+with a published module). It requires `gradle` on PATH and resolves JVM JARs
+from Google and Maven Central for Kotlin compilation and D8. AAR resources
+require an Android Gradle app. Swift sources are individual files compiled
+together with the Apple SDK. Extra plist entries are strings with identifier
+keys and cannot replace generated keys. Review dependency permissions and
+native code before distribution.
+
+The version 1 `manifest.json` maps each logical ID to a BLAKE3 hex filename
+under `blake3`. Equal contents share a file beside the manifest. Desktop
+profile and web output directories use `hob-assets/<package>/`. Android
+uses `assets/hob-assets/`, macOS uses `Contents/Resources/hob-assets/` and
+iOS uses `hob-assets/` in the app bundle. Read assets off the UI thread.
