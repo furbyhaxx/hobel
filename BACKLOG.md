@@ -6,3 +6,4 @@
 - B-0043 bug P1 — Preserve resume intent when acknowledging a transient audio interruption → .project/backlog/B-0043-transient-pause-intent.md
 - B-0044 bug P2 — Keep the Android playback clock stable across metadata updates → .project/backlog/B-0044-android-metadata-clock.md
 - B-0045 feature P2 — Let apps choose Android system bar icon contrast independently of system theme → .project/backlog/B-0045-android-bar-icon-contrast.md
+- B-0046 chore P2 — Verify mobile gestures, live edits and physical frame cadence → .project/backlog/B-0046-mobile-device-verification.md

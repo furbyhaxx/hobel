@@ -5,15 +5,15 @@ document:
   title: "iOS text-input polish, native platform-view contract, and mobile process restoration"
   description: "Finish iOS UITextInput selection handles, loupe, floating cursor, and autofill; define a clean native platform-view vs texture-producer contract; add off-frame-loop ephemeral process state restoration."
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T14:52:18+01:00"
+  updated_at: "2026-12-22T13:27:05+01:00"
   created_by: "nukii"
-  updated_by: "nukii"
+  updated_by: "agent"
   changelog:
-    - revision: 1
-      reason: "Initial plan derived from RES-ui-framework-landscape-2026 (Flutter mobile polish)"
-      changes: ["Created PLAN-0008 covering iOS UITextInput selection polish, platform views, and state restoration"]
+    - revision: 2
+      reason: "Align mobile references with v0.0.29"
+      changes: ["Refer directly to the shipped APIs and remaining device checks"]
 ---
 
 # iOS text-input polish, native platform-view contract, and mobile process restoration
@@ -48,7 +48,7 @@ Hobel apps on iOS and Android feel indistinguishable from first-party native app
 
 - [ ] Audit and complete UTF-16 geometry callbacks in `crates/hobel/src/platform/ios/text/input.rs`: `firstRectForRange:`, `caretRectForPosition:`, `selectionRectsForRange:`, `closestPositionToPoint:`, and `characterRangeAtPoint:` — including wrapped lines, RTL/bidi runs, and scrolled containers.
 - [ ] Implement `beginFloatingCursorAtPoint:`, `updateFloatingCursorAtPoint:`, and `endFloatingCursor` so spacebar trackpad scrubbing moves the caret smoothly with Hobel's live caret rendering and haptic ticks.
-- [ ] Add touch selection handles and magnifying loupe overlay in `hobel-kit` mobile controls (`crates/hobel-kit/src/mobile/`), driven by `GestureArena` (`PLAN-0007`) with edge auto-scrolling while dragging a handle.
+- [ ] Add touch selection handles and magnifying loupe overlay in `hobel-kit` mobile controls (`crates/hobel-kit/src/mobile/`), driven by the gesture arena with edge auto-scrolling while dragging a handle.
 - [ ] Map `ImePurpose` to `UITextContentType` (username, password, one-time-code, email, URL, credit-card) and verify `UIEditMenuInteraction` positioning avoids notches, dynamic island, and keyboard inset.
 - [ ] Add automated unit tests in `crates/hobel/src/platform/ios/text/tests.rs` for UTF-16 surrogate pairs, bidi selection rects, floating cursor state transitions, and deferred trait reloads.
 

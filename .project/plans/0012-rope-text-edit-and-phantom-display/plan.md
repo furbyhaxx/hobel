@@ -5,15 +5,15 @@ document:
   title: "Rope-backed TextEdit and DisplayMap phantom-text affinity"
   description: "Back hobel-edit TextEdit with a rope/sum-tree for 50+ KB and multi-MB documents, add delta-based grouped undo and incremental line invalidation, and extend DisplayMap with phantom-text affinity for inlay hints, inline completions, and diagnostics."
   status: "draft"
-  revision: 1
+  revision: 2
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-10T14:52:18+01:00"
+  updated_at: "2026-12-22T13:27:05+01:00"
   created_by: "nukii"
-  updated_by: "nukii"
+  updated_by: "agent"
   changelog:
-    - revision: 1
-      reason: "Initial plan derived from RES-ui-framework-landscape-2026 (Floem editor-core/phantom_text, Freya RopeEditor)"
-      changes: ["Created PLAN-0012 covering rope-backed TextEdit, grouped delta undo, and phantom-text DisplayMap"]
+    - revision: 2
+      reason: "Align mobile references with v0.0.29"
+      changes: ["Refer directly to the shipped APIs and remaining device checks"]
 ---
 
 # Rope-backed TextEdit and DisplayMap phantom-text affinity
@@ -61,7 +61,7 @@ Today `TextEdit` stores a contiguous `String` and reshapes the full buffer on ed
 **Goal:** only reshape dirty paragraphs/lines when editing a large document.
 
 - [ ] Track dirty line/paragraph ranges from each `EditDelta` in `TextEdit`.
-- [ ] In `crates/hobel/src/runtime/commit/text_layout.rs` and `crates/hobel-kit/src/code_editor/`, shape and cache paragraphs independently (bounded LRU in entries and bytes) and mount only visible + overscan lines via `virtual_rows` / `PLAN-0011`.
+- [ ] In `crates/hobel/src/runtime/commit/text_layout.rs` and `crates/hobel-kit/src/code_editor/`, shape and cache paragraphs independently (bounded LRU in entries and bytes) and mount only visible + overscan lines via `virtual_rows` or `virtual_sections`.
 - [ ] Measure `--profile perf` paired runs on a 500 KB note and a 2 MB Rust file: target < 1 ms CPU per keystroke at 120 Hz.
 
 **Tests:**
