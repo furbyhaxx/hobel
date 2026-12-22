@@ -270,6 +270,13 @@ fn serve(
 ) -> io::Result<()> {
     stream.set_nodelay(true)?;
     stream.set_write_timeout(Some(TIMEOUT))?;
+    if let Err(err) = sources.verify_mobile_build() {
+        let message =
+            "Literal sources changed or became unavailable during packaging. Restart hobel run.";
+        eprintln!("hobel run: {message}");
+        stream.write_all(&sources::Content::default().frame(Some(message), &BTreeMap::new())?)?;
+        return Err(err);
+    }
     let watcher = watch(sources, signal);
     let interval = if watcher.is_ok() {
         Duration::from_secs(1)

@@ -228,3 +228,80 @@ fn mobile_watcher_keeps_last_good_values_across_structural_changes() {
     drop(server);
     fs::remove_file(path).expect("cleanup");
 }
+
+#[test]
+fn stale_mobile_build_gets_only_a_diagnostic_then_disconnects() {
+    let fixture = Fixture::new();
+    let mut files = fixture.sources();
+    let path = fixture.0.with_extension("rs");
+    fs::write(&path, "fn before() {}").expect("source");
+    files.literals.push(path.clone());
+    files.mobile_baseline = Some(files.literal_snapshot().expect("baseline"));
+    let server = TokenServer::start(files).expect("start before packaging");
+    fs::write(&path, "fn during() {}").expect("edit during packaging");
+    let mut session = connect(&server, &server.secret);
+    session.get_mut().write_all(b"L").expect("capability");
+    let mut line = String::new();
+    session.read_line(&mut line).expect("diagnostic");
+    assert!(line.contains("Restart hobel run"), "{line}");
+    assert!(!line.contains("one"));
+    fs::write(&path, "fn before() {}").expect("revert after packaging");
+    assert_eq!(session.read_line(&mut line).expect("disconnected"), 0);
+    drop(server);
+    fs::remove_file(path).expect("cleanup");
+}
+
+#[test]
+fn reverted_source_with_new_timestamp_invalidates_mobile_build() {
+    let fixture = Fixture::new();
+    let mut files = fixture.sources();
+    let path = fixture.0.with_extension("rs");
+    fs::write(&path, "fn original() {}").expect("source");
+    files.literals.push(path.clone());
+    files.mobile_baseline = Some(files.literal_snapshot().expect("baseline"));
+    files.verify_mobile_build().expect("unchanged");
+    fs::write(&path, "fn modified() {}").expect("edit");
+    fs::write(&path, "fn original() {}").expect("revert");
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .expect("open")
+        .set_modified(std::time::SystemTime::now() - Duration::from_secs(60))
+        .expect("stamp");
+    assert!(files.verify_mobile_build().is_err());
+    fs::remove_file(path).expect("cleanup");
+}
+
+#[test]
+fn mobile_sources_must_stay_beneath_the_config_directory() {
+    let fixture = Fixture::new();
+    let outside = Fixture::new();
+    let mut files = fixture.sources();
+    let path = outside.0.with_extension("rs");
+    fs::write(&path, "fn outside() {}").expect("source");
+    files.literals.push(path.clone());
+    assert!(files.literal_snapshot().is_err());
+    fs::remove_file(path).expect("cleanup");
+}
+
+#[cfg(unix)]
+#[test]
+fn mobile_sources_recheck_replaced_parent_symlinks() {
+    let fixture = Fixture::new();
+    let outside = Fixture::new();
+    let mut files = fixture.sources();
+    let dir = fixture.0.with_extension("src");
+    fs::create_dir(&dir).expect("directory");
+    let path = dir.join("lib.rs");
+    fs::write(&path, "fn original() {}").expect("source");
+    files.literals.push(path.clone());
+    files.mobile_baseline = Some(files.literal_snapshot().expect("baseline"));
+    fs::remove_file(&path).expect("remove file");
+    fs::remove_dir(&dir).expect("remove directory");
+    let parent = outside.0.parent().expect("outside");
+    fs::write(parent.join("lib.rs"), "fn outside() {}").expect("source");
+    std::os::unix::fs::symlink(parent, &dir).expect("linked parent");
+    assert!(files.literal_snapshot().is_err());
+    fs::remove_file(&dir).expect("cleanup");
+    fs::remove_file(parent.join("lib.rs")).expect("cleanup");
+}

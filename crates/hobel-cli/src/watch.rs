@@ -9,7 +9,7 @@ use std::time::SystemTime;
 pub(crate) const SKIP_DIRS: &[&str] = &["target", ".git", "__pycache__", "node_modules"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct FileStamp {
+pub(crate) struct FileStamp {
     len: u64,
     modified: Option<SystemTime>,
     #[cfg(unix)]
@@ -23,7 +23,7 @@ struct FileStamp {
 }
 
 impl FileStamp {
-    fn from_path(path: &Path) -> io::Result<Self> {
+    pub(crate) fn from_path(path: &Path) -> io::Result<Self> {
         let meta = fs::metadata(path)?;
         Ok(Self::from_meta(&meta))
     }

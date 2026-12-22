@@ -95,6 +95,10 @@ The mobile watcher checks up to 4 MiB of registered Rust sources in total.
 A structural edit keeps the previous UI and requests a fresh `hobel run`.
 Restart for changes outside registered inputs. Release builds skip this channel.
 
+### Mobile literal sessions
+
+For Android debug runs and the iOS Simulator, wait for the app to connect before editing registered Rust files. The CLI compares their contents and file metadata with the snapshot from before packaging. If the sources changed or became unavailable, the CLI closes the reload channel and asks you to rerun `hobel run`. No overrides from the stale session are sent. Keep all registered files beneath the directory containing `Hobel.toml`. The CLI checks each resolved literal path again on every read.
+
 ## Inspect a running app
 
 ```sh
