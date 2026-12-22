@@ -1,16 +1,16 @@
 ---
 name: "hobel-performance"
-description: "Measure, diagnose, and optimize Hobel application performance: 120 Hz frame pacing, scroll/input jank, cold-start latency, idle CPU/GPU drain, paint-reuse mismatches, and memory/cache footprint. Use on top of the hobel skill (and alongside rust-performance) for a Hobel optimization pass, stutter/hitch diagnosis, slow startup, high idle memory/battery use, or pre-release performance audit using hobel audit, HOBEL_PAINT_KEEP_STRICT=1, --profile perf paired medians, --trace, and scripts/motion-audit."
+description: "Measure, diagnose, and optimize Hobel application performance: 120 Hz frame pacing, mixed virtual viewports, anchored overlays, scroll/input jank, cold-start latency, idle CPU/GPU drain, paint-reuse mismatches, and memory/cache footprint. Use on top of the hobel skill (and alongside rust-performance) for a Hobel optimization pass, stutter/hitch diagnosis, slow startup, high idle memory/battery use, or pre-release performance audit using hobel audit, HOBEL_PAINT_KEEP_STRICT=1, --profile perf paired medians, --trace, and scripts/motion-audit."
 license: "MIT"
 compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot"
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   created: "2026-12-13T20:48:00+01:00"
   updated: "2026-12-13T20:48:00+01:00"
   verified: "2026-12-13"
   owner: "hobel"
   delete-when: "Hobel performance tooling or profiling workflows materially change without refreshing this skill."
-  keywords: "hobel,performance,120hz,profiling,jank,startup,cold-start,idle,memory,paint-reuse,motion-audit,live-values,virtual-rows"
+  keywords: "hobel,viewport-benchmark,section-geometry,performance,120hz,profiling,jank,startup,cold-start,idle,memory,paint-reuse,motion-audit,live-values,virtual-rows"
 ---
 
 # Hobel Performance
@@ -45,6 +45,12 @@ General Hobel conventions live in `hobel`; general Rust CPU/RSS profiling (`samp
    - Change one lever at a time and re-measure on the identical workload.
 4. **Verify correctness and keep the proof:**
    - Re-run `hobel audit --strict`, `hobel test --headless` (`HOBEL_PAINT_KEEP_STRICT=1`), and `scripts/motion-audit` (when touching motion), and report before/after paired medians plus any remaining gap.
+
+### Mixed scrolling and live edits
+
+- Inspect `Runtime::section_geometry(stack_key, section_index)` after a frame. Check mounted ranges, visible extent and pinned overlap across jumps and height changes. Apply `.virtual_rows_version(...)` only when the version changes with key order and membership.
+- In a Hobel checkout run `cargo run --profile perf -p mobile-lab --example viewport_bench --features hobel/tooling` and `bash scripts/motion-audit/run.sh target/motion-audit sections`. Compare paired frame times, peak nodes and commit counts. A follower should move without additional commits or layout. Verify hits and accessibility after scrolling it out of the clip.
+- For debug reload, time the edited file through the first `App::on_frame_drawn` containing the new value. Report detection, socket delivery and rendering separately where available. Display scanout and physical refresh cadence need device measurements.
 
 ### Read on demand
 

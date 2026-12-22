@@ -1,16 +1,16 @@
 ---
 name: "hobel-mobile"
-description: "Build and ship polished Android, iOS, and Wear OS mobile apps with Hobel: mobile Scaffold, NavigationBar, TopAppBar, BottomSheet detents, PullToRefresh, SwipeActionRow, WearScaffold, Navigator with predictive back and edge swipe, safe-area vs animated keyboard insets, haptics, IME, Android OS capabilities (SAF pickers, camera, AAudio/MediaControls, Keystore, biometrics, location, share, Custom Tabs OAuth, Direct Boot alarms, home widgets, app shortcuts, JobScheduler), and APK/AAB/AAR or iOS IPA/XCFramework packaging. Use on top of the hobel skill whenever building mobile UI, touching android_main!, AndroidManifest.xml, mobile capabilities in Hobel.toml, Wear OS screens, or Android/iOS builds."
+description: "Build and ship polished Android, iOS, and Wear OS mobile apps with Hobel: on-device debug reload, gesture arbitration, stylus input, mobile Scaffold, NavigationBar, TopAppBar, BottomSheet detents, PullToRefresh, SwipeActionRow, WearScaffold, Navigator with predictive back and edge swipe, safe-area vs animated keyboard insets, haptics, IME, Android OS capabilities (SAF pickers, camera, AAudio/MediaControls, Keystore, biometrics, location, share, Custom Tabs OAuth, Direct Boot alarms, home widgets, app shortcuts, JobScheduler), and APK/AAB/AAR or iOS IPA/XCFramework packaging. Use on top of the hobel skill whenever building mobile UI, touching android_main!, AndroidManifest.xml, mobile capabilities in Hobel.toml, Wear OS screens, or Android/iOS builds."
 license: "MIT"
 compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot"
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   created: "2026-12-13T20:48:00+01:00"
   updated: "2026-12-15T17:05:00+01:00"
   verified: "2026-12-15"
   owner: "hobel"
   delete-when: "Hobel mobile hosts or APIs materially change without refreshing this skill."
-  keywords: "hobel,mobile,android,ios,wear-os,scaffold,bottom-sheet,predictive-back,insets,ime,apk,aab,aar,ipa,xcframework"
+  keywords: "hobel,dev-reload,gesture-arbitration,stylus,adb-reverse,mobile,android,ios,wear-os,scaffold,bottom-sheet,predictive-back,insets,ime,apk,aab,aar,ipa,xcframework"
 ---
 
 # Hobel Mobile (Android, iOS, Wear OS)
@@ -36,6 +36,13 @@ General Hobel architecture, layout, theming, and headless verification live in t
    - Fast loop: `hobel test --headless` (`TestApp::phone`, `TestApp::tablet`, `TestApp::watch`, `TestApp::foldable_book`, `TestApp::foldable_tabletop` + `a11y_issues()`), `hobel run --mobile phone` (`F8` toggles 300 pt soft keyboard), and `--snap` with `--mobile phone --safe-area ... --keyboard 300`.
    - Real Android check: `hobel doctor --android`, `hobel run -d android`, `hobel logs`, and TalkBack / rotation / keyboard verification.
    - Live app evidence: after attaching to the debug app, run `hobel inspect -d "$serial" --tap key:editor --type 'Sample' --settle --screenshot after.png`. Use `--burst motion.png` with a tap or swipe for motion, or `--script flow.json` for multiple steps on one connection. On iOS Simulator, use `-d ios-simulator`.
+
+### Device development and input
+
+- In `Hobel.toml`, configure `[run]` keys `tokens`, `reload_assets` or `literals`. Register `AppHandle::watch_dev_reload` from `App::on_ready`. Run `hobel run -d android`, `hobel run -d <serial>` or, on a Mac, `hobel run -d simulator`. Keep the CLI attached. See [mobile packaging](references/ios-and-packaging.md) for authentication, source validation, build fingerprints and Swift bridges.
+- For Android device setup, Kotlin bridges, Gradle dependencies and stylus samples, see [Android capabilities](references/android-capabilities.md). Rebuild the Kotlin host and native library together after updating Hobel.
+- Start with ordinary axis routing. Use `.touch_gesture_priority(1)` to resolve same-axis competition, `.touch_gesture_team(7)` on cooperating two-finger handlers and `.coordinated_scroll()` on a bounded inner vertical list for handoff. Handle cancellation. Test the same drag in each direction and check which recognizer wins with `hobel inspect --device android:<serial> --gestures --swipe 144,410,145,220`.
+- The `examples/mobile-lab` journal exercises a horizontal picker inside a long vertical feed. Expand a record and change its theme, region or title. Check that the selected site and expanded record survive.
 
 ### Read on demand
 
@@ -94,5 +101,5 @@ pub fn mobile_view(s: &MobileState, cx: &mut Cx<MobileState>) -> El {
 - **Android ABI & minSdk:** `arm64-v8a` and `x86_64` only (`armeabi-v7a` unsupported), `minSdk = 26`.
 - **Android IME & forms:** `El::autofill` exposes explicitly hinted `.on_edit(...)` fields to the enabled Android autofill service; use `.role("form")` to separate forms and `El::on_submit` or a default button to signal submission. `Autofill::Off` excludes a field. Native selection handles, magnifier, floating Cut/Copy/Paste + spelling replacement/Learn toolbar, system `SpellCheckerSession` (with Hunspell fallback via `hobel_spell::registered`), `InputMode`, `ImePurpose::Terminal` on an `El::ime_cursor` caret (keyboard without suggestions, autocorrect or learning), BiDi, and opt-in `El::on_ime_content` rich attachment insertion (`InputConnection.commitContent` with `TestApp::commit_ime_content`) work.
 - **Remote push & specialized hardware:** `hobel_notify::push` provides a Play-Services-free Android push seam (`register_unified_push` / `unregister_unified_push` + `HobelUnifiedPush.kt`, plus optional `HobelFirebaseMessagingService.kt` template). BLE/NFC/sensors/payments (`B-0004`) are not built in; add app-local Kotlin under `<crate>/android/src/` (`build.android.kotlin_src`) when required.
-- **No mobile hot reload yet** (`PLAN-0009`): iterate on desktop with `hobel run --mobile phone`. For live Android and iOS inspection, see “Attach the live inspector” in the Hobel skill's CLI reference.
+- **Live edits** work on debug Android and iOS Simulator launches. Structural changes require relaunch. Physical iPhone reload requires a separate paired USB bridge. Release builds skip the reload channel.
 - **iOS gaps:** `hobel-media` and `hobel-notify` compile to unsupported/no-op stubs on iOS (`B-0003`); `app_shortcuts`, `home_widgets`, and `alarms` are Android-only.

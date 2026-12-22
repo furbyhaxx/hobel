@@ -1,16 +1,16 @@
 ---
 name: "hobel"
-description: "Build, style, optimize, and verify cross-platform Rust UI applications with Hobel, hobel-kit, and hobel-cli across desktop (macOS, Windows, Linux), mobile (Android, iOS, Wear OS), and WebAssembly. Use whenever scaffolding a Hobel app, editing Hobel.toml or [patch.crates-io] pins, writing plain-Rust views with El/Tx/Cx, Taffy layout, hobel-kit components, springs, accessibility, or verifying UI headlessly with hobel screenshot, TestApp, and hobel audit. Deep dives live in sibling skills hobel-mobile, hobel-fluent, hobel-islands, hobel-graphics, hobel-preview, and hobel-performance."
+description: "Build, style, optimize, and verify cross-platform Rust UI applications with Hobel, hobel-kit, and hobel-cli across desktop (macOS, Windows, Linux), mobile (Android, iOS, Wear OS), and WebAssembly. Use whenever scaffolding a Hobel app, editing Hobel.toml or [patch.crates-io] pins, configuring dependency assets or debug reload, resolving gesture conflicts, building mixed virtual viewports and anchored overlays, writing plain-Rust views with El/Tx/Cx, Taffy layout, hobel-kit components, springs, accessibility, or verifying UI headlessly with hobel screenshot, TestApp, and hobel audit. Deep dives live in sibling skills hobel-mobile, hobel-fluent, hobel-islands, hobel-graphics, hobel-preview, and hobel-performance."
 license: "MIT"
 compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot"
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   created: "2026-12-13T20:48:00+01:00"
   updated: "2026-12-13T20:48:00+01:00"
   verified: "2026-12-13"
   owner: "hobel"
   delete-when: "Hobel ships built-in compiler/LSP guidance that supersedes this skill."
-  keywords: "hobel,hobel-kit,hobel-cli,rust,ui,gui,wgpu,taffy,parley,accesskit,springs,cross-platform,desktop,android,ios,wasm,webgpu"
+  keywords: "hobel,virtual-sections,gesture-arbitration,anchor-follower,dev-reload,hobel-kit,hobel-cli,rust,ui,gui,wgpu,taffy,parley,accesskit,springs,cross-platform,desktop,android,ios,wasm,webgpu"
 ---
 
 # Building Applications with Hobel
@@ -34,6 +34,11 @@ This skill sits on top of the `rust` skill and pairs with `ui-ux-design`, `ui-ux
    - Zero-recompile live TSX/JSX GPU UI previews, visual choice rounds, or custom preview players: load `hobel-preview`.
 4. **Build responsive, accessible, 120 Hz UI.** Use explicit `.key(..)` strings, `Cx::layout_size` for dimensions, `Live<T>` + `Tx::live_only()` for continuous motion, `El::virtual_rows` / `hobel::memo` for large lists, `hobel_kit::root(body, overlays)` for popovers/dialogs/menus/toasts, semantic `role`/`label` on custom controls, and respect `Cx::system_dark()`, `Cx::is_reduced_motion()`, `Cx::system_text_scale()`, and `Cx::safe_area()`.
 5. **Run the verification gate before calling work done.** Run `hobel check --pins-only`, `hobel audit --strict`, `hobel test --headless`, and render + inspect headless PNG/tree output (`hobel screenshot -o preview.png --tree`). For a measured jank, cold-start, or memory pass, load `hobel-performance`.
+
+### Choose the relevant workflow
+
+- For a feed mixing grids, variable-height rows and pinned headers, use `El::virtual_sections` and `ScrollSection`. Keep row keys stable across sections. For controls that follow a scrolling row, mount an `anchor_follower` outside the clip. See [core architecture](references/core-architecture.md) for placement, nested scrolling and gesture arbitration.
+- For Rust debug edits, use `[run]` in `Hobel.toml` and register one callback on ready. See [setup and CLI](references/setup-and-cli.md) for theme tokens, assets, `dev_literal!`, inspector traces and Cargo dependency packaging. Use `hobel-mobile` for the device launch steps.
 
 ### Read on demand
 

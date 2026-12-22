@@ -1,7 +1,15 @@
 {
   "schema_version": 1,
-  "description": "Trigger routing evaluation queries for the hobel skill family (hub + 4 satellites), split 60/40 into train and validation.",
+  "description": "Trigger routing evaluation queries for the hobel skill family (hub + 6 satellites), split into training and validation sets.",
   "train": [
+    {
+      "query": "Use Hobel to reload registered Rust literals on an Android emulator over adb reverse and inspect touch gesture arbitration.",
+      "expected_skills": ["hobel", "hobel-mobile"]
+    },
+    {
+      "query": "Measure anchored popover drift and mixed virtual section frame times in Hobel.",
+      "expected_skills": ["hobel", "hobel-performance"]
+    },
     {
       "query": "Scaffold a new cross-platform Rust note-taking app with Hobel targeting desktop and web, and set up Hobel.toml and Cargo.toml pins.",
       "expected_skills": ["hobel"]

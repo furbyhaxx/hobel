@@ -4,13 +4,13 @@ description: "Build and serve zero-recompile live GPU UI previews, clickable des
 license: "MIT"
 compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot"
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   created: "2026-12-21T16:45:00+01:00"
   updated: "2026-12-21T16:45:00+01:00"
   verified: "2026-12-21"
   owner: "hobel"
   delete-when: "hobel-preview APIs or CLI flags materially change without refreshing this skill."
-  keywords: "hobel,hobel-preview,preview,tsx,jsx,hot-reload,sse,wasm,widgets,custom-widgets,design-round,questionnaire,answers.jsonl,fluent,islands"
+  keywords: "hobel,tsx-player,hobel-preview,preview,tsx,jsx,hot-reload,sse,wasm,widgets,custom-widgets,design-round,questionnaire,answers.jsonl,fluent,islands"
 ---
 
 # Hobel Preview (Zero-Recompile Live GPU UI Previews)
@@ -18,6 +18,8 @@ metadata:
 `hobel preview` renders real Hobel GPU widgets from TSX/JSX/TS/JS files in a browser (cached `wasm32` player + SSE hot reload) or native desktop window (`--desktop`) without recompiling Rust per UI edit. The CLI precompiles scripts to `.psbc` bytecode on the host and pushes updates to the running player in milliseconds while keeping user input alive in Rust.
 
 Use this skill on top of `hobel` whenever building clickable UI prototypes, visual choice rounds, questionnaires, or app-specific custom preview players.
+
+For Rust app edits using `Hobel.toml`, `watch_dev_reload` or `dev_literal!`, use the `hobel` skill and `hobel run`. The preview player watches TSX and JavaScript over SSE and has its own state and reload behavior.
 
 ## Workflow
 

@@ -101,7 +101,9 @@ package = "my-app"
 bin = "my-app"
 features = []
 mode = "auto"            # auto | hot | restart
-# tokens = "tokens.json" # desktop debug, restart or hot mode
+# tokens = "tokens.json" # debug desktop, Android or iOS Simulator
+# reload_assets = ["icons/mark.svg"]
+# literals = ["src/lib.rs"]
 port = 18745
 web_port = 8080
 patch = ["src/view.rs", "src/ui/**/*.rs", "src/main.rs"]
@@ -233,17 +235,21 @@ hobel preview --catalog
 - Custom widgets work in two modes: zero-compile TSX modules (`--widgets ./widgets.tsx` or local `widgets.tsx`, imported via `@hobel/widgets`) and custom Rust widgets via `hobel_preview::PreviewApp::with_widget(...)` + `--player <crate>`.
 - `@hobel/preview` exports `submit(payload)` (appends JSONL to `--answers`), `draft(payload)`, `fieldValue(key)`, `setFieldValue(key, value)`, `notify(msg)`, `theme()`, `viewport()`, and `dark()`.
 
+## Debug reload for Rust apps
+
 Desktop hot mode uses native filesystem notifications with periodic reconciliation and a polling fallback. Rust function-body patches still use the AST guard and compiler. Structural edits restart the app.
 
 To refresh a theme without recompiling, set `[run]` key `tokens = "tokens.json"` or `tokens = "theme.toml"` in `Hobel.toml`. Create a flat JSON object or TOML table of string values in that relative file (65,536 bytes maximum). Register `AppHandle::watch_dev_tokens` from `App::on_ready` and return true from its callback when visible state changes. The desktop default debug profile receives the initial snapshot and later valid edits over authenticated loopback. Invalid edits leave the last valid snapshot in place. For an existing `App`, capture `let handle = app.handle();` before `app.on_ready(move |_| handle.watch_dev_tokens(apply)).run();`. Use a function `apply(&mut State, &std::collections::BTreeMap<String, String>) -> bool` that validates all values before mutating app state.
 
 For binary assets add `reload_assets = ["icons/mark.svg"]` under `[run]` (32 files, 768 KiB total). Use `AppHandle::watch_dev_reload` instead of `watch_dev_tokens`, store a clone of the `&hobel::DevReload` snapshot in app state, access `.tokens()` or `.asset("icons/mark.svg")` and optionally append `.children(state.dev.overlay())` to the root for reload status and errors. Decode on a worker with bounded decoded pixels.
 
-For desktop compiler-free Rust literals, set `literals = ["src/lib.rs"]` under `[run]`. Store the full `watch_dev_reload` snapshot and use `hobel::dev_literal!(s.dev, "gap", 12.0f32)` in an ordinary expression. Use unique stable string IDs and string or explicitly typed numeric defaults. Registered literal sessions run `cargo check` before handing Rust-only fallback edits to the compiler. A failed check keeps the running state and reports the first error in `DevReload::overlay`. See `examples/mobile-lab`.
+For compiler-free Rust literals, set `literals = ["src/lib.rs"]` under `[run]`. Store the full `watch_dev_reload` snapshot and use `hobel::dev_literal!(s.dev, "gap", 12.0f32)` in an ordinary expression. Use unique stable string IDs and string or explicitly typed numeric defaults. On desktop, registered literal sessions run `cargo check` before handing Rust-only fallback edits to the compiler. A failed check keeps the running state and reports the first error in `DevReload::overlay`. See `examples/mobile-lab`.
 
 ## Linux build prerequisites
 
 Desktop Linux links `libxkbcommon` and `libwayland-client` (`libxkbcommon-dev libwayland-dev` on Debian/Ubuntu, plus `libxkbcommon-x11-0` and `mesa-vulkan-drivers` for X11/Vulkan). Wayland-only apps can turn off default `x11` via `default-features = false` on `hobel`.
+
+For Android and iOS Simulator, use the same callback and debug inputs. A registered source edit during packaging invalidates the session. Restart for structural edits or after losing the connection. The mobile source budget is 4 MiB. Supported numeric suffixes are `i32`, `u32`, `usize`, `f32` and `f64`. Use the fully qualified macro outside other macros.
 
 ### Packaging Cargo dependencies
 

@@ -2,9 +2,9 @@
 
 Read this reference when configuring manifests, signing, building release APKs/AABs, embedding the Android AAR in Gradle, or bundling iOS `.app`/`.ipa`/XCFramework artifacts.
 
-## Android packaging (`hobel-cli` — Gradle-free)
+## Android packaging with hobel-cli
 
-Prerequisites: JDK 17+, Kotlin CLI (`kotlinc`), Python 3.10+, Android SDK (`ANDROID_HOME`, platform 35+, build-tools 36.0.0, NDK 28+), and Rust targets (`aarch64-linux-android`, `x86_64-linux-android`). Verify with `hobel doctor --android`.
+Only declared Gradle dependencies need Gradle. The standard packager uses the SDK tools directly. Prerequisites include JDK 17+, Kotlin CLI (`kotlinc`), Python 3.10+, Android SDK (`ANDROID_HOME`, platform 35+, build-tools 36.0.0, NDK 28+), and Rust targets (`aarch64-linux-android`, `x86_64-linux-android`). Verify with `hobel doctor --android`.
 
 ```sh
 hobel run -d android                                         # build, install, launch, stream logcat
@@ -33,7 +33,7 @@ Copy the AAR into `libs/`, add `org.jetbrains.kotlin:kotlin-stdlib`, place Cargo
 
 ## iOS bundling and embedding
 
-Prerequisites: macOS with Xcode + iOS SDK (`aarch64-apple-ios`, `aarch64-apple-ios-sim`). Verify with `hobel doctor --ios`.
+Only declared Gradle dependencies need Gradle. The standard packager uses the SDK tools directly. Prerequisites include macOS with Xcode + iOS SDK (`aarch64-apple-ios`, `aarch64-apple-ios-sim`). Verify with `hobel doctor --ios`.
 
 ```sh
 hobel run -d ios
@@ -48,6 +48,12 @@ scripts/ios-lib examples/ios-hello       # produces target/ios/HobelView.xcframe
 - Standalone apps use `hobel::run` / `App::run`; embedded UIKit/SwiftUI views use `hobel::ios::view` / `ios/HobelView/` Swift package over `CAMetalLayer` + `CADisplayLink`.
 - iOS supports `Cx::safe_area()`, `system_dark()`, `system_text_scale()`, `accent()`, VoiceOver (`UIAccessibilityElement`), status-bar scroll-to-top, haptics, `UIDocumentPickerViewController`, and universal links (`App::on_open_url`).
 - Note current iOS gaps: `hobel-media` and `hobel-notify` are stubbed (`B-0003`), and iOS `UITextInput` handles/loupe/floating cursor polish is in progress (`PLAN-0008`).
+
+## Android debug sessions
+
+The CLI checks the signed APK digest against the installed base APK, reinstalls when necessary and verifies the digest before launch. Keep USB debugging enabled. Root access is unnecessary. Use `hobel inspect --device android:<serial> --snapshot` with the same inspector token. Ctrl-C removes the session’s own reverse mapping. Set `HOBEL_ANDROID_UNOPTIMIZED_DEV=1` to trade runtime speed for faster initial builds.
+
+On x86_64 Android, Vulkan debug object names are disabled because the emulator driver can crash when a texture receives a label. Validation remains available.
 
 ## Pencil input
 
@@ -72,5 +78,3 @@ Declare individual `swift_src` files and `frameworks` in
 Use `[package.metadata.hobel.ios.plist]` for additional string values.
 Generated keys cannot be replaced. Look for `hob-assets/manifest.json`
 inside the iOS app bundle or in `Contents/Resources` on macOS.
-
-On x86_64 Android, Vulkan debug object names are disabled because the emulator driver can crash when a texture receives a label. Validation remains available.
