@@ -6,5 +6,6 @@ pub(super) mod fill;
 mod fill_resume_tests;
 #[cfg(test)]
 mod live_tail_tests;
+pub(super) mod geometry;
 pub(super) mod row_reorder;
 pub(super) mod window;

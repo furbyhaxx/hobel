@@ -16,6 +16,7 @@ pub(in crate::runtime) struct Band {
     state: State,
     pub(in crate::runtime) header: usize,
     pub(in crate::runtime) bottom_px: f32,
+    pub(in crate::runtime) overlap: f32,
     pub(in crate::runtime) shift: f32,
 }
 
@@ -173,6 +174,7 @@ impl RuntimeCore {
                     header: h,
                     state,
                     bottom_px,
+                    overlap: (top + shift + height - frame[0]).max(0.0),
                     shift,
                 },
             );

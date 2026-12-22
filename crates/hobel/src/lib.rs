@@ -609,6 +609,7 @@ pub use runtime::Pose;
 pub use runtime::PredictiveBack;
 pub use runtime::ResolvedTextStyle;
 pub use runtime::Runtime;
+pub use runtime::SectionGeometry;
 pub use runtime::SelectedText;
 pub use runtime::SelectionChange;
 pub use runtime::TextLine;

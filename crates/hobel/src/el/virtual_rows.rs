@@ -536,6 +536,7 @@ static NEXT_ROW_SOURCE_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::Ato
 pub(crate) struct RowSource {
     pub(crate) id: std::num::NonZeroU64,
     pub(crate) count: usize,
+    pub(crate) section_ends: Option<Rc<[usize]>>,
     pub(crate) key: Box<KeyFn>,
     pub(crate) build: Box<BuildFn>,
 }
@@ -561,6 +562,7 @@ impl RowSource {
         RowSource {
             id,
             count,
+            section_ends: None,
             key: Box::new(key_fn(move |s, i| key(state::<S>(s), i))),
             build: Box::new(move |s, i| build(state::<S>(s), i)),
         }
