@@ -196,11 +196,14 @@ fn parse_run_table(tbl: &dyn TableLike, path: &Path) -> Result<RunConfig, CliErr
     let mut cfg = RunConfig::default();
     if let Some(v) = tbl.get("tokens") {
         let file = Path::new(expect_str(v, "run.tokens", path)?);
-        if file.extension().and_then(|s| s.to_str()) != Some("json")
+        if !matches!(file.extension().and_then(|s| s.to_str()), Some("json" | "toml"))
+            || file.file_name().and_then(|name| name.to_str()).is_some_and(|name| {
+                ["Cargo.toml", "Hobel.toml", "rust-toolchain.toml", "config.toml"].iter().any(|reserved| name.eq_ignore_ascii_case(reserved))
+            })
             || file.components().any(|part| !matches!(part, std::path::Component::Normal(_) | std::path::Component::CurDir))
         {
             return Err(CliError::new(format!(
-                "{}: run.tokens requires a relative .json path beneath Hobel.toml",
+                "{}: run.tokens requires a relative theme .json or .toml path beneath Hobel.toml",
                 path.display()
             )));
         }

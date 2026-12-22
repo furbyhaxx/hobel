@@ -116,3 +116,19 @@ fn invalid_edits_do_not_produce_a_frame_and_newlines_remain_escaped() {
         b"{\"x\":\"a\\nb\"}\n"
     );
 }
+
+#[test]
+fn toml_tokens_are_flat_string_maps() {
+    let fixture = Fixture::new();
+    let file = fixture.0.with_extension("toml");
+    fs::write(&file, "accent = '#207060'").expect("theme");
+    assert_eq!(
+        snapshot(&file).expect("flat theme"),
+        b"{\"accent\":\"#207060\"}\n"
+    );
+    for invalid in ["[nested]\naccent = 'red'", "accent = 7", "accent = "] {
+        fs::write(&file, invalid).expect("edit");
+        assert!(snapshot(&file).is_err());
+    }
+    fs::remove_file(&file).expect("remove");
+}

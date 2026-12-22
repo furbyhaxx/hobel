@@ -5,15 +5,15 @@ document:
   title: "Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata"
   description: "Close the edit-to-visible gap below 100 ms for token/literal/asset changes, add device-selected Android/iOS dev tunnels to hobel CLI, and let crates declare bundled assets and native Kotlin/Swift bridges."
   status: "draft"
-  revision: 6
+  revision: 7
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T11:38:03+01:00"
+  updated_at: "2026-12-22T12:19:18+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 6
-      reason: "Verify JSON theme edits through the desktop app drain"
-      changes: ["Record state-preserving token delivery and separate remaining asset and literal work"]
+    - revision: 7
+      reason: "Extend the token channel across desktop run modes"
+      changes: ["Track TOML validation, source filtering and mobile receiver entry points"]
 ---
 
 # Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata
@@ -28,6 +28,7 @@ Editing a color token, spacing value, copy string, or bundled asset updates a ru
 - **Done** — Desktop hot mode watches known source directories in `crates/hobel-cli/src/dev/hot/changes.rs`. Ordinary edits reread only notified paths. A periodic scan covers missed events, polling covers unsupported hosts, and changes still go through `classify_change`.
 - **Done** — Desktop debug restart mode handles `[run] tokens` in `crates/hobel-cli/src/dev/tokens.rs`. The CLI excludes the configured JSON file from source changes, authenticates one loopback peer with a per-launch secret and delivers bounded string maps. Tests in `dev/tokens_tests.rs` cover stale peers, initial delivery, atomic edits, malformed values and size limits.
 - **Done** — `AppHandle::watch_dev_tokens` in `crates/hobel/src/app/dev_tokens.rs` queues the latest valid snapshot through `update_if`. The desktop debug journal accepted an accent edit after selecting Headland, expanding record 4 and scrolling. A real-time headless capture showed the new accent and preserved the scrolled, expanded row without a rebuild. See `examples/mobile-lab/README.md` for replay steps.
+- **Done** — Flat TOML themes use the same bounded string snapshot as JSON. Guarded hot mode excludes registered token paths during native refresh and periodic reconciliation. Mobile debug registration shares the receiver when a host supplies credentials.
 - **Now** — Slice 1: measure save-to-presentation latency, add asset and TOML support and implement compiler-free literal sites.
 - **Next** — Slice 2: Android `adb reverse` / iOS USB dev transport with build-ID verification and clean fallback.
 - **Later** — Slice 3: cross-crate asset, permission, and Kotlin/Swift bridge metadata discovery in `hobel-cli`.
@@ -57,8 +58,8 @@ Desktop Rust literal edits currently use the compiled patch or restart path. Mob
 **Goal:** deliver ≤ 50 ms theme/asset reload and ≤ 100 ms Rust literal-site updates without recompiling, while preserving Hobel's no-mandatory-macro tenet.
 
 - [ ] **Token & asset hot reload (zero macros):**
-  - [x] Watch the declared JSON token file in desktop debug restart mode.
-  - [ ] Watch TOML theme files and declared asset paths. Keep payload and decoded image memory bounded.
+  - [x] Watch JSON and TOML token files in desktop debug restart and hot modes.
+  - [ ] Watch declared asset paths. Keep payload and decoded image memory bounded.
   - Send `DevMessage::ReloadTokens` / `DevMessage::ReloadAsset { id, bytes, hash }` over a local-only dev socket; apply at frame boundary on the UI thread (file reads happen in `hobel-cli`, never on the app's UI thread).
 - [ ] **Opt-in literal-site table (dev builds only):**
   - Add a lightweight dev-only lookup table (`crates/hobel/src/hot_literals.rs`) keyed by `(file, line, col)` / stable site ID for scalar numbers, colors, and string literals (zero overhead in release builds where sites compile to plain constants).

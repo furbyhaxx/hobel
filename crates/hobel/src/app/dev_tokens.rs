@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use super::AppHandle;
 
 impl<S: 'static> AppHandle<S> {
-    /// Receive complete string-valued JSON theme snapshots from desktop
-    /// `hobel run` in restart mode with `[run] tokens = "tokens.json"`.
+    /// Receive complete string-valued JSON or TOML theme snapshots from
+    /// `hobel run` with `[run] tokens = "tokens.json"`.
     ///
     /// Call from [`App::on_ready`](super::App::on_ready) for one window. The first
     /// registration for that app wins, including across window recreation.
@@ -15,12 +15,24 @@ impl<S: 'static> AppHandle<S> {
     pub fn watch_dev_tokens(&self, apply: fn(&mut S, &BTreeMap<String, String>) -> bool) {
         #[cfg(all(
             debug_assertions,
-            any(target_os = "windows", target_os = "linux", target_os = "macos")
+            any(
+                target_os = "windows",
+                target_os = "linux",
+                target_os = "macos",
+                target_os = "android",
+                target_os = "ios"
+            )
         ))]
         desktop::start(self, apply);
         #[cfg(not(all(
             debug_assertions,
-            any(target_os = "windows", target_os = "linux", target_os = "macos")
+            any(
+                target_os = "windows",
+                target_os = "linux",
+                target_os = "macos",
+                target_os = "android",
+                target_os = "ios"
+            )
         )))]
         let _ = apply;
     }
@@ -28,13 +40,25 @@ impl<S: 'static> AppHandle<S> {
 
 #[cfg(all(
     debug_assertions,
-    any(target_os = "windows", target_os = "linux", target_os = "macos")
+    any(
+        target_os = "windows",
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "android",
+        target_os = "ios"
+    )
 ))]
 pub(super) use desktop::Session;
 
 #[cfg(all(
     debug_assertions,
-    any(target_os = "windows", target_os = "linux", target_os = "macos")
+    any(
+        target_os = "windows",
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "android",
+        target_os = "ios"
+    )
 ))]
 mod desktop {
     use std::io::{self, BufRead, BufReader, Read, Write};
@@ -72,6 +96,11 @@ mod desktop {
     }
 
     pub(super) fn start<S: 'static>(handle: &AppHandle<S>, apply: Apply<S>) {
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        let Some((addr, secret)) = crate::app::mobile_reload::credentials() else {
+            return;
+        };
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         let (Ok(addr), Ok(secret)) = (
             std::env::var("HOBEL_DEV_TOKENS_ADDR"),
             std::env::var("HOBEL_DEV_TOKENS_SECRET"),

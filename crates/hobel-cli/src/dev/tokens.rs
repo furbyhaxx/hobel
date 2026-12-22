@@ -22,21 +22,29 @@ const TIMEOUT: Duration = Duration::from_millis(500);
 const ADDR: &str = "HOBEL_DEV_TOKENS_ADDR";
 const SECRET: &str = "HOBEL_DEV_TOKENS_SECRET";
 
-pub(super) struct TokenServer {
+pub(crate) struct TokenServer {
     file: PathBuf,
-    addr: SocketAddr,
-    secret: String,
+    pub(crate) addr: SocketAddr,
+    pub(crate) secret: String,
     stop: Arc<AtomicBool>,
     wake: mpsc::SyncSender<()>,
     worker: Option<thread::JoinHandle<()>>,
 }
 
 impl TokenServer {
-    pub(super) fn for_run(cfg: &ResolvedRunConfig) -> Result<Option<Self>, CliError> {
+    pub(crate) fn for_mobile(cfg: &ResolvedRunConfig) -> Result<Option<Self>, CliError> {
+        Self::configured(cfg, !cfg.release)
+    }
+
+    pub(crate) fn for_run(cfg: &ResolvedRunConfig) -> Result<Option<Self>, CliError> {
+        Self::configured(cfg, !cfg.release && cfg.profile.is_none())
+    }
+
+    fn configured(cfg: &ResolvedRunConfig, enabled: bool) -> Result<Option<Self>, CliError> {
         let Some(relative) = &cfg.hobel_config.run.tokens else {
             return Ok(None);
         };
-        if cfg.release || cfg.profile.is_some() {
+        if !enabled {
             return Ok(None);
         }
         let base = cfg
@@ -55,7 +63,7 @@ impl TokenServer {
 
     fn start(base: &Path, path: &Path) -> io::Result<Self> {
         if !path.symlink_metadata()?.is_file() {
-            return Err(io::Error::other("expected a regular JSON file"));
+            return Err(io::Error::other("expected a regular token file"));
         }
         let file = strip_windows_verbatim(path.canonicalize()?);
         if !file.starts_with(strip_windows_verbatim(base.canonicalize()?)) {
@@ -110,6 +118,10 @@ impl TokenServer {
             wake,
             worker: Some(worker),
         })
+    }
+
+    pub(super) fn excluded_paths(&self) -> impl Iterator<Item = &PathBuf> {
+        std::iter::once(&self.file)
     }
 
     pub(super) fn exclude(&self, files: &mut Vec<(String, PathBuf)>) {
@@ -168,8 +180,23 @@ fn snapshot(path: &Path) -> io::Result<Vec<u8>> {
     if bytes.len() as u64 != meta.len() || path.metadata()?.modified()? != meta.modified()? {
         return Err(io::Error::other("file changed during read"));
     }
-    let tokens: BTreeMap<String, String> = serde_json::from_slice(&bytes)
-        .map_err(|_| io::Error::other("expected a JSON object of string values"))?;
+    let tokens: BTreeMap<String, String> = if path.extension().is_some_and(|ext| ext == "toml") {
+        let doc = std::str::from_utf8(&bytes)
+            .ok()
+            .and_then(|text| text.parse::<toml_edit::DocumentMut>().ok())
+            .ok_or_else(|| io::Error::other("invalid token TOML"))?;
+        doc.iter()
+            .map(|(name, item)| {
+                let value = item
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("expected flat TOML string values"))?;
+                Ok::<_, io::Error>((name.to_owned(), value.to_owned()))
+            })
+            .collect::<io::Result<_>>()?
+    } else {
+        serde_json::from_slice(&bytes)
+            .map_err(|_| io::Error::other("expected a JSON object of string values"))?
+    };
     let mut line = serde_json::to_vec(&tokens)?;
     if line.len() > MAX_BYTES {
         return Err(io::Error::other(

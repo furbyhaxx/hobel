@@ -56,7 +56,7 @@ tokens = "tokens.json"
 
 Use a flat JSON object such as `{"accent":"#207060","title":"Inbox"}`. Register `AppHandle::watch_dev_tokens` from `App::on_ready`. Its callback takes `&mut S` and `&std::collections::BTreeMap<String, String>`. Return `true` only when the visible state changed.
 
-Start `hobel run`. The CLI sends the initial snapshot and later edits over a loopback connection authenticated with a fresh secret for each launch. The file path must be relative to the config directory. Use a regular `.json` file up to 65,536 bytes. Invalid edits keep the previous values. Only this file bypasses the rebuild watcher. The token channel requires restart mode and the default debug profile. Release builds, custom profiles, mobile and `dx` hot mode do not use it.
+Start `hobel run`. The CLI sends the initial snapshot and later edits over a loopback connection authenticated with a fresh secret for each launch. The file path must be relative to the config directory. Use a regular `.json` file up to 65,536 bytes. Invalid edits keep the previous values. Only this file bypasses the rebuild watcher. The default desktop debug profile supports both restart and `dx` hot mode. You can also choose a flat TOML theme such as `tokens.toml` with `accent = "#207060"`. Release builds and custom profiles skip the channel.
 
 ## Inspect a running app
 
