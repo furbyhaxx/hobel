@@ -221,6 +221,7 @@ pub(in crate::runtime) struct Touch {
     policy: TouchHoldPolicy,
     /// Host-supplied long-press delay in seconds (`None` uses [`LONG_PRESS`]).
     long_press: Option<f64>,
+    finger_slop: Option<f32>,
     hold_command: Option<TouchHoldCommand>,
     /// [`Drag::data`] kept across an `El::on_edge_drag` gesture's phases.
     pub(in crate::runtime) edge_data: f32,
@@ -296,6 +297,12 @@ impl RuntimeCore {
     #[inline]
     pub(crate) fn set_touch_hold_policy(&mut self, policy: TouchHoldPolicy) {
         self.pointer.touch.policy = policy;
+    }
+
+    /// Logical points for future single-finger contacts. Active contacts retain their down-time value.
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn set_touch_slop(&mut self, points: Option<f32>) {
+        self.pointer.touch.finger_slop = points.filter(|p| p.is_finite() && *p > 0.0);
     }
 
     /// Configures the touch long-press delay in seconds (for example from Android's
@@ -566,7 +573,11 @@ impl RuntimeCore {
                 self.pointer.arena.hold_press(id, attempt, due);
             }
         }
-        let slop = if pen { super::touch_machine::PEN_SLOP } else { super::touch_machine::TOUCH_SLOP };
+        let slop = if pen {
+            super::touch_machine::PEN_SLOP
+        } else {
+            self.pointer.touch.finger_slop.unwrap_or(super::touch_machine::TOUCH_SLOP)
+        };
         let finger = Finger { id, origin: (x, y), pos: (x, y), last: 0.0, at: time, velocity: 0.0, slop, mode };
         let effects = step_touch(&mut self.pointer.touch.state, TouchInput::StartSingle(finger));
         self.apply_touch_effects(app, effects);

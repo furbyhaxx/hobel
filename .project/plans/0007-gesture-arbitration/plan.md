@@ -5,15 +5,15 @@ document:
   title: "Unified gesture arbitration (GestureArena) for nested pointer and touch interactions"
   description: "Introduce a deterministic per-pointer gesture arena state machine to resolve conflicts between nested scroll views, drags, carousels, text selection, taps, long-presses, and pinch/rotate."
   status: "draft"
-  revision: 10
+  revision: 11
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T10:40:47+01:00"
+  updated_at: "2026-12-22T10:44:24+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 10
-      reason: "Finish native gesture thresholds before exposing custom arbitration"
-      changes: ["Define ownership, first implementation slice, regression scenarios and measurement gates"]
+    - revision: 11
+      reason: "Use Android system touch slop for new single-finger contacts"
+      changes: ["Record the Android host path, fallback and remaining device checks"]
 ---
 
 # Unified gesture arbitration (GestureArena) for nested pointer and touch interactions
@@ -26,7 +26,8 @@ Nested interactive controls — horizontal carousels inside vertical lists, text
 
 - **Done** — Pointer-owned arenas arbitrate touch presses, axis slop, active selection, pinch preemption and competing mouse ancestor thresholds. Windows `WM_POINTER` and Android `MotionEvent` stylus/eraser contacts (`TouchTool`, `TouchSample`) use 4 pt pen slop.
 - **Done** — `hobel inspect --gestures` captures arena candidates, slop, timers, winners and cancellations independently of frame submissions.
-- **Now** — Finish platform slop parity and propagate pen identity from the remaining hosts.
+- **Done** — Android `HobelView` supplies scaled touch slop at initialization and configuration changes. The page stack caches logical points and new contacts snapshot the threshold. Check `host_touch_slop` and `touch_slop_uses` plus the Android stack touch test.
+- **Now** — Verify Android on hardware, finish platform slop parity and propagate pen identity from the remaining hosts.
 - **Next** — Expose gesture priorities and multi-pointer teams to custom widgets.
 
 ## Implementation order and verification
@@ -49,7 +50,7 @@ The input runtime owns contact classification and arbitration. The viewport cons
 | Selection & scroll | `crates/hobel/src/runtime/selection/`, `crates/hobel/src/runtime/scroll/touch.rs` |
 | Platform touch input | `crates/hobel/src/platform/ios/touch.rs`, `crates/hobel/src/platform/android/touch.rs`, `crates/hobel/src/platform/win32/touch_input.rs` |
 
-Touch presses register their hit-path candidates in pointer-owned arenas. Crossing slop picks a drag, scroll or active selection there; a second finger cancels the single-finger owner before entering pinch. The arena evaluates competing mouse ancestor thresholds with the shared claim machine. Known Windows and Android pen contacts use a 4-point slop; unidentified contacts retain the 8-point touch slop. The touch, hold and phased-gesture machines still carry out the chosen gesture's effects.
+Touch presses register their hit-path candidates in pointer-owned arenas. Crossing slop picks a drag, scroll or active selection there; a second finger cancels the single-finger owner before entering pinch. The arena evaluates competing mouse ancestor thresholds with the shared claim machine. Known Windows and Android pen contacts use a 4-point slop; other contacts use the host finger threshold or 8 points by default. The touch, hold and phased-gesture machines still carry out the chosen gesture's effects.
 
 ## Slice 1 — Pure `GestureArena` state machine
 

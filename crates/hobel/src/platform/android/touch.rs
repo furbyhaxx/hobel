@@ -91,6 +91,12 @@ pub(crate) fn event_time_ms_to_secs(time_ms: i64) -> f64 {
     (time_ms as f64) * 1e-3
 }
 
+/// Convert Android's scaled touch slop using the density sampled with it, even before a surface exists.
+pub(super) fn touch_slop_points(pixels: i32, density: f32) -> Option<f32> {
+    let points = pixels as f32 / density;
+    (pixels > 0 && points.is_finite() && points > 0.0).then_some(points)
+}
+
 /// Converts `ViewConfiguration.getLongPressTimeout()` milliseconds into seconds.
 /// Non-positive values return `None` so Hobel keeps its default delay.
 #[inline]

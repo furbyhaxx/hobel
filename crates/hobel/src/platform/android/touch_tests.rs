@@ -53,6 +53,18 @@ fn action_to_phase_maps_every_android_touch_action_and_flag_canceled() {
 }
 
 #[test]
+fn touch_slop_uses_the_configuration_density_and_rejects_invalid_values() {
+    use super::touch::touch_slop_points;
+    assert_eq!(touch_slop_points(27, 2.25), Some(12.0));
+    assert_eq!(touch_slop_points(21, 2.0), Some(10.5));
+    for density in [0.0, -1.0, f32::INFINITY, f32::NAN, f32::MIN_POSITIVE] {
+        assert_eq!(touch_slop_points(27, density), None);
+    }
+    assert_eq!(touch_slop_points(0, 2.0), None);
+    assert_eq!(touch_slop_points(-1, 2.0), None);
+}
+
+#[test]
 fn coordinate_timestamp_pointer_id_and_long_press_conversions() {
     assert_eq!(px_to_dp_point(300.0, 600.0, 3.0), Some((100.0, 200.0)));
     assert_eq!(px_to_dp_point(50.0, 80.0, 0.0), Some((50.0, 80.0)));

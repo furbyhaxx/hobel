@@ -360,6 +360,7 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
         core.set_display_features(self.pending_features.take());
         core.set_keyboard_inset(env.keyboard_inset);
         env.preferences.apply(core);
+        core.set_touch_slop(env.touch_slop);
         if let Some(secs) = env.touch_long_press {
             core.set_touch_long_press(secs);
         }
@@ -381,6 +382,7 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
             core.set_system_dark(dark);
             core.set_safe_area(env.safe_area);
             core.set_keyboard_inset(env.keyboard_inset);
+            core.set_touch_slop(env.touch_slop);
             core.set_touch_long_press(env.touch_long_press.unwrap_or(0.0));
         }
         self.handle.set_non_winit_scale(Some(f64::from(env.scale)));

@@ -191,8 +191,10 @@ A mouse hovers and clicks like it does on desktop. A secondary click opens an el
 menu, and the wheel scrolls the content under the pointer with Android's scroll distance.
 Text selected with a mouse gets the text toolbar without touch handles; the next tap brings
 the handles back. Finger and pen contact use touch gestures, including the touch-and-hold
-delay. The gesture recognizer uses a 4-point movement threshold for pens and erasers,
-versus 8 points for fingers.
+delay. Pens and erasers use a 4-point movement threshold. For a single finger the host
+converts `ViewConfiguration.scaledTouchSlop` to points using the display density.
+Invalid settings fall back to 8 points. Changes apply to the next contact.
+Rebuild the Kotlin host and native library together when updating the JNI bindings.
 A hovering pen can highlight controls and show tooltips.
 
 Read `Drag::touch` or `PointerEvent::touch` for the contact's `TouchSample`. It carries the
