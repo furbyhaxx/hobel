@@ -4,8 +4,6 @@ use std::ffi::{OsStr, OsString};
 use std::io::IsTerminal;
 use std::path::Path;
 use std::process::Command;
-use std::thread;
-use std::time::Duration;
 
 use crate::CliError;
 use crate::config::ResolvedRunConfig;
@@ -20,7 +18,8 @@ use crate::glob;
 use crate::guard::{self, GuardOutcome};
 use crate::watch::{FileCache, Snapshot, diff_snapshots, scan_sources};
 
-const POLL_INTERVAL: Duration = Duration::from_millis(120);
+mod changes;
+
 const HOT_PROFILE_NAME: &str = "hobel-hot";
 
 const HOBEL_HOT_PROFILE_CONFIG: &[&str] = &[
@@ -368,7 +367,6 @@ where
         )
     );
 
-    let mut cache = FileCache::default();
     let mut first_run = true;
     let mut clear_fingerprints_next = false;
     let handoff = DevStateHandoff::from_env().ok();
@@ -401,6 +399,8 @@ where
 
         let layout = discover_layout(&cfg.meta.manifest_path)?;
         let sources = layout.source_entries();
+        let mut changes = changes::SourceWatch::new(&sources);
+        let mut cache = FileCache::default();
         let mut baseline = scan_sources(&mut cache, &sources).map_err(|err| {
             CliError::new(format!("failed to scan project files: {err}"))
         })?;
@@ -445,6 +445,8 @@ where
             ))
         })?;
 
+        // Keep incomplete edits across batches so a later edit cannot bypass the guard.
+        let mut current = baseline.clone();
         let mut last_syntax_notice: Option<String> = None;
 
         loop {
@@ -469,13 +471,9 @@ where
                 ));
             }
 
-            thread::sleep(POLL_INTERVAL);
-
-            let current_sources = layout.source_entries();
-            let Ok(current) = scan_sources(&mut cache, &current_sources) else {
-                // An editor is mid-save; retry on the next tick.
+            if !changes.refresh(&layout, &mut cache, &mut current) {
                 continue;
-            };
+            }
 
             let Some(decision) =
                 classify_change(&layout.crate_key, &cfg.patch, &baseline, &current)
@@ -490,9 +488,9 @@ where
                         if let Some(bytes) = current.get(key) {
                             let dest = join_posix(&mirror_dir, key);
                             atomic_write(&dest, bytes)?;
+                            baseline.insert(key.clone(), bytes.clone());
                         }
                     }
-                    baseline = current;
                     // When dx's interactive TUI owns the alternate screen, dx displays the live
                     // hot-patch result itself; writing directly to stdout would corrupt the TUI.
                     if !interactive {

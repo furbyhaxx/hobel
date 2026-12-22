@@ -5,15 +5,15 @@ document:
   title: "Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata"
   description: "Close the edit-to-visible gap below 100 ms for token/literal/asset changes, add device-selected Android/iOS dev tunnels to hobel CLI, and let crates declare bundled assets and native Kotlin/Swift bridges."
   status: "draft"
-  revision: 3
+  revision: 4
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T10:40:47+01:00"
+  updated_at: "2026-12-22T10:45:23+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 3
-      reason: "Separate desktop invalidation from delivery and mobile transport"
-      changes: ["Define ownership, first implementation slice, regression scenarios and measurement gates"]
+    - revision: 4
+      reason: "Land event-driven desktop source detection independently of patch delivery"
+      changes: ["Record native watcher, bounded batching, fallback and remaining delivery work"]
 ---
 
 # Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata
@@ -25,6 +25,7 @@ Editing a color token, spacing value, copy string, or bundled asset updates a ru
 ## Progress
 
 - **Done** — Desktop `hobel run` (`crates/hobel-cli/src/dev/`), AST hot-patch guard (`crates/hobel-cli/src/guard.rs`), `subsecond::HotFn` runtime (`crates/hobel/src/hot.rs`), Android/Apple build & install commands (`crates/hobel-cli/src/{android,apple,devices}.rs`).
+- **Done** — Desktop hot mode watches known source directories in `crates/hobel-cli/src/dev/hot/changes.rs`. Ordinary edits reread only notified paths. A periodic scan covers missed events, polling covers unsupported hosts, and changes still go through `classify_change`.
 - **Now** — Slice 1: live token/asset reload and compiler-free literal-site patching table.
 - **Next** — Slice 2: Android `adb reverse` / iOS USB dev transport with build-ID verification and clean fallback.
 - **Later** — Slice 3: cross-crate asset, permission, and Kotlin/Swift bridge metadata discovery in `hobel-cli`.
@@ -33,7 +34,7 @@ Editing a color token, spacing value, copy string, or bundled asset updates a ru
 
 The CLI owns file observation, reading and patch classification. The dev runtime owns validation and frame-boundary application. Coordinate frame hooks and the mobile-lab fixture on the integration branch. The TSX preview server in `crates/hobel-cli/src/preview/server.rs` serves a separate player. Preserve its reload behavior and keep native patch traffic off that endpoint.
 
-1. Start with `cargo test -p hobel-cli --lib -- watch guard dev::`. The desktop hot loop in `crates/hobel-cli/src/dev/hot.rs` sleeps 120 ms before checking sources. This is a polling interval, not an edit latency measurement. Wake on relevant filesystem changes, coalesce duplicate events and retain a bounded reconciliation path for missed events and unsupported filesystems. Cover atomic replacement, temporary disappearance, ignored build output, shutdown and structural fallback. Avoid busy waiting and per-event full workspace scans.
+1. Keep `cargo test -p hobel-cli --lib -- watch guard dev::` green. The native source watcher batches events for 8 ms, checks the child within 120 ms while idle and reconciles the source set every second. These are scheduling intervals. Save-to-visible latency remains unmeasured. Preserve atomic replacement, temporary disappearance, ignored build output, shutdown and structural fallback coverage when adding token and asset routing.
 2. Prove one declared theme or asset edit end to end before adding literal sites. Use authenticated loopback, a build fingerprint and bounded messages. Reject malformed or stale updates without losing the last good frame. In mobile-lab, change a color with an open menu and a scrolled feed. Assert preserved state, no compiler invocation and no idle frames. Extend to literals, including edits that shift source locations and mixed structural edits.
 3. Measure save completion to first presented changed frame with separate detection, delivery and application timings. Alternate baseline and candidate runs on the same app and device. Retain outliers and report median and p95 separately for assets and literals. A socket acknowledgment alone does not establish the 50/100 ms targets.
 4. Reuse the verified protocol for Android first, then iOS. Test reconnect, wrong device, obsolete build, unauthorized peer and tunnel cleanup. Record simulator and hardware evidence separately. Keep cross-crate packaging independent of the fast edit path.

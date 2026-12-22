@@ -38,6 +38,12 @@ Installing `hobel-cli` puts both `hobel` and `cargo-hobel` on `PATH`, so `hobel 
 | `hobel skill <list\|install>` | List or install Hobel's embedded Agent Skills (`--dir`, `--global`, `--only`, `--claude-symlink`). |
 | `hobel completions <shell>` | Print shell completions for `bash`, `zsh`, `fish`, or `powershell`. |
 
+## Desktop hot reload
+
+In hot mode, `hobel run` watches source directories for native filesystem events. A short batching window groups repeated saves. The CLI rereads changed files and checks Rust edits against the existing AST guard before updating the compiler mirror. Structural edits and changes outside patch globs still restart the app. Rust edits still require compilation.
+
+The CLI reconciles the source tree once per second to catch missed notifications. If the host cannot start a watcher, it falls back to polling. The separate restart mode and TSX preview server keep their own file watchers.
+
 ## Inspect a running app
 
 ```sh

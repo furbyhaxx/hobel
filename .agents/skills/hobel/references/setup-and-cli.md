@@ -232,6 +232,8 @@ hobel preview --catalog
 - Custom widgets work in two modes: zero-compile TSX modules (`--widgets ./widgets.tsx` or local `widgets.tsx`, imported via `@hobel/widgets`) and custom Rust widgets via `hobel_preview::PreviewApp::with_widget(...)` + `--player <crate>`.
 - `@hobel/preview` exports `submit(payload)` (appends JSONL to `--answers`), `draft(payload)`, `fieldValue(key)`, `setFieldValue(key, value)`, `notify(msg)`, `theme()`, `viewport()`, and `dark()`.
 
+Desktop hot mode uses native filesystem notifications with periodic reconciliation and a polling fallback. Rust function-body patches still use the AST guard and compiler. Structural edits restart the app.
+
 ## Linux build prerequisites
 
 Desktop Linux links `libxkbcommon` and `libwayland-client` (`libxkbcommon-dev libwayland-dev` on Debian/Ubuntu, plus `libxkbcommon-x11-0` and `mesa-vulkan-drivers` for X11/Vulkan). Wayland-only apps can turn off default `x11` via `default-features = false` on `hobel`.
