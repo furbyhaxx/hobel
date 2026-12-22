@@ -1,0 +1,1 @@
+- Mixed viewport rows clip below pinned headers. `ScrollSection::collapsing_header` keeps a bottom strip visible and `ScrollSection::floating_header` expands when the user scrolls back.

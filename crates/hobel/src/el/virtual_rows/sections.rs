@@ -30,9 +30,48 @@ impl<S> ScrollSection<S> {
     /// Uses [`El::virtual_sticky_headers`]. Calling that builder afterwards
     /// overrides the generated header indices.
     pub fn sticky_header(key: impl Into<String>, build: impl Fn(&S) -> El + 'static) -> Self {
+        Self::header(key, crate::el::SectionHeader::Pinned, build)
+    }
+
+    /// A measured header that scrolls away until its bottom `min_height`
+    /// points remain pinned. Place persistent controls at the bottom.
+    pub fn collapsing_header(
+        key: impl Into<String>,
+        min_height: f32,
+        build: impl Fn(&S) -> El + 'static,
+    ) -> Self {
+        Self::sticky_header(key, move |s| {
+            build(s).sticky_top_showing(min_height.max(0.0))
+        })
+    }
+
+    /// Like [`Self::collapsing_header`], but reversing the scroll immediately
+    /// reveals the header, even far from the start of its section.
+    pub fn floating_header(
+        key: impl Into<String>,
+        min_height: f32,
+        build: impl Fn(&S) -> El + 'static,
+    ) -> Self {
+        Self::header(key, crate::el::SectionHeader::Floating, move |s| {
+            build(s).sticky_top_showing(min_height.max(0.0))
+        })
+    }
+
+    fn header(
+        key: impl Into<String>,
+        mode: crate::el::SectionHeader,
+        build: impl Fn(&S) -> El + 'static,
+    ) -> Self {
         Self {
             sticky: true,
-            ..Self::block(key, build)
+            ..Self::block(key, move |s| {
+                let mut el = build(s);
+                el.cold_mut()
+                    .sticky
+                    .get_or_insert_with(Default::default)
+                    .section = Some(mode);
+                el
+            })
         }
     }
 

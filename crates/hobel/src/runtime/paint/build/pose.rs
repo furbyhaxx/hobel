@@ -223,13 +223,21 @@ impl RuntimeCore {
     ) -> f32 {
         // `El::stuck_fade`: how much of a stuck header's title shows.
         let mut kids_fade = 1.0f32;
+        let band = node_parent.and_then(|parent| self.scroll.sections.band(parent));
+        if let Some(b) = band && self.tree.nodes[i].sticky.as_ref().and_then(|s| s.section).is_none() {
+            pinh.clip[1] = pinh.clip[1].max(b.bottom_px);
+            pinh.paint_clip[1] = pinh.paint_clip[1].max(b.bottom_px);
+        }
         if let Some((edge, inset, tail)) = self.sticky_of(i) {
             let n = &self.tree.nodes[i];
             let (frame, viewport) = self.sticky_frame_of(i, edge);
             let own_off = self.scene.get(n.id, prop::OFFSET).unwrap_or(hobel_motion::Vec2::ZERO);
             let (top, left) = (p.rect.y - own_off.y + pinh.dy, p.rect.x - own_off.x + pinh.dx);
             let h = if self.paint.row_h[i] >= 0.0 { self.paint.row_h[i] } else { p.rect.h };
-            let shift = sticky::shift(edge, if tail { inset - h } else { inset }, [top, top + h, left, left + p.rect.w], frame);
+            let shift = band.filter(|b| b.header == i).map_or_else(
+                || sticky::shift(edge, if tail { inset - h } else { inset }, [top, top + h, left, left + p.rect.w], frame),
+                |b| b.shift,
+            );
             self.scroll.stuck[i] = shift;
             if edge == crate::el::StickyEdge::Top { kids_fade = self.stuck_fade(i, top + shift, pinh.dy); }
             if let Some(&(_, top)) = self.scroll.sticky_bands.iter().find(|b| Some(b.0) == node_parent) {

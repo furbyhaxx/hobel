@@ -11,6 +11,7 @@ pub(super) mod nudge;
 pub(super) mod offset;
 pub(super) mod requests;
 pub(super) mod reveal;
+pub(super) mod sections;
 pub(super) mod sticky;
 pub(super) mod touch;
 pub(super) mod trackpad;

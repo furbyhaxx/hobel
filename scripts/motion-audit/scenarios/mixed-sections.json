@@ -1,0 +1,5 @@
+[
+  {"t": 0.15, "type": "scroll", "key": "feed", "dy": -360, "dur": 0.6},
+  {"t": 0.95, "type": "scroll", "key": "feed", "dy": 180, "dur": 0.45},
+  {"t": 1.7, "type": "mark", "name": "end"}
+]

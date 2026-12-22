@@ -120,7 +120,10 @@ libraries are linked (clipboard then uses `wl-clipboard-rs` over Wayland data-co
   named `photos` with three columns, reveal cell 8 by scrolling to
   `photos:row:2`. Only mounted rows build their cells, including the last
   partial row. Give cells an item role such as `listitem` for grid-wide
-  accessible positions and totals.
+  accessible positions and totals. A mixed sticky header clips the rows below
+  its visible edge. Use `ScrollSection::collapsing_header(key, min_height, build)`
+  to pin the bottom strip of a measured header, or `floating_header` to
+  reveal more of it immediately on reverse scroll.
 
 ### Layout rules
 

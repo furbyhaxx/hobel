@@ -17,6 +17,13 @@ run() {
   HOBEL_MOTION_GATE="$O/$name.gate.txt" "$@" --fps $FPS --frames "$frames" --trace-all --trace "$O/$name.jsonl" --tree "$O/$name-end.json"
 }
 
+if [ "${2:-}" = sections ]; then
+  cargo build --profile perf -p mobile-lab --features hobel/tooling --bin mobile-lab-app
+  run mixed-sections 1.8 "${CARGO_TARGET_DIR:-target}/perf/mobile-lab-app" --size 390x844 --script "$S/mixed-sections.json"
+  python3 scripts/motion-audit/analyze.py --fail --script "$S/mixed-sections.json" "$O/mixed-sections.jsonl"
+  exit 0
+fi
+
 fluent() {
   cargo build --profile perf -p hobel-fluent --features hobel/tooling,hobel/frame-profile --example gallery
   gallery=${CARGO_TARGET_DIR:-target}/perf/examples/gallery
