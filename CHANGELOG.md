@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.30 — 2026-12-22
+
+- `MediaControls` on Android: a focus change that arrives while a focus request is pending no longer counts as its answer, a repeated transient loss sends no second `Pause`, and audio focus stays held when Android stops the paused notification service in the background. Only the newest `MediaControls` drives the system session; an older one no longer overwrites its metadata or playback state. `examples/android-gallery` gains a Media session page and a System bar icons page.
+
 ## v0.0.29 — 2026-12-22
 
 - Avoid a Vulkan driver crash during debug texture creation on x86_64 Android emulators by disabling Vulkan debug object names on that ABI.
