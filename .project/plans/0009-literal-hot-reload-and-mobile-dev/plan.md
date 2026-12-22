@@ -5,15 +5,15 @@ document:
   title: "Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata"
   description: "Close the edit-to-visible gap below 100 ms for token/literal/asset changes, add device-selected Android/iOS dev tunnels to hobel CLI, and let crates declare bundled assets and native Kotlin/Swift bridges."
   status: "draft"
-  revision: 9
+  revision: 10
   created_at: "2026-12-10T14:52:18+01:00"
-  updated_at: "2026-12-22T12:26:11+01:00"
+  updated_at: "2026-12-22T12:35:37+01:00"
   created_by: "nukii"
   updated_by: "agent"
   changelog:
-    - revision: 9
-      reason: "Route opted-in literal edits through the authenticated snapshot channel"
-      changes: ["Cover stable IDs, syntax recovery, state preservation fixture and structural fallback"]
+    - revision: 10
+      reason: "Keep the running app through failed Rust checks"
+      changes: ["Cover syntax, type and restart behavior with a real child process fixture"]
 ---
 
 # Compiler-free literal/token hot reload, mobile dev transport, and cross-crate asset/FFI metadata
@@ -31,6 +31,7 @@ Editing a color token, spacing value, copy string, or bundled asset updates a ru
 - **Done** — Flat TOML themes use the same bounded string snapshot as JSON. Guarded hot mode excludes registered token paths during native refresh and periodic reconciliation. Mobile debug registration shares the receiver when a host supplies credentials.
 - **Done** — Declared reload assets carry their content hash and bytes beside tokens. The receiver verifies lengths and hashes before delivering one pending snapshot. App-owned `DevReload` exposes status and errors. Binary decoding remains an app responsibility.
 - **Done** — Desktop `[run] literals` and `hobel::dev_literal!` use stable string IDs. Only a registered full snapshot receiver can enable AST-checked literal patching. Test syntax recovery and value reversion in mobile-lab. Real latency measurements remain pending.
+- **Done** — With an active literal receiver, Rust-only compiler fallback uses Cargo check before replacing the app. A failed check preserves the last successful values. The CLI smoke fixture in `crates/hobel-cli/tests/desktop_reload.rs` records frames from a small protocol peer. It does not establish presented latency or cover linker failures.
 - **Now** — Slice 1: measure save-to-presentation latency, add asset and TOML support and implement compiler-free literal sites.
 - **Next** — Slice 2: Android `adb reverse` / iOS USB dev transport with build-ID verification and clean fallback.
 - **Later** — Slice 3: cross-crate asset, permission, and Kotlin/Swift bridge metadata discovery in `hobel-cli`.
@@ -66,7 +67,7 @@ Desktop Rust literal edits currently use the compiled patch or restart path. Mob
 - [x] **Opt-in literal-site table (dev builds only):**
   - Use the app-owned development snapshot (`crates/hobel/src/dev_reload.rs`) keyed by `(file, line, col)` / stable site ID for scalar numbers, colors, and string literals (zero overhead in release builds where sites compile to plain constants).
   - Extend `crates/hobel-cli/src/guard.rs` with a `syn`-based literal diff against the last compiled AST: if only literal values at registered sites changed, push `DevMessage::PatchLiterals` immediately; if structure, types, or expressions changed, fall through to existing `subsecond::HotFn` or restart.
-- [ ] Show inline reload status / compile error overlay in dev mode while preserving the last good UI state.
+- [x] Show inline reload status / compile error overlay in dev mode while preserving the last good UI state.
 
 **Tests:**
 - Unit tests in `crates/hobel-cli/src/guard_tests.rs` verifying literal-only diff detection, structural-change fallback, type-mismatch rejection, and multi-site edits.

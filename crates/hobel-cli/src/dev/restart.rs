@@ -144,7 +144,7 @@ where
                     continue;
                 }
                 if !waiting_after_error && tokens.as_ref().is_some_and(|server| {
-                    server.try_literals(&registered, &baseline, &current)
+                    server.keep_running(&cfg, false, &registered, &baseline, &current)
                 }) {
                     continue;
                 }

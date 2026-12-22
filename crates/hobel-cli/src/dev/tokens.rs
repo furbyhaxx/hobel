@@ -18,6 +18,7 @@ use crate::CliError;
 use crate::config::{ResolvedRunConfig, strip_windows_verbatim};
 
 mod literals;
+mod preflight;
 mod sources;
 use literals::Overrides;
 use sources::Sources;

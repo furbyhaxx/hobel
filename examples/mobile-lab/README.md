@@ -19,8 +19,9 @@ uses the built-in theme and starts no token receiver.
 In a desktop debug run, edit the short site label in [region.txt](region.txt).
 Change the title or the `30.0f32` size inside `hobel::dev_literal!` in [src/lib.rs](src/lib.rs).
 The journal should refresh without losing selection or starting Cargo. Introduce a Rust syntax
-error in that file to check the inline diagnostic, then undo it to recover. A normal code
-change falls through to the compiler.
+error in that file to check the inline diagnostic, then undo it to recover. Change `DAYS`
+to a boolean to exercise compiler type diagnostics and restore its numeric value. The last
+good app stays open during a failed check. Valid structural changes still rebuild.
 
 ## State and verification
 

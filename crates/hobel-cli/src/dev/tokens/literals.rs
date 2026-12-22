@@ -23,6 +23,43 @@ impl TokenServer {
         !self.sources.literals.is_empty()
     }
 
+    pub(in crate::dev) fn keep_running(
+        &self,
+        cfg: &crate::config::ResolvedRunConfig,
+        hot: bool,
+        sources: &[(String, PathBuf)],
+        baseline: &Snapshot,
+        current: &Snapshot,
+    ) -> bool {
+        if self.try_literals(sources, baseline, current) {
+            return true;
+        }
+        if !self.overrides.connected.load(Ordering::Acquire)
+            || !crate::watch::diff_snapshots(baseline, current)
+                .all_changed()
+                .iter()
+                .all(|key| key.ends_with(".rs"))
+        {
+            return false;
+        }
+        let diagnostic = match super::preflight::check(cfg, hot) {
+            Ok(message) => message,
+            Err(err) => Some(format!("Could not run cargo check: {err}")),
+        };
+        let Ok(mut active) = self.overrides.snapshot.lock() else {
+            return false;
+        };
+        if let Some(error) = diagnostic {
+            active.error = Some(error);
+        } else {
+            *active = Patch::default();
+        }
+        let keep = active.error.is_some();
+        drop(active);
+        let _ = self.wake.try_send(());
+        keep
+    }
+
     pub(in crate::dev) fn try_literals(
         &self,
         sources: &[(String, PathBuf)],
@@ -54,10 +91,7 @@ impl TokenServer {
                 active.error = Some(message.chars().take(240).collect());
                 true
             }
-            Edit::Compile => {
-                *active = Patch::default();
-                false
-            }
+            Edit::Compile => return false,
         };
         drop(active);
         let _ = self.wake.try_send(());

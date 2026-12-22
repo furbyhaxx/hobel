@@ -482,7 +482,7 @@ where
                 continue;
             }
 
-            if tokens.as_ref().is_some_and(|server| server.try_literals(&sources, &baseline, &current)) {
+            if tokens.as_ref().is_some_and(|server| server.keep_running(&cfg, true, &sources, &baseline, &current)) {
                 continue;
             }
             let Some(decision) =
