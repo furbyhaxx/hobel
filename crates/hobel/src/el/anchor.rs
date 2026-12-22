@@ -25,7 +25,57 @@ pub struct Anchor {
     pub round: bool,
 }
 
+/// Placement of a follower relative to its target's presented box.
+/// The visible window is the default flip and clamp boundary.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AnchorSpec {
+    side: Side,
+    align: Align,
+    gap: f32,
+    fit: bool,
+    hide_clipped: bool,
+    boundary: Option<String>,
+}
+
+impl AnchorSpec {
+    /// Place the follower on this side, hiding it when the target leaves its clip.
+    pub fn new(side: Side, align: Align, gap: f32) -> Self {
+        Self { side, align, gap, fit: false, hide_clipped: true, boundary: None }
+    }
+
+    /// Shrink the initial layout to available space, like [`El::anchored_fit`].
+    pub fn fit(mut self, fit: bool) -> Self { self.fit = fit; self }
+
+    /// Set the keyed flip and clamp boundary, like [`El::anchored_in`].
+    pub fn boundary(mut self, key: impl Into<String>) -> Self {
+        self.boundary = Some(key.into());
+        self
+    }
+
+    /// Keep a clipped target's follower clamped to the edge when false.
+    pub fn hide_when_clipped(mut self, hide: bool) -> Self { self.hide_clipped = hide; self }
+}
+
 impl El {
+    /// Give this target its ordinary element key for [`El::anchor_follower`].
+    /// An already keyed element needs no additional registration.
+    pub fn anchor_target(self, key: impl Into<String>) -> Self { self.key(key) }
+
+    /// Follow a keyed target during paint, including scrolling and active motion.
+    /// Mount outside the target's clipping ancestors. A missing target suppresses the
+    /// follower and its descendants until the target returns.
+    pub fn anchor_follower(self, target: impl Into<String>, spec: AnchorSpec) -> Self {
+        let mut el = if spec.fit {
+            self.anchored_fit(target, spec.side, spec.align, spec.gap)
+        } else {
+            self.anchored(target, spec.side, spec.align, spec.gap)
+        };
+        el.cold_mut().hide_clipped_anchor = spec.hide_clipped;
+        if let Some(key) = spec.boundary { el = el.anchored_in(key); }
+        el
+    }
+
+
     /// Associates this overlay with a keyed control for modal input routing only.
     /// A full-window scrim can share an anchored popup's owner without moving beside it.
     /// An explicit owner takes precedence over the positioning anchor for this purpose.
@@ -69,6 +119,7 @@ impl El {
         let cold = self.cold_mut();
         cold.above = Some(Anchor { key: key.into(), side, align, gap, fit: false, unscaled: false, round: false });
         cold.above_boundary = None;
+        cold.hide_clipped_anchor = false;
         cold.dropdown_width = false;
         self
     }

@@ -238,11 +238,8 @@ impl FloatingPlacement {
     /// optional [`El::anchored_round`], and optional [`El::anchored_in`]) to `content`.
     pub fn apply(&self, content: El, anchor_key: &str) -> El {
         let (side, align) = self.placement.split();
-        let mut el = if self.fit {
-            content.anchored_fit(anchor_key, side, align, self.gap)
-        } else {
-            content.anchored(anchor_key, side, align, self.gap)
-        };
+        let spec = hobel::AnchorSpec::new(side, align, self.gap).fit(self.fit);
+        let mut el = content.anchor_follower(anchor_key, spec);
         if self.round {
             el = el.anchored_round();
         }

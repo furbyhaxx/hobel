@@ -190,6 +190,7 @@ fn same_el_cold(a: &crate::el::ElCold, b: &crate::el::ElCold, expanded_virtual_r
         live,
         above,
         above_boundary,
+        hide_clipped_anchor,
         dropdown_width,
         motion,
         frame_motion,
@@ -262,6 +263,7 @@ fn same_el_cold(a: &crate::el::ElCold, b: &crate::el::ElCold, expanded_virtual_r
         && live.is_empty()
         && a.above == *above
         && a.above_boundary == *above_boundary
+        && a.hide_clipped_anchor == *hide_clipped_anchor
         && a.dropdown_width == *dropdown_width
         && a.motion == *motion
         && opt_box_eq(&a.frame_motion, frame_motion)

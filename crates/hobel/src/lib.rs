@@ -184,6 +184,7 @@ pub use edit::RichStyle;
 pub use edit::TextEdit;
 pub use el::Align;
 pub use el::Anchor;
+pub use el::AnchorSpec;
 pub use el::AutoComplete;
 pub use el::Autofill;
 pub use el::Current;

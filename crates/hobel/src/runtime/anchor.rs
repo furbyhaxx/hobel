@@ -634,6 +634,24 @@ impl RuntimeCore {
         anchor_index_live_in(&self.tree.nodes, self.key_index_for(&self.tree.nodes), overlay, a, |j| self.subtree_exiting(j))
     }
 
+    /// Presented boxes use points and inherited clips use device pixels.
+    /// Point anchors (context menus) remain valid inside the clip.
+    pub(super) fn follower_hidden(&self, i: usize) -> bool {
+        let Some(j) = self.anchor_of(i) else { return !self.subtree_exiting(i) };
+        if self.subtree_exiting(j) { return true; }
+        let [x, y, w, h] = self.paint.drawn[j];
+        let inh = &self.paint.inh_scratch[j];
+        if inh.anchor_hidden() { return true; }
+        let window = self.visible_window_bounds();
+        let clip = inh.clip.map(|v| v / self.env.scale);
+        let outside = |pos: f32, len: f32, lo: usize, hi: usize| {
+            let start = clip[lo].max(window[lo]);
+            let end = clip[hi].min(window[hi]);
+            start >= end || pos >= end || if len == 0.0 { pos < start } else { pos + len <= start }
+        };
+        outside(x, w, 0, 2) || outside(y, h, 1, 3)
+    }
+
     pub(super) fn visible_window_bounds(&self) -> [f32; 4] {
         window_bounds(self.viewport, window_insets(self.safe_area(), self.keyboard_inset()))
     }

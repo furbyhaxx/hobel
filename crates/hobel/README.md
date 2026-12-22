@@ -139,6 +139,10 @@ layout width unless `.border_layout()` is set.
   key, flipping and clamping inside the window (or `.anchored_in(key)` boundary; `.anchored_fit`
   clamps both axes so long menus scroll). `.sticky_top`, `.sticky_bottom`, and `.sticky_left` pin
   headers during paint and hit testing without re-running layout.
+  Give a row `.anchor_target("row")` or use its existing key. Mount the overlay later outside
+  the scroll clip with `.anchor_follower("row", AnchorSpec::new(Side::Bottom, Align::Start, 4.0).fit(true))`.
+  It follows the painted row, hiding when fully clipped or unmounted. Set
+  `.hide_when_clipped(false)` on the spec to keep a mounted row's overlay at the edge.
 
 ### Touch gesture priority
 

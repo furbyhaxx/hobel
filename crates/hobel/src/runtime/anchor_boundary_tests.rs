@@ -250,3 +250,42 @@ fn wrap_scroll_area_preserves_anchored_in_boundary() {
     // Card flips Left to x = 320 - 160 - 4 = 156 because wrap_scroll_area carried above_boundary.
     assert_eq!(rt.presented("card-scroll-scroll-area").unwrap().0, [156.0, 60.0, 160.0, 60.0]);
 }
+
+#[test]
+fn follower_tracks_scroll_without_commits_and_suppresses_clipped_input() {
+    fn view(_: &usize, _: &mut Cx<usize>) -> El {
+        let list = col().size(240.0, 180.0).key("list")
+            .scroll(ScrollSpec { stick_bottom: false })
+            .child(el().size(100.0, 90.0))
+            .child(el().anchor_target("leader").size(80.0, 24.0))
+            .child(el().size(100.0, 500.0));
+        let panel = col().key("panel").size(100.0, 36.0)
+            .anchor_follower("leader", crate::AnchorSpec::new(Side::Bottom, Align::Start, 4.0))
+            .child(el().key("action").size(100.0, 36.0).role("button").label("Apply")
+                .focusable(true).on_press(|s: &mut usize| *s += 1));
+        col().size(300.0, 300.0).child(list).child(panel)
+    }
+    let mut rt = Runtime::new(0usize, view, (300.0, 300.0), Env::new(false, 2.0));
+    rt.frame(0.0);
+    let commits = rt.stats.commits;
+    let before = rt.find("action").unwrap();
+    rt.wheel(170.0, 60.0, -48.0);
+    for _ in 0..4 { rt.frame(1.0 / 120.0); }
+    let at = rt.find("action").unwrap();
+    assert_eq!(at.1, before.1 - 48.0);
+    assert_eq!(rt.stats.commits, commits);
+    rt.pointer_down(at.0, at.1);
+    rt.pointer_up(at.0, at.1);
+    rt.frame(0.0);
+    assert_eq!(rt.state, 1);
+    rt.wheel(170.0, 60.0, -130.0);
+    for _ in 0..4 { rt.frame(1.0 / 120.0); }
+    assert_eq!(rt.presented("action").unwrap().0, [0.0; 4]);
+    rt.pointer_down(at.0, at.1);
+    rt.pointer_up(at.0, at.1);
+    rt.frame(0.0);
+    assert_eq!(rt.state, 1);
+    rt.wheel(170.0, 60.0, 130.0);
+    for _ in 0..4 { rt.frame(1.0 / 120.0); }
+    assert_eq!(rt.find("action"), Some(at));
+}

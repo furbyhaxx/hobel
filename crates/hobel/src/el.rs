@@ -71,7 +71,7 @@ mod visuals;
 
 pub use a11y::{AutoComplete, Current, HasPopup, LiveRegion, Orientation};
 pub(crate) use a11y::{A11y, Checked};
-pub use anchor::{Anchor, Side, anchor_rect, anchor_rect_in};
+pub use anchor::{Anchor, AnchorSpec, Side, anchor_rect, anchor_rect_in};
 pub(crate) use crate::clipboard::tx::{
     ClipboardFormatRead, ClipboardFormatsRead, ClipboardRead, CopyImageCallback, CopyImageFn,
     FormatReadFn, FormatsFn, PrimaryReadFn, PrimarySelectionRead, ReadFn,
