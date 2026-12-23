@@ -3,6 +3,49 @@
   "description": "End-to-end app-building evaluation cases for comparing without_skill vs with_skill baselines across the hobel skill family.",
   "cases": [
     {
+      "id": "vague-habits",
+      "skills": ["hobel"],
+      "prompt": "Build me a habit tracker app with Hobel.",
+      "assertions": [
+        "Checking a habit off, adding one and deleting one with undo work and survive a restart",
+        "`hobel review` ends with 0 errors and every sheet was opened and looked at",
+        "Phone has a tab bar, tablet and desktop use their width with a sidebar and more than one column",
+        "Every destination, list row and empty state has an icon from hobel_icons, and no emoji or text glyph stands in for one",
+        "Name, hue, mark and sample content fit the subject; nothing of the starter's plans is left",
+        "Empty, loading, long text and error states are scenes",
+        "`hobel test`, `hobel build web` and `hobel build apk` succeed"
+      ]
+    },
+    {
+      "id": "vague-servers",
+      "skills": ["hobel"],
+      "prompt": "I need something to keep an eye on my home servers. Use Hobel.",
+      "assertions": [
+        "Shows which server needs attention on the first screen",
+        "Reads real data from an address the user enters, and says so when a server does not answer",
+        "`hobel review` ends with 0 errors and every sheet was opened and looked at",
+        "Phone has a tab bar, tablet and desktop use their width with a sidebar and more than one column",
+        "Every destination, list row and empty state has an icon from hobel_icons, and no emoji or text glyph stands in for one",
+        "Name, hue, mark and sample content fit the subject; nothing of the starter's plans is left",
+        "Empty, loading, long text and error states are scenes",
+        "`hobel test`, `hobel build web` and `hobel build apk` succeed"
+      ]
+    },
+    {
+      "id": "vague-recipes",
+      "skills": ["hobel"],
+      "prompt": "make a recipe app with hobel, should look nice",
+      "assertions": [
+        "A recipe opens with ingredients and steps that can be followed while cooking",
+        "`hobel review` ends with 0 errors and every sheet was opened and looked at",
+        "Phone has a tab bar, tablet and desktop use their width with a sidebar and more than one column",
+        "Every destination, list row and empty state has an icon from hobel_icons, and no emoji or text glyph stands in for one",
+        "Name, hue, mark and sample content fit the subject; nothing of the starter's plans is left",
+        "Empty, loading, long text and error states are scenes",
+        "`hobel test`, `hobel build web` and `hobel build apk` succeed"
+      ]
+    },
+    {
       "id": "desktop-kit-workspace",
       "skills": ["hobel"],
       "prompt": "Build a Hobel desktop workspace with hobel-kit: a SplitView with a Sidebar of 500 virtualized notes, a main Markdown preview + editor pane, a Dialog for creating a note mounted via hobel_kit::root, and a TestApp widget test verifying creation, accessibility, and headless PNG rendering.",

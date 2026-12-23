@@ -435,7 +435,7 @@ pub use tree::natural_cmp;
 pub use zoom_pan::Canvas;
 pub use zoom_pan::ZoomPan;
 
-use hobel::{Color, El, Shadow, Tx};
+use hobel::{Color, El, Shadow, TextStyle, Tx};
 
 /// A forced visual state (Storybook's `data-state`). `Rest` lets the runtime drive hover/press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -505,6 +505,12 @@ pub(crate) fn shadows(k: &Kit, mut e: El, list: &[Shadow]) -> El {
         e = e.box_shadow(s);
     }
     e
+}
+
+/// `style` on a `line` pt line, drawn for text of `at` pt. Larger type gets a line of 1.3 times its
+/// size, so labels that wrap or grow with the system's text size keep their distance.
+pub(crate) fn leading(style: TextStyle, line: f32, at: f32) -> TextStyle {
+    style.lh(if style.size > at { line.max((style.size * 1.3).round()) } else { line })
 }
 
 /// The press overlay that, composited over the hover overlay the runtime already shows, gives

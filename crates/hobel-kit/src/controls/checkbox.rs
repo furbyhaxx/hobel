@@ -103,9 +103,9 @@ impl Checkbox {
                 "content",
                 0.0,
                 LabelSpec {
-                    label: Some((l, k.ty.text_small.lh(24.0), c.std_text)),
+                    label: Some((l, crate::leading(k.ty.text_small, 24.0, 13.0), c.std_text)),
                     hide_label: self.hide_label,
-                    desc: self.description.as_deref().map(|d| (d, k.ty.text_xsmall.lh(15.6), c.std_text)),
+                    desc: self.description.as_deref().map(|d| (d, crate::leading(k.ty.text_xsmall, 15.6, 12.0), c.std_text)),
                 },
             );
             root = if self.hide_label && self.description.is_none() { r } else { r.child(content) };

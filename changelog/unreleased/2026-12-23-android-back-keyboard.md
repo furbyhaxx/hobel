@@ -1,0 +1,1 @@
+- **Android Back closes the keyboard before anything else:** with a dialog or page open and the keyboard up, one Back closed the dialog and dropped what was typed. The first Back now only hides the keyboard.

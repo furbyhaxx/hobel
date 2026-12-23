@@ -42,7 +42,8 @@ type Pick = Box<dyn Fn(usize) -> Box<dyn FnOnce(El) -> El>>;
 
 /// The type segment labels are set in.
 fn label_font(k: &Kit) -> TextStyle {
-    TextStyle { line_height: 13.0, ..k.ty.ui }
+    // Segments share a fixed width, so their labels stop growing with the text size early.
+    TextStyle { size: k.ty.ui.size.min(15.0), line_height: 13.0, ..k.ty.ui }
 }
 
 /// A horizontal row of mutually exclusive segments with a sliding raised indicator.

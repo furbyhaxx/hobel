@@ -34,6 +34,8 @@ pub struct Adaptive {
     pub width: f32,
     /// Fingers rather than a mouse drive the window.
     pub touch: bool,
+    /// The text size set in the system, 1 by default. Larger text gets fewer columns.
+    pub text_scale: f32,
 }
 
 impl Adaptive {
@@ -48,12 +50,13 @@ impl Adaptive {
     /// The whole window less the side safe areas, for screens without navigation.
     pub fn full<S>(cx: &Cx<S>) -> Self {
         let [_, right, _, left] = cx.safe_area();
-        Self::for_width(cx.window_size().0 - left - right, cx.touch_controls())
+        let text_scale = cx.system_text_scale().clamp(1.0, 2.0);
+        Self { text_scale, ..Self::for_width(cx.window_size().0 - left - right, cx.touch_controls()) }
     }
 
     /// A pane of a known width.
     pub const fn for_width(width: f32, touch: bool) -> Self {
-        Self { width, touch }
+        Self { width, touch, text_scale: 1.0 }
     }
 
     /// The width class.
@@ -82,15 +85,18 @@ impl Adaptive {
     /// How many columns at least `min_width` wide fit between the gutters, at least one.
     pub fn columns(&self, min_width: f32) -> usize {
         let gap = GRID_GAP;
+        let min_width = min_width * self.text_scale;
         let room = self.width.min(super::STANDARD_WIDTH) - 2.0 * self.gutter();
         (((room + gap) / (min_width + gap)).floor() as usize).max(1)
     }
 
     /// Lays out a handful of [`StatTile`](crate::StatTile)s or other small cards: all in one row
-    /// where each gets at least 104 pt, else in even rows of two.
+    /// where each gets at least 104 pt, else in even rows of two, or below each other when large
+    /// text leaves no room for two.
     pub fn tiles(&self, items: impl IntoIterator<Item = El>) -> El {
         let items: Vec<El> = items.into_iter().collect();
-        let columns = if self.columns(104.0) >= items.len() { items.len() } else { 2 };
+        let fit = self.columns(104.0);
+        let columns = if fit >= items.len() { items.len() } else { fit.min(2) };
         rows(columns, items)
     }
 

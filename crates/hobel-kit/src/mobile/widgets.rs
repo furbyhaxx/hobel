@@ -72,7 +72,8 @@ impl ListTile {
         self
     }
 
-    /// Gives the title and subtitle the lines they need instead of cutting them at one.
+    /// Gives the title and subtitle the lines they need instead of cutting them at one. Large
+    /// system text always wraps.
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
         self
@@ -100,7 +101,8 @@ impl ListTile {
         };
         let title_size = k.ty.body.size.max(15.0);
         let title_font = TextStyle { size: title_size, weight: 500.0, line_height: title_size + 5.0, ..k.ty.body_medium };
-        let subtitle_font = TextStyle { size: 13.0, weight: 400.0, line_height: 18.0, ..k.ty.ui };
+        let subtitle_size = k.ty.small.size.max(13.0);
+        let subtitle_font = TextStyle { size: subtitle_size, weight: 400.0, line_height: (subtitle_size * 1.38).round(), ..k.ty.ui };
         let fill = if self.selected { k.c.pressed } else { Color::TRANSPARENT };
         let ink = |on: Color| {
             if self.selected && k.forced.is_none() {
@@ -111,7 +113,7 @@ impl ListTile {
         };
         let line = |s: &str, font: TextStyle, color: Color| {
             let line = text(s.to_owned()).w_full().font(font).color(color);
-            if self.wrap { line.wrap() } else { line.truncate() }
+            if self.wrap || title_size > 20.0 { line.wrap() } else { line.truncate() }
         };
         let title_ink = if self.selected { k.c.text_accent } else { k.c.text_base };
         let mut copy = col().grow(1.0).shrink().min_w(0.0).gap(2.0).child(line(&self.title, title_font, ink(title_ink)));

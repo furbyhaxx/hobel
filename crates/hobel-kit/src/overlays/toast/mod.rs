@@ -3,7 +3,7 @@
 pub mod queue;
 pub mod stack;
 
-use hobel::{col, el, icon, row, text, Edge, El, Icon, TextStyle, Transition, Tx};
+use hobel::{col, el, icon, row, text, Edge, El, Icon, Transition, Tx};
 
 use crate::{Acts, Button, ButtonVariant, ControlSize, Kit};
 
@@ -72,7 +72,7 @@ impl Toast {
         let mut content = col().key("content").grow(1.0).shrink().gap(4.0).a11y_hidden().child(
             text(self.title.clone())
                 .key("title")
-                .font(TextStyle { line_height: 20.0, ..k.ty.ui_medium })
+                .font(crate::leading(k.ty.ui_medium, 20.0, 13.0))
                 .color(c.text_base)
                 .truncate(),
         );

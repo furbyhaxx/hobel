@@ -81,16 +81,21 @@ impl Brand {
     }
 
     /// The kit for this window: its touch metrics, and the user's high-contrast theme when one is
-    /// on. Pass the appearance to draw, usually `cx.system_dark()` or the user's override.
+    /// on. Type and controls grow with the text size set in the system, up to twice their own.
+    /// Pass the appearance to draw, usually `cx.system_dark()` or the user's override.
     pub fn kit<S>(&self, dark: bool, cx: &Cx<S>) -> Kit {
         if cx.system_contrast().is_some() {
             return Kit::dynamic_for_cx(dark, cx);
         }
-        self.kit_for(dark, cx.touch_controls())
+        self.build(dark, cx.touch_controls(), cx.system_text_scale())
     }
 
     /// The kit for an appearance and input kind, without a window.
     pub fn kit_for(&self, dark: bool, touch: bool) -> Kit {
+        self.build(dark, touch, 1.0)
+    }
+
+    fn build(&self, dark: bool, touch: bool, text_scale: f32) -> Kit {
         let grey = 0.0045 * self.tint;
         let (bg, fg, accent) = if dark {
             (
@@ -135,11 +140,13 @@ impl Brand {
         };
         k.popover_escape = true;
         k.segments_fit_labels = true;
-        self.type_scale(&mut k, touch);
+        let taller = self.type_scale(&mut k, touch, text_scale.clamp(0.85, 2.0));
         self.control_sizes(&mut k);
         if touch {
             k = k.with_touch_metrics();
         }
+        k.metrics.grow_controls(taller);
+        k.metrics.progress_fill = Some(accent);
         k.metrics.dialog = Some(DialogMetrics {
             padding: 20.0,
             radius: k.radius.xl,
@@ -149,13 +156,17 @@ impl Brand {
         k
     }
 
-    fn type_scale(&self, k: &mut Kit, touch: bool) {
+    /// Sets the type and returns how much taller a line of control text is than at scale 1.
+    fn type_scale(&self, k: &mut Kit, touch: bool, scale: f32) -> f32 {
         let (body, ui, small) = match (touch, self.compact) {
             (true, _) => (16.0, 15.0, 13.0),
             (false, false) => (14.0, 14.0, 12.0),
             (false, true) => (13.0, 13.0, 12.0),
         };
-        let style = |size: f32, weight: f32, leading: f32| TextStyle::new(size, weight).lh((size * leading).round());
+        let style = |size: f32, weight: f32, leading: f32| {
+            let size = size * scale;
+            TextStyle::new(size, weight).lh((size * leading).round())
+        };
         let t = &mut k.ty;
         t.ui = style(ui, 400.0, 1.43);
         t.ui_medium = style(ui, 550.0, 1.43);
@@ -168,7 +179,8 @@ impl Brand {
         t.text_small_medium = t.ui_medium;
         t.text_xsmall = t.small;
         t.text_xsmall_medium = t.small_medium;
-        t.mono = TextStyle::new(if touch { 14.0 } else { 13.0 }, 400.0).mono().lh(20.0);
+        t.mono = style(if touch { 14.0 } else { 13.0 }, 400.0, 1.45).mono();
+        (t.ui.line_px() - (ui * 1.43).round()).max(0.0)
     }
 
     fn control_sizes(&self, k: &mut Kit) {

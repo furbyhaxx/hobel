@@ -217,7 +217,8 @@ The generated manifest already opts in.
 On Android 14 and later, Hobel claims Back when it can dismiss a modal or popover, leave a
 stacked page, or clear text focus. A cancelled swipe leaves the page untouched. At the root,
 with no Hobel Back target, Android owns the gesture and plays the system navigation animation.
-If the soft keyboard is open, Android can dismiss it before Hobel handles Back. An open text
+If the soft keyboard is open, Back closes it first and the app stays as it is; the next Back
+reaches Hobel. An open text
 toolbar (Cut, Copy, Paste) closes first, before the keyboard, and the selection collapses to a
 caret at its moving end (selected static text is deselected), as in Android's own text fields.
 

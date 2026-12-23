@@ -493,6 +493,9 @@ pub struct Metrics {
     pub fill_width: bool,
     /// Fill, edge and thumb of sunken parts: boxed fields and segment tracks; else the page colour.
     pub well: Option<WellColors>,
+    /// The finished part of [`Progress`](crate::Progress) and [`ProgressCircle`](crate::ProgressCircle);
+    /// else a neutral.
+    pub progress_fill: Option<Color>,
 
     /// Use a flat radio indicator with an inset one-point border and this center diameter.
     /// The indicator keeps its outer diameter when selection changes.
@@ -601,6 +604,33 @@ impl Metrics {
             popup_row: Some(PopupRowMetrics { height: 44.0, radius: k.radius.md }),
             checkbox_size: Some(22.0),
             ..k.metrics
+        }
+    }
+}
+
+impl Metrics {
+    /// Makes the controls a [`Brand`](crate::Brand) sizes `by` points taller, for larger text.
+    pub(crate) fn grow_controls(&mut self, by: f32) {
+        if by <= 0.0 {
+            return;
+        }
+        if let Some(b) = &mut self.button {
+            for m in [&mut b.mini, &mut b.small, &mut b.regular, &mut b.large, &mut b.extra_large] {
+                m.height += by;
+            }
+        }
+        if let Some(f) = &mut self.field {
+            f.height += by;
+            f.large_height += by;
+        }
+        if let Some(s) = &mut self.segmented {
+            s.height += by;
+        }
+        if let Some(p) = &mut self.popup_row {
+            p.height += by;
+        }
+        if let Some(h) = &mut self.disclosure_header_height {
+            *h += by;
         }
     }
 }

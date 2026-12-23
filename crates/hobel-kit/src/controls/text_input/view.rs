@@ -95,7 +95,7 @@ impl TextInput {
         if let Some(t) = self.trailing {
             e = e.child(trailing_slot(t));
         }
-        if (self.copy && !(self.secure || self.edit.is_secure())) || (self.clear && !self.edit.text.is_empty()) {
+        if (self.copy && !(self.secure || self.edit.is_secure())) || (self.clear && !(self.edit.text.is_empty() && self.copy_acts.is_empty())) {
             let touch = crate::mobile::touch_metrics(k);
             let (label, glyph, side, radius) = if self.clear {
                 (hobel::Label::Clear, k.glyph.clear, 28.0, k.radius.md)

@@ -1,7 +1,7 @@
 //! Switch (`@opencode/ui` forms/switch): compact (default, drawn as an NSSwitch), the compact
 //! look as the web draws it ([`Switch::web`]), and the standard appearance.
 
-use hobel::{El, TextStyle, Tx, el, row};
+use hobel::{El, Tx, el, row};
 
 use super::{LabelSpec, label_texts};
 use crate::{Acts, ControlSize, Kit, State};
@@ -103,16 +103,16 @@ impl Switch {
         let control = k.focus_ring_state(control, 2.0, 2.0, self.state == State::Focus);
         // The switch's label, description and on state say what its text and track show.
         let (lf, lc) = if self.standard {
-            (k.ty.text_small.lh(16.0), c.std_text)
+            (crate::leading(k.ty.text_small, 16.0, 13.0), c.std_text)
         } else {
-            (TextStyle { line_height: 16.0, ..k.ty.small }, c.text_faint)
+            (crate::leading(k.ty.small, 16.0, 11.0), c.text_faint)
         };
         let (mut root, label_el, desc_el) = label_texts(
             row().role("switch").checked(self.checked).gap(8.0).center_y(),
             LabelSpec {
                 label: self.label.as_deref().map(|l| (l, lf, lc)),
                 hide_label: self.hide_label,
-                desc: self.description.as_deref().map(|d| (d, k.ty.text_xsmall.lh(15.6), c.std_text)),
+                desc: self.description.as_deref().map(|d| (d, crate::leading(k.ty.text_xsmall, 15.6, 12.0), c.std_text)),
             },
         );
         if let Some(l) = label_el {

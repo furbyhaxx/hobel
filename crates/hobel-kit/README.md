@@ -17,7 +17,39 @@ Try every component live in your browser at [anoma.ly/hobel/components/](https:/
 | `themes/opencode` (`hobel-theme-opencode`) | OpenCode's resolved light/dark theme tokens (`assets/theme.json`), fonts, icons, and `Kit` mapping. | Yes (only here) |
 | `examples/kit-gallery` | One scene per story ID (`--kit neutral` renders on `Kit::neutral`). | Uses the theme |
 
-## Quick start
+## A screen that fits every device
+
+`Brand` makes the whole look from one hue. `Adaptive` knows how much room there is. The screen blocks lay themselves out from both, so the same function draws the phone, the tablet and the desktop:
+
+```rust
+const BRAND: Brand = Brand::new(50.0).corners(Corners::Round);
+
+fn view(s: &App, cx: &mut Cx<App>) -> El {
+    let k = BRAND.kit(cx.system_dark(), cx);
+    let a = Adaptive::of(cx);
+    let habit = |h: &Habit| ListTile::new(&h.name).subtitle(&h.when).leading(k.icon_badge(&icons::FLAME)).build(&k);
+    let streak = StatTile::new("Longest streak", "21 days").icon(&icons::TROPHY).build(&k);
+    let done = StatTile::new("Done today", "3 of 5").icon(&icons::CIRCLE_CHECK).build(&k);
+    Screen::new("today", "Today")
+        .child(a.tiles([streak, done]))
+        .child(ListGroup::new().rows(s.habits.iter().map(habit)).build(&k))
+        .build(&k, &a)
+}
+```
+
+| Block | What it is |
+|---|---|
+| `Scaffold`, `NavigationBar` | The shell: tab bar on phones, sidebar on wide windows, one main action. |
+| `Screen`, `Section` | A titled page with margins, actions and a pinned toolbar; a titled part of it. |
+| `ListGroup`, `ListTile` | Rows on a card: icon, title, subtitle, checkbox, trailing control, selection. |
+| `StatTile` | One number that matters. |
+| `ListDetail` | A list with the open item beside it, or on its own page when there is no room. |
+| `Modal`, `Field` | A form with errors: a dialog on wide windows, a sheet on phones. |
+| `EmptyState`, `Skeleton`, `ToastQueue` | Nothing yet, loading, done. |
+
+[`examples/starter`](../../examples/starter) uses all of them. It is the app `hobel create` writes.
+
+## Single components
 
 ```rust
 let k = hobel_theme_opencode::kit(cx.system_dark());

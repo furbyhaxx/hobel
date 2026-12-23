@@ -9,7 +9,7 @@ use std::cell::Cell;
 use std::f32::consts::FRAC_PI_2;
 use std::rc::Rc;
 
-use hobel::{Color, Drag, El, Key, KeyEvent, Phase, Shadow, TextEdit, TextStyle, Tx, col, el, row, text};
+use hobel::{Color, Drag, El, Key, KeyEvent, Phase, Shadow, TextEdit, Tx, col, el, row, text};
 
 use self::bind::{Bind, ChangeFn, Erased, LensFn, erase_lens, state, typed};
 pub use self::fields::{ColorEntryMode, ColorFields, ColorPickerState};
@@ -243,7 +243,7 @@ impl ColorPicker {
             root = root.label(l.clone()).child(
                 text(l.clone())
                     .key("label")
-                    .font(TextStyle { line_height: 16.0, ..k.ty.small })
+                    .font(crate::leading(k.ty.small, 16.0, 11.0))
                     .color(if self.disabled { c.text_muted } else { c.text_base })
                     .a11y_hidden(),
             );

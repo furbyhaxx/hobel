@@ -42,14 +42,18 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
 
 ## Quick start (`hobel` / `cargo hobel`)
 
-Install the CLI (`hobel` and `cargo-hobel`), scaffold an app configured by `Hobel.toml`, and run it with guarded live hot reload:
-
 ```sh
-cargo install --git https://github.com/furbyhaxx/hobel --rev <dev-rev> hobel-cli
-hobel create my-app --platforms desktop,android,web
+cargo install --git https://github.com/furbyhaxx/hobel --branch dev hobel-cli
+hobel create my-app
 cd my-app
 hobel run
 ```
+
+`hobel create` writes a small finished app for desktop, phone, tablet and web: sidebar or tab bar, list and detail, forms, saving, dark mode, icon and tests. Swap its content for yours. `hobel run` reloads it while you edit. `hobel review` renders every screen on every device, light and dark, and lists what is cut off, too small or hard to read:
+
+<p align="center">
+  <img src="demo/starter.png" alt="The app hobel create writes, on phone, tablet and desktop in light and dark" width="100%">
+</p>
 
 Common workflows:
 
@@ -58,6 +62,7 @@ Common workflows:
 - `hobel run -d web --open` — watch-rebuild WebAssembly and serve on the built-in localhost server.
 - `hobel run -d android` — build, install, launch APK, and stream `Hobel` logs.
 - `hobel build <desktop|web|apk|aab|macos|ios|ipa> --release` — build release artifacts driven by `Hobel.toml`.
+- `hobel review` — picture every screen on phone, tablet and desktop, and check layout, contrast and touch targets.
 - `hobel screenshot -o preview.png --tree` — render a headless PNG and dump the element tree.
 - `hobel inspect --ui` — pick elements in a captured window, preview fills and inspect frame costs. [Connect to a running app](crates/hobel-cli/README.md#inspect-a-running-app).
 - `hobel inspect --screenshot live.png` — capture a running debug app. Inspect its tree with `--snapshot` or drive it with `--tap`, `--type`, and `--script`. [Set up the inspector](crates/hobel-cli/README.md#inspect-a-running-app).
@@ -69,17 +74,25 @@ From a checkout, run `cargo run -p hobel-fluent --example gallery` to explore th
 
 ## Use it with your agent
 
-This repository ships portable Agent Skills under `.agents/skills/` (with `.claude/skills` symlinked for Claude Code), auto-discovered by OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, and GitHub Copilot:
+Install the skills once, then ask for an app in one sentence:
 
-- **`hobel`** — complete app-building skill (scaffolding, `Hobel.toml`, `[patch.crates-io]` pins, `El`/`Tx`/`Cx`, `hobel-kit`, springs, accessibility, desktop/web basics, and headless verification).
-- **`hobel-mobile`** — Android, iOS, and Wear OS shells, insets, predictive back, native OS APIs, and APK/AAB/IPA packaging.
-- **`hobel-fluent`** — Fluent 2 desktop workspaces (`hobel-fluent`, `TitleBar`, `NavigationView`, `DataGrid`, Mica).
-- **`hobel-graphics`** — `Compositor`, `hobel-fx`, `hobel-light`, WGSL `El::shader`, vector `canvas`, and video/camera surfaces.
-- **`hobel-performance`** — `hobel audit`, `--profile perf`, `--trace`, `HOBEL_PAINT_KEEP_STRICT=1`, and 120 Hz / cold-start optimization.
+```sh
+hobel skill install --global
+```
 
-Give your coding agent this repo, install the skills from `hobel-cli` (`hobel skill install --global` or `hobel create my-app --with-skill`), start from [`examples/hello`](examples/hello), and have it verify its work headlessly with `hobel screenshot` or `--snap` / `--tree`.
+> Build me a habit tracker with Hobel. Use the `hobel` skill.
 
-> Build me a <thing> with Hobel (github.com/furbyhaxx/hobel). Use the `hobel` skill, start from examples/hello, and check your work headlessly.
+The skill turns the sentence into screens, starts from the app `hobel create` writes, and works through `hobel review` until the pictures look right. `hobel create my-app --with-skill` puts the skills into the project instead. OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI and GitHub Copilot find them by themselves.
+
+| Skill | For |
+|---|---|
+| `hobel` | Every app: from the idea to screens, data, tests and builds. Start here. |
+| `hobel-mobile` | Android, iOS and Wear OS: gestures, system features, APK, AAB and IPA. |
+| `hobel-fluent` | Windows-style desktop apps with Fluent 2 controls. |
+| `hobel-islands` | IDE-style workbenches in the JetBrains Islands look. |
+| `hobel-graphics` | Shaders, effects, light, drawing, video and camera. |
+| `hobel-preview` | Clickable designs from TSX, without compiling. |
+| `hobel-performance` | Stutter, slow starts, memory and battery. |
 
 ## Add it manually to `Cargo.toml`
 

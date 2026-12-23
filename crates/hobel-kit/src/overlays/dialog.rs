@@ -157,7 +157,7 @@ impl Dialog {
             if self.description.is_some() {
                 TextStyle { size: 15.0, tracking: -0.13, ..k.ty.ui_medium }.lh(20.0)
             } else {
-                k.ty.ui_medium.lh(16.0)
+                crate::leading(k.ty.ui_medium, 16.0, 13.0)
             }
         });
         // The title wraps, as the description does: a long one (a translation, a file's name) takes
@@ -168,7 +168,7 @@ impl Dialog {
             .gap(4.0)
             .child(text(self.title.clone()).font(title_font).color(k.c.text_base).wrap().w_full());
         if let Some(description) = self.description.clone() {
-            title = title.child(text(description).font(k.ty.ui.lh(20.0)).color(k.c.text_muted).wrap().w_full());
+            title = title.child(text(description).font(crate::leading(k.ty.ui, 20.0, 13.0)).color(k.c.text_muted).wrap().w_full());
         }
         let close_size = k.metrics.icon_button.map_or(20.0, |ib| ib.get(ControlSize::Regular).size.max(20.0));
         let mut header = row().key("header").w_full().padding(dm.padding).child(title);

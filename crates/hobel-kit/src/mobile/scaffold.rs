@@ -389,8 +389,11 @@ impl<S: 'static> NavigationBar<S> {
                     .a11y_hidden()
             });
             let glyph = icon(item.icon, 20.0).color(ink).a11y_hidden();
+            // Tabs share the phone's width, so their labels stop growing with the text size early, as the systems' do.
+            let tab_size = k.ty.small_medium.size.min(15.0);
+            let tab_font = TextStyle { size: tab_size, line_height: (tab_size * 1.34).round(), ..k.ty.small_medium };
             let label = text(item.label.clone())
-                .font(if sidebar { k.ty.ui_medium } else { k.ty.small_medium })
+                .font(if sidebar { k.ty.ui_medium } else { tab_font })
                 .color(color)
                 .truncate()
                 .a11y_hidden();

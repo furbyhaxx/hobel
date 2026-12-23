@@ -724,8 +724,8 @@ impl TextInput {
         self.copy = true;
         self
     }
-    /// Shows a clear button while the field has text. It empties the text of [`Self::on_edit`],
-    /// or runs [`Self::on_action`] when that is set.
+    /// Shows a clear button while the field has text, which empties the text of [`Self::on_edit`].
+    /// With [`Self::on_action`] it runs that instead, and also shows on an empty field.
     pub fn clear_button(mut self) -> Self {
         self.clear = true;
         self

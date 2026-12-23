@@ -117,7 +117,7 @@ impl Field {
         if let Some(l) = self.label {
             root = root.label(l.clone());
             let mut lab = row().key("label").w_full().min_h(16.0).gap(4.0).center_y().child(
-                text(l).key("text").font(hobel::TextStyle { line_height: 16.0, ..k.ty.ui_medium }).color(c.text_base),
+                text(l).key("text").font(crate::leading(k.ty.ui_medium, 16.0, 13.0)).color(c.text_base),
             );
             if self.info {
                 lab = lab.child(icon(&INFO, 16.0).key("info").color(c.icon_muted).a11y_hidden());
@@ -125,7 +125,7 @@ impl Field {
             root = root.child(lab.a11y_hidden());
         }
         let aside =
-            |key: &str, s: String| text(s).key(key).w_full().min_h(11.0).font(k.ty.small.lh(11.0)).color(c.text_muted).wrap().a11y_hidden();
+            |key: &str, s: String| text(s).key(key).w_full().min_h(11.0).font(crate::leading(k.ty.small, 11.0, 11.0)).color(c.text_muted).wrap().a11y_hidden();
         if let Some(p) = self.prefix {
             root = root.child(aside("prefix", p));
         }

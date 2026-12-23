@@ -106,7 +106,7 @@ mode = "auto"            # auto | hot | restart
 # literals = ["src/lib.rs"]
 port = 18745
 web_port = 8080
-patch = ["src/view.rs", "src/ui/**/*.rs", "src/main.rs"]
+patch = ["src/ui/**/*.rs", "src/theme.rs"]
 interactive = true
 
 [build.desktop]

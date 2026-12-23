@@ -1,6 +1,6 @@
 //! RadioGroup and RadioItem (`@opencode/ui` forms/radio).
 
-use hobel::{El, Shadow, TextStyle, Tx, col, el, row, text};
+use hobel::{El, Shadow, Tx, col, el, row, text};
 
 use super::{LabelSpec, label_block};
 use crate::{Acts, Kit, State};
@@ -112,9 +112,9 @@ impl RadioItem {
             "text",
             6.0,
             LabelSpec {
-                label: Some((&self.label, TextStyle { line_height: 20.0, ..k.ty.ui }, if disabled { c.text_muted } else { c.text_base })),
+                label: Some((&self.label, crate::leading(k.ty.ui, 20.0, 13.0), if disabled { c.text_muted } else { c.text_base })),
                 hide_label: false,
-                desc: self.description.as_deref().map(|d| (d, k.ty.small.lh(11.0), if disabled { c.text_faint } else { c.text_muted })),
+                desc: self.description.as_deref().map(|d| (d, crate::leading(k.ty.small, 11.0, 11.0), if disabled { c.text_faint } else { c.text_muted })),
             },
         );
         let root = root.child(words);
@@ -168,12 +168,12 @@ impl RadioGroup {
         if let Some(l) = &self.label {
             root = root
                 .label(l.clone())
-                .child(text(l.clone()).key("label").font(k.ty.small.lh(11.0)).color(c.text_faint).a11y_hidden());
+                .child(text(l.clone()).key("label").font(crate::leading(k.ty.small, 11.0, 11.0)).color(c.text_faint).a11y_hidden());
         }
         if let Some(d) = &self.description {
             root = root
                 .description(d.clone())
-                .child(text(d.clone()).key("description").font(k.ty.small.lh(13.2)).color(c.text_faint).wrap().a11y_hidden());
+                .child(text(d.clone()).key("description").font(crate::leading(k.ty.small, 13.2, 11.0)).color(c.text_faint).wrap().a11y_hidden());
         }
         let mut items = col().key("items").gap(12.0);
         let n = self.items.len();

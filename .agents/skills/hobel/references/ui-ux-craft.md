@@ -6,15 +6,16 @@ Read this reference when choosing a design system, theming with `Kit`, picking `
 
 | App type | Use | Notes |
 | --- | --- | --- |
-| Custom brand / cross-platform (Desktop + Mobile + Web) | `hobel-kit` + `Kit::from_palette(PaletteSeed { bg, fg, accent })` or custom `Kit` | Brand-free semantic tokens in OKLab/OKLCH; adapts automatically to dark mode, forced colors, and touch targets (`Kit::for_cx`). |
-| Neutral utility / prototype / gallery | `hobel-kit` + `Kit::for_cx(cx.system_dark(), cx)` | Clean light/dark neutral tokens with zero brand opinions and >=44 pt touch sizing when `cx.touch_controls()` is true. |
+| Any app of its own (desktop, phone, tablet, web) | `hobel-kit` with `Brand::new(hue)` and `BRAND.kit(cx.system_dark(), cx)` | One hue gives colours, type, corners and control sizes for light, dark, touch and high contrast. This is what `hobel create` sets up. |
+| A palette that is already fixed | `Kit::from_palette(PaletteSeed { bg, fg, accent })` | Derives the other colours from three. Control sizes stay the kit's defaults. |
+| Gallery or tool with no look of its own | `Kit::for_cx(cx.system_dark(), cx)` | Neutral grey. |
 | Windows / Fluent 2 desktop workspace | `hobel-fluent` (load skill `hobel-fluent`) | Fluent 2 visual tokens, `TitleBar`, `NavigationView`, `CommandBar`/`Ribbon`, `DataGrid`, Windows Mica/Acrylic. |
 | OpenCode aesthetic reference | `themes/opencode` (`hobel-theme-opencode`) | Reference external theme crate proving how brand tokens, fonts, and SVG icons plug into `Kit`. |
 
 ## Visual hierarchy and token discipline
 
-- Read colors, type ramp, radii, spacing, and elevation from `Kit` (`k.c.*`, `k.ty.*`, `k.r.*`, `k.el.*`, `k.m.*`) rather than scattering raw hex literals.
-- Derive custom brand palettes with `Kit::from_palette(PaletteSeed { .. })` or OKLCH (`Color::oklch`) so light and dark modes preserve legible text/surface contrast.
+- Read colours, type, corners and shadows from `Kit` (`k.c.*`, `k.ty.*`, `k.radius.*`, `k.elevation.*`) and never write a hex value in a screen.
+- Give a category its own colour with `oklch(if k.dark { 0.78 } else { 0.55 }, 0.14, hue)`, in `theme.rs`. Only the hue changes between categories, so all stay readable.
 - Respect `cx.system_dark()`, `cx.system_text_scale()`, `cx.system_increased_contrast()`, `cx.system_reduced_transparency()`, and `cx.is_reduced_motion()`.
 - Prefer Hobel's continuous corners (`.continuous_corners()`), crisp hairlines (`hairline(k.c.border_weak)`), soft clip fades (`.scroll_edge_fade(...)`, `.clip_soft(...)`), and layered elevation shadows over harsh 1 px boxes and abrupt clip cuts.
 
@@ -47,5 +48,5 @@ Read this reference when choosing a design system, theming with `Kit`, picking `
 
 - **Semantic annotations:** set `.role(..)` and `.label(..)` on custom interactive controls, `.checked(..)` / `.expanded(..)` / `.selected(..)` for state, `.focusable(true)` + `.focus_ring(..)` for keyboard focus, and `.modal_tx(..)` / `.focus_return(..)` for modals.
 - **Live announcements:** call `tx.announce("Saved", LiveRegion::Polite)` (or `Assertive` for urgent errors) without stealing focus.
-- **Touch targets:** build controls with `Kit::for_cx(dark, cx)` so touch devices automatically get >=44 pt targets, and assert `TestApp::a11y_issues` in tests. A control that must stay drawn small (a 20 pt copy icon, a 28 pt disclosure row) keeps its size and takes the target through an invisible hit area: `.hit_outset(12.0)` or `.hit_outset_sides(left, top, right, bottom)` on the element that takes the input. Layout and pixels do not change; the area stops at a clipping or scrolling ancestor's edge, never takes another element's own box, and shows in the accessibility bounds, so the 44 pt check passes. Keep the areas of neighbouring controls apart: `a11y_issues` reports overlapping ones as `A11yIssueKind::HitAreasOverlap`.
+- **Touch targets:** build controls with the kit from `Brand::kit` or `Kit::for_cx` so touch devices automatically get >=44 pt targets, and assert `TestApp::a11y_issues` in tests. A control that must stay drawn small (a 20 pt copy icon, a 28 pt disclosure row) keeps its size and takes the target through an invisible hit area: `.hit_outset(12.0)` or `.hit_outset_sides(left, top, right, bottom)` on the element that takes the input. Layout and pixels do not change; the area stops at a clipping or scrolling ancestor's edge, never takes another element's own box, and shows in the accessibility bounds, so the 44 pt check passes. Keep the areas of neighbouring controls apart: `a11y_issues` reports overlapping ones as `A11yIssueKind::HitAreasOverlap`.
 - **i18n (`hobel-i18n`) & RTL:** compile JSON message catalogs to checked Rust keys (`Key::named`, `PluralKey::named`), format CLDR plurals/numbers/lists with `LocaleFormats`, discover locales via `hobel_i18n::system_languages()`, and set `El::dir(Direction::Ltr | Rtl | Auto)` with logical inline padding (`ChromeInsets::inline_padding`).

@@ -36,3 +36,13 @@ fn touch_grows_type_and_targets_and_compact_shrinks_only_the_desktop() {
     assert!(dense.kit_for(false, false).button_metrics(crate::ControlSize::Regular).height < 36.0);
     assert_eq!(dense.kit_for(false, true).ty.body.size, phone.ty.body.size);
 }
+
+#[test]
+fn a_larger_system_text_size_grows_type_and_the_controls_around_it() {
+    let brand = Brand::new(262.0);
+    let (normal, large) = (brand.build(false, true, 1.0), brand.build(false, true, 2.0));
+    assert_eq!(large.ty.body.size, normal.ty.body.size * 2.0);
+    let height = |k: &Kit| k.button_metrics(crate::ControlSize::Regular).height;
+    assert!(height(&large) >= large.ty.ui.line_px() + 8.0, "a button holds its label: {}", height(&large));
+    assert!(large.ty.title().size < 48.0, "a screen title still fits a phone: {}", large.ty.title().size);
+}

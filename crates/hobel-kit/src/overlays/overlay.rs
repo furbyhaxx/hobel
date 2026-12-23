@@ -486,12 +486,12 @@ impl Popover {
 
 /// Text that inherits the page's type (13 / 440 on a 24 line, `--text-base`).
 pub fn body_text(k: &Kit, s: impl Into<String>) -> El {
-    text(s).font(TextStyle { tracking: 0.0, ..k.ty.ui }.lh(24.0)).color(k.c.std_text)
+    text(s).font(crate::leading(TextStyle { tracking: 0.0, ..k.ty.ui }, 24.0, 13.0)).color(k.c.std_text)
 }
 
 /// Text inside overlay surfaces, which inherit the document's strong text colour.
 pub fn overlay_text(k: &Kit, s: impl Into<String>) -> El {
-    text(s).font(TextStyle { tracking: 0.0, ..k.ty.ui }.lh(24.0)).color(k.c.text_strong)
+    text(s).font(crate::leading(TextStyle { tracking: 0.0, ..k.ty.ui }, 24.0, 13.0)).color(k.c.text_strong)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]

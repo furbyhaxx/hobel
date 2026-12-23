@@ -6,7 +6,7 @@
 //! close it, and focus goes back to the trigger, without a ring when the pointer opened it, as
 //! Desktop's menu machine has it (`ui/src/navigation/menu/machine.ts`).
 
-use hobel::{Color, El, Icon, TextStyle, Tx, col, el, icon, row, text};
+use hobel::{Color, El, Icon, Tx, col, el, icon, row, text};
 
 use super::overlay::{Modal, Placement, content_key, dismissal, dismissal_tx, push_anchored_modal, scrim_key, trigger_key};
 use super::popover::fit_scroll_bar;
@@ -439,7 +439,7 @@ impl Select {
         }
         trigger = match self.appearance {
             SelectAppearance::Inline => {
-                let font = TextStyle { line_height: 16.0, ..k.ty.ui_medium };
+                let font = crate::leading(k.ty.ui_medium, 16.0, 13.0);
                 let hover = self.state == State::Hover || self.open;
                 // select.css: the inline trigger takes the default ring, 2 out, while closed
                 // (opencode#64909).
