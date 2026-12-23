@@ -372,7 +372,18 @@ impl El {
     /// a closure in [`edit_access`] so its returned borrow is tied to the state.
     pub fn on_edit<S: 'static>(mut self, f: impl for<'a> Fn(&'a mut S) -> &'a mut TextEdit + 'static) -> Self {
         if let Some(i) = self.cold.get_mut_if_some().and_then(|c| c.input.as_deref_mut()) {
-            i.access = Some(Rc::new(edit_fn(move |s| f(downcast::<S>(s)))));
+            i.access = Some(Rc::new(crate::states::EditAccess::State(Box::new(edit_fn(move |s| f(downcast::<S>(s)))))));
+        }
+        self
+    }
+    /// Binds the field to a `TextEdit` a component owns in a shared cell instead of in app
+    /// state, so the field works inside any app: an embedded preview, a plugin surface. The
+    /// runtime borrows the cell only while it edits and never while it calls handlers, so an
+    /// `on_change` or `on_submit` handler may read and write the same cell. Build the field from
+    /// the cell's current value (`text_input(&cell.borrow(), ..)`) on every view.
+    pub fn on_edit_shared(mut self, edit: Rc<std::cell::RefCell<TextEdit>>) -> Self {
+        if let Some(i) = self.cold.get_mut_if_some().and_then(|c| c.input.as_deref_mut()) {
+            i.access = Some(Rc::new(crate::states::EditAccess::Shared(edit)));
         }
         self
     }

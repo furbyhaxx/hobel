@@ -63,7 +63,7 @@ impl RuntimeCore {
             let target = self.android_autofill_target(i)?;
             if self.android_autofill_scope(i) != scope { return None; }
             let access = self.tree.nodes[i].input.as_deref()?.access.as_ref()?;
-            Some((target, Zeroizing::new(access(app.states()).text.clone())))
+            Some((target, Zeroizing::new(access.edit(app.states()).text.clone())))
         }).collect();
         if !values.is_empty() {
             self.edit.android_autofill_submission = Some(Submission { scope, values });
@@ -87,11 +87,12 @@ impl RuntimeCore {
             let mut canceled_preedit = false;
             let tx = tx.get_or_insert_with(|| self.transaction(app));
             self.edit_field(app, Some(i), |state, access, _| {
-                let edit = access(state);
+                let mut edit = access.edit(state);
                 canceled_preedit = edit.preedit().is_some();
                 edit.cancel_composition();
                 if edit.text != *value {
-                    edit.set_selection(0, edit.text.len());
+                    let end = edit.text.len();
+                    edit.set_selection(0, end);
                     return edit.paste(&value);
                 }
                 Default::default()

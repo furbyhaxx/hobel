@@ -188,7 +188,7 @@ impl RuntimeCore {
         });
         self.with_focused_state(app, |mut state, access, tx| {
             let (secure, has_selection) = {
-                let edit = access(state.reborrow());
+                let mut edit = access.edit(state.reborrow());
                 edit.sync_invariants();
                 (focused_secure || edit.is_secure(), edit.has_any_selection())
             };
@@ -201,7 +201,7 @@ impl RuntimeCore {
             if let Some(content) = custom {
                 tx.copy_rich(content);
             } else {
-                let edit = access(state.reborrow());
+                let mut edit = access.edit(state.reborrow());
                 edit.sync_invariants();
                 if focused_secure || edit.is_secure() {
                     return EditOutcome::default();
@@ -226,7 +226,7 @@ impl RuntimeCore {
                 }
             }
             if cut {
-                let edit = access(state);
+                let mut edit = access.edit(state);
                 if !focused_secure && !edit.is_secure() {
                     edit.insert("");
                 }
@@ -252,7 +252,7 @@ impl RuntimeCore {
         let before = (!self.edit.caret_follow && self.edit.caret_follow_check.is_none()).then(|| {
             let path = self.kbd.focus.owned()?;
             Some(match access {
-                Some(access) => selection::caret::CaretFollowCheck::new(path, access(app.states())),
+                Some(access) => selection::caret::CaretFollowCheck::new(path, &access.edit(app.states())),
                 None => selection::caret::CaretFollowCheck::new(path, &self.focused_input()?.edit),
             })
         }).flatten();
@@ -372,7 +372,7 @@ impl RuntimeCore {
     pub(in crate::runtime) fn composing(&mut self, app: &mut dyn AppDriver) -> bool {
         let Some(access) = self.focused_input().map(|i| i.access.clone()) else { return self.app_ime_composing(app) };
         match access {
-            Some(access) => access(app.states()).preedit().is_some(),
+            Some(access) => access.edit(app.states()).preedit().is_some(),
             None => self.focused_input().is_some_and(|i| i.edit.preedit().is_some()),
         }
     }

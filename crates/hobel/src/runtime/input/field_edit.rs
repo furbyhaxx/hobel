@@ -5,7 +5,7 @@ use super::*;
 impl RuntimeCore {
     #[inline]
     pub(crate) fn with_focused(&mut self, app: &mut dyn AppDriver, f: impl FnOnce(&mut crate::edit::TextEdit) -> EditOutcome, tx: &mut Tx) -> bool {
-        self.edit_field(app, None, |state, access, _| f(access(state)), tx)
+        self.edit_field(app, None, |state, access, _| f(&mut access.edit(state)), tx)
     }
 
     /// [`Self::with_focused`] for an edit that needs the app state (an app's paste hook).
@@ -44,7 +44,7 @@ impl RuntimeCore {
         let (submit, change, selection_change) = (i.submit.clone(), i.change.clone(), i.selection_change.clone());
         let (animate_layout, secure) = (i.animate_layout, i.edit.is_secure());
         let (saved_concealed, saved_replacements, saved_byte_order) = {
-            let edit = access(app.states());
+            let mut edit = access.edit(app.states());
             edit.set_single_line(i.single_line);
             edit.set_max_len(i.max_len);
             if secure && !edit.is_secure() { edit.set_secure(true); }
@@ -68,15 +68,19 @@ impl RuntimeCore {
             (sc, sr, sb)
         };
         if focused { self.edit.input_click.clear_last(); }
-        let edit = access(app.states());
-        let before = change.as_ref().map(|_| zeroize::Zeroizing::new(edit.text.clone()));
-        let before_sel = edit.carets();
+        let (before, before_sel) = {
+            let edit = access.edit(app.states());
+            (change.as_ref().map(|_| zeroize::Zeroizing::new(edit.text.clone())), edit.carets())
+        };
         let prev_commit = tx.commit;
         let mut out = f(app.states(), &access, tx);
-        let edit = access(app.states());
-        if let Some(prev) = saved_concealed { edit.set_concealed(prev); }
-        if let Some(prev) = saved_replacements { edit.set_replacements(prev); }
-        if let Some(prev) = saved_byte_order { edit.set_byte_order(prev); }
+        let changed = {
+            let mut edit = access.edit(app.states());
+            if let Some(prev) = saved_concealed { edit.set_concealed(prev); }
+            if let Some(prev) = saved_replacements { edit.set_replacements(prev); }
+            if let Some(prev) = saved_byte_order { edit.set_byte_order(prev); }
+            before.as_ref().map(|s| s.as_str()) != Some(edit.text.as_str())
+        };
         // Submit and Escape's blur act once per press; held keys still type, move and delete.
         if tx.key_repeat { out.submit = false; out.blur = false; }
         // Typing is the user's own hand: no animation.
@@ -86,13 +90,13 @@ impl RuntimeCore {
             self.edit.caret_blink.activity();
         }
         if let Some(change) = change
-            && before.as_ref().map(|s| s.as_str()) != Some(edit.text.as_str())
+            && changed
         {
             change(app.states(), tx);
-            access(app.states()).mark_edited();
+            access.edit(app.states()).mark_edited();
         }
         let (after_sel, _has_sel) = {
-            let e = access(app.states());
+            let e = access.edit(app.states());
             (e.carets(), e.has_any_selection())
         };
         if before_sel != after_sel {
@@ -131,3 +135,7 @@ impl RuntimeCore {
         true
     }
 }
+
+#[cfg(test)]
+#[path = "field_edit_tests.rs"]
+mod tests;

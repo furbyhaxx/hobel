@@ -102,12 +102,12 @@ fn input_needs_sync(input: &crate::el::InputSpec, focused: bool, sync_single_lin
 
 /// Pushes focus (and a secure flag) into an input's app-owned editor and mirrors it back.
 fn sync_input_focus(input: &mut crate::el::InputSpec, states: crate::states::States<'_>, focused: bool) -> bool {
-    let Some(access) = &input.access else {
+    let Some(access) = input.access.clone() else {
         input.edit.focused = focused;
         input.model_flags.focused = focused;
         return false;
     };
-    let edit = access(states);
+    let mut edit = access.edit(states);
     let mut changed = false;
     if input.edit.is_secure() && !edit.is_secure() {
         edit.set_secure(true);
@@ -136,7 +136,7 @@ fn sync_input_focus(input: &mut crate::el::InputSpec, states: crate::states::Sta
         edit.break_history_group();
         changed = true;
     }
-    input.model_flags = crate::el::InputModelFlags::of(edit);
+    input.model_flags = crate::el::InputModelFlags::of(&edit);
     if edit.is_secure() {
         // Drop the previous copy whole so `TextEdit::drop` wipes its buffer instead of freeing
         // old bytes unwiped on growth or leaving them in spare capacity on shrink/clear.

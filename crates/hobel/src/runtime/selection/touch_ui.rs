@@ -584,13 +584,13 @@ impl RuntimeCore {
         };
         let s = self.env.scale;
         let changed = {
-            let e = access(app.states());
+            let mut e = access.edit(app.states());
             e.set_single_line(single);
             if e.preedit().is_some() {
                 return false;
             }
-            let h = input_click::hit(e, laid.view(), tx, ty, s, single);
-            let at = input_click::unit_at(e, h, super::selectable::Unit::Char).0;
+            let h = input_click::hit(&e, laid.view(), tx, ty, s, single);
+            let at = input_click::unit_at(&e, h, super::selectable::Unit::Char).0;
             let before = (e.anchor, e.focus);
             match handle {
                 Handle::Caret => {
@@ -599,13 +599,13 @@ impl RuntimeCore {
                 }
                 Handle::Start => {
                     let fixed = fixed.min(e.text.len());
-                    let Some(max_start) = prev_field_stop(e, fixed) else { return false };
+                    let Some(max_start) = prev_field_stop(&e, fixed) else { return false };
                     let start = at.min(max_start);
                     e.set_selection(fixed, start);
                 }
                 Handle::End => {
                     let fixed = fixed.min(e.text.len());
-                    let Some(min_end) = next_field_stop(e, fixed) else { return false };
+                    let Some(min_end) = next_field_stop(&e, fixed) else { return false };
                     let end = at.max(min_end);
                     e.set_selection(fixed, end);
                 }

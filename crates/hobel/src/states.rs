@@ -3,6 +3,11 @@
 //! (a fresh scene state or a page's own), beside the playground's own controls.
 
 use std::any::Any;
+use std::cell::{RefCell, RefMut};
+use std::ops::{Deref, DerefMut};
+use std::rc::Rc;
+
+use crate::edit::TextEdit;
 
 /// The states one handler call can reach; [`States::cast`] picks the handler's own.
 pub(crate) struct States<'a> {
@@ -58,6 +63,51 @@ pub(crate) fn downcast<S: 'static>(s: States<'_>) -> &mut S {
 }
 
 /// Pins an edit-access closure's signature, so Rust ties the returned borrow to the states.
-pub(crate) fn edit_fn<F: for<'a> Fn(States<'a>) -> &'a mut crate::edit::TextEdit>(f: F) -> F {
+pub(crate) fn edit_fn<F: for<'a> Fn(States<'a>) -> &'a mut TextEdit>(f: F) -> F {
     f
+}
+
+/// How a text field reaches the [`TextEdit`] it edits: through the state its handlers take
+/// ([`crate::El::on_edit`]), or through a cell a state-free component owns
+/// ([`crate::El::on_edit_shared`]).
+pub(crate) enum EditAccess {
+    State(Box<dyn for<'a> Fn(States<'a>) -> &'a mut TextEdit>),
+    Shared(Rc<RefCell<TextEdit>>),
+}
+
+impl EditAccess {
+    /// The field's edit, borrowed for as long as the states are: the runtime can't call user
+    /// code (which takes the states) while it holds a shared cell's guard.
+    pub(crate) fn edit<'s>(&'s self, states: States<'s>) -> EditRef<'s> {
+        match self {
+            EditAccess::State(f) => EditRef::State(f(states)),
+            EditAccess::Shared(cell) => EditRef::Shared(cell.borrow_mut()),
+        }
+    }
+}
+
+/// A borrowed [`TextEdit`] handed out by [`EditAccess::edit`].
+pub(crate) enum EditRef<'a> {
+    State(&'a mut TextEdit),
+    Shared(RefMut<'a, TextEdit>),
+}
+
+impl Deref for EditRef<'_> {
+    type Target = TextEdit;
+
+    fn deref(&self) -> &TextEdit {
+        match self {
+            EditRef::State(e) => e,
+            EditRef::Shared(e) => e,
+        }
+    }
+}
+
+impl DerefMut for EditRef<'_> {
+    fn deref_mut(&mut self) -> &mut TextEdit {
+        match self {
+            EditRef::State(e) => e,
+            EditRef::Shared(e) => e,
+        }
+    }
 }

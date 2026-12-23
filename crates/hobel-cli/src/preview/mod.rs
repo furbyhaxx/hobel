@@ -27,6 +27,10 @@ use crate::web_server::open_browser;
 use self::server::{PreviewServer, PreviewShared};
 
 /// File extensions collected from the preview folder into the live `hobel-script` bundle.
+/// Package of the built-in preview player.
+const BUILTIN_PLAYER: &str = "hobel-preview";
+/// Bundle layout version, `hobel_preview::BUNDLE_FORMAT` (the CLI doesn't link the player).
+const BUNDLE_FORMAT: u32 = 1;
 const SCRIPT_EXTS: &[&str] = &["tsx", "jsx", "ts", "js", "json", "md"];
 
 /// Runs `hobel preview`.
@@ -158,7 +162,9 @@ fn run_catalog(args: &PreviewArgs) -> Result<(), CliError> {
     let status = Command::new("cargo")
         .args(["run", "--quiet", "--manifest-path"])
         .arg(&manifest)
-        .args(["-p", &pkg, "--", "--catalog"])
+        .args(["-p", &pkg])
+        .args(player_feature(&pkg).into_iter().flat_map(|f| ["--features", f]))
+        .args(["--", "--catalog"])
         .status()
         .map_err(|e| CliError::new(format!("failed to invoke {pkg} --catalog: {e}")))?;
     if !status.success() {
@@ -182,7 +188,9 @@ fn run_desktop(
     let mut cmd = Command::new("cargo");
     cmd.args(["run", "--manifest-path"])
         .arg(&manifest)
-        .args(["-p", &pkg, "--"])
+        .args(["-p", &pkg])
+        .args(player_feature(&pkg).into_iter().flat_map(|f| ["--features", f]))
+        .arg("--")
         .arg(watch_dir)
         .args(["--theme", &args.theme, "--viewport", &args.viewport])
         .arg("--answers")
@@ -252,12 +260,13 @@ fn ensure_wasm_player(args: &PreviewArgs, cwd: &Path) -> Result<PathBuf, CliErro
     fs::create_dir_all(&out_dir)
         .map_err(|e| CliError::new(format!("failed to create {}: {e}", out_dir.display())))?;
 
+    let features = player_feature(&pkg).map(str::to_owned).into_iter().collect();
     let web_args = WebArgs {
         action: WebAction::Build,
         manifest_path: Some(manifest),
         package: Some(pkg),
         example: None,
-        features: Vec::new(),
+        features,
         no_default_features: false,
         out: Some(out_dir.clone()),
         dev: true,
@@ -277,11 +286,17 @@ fn ensure_wasm_player(args: &PreviewArgs, cwd: &Path) -> Result<PathBuf, CliErro
     Ok(out_dir)
 }
 
+/// The cargo feature the built-in `hobel-preview` package keeps its player and browser entry
+/// behind; custom player packages enable `hobel-preview/player` in their own manifest.
+fn player_feature(pkg: &str) -> Option<&'static str> {
+    (pkg == BUILTIN_PLAYER).then_some("player-entry")
+}
+
 fn resolve_player_manifest(args: &PreviewArgs, cwd: &Path) -> Result<(PathBuf, String), CliError> {
     let pkg = args
         .player
         .clone()
-        .unwrap_or_else(|| "hobel-preview".to_owned());
+        .unwrap_or_else(|| BUILTIN_PLAYER.to_owned());
 
     if let Some(m) = &args.player_manifest {
         let abs = if m.is_absolute() {
@@ -511,6 +526,7 @@ pub fn collect_bundle(
     }
 
     let payload: Value = json!({
+        "format": BUNDLE_FORMAT,
         "rev": rev,
         "entry": entry,
         "files": data_files,

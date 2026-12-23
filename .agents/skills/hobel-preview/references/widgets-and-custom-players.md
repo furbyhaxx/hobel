@@ -81,9 +81,13 @@ const text: string = preview.fieldValue("notes");
 preview.setFieldValue("notes", "Updated from script");
 preview.notify("Saved decision #1");
 const theme: string = preview.theme();       // "kit" | "fluent" | "islands" | ...
-const vp: string = preview.viewport();       // "desktop" | "phone" | "split"
+const vp: string = preview.viewport();       // "desktop" | "tablet" | "phone"
 const dark: boolean = preview.dark();
+const state: string | null = preview.state(); // named state the host asks for, or null
+const device = preview.device();             // { width, height, scale, platform, dark, textScale, safeArea }
 ```
+
+`@hobel/preview` is the only host module: `require("fs")`, `require("node:fs")`, and any other name fail with `module not found`. `submit`, `draft`, `notify`, and `state` go to the surface's `PreviewHost`; without one, `submit` and `draft` reject.
 
 ## Custom widgets
 
@@ -105,7 +109,7 @@ export function MetricPill(props: { label: string; value: string }) {
 
 ### 2. Custom Rust player (`--player`)
 
-Add a crate with `crate-type = ["cdylib", "rlib"]` depending on `hobel-preview`:
+Add a crate with `crate-type = ["cdylib", "rlib"]` depending on `hobel-preview = { ..., features = ["player"] }` (the `player` feature holds `PreviewApp`; the built-in player's own browser start entry stays off under the `player-entry` feature, so yours is the only one):
 
 ```rust
 use hobel::{col, text};
@@ -150,12 +154,16 @@ Launch with:
 hobel preview ./round1 --player my-preview-player --player-manifest Cargo.toml --theme acme
 ```
 
+### 3. Custom widgets in an embedded surface
+
+Register them on a `PreviewRegistry` (`registry.widget(meta, builder)`, `registry.theme(...)`) and pass it with `SurfaceOptions::new().registry(registry)` to `PreviewSurface::with_options` (see the skill's "Embed surfaces in an app" section).
+
 ## Dev server HTTP & SSE endpoints
 
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /` | HTML shell booting `app.js` + `app_bg.wasm`, subscribing to `EventSource("/api/events")`, exposing `window.__hobelPreview` |
-| `GET /api/bundle` | Current JSON bundle (`{ rev, entry, files, bytecode, error, config }`) with host-precompiled `.psbc` bytecode |
+| `GET /api/bundle` | Current JSON bundle (`{ format, rev, entry, files, bytecode, error, config }`, `format` = `hobel_preview::BUNDLE_FORMAT`) with host-precompiled `.psbc` bytecode |
 | `GET /api/events` | SSE stream pushing `event: reload` on file saves (no page reload, preserves `WidgetStore`) |
 | `POST /api/answers` | Appends `{"seq", "ts_ms", "payload"}` to `--answers` JSONL file and returns `{"ok": true, "seq": N}` |
 | `GET /api/answers` | Returns all submitted JSONL records as a JSON array |

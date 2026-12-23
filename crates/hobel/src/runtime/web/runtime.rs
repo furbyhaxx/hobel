@@ -196,7 +196,7 @@ impl RuntimeCore {
         let peer = self.focused_index().and_then(|idx| self.web_credential_peer(idx));
         let test_id = self.focused_input_test_id();
         let key = self.kbd.focus.path()?;
-        Some(mirror.update_with(key, Some(access(app.states())), single_line, input_mode, autofill, peer, test_id))
+        Some(mirror.update_with(key, Some(&access.edit(app.states())), single_line, input_mode, autofill, peer, test_id))
     }
 
     fn credential_scope(&self, idx: usize) -> Option<usize> {
@@ -416,31 +416,31 @@ impl RuntimeCore {
         else { return };
         let mut tx = self.transaction(app);
         {
-            let edit = access(app.states());
+            let mut edit = access.edit(app.states());
             edit.set_single_line(single_line);
             if secure && !edit.is_secure() { edit.set_secure(true); }
             if let Some(rev) = revealed_override { edit.set_revealed(rev); }
             if let Some(lhe) = line_home_end_override { edit.set_line_home_end(lhe); }
         }
-        let before = zeroize::Zeroizing::new(access(app.states()).text.clone());
+        let before = zeroize::Zeroizing::new(access.edit(app.states()).text.clone());
         let before_sel = {
-            let e = access(app.states());
+            let e = access.edit(app.states());
             (e.anchor, e.focus)
         };
         {
-            let edit = access(app.states());
+            let mut edit = access.edit(app.states());
             let len = edit.text.len();
             edit.set_selection(0, len);
             let _ = edit.paste(&text);
         }
-        let changed = before.as_str() != access(app.states()).text.as_str();
+        let changed = before.as_str() != access.edit(app.states()).text.as_str();
         let after_sel = {
-            let e = access(app.states());
+            let e = access.edit(app.states());
             (e.anchor, e.focus)
         };
         if changed {
             if let Some(cb) = change { cb(app.states(), &mut tx); }
-            access(app.states()).mark_edited();
+            access.edit(app.states()).mark_edited();
             self.commit.dirty = true;
         }
         if before_sel != after_sel {

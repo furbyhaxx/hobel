@@ -13,14 +13,19 @@ use hobel::El;
 use hobel_script::{Data, HostNode, NodeArgs, ScriptOptions};
 
 use crate::catalog::{ThemeMeta, WidgetMeta};
-use crate::store::{HasWidgetStore, StoreHandle};
+use crate::store::WidgetStore;
+use crate::surface::Viewport;
 use crate::theme::{CustomTheme, PreviewTheme, ResolvedTheme};
 
 /// Context passed to custom Rust widget builders registered via [`PreviewRegistry::widget`].
 pub struct WidgetContext {
+    /// The surface's resolved theme, its type ramp scaled to the viewport's text size.
     pub theme: ResolvedTheme,
-    pub store: StoreHandle,
+    /// The surface's stateful widget values.
+    pub store: WidgetStore,
+    /// Dark appearance.
     pub dark: bool,
+    /// Reduced motion.
     pub reduced_motion: bool,
 }
 
@@ -48,7 +53,7 @@ impl PreviewRegistry {
     }
 
     /// Registers a custom Rust widget with catalog metadata and access to the resolved theme and
-    /// host-owned [`StoreHandle`].
+    /// host-owned [`WidgetStore`].
     pub fn widget(
         &mut self,
         meta: WidgetMeta,
@@ -105,13 +110,15 @@ impl PreviewRegistry {
 pub(crate) struct WidgetEnv {
     pub(crate) active_theme: Rc<RefCell<PreviewTheme>>,
     pub(crate) custom_themes: Rc<Vec<CustomTheme>>,
-    pub(crate) store: StoreHandle,
+    pub(crate) store: WidgetStore,
+    pub(crate) viewport: Rc<RefCell<Viewport>>,
 }
 
 impl WidgetEnv {
     pub(crate) fn resolved(&self, args: &NodeArgs) -> ResolvedTheme {
         let current = self.active_theme.borrow().clone();
-        ResolvedTheme::resolve(&current, args.dark(), &self.custom_themes)
+        let text_scale = self.viewport.borrow().text_scale;
+        ResolvedTheme::resolve(&current, args.dark(), &self.custom_themes).text_scaled(text_scale)
     }
 
     pub(crate) fn context(&self, args: &NodeArgs) -> WidgetContext {
@@ -126,17 +133,14 @@ impl WidgetEnv {
 
 /// Registers every built-in widget (Kit/OpenCode/Fluent/Islands adaptive + explicit Fluent +
 /// explicit Islands + rich Markdown/Mermaid/Charts) plus all custom widgets from `registry`.
-pub fn register_all_widgets<S: HasWidgetStore>(
+/// Handlers take the host app's state `S` only to satisfy the element API; they act on the
+/// surface's own store and script.
+pub(crate) fn register_all_widgets<S: 'static>(
     mut opts: ScriptOptions,
-    active_theme: Rc<RefCell<PreviewTheme>>,
-    store: StoreHandle,
+    env: &WidgetEnv,
     registry: &PreviewRegistry,
 ) -> ScriptOptions {
-    let env = WidgetEnv {
-        active_theme,
-        custom_themes: Rc::new(registry.custom_themes.clone()),
-        store,
-    };
+    let env = env.clone();
 
     opts = inputs::register::<S>(opts, &env);
     opts = display::register::<S>(opts, &env);

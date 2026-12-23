@@ -91,31 +91,35 @@ export default {
     let sources = Sources::new().with("init.tsx", src);
     let mut rt = build_runtime(PreviewApp::new().sources(sources));
     assert!(
-        rt.state.script.error().is_none(),
+        rt.state.surface.script().error().is_none(),
         "script error: {:?}",
-        rt.state.script.error()
+        rt.state.surface.script().error()
     );
     assert!(
-        rt.state.script.log().is_empty(),
+        rt.state.surface.script().log().is_empty(),
         "unexpected logs: {:?}",
-        rt.state.script.log()
+        rt.state.surface.script().log()
     );
 
     for theme in PreviewTheme::builtins() {
         rt.state.set_theme(theme.clone());
         rt.frame(0.016);
         assert!(
-            rt.state.script.log().is_empty(),
+            rt.state.surface.script().log().is_empty(),
             "theme {:?} logged errors: {:?}",
             theme,
-            rt.state.script.log()
+            rt.state.surface.script().log()
         );
     }
 
-    for vp in [ViewportMode::Desktop, ViewportMode::Phone, ViewportMode::Split] {
+    for vp in [
+        ViewportMode::Desktop,
+        ViewportMode::Phone,
+        ViewportMode::Split,
+    ] {
         rt.state.set_viewport(vp);
         rt.frame(0.016);
-        assert!(rt.state.script.log().is_empty());
+        assert!(rt.state.surface.script().log().is_empty());
     }
 }
 
@@ -156,7 +160,10 @@ export default {
 
     let mut rt = build_runtime(app);
     // Simulate the user typing into the host-owned TextEdit outside the VM.
-    rt.state.widgets.set_text("notes", "User typed important feedback");
+    rt.state
+        .surface
+        .store()
+        .set_text("notes", "User typed important feedback");
     rt.frame(0.016);
 
     // Push a live reload changing the heading text while keeping the same key="notes".
@@ -167,15 +174,15 @@ export default {
         entry: Some("init.tsx".to_owned()),
         files,
         bytecode: BTreeMap::new(),
-        error: None,
-        config: None,
+        ..BundlePayload::default()
     };
-    rt.state
-        .apply_bundle(bundle, None)
-        .expect("reload succeeds");
+    rt.state.apply_bundle(bundle).expect("reload succeeds");
     rt.frame(0.032);
 
-    assert_eq!(rt.state.widgets.text("notes"), "User typed important feedback");
+    assert_eq!(
+        rt.state.surface.store().text("notes"),
+        "User typed important feedback"
+    );
     assert!(
         rt.elements()
             .iter()
@@ -185,7 +192,8 @@ export default {
 
     // Trigger submit from JS and verify `preview.fieldValue("notes")` saw the preserved text.
     rt.state
-        .script
+        .surface
+        .script()
         .call("triggerSubmit", [])
         .expect("call triggerSubmit");
     rt.frame(0.048);
@@ -240,7 +248,7 @@ export default {
     assert!(catalog.contains("\"acme\""));
 
     let rt = build_runtime(app);
-    assert!(rt.state.script.error().is_none());
+    assert!(rt.state.surface.script().error().is_none());
     assert!(
         rt.elements()
             .iter()
@@ -263,14 +271,14 @@ fn example_preview_wizard_renders_with_custom_tsx_widgets() {
         .with("__hobel_widgets/index.tsx", widgets);
     let rt = build_runtime(PreviewApp::new().sources(sources));
     assert!(
-        rt.state.script.error().is_none(),
+        rt.state.surface.script().error().is_none(),
         "wizard error: {:?}",
-        rt.state.script.error()
+        rt.state.surface.script().error()
     );
     assert!(
-        rt.state.script.log().is_empty(),
+        rt.state.surface.script().log().is_empty(),
         "wizard logs: {:?}",
-        rt.state.script.log()
+        rt.state.surface.script().log()
     );
     assert!(
         rt.elements()

@@ -8,12 +8,11 @@ use hobel_kit::{
 };
 use hobel_script::{Data, HostNode, ScriptOptions};
 
-use crate::store::HasWidgetStore;
 use crate::theme::PreviewTheme;
 
 use super::{WidgetEnv, parse_options, require_key, text_or_prop};
 
-pub(crate) fn register<S: HasWidgetStore>(
+pub(crate) fn register<S: 'static>(
     opts: ScriptOptions,
     env: &WidgetEnv,
 ) -> ScriptOptions {
@@ -35,7 +34,7 @@ pub(crate) fn register<S: HasWidgetStore>(
         .node(build_keybind(env.clone()))
 }
 
-fn build_button<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_button<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("button", move |args| {
         let t = env.resolved(args);
         let label = text_or_prop(args, "label");
@@ -187,7 +186,7 @@ fn build_badge(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_tag<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_tag<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("tag", move |args| {
         let t = env.resolved(args);
         let label = text_or_prop(args, "label");
@@ -286,7 +285,7 @@ fn build_notice(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_accordion<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_accordion<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("accordion", move |args| {
         let key = require_key(args, "accordion")?;
         let t = env.resolved(args);
@@ -297,6 +296,7 @@ fn build_accordion<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
         let children = std::mem::take(&mut args.children);
 
         let key_toggle = key.clone();
+        let store = env.store.clone();
         let header = row()
             .key(format!("{key}-header"))
             .w_full()
@@ -309,7 +309,7 @@ fn build_accordion<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
             .expanded(open)
             .focusable(true)
             .on_press_tx(move |s: &mut S, tx: &mut Tx| {
-                let next = s.widget_store_mut().toggle_open(&key_toggle, default_open);
+                let next = store.toggle_open(&key_toggle, default_open);
                 if let Some(cb) = &on_toggle {
                     cb.run(s, tx, vec![("open", Data::Bool(next))]);
                 }
@@ -344,7 +344,7 @@ fn build_accordion<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_tabs<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_tabs<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("tabs", move |args| {
         let t = env.resolved(args);
         let items = parse_options(args.data("items"));
@@ -434,7 +434,7 @@ fn build_avatar(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_list_row<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_list_row<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("listRow", move |args| {
         let t = env.resolved(args);
         let label = text_or_prop(args, "label");
@@ -548,7 +548,7 @@ fn build_settings_row(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_table<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_table<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("table", move |args| {
         let t = env.resolved(args);
         let cols = parse_options(args.data("columns"));
@@ -639,7 +639,7 @@ fn data_cell_text(d: &Data) -> String {
     }
 }
 
-fn build_dialog<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_dialog<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("dialog", move |args| {
         let t = env.resolved(args);
         if !args.flag("open") {

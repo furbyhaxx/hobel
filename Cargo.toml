@@ -75,6 +75,7 @@ members = [
     "examples/motion-bento/chaos",
     "examples/site-scenes",
     "examples/script-panel",
+    "examples/preview-surfaces",
 ]
 # Default cargo check/test targets: the core framework, libraries and theme.
 # Excludes examples/*, www/app, hobel-script (optional pure-Rust JS/TS/JSX scripting crate), hobel-notify/hobel-mac

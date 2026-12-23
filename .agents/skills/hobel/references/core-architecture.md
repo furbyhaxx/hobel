@@ -16,6 +16,7 @@ Hobel runs Taffy 0.15 (`hobel-taffy::LayoutStore`) supporting **Flexbox**, **CSS
 ## State ownership, `Tx`, and `Cx`
 
 - **Plain state `S`:** `Runtime<S>` owns one struct `S`. Event closures (`on_press`, `on_press_tx`, `on_drag`, `on_key`, `on_change`) run queued between frames with `&mut S` and `&mut Tx` — no re-entrant borrow panics.
+- **Text fields:** `.on_edit(|s: &mut S| &mut s.field)` binds a field to a `TextEdit` in `S`. A state-free component that must work in any app (an embedded preview, a plugin surface) owns its `TextEdit` in an `Rc<RefCell<TextEdit>>` and binds it with `.on_edit_shared(cell)` (`hobel_kit::TextInput`/`TextArea::on_edit_shared` too); build the field from `&cell.borrow()` each view. The runtime borrows the cell only while it edits, never while it runs handlers, so `on_change`/`on_submit` may read and write the same cell.
 - **`Cx<S>` (read during `view`):**
   - Window/environment: `cx.window_size()`, `cx.system_dark()`, `cx.system_text_scale()`, `cx.is_reduced_motion()`, `cx.system_increased_contrast()`, `cx.system_reduced_transparency()`, `cx.accent()`, `cx.touch_controls()`, `cx.safe_area()`, `cx.keyboard_inset()`, `cx.is_round_screen()`, `cx.locale()`, `cx.system_languages()`.
   - Layout reads: **prefer `cx.layout_size(key)` or `cx.layout_with(key, ..)`** over full rects (`.layout(key)` / `.window_layout(key)`), because size reads do not invalidate `view` on scroll.

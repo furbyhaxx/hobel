@@ -5,11 +5,10 @@ use hobel::{col, text};
 use hobel_kit::{BarChart, LineChart, Markdown, MarkdownStyle};
 use hobel_script::{Data, HostNode, ScriptOptions};
 
-use crate::store::HasWidgetStore;
 
 use super::{WidgetEnv, text_or_prop};
 
-pub(crate) fn register<S: HasWidgetStore>(
+pub(crate) fn register<S: 'static>(
     opts: ScriptOptions,
     env: &WidgetEnv,
 ) -> ScriptOptions {
@@ -20,7 +19,7 @@ pub(crate) fn register<S: HasWidgetStore>(
         .node(build_line_chart(env.clone()))
 }
 
-fn build_markdown<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_markdown<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("markdown", move |args| {
         let t = env.resolved(args);
         let source = text_or_prop(args, "source");
