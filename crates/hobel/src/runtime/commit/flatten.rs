@@ -13,7 +13,7 @@ use source::{
 
 pub(crate) use super::path::in_scope;
 pub(in crate::runtime) use super::path::node_path;
-use super::path::push_segment;
+use super::path::{push_segment, wraps_view};
 #[cfg(test)]
 use super::path::push_usize;
 
@@ -391,6 +391,12 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
     push_segment(t.path_buf, el_ref.key.as_deref(), index);
     let me = t.nodes.len();
     let (path, id) = resolve_path_and_id(t.path_buf, me, t.memo_ctx);
+    let first_child = if wraps_view(el_ref.key.as_deref()) {
+        t.path_buf.truncate(prev_len);
+        index
+    } else {
+        0
+    };
     let motion = el_ref.cold.motion.unwrap_or(motion);
     let parent_is_stack = parent.is_some_and(|p| t.nodes[p].growth.is_some());
     let flags = el_ref.flags;
@@ -568,7 +574,7 @@ fn flatten_node<E: FlattenEl>(mut el: E, at: Place, t: &mut FlattenTarget<'_, '_
     let row = matches!(style.as_ref().flex_direction(), FlexDirection::Row | FlexDirection::RowReverse);
     let attach_taffy = t.nodes[me].text.as_ref().is_none_or(|t| t.cold.inline_boxes.is_empty() && t.cold.trailing_last_line.is_none() && t.cold.line_widgets.is_empty());
     let child_mark = t.taffy.begin_children();
-    let env = ChildEnv { me, motion, in_row: child_in_row, row, sx: child_sx, attach_taffy };
+    let env = ChildEnv { me, first: first_child, motion, in_row: child_in_row, row, sx: child_sx, attach_taffy };
     let mut children_dirty = E::flatten_children(children, env, t);
     for (k, extra) in extra_children.into_iter().enumerate() {
         let (kid, kid_dirty) = flatten_owned(extra, env.place(child_count + k), t);

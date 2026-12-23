@@ -197,6 +197,8 @@ impl StyleBuf for Cow<'_, CompactStyle> {
 #[derive(Clone, Copy)]
 pub(super) struct ChildEnv {
     pub(super) me: usize,
+    /// The index its first child's path counts from.
+    pub(super) first: usize,
     pub(super) motion: Spring,
     pub(super) in_row: RowLayout,
     pub(super) row: bool,
@@ -208,7 +210,7 @@ impl ChildEnv {
     /// Where its child at `index` goes.
     #[inline(always)]
     pub(super) fn place(self, index: usize) -> Place {
-        Place { parent: Some(self.me), index, motion: self.motion, in_row: self.in_row, parent_row: self.row, parent_sx: self.sx }
+        Place { parent: Some(self.me), index: self.first + index, motion: self.motion, in_row: self.in_row, parent_row: self.row, parent_sx: self.sx }
     }
 }
 

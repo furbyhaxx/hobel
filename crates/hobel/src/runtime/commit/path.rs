@@ -109,6 +109,20 @@ pub(in crate::runtime) fn node_path(parent: &str, key: Option<&str>, index: usiz
     path
 }
 
+/// The root that holds the app's view under what it pushed with `Cx::push_overlay`.
+pub(super) const OVERLAYS_KEY: &str = "hobel-overlay-root";
+/// The column that keeps the app's view above the soft keyboard.
+pub(super) const KEYBOARD_KEY: &str = "hobel-keyboard-avoid";
+
+/// Whether an element with this key is one Hobel put around the app's view. They come and go as
+/// an overlay opens or the keyboard rises, so they stand outside the paths: what one holds is
+/// named as if it stood in the wrapper's own place. Scroll offsets, focus and motion hang on
+/// paths, and would start over if the wrapper were part of them.
+#[inline]
+pub(in crate::runtime) fn wraps_view(key: Option<&str>) -> bool {
+    matches!(key, Some(crate::titlebar::FRAME_KEY | OVERLAYS_KEY | KEYBOARD_KEY))
+}
+
 /// Decodes one keyed path segment back to the user's key, returning `None` for unkeyed `#<n>`
 /// segments or malformed multi-segment inputs.
 pub(crate) fn decode_key_segment(seg: &str) -> Option<Cow<'_, str>> {
@@ -192,3 +206,7 @@ pub(in crate::runtime) fn keyed_scope(path: &str) -> String {
     }
     out
 }
+
+#[cfg(test)]
+#[path = "path_wrapper_tests.rs"]
+mod wrapper_tests;
