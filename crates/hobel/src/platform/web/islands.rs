@@ -482,6 +482,7 @@ impl IslandManager {
                 shortcuts,
                 input,
                 web_images: Default::default(),
+                web_frames: Default::default(),
                 clipboard,
                 frame_capture,
             });

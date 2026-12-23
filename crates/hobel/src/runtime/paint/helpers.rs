@@ -471,7 +471,7 @@ pub(in crate::runtime) fn can_direct_rotate_shape(
         && v.clip.is_none()
         && v.clip_radius.is_none()
         && v.cutouts.is_empty()
-        && v.cold.get().is_none_or(|c| c.web_image.is_none())
+        && v.cold.get().is_none_or(|c| c.web_image.is_none() && c.web_frame.is_none())
         && n.text.is_none()
         && n.input.is_none()
         && n.material.is_none()

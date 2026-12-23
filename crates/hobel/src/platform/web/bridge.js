@@ -301,7 +301,7 @@ function syncEmbeddedMirrorBox(h) {
     if (typeof w !== 'number' || typeof ht !== 'number' || w <= 0 || ht <= 0) return;
     const left = typeof h.canvas.offsetLeft === 'number' ? h.canvas.offsetLeft : 0;
     const top = typeof h.canvas.offsetTop === 'number' ? h.canvas.offsetTop : 0;
-    for (const layer of [h.a11y, h.webImages]) {
+    for (const layer of [h.a11y, h.webImages, h.webFrames]) {
         if (!layer) continue;
         layer.style.left = `${left}px`;
         layer.style.top = `${top}px`;
@@ -374,7 +374,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
         a11y.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1;color:transparent;forced-color-adjust:none;';
         document.body.append(a11y);
     }
-    const h = { instanceId, canvas, form, textarea, input, password, a11y, canvasObserver: null, addedRole: false, addedAriaLabel: false, pickStyle: null, automation: auto, testIdAttr: safeTestIdAttr(testIdAttr), a11yNodes: new Map(), a11yByPath: new Map(), a11yPointers: new Map(), forwardedClick: null, webImages: null, webImageNodes: new Map(), pageHeight: 0, mirrorSel: false, field: textarea, key: '', base: 0, value: '', domValue: '', crlfs: null,
+    const h = { instanceId, canvas, form, textarea, input, password, a11y, canvasObserver: null, addedRole: false, addedAriaLabel: false, pickStyle: null, automation: auto, testIdAttr: safeTestIdAttr(testIdAttr), a11yNodes: new Map(), a11yByPath: new Map(), a11yPointers: new Map(), forwardedClick: null, webImages: null, webImageNodes: new Map(), webFrames: null, webFrameNodes: new Map(), pageHeight: 0, mirrorSel: false, field: textarea, key: '', base: 0, value: '', domValue: '', crlfs: null,
         inputMode: 'text', autofill: '', peerKey: '', peerSecure: false,
         selection: null, copyText: '', composing: false, composition: '', shift: false, modBits: 0, listeners: [], syncing: false, disposed: false,
         embedded, fitHeight, page, focused: false, presented: false, swapped: false, touchDown: false,
@@ -1102,7 +1102,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
         // Printing prints what's on screen (the canvas, and the mirror's text over it, which the
         // PDF keeps selectable), fitted to the paper's width rather than cut off at its edge.
         const style = document.createElement('style');
-        style.textContent = '@media print{canvas,[data-hobel-web-images],[data-hobel-a11y]{transform:scale(var(--hobel-print-scale,1));transform-origin:0 0}}';
+        style.textContent = '@media print{canvas,[data-hobel-web-images],[data-hobel-web-frames],[data-hobel-a11y]{transform:scale(var(--hobel-print-scale,1));transform-origin:0 0}}';
         document.head.append(style);
         listen(window, 'beforeprint', () => {
             // An A4 or Letter page's printable width at the browser's default margins, in CSS pixels.
@@ -1973,6 +1973,7 @@ function applyKeyboardShift(h) {
     const sibling = h.canvas.previousElementSibling;
     const targets = sibling?.hasAttribute?.('data-hobel-cpu') ? [h.canvas, sibling, h.a11y] : [h.canvas, h.a11y];
     if (h.webImages) targets.push(h.webImages);
+    if (h.webFrames) targets.push(h.webFrames);
     for (const target of targets) target.style.transform = value;
     placeCaretFields(h);
 }
@@ -3290,16 +3291,18 @@ export function syncPage(h, height, focused) {
     h.pageHeight = height;
     h.a11y.style.height = `${height}px`;
     if (h.webImages) h.webImages.style.height = `${height}px`;
+    if (h.webFrames) h.webFrames.style.height = `${height}px`;
     // The clipper is as tall as the page, so the band's overscan past the document's end is
     // clipped instead of making the page scrollable past its foot.
     if (h.band && h.band.style.height !== `${height}px`) h.band.style.height = `${height}px`;
 }
 
-function ensureWebImagesLayer(h) {
-    if (h.webImages) return h.webImages;
+// A layer of page elements over the canvas, sized like the canvas, placed directly before the
+// a11y mirror (same z-index, earlier in DOM order): it sits above the canvas while the mirror
+// stays above it for selection and focus outlines. Layers made later sit above earlier ones.
+function makeDomLayer(h, attr) {
     const layer = document.createElement('div');
-    layer.setAttribute('data-hobel-web-images', '');
-    layer.setAttribute('aria-hidden', 'true');
+    layer.setAttribute(attr, '');
     if (h.page) {
         layer.style.cssText = `position:absolute;left:0;top:0;width:100%;height:${h.pageHeight || 0}px;overflow:hidden;overflow:clip;pointer-events:none;z-index:1;`;
     } else if (h.embedded && h.canvas.parentElement) {
@@ -3310,13 +3313,85 @@ function ensureWebImagesLayer(h) {
     if (h.keyboardShiftY > 0) {
         layer.style.transform = `translate3d(0, ${-h.keyboardShiftY}px, 0)`;
     }
-    // Place directly before a11y (same z-index, earlier in DOM order) so the images sit above
-    // the canvas while the a11y mirror stays above them for selection and focus outlines.
     if (h.a11y.parentElement) h.a11y.parentElement.insertBefore(layer, h.a11y);
     else document.body.append(layer);
+    return layer;
+}
+
+function ensureWebImagesLayer(h) {
+    if (h.webImages) return h.webImages;
+    const layer = makeDomLayer(h, 'data-hobel-web-images');
+    layer.setAttribute('aria-hidden', 'true');
     h.webImages = layer;
     syncEmbeddedMirrorBox(h);
     return layer;
+}
+
+// Lays sandboxed `<iframe>` pages (`El::web_frame`) over the canvas where Hobel drew their
+// elements. An iframe never moves in the DOM, since moving one reloads its page: paint order goes
+// to `z-index`, and a frame that an app overlay covers, or that is out of view, hides and stays
+// loaded. A frame goes when its element unmounts.
+export function syncWebFrames(h, json) {
+    if (h.disposed) return;
+    const items = json ? JSON.parse(json) : [];
+    if (!items.length) {
+        if (h.webFrames) {
+            h.webFrameNodes.clear();
+            h.webFrames.remove();
+            h.webFrames = null;
+        }
+        return;
+    }
+    if (!h.webFrames) {
+        h.webFrames = makeDomLayer(h, 'data-hobel-web-frames');
+        syncEmbeddedMirrorBox(h);
+    }
+    const seen = new Set();
+    items.forEach((item, z) => {
+        seen.add(item.id);
+        let entry = h.webFrameNodes.get(item.id);
+        // A sandbox takes effect when a page loads, so a new sandbox takes a new frame.
+        if (entry && entry.sandbox !== item.sb) {
+            entry.frame.remove();
+            entry = undefined;
+        }
+        if (!entry) {
+            const frame = document.createElement('iframe');
+            frame.setAttribute('sandbox', item.sb);
+            frame.setAttribute('referrerpolicy', 'no-referrer');
+            frame.setAttribute('data-hobel-web-frame', item.id);
+            entry = { frame, url: '', sandbox: item.sb, title: null };
+            h.webFrameNodes.set(item.id, entry);
+            h.webFrames.append(frame);
+        }
+        const title = item.t ?? null;
+        if (entry.title !== title) {
+            entry.title = title;
+            if (title === null) entry.frame.removeAttribute('title');
+            else entry.frame.setAttribute('title', title);
+        }
+        if (entry.url !== item.u) {
+            entry.url = item.u;
+            entry.frame.src = item.u;
+        }
+        const [x, y, w, hPx] = item.r;
+        let css = item.m
+            ? `position:absolute;left:0;top:0;width:${w}px;height:${hPx}px;transform-origin:0 0;transform:matrix(${item.m.join(',')});`
+            : `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${hPx}px;`;
+        css += `display:block;margin:0;padding:0;border:0;background:transparent;z-index:${z};`;
+        if (item.rad) css += `border-radius:${item.rad[0]}px ${item.rad[1]}px ${item.rad[2]}px ${item.rad[3]}px;`;
+        if (item.cp) css += `clip-path:${item.cp};`;
+        if (item.o !== undefined) css += `opacity:${item.o};`;
+        if (item.s === 'covered' || item.s === 'hidden') css += 'visibility:hidden;pointer-events:none;';
+        else css += item.s === 'inert' ? 'pointer-events:none;' : 'pointer-events:auto;';
+        if (entry.frame.style.cssText !== css) entry.frame.style.cssText = css;
+    });
+    for (const [id, entry] of h.webFrameNodes) {
+        if (!seen.has(id)) {
+            entry.frame.remove();
+            h.webFrameNodes.delete(id);
+        }
+    }
 }
 
 // Synchronizes display-only cross-origin `<img>` elements (`El::web_image`, `El::web_image_fit`)
@@ -4023,6 +4098,9 @@ export function destroy(h) {
     h.webImageNodes.clear();
     h.webImages?.remove();
     h.webImages = null;
+    h.webFrameNodes.clear();
+    h.webFrames?.remove();
+    h.webFrames = null;
     h.a11y.remove();
     h.band?.remove();
     h.password.remove(); h.input.remove(); h.form.remove(); h.textarea.remove();

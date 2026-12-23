@@ -41,6 +41,7 @@ members = [
     "examples/launch-floor",
     "examples/mobile-lab",
     "examples/web-hello",
+    "examples/web-frame",
     "examples/web-showcase",
     "examples/fetch",
     "www/app",

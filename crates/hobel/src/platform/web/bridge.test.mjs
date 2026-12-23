@@ -5251,6 +5251,61 @@ test('syncWebImages follows page height in document mode and cleans up on destro
     }
 });
 
+test('syncWebFrames keeps one sandboxed iframe per element, never reloads it on moves, hides it under overlays and removes it on unmount', () => {
+    const { doc, h } = setup();
+    try {
+        bridge.syncWebFrames(h, '[]');
+        assert.equal(h.webFrames, null, 'no frames, no layer');
+
+        const page = { id: '5', u: 'https://preview.example.com/p/a.html', sb: 'allow-scripts allow-forms', t: 'Home', r: [20, 40, 300, 200] };
+        bridge.syncWebFrames(h, JSON.stringify([page]));
+        assert.ok(h.webFrames);
+        assert.equal(h.webFrames.getAttribute('aria-hidden'), null, 'the page stays reachable for screen readers');
+        assert.ok(doc.body.children.indexOf(h.webFrames) < doc.body.children.indexOf(h.a11y));
+        const frame = h.webFrames.children[0];
+        assert.equal(frame.tagName, 'IFRAME');
+        assert.equal(frame.getAttribute('sandbox'), 'allow-scripts allow-forms');
+        assert.equal(frame.getAttribute('referrerpolicy'), 'no-referrer');
+        assert.equal(frame.getAttribute('title'), 'Home');
+        assert.equal(frame.src, page.u);
+        assert.ok(frame.style.cssText.includes('left:20px;top:40px;width:300px;height:200px;'));
+        assert.ok(frame.style.cssText.includes('pointer-events:auto;'), 'a shown page takes the pointer');
+
+        let srcWrites = 0;
+        let src = frame.src;
+        Object.defineProperty(frame, 'src', { get() { return src; }, set(v) { srcWrites++; src = v; }, configurable: true });
+        const scrolled = { ...page, r: [20, -20, 300, 200], cp: 'inset(20px 0px 0px 0px)' };
+        bridge.syncWebFrames(h, JSON.stringify([scrolled]));
+        assert.equal(h.webFrames.children[0], frame, 'a moved page keeps its iframe');
+        assert.equal(srcWrites, 0, 'moving or clipping a page must not reload it');
+        assert.ok(frame.style.cssText.includes('top:-20px;'));
+        assert.ok(frame.style.cssText.includes('clip-path:inset(20px 0px 0px 0px);'));
+
+        bridge.syncWebFrames(h, JSON.stringify([{ ...scrolled, s: 'covered' }]));
+        assert.ok(frame.style.cssText.includes('visibility:hidden;pointer-events:none;'), 'an overlay above hides the page');
+        assert.equal(frame.parentElement, h.webFrames, 'a covered page stays loaded');
+        bridge.syncWebFrames(h, JSON.stringify([{ ...scrolled, s: 'inert' }]));
+        assert.ok(!frame.style.cssText.includes('visibility:hidden'));
+        assert.ok(frame.style.cssText.includes('pointer-events:none;'), 'a modal elsewhere takes the pointer');
+        bridge.syncWebFrames(h, JSON.stringify([scrolled]));
+        assert.ok(frame.style.cssText.includes('pointer-events:auto;'));
+
+        bridge.syncWebFrames(h, JSON.stringify([{ ...scrolled, sb: '' }]));
+        const locked = h.webFrames.children[0];
+        assert.notEqual(locked, frame, 'a new sandbox takes a new iframe');
+        assert.equal(frame.parentElement, null);
+        assert.equal(locked.getAttribute('sandbox'), '');
+
+        const layer = h.webFrames;
+        bridge.syncWebFrames(h, '[]');
+        assert.equal(h.webFrames, null, 'unmounting the last page removes the layer');
+        assert.equal(layer.parentElement, null, 'and its iframe with it');
+        assert.equal(h.webFrameNodes.size, 0);
+    } finally {
+        bridge.destroy(h);
+    }
+});
+
 test('cssEscape follows CSSOM escaping for numeric-leading and punctuation element ids', () => {
     const savedCss = globalThis.CSS;
     Object.defineProperty(globalThis, 'CSS', { value: undefined, configurable: true, writable: true });

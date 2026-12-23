@@ -117,6 +117,7 @@ impl RuntimeCore {
         self.surfaces.clear();
         self.paint.clear_materials();
         self.paint.clear_web_images();
+        self.paint.web_frames.begin();
         self.hit.hits.clear();
         self.hit.wheel_hits.clear();
         self.hit.outset_hits.clear();
@@ -476,6 +477,7 @@ impl RuntimeCore {
                 &self.instances, &self.paint.element_shaders, [self.viewport.0 * self.env.scale, self.viewport.1 * self.env.scale],
             );
         }
+        self.finish_web_frames();
         // A moving chip can enter a stationary pointer. Re-evaluate against this frame's
         // geometry without inventing pointer-move or drag events on animation frames. Tooltips
         // follow the hold this decides.

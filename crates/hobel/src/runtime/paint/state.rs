@@ -129,6 +129,8 @@ pub(crate) struct PaintState {
     pub(super) materials: Vec<crate::system_material::MaterialDraw>,
     /// `El::web_image` / `El::web_image_fit` elements built this frame, in paint order.
     pub(super) web_images: Vec<crate::web_image::WebImageDraw>,
+    /// Mounted `El::web_frame` elements and this frame's draws of them.
+    pub(crate) web_frames: super::web_frame::WebFrames,
     /// Whether the built tree contains any `El::system_material` element this frame, including
     /// elements that painted nothing (0 opacity, dimmed out, clipped away, or opaque fill).
     pub(super) has_materials: bool,
@@ -232,6 +234,7 @@ impl PaintState {
             gradient_glyphs: super::content::GradientGlyphCache::new(),
             materials: Vec::new(),
             web_images: Vec::new(),
+            web_frames: super::web_frame::WebFrames::default(),
             has_materials: false,
             has_compositor_markers: false,
             wayland_material_blurs: Vec::new(),
@@ -287,6 +290,7 @@ impl PaintState {
         shrink_vec(&mut self.cache_inside_scratch, 32);
         shrink_vec(&mut self.materials, 16);
         shrink_vec(&mut self.web_images, 16);
+        self.web_frames.shrink();
         shrink_vec(&mut self.wayland_material_blurs, 16);
         #[cfg(any(test, all(target_os = "windows", feature = "windows-system-material")))]
         shrink_vec(&mut self.windows_material_draws, 16);

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample page</title>
+<style>
+  :root { color-scheme: light; font: 15px/1.45 system-ui, sans-serif; }
+  body { margin: 0; padding: 20px; background: linear-gradient(160deg, #eef4ff, #fdf2f8); color: #1f2937; min-height: 900px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  label { display: block; margin: 16px 0 6px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid #94a3b8; border-radius: 8px; }
+  input:focus { outline: 3px solid #6366f1; outline-offset: 1px; }
+  #keys { margin-top: 12px; font: 13px/1.4 ui-monospace, monospace; color: #475569; }
+  .row { margin-top: 24px; padding: 12px; border-radius: 10px; background: #ffffffaa; }
+</style>
+</head>
+<body>
+<h1>A page in the frame</h1>
+<p>This page runs in a sandboxed iframe: scripts and forms, nothing else.</p>
+<label for="page-field">Page field</label>
+<input id="page-field" placeholder="Typed into the page" autocomplete="off">
+<div id="keys">Last key in the page: none</div>
+<div class="row">Scroll the app around this page; the page scrolls on its own when the wheel is over it.</div>
+<div class="row">Lower part of the page.</div>
+<script>
+  const keys = document.getElementById('keys');
+  document.addEventListener('keydown', e => { keys.textContent = `Last key in the page: ${e.key}`; });
+</script>
+</body>
+</html>

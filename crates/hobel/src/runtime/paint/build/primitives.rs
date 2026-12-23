@@ -457,7 +457,7 @@ impl RuntimeCore {
                     && n.vis.paint_alpha == 1.0 && bw == 0.0 && overlay == [0.0; 4]
                     && !n.vis.tracks_hover_paint() && !n.vis.tracks_press()
                     && self.instances.len() == primitive_start && n.text.is_none() && n.input.is_none()
-                    && !n.vis.has_shape() && n.vis.pixels.is_none() && n.vis.web_image.is_none() && n.vis.effect.is_none()
+                    && !n.vis.has_shape() && n.vis.pixels.is_none() && n.vis.web_image.is_none() && n.vis.web_frame.is_none() && n.vis.effect.is_none()
                     && n.vis.shadows.is_empty() && n.handlers.get().is_none() && n.focus.get().is_none()
                     && !n.vis_flags.hit() && !turned && cover.is_none() && n.help.is_none()
                     && curve.stops.iter().all(|&(_, a)| a.is_finite() && a > 0.001 && a <= 1.0 && base[3] * a > 0.0005)
@@ -537,7 +537,7 @@ impl RuntimeCore {
         } else {
             clip
         };
-        let has_web_image = n.vis.cold.get().is_some_and(|c| c.web_image.is_some());
+        let web_layer = n.vis.cold.get().map_or((false, false), |c| (c.web_image.is_some(), c.web_frame.is_some()));
         let web_border_inset = if border_a > 0.0005 || dashed.is_some() { padding } else { [0.0; 4] };
         let rot_has_children = next.is_some_and(|j| self.tree.nodes[j].parent == Some(i));
         let rot_in_layer = !rot_has_children && (isolate || in_cache || skip_paint || turned);
@@ -592,8 +592,12 @@ impl RuntimeCore {
             mark_ranges,
             glyph_count,
         );
-        if has_web_image {
-            self.record_web_image(i, r, radii, web_border_inset, effective_opacity, pinh.clip, content_clip, turn_index);
+        if web_layer != (false, false) {
+            let input = super::super::web_image::WebBoxInput {
+                r, radii, border_inset: web_border_inset, effective_opacity, pinh_clip: pinh.clip, content_clip, turn_index,
+            };
+            if web_layer.0 { self.record_web_image(i, input); }
+            if web_layer.1 { self.record_web_frame(i, input); }
         }
         (faded_slot, text_start)
     }

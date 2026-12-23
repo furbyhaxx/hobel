@@ -25,6 +25,7 @@ pub(super) mod soft_edges;
 pub(super) mod state;
 pub(super) mod text_flights;
 pub(super) mod tracks;
+pub(super) mod web_frame;
 pub(super) mod web_image;
 
 #[cfg(test)]
