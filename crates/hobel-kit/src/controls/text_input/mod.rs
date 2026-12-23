@@ -459,6 +459,9 @@ impl EditActs {
     fn edit<S: 'static>(&mut self, f: impl for<'a> Fn(&'a mut S) -> &'a mut TextEdit + 'static) {
         self.handlers.push(Box::new(move |e: El| e.on_edit(f)));
     }
+    fn edit_shared(&mut self, edit: std::rc::Rc<std::cell::RefCell<TextEdit>>) {
+        self.handlers.push(Box::new(move |e: El| e.on_edit_shared(edit)));
+    }
     fn submit<S: 'static>(&mut self, f: impl Fn(&mut S, &mut Tx) + 'static) {
         self.handlers.push(Box::new(move |e: El| e.on_submit(f)));
     }
@@ -770,6 +773,13 @@ impl TextInput {
     crate::controls::state_setters!();
     pub fn on_edit<S: 'static>(mut self, f: impl for<'a> Fn(&'a mut S) -> &'a mut TextEdit + 'static) -> Self {
         self.edits.edit(f);
+        self
+    }
+    /// Binds the field to a `TextEdit` the caller owns in a shared cell instead of in app state
+    /// (`El::on_edit_shared`), for state-free components. Build the field from the cell's
+    /// current value: `TextInput::new(&cell.borrow())`.
+    pub fn on_edit_shared(mut self, edit: std::rc::Rc<std::cell::RefCell<TextEdit>>) -> Self {
+        self.edits.edit_shared(edit);
         self
     }
     pub fn on_submit<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
