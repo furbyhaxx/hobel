@@ -27,6 +27,7 @@ pub mod new;
 pub mod ops;
 pub mod pins;
 pub mod preview;
+mod review;
 pub mod skill;
 pub mod wasm_bindgen;
 pub mod watch;
@@ -42,14 +43,24 @@ fn monotonic_now() -> std::time::Instant {
 }
 
 /// Default Hobel git repository URL used when scaffolding new apps.
-pub const DEFAULT_REPO_URL: &str = "https://github.com/furbyhaxx/hobel";
+pub const DEFAULT_REPO_URL: &str = env!("HOBEL_DEFAULT_REPO_URL");
 
 /// Git commit `hobel-cli` itself was compiled from (empty if built outside a git checkout).
 pub const BUILD_REV: &str = env!("HOBEL_BUILD_REV");
 
-/// Verified upstream `furbyhaxx/hobel` revision captured at compile time (empty if built from an
-/// unverified fork, Cargo git checkout, or outside git; `hobel create` falls back to `git ls-remote`).
+/// Published revision to pin. Empty if no local tracking ref proves a reachable commit.
 pub const DEFAULT_REV: &str = env!("HOBEL_DEFAULT_REV");
+
+pub(crate) fn print_create_pin(rev: Option<&str>) {
+    if let Some(rev) = rev {
+        println!("Pinned Hobel to {rev}.");
+        if !BUILD_REV.is_empty() && !BUILD_REV.starts_with(rev) {
+            eprintln!("warning: CLI built from {BUILD_REV}; bundled skills may describe newer APIs.");
+        }
+    } else {
+        eprintln!("warning: tracking Hobel dev without a pin; bundled skills may describe newer APIs.");
+    }
+}
 
 /// Required Dioxus CLI version for live function-body hot patching.
 pub const REQUIRED_DX_VERSION: &str = "0.7.10";
@@ -139,6 +150,7 @@ pub fn run(argv: &[String]) -> Result<(), CliError> {
         args::Command::Doctor(opts) => doctor::run(&opts),
         args::Command::Clean(opts) => ops::run_clean(&opts),
         args::Command::Screenshot(opts) => ops::run_screenshot(&opts),
+        args::Command::Review(opts) => review::run(&opts),
         args::Command::Inspect(opts) => inspect::run(&opts),
         args::Command::Preview(opts) => preview::run(&opts),
         args::Command::Skill(opts) => skill::run(&opts),

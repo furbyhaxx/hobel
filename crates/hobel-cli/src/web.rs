@@ -92,6 +92,7 @@ pub fn run(args: &WebArgs) -> Result<(), CliError> {
         html: !args.no_html,
         names: args.names,
         title: args.title.clone().unwrap_or_else(|| "Hobel".to_string()),
+        icon: args.icon.clone(),
         defines: args.defines.clone(),
     };
 
@@ -145,6 +146,7 @@ struct BuildConfig {
     html: bool,
     names: bool,
     title: String,
+    icon: Option<PathBuf>,
     defines: BTreeMap<String, String>,
 }
 
@@ -323,7 +325,13 @@ fn build_once(cfg: &BuildConfig) -> Result<(), CliError> {
             }
         };
         if should_write {
-            fs::write(&html_path, render_index_html_with_title(cfg.watch, &cfg.title))
+            if let Some(icon) = &cfg.icon {
+                let failed = |e| CliError::new(format!("failed to use {} as icon: {e}", icon.display()));
+                fs::copy(icon, cfg.out_dir.join("icon.png")).map_err(failed)?;
+                fs::write(cfg.out_dir.join("app.webmanifest"), render_web_manifest(&cfg.title))
+                    .map_err(failed)?;
+            }
+            fs::write(&html_path, render_index_html(cfg.watch, &cfg.title, cfg.icon.is_some()))
                 .map_err(|e| CliError::new(format!("failed to write {}: {e}", html_path.display())))?;
         } else {
             println!(
@@ -557,12 +565,13 @@ fn copy_inter_faces(dep_file: &Path, workspace_root: &Path, dest: &Path) -> Resu
 }
 
 /// Renders the generated `index.html` wrapper for `hobel build web` / `hobel run -d web`.
-pub fn render_index_html(watch: bool) -> String {
-    render_index_html_with_title(watch, "Hobel")
-}
-
-/// Renders the generated `index.html` wrapper with an explicit document `<title>`.
-pub fn render_index_html_with_title(watch: bool, title: &str) -> String {
+/// `icon` links the `icon.png` and `app.webmanifest` written beside it, so the app can be installed.
+pub fn render_index_html(watch: bool, title: &str, icon: bool) -> String {
+    let icon_links = if icon {
+        "<link rel=\"icon\" href=\"icon.png\">\n<link rel=\"apple-touch-icon\" href=\"icon.png\">\n<link rel=\"manifest\" href=\"app.webmanifest\">\n"
+    } else {
+        ""
+    };
     let safe_title = title
         .replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -584,7 +593,7 @@ pub fn render_index_html_with_title(watch: bool, title: &str) -> String {
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>{safe_title}</title>
-<style>html,body{{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}}#status{{font:16px system-ui;padding:24px}}</style>
+{icon_links}<style>html,body{{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}}#status{{font:16px system-ui;padding:24px}}</style>
 <div id="status">Loading…</div>
 {reload}
 <script type="module">
@@ -600,6 +609,17 @@ try {{
 </html>
 "#
     )
+}
+
+fn render_web_manifest(title: &str) -> String {
+    serde_json::json!({
+        "name": title,
+        "short_name": title,
+        "start_url": ".",
+        "display": "standalone",
+        "icons": [{ "src": "icon.png", "type": "image/png", "sizes": "any", "purpose": "any maskable" }],
+    })
+    .to_string()
 }
 
 const RELOAD_JS: &str = r#"// Reloads the page when `hobel run -d web` finishes a build.

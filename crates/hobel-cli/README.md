@@ -33,10 +33,30 @@ Installing `hobel-cli` puts both `hobel` and `cargo-hobel` on `PATH`, so `hobel 
 | `hobel doctor [--android] [--web] [--ios]` | Diagnose `rustc`, `cargo`, platform libraries, `dx` 0.7.10, `wasm32`/`wasm-bindgen`, Android SDK/NDK, Xcode, and project pins. |
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus the hot-reload staging mirror. |
 | `hobel screenshot [-o out.png] [--tree]` | Render headlessly. Add `--device` or `--socket` to capture a running debug app instead. |
+| `hobel review [--strict] [--json]` | Render contact sheets across devices and themes and check layout, typography, contrast and accessibility. |
 | `hobel inspect [--socket <path\|port> \| --device <id>] [options]` | Query, capture, or drive a running debug app. |
 | `hobel preview [dir\|file]` | Zero-recompile GPU UI preview from TSX/JSX/TS/JS scripts with browser WASM + SSE hot reload, stateful widgets, and `answers.jsonl` submission. |
 | `hobel skill <list\|install>` | List or install Hobel's embedded Agent Skills (`--dir`, `--global`, `--only`, `--claude-symlink`). |
 | `hobel completions <shell>` | Print shell completions for `bash`, `zsh`, `fish`, or `powershell`. |
+
+## Review the UI
+
+```sh
+hobel review
+hobel review --scenes default --devices phone,desktop --themes dark -o review
+```
+
+Run from the app project. The CLI builds one debug executable and captures the default state and every named `AppSpec::scenes` entry on phone, tablet and 1280×800 desktop, in light and dark mode. Use `--scenes`, `--devices` and `--themes` to narrow the matrix.
+
+Open every `sheet-<scene>.png` in Cargo's `target/hobel-review` directory. Each row shows the selected devices at equal height, light above dark. The checks can flag mechanical problems but cannot judge the design. `report.md` and `report.json` group findings and fixes. Each capture also has a full-size PNG and a JSON tree. Use a dedicated directory for `-o`: the next run replaces previous review files there.
+
+Errors exit 1; `--strict` also fails for warnings. `--json` prints the report to stdout. Select a target with `--manifest-path`, `-p`, `--bin` or `--example`; pass `--features`, `--no-default-features` or `--flavor` to configure the build. `--exe <path>` skips compilation and needs a debug or tooling-enabled executable. Run it in the matching package so the color scan checks the right `src` tree.
+
+## Which revision does create use?
+
+`hobel create` prints the revision it pins. It prefers the CLI's own commit on a published branch, choosing the official GitHub repository when it has that commit. Otherwise it uses the closest published Hobel ancestor and warns when bundled skills may describe newer APIs. Without local evidence of a published commit it queries `dev`, or tracks the branch if offline.
+
+Use `--git <url> --rev <sha>` to pin another source or `--path <checkout>` for local development. Distributors can set `HOBEL_REPO_URL` and `HOBEL_CLI_REV` when building the CLI to override the detected defaults.
 
 ## Desktop hot reload
 

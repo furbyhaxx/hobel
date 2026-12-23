@@ -221,7 +221,7 @@ fn git_rev_url_matching_ls_remote_parsing_and_precedence() {
 }
 
 #[test]
-fn upstream_dev_rev_never_pins_fork_or_unpushed_local_commits() {
+fn upstream_dev_rev_prefers_the_build_commit_then_the_closest_published_ancestor() {
     let tmp = TempDir::new("git-repos");
 
     // Create a local repo with commit A (upstream base) and commit B (local/fork work).
@@ -254,20 +254,22 @@ fn upstream_dev_rev_never_pins_fork_or_unpushed_local_commits() {
     assert_ne!(sha_a, sha_b);
     assert_eq!(upstream_dev_rev(&repo).rev.as_deref(), Some(sha_a.as_str()));
 
-    // Case 3: Fork with ONLY origin pointing to a fork must return None (never sha_b).
+    // A non-GitHub remote can serve the exact build commit.
     git_ok(
         &repo,
         &[
             "remote",
             "set-url",
             "origin",
-            "https://github.com/fork-user/hobel.git",
+            "https://user:token@git.example.org/team/hobel.git",
         ],
     );
     git_ok(&repo, &["update-ref", "refs/remotes/origin/dev", &sha_b]);
-    assert_eq!(upstream_dev_rev(&repo).rev, None);
+    let selected = upstream_dev_rev(&repo);
+    assert_eq!(selected.rev.as_deref(), Some(sha_b.as_str()));
+    assert_eq!(selected.url.as_deref(), Some("https://git.example.org/team/hobel.git"));
 
-    // Case 4: Fork that also has an upstream remote pointing to furbyhaxx/hobel resolves to A.
+    // An older official mirror must not win even when neither remote contains HEAD.
     git_ok(
         &repo,
         &[
@@ -278,7 +280,11 @@ fn upstream_dev_rev_never_pins_fork_or_unpushed_local_commits() {
         ],
     );
     git_ok(&repo, &["update-ref", "refs/remotes/upstream/dev", &sha_a]);
-    assert_eq!(upstream_dev_rev(&repo).rev.as_deref(), Some(sha_a.as_str()));
+    assert_eq!(upstream_dev_rev(&repo).rev.as_deref(), Some(sha_b.as_str()));
+    git_ok(&repo, &["commit", "--allow-empty", "-q", "-m", "unpublished"]);
+    assert_eq!(upstream_dev_rev(&repo).rev.as_deref(), Some(sha_b.as_str()));
+    git_ok(&repo, &["update-ref", "refs/remotes/upstream/dev", &sha_b]);
+    assert_eq!(upstream_dev_rev(&repo).url.as_deref(), Some("https://github.com/furbyhaxx/hobel"));
 
     // Case 5: Cargo git-db checkout (origin = file://...) cannot prove upstream -> None.
     let cargo_db = tmp.path().join("cargo-checkout");
@@ -297,6 +303,14 @@ fn upstream_dev_rev_never_pins_fork_or_unpushed_local_commits() {
         ],
     );
     assert_eq!(upstream_dev_rev(&cargo_db).rev, None);
+    let db = tmp.path().join("git/db/hobel-0123456789abcdef");
+    fs::create_dir_all(&db).unwrap();
+    let rev = git_ok(&cargo_db, &["rev-parse", "HEAD"]);
+    fs::write(db.join("FETCH_HEAD"), format!("{rev}\t\thttps://token@git.example.org/team/hobel.git\n")).unwrap();
+    git_ok(&cargo_db, &["remote", "set-url", "origin", &format!("file://{}", db.display())]);
+    let selected = upstream_dev_rev(&cargo_db);
+    assert_eq!(selected.url.as_deref(), Some("https://git.example.org/team/hobel.git"));
+    assert_eq!(selected.rev.as_deref(), Some(rev.as_str()));
 
     // Case 6: resolve_remote_dev_rev works end-to-end against a local bare repo (zero network).
     let bare = tmp.path().join("upstream.git");
@@ -304,7 +318,7 @@ fn upstream_dev_rev_never_pins_fork_or_unpushed_local_commits() {
     git_ok(&bare, &["init", "--bare", "-q"]);
     git_ok(
         &repo,
-        &["push", "-q", bare.to_str().unwrap(), "HEAD:refs/heads/dev"],
+        &["push", "-q", bare.to_str().unwrap(), &format!("{sha_b}:refs/heads/dev")],
     );
     let resolved = resolve_remote_dev_rev(bare.to_str().unwrap());
     assert_eq!(resolved.as_deref(), Some(sha_b.as_str()));

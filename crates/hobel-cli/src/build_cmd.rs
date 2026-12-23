@@ -284,6 +284,7 @@ fn build_web(
         web_port: None,
         open: false,
         title: Some(identity.name.clone()),
+        icon: identity.icon.clone(),
         defines: identity.defines.clone(),
     };
     crate::web::run(&web_args)?;

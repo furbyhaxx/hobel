@@ -180,6 +180,16 @@ fn args_parse_all_verb_first_commands_and_cargo_subcommand_prefix() {
         parse(&svec(&["hobel", "screenshot", "-o", "snap.png", "--size", "800x600", "--tree", "--scene", "on"])).unwrap(),
         Command::Screenshot(s) if s.size == Some((800, 600)) && s.tree && s.scene.as_deref() == Some("on")
     ));
+    std::assert_matches!(
+        parse(&svec(&["hobel", "review", "--scenes=default,login", "--themes", "dark", "--devices", "desktop,phone",
+            "-p", "my-app", "--example", "demo", "-F", "svg,debug", "--flavor", "brand", "-o", "review", "--strict", "--json"])).unwrap(),
+        Command::Review(r) if r.scenes == ["default", "login"] && r.devices == ["phone", "desktop"] && r.themes == ["dark"]
+            && r.package.as_deref() == Some("my-app") && r.example.as_deref() == Some("demo") && r.features == ["svg", "debug"]
+            && r.flavor.as_deref() == Some("brand") && r.out.as_deref() == Some(Path::new("review")) && r.strict && r.json
+    );
+    for flags in [["--devices", "watch"], ["--themes", ""], ["--scenes", "a,"]] {
+        assert_eq!(parse(&svec(&["hobel", "review", flags[0], flags[1]])).unwrap_err().exit_code, 2);
+    }
     assert_eq!(
         parse(&svec(&["hobel", "completions", "zsh"])).unwrap(),
         Command::Completions(ShellKind::Zsh)
@@ -413,12 +423,16 @@ fn hobel_create_scaffolds_valid_pinned_project_with_capital_hobel_toml_and_passe
     assert!(app_dir.join("Cargo.toml").is_file());
     assert!(app_dir.join(CONFIG_FILE_NAME).is_file());
     assert!(app_dir.join("src/main.rs").is_file());
-    assert!(app_dir.join("src/view.rs").is_file());
+    let theme = fs::read_to_string(app_dir.join("src/theme.rs")).unwrap();
+    assert!(theme.contains("\"My Hobel App\"") && theme.contains("\"dev.hobel.my_hobel_app\""));
+    let main = fs::read_to_string(app_dir.join("src/main.rs")).unwrap();
+    assert!(main.contains("my_hobel_app::start()"));
+    assert!(app_dir.join("assets/icon.png").is_file());
     assert!(app_dir.join(".gitignore").is_file());
     assert!(app_dir.join("README.md").is_file());
 
     let manifest = fs::read_to_string(app_dir.join("Cargo.toml")).unwrap();
-    assert!(manifest.contains("https://github.com/furbyhaxx/hobel"));
+    assert!(manifest.contains(&format!("git = \"{}\"", hobel_cli::DEFAULT_REPO_URL)));
     assert!(manifest.contains(&format!("rev = \"{rev}\"")));
     assert!(manifest.contains("hot = [\"hobel/hot\"]"));
     assert!(manifest.contains("[profile.hobel-hot]"));

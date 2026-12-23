@@ -180,6 +180,7 @@ fn element_info_and_tree_report_resolved_text_style_and_fallbacks() {
         crate::col().key("root").size(400.0, 400.0).children([
             crate::el().key("plain-box").size(30.0, 20.0).radius(6.0),
             crate::text("Hit").key("named-hit").font(named_hit),
+            crate::text("Too long for this box").key("cut").font(named_hit).w(24.0).truncate(),
             crate::text("Fallback").key("named-miss").font(named_miss),
             crate::text("").key("empty-hit").font(empty_hit),
             crate::text("").key("empty-miss").font(empty_miss),
@@ -202,6 +203,9 @@ fn element_info_and_tree_report_resolved_text_style_and_fallbacks() {
     assert_eq!(el("plain-box").text_style, None);
     assert!(json_el("plain-box").get("textStyle").is_none(), "non-text must omit textStyle: {}", json_el("plain-box"));
     assert_eq!(json_el("plain-box")["radius"], serde_json::json!(6.0));
+    assert!(json_el("plain-box").get("truncated").is_none());
+    assert_eq!(json_el("named-hit")["truncated"], false);
+    assert_eq!(json_el("cut")["truncated"], true);
 
     // MissingFont, IBM Plex Mono resolves to IBM Plex Mono; explicit line_height, tracking, italic match.
     assert_eq!(

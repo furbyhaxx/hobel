@@ -6,10 +6,12 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Result of resolving an upstream `furbyhaxx/hobel` commit locally without network access.
+/// A commit and the repository that can serve it, discovered without network I/O.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpstreamRevLookup {
-    /// Commit SHA guaranteed to exist on an upstream `furbyhaxx/hobel` remote tracking ref, if any.
+    /// Fetch URL with credentials removed.
+    pub url: Option<String>,
+    /// Build commit, or its nearest published ancestor.
     pub rev: Option<String>,
     /// Existing git metadata files that `build.rs` should watch via `cargo:rerun-if-changed`.
     pub watch_paths: Vec<PathBuf>,
@@ -70,7 +72,10 @@ pub fn canonical_git_repo(url: &str) -> Option<(String, String)> {
 
 fn strip_repo_path(path: &str) -> &str {
     let mut s = path.trim().trim_matches('/');
-    if s.len() >= 4 && s[s.len() - 4..].eq_ignore_ascii_case(".git") {
+    if s.as_bytes()
+        .last_chunk::<4>()
+        .is_some_and(|tail| tail.eq_ignore_ascii_case(b".git"))
+    {
         s = &s[..s.len() - 4];
     }
     s.trim_matches('/')
@@ -96,16 +101,74 @@ pub fn git_head_rev(dir: &Path) -> Option<String> {
     git_stdout(dir, &["rev-parse", "HEAD"]).filter(|sha| is_valid_git_sha(sha))
 }
 
-/// Resolves an upstream `furbyhaxx/hobel` commit purely from local git state (zero network I/O).
-///
-/// Finds a local remote whose URL points to `github.com/furbyhaxx/hobel` (preferring `upstream`,
-/// then `origin`) and computes `merge-base(HEAD, refs/remotes/<remote>/dev)` (falling back to
-/// `refs/remotes/<remote>/HEAD` or the tracking ref itself). This ensures:
-/// - Clean or dirty checkouts on `origin/dev` resolve to `HEAD`.
-/// - Local feature branches or forks with an `upstream` remote resolve to their upstream base
-///   commit rather than an unpushed local or fork-only SHA.
-/// - Forks without an `furbyhaxx/hobel` remote, Cargo git-db checkouts, and source tarballs return
-///   `None` so `hobel create` never writes an unreachable fork SHA.
+/// Converts SSH shorthand into a Cargo URL and removes userinfo, query strings and fragments.
+pub fn repository_url(raw: &str) -> Option<String> {
+    let url = raw.trim().split(['?', '#']).next()?;
+    if url
+        .chars()
+        .any(|c| c.is_control() || matches!(c, '"' | '\\'))
+    {
+        return None;
+    }
+    canonical_git_repo(url)?;
+    if is_upstream_hobel_url(url) {
+        return Some("https://github.com/furbyhaxx/hobel".into());
+    }
+    let (scheme, authority, path) = if let Some((scheme, rest)) = url.split_once("://") {
+        let (authority, path) = rest.split_once('/')?;
+        (scheme, authority, path)
+    } else {
+        let (authority, path) = url.split_once(':')?;
+        ("ssh", authority, path)
+    };
+    let host = authority.rsplit('@').next()?;
+    let user = if scheme == "ssh" && authority.starts_with("git@") {
+        "git@"
+    } else {
+        ""
+    };
+    Some(format!("{scheme}://{user}{host}/{path}"))
+}
+
+// Cargo clones a local bare database; only its FETCH_HEAD remembers the network URL.
+fn cargo_repository(raw: &str, head: &str) -> Option<String> {
+    let path = raw.strip_prefix("file://").unwrap_or(raw);
+    #[cfg(windows)]
+    let path = path.strip_prefix('/').unwrap_or(path);
+    let db = Path::new(path);
+    if !db.is_absolute() || !db.parent()?.ends_with("git/db") {
+        return None;
+    }
+    let fetch = std::fs::read_to_string(db.join("FETCH_HEAD")).ok()?;
+    let references = fetch.lines().filter_map(|line| {
+        let (rev, detail) = line.split_once('\t')?;
+        let description = detail.split_once('\t')?.1;
+        let url = description
+            .rsplit_once(" of ")
+            .map_or(description, |(_, url)| url);
+        is_valid_git_sha(rev).then_some((rev, url))
+    });
+    let (_, url) = references
+        .clone()
+        .find(|(rev, _)| *rev == head)
+        .or_else(|| {
+            references
+                .filter(|(_, url)| repository_url(url).is_some())
+                .find(|(rev, _)| is_ancestor(db, head, rev))
+        })?;
+    repository_url(url)
+}
+
+fn is_ancestor(dir: &Path, head: &str, tip: &str) -> bool {
+    Command::new("git")
+        .args(["merge-base", "--is-ancestor", head, tip])
+        .current_dir(dir)
+        .output()
+        .is_ok_and(|out| out.status.success())
+}
+
+/// Chooses a remote containing `HEAD`, preferring GitHub on a tie, then the closest
+/// shared ancestor on a Hobel mirror. Never writes an unpublished local commit.
 pub fn upstream_dev_rev(dir: &Path) -> UpstreamRevLookup {
     let mut watch_paths = Vec::new();
     push_git_watch_path(dir, "HEAD", &mut watch_paths);
@@ -115,56 +178,60 @@ pub fn upstream_dev_rev(dir: &Path) -> UpstreamRevLookup {
     push_git_watch_path(dir, "config", &mut watch_paths);
     push_git_watch_path(dir, "packed-refs", &mut watch_paths);
 
-    let Some(remotes_raw) = git_stdout(dir, &["remote"]) else {
-        return UpstreamRevLookup {
-            rev: None,
-            watch_paths,
+    push_git_watch_path(dir, "refs/remotes", &mut watch_paths);
+    let mut best = None;
+    let mut result = UpstreamRevLookup::default();
+    let head = git_head_rev(dir).unwrap_or_default();
+    for remote in git_stdout(dir, &["remote"]).unwrap_or_default().lines() {
+        let Some(raw) = git_stdout(dir, &["remote", "get-url", remote]) else {
+            continue;
         };
-    };
-
-    let mut matching: Vec<String> = remotes_raw
-        .lines()
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-        .filter(|name| {
-            git_stdout(dir, &["remote", "get-url", name])
-                .is_some_and(|url| is_upstream_hobel_url(&url))
-        })
-        .map(ToString::to_string)
-        .collect();
-
-    matching.sort_by_key(|name| match name.as_str() {
-        "upstream" => 0u8,
-        "origin" => 1u8,
-        _ => 2u8,
-    });
-
-    for remote in &matching {
-        for suffix in ["dev", "HEAD"] {
-            let ref_name = format!("refs/remotes/{remote}/{suffix}");
-            push_git_watch_path(dir, &ref_name, &mut watch_paths);
-
-            let Some(ref_sha) = git_stdout(dir, &["rev-parse", "--verify", "--quiet", &ref_name])
-                .filter(|sha| is_valid_git_sha(sha))
+        let Some(url) = repository_url(&raw) else {
+            if let Some(url) = cargo_repository(&raw, &head) {
+                let rank = (0, !is_upstream_hobel_url(&url), remote != "origin");
+                if best.is_none_or(|old| rank < old) {
+                    best = Some(rank);
+                    result.url = Some(url);
+                    result.rev = Some(head.clone());
+                }
+            }
+            continue;
+        };
+        for branch in ["dev", "HEAD"] {
+            let tracking = format!("refs/remotes/{remote}/{branch}");
+            let Some(tip) = git_stdout(dir, &["rev-parse", "--verify", "--quiet", &tracking])
             else {
                 continue;
             };
-
-            let rev = git_stdout(dir, &["merge-base", "HEAD", &ref_name])
-                .filter(|sha| is_valid_git_sha(sha))
-                .unwrap_or(ref_sha);
-
-            return UpstreamRevLookup {
-                rev: Some(rev),
-                watch_paths,
+            let (distance, rev) = if is_ancestor(dir, &head, &tip) {
+                (0, head.clone())
+            } else {
+                if !canonical_git_repo(&url)
+                    .is_some_and(|(_, p)| p.rsplit('/').next() == Some("hobel"))
+                {
+                    continue;
+                }
+                let Some(base) = git_stdout(dir, &["merge-base", "HEAD", &tip]) else {
+                    continue;
+                };
+                let Some(count) =
+                    git_stdout(dir, &["rev-list", "--count", &format!("{base}..HEAD")])
+                        .and_then(|s| s.parse::<usize>().ok())
+                else {
+                    continue;
+                };
+                (count, base)
             };
+            let rank = (distance, !is_upstream_hobel_url(&url), remote != "origin");
+            if best.is_none_or(|old| rank < old) {
+                best = Some(rank);
+                result.url = Some(url.clone());
+                result.rev = Some(rev);
+            }
         }
     }
-
-    UpstreamRevLookup {
-        rev: None,
-        watch_paths,
-    }
+    result.watch_paths = watch_paths;
+    result
 }
 
 /// Extracts the commit SHA for `refs/heads/<branch>` from `git ls-remote` stdout.
@@ -244,7 +311,7 @@ fn push_git_watch_path(dir: &Path, git_rel: &str, out: &mut Vec<PathBuf>) {
     } else {
         dir.join(path)
     };
-    if resolved.is_file() && !out.contains(&resolved) {
+    if resolved.exists() && !out.contains(&resolved) {
         out.push(resolved);
     }
 }
@@ -259,9 +326,5 @@ fn git_stdout(dir: &Path, args: &[&str]) -> Option<String> {
         return None;
     }
     let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if text.is_empty() {
-        None
-    } else {
-        Some(text)
-    }
+    if text.is_empty() { None } else { Some(text) }
 }

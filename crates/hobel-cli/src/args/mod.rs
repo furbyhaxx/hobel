@@ -259,6 +259,39 @@ pub struct CleanArgs {
     pub target_dir: Option<PathBuf>,
 }
 
+/// Inputs to a headless, multi-scene UI review.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReviewArgs {
+    /// Cargo manifest to inspect.
+    pub manifest_path: Option<PathBuf>,
+    /// Workspace member to build and audit.
+    pub package: Option<String>,
+    /// Cargo binary target.
+    pub bin: Option<String>,
+    /// Cargo example target instead of a binary.
+    pub example: Option<String>,
+    /// Additional Cargo features.
+    pub features: Vec<String>,
+    /// Disable Cargo's default features.
+    pub no_default_features: bool,
+    /// Hobel.toml flavor.
+    pub flavor: Option<String>,
+    /// Use this tooling-enabled executable instead of building.
+    pub exe: Option<PathBuf>,
+    /// Destination for captures, sheets and reports.
+    pub out: Option<PathBuf>,
+    /// Selected scene names; empty discovers all scenes.
+    pub scenes: Vec<String>,
+    /// Device columns, in sheet order.
+    pub devices: Vec<&'static str>,
+    /// Theme rows, in sheet order.
+    pub themes: Vec<&'static str>,
+    /// Fail for warnings as well as errors.
+    pub strict: bool,
+    /// Write machine-readable output to stdout.
+    pub json: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScreenshotArgs {
     pub manifest_path: Option<PathBuf>,
@@ -323,6 +356,8 @@ pub struct WebArgs {
     pub web_port: Option<u16>,
     pub open: bool,
     pub title: Option<String>,
+    /// PNG used as favicon and home-screen icon.
+    pub icon: Option<PathBuf>,
     pub defines: BTreeMap<String, String>,
 }
 
@@ -486,6 +521,8 @@ pub enum Command {
     Doctor(DoctorArgs),
     Clean(CleanArgs),
     Screenshot(ScreenshotArgs),
+    /// Render and lint the app's scenes across viewports and themes.
+    Review(ReviewArgs),
     Inspect(InspectArgs),
     Preview(PreviewArgs),
     Skill(SkillArgs),
@@ -529,6 +566,7 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
         "doctor" => parse::parse_doctor(&slice[1..]),
         "clean" => parse::parse_clean(&slice[1..]),
         "screenshot" => screenshot::parse_screenshot(&slice[1..]),
+        "review" => review::parse(&slice[1..]),
         "inspect" => inspect::parse(&slice[1..]),
         "preview" => preview::parse(&slice[1..]),
         "skill" => skill::parse(&slice[1..]),
@@ -543,6 +581,7 @@ mod help;
 mod inspect;
 mod parse;
 mod preview;
+mod review;
 mod screenshot;
 mod skill;
 pub use help::help_text;

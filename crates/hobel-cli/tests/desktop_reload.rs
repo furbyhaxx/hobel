@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const SOURCE: &str = r#"
 use std::io::{BufRead, BufReader, Write};
@@ -37,22 +37,22 @@ struct Run {
 
 impl Drop for Run {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        let _ = fs::remove_dir_all(&self.dir);
+        self.child.kill().ok();
+        self.child.wait().ok();
+        fs::remove_dir_all(&self.dir).ok();
     }
 }
 
 impl Run {
     fn until(&mut self, pattern: &str) -> String {
-        let deadline = Instant::now() + Duration::from_secs(90);
+        let deadline = hobel::time::now() + Duration::from_secs(90);
         loop {
             let frames = fs::read_to_string(self.dir.join("target/frames")).unwrap_or_default();
             if frames.contains(pattern) {
                 return frames;
             }
             assert!(
-                Instant::now() < deadline && self.child.try_wait().expect("child status").is_none(),
+                hobel::time::now() < deadline && self.child.try_wait().expect("child status").is_none(),
                 "missing {pattern} in {frames}"
             );
             std::thread::sleep(Duration::from_millis(25));

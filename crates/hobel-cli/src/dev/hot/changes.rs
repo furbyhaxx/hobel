@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 
 use crate::dev::mirror::ProjectLayout;
+use crate::monotonic_now;
 use crate::watch::{FileCache, SKIP_DIRS, Snapshot, is_ignored_file, scan_sources};
 
 // Bound the wait for child exit independently of the slower reconciliation scan.
@@ -57,7 +58,7 @@ fn native(keys: &BTreeMap<PathBuf, String>) -> notify::Result<Backend> {
             return;
         }
         // Never block the OS callback during shutdown. A full batch implies a rescan.
-        let _ = tx.try_send(result);
+        tx.try_send(result).ok();
     })?;
     // Parent directories survive atomic replacement. Avoid subscribing recursively to
     // build output, dependency caches and unrelated siblings in the workspace.
@@ -99,7 +100,7 @@ impl SourceWatch {
             backend,
             keys,
             excluded: BTreeSet::new(),
-            reconcile_at: Instant::now() + RECONCILE,
+            reconcile_at: monotonic_now() + RECONCILE,
         }
     }
 
@@ -117,7 +118,7 @@ impl SourceWatch {
             thread::sleep(POLL);
             return Batch::Reconcile;
         };
-        let remaining = self.reconcile_at.saturating_duration_since(Instant::now());
+        let remaining = self.reconcile_at.saturating_duration_since(monotonic_now());
         if remaining.is_zero() {
             return Batch::Reconcile;
         }
@@ -152,7 +153,7 @@ impl SourceWatch {
             // A dropped notification can conceal even a same-stamp replacement.
             Batch::Rescan => *cache = FileCache::default(),
         }
-        self.reconcile_at = Instant::now() + RECONCILE;
+        self.reconcile_at = monotonic_now() + RECONCILE;
         let scan = |cache: &mut FileCache| {
             let mut files = layout.source_entries();
             files.retain(|(_, path)| !self.excluded.contains(path));

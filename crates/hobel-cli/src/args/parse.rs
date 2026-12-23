@@ -155,7 +155,7 @@ pub(super) fn parse_create(args: &[String]) -> Result<Command, CliError> {
         ));
     };
     if platforms.is_empty() {
-        platforms.push(Platform::Desktop);
+        platforms = vec![Platform::Desktop, Platform::Android, Platform::Web, Platform::Ios];
     }
 
     Ok(Command::Create(CreateArgs {

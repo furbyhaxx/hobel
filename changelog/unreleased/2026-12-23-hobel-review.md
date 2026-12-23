@@ -1,0 +1,1 @@
+- `hobel review` builds an app once, renders every named scene on phone, tablet and desktop in light and dark, reports cut off text, low contrast, small touch targets, overlaps and raw colours, and writes one contact sheet per scene to `target/hobel-review/`.

@@ -10,7 +10,7 @@ use hobel_cli::args::{
 use hobel_cli::audit::{audit_dir, audit_source};
 use hobel_cli::config::{resolve_run_config, RunOverrides, CONFIG_FILE_NAME};
 use hobel_cli::new;
-use hobel_cli::web::{render_index_html, render_index_html_with_title};
+use hobel_cli::web::render_index_html;
 use hobel_cli::web_server::DevHttpServer;
 
 static SEQ: AtomicU64 = AtomicU64::new(0);
@@ -93,9 +93,12 @@ fn parse_verb_first_web_build_and_builtin_dev_http_server() {
         other => panic!("expected Run, got {other:?}"),
     }
 
-    assert!(render_index_html(true).contains("reload.js"));
-    assert!(!render_index_html(false).contains("reload.js"));
-    assert!(render_index_html_with_title(false, "A & B").contains("<title>A &amp; B</title>"));
+    assert!(render_index_html(true, "A", false).contains("reload.js"));
+    let page = render_index_html(false, "A & B", true);
+    assert!(!page.contains("reload.js"));
+    assert!(page.contains("<title>A &amp; B</title>"));
+    assert!(page.contains("rel=\"manifest\""));
+    assert!(!render_index_html(false, "A", false).contains("rel=\"icon\""));
 
     // Verify built-in pure-Rust DevHttpServer serves HTML/WASM with COOP/COEP headers and blocks traversal.
     let tmp = TempDir::new("http-srv");

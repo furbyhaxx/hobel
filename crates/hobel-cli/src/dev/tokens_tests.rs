@@ -266,7 +266,7 @@ fn reverted_source_with_new_timestamp_invalidates_mobile_build() {
         .write(true)
         .open(&path)
         .expect("open")
-        .set_modified(std::time::SystemTime::now() - Duration::from_secs(60))
+        .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000))
         .expect("stamp");
     assert!(files.verify_mobile_build().is_err());
     fs::remove_file(path).expect("cleanup");
