@@ -54,60 +54,6 @@ fn collect_md(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-mod hub_starter {
-    use hobel::tok::motion;
-    use hobel::{col, text, App, AppSpec, Cx, El};
-    use hobel_kit::{root, Button, ButtonVariant, Kit, Switch};
-
-    #[derive(Default)]
-    pub struct State {
-        enabled: bool,
-        count: u32,
-    }
-
-    fn view(s: &State, cx: &mut Cx<State>) -> El {
-        let k = Kit::for_cx(cx.system_dark(), cx);
-        let overlays = Vec::new();
-        let body = col()
-            .w_full()
-            .h_full()
-            .center()
-            .gap(16.0)
-            .padding(24.0)
-            .fill(k.c.bg_base)
-            .child(
-                text(format!("Clicks: {}", s.count))
-                    .key("counter")
-                    .font(k.ty.ui_medium)
-                    .color(k.c.text_strong),
-            )
-            .child(
-                Switch::new(s.enabled)
-                    .label("Sync")
-                    .on_toggle(|s: &mut State| s.enabled = !s.enabled)
-                    .build(&k),
-            )
-            .child(
-                Button::new("Increment")
-                    .variant(ButtonVariant::Contrast)
-                    .on_press(|s: &mut State| s.count += 1)
-                    .build(&k)
-                    .motion(motion::SNAPPY),
-            );
-        root(body, overlays)
-    }
-
-    pub fn build_app() -> App<State> {
-        App::new(AppSpec::new(
-            "Counter",
-            (360.0, 260.0),
-            State::default,
-            view,
-        ))
-        .on_ready(|_| {})
-    }
-}
-
 mod verification_counter {
     use hobel::test::{By, TestApp};
     use hobel::{col, text, Cx, El};
@@ -235,8 +181,8 @@ fn skill_snippets_compile_and_run() {
     let snippets = extract_checked_snippets(&repo_root.join(".agents/skills"));
     assert_eq!(
         snippets.len(),
-        4,
-        "expected 4 rust,hobel-skill-check snippets in .agents/skills/, found {}: {:?}",
+        3,
+        "expected 3 rust,hobel-skill-check snippets in .agents/skills/, found {}: {:?}",
         snippets.len(),
         snippets.iter().map(|(k, _)| k).collect::<Vec<_>>()
     );
@@ -244,7 +190,6 @@ fn skill_snippets_compile_and_run() {
     let joined: String = snippets.iter().map(|(_, s)| s.as_str()).collect();
     for needle in [
         "Kit::for_cx(cx.system_dark(), cx)",
-        ".font(k.ty.ui_medium)",
         "TestApp::phone(Counter::default(), view)",
         ".top_app_bar(TopAppBar::new(\"Notes\"))",
         "NavDestination::new(\"home\", \"Home\", &glyphs::SEARCH)",
@@ -255,7 +200,6 @@ fn skill_snippets_compile_and_run() {
             "skill snippet missing expected token `{needle}`"
         );
     }
-    let _ = hub_starter::build_app();
     verification_counter::verify_counter();
     let _ = hobel::test::TestApp::phone(
         mobile_shell::MobileState::default(),

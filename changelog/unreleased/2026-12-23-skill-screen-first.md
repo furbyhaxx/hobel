@@ -1,0 +1,1 @@
+- The `hobel` skill now leads from a vague idea to a finished app: what to decide first, which block fits which screen, rules for a finished look, and a review loop over screenshots. It ships an API index generated from the sources and recipes that compile as doctests.

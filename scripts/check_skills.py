@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -653,6 +654,7 @@ def check_repo(root: Path) -> list[str]:
                 "hobel-script",
                 "hobel-theme-opencode",
                 "hobel-skill-check",
+                "hobel-review",
             ):
                 continue
             if mentioned not in discovered_names:
@@ -678,6 +680,14 @@ def check_repo(root: Path) -> list[str]:
 def main(argv: list[str]) -> int:
     root = Path(argv[1]).resolve() if len(argv) > 1 else Path.cwd().resolve()
     problems = check_repo(root)
+    index = subprocess.run(
+        [sys.executable, str(root / "scripts/skill_api.py"), "--check"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if index.returncode:
+        problems.append((index.stdout + index.stderr).strip())
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0
