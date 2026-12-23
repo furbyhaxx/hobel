@@ -108,7 +108,7 @@ impl Checkbox {
                     desc: self.description.as_deref().map(|d| (d, k.ty.text_xsmall.lh(15.6), c.std_text)),
                 },
             );
-            root = r.child(content);
+            root = if self.hide_label && self.description.is_none() { r } else { r.child(content) };
         } else if let Some(d) = &self.description {
             root = root.description(d.clone());
         }

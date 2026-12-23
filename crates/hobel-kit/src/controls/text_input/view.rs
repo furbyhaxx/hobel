@@ -96,10 +96,11 @@ impl TextInput {
             e = e.child(trailing_slot(t));
         }
         if (self.copy && !(self.secure || self.edit.is_secure())) || (self.clear && !self.edit.text.is_empty()) {
+            let touch = crate::mobile::touch_metrics(k);
             let (label, glyph, side, radius) = if self.clear {
                 (hobel::Label::Clear, k.glyph.clear, 28.0, k.radius.md)
             } else {
-                (hobel::Label::Copy, k.glyph.copy, 20.0, k.radius.sm)
+                (hobel::Label::Copy, k.glyph.copy, if touch { 28.0 } else { 20.0 }, k.radius.sm)
             };
             let mut b = action_button(
                 k,
@@ -112,6 +113,9 @@ impl TextInput {
             .focus_ring(2.0, -2.0, c.border_focus);
             if self.clear {
                 b = b.mr(-m.padding_x);
+            }
+            if touch {
+                b = b.hit_outset((44.0 - side) / 2.0);
             }
             e = e.child(b);
         }

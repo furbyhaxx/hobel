@@ -30,7 +30,7 @@ pub fn screen(s: &State, k: &Kit, a: &Adaptive) -> El {
         StatTile::new("Done", s.data.done_count().to_string()).icon(&icons::CIRCLE_CHECK).build(k),
         StatTile::new("This week", finished.to_string()).icon(&icons::FLAME).build(k),
     ]);
-    let next = ListGroup::new().rows(s.data.open().take(UP_NEXT).map(|p| plan_row(p, k)));
+    let next = ListGroup::new().rows(s.data.open().take(UP_NEXT).map(|p| plan_row(p, false, k)));
     let next = Section::new("Up next")
         .action("See all", |s: &mut State| s.go(Tab::Plans.id()))
         .child(if open == 0 {

@@ -114,6 +114,9 @@ impl Brand {
         c.submit_fg = on_accent;
         c.submit_icon = on_accent;
         c.submit_highlight = Color::WHITE.alpha(0.0);
+        for under in [bg, raised] {
+            c.text_muted = readable(crate::over(c.pressed, under), c.text_muted, 4.6);
+        }
         c.submit_hover = if dark { Color::WHITE.alpha(0.14) } else { Color::BLACK.alpha(0.10) };
 
         let shade = if dark { Color::WHITE } else { fg };

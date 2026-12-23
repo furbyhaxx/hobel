@@ -56,7 +56,7 @@ Pick blocks by what the screen is for. Signatures are in [api-index.md](referenc
 | --- | --- |
 | Any screen | `Screen::new(key, title)` with `.subtitle` `.action` `.toolbar`; `.narrow()` for forms and settings, `.wide()` for boards and tables, `.fixed()` when the content scrolls itself |
 | An overview | `a.tiles([StatTile..])`, then `a.grid(360.0, [Section..])` with a list and a `BarChart` or `LineChart` |
-| Things to open | `ListDetail` with `ListGroup` and `ListTile` (icon badge, title, subtitle, trailing) |
+| Things to open | `ListDetail` with `ListGroup` and `ListTile`: icon badge, title, subtitle, trailing; `.control(checkbox)` when a row is also ticked off, `.selected(..)` beside its detail, `.wrap()` for long text |
 | Pictures to browse | `a.grid(150.0, cards)` with covers |
 | A form or a question | `Modal` with `Field`s; it is a dialog on wide windows and a sheet on phones |
 | A conversation, log or terminal | `Screen::fixed()`, a scroll area that sticks to the bottom, a composer under it |

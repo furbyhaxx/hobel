@@ -9,6 +9,8 @@ Complete screens and data code to copy and rename. Every Rust block compiles in 
 - [Chat, log or terminal](#chat-log-or-terminal)
 - [Long lists](#long-lists)
 - [A form that checks its fields](#a-form-that-checks-its-fields)
+- [Today, weeks and streaks](#today-weeks-and-streaks)
+- [A ring with a number in it](#a-ring-with-a-number-in-it)
 - [Something only the desktop can do](#something-only-the-desktop-can-do)
 
 ## Data from a server
@@ -382,6 +384,61 @@ fn address(s: &State, k: &Kit) -> [El; 2] {
         .build(k);
     let field = Field::new().label("Server address").error(s.address_error).control(input).build(k);
     [field, Button::new("Connect").primary().on_press(State::connect).build(k)]
+}
+```
+
+## Today, weeks and streaks
+
+`cargo add chrono --features serde` works on desktop, Android and in the browser. Store dates, not "3 days ago", and pass today in so scenes and tests are the same every day.
+
+```rust
+use chrono::{Datelike, Days, NaiveDate};
+use std::collections::BTreeSet;
+
+/// Read once in `on_ready` and after midnight; scenes and tests set a fixed date instead.
+fn today() -> NaiveDate {
+    chrono::Local::now().date_naive()
+}
+
+fn streak(done: &BTreeSet<NaiveDate>, today: NaiveDate) -> usize {
+    let start = if done.contains(&today) { today } else { today - Days::new(1) };
+    start.iter_days().rev().take_while(|day| done.contains(day)).count()
+}
+
+/// Monday to Sunday of the week `today` is in.
+fn week(today: NaiveDate) -> impl Iterator<Item = NaiveDate> {
+    (today - Days::new(u64::from(today.weekday().num_days_from_monday()))).iter_days().take(7)
+}
+
+fn spoken(day: NaiveDate, today: NaiveDate) -> String {
+    match (day - today).num_days() {
+        0 => "Today".into(),
+        1 => "Tomorrow".into(),
+        -1 => "Yesterday".into(),
+        2..=6 => day.format("%A").to_string(),
+        _ if day.year() == today.year() => day.format("%-d %B").to_string(),
+        _ => day.format("%-d %B %Y").to_string(),
+    }
+}
+```
+
+## A ring with a number in it
+
+For a goal of the day: the ring carries the share, the text says it in words.
+
+```rust
+use hobel::{col, text, El};
+use hobel_kit::{Kit, ProgressCircle};
+
+fn goal(done: usize, all: usize, k: &Kit) -> El {
+    let share = if all == 0 { 0.0 } else { done as f32 / all as f32 };
+    let ring = ProgressCircle::new(share).size(120.0).label(format!("{done} of {all} done today")).build(k);
+    let words = col()
+        .items_center()
+        .child(text(format!("{done}/{all}")).font(k.ty.title()).color(k.c.text_base))
+        .child(text("today").font(k.ty.small).color(k.c.text_muted))
+        .a11y_hidden();
+    col().size(120.0, 120.0).center().child(ring.absolute(0.0, 0.0)).child(words)
 }
 ```
 

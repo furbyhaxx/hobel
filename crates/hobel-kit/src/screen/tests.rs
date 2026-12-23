@@ -3,11 +3,12 @@ use hobel::{Cx, El, TextEdit};
 
 use super::Adaptive;
 use crate::{
-    Brand, Button, EmptyState, Field, Kit, ListDetail, ListGroup, ListTile, Modal, NavDestination, NavigationBar, Scaffold,
+    Brand, Button, Checkbox, EmptyState, Field, Kit, ListDetail, ListGroup, ListTile, Modal, NavDestination, NavigationBar, Scaffold,
     Screen, StatTile, TextArea, TextInput,
 };
 
 const BRAND: Brand = Brand::new(162.0);
+const CUE: &str = "Right after I get out of bed and long before I look at my phone";
 
 #[derive(Default)]
 struct App {
@@ -17,6 +18,7 @@ struct App {
     title: TextEdit,
     note: TextEdit,
     error: Option<&'static str>,
+    query: TextEdit,
 }
 
 impl App {
@@ -35,11 +37,20 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
     let a = Adaptive::of(cx);
     let split = ListDetail::splits(&a);
     let list = |a: &Adaptive| {
-        let rows = (0..3).map(|i| {
-            ListTile::new(format!("Row {i}")).on_press(move |s: &mut App| s.open = Some(i)).build(&k).key(format!("row-{i}"))
+        let rows = (0..14).map(|i| {
+            let tick = |label: &str| Checkbox::new(false).label(format!("{label} {i}")).hide_label().on_toggle(|_: &mut App| {});
+            ListTile::new(format!("Row {i}"))
+                .subtitle(CUE)
+                .control(tick("Done").build(&k))
+                .trailing(tick("Pin").build(&k).key(format!("pin-{i}")))
+                .selected(split && s.open == Some(i))
+                .on_press(move |s: &mut App| s.open = Some(i))
+                .build(&k)
+                .key(format!("row-{i}"))
         });
+        let search = TextInput::new(&s.query).label("Search").on_edit(|s: &mut App| &mut s.query).clear_button().build(&k);
         let tiles = ["Open", "Done", "This week"].map(|l| StatTile::new(l, "12").icon(&crate::glyphs::SEARCH).build(&k).key(l));
-        Screen::new("list", "List").child(a.tiles(tiles)).child(ListGroup::new().rows(rows).build(&k)).build(&k, a)
+        Screen::new("list", "List").toolbar(search).child(a.tiles(tiles)).child(ListGroup::new().rows(rows).build(&k)).build(&k, a)
     };
     let detail = |a: &Adaptive| {
         let screen = Screen::new("detail", format!("Detail {}", s.open.unwrap_or_default()));
@@ -71,7 +82,7 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
 #[test]
 fn a_phone_shows_one_pane_and_a_way_back_where_a_desktop_shows_both() {
     let mut phone = TestApp::phone(App::default(), view);
-    phone.click(By::key("row-1"));
+    phone.click(By::role_and_name("button", "Row 1"));
     phone.settle();
     assert!(phone.find_text("Detail 1").is_some() && phone.find_text("Row 1").is_none());
     phone.click(By::role_and_name("button", "Back to list"));
@@ -80,7 +91,7 @@ fn a_phone_shows_one_pane_and_a_way_back_where_a_desktop_shows_both() {
 
     let mut desktop = TestApp::new((1280.0, 800.0), App::default(), view);
     assert!(desktop.find_text("Pick a row").is_some());
-    desktop.click(By::key("row-1"));
+    desktop.click(By::role_and_name("button", "Row 1"));
     desktop.settle();
     assert!(desktop.find_text("Detail 1").is_some() && desktop.find_text("Row 1").is_some());
     assert!(desktop.find_text("Back to list").is_none());
@@ -119,11 +130,21 @@ fn a_form_reports_its_error_then_saves() {
 #[test]
 fn every_block_meets_touch_targets_on_phones_and_tablets() {
     for adding in [false, true] {
-        for mut app in [TestApp::phone(App { adding, ..App::default() }, view), TestApp::tablet(App { adding, ..App::default() }, view)] {
+        let state = || App { adding, query: TextEdit::new("rent"), ..App::default() };
+        for mut app in [TestApp::phone(state(), view), TestApp::tablet(state(), view)] {
             app.settle();
             let issues = app.a11y_issues();
             assert!(issues.is_empty(), "adding {adding}: {issues:#?}");
         }
+    }
+}
+
+#[test]
+fn a_long_row_ends_before_its_trailing_control() {
+    for app in [TestApp::phone(App::default(), view), TestApp::new((1280.0, 800.0), App::default(), view)] {
+        let [x, _, w, _] = app.find_text(CUE).unwrap().rect;
+        let pin = app.find_key("pin-0").unwrap().rect[0];
+        assert!(w > 80.0 && x + w <= pin, "text ends at {}, control starts at {pin}", x + w);
     }
 }
 

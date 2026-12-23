@@ -49,12 +49,7 @@ fn list(s: &State, k: &Kit, a: &Adaptive, split: bool) -> El {
         EmptyState::new("Nothing matches").description("Try another word or area.").icon(&icons::SEARCH).build(k)
     } else {
         let selected = s.open_plan.filter(|_| split);
-        ListGroup::new()
-            .rows(plans.into_iter().map(|p| {
-                let row = plan_row(p, k);
-                if selected == Some(p.id) { row.fill(k.c.pressed) } else { row }
-            }))
-            .build(k)
+        ListGroup::new().rows(plans.into_iter().map(|p| plan_row(p, selected == Some(p.id), k))).build(k)
     };
     Screen::new("plans", "Plans").toolbar(toolbar).child(content).build(k, a)
 }
@@ -88,7 +83,7 @@ fn detail(p: &Plan, k: &Kit, a: &Adaptive, split: bool) -> El {
 }
 
 /// One plan in any list: tick it off on the left, open it with the rest.
-pub fn plan_row(p: &Plan, k: &Kit) -> El {
+pub fn plan_row(p: &Plan, selected: bool, k: &Kit) -> El {
     let id = p.id;
     let check = Checkbox::new(p.done)
         .label(format!("{} done", p.title))
@@ -98,7 +93,8 @@ pub fn plan_row(p: &Plan, k: &Kit) -> El {
     let tile = ListTile::new(p.title.clone())
         .subtitle(p.area.label())
         .leading(k.icon_badge_in(area_icon(p.area), area_color(k, p.area)))
-        .trailing(check)
+        .control(check)
+        .selected(selected)
         .on_press(move |s: &mut State| s.show_plan(id))
         .build(k);
     tile.key(format!("plan-row-{id}")).opacity(if p.done { 0.6 } else { 1.0 })

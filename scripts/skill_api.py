@@ -15,14 +15,14 @@ OUT = ROOT / ".agents/skills/hobel/references/api-index.md"
 
 KIT: list[tuple[str, list[str]]] = [
     ("Look", ["Brand", "Corners", "Kit"]),
-    ("Screens", ["Adaptive", "Scaffold", "NavigationBar", "NavDestination", "Screen", "Section", "ListGroup",
+    ("Screens", ["Adaptive", "WidthClass", "Scaffold", "NavigationBar", "NavDestination", "Screen", "Section", "ListGroup",
                  "ListTile", "StatTile", "ListDetail", "EmptyState"]),
-    ("Controls", ["Button", "IconButton", "Switch", "Checkbox", "SegmentedControl", "Slider", "Chip", "Select",
+    ("Controls", ["Button", "ButtonVariant", "ControlSize", "IconButton", "IconButtonVariant", "Switch", "Checkbox", "SegmentedControl", "Slider", "Chip", "ChipVariant", "Select",
                   "TextInput", "TextArea", "Field", "NumberField", "ProgressButton"]),
-    ("Over the screen", ["Modal", "Dialog", "BottomSheet", "Menu", "MenuItem", "Popover", "Tooltip", "ToastQueue", "ToastNotice"]),
+    ("Over the screen", ["Modal", "Dialog", "BottomSheet", "Menu", "MenuItem", "Popover", "Tooltip", "ToastQueue", "ToastNotice", "NoticeIntent"]),
     ("Data and status", ["Badge", "BadgeVariant", "Avatar", "Progress", "ProgressCircle", "Spinner", "Skeleton", "LineChart",
                          "BarChart", "Table", "TableColumn", "Accordion", "Divider"]),
-    ("Touch gestures", ["SwipeActionRow", "PullToRefresh"]),
+    ("Touch gestures", ["SwipeActionRow", "PullToRefresh", "SheetDetent"]),
 ]
 CORE: list[tuple[str, list[str]]] = [
     ("Core", ["AppSpec", "App", "AppHandle", "Tx", "Cx", "TextEdit", "Prefs", "Color", "TextStyle", "GridTrack", "TestApp"]),

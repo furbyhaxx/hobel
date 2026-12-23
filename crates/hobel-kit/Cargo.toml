@@ -82,6 +82,7 @@ required-features = ["markdown"]
 
 [dev-dependencies]
 # The recipes in the bundled `hobel` skill compile as doctests.
+chrono = { version = "0.4", features = ["serde"] }
 ehttp = { workspace = true }
 hobel-icons = { workspace = true }
 serde = { workspace = true, features = ["derive"] }

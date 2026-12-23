@@ -13,6 +13,8 @@ fn every_hue_keeps_text_and_buttons_readable() {
                     ("text on a card", c.text_base, c.layer_01, 7.0),
                     ("muted", c.text_muted, c.bg_base, 4.5),
                     ("muted on a card", c.text_muted, c.layer_01, 4.5),
+                    ("muted on a selected row", c.text_muted, crate::over(c.pressed, c.layer_01), 4.5),
+                    ("muted on a selected row outside a card", c.text_muted, crate::over(c.pressed, c.bg_base), 4.5),
                     ("link", c.text_accent, c.bg_base, 4.5),
                     ("primary button", c.submit_fg, c.bg_icon_button_contrast, 4.5),
                 ] {
