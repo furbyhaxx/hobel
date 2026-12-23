@@ -11,13 +11,14 @@ pub mod server;
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::thread;
+use std::sync::mpsc;
 use std::time::{Duration, SystemTime};
 
-use serde_json::{Value, json};
+use serde::Serialize;
 
 use crate::CliError;
 use crate::args::{PreviewArgs, WebAction, WebArgs};
@@ -26,12 +27,12 @@ use crate::web_server::open_browser;
 
 use self::server::{PreviewServer, PreviewShared};
 
-/// File extensions collected from the preview folder into the live `hobel-script` bundle.
 /// Package of the built-in preview player.
 const BUILTIN_PLAYER: &str = "hobel-preview";
 /// Bundle layout version, `hobel_preview::BUNDLE_FORMAT` (the CLI doesn't link the player).
-const BUNDLE_FORMAT: u32 = 1;
-const SCRIPT_EXTS: &[&str] = &["tsx", "jsx", "ts", "js", "json", "md"];
+pub(crate) const BUNDLE_FORMAT: u32 = 1;
+const SCRIPT_EXTS: &[&str] = &["tsx", "jsx", "ts", "js"];
+const DATA_EXTS: &[&str] = &["json", "md", "toml"];
 
 /// Runs `hobel preview`.
 pub fn run(args: &PreviewArgs) -> Result<(), CliError> {
@@ -93,64 +94,120 @@ pub fn run(args: &PreviewArgs) -> Result<(), CliError> {
         return run_desktop(args, &watch_dir, forced_entry.as_deref(), &answers_path);
     }
 
-    let player_dir = ensure_wasm_player(args, &cwd)?;
-    let initial = collect_bundle(&watch_dir, forced_entry.as_deref(), &widgets_abs, args, 1)?;
-    let title = args
-        .title
-        .clone()
-        .or_else(|| {
-            watch_dir
-                .file_name()
-                .and_then(|n| n.to_str())
-                .map(|s| format!("Hobel Preview — {s}"))
-        })
-        .unwrap_or_else(|| "Hobel Preview".to_owned());
+    let player = if args.bundles_only {
+        None
+    } else {
+        Some(ensure_wasm_player(args, &cwd)?)
+    };
+    serve(
+        args,
+        &watch_dir,
+        forced_entry.as_deref(),
+        &widgets_abs,
+        answers_path,
+        player,
+    )
+}
 
-    let shared = Arc::new(PreviewShared::new(
-        initial,
-        answers_path.clone(),
-        player_dir.clone(),
-        title,
-    ));
-
-    let server = PreviewServer::start(&args.host, args.port, Arc::clone(&shared))?;
-    let url = server.display_url(&args.host);
-    println!("hobel preview: serving {} at {url}", watch_dir.display());
-    println!("  player:  {}", player_dir.display());
-    println!("  answers: {}", answers_path.display());
-    println!(
-        "  theme={} viewport={} watch={}",
-        args.theme, args.viewport, args.watch
-    );
-
-    if args.open {
-        open_browser(&url);
+fn serve(
+    args: &PreviewArgs,
+    dir: &Path,
+    entry: Option<&str>,
+    widgets: &[PathBuf],
+    answers: PathBuf,
+    player: Option<PathBuf>,
+) -> Result<(), CliError> {
+    let mut snapshot = args.watch.then(|| scan_watch_mtimes(dir, widgets));
+    let mut rev = 1;
+    let (initial, errors) = compile_bundle(dir, entry, widgets, args, rev)?;
+    if let Some(output) = &args.emit_bundle {
+        fs::write(output, initial)
+            .map_err(|e| CliError::new(format!("cannot write {}: {e}", output.display())))?;
+        if args.json {
+            Event::Bundle { rev, errors }.print()?;
+        }
+        return Ok(());
     }
 
-    if !args.watch {
-        loop {
-            thread::sleep(Duration::from_secs(60));
+    let shared = Arc::new(if let Some(player) = player {
+        let title = args.title.clone().unwrap_or_else(|| match dir.file_name() {
+            Some(name) => format!("Hobel Preview — {}", name.to_string_lossy()),
+            None => "Hobel Preview".to_owned(),
+        });
+        PreviewShared::new(initial, answers, player, title)
+    } else {
+        PreviewShared::bundles_only(initial)
+    });
+    let server = PreviewServer::start(&args.host, args.port, Arc::clone(&shared))?;
+    let (stop, stopped) = mpsc::sync_channel(1);
+    ctrlc::set_handler(move || {
+        stop.try_send(()).ok();
+    })
+    .map_err(|e| CliError::new(format!("cannot install preview stop handler: {e}")))?;
+    if args.json {
+        let port = server.addr.port();
+        if !(Event::Listening { port }).print()? || !(Event::Bundle { rev, errors }).print()? {
+            return Ok(());
+        }
+    } else {
+        let url = server.display_url(&args.host);
+        println!("hobel preview: serving {} at {url}", dir.display());
+        if let Some((player, answers)) = shared.player_paths() {
+            println!("  player:  {}", player.display());
+            println!("  answers: {}", answers.display());
+        }
+        println!(
+            "  theme={} viewport={} watch={}",
+            args.theme, args.viewport, args.watch
+        );
+        if args.open {
+            open_browser(&url);
         }
     }
-
-    let mut last_snapshot = scan_watch_mtimes(&watch_dir, &widgets_abs);
-    let mut rev: u64 = 1;
-    loop {
-        thread::sleep(Duration::from_millis(120));
-        let next_snapshot = scan_watch_mtimes(&watch_dir, &widgets_abs);
-        if next_snapshot == last_snapshot {
+    let Some(last) = &mut snapshot else {
+        stopped.recv().ok();
+        return Ok(());
+    };
+    while stopped.recv_timeout(Duration::from_millis(120)) == Err(mpsc::RecvTimeoutError::Timeout) {
+        let next = scan_watch_mtimes(dir, widgets);
+        if next == *last {
             continue;
         }
-        last_snapshot = next_snapshot;
-        rev += 1;
-        match collect_bundle(&watch_dir, forced_entry.as_deref(), &widgets_abs, args, rev) {
-            Ok(bundle_json) => {
-                let listeners = shared.publish_bundle(rev, bundle_json);
-                println!("hobel preview: reloaded rev {rev} ({listeners} browser client(s))");
+        *last = next;
+        match compile_bundle(dir, entry, widgets, args, rev + 1) {
+            Ok((json, errors)) => {
+                rev += 1;
+                let listeners = shared.publish_bundle(rev, json);
+                if args.json {
+                    if !(Event::Bundle { rev, errors }).print()? {
+                        break;
+                    }
+                } else {
+                    println!("hobel preview: reloaded rev {rev} ({listeners} client(s))");
+                }
             }
-            Err(err) => {
-                eprintln!("hobel preview: reload error: {}", err.message);
-            }
+            Err(err) => eprintln!("hobel preview: reload error: {}", err.message),
+        }
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(tag = "event", rename_all = "lowercase")]
+enum Event {
+    Listening { port: u16 },
+    Bundle { rev: u64, errors: usize },
+}
+
+impl Event {
+    fn print(&self) -> Result<bool, CliError> {
+        let mut stdout = io::stdout().lock();
+        let line = serde_json::to_string(self)
+            .map_err(|e| CliError::new(format!("cannot serialize preview event: {e}")))?;
+        match writeln!(stdout, "{line}").and_then(|()| stdout.flush()) {
+            Ok(()) => Ok(true),
+            Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(false),
+            Err(e) => Err(CliError::new(format!("cannot write preview event: {e}"))),
         }
     }
 }
@@ -441,6 +498,13 @@ pub fn collect_bundle(
     args: &PreviewArgs,
     rev: u64,
 ) -> Result<String, CliError> {
+    compile_bundle(watch_dir, forced_entry, widgets, args, rev).map(|(json, _)| json)
+}
+
+fn collect_files(
+    watch_dir: &Path,
+    widgets: &[PathBuf],
+) -> Result<BTreeMap<String, String>, CliError> {
     let mut files: BTreeMap<String, String> = BTreeMap::new();
     walk_script_files(watch_dir, watch_dir, &mut files)?;
 
@@ -468,7 +532,7 @@ pub fn collect_bundle(
     // (or `.jsx`/`.ts`/`.js`), mirror it to `__hobel_widgets/index.<ext>` so `@hobel/widgets` works
     // out of the box.
     if widgets.is_empty() {
-        for ext in ["tsx", "jsx", "ts", "js"] {
+        for ext in SCRIPT_EXTS {
             let local_name = format!("widgets.{ext}");
             if let Some(src) = files.get(&local_name).cloned() {
                 files.insert(format!("__hobel_widgets/index.{ext}"), src);
@@ -484,6 +548,17 @@ pub fn collect_bundle(
         )));
     }
 
+    Ok(files)
+}
+
+fn compile_bundle(
+    watch_dir: &Path,
+    forced_entry: Option<&str>,
+    widgets: &[PathBuf],
+    args: &PreviewArgs,
+    rev: u64,
+) -> Result<(String, usize), CliError> {
+    let files = collect_files(watch_dir, widgets)?;
     let entry = forced_entry
         .map(str::to_owned)
         .or_else(|| detect_entry(&files))
@@ -500,48 +575,102 @@ pub fn collect_bundle(
             watch_dir.display()
         )));
     }
-    let mut bytecode: BTreeMap<String, String> = BTreeMap::new();
-    let mut data_files: BTreeMap<String, String> = BTreeMap::new();
-    let mut compile_error: Option<String> = None;
-
-    for (path, content) in &files {
-        let ext = Path::new(path)
-            .extension()
-            .and_then(|s| s.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        if matches!(ext.as_str(), "tsx" | "jsx" | "ts" | "js") {
-            match hobel_script::precompile_module(path, content) {
+    let mut bytecode = BTreeMap::new();
+    let mut data_files = BTreeMap::new();
+    let mut errors = BTreeMap::new();
+    let mut error = None;
+    for (path, content) in files {
+        if has_extension(Path::new(&path), SCRIPT_EXTS) {
+            match hobel_script::precompile_module(&path, &content) {
                 Ok(psbc) => {
-                    bytecode.insert(path.clone(), encode_base64(&psbc));
+                    bytecode.insert(path, encode_base64(&psbc));
                 }
                 Err(err) => {
-                    compile_error = Some(format!("{path}: {}", err.message));
-                    break;
+                    if !args.bundles_only && error.is_none() {
+                        error = Some(err.message.clone());
+                    }
+                    let diagnostic = Diagnostic::parse(&path, &err.message);
+                    errors.insert(path, diagnostic);
                 }
             }
         } else {
-            data_files.insert(path.clone(), content.clone());
+            data_files.insert(path, content);
         }
     }
 
-    let payload: Value = json!({
-        "format": BUNDLE_FORMAT,
-        "rev": rev,
-        "entry": entry,
-        "files": data_files,
-        "bytecode": bytecode,
-        "error": compile_error,
-        "config": {
-            "theme": args.theme,
-            "dark": args.dark,
-            "viewport": args.viewport,
-            "frameless": args.frameless,
-            "title": args.title,
-        }
-    });
+    let count = errors.len();
+    let payload = Bundle {
+        format: BUNDLE_FORMAT,
+        rev,
+        entry,
+        files: data_files,
+        bytecode,
+        errors,
+        error,
+        config: BundleConfig {
+            theme: &args.theme,
+            dark: args.dark,
+            viewport: &args.viewport,
+            frameless: args.frameless,
+            title: args.title.as_deref(),
+        },
+    };
     serde_json::to_string(&payload)
+        .map(|json| (json, count))
         .map_err(|e| CliError::new(format!("failed to serialize preview bundle: {e}")))
+}
+
+#[derive(Serialize)]
+struct Bundle<'a> {
+    format: u32,
+    rev: u64,
+    entry: String,
+    files: BTreeMap<String, String>,
+    bytecode: BTreeMap<String, String>,
+    errors: BTreeMap<String, Diagnostic>,
+    error: Option<String>,
+    config: BundleConfig<'a>,
+}
+
+#[derive(Serialize)]
+struct BundleConfig<'a> {
+    theme: &'a str,
+    dark: Option<bool>,
+    viewport: &'a str,
+    frameless: bool,
+    title: Option<&'a str>,
+}
+
+#[derive(Serialize)]
+struct Diagnostic {
+    line: Option<usize>,
+    column: Option<usize>,
+    message: String,
+}
+
+impl Diagnostic {
+    fn parse(path: &str, message: &str) -> Self {
+        // hobel-script exposes source locations as `path:line:column: message`.
+        let text = message
+            .strip_prefix(path)
+            .and_then(|s| s.strip_prefix(':'))
+            .unwrap_or(message);
+        if let Some((line, rest)) = text.split_once(':')
+            && let Some((column, reason)) = rest.split_once(": ")
+            && let (Ok(line), Ok(column)) = (line.parse(), column.parse())
+        {
+            return Self {
+                line: Some(line),
+                column: Some(column),
+                message: reason.to_owned(),
+            };
+        }
+        Self {
+            line: None,
+            column: None,
+            message: text.trim_start().to_owned(),
+        }
+    }
 }
 
 fn encode_base64(bytes: &[u8]) -> String {
@@ -558,6 +687,12 @@ fn encode_base64(bytes: &[u8]) -> String {
         out.push(if chunk.len() > 2 { TABLE[(n & 63) as usize] as char } else { '=' });
     }
     out
+}
+
+fn has_extension(path: &Path, extensions: &[&str]) -> bool {
+    path.extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|ext| extensions.iter().any(|s| ext.eq_ignore_ascii_case(s)))
 }
 
 fn detect_entry(files: &BTreeMap<String, String>) -> Option<String> {
@@ -577,7 +712,7 @@ fn detect_entry(files: &BTreeMap<String, String>) -> Option<String> {
     }
     files
         .keys()
-        .find(|k| !k.starts_with("__hobel_widgets/") && !k.ends_with(".json") && !k.ends_with(".md"))
+        .find(|k| !k.starts_with("__hobel_widgets/") && has_extension(Path::new(k), SCRIPT_EXTS))
         .cloned()
 }
 
@@ -601,15 +736,7 @@ fn walk_script_files(
         if ft.is_dir() {
             walk_script_files(root, &path, out)?;
         } else if ft.is_file() {
-            let ext = path
-                .extension()
-                .and_then(|s| s.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            if !SCRIPT_EXTS.contains(&ext.as_str()) {
-                continue;
-            }
-            if name_s == "answers.jsonl" {
+            if !has_extension(&path, SCRIPT_EXTS) && !has_extension(&path, DATA_EXTS) {
                 continue;
             }
             if let Ok(rel) = path.strip_prefix(root) {
@@ -652,18 +779,12 @@ fn walk_watch_mtimes(dir: &Path, out: &mut BTreeMap<PathBuf, (u64, SystemTime)>)
         };
         if ft.is_dir() {
             walk_watch_mtimes(&path, out);
-        } else if ft.is_file() {
-            let ext = path
-                .extension()
-                .and_then(|s| s.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            if SCRIPT_EXTS.contains(&ext.as_str())
-                && let Ok(meta) = entry.metadata()
-                && let Ok(modified) = meta.modified()
-            {
-                out.insert(path, (meta.len(), modified));
-            }
+        } else if ft.is_file()
+            && (has_extension(&path, SCRIPT_EXTS) || has_extension(&path, DATA_EXTS))
+            && let Ok(meta) = entry.metadata()
+            && let Ok(modified) = meta.modified()
+        {
+            out.insert(path, (meta.len(), modified));
         }
     }
 }

@@ -33,7 +33,7 @@ pub struct PreviewShared {
     answer_seq: AtomicU64,
     answers_path: PathBuf,
     draft: Mutex<Value>,
-    player_dir: PathBuf,
+    player_dir: Option<PathBuf>,
     title: String,
     active_sse: AtomicU64,
 }
@@ -44,13 +44,23 @@ struct BundleState {
 }
 
 impl PreviewShared {
+    /// Create a preview with the browser player and answer endpoints enabled.
     pub fn new(
         initial_json: String,
         answers_path: PathBuf,
         player_dir: PathBuf,
         title: String,
     ) -> Self {
-        let existing_count = count_existing_lines(&answers_path);
+        Self {
+            answer_seq: AtomicU64::new(count_existing_lines(&answers_path)),
+            answers_path,
+            player_dir: Some(player_dir),
+            title,
+            ..Self::bundles_only(initial_json)
+        }
+    }
+
+    pub(super) fn bundles_only(initial_json: String) -> Self {
         Self {
             bundle: Mutex::new(BundleState {
                 rev: 1,
@@ -58,13 +68,17 @@ impl PreviewShared {
             }),
             bundle_cv: Condvar::new(),
             answers_lock: Mutex::new(()),
-            answer_seq: AtomicU64::new(existing_count),
-            answers_path,
+            answer_seq: AtomicU64::new(0),
+            answers_path: PathBuf::new(),
             draft: Mutex::new(Value::Null),
-            player_dir,
-            title,
+            player_dir: None,
+            title: String::new(),
             active_sse: AtomicU64::new(0),
         }
+    }
+
+    pub(super) fn player_paths(&self) -> Option<(&Path, &Path)> {
+        Some((self.player_dir.as_deref()?, &self.answers_path))
     }
 
     /// Publishes a refreshed bundle JSON string and wakes all connected SSE browser clients.
@@ -216,6 +230,29 @@ fn handle_connection(
         return Ok(());
     };
     let path = req.target.split('?').next().unwrap_or("/");
+    match (req.method.as_str(), path) {
+        ("GET" | "HEAD", "/api/bundle") => {
+            let (_, json) = shared.current_bundle();
+            return write_response(
+                &mut stream,
+                "200 OK",
+                "application/json",
+                json.as_bytes(),
+                req.method == "HEAD",
+            );
+        }
+        ("GET", "/api/events") => return stream_sse(stream, shared, stop),
+        _ => {}
+    }
+    let Some(player_dir) = &shared.player_dir else {
+        return write_response(
+            &mut stream,
+            "404 Not Found",
+            "text/plain",
+            b"Not Found",
+            req.method == "HEAD",
+        );
+    };
 
     match (req.method.as_str(), path) {
         ("OPTIONS", _) => write_response(
@@ -258,17 +295,6 @@ fn handle_connection(
                 req.method == "HEAD",
             )
         }
-        ("GET" | "HEAD", "/api/bundle") => {
-            let (_rev, json) = shared.current_bundle();
-            write_response(
-                &mut stream,
-                "200 OK",
-                "application/json",
-                json.as_bytes(),
-                req.method == "HEAD",
-            )
-        }
-        ("GET", "/api/events") => stream_sse(stream, shared, stop),
         ("GET" | "HEAD", "/api/answers") => {
             let body = serde_json::to_string(&shared.read_answers()).unwrap_or_else(|_| "[]".into());
             write_response(
@@ -339,7 +365,7 @@ fn handle_connection(
             )
         }
         ("GET" | "HEAD", static_path) => {
-            serve_static_asset(&mut stream, &shared.player_dir, static_path, req.method == "HEAD")
+            serve_static_asset(&mut stream, player_dir, static_path, req.method == "HEAD")
         }
         _ => write_response(
             &mut stream,
@@ -375,7 +401,11 @@ Cross-Origin-Embedder-Policy: require-corp\r\n\r\n";
     }
     let _guard = DropGuard(Arc::clone(&shared));
 
-    let mut last_rev = shared.current_bundle().0;
+    let mut last_rev = shared
+        .bundle
+        .lock()
+        .map_err(|_| std::io::Error::other("preview bundle lock poisoned"))?
+        .rev;
     stream.write_all(format!("event: connected\ndata: {{\"rev\":{last_rev}}}\n\n").as_bytes())?;
     stream.flush()?;
 

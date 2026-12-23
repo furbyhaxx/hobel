@@ -45,6 +45,13 @@ For Rust app edits using `Hobel.toml`, `watch_dev_reload` or `dev_literal!`, use
    - The CLI auto-provisions the exact matching `wasm-bindgen-cli` into its version-keyed cache if `PATH` has a different version, leaving `~/.cargo/bin` untouched.
    - Verify with headless Chrome (`window.__hobelPreview.catalog()`, edit `init.tsx` and check `window.__hobelPreview.reloads`, inspect PNG screenshot, and verify `answers.jsonl` or `GET /api/answers`).
 
+## Serve bundles to an embedded player
+
+- `hobel preview ./round1 --bundles-only --host 127.0.0.1 --port 0 --json` starts no Cargo child or browser. Read `{"event":"listening","port":N}` then `{"event":"bundle","rev":N,"errors":N}` on stdout at startup and on each rebuild. Stop with Ctrl+C or SIGTERM.
+- Connect to `GET /api/events`. On `connected`, fetch `GET /api/bundle` if the revision is new. Each SSE `reload` carries a full bundle. No other endpoints are available.
+- Inspect `errors[path]` (`line`, `column`, `message`) before applying a bundle. Healthy scripts still have `bytecode`, and `.toml`, `.json`, `.md` are text in `files`. Headless `error` stays null even when `errors` is nonempty. The browser player gets the first error in `error`.
+- `hobel preview ./round1 --emit-bundle preview.bundle --no-watch` writes one headless bundle and exits. `hobel --version --json` returns `version`, the full build `rev` (null if unknown), and the bundle `format`.
+
 ## Embed surfaces in an app
 
 `crates/hobel-preview` is also a library: a `PreviewSurface<S>` is one live screen inside any Hobel app whose state is `S` (no trait on `S`). Depend on `hobel-preview` without features (the `player` feature is only for the `hobel preview` player and custom player crates).

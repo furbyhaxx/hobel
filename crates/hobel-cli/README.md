@@ -147,6 +147,37 @@ hobel preview --catalog
 - Built-in widgets cover `hobel-kit`, `hobel-theme-opencode`, `hobel-fluent`, `hobel-islands`, Markdown, Mermaid, and Charts. Add custom TSX components via `--widgets <file>` (imported as `@hobel/widgets`) or custom Rust widgets & themes by building a thin crate on `hobel-preview` (`PreviewApp::with_widget` / `with_theme`) and passing `--player <pkg>`.
 - Calling `await require("@hobel/preview").submit(payload)` appends a timestamped JSONL record to `--answers` (`POST /api/answers`).
 
+### Drive a preview from another program
+
+```sh
+hobel preview examples/preview-wizard --bundles-only --port 0 --json
+```
+
+`--bundles-only` runs the compiler in the CLI process without Cargo, a player or a browser.
+`--json` implies this mode. Stdout contains one event per line, starting with the actual port
+and the first bundle, then one bundle per reload:
+
+```jsonl
+{"event":"listening","port":49152}
+{"event":"bundle","rev":1,"errors":0}
+{"event":"bundle","rev":2,"errors":1}
+```
+
+Open `GET /api/events` on that port. Its `connected` event carries the current `rev`;
+fetch `GET /api/bundle` if you don't have that revision. Each `reload` event contains
+the entire next bundle. These are the only two routes. Stop with Ctrl+C or SIGTERM.
+
+`errors` counts failed files in stdout events. In the bundle it's a map, for example
+`{"screens/a.tsx":{"line":2,"column":16,"message":"Unexpected token"}}`.
+Positions start at one, or are null for a file-wide error. Other scripts still appear
+in `bytecode`, and `.toml`, `.json` and `.md` text in `files`. The player uses `error`
+for the first diagnostic; headless bundles leave it null so other screens can load.
+
+For a single build, use `hobel preview examples/preview-wizard --emit-bundle preview.bundle --no-watch`.
+It writes the same JSON without opening a port. Keep the output outside the input directory.
+`hobel --version --json` reports `version`, `rev` (full Git revision, or null if unavailable)
+and `format` (the bundle format number).
+
 ## `Hobel.toml`
 
 `Hobel.toml` (capital `H`, placed beside `Cargo.toml` or at the workspace root) is the single project configuration file. Precedence: built-in defaults < `Hobel.toml` < `--flavor <name>` < CLI flags.

@@ -112,6 +112,19 @@ pub fn run(argv: &[String]) -> Result<(), CliError> {
             print!("{}", args::help_text(topic.as_deref()));
             Ok(())
         }
+        args::Command::VersionJson => {
+            let rev = (BUILD_REV.len() == 40 && git_rev::is_valid_git_sha(BUILD_REV))
+                .then_some(BUILD_REV);
+            println!(
+                "{}",
+                serde_json::json!({
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "rev": rev,
+                    "format": preview::BUNDLE_FORMAT,
+                })
+            );
+            Ok(())
+        }
         args::Command::Version => {
             let shown = if BUILD_REV.is_empty() {
                 DEFAULT_REV
