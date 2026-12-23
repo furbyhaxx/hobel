@@ -136,6 +136,180 @@ fn focused_path(app: &TestApp<Host>) -> Option<String> {
         .map(|e| e.path)
 }
 
+const TOKENS: &str = r##"{
+  "light": {"color": {"$type":"color","accent":{"$value":"{brand.main}"}}},
+  "dark": {"color": {"accent":{"$type":"color","$value":{"colorSpace":"srgb","components":[0,1,0]}}}},
+  "brand": {"main":{"$type":"color","$value":"#ff0000"}},
+  "copy": {"tip":{"$type":"string","$value":"Ready"}},
+  "radius": {"md":{"$type":"dimension","$value":{"value":8,"unit":"px"}}},
+  "spacing": {"md":{"$type":"dimension","$value":"1rem"}},
+  "font": {"family":{"ui":{"$type":"fontFamily","$value":"mono"}}},
+  "type": {"size":{"ui":{"$type":"dimension","$value":17}}}
+}"##;
+
+fn themed(tokens: &str) -> BundlePayload {
+    let mut payload = bundle(
+        r#"
+        const preview = require("@hobel/preview");
+        export default { render() { return <col>
+            <card key="card" title="Header"/>
+            <button key="action" label="Go" variant="primary"/>
+            <text key="tip" color="accent">{preview.token("copy.tip")}</text>
+        </col>; } };
+    "#,
+    );
+    payload.files.insert("tokens.json".into(), tokens.into());
+    payload
+}
+
+#[test]
+fn one_reload_restyles_presented_widgets_and_script_tokens() {
+    let mut app = host_app(&Rc::default());
+    let surface = app.state().desktop.clone();
+    let check = |app: &TestApp<Host>, hex: &str| {
+        let color = hobel::color::hex(hex).expect("test colour");
+        assert_eq!(inside(app, &surface, "action").fill, color);
+        assert_eq!(inside(app, &surface, "rule").fill, color);
+        let tip = inside(app, &surface, "tip");
+        assert_eq!(tip.text.as_deref(), Some("Ready"));
+        assert_eq!(tip.text_color, Some(color));
+    };
+    surface.apply_bundle(themed(TOKENS)).expect("load tokens");
+    app.settle();
+    check(&app, "#ff0000");
+    let theme = surface.resolved_theme(false);
+    assert_eq!(theme.kit.ty.ui_medium.family, hobel::Family::Mono);
+    assert_eq!(theme.kit.ty.ui_medium.size, 17.0);
+    assert_eq!(theme.kit.radius.md, 8.0);
+    assert_eq!(
+        theme
+            .kit
+            .metrics
+            .button
+            .expect("button override")
+            .regular
+            .padding_x,
+        16.0
+    );
+    surface
+        .apply_bundle(themed(&TOKENS.replace("#ff0000", "#0000ff")))
+        .expect("reload brand");
+    app.settle();
+    check(&app, "#0000ff");
+    surface.set_viewport(Viewport::desktop().dark(true));
+    app.settle();
+    check(&app, "#00ff00");
+}
+
+#[test]
+fn invalid_tokens_report_the_location_and_preserve_the_previous_theme() {
+    let mut app = host_app(&Rc::default());
+    let surface = app.state().desktop.clone();
+    surface
+        .apply_bundle(themed(TOKENS))
+        .expect("load valid theme");
+    app.settle();
+    for (raw, key, reason) in [
+        (r#""a":{"$value":"{b}"},"b":{"$value":"{a}"}"#, "a", "cycle"),
+        (r#""a":{"$value":"{missing}"}"#, "a", "unknown alias"),
+        (
+            r#""color":{"accent":{"$type":"number","$value":4}}"#,
+            "color.accent",
+            "expected color",
+        ),
+    ] {
+        let bad = themed(&format!("{{\n\n{raw}\n}}"));
+        let err = surface.apply_bundle(bad).expect_err("invalid token");
+        assert!(
+            matches!(&err, SurfaceError::Tokens { line: 3, key: k, reason: r } if k == key && r.contains(reason)),
+            "{err}"
+        );
+        app.settle();
+        assert_eq!(
+            inside(&app, &surface, "action").fill,
+            hobel::color::hex("#ff0000").expect("red")
+        );
+    }
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn press_queries_a_precompiled_screen_in_local_points() {
+    struct Probe {
+        screen: PreviewSurface<Probe>,
+        hit: Option<crate::Picked>,
+    }
+    let module = "views/page.tsx";
+    let code = "export default {render() {return <col key=\"page\">\n  <box key=\"target\" w={60} h={40}/></col>}}";
+    let bytes = hobel_script::precompile_module(module, code).expect("compile screen");
+    let sources = crate::Sources::new().with_psbc(module, bytes).entry(module);
+    let screen = PreviewSurface::from_sources(
+        sources,
+        Viewport::new(200.0, 100.0),
+        crate::SurfaceOptions::new(),
+    );
+    let mut app = TestApp::new((300.0, 100.0), Probe { screen, hit: None }, |s, cx| {
+        row()
+            .child(
+                el().key("inspect")
+                    .size(80.0, 60.0)
+                    .on_press_tx(|s: &mut Probe, tx| {
+                        s.screen.pick_in(tx, [20.0, 10.0], |s, hit, _| s.hit = hit);
+                    }),
+            )
+            .child(s.screen.view(cx).scale(0.5))
+    });
+    app.settle();
+    app.tap_key("inspect");
+    let hit = app.state().hit.as_ref().expect("handler picked target");
+    assert_eq!(hit.key_path, ["page", "target"]);
+    assert_eq!(hit.rect, [0.0, 0.0, 60.0, 40.0]);
+    let source = hit.source.as_ref().expect("bytecode source");
+    assert_eq!(
+        (source.file.as_str(), source.line, source.column),
+        (module, 2, 3)
+    );
+}
+
+#[test]
+fn pick_follows_the_presented_button_across_reload() {
+    let mut app = host_app(&Rc::default());
+    let surface = app.state().desktop.clone();
+    let pick = |app: &TestApp<Host>| {
+        let [x, y, w, h] = inside(app, &surface, "ping").rect;
+        let [left, top, ..] = inside(app, &surface, surface.key()).rect;
+        let point = [x + w / 2.0 - left, y + h / 2.0 - top];
+        let hit = surface
+            .pick(crate::PickPoint::new(app.runtime(), point))
+            .expect("button hit");
+        assert_eq!(hit.tag, "button");
+        assert_eq!(hit.rect, [x - left, y - top, w, h]);
+        assert_eq!(hit.key_path.last().expect("button path"), "ping");
+        hit
+    };
+    let first = pick(&app);
+    let source = first.source.expect("authored button");
+    assert_eq!(source.file, "init.tsx");
+    assert_eq!((source.line, source.column), (7, 9));
+    let blank = surface
+        .pick(crate::PickPoint::new(app.runtime(), [30.0, 800.0]))
+        .expect("surface hit");
+    assert_eq!(blank.tag, "container");
+    assert_eq!(blank.source, None);
+    assert!(
+        surface
+            .pick(crate::PickPoint::new(app.runtime(), [-1.0, 2.0]))
+            .is_none()
+    );
+    surface
+        .apply_bundle(bundle(&format!("\n\n{SCREEN}")))
+        .expect("reload screen");
+    app.settle();
+    let moved = pick(&app);
+    assert_eq!(first.key_path, moved.key_path);
+    assert_eq!(moved.source.expect("moved button").line, 9);
+}
+
 #[test]
 fn surfaces_of_one_bundle_render_at_their_viewports() {
     let app = host_app(&Rc::default());

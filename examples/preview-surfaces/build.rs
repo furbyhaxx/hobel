@@ -5,7 +5,6 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 const SCREEN: &str = "screen.tsx";
-const ENTRY: &str = "init.tsx";
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 fn base64(bytes: &[u8]) -> String {
@@ -27,11 +26,11 @@ fn base64(bytes: &[u8]) -> String {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo::rerun-if-changed={SCREEN}");
     let source = std::fs::read_to_string(SCREEN)?;
-    let psbc = hobel_script::precompile_module(ENTRY, &source)?;
+    let psbc = hobel_script::precompile_module(SCREEN, &source)?;
     let mut json = String::new();
     write!(
         json,
-        r#"{{"format":1,"rev":1,"entry":"{ENTRY}","bytecode":{{"{ENTRY}":"{}"}}}}"#,
+        r#"{{"format":1,"rev":1,"entry":"{SCREEN}","bytecode":{{"{SCREEN}":"{}"}}}}"#,
         base64(&psbc)
     )?;
     let out_dir = std::env::var_os("OUT_DIR").ok_or("cargo sets OUT_DIR for build scripts")?;

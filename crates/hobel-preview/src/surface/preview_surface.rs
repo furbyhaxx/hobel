@@ -13,6 +13,7 @@ use crate::bundle::BundlePayload;
 use crate::js_api::{PreviewModuleEnv, install_preview_module};
 use crate::store::WidgetStore;
 use crate::theme::{PreviewTheme, ResolvedTheme, palette_for};
+use crate::tokens::{SharedTokens, Tokens};
 use crate::widgets::{PreviewRegistry, WidgetEnv, register_all_widgets};
 
 static NEXT_SURFACE: AtomicU64 = AtomicU64::new(1);
@@ -74,6 +75,8 @@ struct Shared {
     script: Script,
     store: WidgetStore,
     theme: Rc<RefCell<PreviewTheme>>,
+    tokens: SharedTokens,
+    reloads: Cell<u64>,
     viewport: Rc<RefCell<Viewport>>,
     custom_themes: Rc<Vec<crate::theme::CustomTheme>>,
     state: RefCell<SurfaceState>,
@@ -197,20 +200,31 @@ impl<S: 'static> PreviewSurface<S> {
         let theme = Rc::new(RefCell::new(options.theme));
         let viewport = Rc::new(RefCell::new(viewport));
         let custom_themes = Rc::new(options.registry.custom_themes.clone());
+        let (initial_tokens, token_error) = match Tokens::read(&sources) {
+            Ok(tokens) => (tokens, None),
+            Err(err) => (Tokens::default(), Some(err)),
+        };
+        let tokens = Rc::new(RefCell::new(initial_tokens));
         let module_env = PreviewModuleEnv {
+            tokens: Rc::clone(&tokens),
             theme: Rc::clone(&theme),
             viewport: Rc::clone(&viewport),
             store: store.clone(),
             host: options.host,
         };
         let widget_env = WidgetEnv {
+            tokens: Rc::clone(&tokens),
             active_theme: Rc::clone(&theme),
             custom_themes: Rc::clone(&custom_themes),
             store: store.clone(),
             viewport: Rc::clone(&viewport),
         };
         let opts = ScriptOptions::new()
-            .palette(palette_for(Rc::clone(&theme), Rc::clone(&custom_themes)))
+            .palette(palette_for(
+                Rc::clone(&theme),
+                Rc::clone(&custom_themes),
+                Rc::clone(&tokens),
+            ))
             .setup(move |host| install_preview_module(host, &module_env));
         let opts = register_all_widgets::<S>(opts, &widget_env, &options.registry);
 
@@ -224,6 +238,8 @@ impl<S: 'static> PreviewSurface<S> {
         Self {
             shared: Rc::new(Shared {
                 key: format!("preview-surface-{id}"),
+                reloads: Cell::new(script.metrics().reloads),
+                tokens,
                 script,
                 store,
                 theme,
@@ -233,7 +249,7 @@ impl<S: 'static> PreviewSurface<S> {
                     bundle: None,
                     entry,
                     content,
-                    error,
+                    error: token_error.or(error),
                     rev: 0,
                 }),
                 dirty: Cell::new(false),
@@ -250,13 +266,21 @@ impl<S: 'static> PreviewSurface<S> {
     /// [`SurfaceError::Format`] for a bundle of another format, [`SurfaceError::Compile`] when
     /// the producer reported a compile error, and the bytecode and script load errors.
     pub fn apply_bundle(&self, bundle: BundlePayload) -> Result<Reload, SurfaceError> {
-        if let Some(theme) = bundle.config.as_ref().and_then(|c| c.theme.as_deref()) {
-            self.set_theme(PreviewTheme::parse(theme));
-        }
         let entry = self.shared.state.borrow().entry.clone();
-        let result = bundle
-            .sources(entry.as_deref())
-            .and_then(|sources| self.reload(sources));
+        let result = bundle.sources(entry.as_deref()).and_then(|sources| {
+            let tokens = Tokens::read(&sources)?;
+            let previous = self.shared.tokens.replace(tokens);
+            let theme = self.theme();
+            if let Some(name) = bundle.config.as_ref().and_then(|c| c.theme.as_deref()) {
+                self.set_theme(PreviewTheme::parse(name));
+            }
+            let result = self.reload(sources);
+            if result.is_err() {
+                self.shared.tokens.replace(previous);
+                self.set_theme(theme);
+            }
+            result
+        });
         let mut state = self.shared.state.borrow_mut();
         match &result {
             Ok(_) => {
@@ -292,6 +316,9 @@ impl<S: 'static> PreviewSurface<S> {
             .script
             .reload(sources)
             .map_err(|e| SurfaceError::Script(e.message))?;
+        self.shared
+            .reloads
+            .set(self.shared.script.metrics().reloads);
         let mut state = self.shared.state.borrow_mut();
         state.content = Content::Loaded;
         state.error = None;
@@ -340,6 +367,7 @@ impl<S: 'static> PreviewSurface<S> {
         self.shared.script.set_palette(palette_for(
             Rc::clone(&self.shared.theme),
             Rc::clone(&self.shared.custom_themes),
+            Rc::clone(&self.shared.tokens),
         ));
         self.shared.dirty.set(true);
     }
@@ -354,6 +382,18 @@ impl<S: 'static> PreviewSurface<S> {
     /// surface needs a new view. Call it from the host's poll hook.
     pub fn poll(&self, now: f64, tx: &mut Tx) -> bool {
         let ran = self.shared.script.poll(now, tx);
+        let reloads = self.shared.script.metrics().reloads;
+        if self.shared.reloads.replace(reloads) != reloads {
+            let mut state = self.shared.state.borrow_mut();
+            match Tokens::read(&self.shared.script.sources()) {
+                Ok(tokens) => {
+                    self.shared.tokens.replace(tokens);
+                    state.error = None;
+                    state.content = Content::Loaded;
+                }
+                Err(err) => state.error = Some(err),
+            }
+        }
         self.shared.dirty.replace(false) | ran
     }
 
@@ -382,9 +422,9 @@ impl<S: 'static> PreviewSurface<S> {
         let shared = &self.shared;
         let stored = shared.viewport.replace(viewport);
         shared.script.set_reduced_motion(cx.is_reduced_motion());
-        let theme =
-            ResolvedTheme::resolve(&shared.theme.borrow(), viewport.dark, &shared.custom_themes)
-                .text_scaled(viewport.text_scale);
+        let theme = self
+            .resolved_theme(viewport.dark)
+            .text_scaled(viewport.text_scale);
         let (content, error) = {
             let state = shared.state.borrow();
             (state.content, state.error.as_ref().map(ToString::to_string))
@@ -430,6 +470,16 @@ impl<S: 'static> PreviewSurface<S> {
                         .child(body),
                 ),
         )
+    }
+
+    /// Base design system with the last successfully loaded token overrides, before text scaling.
+    pub fn resolved_theme(&self, dark: bool) -> ResolvedTheme {
+        ResolvedTheme::resolve(
+            &self.shared.theme.borrow(),
+            dark,
+            &self.shared.custom_themes,
+        )
+        .with_tokens(self.shared.tokens.borrow().mode(dark))
     }
 
     /// The key of the surface's root element; every element it renders sits under it.

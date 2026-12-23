@@ -38,7 +38,12 @@ fn build_button<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("button", move |args| {
         let t = env.resolved(args);
         let label = text_or_prop(args, "label");
-        let variant = args.string("variant").unwrap_or("secondary");
+        let token_accent = env.tokens.borrow().mode(args.dark()).colors.get("color.accent").copied();
+        let variant = args.string("variant").unwrap_or(if token_accent.is_some() { "primary" } else { "secondary" });
+        let style = |button: hobel::El| match (variant, token_accent) {
+            ("primary", Some(accent)) => button.fill(accent),
+            _ => button,
+        };
         let disabled = args.flag("disabled");
         let key = args.string("key").unwrap_or("btn").to_owned();
         let on_press = args.press_later("onPress");
@@ -58,7 +63,7 @@ fn build_button<S: 'static>(env: WidgetEnv) -> HostNode {
                         cb.run(s, tx, Vec::new());
                     }
                 });
-            return Ok(btn);
+            return Ok(style(btn));
         }
 
         if matches!(
@@ -76,7 +81,7 @@ fn build_button<S: 'static>(env: WidgetEnv) -> HostNode {
                     cb.run(s, tx, Vec::new());
                 });
             }
-            return Ok(btn.build(&t.kit).key(key));
+            return Ok(style(btn.build(&t.kit).key(key)));
         }
 
         let kit_variant = match variant {
@@ -92,7 +97,7 @@ fn build_button<S: 'static>(env: WidgetEnv) -> HostNode {
                 cb.run(s, tx, Vec::new());
             });
         }
-        Ok(btn.build(&t.kit).key(key))
+        Ok(style(btn.build(&t.kit).key(key)))
     })
 }
 
@@ -101,7 +106,13 @@ fn build_card(env: WidgetEnv) -> HostNode {
         let t = env.resolved(args);
         let title = args.string("title").map(str::to_owned);
         let subtitle = args.string("subtitle").map(str::to_owned);
-        let accent = args.color("accent");
+        let tokens = env.tokens.borrow();
+        let colors = &tokens.mode(args.dark()).colors;
+        let accent = args.color("accent").or_else(|| colors.get("color.accent").copied());
+        let style = |card: hobel::El| match colors.get("color.card") {
+            Some(&color) => card.fill(color),
+            None => card,
+        };
         let key = args.string("key").unwrap_or("card").to_owned();
         let children = std::mem::take(&mut args.children);
 
@@ -115,7 +126,11 @@ fn build_card(env: WidgetEnv) -> HostNode {
             if let Some(heading) = title {
                 card = card.header(text(heading).font(hobel_fluent::FluentTheme::SUBTITLE).color(t.text));
             }
-            return Ok(card.build(&t.fluent).w_full());
+            let card = style(card.build(&t.fluent).w_full());
+            return Ok(match accent {
+                Some(c) => card.border_sides([0.0, 0.0, 0.0, 2.0], c),
+                None => card,
+            });
         }
 
         if matches!(
@@ -130,11 +145,11 @@ fn build_card(env: WidgetEnv) -> HostNode {
                 inner = inner.child(text(sub).font(t.kit.ty.small_medium).color(t.text_secondary).wrap());
             }
             inner = inner.children(children);
-            return Ok(t
+            return Ok(style(t
                 .islands
                 .accent_card(accent.unwrap_or(t.accent), inner)
                 .key(key)
-                .w_full());
+                .w_full()));
         }
 
         let mut card = Card::new();
@@ -150,7 +165,7 @@ fn build_card(env: WidgetEnv) -> HostNode {
         for child in children {
             card = card.child(child);
         }
-        Ok(card.build(&t.kit).key(key).w_full())
+        Ok(style(card.build(&t.kit).key(key).w_full()))
     })
 }
 

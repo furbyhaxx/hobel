@@ -38,6 +38,7 @@ This skill sits on top of the `rust` skill and pairs with `ui-ux-design`, `ui-ux
 ### Choose the relevant workflow
 
 - For a feed mixing grids, variable-height rows and pinned headers, use `El::virtual_sections` and `ScrollSection`. Keep row keys stable across sections. For controls that follow a scrolling row, mount an `anchor_follower` outside the clip. See [core architecture](references/core-architecture.md) for placement, nested scrolling and gesture arbitration.
+- For an embedded canvas, attach typed markers via `El::data` and use `Runtime::pick_local::<Marker>(key, [x, y])` or `Tx::pick_local::<Marker, State>(key, [x, y], callback)` to get the nearest marked ancestor in local coordinates. For TSX use `PreviewSurface::pick` or `pick_in` (see `hobel-preview`).
 - For Rust debug edits, use `[run]` in `Hobel.toml` and register one callback on ready. See [setup and CLI](references/setup-and-cli.md) for theme tokens, assets, `dev_literal!`, inspector traces and Cargo dependency packaging. Use `hobel-mobile` for the device launch steps.
 
 ### Read on demand

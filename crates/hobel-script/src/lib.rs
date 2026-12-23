@@ -161,6 +161,8 @@ pub use ui::host::Press;
 #[cfg(feature = "runtime")]
 pub use ui::host::Prop;
 #[cfg(feature = "runtime")]
+pub use ui::jsx::JsxSource;
+#[cfg(feature = "runtime")]
 pub use ui::props::prop_names;
 #[cfg(feature = "runtime")]
 pub use vm::Host;

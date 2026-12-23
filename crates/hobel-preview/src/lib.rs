@@ -24,6 +24,7 @@ mod player;
 mod store;
 mod surface;
 mod theme;
+mod tokens;
 mod widgets;
 
 #[cfg(all(test, feature = "player"))]
@@ -60,8 +61,11 @@ pub use player::hobel_preview_catalog;
 pub use player::hobel_preview_reload;
 pub use store::WidgetStore;
 pub use surface::HostReply;
+pub use surface::PickPoint;
+pub use surface::Picked;
 pub use surface::PreviewHost;
 pub use surface::PreviewSurface;
+pub use surface::Source;
 pub use surface::SurfaceError;
 pub use surface::SurfaceOptions;
 pub use surface::Viewport;

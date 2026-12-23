@@ -48,6 +48,37 @@ fn main() {
 - Scripts reach your app only through `@hobel/preview`: implement `PreviewHost` (`submit`, `draft`, `notify`, `state`) and pass it in `SurfaceOptions::host`. `require("fs")` and any other module fail with "module not found".
 - `Viewport` sets the size in points, pixel ratio, platform (`preview.viewport()`), dark appearance, text size (scales the built-in widgets' type), and safe-area insets.
 
+### Pick a JSX element
+
+With a runtime, call `surface.pick(PickPoint::new(runtime, [x, y]))` to query the last presented frame synchronously.
+In a pointer or press handler use `surface.pick_in(tx, [x, y], |state, hit, tx| { ... })` before the next view commit.
+Both take surface-local points and return `Option<Picked>` with a local `[left, top, width, height]` rect, tag, key path and optional source (`file`, one-based `line` and UTF-16 `column`).
+Native details such as a button's label resolve to their authored parent. Blank surface space returns `container` with an empty path and no source; outside returns `None`.
+Use explicit `key`s for stable paths: unkeyed siblings use positional `#N` segments. A source edit that only moves lines does not change paths.
+
+### Supply design tokens
+
+Put `tokens.json` beside the entry script, or send it as text in `bundle.files["tokens.json"]`. For example:
+
+```json
+{
+  "brand": { "blue": { "$type": "color", "$value": "#3158c8" } },
+  "light": { "color": { "accent": { "$value": "{brand.blue}" } } },
+  "dark": { "color": { "accent": { "$type": "color", "$value": "#60d9bf" } } },
+  "radius": { "md": { "$type": "dimension", "$value": { "value": 8, "unit": "px" } } }
+}
+```
+
+`light` and `dark` override common groups. A group can supply `$type` to its children. Read any resolved value in TSX with `preview.token("brand.blue")`; missing keys return `undefined`. A bad alias, cycle or type returns `SurfaceError::Tokens` with the key and line. Fix the file and reload: the previous theme stays active until then.
+
+| Keys | Effect |
+| --- | --- |
+| `color.accent`, `onAccent`, `background`/`canvas`, `surface`, `card`, `border`, `text`, `textSecondary`, `danger`, `warning`, `success` (all under `color`) | Hex or sRGB components. Accent styles default and primary buttons and card rules. |
+| `radius.{xs,sm,md,lg,xl}`, `spacing.{xs,sm,md,lg,xl}` | Kit radii and button horizontal padding from mini to extra large. Numbers are points; dimensions accept px or rem (16 points). |
+| `type.size.{ui,small,body,mono}` or `font.size.*`, `font.family` or `font.family.{ui,body,mono}` | Kit type sizes and font names or fallback lists. |
+
+Run `cargo run -p preview-surfaces` from the repository root. Move the pointer over the same control on the dark phone and light desktop to see its key and TSX location.
+
 ## The player
 
 `hobel preview <dir>` builds and serves the player (`player` feature, off by default): one surface in preview chrome with a Desktop / Phone (`390×844`) / Split switcher, theme and dark toggles, and `--frameless`.

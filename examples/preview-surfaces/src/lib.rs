@@ -60,12 +60,20 @@ pub struct Studio {
 }
 
 fn init() -> Studio {
-    let status = Rc::new(RefCell::new(String::from("Type in either screen.")));
+    let status = Rc::new(RefCell::new(String::from(
+        "Point at a control to see its JSX source.",
+    )));
     let host: Rc<dyn PreviewHost> = Rc::new(StatusLine {
         last: Rc::clone(&status),
         sent: RefCell::new(0),
     });
-    let bundle = BundlePayload::from_json(BUNDLE).unwrap_or_default();
+    let mut bundle = BundlePayload::from_json(BUNDLE).unwrap_or_else(|err| BundlePayload {
+        error: Some(err.to_string()),
+        ..BundlePayload::default()
+    });
+    bundle
+        .files
+        .insert("tokens.json".into(), include_str!("../tokens.json").into());
     let options = SurfaceOptions::new().host(host);
     Studio {
         phone: PreviewSurface::with_options(
@@ -78,6 +86,28 @@ fn init() -> Studio {
         note: TextEdit::default(),
         status,
     }
+}
+
+fn inspect(surface: &PreviewSurface<Studio>, cx: &Cx<Studio>) -> El {
+    let screen = surface.clone();
+    surface
+        .view(cx)
+        .on_pointer_move_local(move |_: &mut Studio, p, tx| {
+            screen.pick_in(tx, [p.x, p.y], |s, hit, _| {
+                if let Some(hit) = hit
+                    && let Some(source) = hit.source
+                {
+                    *s.status.borrow_mut() = format!(
+                        "<{}>  {}  ·  {}:{}:{}",
+                        hit.tag,
+                        hit.key_path.join("/"),
+                        source.file,
+                        source.line,
+                        source.column,
+                    );
+                }
+            });
+        })
 }
 
 fn view(s: &Studio, cx: &mut Cx<Studio>) -> El {
@@ -96,13 +126,17 @@ fn view(s: &Studio, cx: &mut Cx<Studio>) -> El {
                 .w(240.0)
                 .on_edit(|s: &mut Studio| &mut s.note),
         )
-        .child(text(s.status.borrow().clone()).key("status").font(hobel::tok::type_::BODY));
+        .child(
+            text(s.status.borrow().clone())
+                .key("status")
+                .font(hobel::tok::type_::BODY),
+        );
     let surfaces = row()
         .key("surfaces")
         .gap(24.0)
         .padding(24.0)
-        .child(s.phone.view(cx))
-        .child(s.desktop.view(cx));
+        .child(inspect(&s.phone, cx))
+        .child(inspect(&s.desktop, cx));
     col().w_full().h_full().child(header).child(
         col()
             .key("stage")

@@ -55,6 +55,42 @@ struct State {
     resolved: RefCell<Vec<bool>>,
 }
 
+/// Opening JSX tag in a module's debug table. Lines and UTF-16 columns start at one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JsxSource {
+    /// Module-relative script path.
+    pub file: String,
+    /// Line containing the opening angle bracket.
+    pub line: usize,
+    /// Column of the opening angle bracket.
+    pub column: usize,
+    /// Authored tag name.
+    pub tag: String,
+}
+
+fn attach_source(ctx: &mut HostCtx<'_>, args: DirectArgs<'_>) -> Result<Val, Val> {
+    let node = args.get(2);
+    let Some(handle) = super::unwrap_handle(node) else { return Ok(node) };
+    let entry = args.get(1);
+    let source = || Some(JsxSource {
+        file: ctx.as_str(args.get(0))?,
+        line: ctx.array_get(entry, 0)?.as_f64()? as usize,
+        column: ctx.array_get(entry, 1)?.as_f64()? as usize,
+        tag: ctx.as_str(ctx.array_get(entry, 2)?)?,
+    });
+    if let Some(source) = source() {
+        super::top(|frame| {
+            let mut slots = frame.arena.all();
+            if let Ok(slot) = slots.slot(handle)
+                && let Some(el) = slot.take()
+            {
+                *slot = Some(el.data(source));
+            }
+        });
+    }
+    Ok(node)
+}
+
 /// Creates the `__hobel_jsx_s` host function for a VM with `@hobel/ui` enabled.
 pub(crate) fn install_styled_jsx(
     ctx: &mut HostCtx<'_>,
@@ -63,6 +99,8 @@ pub(crate) fn install_styled_jsx(
     untouched_ui: bool,
     nodes: &Rc<[HostNode]>,
 ) -> Val {
+    let source = ctx.new_local_fn("__hobel_source", attach_source);
+    ctx.set_global("__hobel_source", source);
     let fallback = JsFn::pin(ctx, jsx_fn);
     let (native_builtins, native_nodes, resolve_fn): (u8, Rc<[HostNode]>, Option<JsFn>) =
         if untouched_ui {
