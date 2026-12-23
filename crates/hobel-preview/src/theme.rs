@@ -185,6 +185,32 @@ impl ResolvedTheme {
         }
     }
 
+    /// This theme with the Kit type ramp scaled by `factor` (a viewport's text size).
+    #[must_use]
+    pub fn text_scaled(mut self, factor: f32) -> Self {
+        if (factor - 1.0).abs() > f32::EPSILON && factor > 0.0 {
+            let ty = &mut self.kit.ty;
+            for style in [
+                &mut ty.ui,
+                &mut ty.ui_medium,
+                &mut ty.ui_compact,
+                &mut ty.small,
+                &mut ty.small_medium,
+                &mut ty.body,
+                &mut ty.body_medium,
+                &mut ty.text_small,
+                &mut ty.text_small_medium,
+                &mut ty.text_xsmall,
+                &mut ty.text_xsmall_medium,
+                &mut ty.mono,
+            ] {
+                style.size *= factor;
+                style.line_height *= factor;
+            }
+        }
+        self
+    }
+
     /// Semantic colour lookup for `@hobel/ui` colour token props (`fill: "card"`, `color: "accent"`, etc.).
     pub fn lookup(&self, name: &str) -> Option<Color> {
         let c = &self.kit.c;

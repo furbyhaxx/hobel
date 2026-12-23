@@ -2238,7 +2238,6 @@ dependencies = [
  "hobel-mermaid",
  "hobel-script",
  "hobel-theme-opencode",
- "js-sys",
  "rustc-hash 2.1.3",
  "serde",
  "serde_json",

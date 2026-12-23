@@ -5,11 +5,10 @@ use hobel::{Tx, col, text};
 use hobel_islands::{IslandHeader, PermissionDock, StatusBar};
 use hobel_script::{Data, HostNode, ScriptOptions};
 
-use crate::store::HasWidgetStore;
 
 use super::{WidgetEnv, text_or_prop};
 
-pub(crate) fn register<S: HasWidgetStore>(
+pub(crate) fn register<S: 'static>(
     opts: ScriptOptions,
     env: &WidgetEnv,
 ) -> ScriptOptions {
@@ -20,7 +19,7 @@ pub(crate) fn register<S: HasWidgetStore>(
         .node(build_status_bar(env.clone()))
 }
 
-fn build_header<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_header<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("islandsHeader", move |args| {
         let t = env.resolved(args);
         let title = text_or_prop(args, "title");
@@ -66,7 +65,7 @@ fn build_card(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_list_row<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_list_row<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("islandsListRow", move |args| {
         let t = env.resolved(args);
         let label = text_or_prop(args, "label");
@@ -85,7 +84,7 @@ fn build_list_row<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_permission_dock<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_permission_dock<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("islandsPermissionDock", move |args| {
         let t = env.resolved(args);
         let command = args.string("command").unwrap_or("").to_owned();

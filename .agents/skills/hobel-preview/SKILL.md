@@ -1,13 +1,13 @@
 ---
 name: "hobel-preview"
-description: "Build and serve zero-recompile live GPU UI previews, clickable design rounds, visual questionnaires, and interactive prototypes from TSX/JSX/TS/JS with `hobel preview` and `crates/hobel-preview`. Covers all 42 built-in widgets across Kit, OpenCode, Fluent, Islands, Markdown, Mermaid, and Charts, host-owned stateful inputs (`WidgetStore`), custom TSX widgets (`@hobel/widgets` / `--widgets`), custom Rust players (`PreviewApp::with_widget` / `--player`), responsive Desktop/Phone/Split chrome, SSE hot reload, and `preview.submit(...)` -> `answers.jsonl`. Use whenever launching `hobel preview`, authoring preview TSX/JSX screens or custom preview widgets, running visual choice rounds with real Hobel GPU widgets, or wiring an app-specific custom Rust preview player."
+description: "Build and serve zero-recompile live GPU UI previews, clickable design rounds, visual questionnaires, and interactive prototypes from TSX/JSX/TS/JS with `hobel preview` and `crates/hobel-preview`. Covers all 42 built-in widgets across Kit, OpenCode, Fluent, Islands, Markdown, Mermaid, and Charts, host-owned stateful inputs (`WidgetStore`), custom TSX widgets (`@hobel/widgets` / `--widgets`), custom Rust players (`PreviewApp::with_widget` / `--player`), embeddable `PreviewSurface`s inside any Hobel app (several at once, native and wasm, with a `PreviewHost` for `@hobel/preview`), responsive Desktop/Phone/Split chrome, SSE hot reload, and `preview.submit(...)` -> `answers.jsonl`. Use whenever launching `hobel preview`, authoring preview TSX/JSX screens or custom preview widgets, running visual choice rounds with real Hobel GPU widgets, embedding live previews in an app, or wiring an app-specific custom Rust preview player."
 license: "MIT"
 compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot"
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   created: "2026-12-21T16:45:00+01:00"
-  updated: "2026-12-21T16:45:00+01:00"
-  verified: "2026-12-21"
+  updated: "2026-12-23T12:00:00+01:00"
+  verified: "2026-12-23"
   owner: "hobel"
   delete-when: "hobel-preview APIs or CLI flags materially change without refreshing this skill."
   keywords: "hobel,tsx-player,hobel-preview,preview,tsx,jsx,hot-reload,sse,wasm,widgets,custom-widgets,design-round,questionnaire,answers.jsonl,fluent,islands"
@@ -28,7 +28,7 @@ For Rust app edits using `Hobel.toml`, `watch_dev_reload` or `dev_literal!`, use
 2. **Choose how custom widgets are supplied:**
    - **Built-in widgets (42 controls, 6 themes):** ready immediately across `kit`, `opencode`, `fluent`, `islands`, `islands-navy`, and `islands-slate`.
    - **Zero-compile custom TSX widgets:** place `widgets.tsx` in the preview directory or pass `--widgets ./my-widgets.tsx` (repeatable). Scripts import them with `import { MyCard } from "@hobel/widgets"` (or `@hobel/widgets/<stem>` for extra files).
-   - **Custom Rust widgets and themes (pixel-exact app parity):** build a thin crate depending on `hobel-preview`, register widgets with `PreviewApp::with_widget(meta, builder)` and themes with `PreviewApp::with_theme(...)`, and launch with `hobel preview <dir> --player <pkg> --player-manifest Cargo.toml`.
+   - **Custom Rust widgets and themes (pixel-exact app parity):** build a thin crate depending on `hobel-preview` with `features = ["player"]`, register widgets with `PreviewApp::with_widget(meta, builder)` and themes with `PreviewApp::with_theme(...)`, and launch with `hobel preview <dir> --player <pkg> --player-manifest Cargo.toml`.
 3. **Author `init.tsx` with the exact `hobel-script` JSX contract:**
    - Export `default { render() { ... } }` (no React import required).
    - Layout props follow `hobel-script`: use `align="center"` (not `centerY`), `pt={6}` / `px={12}` / `py={8}` / `pad={16}` (not `padTop`), boolean `shrink` / `wrap` (not `shrink={1}`), and `wrap` on headings/subtitles that render inside narrow Phone panes.
@@ -37,13 +37,65 @@ For Rust app edits using `Hobel.toml`, `watch_dev_reload` or `dev_literal!`, use
 4. **Wire `@hobel/preview` for submissions and live chrome metadata:**
    - `const preview = require("@hobel/preview");`
    - `await preview.submit(payload)` posts to `POST /api/answers` and atomically appends `{"seq": N, "ts_ms": ..., "payload": ...}` to `--answers` (default `<dir>/answers.jsonl`).
-   - `await preview.draft(payload)` saves drafts to `POST /api/draft`; `preview.notify("Saved")` shows a dismissible banner; `preview.theme()`, `preview.viewport()`, and `preview.dark()` return the active toolbar state.
+   - `await preview.draft(payload)` saves drafts to `POST /api/draft`; `preview.notify("Saved")` shows a dismissible banner; `preview.theme()`, `preview.viewport()` (`desktop`/`tablet`/`phone`), `preview.dark()`, and `preview.device()` return the active surface state; `preview.state()` returns the named state the host asks for (or `null`). `@hobel/preview` is the only host module; `require("fs")` fails with `module not found`.
 5. **Serve and verify live:**
    - Local desktop/browser: `hobel preview ./round1 --theme fluent --viewport split --answers answers.jsonl`
    - LAN share (no SSH tunnel): `hobel preview ./round1 --host 0.0.0.0 --port 4173 --answers answers.jsonl`
    - Native desktop window: `hobel preview ./round1 --desktop`
    - The CLI auto-provisions the exact matching `wasm-bindgen-cli` into its version-keyed cache if `PATH` has a different version, leaving `~/.cargo/bin` untouched.
    - Verify with headless Chrome (`window.__hobelPreview.catalog()`, edit `init.tsx` and check `window.__hobelPreview.reloads`, inspect PNG screenshot, and verify `answers.jsonl` or `GET /api/answers`).
+
+## Embed surfaces in an app
+
+`crates/hobel-preview` is also a library: a `PreviewSurface<S>` is one live screen inside any Hobel app whose state is `S` (no trait on `S`). Depend on `hobel-preview` without features (the `player` feature is only for the `hobel preview` player and custom player crates).
+
+```rust,no_run
+use std::rc::Rc;
+use hobel::{App, AppSpec, Cx, El, Tx, Waker, row};
+use hobel_preview::{BundlePayload, HostReply, PreviewHost, PreviewSurface, SurfaceOptions, Viewport};
+
+struct Answers;
+impl PreviewHost for Answers {
+    fn submit(&self, payload: serde_json::Value, reply: HostReply) { println!("{payload}"); reply.ok(None); }
+    fn draft(&self, _payload: serde_json::Value, reply: HostReply) { reply.ok(None); }
+    fn notify(&self, message: &str) { println!("{message}"); }
+    fn state(&self) -> Option<String> { None }
+}
+
+struct Studio { phone: PreviewSurface<Studio>, desktop: PreviewSurface<Studio> }
+
+fn init() -> Studio {
+    let bundle = BundlePayload::from_json(include_str!("bundle.json")).unwrap_or_default();
+    let options = SurfaceOptions::new().host(Rc::new(Answers));
+    Studio {
+        phone: PreviewSurface::with_options(bundle.clone(), None, Viewport::phone(), options.clone()),
+        desktop: PreviewSurface::with_options(bundle, None, Viewport::desktop().dark(true), options),
+    }
+}
+
+fn view(s: &Studio, cx: &mut Cx<Studio>) -> El {
+    row().gap(16.0).child(s.phone.view(cx)).child(s.desktop.view(cx))
+}
+
+fn main() {
+    let mut spec = AppSpec::new("Studio", (1900.0, 1000.0), init, view);
+    spec.setup = Some(|s: &mut Studio, waker: Waker| {
+        s.phone.set_waker(waker.clone());
+        s.desktop.set_waker(waker);
+    });
+    spec.poll = Some(|s: &mut Studio, now: f64, tx: &mut Tx| {
+        let phone = s.phone.poll(now, tx);
+        s.desktop.poll(now, tx) | phone
+    });
+    App::new(spec).run();
+}
+```
+
+- Call `set_waker` from `setup` and `poll` from `poll` for every surface, or script timers and promises never settle.
+- Each surface owns its VM and `WidgetStore` and renders under `surface.key()`: typing in one never touches another, identical TSX keys never collide, Tab walks through surfaces and host widgets in tree order, and host overlays above a surface take its clicks.
+- `apply_bundle(bundle)` hot-reloads and keeps typed text; `set_entry(path)`, `set_viewport(Viewport)`, `set_theme(PreviewTheme)` change what it shows. Errors (`SurfaceError`, including `Format` for a bundle whose `format` isn't `BUNDLE_FORMAT`) show inside the surface.
+- `Viewport` = size in points, pixel ratio, platform (`desktop`/`tablet`/`phone`), dark, text scale (built-in widgets' type), safe-area insets. Scripts read it through `preview.viewport()`, `preview.dark()`, `preview.device()`.
+- Text fields bind with `El::on_edit_shared(Rc<RefCell<TextEdit>>)`, so a widget's change handler may read and write its own field.
 
 ### Read on demand
 

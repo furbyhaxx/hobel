@@ -7,11 +7,10 @@ use hobel_fluent::{
 };
 use hobel_script::{Data, HostNode, ScriptOptions};
 
-use crate::store::HasWidgetStore;
 
 use super::{WidgetEnv, text_or_prop};
 
-pub(crate) fn register<S: HasWidgetStore>(
+pub(crate) fn register<S: 'static>(
     opts: ScriptOptions,
     env: &WidgetEnv,
 ) -> ScriptOptions {
@@ -23,7 +22,7 @@ pub(crate) fn register<S: HasWidgetStore>(
         .node(build_settings_row(env.clone()))
 }
 
-fn build_button<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_button<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("fluentButton", move |args| {
         let t = env.resolved(args);
         let label = text_or_prop(args, "label");
@@ -63,7 +62,7 @@ fn build_card(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_switch<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_switch<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("fluentSwitch", move |args| {
         let t = env.resolved(args);
         let key = args.string("key").unwrap_or("fluent-sw").to_owned();

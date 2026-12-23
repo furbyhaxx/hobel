@@ -1,32 +1,44 @@
-//! Preview runtime state, responsive chrome (Desktop / Phone / Split), `@hobel/preview` JS
-//! module (`submit`, `draft`, `fieldValue`, `setFieldValue`, `notify`), and native/WASM reload.
+//! The preview player: one [`PreviewSurface`] in responsive chrome (Desktop / Phone / Split
+//! viewports, theme and dark toggles, reload status, toasts), native and `wasm32`.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::rc::Rc;
-use hobel::{App, AppSpec, Color, Cx, El, ScrollSpec, Tx, Waker, col, row, spacer, text};
-use hobel_script::{Script, ScriptOptions, Sources};
+
+use hobel::{App, AppSpec, Color, Cx, El, Tx, Waker, col, row, spacer, text};
+use hobel_script::Sources;
 use serde::{Deserialize, Serialize};
 
+use super::host::{PlayerHost, SubmitSink};
+use crate::bundle::BundlePayload;
 use crate::catalog::{ThemeMeta, WidgetMeta, catalog_json};
-use crate::js_api::install_preview_module;
-use crate::store::{HasWidgetStore, WidgetStore};
-use crate::theme::{PreviewTheme, ResolvedTheme, palette_for};
-use crate::widgets::{PreviewRegistry, WidgetContext, register_all_widgets};
+use crate::surface::{PreviewSurface, SurfaceError, SurfaceOptions, Viewport, ViewportPlatform};
+use crate::theme::{PreviewTheme, ResolvedTheme};
+use crate::widgets::{PreviewRegistry, WidgetContext};
+
+const STAGE_KEY: &str = "preview-stage";
+const TOOLBAR_H: f32 = 42.0;
+const PHONE: Viewport = Viewport::phone();
+const SPLIT_GAP: f32 = 16.0;
+const PHONE_BEZEL: f32 = 2.0;
 
 /// Viewport layout mode controlled by `--viewport` or the preview toolbar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ViewportMode {
+    /// The surface fills the window.
     #[default]
     Desktop,
+    /// A 390 × 844 phone frame.
     Phone,
+    /// Desktop and phone side by side, one surface.
     Split,
 }
 
 impl ViewportMode {
+    /// Parses `desktop`, `phone` (`mobile`), or `split` (`both`, `dual`); anything else is
+    /// desktop.
     pub fn parse(raw: &str) -> Self {
         match raw.trim().to_ascii_lowercase().as_str() {
             "phone" | "mobile" => Self::Phone,
@@ -35,6 +47,7 @@ impl ViewportMode {
         }
     }
 
+    /// Lowercase id.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Desktop => "desktop",
@@ -55,13 +68,20 @@ impl ViewportMode {
 /// Initial configuration for a preview session.
 #[derive(Clone, Debug)]
 pub struct PreviewConfig {
+    /// Toolbar title.
     pub title: String,
+    /// Starting design system.
     pub theme: PreviewTheme,
+    /// Forced dark (`Some(true)`) or light appearance; `None` follows the system.
     pub dark: Option<bool>,
+    /// Starting viewport mode.
     pub viewport: ViewportMode,
+    /// Hides the toolbar.
     pub frameless: bool,
+    /// Folder whose changes hot-reload the scripts.
     #[cfg(not(target_arch = "wasm32"))]
     pub watch_dir: Option<PathBuf>,
+    /// JSONL file `preview.submit` appends to (stdout when `None`).
     #[cfg(not(target_arch = "wasm32"))]
     pub answers_path: Option<PathBuf>,
 }
@@ -82,282 +102,163 @@ impl Default for PreviewConfig {
     }
 }
 
-/// JSON payload returned by `GET /api/bundle` and pushed into [`hobel_preview_reload`].
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
-pub struct BundlePayload {
-    #[serde(default)]
-    pub rev: u64,
-    #[serde(default)]
-    pub entry: Option<String>,
-    #[serde(default)]
-    pub files: BTreeMap<String, String>,
-    /// Host-precompiled `.psbc` bytecode keyed by module path (base64-encoded).
-    #[serde(default)]
-    pub bytecode: BTreeMap<String, String>,
-    /// Compile/load error reported by the dev server (shown in banner while keeping last good view).
-    #[serde(default)]
-    pub error: Option<String>,
-    #[serde(default)]
-    pub config: Option<BundleConfig>,
-}
-
-/// Optional preview chrome settings embedded in a [`BundlePayload`].
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
-pub struct BundleConfig {
-    pub title: Option<String>,
-    pub theme: Option<String>,
-    pub dark: Option<bool>,
-    pub viewport: Option<String>,
-    pub frameless: Option<bool>,
-}
-
-/// Callback invoked when a script calls `preview.submit(payload)` in custom Rust hosts.
-pub type SubmitSink = Rc<dyn Fn(serde_json::Value) -> Result<u64, String>>;
-
-/// Shared preview metadata readable by `@hobel/preview` JS bindings.
-#[derive(Clone)]
-pub(crate) struct SharedPreviewMeta {
-    pub(crate) theme: Rc<RefCell<PreviewTheme>>,
-    pub(crate) viewport: Rc<RefCell<ViewportMode>>,
-    pub(crate) dark: Rc<RefCell<bool>>,
-    pub(crate) toast: Rc<RefCell<Option<String>>>,
-}
-
-/// Live runtime state owned by the preview player window.
+/// Live state of the player window.
 pub struct PreviewState {
-    pub script: Script,
-    pub widgets: WidgetStore,
-    pub theme: PreviewTheme,
+    /// The previewed screen.
+    pub surface: PreviewSurface<PreviewState>,
+    /// Forced appearance; `None` follows the system.
     pub dark_override: Option<bool>,
+    /// Viewport mode.
     pub viewport: ViewportMode,
+    /// Toolbar hidden.
     pub frameless: bool,
+    /// Toolbar title.
     pub title: String,
-    pub rev: u64,
+    /// Bundles applied so far.
     pub reload_count: u64,
+    /// Compile plus swap time of the last reload.
     pub last_reload_ms: Option<f64>,
+    /// Player-level failure (the bundle couldn't be fetched); script errors show in the surface.
     pub last_error: Option<String>,
+    /// Message from `preview.notify`, shown until dismissed.
     pub toast: Option<String>,
     registry: PreviewRegistry,
-    shared_meta: SharedPreviewMeta,
-    dirty_view: bool,
-    has_script: bool,
-}
-
-impl HasWidgetStore for PreviewState {
-    fn widget_store(&self) -> &WidgetStore {
-        &self.widgets
-    }
-
-    fn widget_store_mut(&mut self) -> &mut WidgetStore {
-        &mut self.widgets
-    }
+    toast_inbox: Rc<RefCell<Option<String>>>,
 }
 
 impl PreviewState {
-    /// Constructs a live preview state from `sources`, `config`, `registry`, and optional custom
-    /// `submit_sink`.
+    /// A player for `sources` with `config`, custom widgets and themes from `registry`, and
+    /// `preview.submit` answers routed to `submit_sink` when given.
     pub fn new(
         sources: Sources,
         config: PreviewConfig,
         registry: PreviewRegistry,
         submit_sink: Option<SubmitSink>,
     ) -> Self {
-        let widgets = WidgetStore::new();
-        let store_handle = widgets.handle();
-        let shared_theme = Rc::new(RefCell::new(config.theme.clone()));
-        let shared_viewport = Rc::new(RefCell::new(config.viewport));
-        let shared_dark = Rc::new(RefCell::new(config.dark.unwrap_or(true)));
-        let shared_toast: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
-        let shared_meta = SharedPreviewMeta {
-            theme: Rc::clone(&shared_theme),
-            viewport: Rc::clone(&shared_viewport),
-            dark: Rc::clone(&shared_dark),
-            toast: Rc::clone(&shared_toast),
+        let toast_inbox: Rc<RefCell<Option<String>>> = Rc::default();
+        let host = PlayerHost {
+            toast: Rc::clone(&toast_inbox),
+            submit_sink,
+            #[cfg(not(target_arch = "wasm32"))]
+            answers_path: config.answers_path.clone(),
         };
-
-        let custom_themes = Rc::new(registry.custom_themes.clone());
-        let palette = palette_for(Rc::clone(&shared_theme), custom_themes);
-
+        let options = SurfaceOptions::new()
+            .registry(registry.clone())
+            .theme(config.theme.clone())
+            .host(Rc::new(host));
+        let surface = PreviewSurface::from_sources(
+            sources,
+            Viewport::desktop().dark(config.dark.unwrap_or(true)),
+            options,
+        );
         #[cfg(not(target_arch = "wasm32"))]
-        let answers_path = config.answers_path.clone();
-
-        let meta_for_js = shared_meta.clone();
-        let store_for_js = store_handle.clone();
-        let mut opts = ScriptOptions::new()
-            .palette(palette)
-            .setup(move |host| {
-                install_preview_module(
-                    host,
-                    &meta_for_js,
-                    &store_for_js,
-                    submit_sink.clone(),
-                    #[cfg(not(target_arch = "wasm32"))]
-                    answers_path.clone(),
-                )
-            });
-
-        opts = register_all_widgets::<Self>(opts, Rc::clone(&shared_theme), store_handle, &registry);
-
-        let has_script = sources.paths().next().is_some();
-        let script = Script::with_options("preview", sources, opts);
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(dir) = &config.watch_dir {
-            let _ = script.watch(dir);
-        }
-
-        let last_error = if has_script {
-            script.error().map(|e| e.message)
-        } else {
-            None
-        };
+        let last_error = config
+            .watch_dir
+            .as_deref()
+            .and_then(|dir| surface.watch(dir).err())
+            .map(|err| err.to_string());
+        #[cfg(target_arch = "wasm32")]
+        let last_error = None;
         Self {
-            script,
-            widgets,
-            theme: config.theme,
+            surface,
             dark_override: config.dark,
             viewport: config.viewport,
             frameless: config.frameless,
             title: config.title,
-            rev: 0,
             reload_count: 0,
             last_reload_ms: None,
             last_error,
             toast: None,
             registry,
-            shared_meta,
-            dirty_view: false,
-            has_script,
+            toast_inbox,
         }
     }
 
-
-    /// Applies a JSON [`BundlePayload`] fetched from `/api/bundle` or pushed over SSE, preserving
-    /// every host-owned widget in [`WidgetStore`].
-    pub fn apply_bundle_json(&mut self, raw: &str, tx: Option<&mut Tx>) -> Result<(), String> {
-        let payload: BundlePayload =
-            serde_json::from_str(raw).map_err(|e| format!("invalid preview bundle JSON: {e}"))?;
-        self.apply_bundle(payload, tx)
+    /// Applies bundle JSON fetched from `/api/bundle` or pushed over SSE: the bundle's chrome
+    /// settings, then a hot reload that keeps every widget value. Returns whether it applied;
+    /// a failure shows in the surface.
+    pub fn apply_bundle_json(&mut self, raw: &str, tx: &mut Tx) -> bool {
+        let applied = match BundlePayload::from_json(raw) {
+            Ok(bundle) => self.apply_bundle(bundle).is_ok(),
+            Err(_) => self.surface.apply_bundle_json(raw).is_ok(),
+        };
+        tx.instant();
+        applied
     }
 
-    /// Applies a parsed [`BundlePayload`] and hot-reloads the script VM in place.
-    pub fn apply_bundle(
-        &mut self,
-        payload: BundlePayload,
-        tx: Option<&mut Tx>,
-    ) -> Result<(), String> {
-        if let Some(cfg) = payload.config {
-            if let Some(title) = cfg.title {
-                self.title = title;
-            }
-            if let Some(theme) = cfg.theme {
-                self.set_theme(PreviewTheme::parse(&theme));
+    /// Applies a bundle's chrome settings and hot-reloads the surface.
+    ///
+    /// # Errors
+    ///
+    /// The surface's error, which it also shows.
+    pub fn apply_bundle(&mut self, bundle: BundlePayload) -> Result<(), SurfaceError> {
+        if let Some(cfg) = &bundle.config {
+            if let Some(title) = &cfg.title {
+                self.title.clone_from(title);
             }
             if let Some(dark) = cfg.dark {
                 self.dark_override = Some(dark);
-                *self.shared_meta.dark.borrow_mut() = dark;
             }
-            if let Some(vp) = cfg.viewport {
-                self.set_viewport(ViewportMode::parse(&vp));
+            if let Some(vp) = &cfg.viewport {
+                self.viewport = ViewportMode::parse(vp);
             }
             if let Some(frameless) = cfg.frameless {
                 self.frameless = frameless;
             }
         }
-
-        if let Some(err) = payload.error {
-            self.last_error = Some(err.clone());
-            self.dirty_view = true;
-            return Err(err);
-        }
-
-        let mut sources = Sources::new();
-        for (path, b64) in payload.bytecode {
-            let bytes = decode_base64(&b64)
-                .map_err(|e| format!("invalid base64 bytecode for {path}: {e}"))?;
-            sources = sources.with_psbc(path, bytes);
-        }
-        for (path, content) in payload.files {
-            sources = sources.with(path, content);
-        }
-        if let Some(entry) = payload.entry {
-            sources = sources.entry(entry);
-        }
-
-        self.widgets.sync_snapshot();
-        match self.script.reload(sources) {
-            Ok(report) => {
-                self.rev = payload.rev;
-                self.reload_count = self.reload_count.saturating_add(1);
-                self.last_reload_ms = Some((report.compile + report.swap).as_secs_f64() * 1000.0);
-                self.last_error = None;
-                self.has_script = true;
-                self.dirty_view = true;
-                if let Some(tx) = tx {
-                    tx.instant();
-                }
-                Ok(())
-            }
-            Err(err) => {
-                self.last_error = Some(err.message.clone());
-                self.dirty_view = true;
-                Err(err.message)
-            }
-        }
+        let report = self.surface.apply_bundle(bundle)?;
+        self.last_error = None;
+        self.reload_count = self.reload_count.saturating_add(1);
+        self.last_reload_ms = Some((report.compile + report.swap).as_secs_f64() * 1000.0);
+        Ok(())
     }
 
-    /// Switches the active design system live without losing widget state.
+    /// Switches the design system live without losing widget state.
     pub fn set_theme(&mut self, theme: PreviewTheme) {
-        self.theme = theme.clone();
-        *self.shared_meta.theme.borrow_mut() = theme;
-        self.dirty_view = true;
+        self.surface.set_theme(theme);
     }
 
     /// Switches viewport mode (`desktop` | `phone` | `split`).
     pub fn set_viewport(&mut self, mode: ViewportMode) {
         self.viewport = mode;
-        *self.shared_meta.viewport.borrow_mut() = mode;
-        self.dirty_view = true;
     }
 
-    /// Toggles dark / light appearance override.
+    /// Flips the appearance away from what `system_dark` and the override give now.
     pub fn toggle_dark(&mut self, system_dark: bool) {
-        let next = !self.effective_dark(system_dark);
-        self.dark_override = Some(next);
-        *self.shared_meta.dark.borrow_mut() = next;
-        self.dirty_view = true;
+        self.dark_override = Some(!self.effective_dark(system_dark));
     }
 
+    /// The appearance the player shows.
     pub fn effective_dark(&self, system_dark: bool) -> bool {
         self.dark_override.unwrap_or(system_dark)
     }
 
+    /// The chrome's theme.
     pub fn resolved_theme(&self, system_dark: bool) -> ResolvedTheme {
         ResolvedTheme::resolve(
-            &self.theme,
+            &self.surface.theme(),
             self.effective_dark(system_dark),
             &self.registry.custom_themes,
         )
     }
 
+    /// Runs the surface's scripts and picks up `preview.notify` toasts.
     pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
-        let mut changed = self.script.poll(now, tx);
-        if std::mem::take(&mut self.dirty_view) {
-            changed = true;
-        }
-        if let Some(msg) = self.shared_meta.toast.borrow_mut().take() {
+        let mut changed = self.surface.poll(now, tx);
+        if let Some(msg) = self.toast_inbox.borrow_mut().take() {
             self.toast = Some(msg);
             changed = true;
         }
-        self.widgets.sync_snapshot();
         changed
     }
 
+    /// The player window.
     pub fn view(&self, cx: &mut Cx<Self>) -> El {
         let dark = self.effective_dark(cx.system_dark());
-        *self.shared_meta.dark.borrow_mut() = dark;
         let t = self.resolved_theme(cx.system_dark());
-
-        let content = self.render_viewport(cx, &t);
+        let [stage_w, stage_h] = cx
+            .layout_size(STAGE_KEY)
+            .unwrap_or([1120.0, 760.0 - TOOLBAR_H]);
 
         let mut root = col().w_full().h_full().fill(t.canvas);
         if !self.frameless {
@@ -369,86 +270,70 @@ impl PreviewState {
         if let Some(msg) = &self.toast {
             root = root.child(toast_banner(msg, &t));
         }
-        root.child(content.grow(1.0).min_h(0.0))
+        let stage = col()
+            .key(STAGE_KEY)
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .child(self.render_viewport(cx, &t, dark, [stage_w, stage_h]));
+        root.child(stage)
     }
 
-    fn render_viewport(&self, cx: &mut Cx<Self>, t: &ResolvedTheme) -> El {
-        if !self.has_script {
-            return col()
-                .key("preview-loading")
-                .w_full()
-                .h_full()
-                .center()
-                .gap(8.0)
-                .padding(24.0)
-                .child(text("Hobel Preview").font(t.kit.ty.ui_medium).color(t.text))
-                .child(
-                    text("Loading live preview bundle...")
-                        .font(t.kit.ty.small_medium)
-                        .color(t.text_secondary),
-                );
-        }
-        let dark = self.effective_dark(cx.system_dark());
+    fn render_viewport(&self, cx: &Cx<Self>, t: &ResolvedTheme, dark: bool, stage: [f32; 2]) -> El {
+        let [stage_w, stage_h] = stage;
+        let phone_h = (stage_h - 2.0 * (SPLIT_GAP + PHONE_BEZEL)).clamp(1.0, PHONE.h);
+        let phone = PHONE.dark(dark).size(PHONE.w, phone_h);
         match self.viewport {
             ViewportMode::Desktop => {
-                *self.shared_meta.viewport.borrow_mut() = ViewportMode::Desktop;
-                let surface = self.script.render_uncached::<Self>("render", dark);
-                col()
-                    .key("preview-desktop")
-                    .w_full()
-                    .h_full()
-                    .scroll(ScrollSpec::default())
-                    .child(surface)
+                let desktop = Viewport::new(stage_w.max(1.0), stage_h.max(1.0)).dark(dark);
+                self.surface.sync_viewport(desktop);
+                self.surface.view(cx)
             }
             ViewportMode::Phone => {
-                *self.shared_meta.viewport.borrow_mut() = ViewportMode::Phone;
-                let surface = self.script.render_uncached::<Self>("render", dark);
+                self.surface.sync_viewport(phone);
                 row()
                     .key("preview-phone-stage")
                     .w_full()
                     .h_full()
                     .center()
-                    .padding(20.0)
-                    .child(phone_frame(surface, t))
+                    .child(phone_frame(self.surface.view(cx), t))
             }
             ViewportMode::Split => {
-                *self.shared_meta.viewport.borrow_mut() = ViewportMode::Desktop;
-                let desktop = self.script.render_uncached::<Self>("render", dark);
-                *self.shared_meta.viewport.borrow_mut() = ViewportMode::Phone;
-                let phone = self.script.render_uncached::<Self>("render", dark);
-                *self.shared_meta.viewport.borrow_mut() = ViewportMode::Split;
+                let desktop_w =
+                    (stage_w - PHONE.w - 3.0 * SPLIT_GAP - 2.0 * (PHONE_BEZEL + 1.0)).max(1.0);
+                let desktop = Viewport::new(desktop_w, (stage_h - 2.0 * SPLIT_GAP - 2.0).max(1.0))
+                    .platform(ViewportPlatform::Desktop)
+                    .dark(dark);
+                self.surface.sync_viewport(desktop);
                 row()
                     .key("preview-split-stage")
                     .w_full()
                     .h_full()
-                    .gap(16.0)
-                    .padding(16.0)
+                    .gap(SPLIT_GAP)
+                    .padding(SPLIT_GAP)
                     .child(
                         col()
                             .key("split-desktop")
-                            .grow(1.0)
-                            .min_w(0.0)
-                            .h_full()
+                            .padding(1.0)
                             .radius(10.0)
-                            .fill(t.surface)
-                            .border(1.0, t.border)
+                            .fill(t.border)
                             .clip_rounded(10.0)
-                            .scroll(ScrollSpec::default())
-                            .child(desktop),
+                            .child(self.surface.view(cx).clip_rounded(9.0)),
                     )
-                    .child(phone_frame(phone, t))
+                    .child(phone_frame(self.surface.view_as(cx, phone), t))
             }
         }
     }
 
     fn toolbar(&self, t: &ResolvedTheme, dark: bool) -> El {
+        let active_theme = self.surface.theme();
         let mut theme_pills = row().gap(4.0).center_y();
         let mut all_themes: Vec<PreviewTheme> = PreviewTheme::builtins().to_vec();
         for custom in &self.registry.custom_themes {
             all_themes.push(PreviewTheme::Custom(custom.name.clone()));
         }
         for candidate in all_themes {
-            let active = candidate == self.theme;
+            let active = candidate == active_theme;
             let label = candidate.label().to_owned();
             let id = candidate.as_str().to_owned();
             let next = candidate.clone();
@@ -466,16 +351,20 @@ impl PreviewState {
                         s.set_theme(next.clone());
                         tx.instant();
                     })
-                    .child(
-                        text(label)
-                            .font(t.kit.ty.small_medium)
-                            .color(if active { t.on_accent } else { t.text_secondary }),
-                    ),
+                    .child(text(label).font(t.kit.ty.small_medium).color(if active {
+                        t.on_accent
+                    } else {
+                        t.text_secondary
+                    })),
             );
         }
 
         let mut vp_pills = row().gap(4.0).center_y();
-        for mode in [ViewportMode::Desktop, ViewportMode::Phone, ViewportMode::Split] {
+        for mode in [
+            ViewportMode::Desktop,
+            ViewportMode::Phone,
+            ViewportMode::Split,
+        ] {
             let active = mode == self.viewport;
             vp_pills = vp_pills.child(
                 row()
@@ -528,7 +417,7 @@ impl PreviewState {
         row()
             .key("preview-toolbar")
             .w_full()
-            .h(42.0)
+            .h(TOOLBAR_H)
             .px(12.0)
             .gap(12.0)
             .center_y()
@@ -554,15 +443,11 @@ impl PreviewState {
 fn phone_frame(surface: El, t: &ResolvedTheme) -> El {
     col()
         .key("phone-frame")
-        .w(390.0)
-        .h_full()
-        .max_h(844.0)
+        .padding(PHONE_BEZEL)
         .radius(24.0)
-        .fill(t.canvas)
-        .border(2.0, t.border)
+        .fill(t.border)
         .clip_rounded(24.0)
-        .scroll(ScrollSpec::default())
-        .child(surface)
+        .child(surface.clip_rounded(24.0 - PHONE_BEZEL))
 }
 
 fn error_banner(message: &str, t: &ResolvedTheme) -> El {
@@ -576,7 +461,7 @@ fn error_banner(message: &str, t: &ResolvedTheme) -> El {
         .fill(t.danger.alpha(0.16))
         .border_sides([0.0, 0.0, 1.0, 0.0], t.danger.alpha(0.45))
         .child(
-            text(format!("Reload error (showing last good view): {message}"))
+            text(message.to_owned())
                 .font(t.kit.ty.small_medium)
                 .color(t.danger)
                 .wrap()
@@ -611,10 +496,13 @@ fn toast_banner(message: &str, t: &ResolvedTheme) -> El {
                 .on_press_tx(|s: &mut PreviewState, _tx: &mut Tx| {
                     s.toast = None;
                 })
-                .child(text("Dismiss").font(t.kit.ty.small_medium).color(t.text_secondary)),
+                .child(
+                    text("Dismiss")
+                        .font(t.kit.ty.small_medium)
+                        .color(t.text_secondary),
+                ),
         )
 }
-
 
 /// Builder for launching a built-in or app-customized Hobel preview player (native & `wasm32`).
 pub struct PreviewApp {
@@ -631,6 +519,7 @@ impl Default for PreviewApp {
 }
 
 impl PreviewApp {
+    /// The built-in player with default settings and no sources yet.
     pub fn new() -> Self {
         Self {
             config: PreviewConfig::default(),
@@ -640,17 +529,22 @@ impl PreviewApp {
         }
     }
 
+    /// Replaces the session settings.
+    #[must_use]
     pub fn config(mut self, config: PreviewConfig) -> Self {
         self.config = config;
         self
     }
 
+    /// Scripts to run until a bundle arrives.
+    #[must_use]
     pub fn sources(mut self, sources: Sources) -> Self {
         self.sources = Some(sources);
         self
     }
 
-    /// Registers a custom Rust widget with catalog metadata, resolved theme, and [`StoreHandle`].
+    /// Registers a custom Rust widget with catalog metadata, resolved theme, and widget store.
+    #[must_use]
     pub fn with_widget(
         mut self,
         meta: WidgetMeta,
@@ -661,12 +555,14 @@ impl PreviewApp {
     }
 
     /// Registers a raw [`hobel_script::HostNode`] onto `@hobel/ui`.
+    #[must_use]
     pub fn with_host_node(mut self, node: hobel_script::HostNode) -> Self {
         self.registry.host_node(node);
         self
     }
 
     /// Registers a custom theme selectable in the preview toolbar and via `--theme <name>`.
+    #[must_use]
     pub fn with_theme(
         mut self,
         name: impl Into<String>,
@@ -678,7 +574,8 @@ impl PreviewApp {
         self
     }
 
-    /// Overrides the `preview.submit(payload)` destination (useful for embedded hosts and tests).
+    /// Overrides the `preview.submit(payload)` destination.
+    #[must_use]
     pub fn with_submit_sink(mut self, sink: SubmitSink) -> Self {
         self.submit_sink = Some(sink);
         self
@@ -693,7 +590,7 @@ impl PreviewApp {
 
     /// Builds the initial [`PreviewState`] (useful for headless `Runtime` tests).
     pub fn build_state(self) -> PreviewState {
-        let sources = self.sources.unwrap_or_else(default_placeholder_sources);
+        let sources = self.sources.unwrap_or_default();
         PreviewState::new(sources, self.config, self.registry, self.submit_sink)
     }
 
@@ -709,57 +606,20 @@ impl PreviewApp {
             |s: &PreviewState, cx: &mut Cx<PreviewState>| s.view(cx),
         );
         spec.setup = Some(|s: &mut PreviewState, waker: Waker| {
-            s.script.set_waker(waker);
+            s.surface.set_waker(waker);
         });
         spec.poll = Some(|s: &mut PreviewState, now: f64, tx: &mut Tx| s.poll(now, tx));
 
-        let sources = self.sources.unwrap_or_else(default_placeholder_sources);
-        let config = self.config;
-        let registry = self.registry;
-        let submit_sink = self.submit_sink;
         App::new(spec)
-            .init(move || PreviewState::new(sources, config, registry, submit_sink))
+            .init(move || self.build_state())
             .full_viewport()
     }
 
     /// Starts the preview player on desktop or `wasm32`.
     pub fn run(self) {
         #[cfg(target_arch = "wasm32")]
-        {
-            crate::web_bridge::run_wasm(self);
-        }
+        super::web_bridge::run_wasm(self);
         #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.into_app().run();
-        }
+        self.into_app().run();
     }
-}
-
-/// Empty initial sources on `wasm32`; native Rust placeholder renders until `/api/bundle` lands.
-pub fn default_placeholder_sources() -> Sources {
-    Sources::new()
-}
-
-fn decode_base64(input: &str) -> Result<Vec<u8>, &'static str> {
-    let mut out = Vec::with_capacity((input.len() * 3) / 4);
-    let mut buf: u32 = 0;
-    let mut bits: u8 = 0;
-    for b in input.bytes() {
-        let val = match b {
-            b'A'..=b'Z' => b - b'A',
-            b'a'..=b'z' => b - b'a' + 26,
-            b'0'..=b'9' => b - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            b'=' | b'\n' | b'\r' | b' ' | b'\t' => continue,
-            _ => return Err("invalid base64 byte"),
-        };
-        buf = (buf << 6) | u32::from(val);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((buf >> bits) as u8);
-        }
-    }
-    Ok(out)
 }

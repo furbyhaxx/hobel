@@ -1,16 +1,17 @@
 //! Host-owned stateful inputs and theme-adaptive form controls.
 
+use std::rc::Rc;
+
 use hobel::{El, Tx, col, row, text};
 use hobel_fluent::{Switch as FluentSwitch, TextArea as FluentTextArea, TextBox as FluentTextBox};
 use hobel_kit::{Checkbox, RadioItem, SegmentedControl, Slider, Switch, TextArea, TextInput};
 use hobel_script::{Data, HostNode, ScriptOptions};
 
-use crate::store::HasWidgetStore;
 use crate::theme::PreviewTheme;
 
 use super::{WidgetEnv, parse_options, require_key};
 
-pub(crate) fn register<S: HasWidgetStore>(
+pub(crate) fn register<S: 'static>(
     opts: ScriptOptions,
     env: &WidgetEnv,
 ) -> ScriptOptions {
@@ -26,14 +27,14 @@ pub(crate) fn register<S: HasWidgetStore>(
         .node(build_rating::<S>(env.clone()))
 }
 
-fn build_text_input<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_text_input<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("textInput", move |args| {
         let key = require_key(args, "textInput")?;
         let t = env.resolved(args);
         let initial = args
             .string("defaultValue")
             .or_else(|| args.string("value"));
-        let edit = env.store.text_edit_for_view(&key, initial);
+        let cell = env.store.edit_cell(&key, initial);
         let placeholder = args.string("placeholder").unwrap_or("").to_owned();
         let label = args.string("label").map(str::to_owned);
         let hint = args.string("hint").map(str::to_owned);
@@ -43,17 +44,18 @@ fn build_text_input<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
         let on_change = args.press_later("onChange");
         let on_submit = args.press_later("onSubmit");
 
-        let key_edit = key.clone();
+        let store_change = env.store.clone();
+        let store_submit = env.store.clone();
         let key_change = key.clone();
         let key_submit = key.clone();
 
-        let mut input = TextInput::new(&edit)
+        let mut input = TextInput::new(&cell.borrow())
             .placeholder(placeholder)
             .disabled(disabled)
             .invalid(error.is_some())
-            .on_edit(move |s: &mut S| s.widget_store_mut().edit_mut(&key_edit))
+            .on_edit_shared(Rc::clone(&cell))
             .on_change(move |s: &mut S, tx: &mut Tx| {
-                let value = s.widget_store_mut().publish_edit(&key_change);
+                let value = store_change.text(&key_change);
                 if let Some(cb) = &on_change {
                     cb.run(s, tx, vec![("value", Data::String(value))]);
                 }
@@ -61,7 +63,7 @@ fn build_text_input<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
 
         if let Some(on_submit) = on_submit {
             input = input.on_submit(move |s: &mut S, tx: &mut Tx| {
-                let value = s.widget_store_mut().publish_edit(&key_submit);
+                let value = store_submit.text(&key_submit);
                 on_submit.run(s, tx, vec![("value", Data::String(value))]);
             });
         }
@@ -83,14 +85,14 @@ fn build_text_input<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_text_area<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_text_area<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("textArea", move |args| {
         let key = require_key(args, "textArea")?;
         let t = env.resolved(args);
         let initial = args
             .string("defaultValue")
             .or_else(|| args.string("value"));
-        let edit = env.store.text_edit_for_view(&key, initial);
+        let cell = env.store.edit_cell(&key, initial);
         let placeholder = args.string("placeholder").unwrap_or("").to_owned();
         let label = args.string("label").map(str::to_owned);
         let hint = args.string("hint").map(str::to_owned);
@@ -102,18 +104,18 @@ fn build_text_area<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
             .unwrap_or(4);
         let on_change = args.press_later("onChange");
 
-        let key_edit = key.clone();
+        let store_change = env.store.clone();
         let key_change = key.clone();
 
-        let mut area = TextArea::new(&edit)
+        let mut area = TextArea::new(&cell.borrow())
             .placeholder(placeholder)
             .rows(rows)
             .enter_inserts_newline()
             .disabled(disabled)
             .invalid(error.is_some())
-            .on_edit(move |s: &mut S| s.widget_store_mut().edit_mut(&key_edit))
+            .on_edit_shared(Rc::clone(&cell))
             .on_change(move |s: &mut S, tx: &mut Tx| {
-                let value = s.widget_store_mut().publish_edit(&key_change);
+                let value = store_change.text(&key_change);
                 if let Some(cb) = &on_change {
                     cb.run(s, tx, vec![("value", Data::String(value))]);
                 }
@@ -134,36 +136,37 @@ fn build_text_area<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_search_box<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_search_box<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("searchBox", move |args| {
         let key = require_key(args, "searchBox")?;
         let t = env.resolved(args);
         let initial = args
             .string("defaultValue")
             .or_else(|| args.string("value"));
-        let edit = env.store.text_edit_for_view(&key, initial);
+        let cell = env.store.edit_cell(&key, initial);
         let placeholder = args.string("placeholder").unwrap_or("Search...").to_owned();
         let disabled = args.flag("disabled");
         let on_change = args.press_later("onChange");
         let on_submit = args.press_later("onSubmit");
 
-        let key_edit = key.clone();
+        let store_change = env.store.clone();
+        let store_submit = env.store.clone();
         let key_change = key.clone();
         let key_submit = key.clone();
 
-        let mut raw = TextInput::new(&edit)
+        let mut raw = TextInput::new(&cell.borrow())
             .placeholder(placeholder)
             .disabled(disabled)
-            .on_edit(move |s: &mut S| s.widget_store_mut().edit_mut(&key_edit))
+            .on_edit_shared(Rc::clone(&cell))
             .on_change(move |s: &mut S, tx: &mut Tx| {
-                let value = s.widget_store_mut().publish_edit(&key_change);
+                let value = store_change.text(&key_change);
                 if let Some(cb) = &on_change {
                     cb.run(s, tx, vec![("value", Data::String(value))]);
                 }
             });
         if let Some(on_submit) = on_submit {
             raw = raw.on_submit(move |s: &mut S, tx: &mut Tx| {
-                let value = s.widget_store_mut().publish_edit(&key_submit);
+                let value = store_submit.text(&key_submit);
                 on_submit.run(s, tx, vec![("value", Data::String(value))]);
             });
         }
@@ -181,7 +184,7 @@ fn build_search_box<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_checkbox<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_checkbox<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("checkbox", move |args| {
         let t = env.resolved(args);
         let checked = args.flag("checked");
@@ -207,7 +210,7 @@ fn build_checkbox<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_switch<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_switch<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("switch", move |args| {
         let t = env.resolved(args);
         let checked = args.flag("checked");
@@ -253,7 +256,7 @@ fn build_switch<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_radio_group<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_radio_group<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("radioGroup", move |args| {
         let t = env.resolved(args);
         let options = parse_options(args.data("options"));
@@ -288,7 +291,7 @@ fn build_radio_group<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_select<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_select<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("select", move |args| {
         let key = require_key(args, "select")?;
         let t = env.resolved(args);
@@ -308,6 +311,7 @@ fn build_select<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
         let has_value = options.iter().any(|o| o.value == selected);
 
         let key_toggle = key.clone();
+        let store_toggle = env.store.clone();
         let trigger = row()
             .key(format!("{key}-trigger"))
             .w_full()
@@ -322,8 +326,8 @@ fn build_select<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
             .focusable(!disabled)
             .disabled(disabled)
             .expanded(open)
-            .on_press_tx(move |s: &mut S, _tx: &mut Tx| {
-                s.widget_store_mut().toggle_open(&key_toggle, false);
+            .on_press_tx(move |_s: &mut S, _tx: &mut Tx| {
+                store_toggle.toggle_open(&key_toggle, false);
             })
             .child(
                 text(display)
@@ -359,6 +363,7 @@ fn build_select<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
                 let is_sel = opt.value == selected;
                 let val = opt.value.clone();
                 let key_close = key.clone();
+                let store_close = env.store.clone();
                 let cb = on_change.clone();
                 let item = row()
                     .key(format!("{key}-opt-{i}"))
@@ -373,7 +378,7 @@ fn build_select<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
                     .focusable(true)
                     .focus_selected(is_sel)
                     .on_press_tx(move |s: &mut S, tx: &mut Tx| {
-                        s.widget_store_mut().set_open(&key_close, false);
+                        store_close.set_open(&key_close, false);
                         if let Some(cb) = &cb {
                             cb.run(s, tx, vec![("value", Data::String(val.clone()))]);
                         }
@@ -392,7 +397,7 @@ fn build_select<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_segmented<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_segmented<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("segmented", move |args| {
         let t = env.resolved(args);
         let options = parse_options(args.data("options"));
@@ -425,7 +430,7 @@ fn build_segmented<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_slider<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_slider<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("slider", move |args| {
         let key = require_key(args, "slider")?;
         let t = env.resolved(args);
@@ -439,12 +444,13 @@ fn build_slider<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
         let on_change = args.press_later("onChange");
 
         let key_store = key.clone();
+        let store = env.store.clone();
         let mut slider = Slider::new(key.clone(), val)
             .range(min..=max)
             .step(step)
             .disabled(disabled)
             .on_change_tx(move |s: &mut S, next: f32, _done: bool, tx: &mut Tx| {
-                s.widget_store_mut().set_slider(&key_store, next);
+                store.set_slider(&key_store, next);
                 if let Some(cb) = &on_change {
                     cb.run(s, tx, vec![("value", Data::Number(f64::from(next)))]);
                 }
@@ -477,7 +483,7 @@ fn build_slider<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
     })
 }
 
-fn build_rating<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
+fn build_rating<S: 'static>(env: WidgetEnv) -> HostNode {
     HostNode::new("rating", move |args| {
         let key = require_key(args, "rating")?;
         let t = env.resolved(args);
@@ -495,6 +501,7 @@ fn build_rating<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
         for star in 1..=max {
             let filled = (star as f32) <= value;
             let key_store = key.clone();
+            let store = env.store.clone();
             let cb = on_change.clone();
             let star_btn = row()
                 .key(format!("{key}-star-{star}"))
@@ -507,7 +514,7 @@ fn build_rating<S: HasWidgetStore>(env: WidgetEnv) -> HostNode {
                 .focusable(true)
                 .on_press_tx(move |s: &mut S, tx: &mut Tx| {
                     let score = star as f32;
-                    s.widget_store_mut().set_rating(&key_store, score);
+                    store.set_rating(&key_store, score);
                     if let Some(cb) = &cb {
                         cb.run(s, tx, vec![("value", Data::Number(f64::from(score)))]);
                     }
@@ -543,6 +550,3 @@ fn wrap_field(
     }
     wrap
 }
-
-#[allow(dead_code)]
-fn _keep_el_import(_: El) {}
