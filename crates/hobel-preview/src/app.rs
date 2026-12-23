@@ -201,8 +201,10 @@ impl PreviewState {
         let has_script = sources.paths().next().is_some();
         let script = Script::with_options("preview", sources, opts);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(dir) = &config.watch_dir {
-            let _ = script.watch(dir);
+        if let Some(dir) = &config.watch_dir
+            && let Err(e) = script.watch(dir)
+        {
+            eprintln!("hobel-preview: not watching {}: {e}", dir.display());
         }
 
         let last_error = if has_script {

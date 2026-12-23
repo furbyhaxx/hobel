@@ -1,0 +1,1 @@
+- `hobel preview` prints `hobel-preview: not watching <folder>: <reason>` when it can't watch the preview folder. It used to stay silent, and later edits just didn't show up.
