@@ -7,3 +7,11 @@
 - B-0044 bug P2 — Keep the Android playback clock stable across metadata updates → .project/backlog/B-0044-android-metadata-clock.md
 - B-0045 feature P2 — Let apps choose Android system bar icon contrast independently of system theme → .project/backlog/B-0045-android-bar-icon-contrast.md
 - B-0046 chore P2 — Verify mobile gestures, live edits and physical frame cadence → .project/backlog/B-0046-mobile-device-verification.md
+- B-0047 drift P2 — Align struct-literal and builder contract across rules, types, and the hobel skill → .project/backlog/B-0047-struct-literal-vs-builder-contract.md
+- B-0048 drift P2 — Switch Kit::neutral(cx.system_dark()) examples to Kit::for_cx → .project/backlog/B-0048-examples-use-kit-for-cx.md
+- B-0049 drift P2 — Reconcile IconButton accessible-name guidance and doc examples → .project/backlog/B-0049-icon-button-accessible-name-docs.md
+- B-0050 drift P2 — Reconcile hobel audit hover rule and skill guidance with widget hover callbacks → .project/backlog/B-0050-hover-live-only-audit-and-widgets.md
+- B-0051 drift P2 — Document control_size(ControlSize::..) and replace deprecated ButtonSize call in hobel-kit → .project/backlog/B-0051-button-control-size-and-deprecated-usage.md
+- B-0052 chore P2 — Replace log dev-dependency with tracing or isolate wgpu-hal log capture → .project/backlog/B-0052-diagnostics-tracing-instead-of-log.md
+- B-0053 drift P2 — Add accesskit_unix and accesskit_android to fallback and crates.io patch lists → .project/backlog/B-0053-stale-fallback-and-publish-patch-lists.md
+- B-0054 drift P2 — Remove non-existent El::virtual_list references from bundled skills → .project/backlog/B-0054-nonexistent-virtual-list-in-skills.md
