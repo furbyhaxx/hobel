@@ -18,7 +18,8 @@ KIT: list[tuple[str, list[str]]] = [
     ("Screens", ["Adaptive", "WidthClass", "Scaffold", "NavigationBar", "NavDestination", "Screen", "Section", "ListGroup",
                  "ListTile", "StatTile", "ListDetail", "EmptyState"]),
     ("Controls", ["Button", "ButtonVariant", "ControlSize", "IconButton", "IconButtonVariant", "Switch", "Checkbox", "SegmentedControl", "Slider", "Chip", "ChipVariant", "Select",
-                  "TextInput", "TextArea", "Field", "NumberField", "ProgressButton"]),
+                  "TextInput", "TextArea", "Field", "NumberField", "RadioGroup", "RadioItem", "DateField", "DateFieldState",
+                  "TimeField", "TimeFieldState", "ProgressButton"]),
     ("Over the screen", ["Modal", "Dialog", "BottomSheet", "Menu", "MenuItem", "Popover", "Tooltip", "ToastQueue", "ToastNotice", "NoticeIntent"]),
     ("Data and status", ["Badge", "BadgeVariant", "Avatar", "Progress", "ProgressCircle", "Spinner", "Skeleton", "LineChart",
                          "BarChart", "Table", "TableColumn", "Accordion", "Divider"]),
@@ -26,10 +27,11 @@ KIT: list[tuple[str, list[str]]] = [
 ]
 CORE: list[tuple[str, list[str]]] = [
     ("Core", ["AppSpec", "App", "AppHandle", "Tx", "Cx", "TextEdit", "Prefs", "Color", "TextStyle", "GridTrack", "TestApp"]),
-    ("Pictures and sound", ["ImageCache", "Image", "SurfaceFit", "Player", "PlayerState"]),
+    ("Pictures and sound", ["ImageCache", "Image", "SurfaceFit", "Player", "PlayerState", "MediaSource", "MediaRequest",
+                            "MediaControls", "MediaMetadata", "MediaAction", "MediaPlaybackStatus"]),
 ]
 KIT_FIELDS = {"Palette": "k.c", "Type": "k.ty", "Radius": "k.radius", "StateColors": "k.c.success/warning/danger/info"}
-SKIP = re.compile(r"_tx_any$|_with$|^build_with|^from_env$|part_style|^state$|legacy|deprecated")
+SKIP = re.compile(r"_tx_any$|_with$|^build_with|^from_env$|part_style|legacy|deprecated")
 DEF = re.compile(r"^pub (?:struct|enum) (\w+)", re.M)
 
 
@@ -96,11 +98,11 @@ def short(ty: str) -> str:
     ty = re.sub(r"impl Into<([^<>]+(?:<[^<>]*>)?)>", r"\1", ty)
     ty = re.sub(r"impl IntoIterator<Item = (\w+)>", r"[\1]", ty)
     ty = re.sub(r"impl (?:Fn|FnMut|FnOnce)(\([^)]*\)(?: -> [\w<>]+)?)(?: \+ [\w' +]+)?", r"fn\1", ty)
-    ty = ty.replace("&mut ", "&mut ").replace("'static ", "").replace("std::time::", "")
+    ty = ty.replace("'static ", "").replace("std::time::", "")
     return re.sub(r"^fn\(&mut S\)$", "|s|", re.sub(r"^fn\(&mut S, &mut Tx\)$", "|s, tx|", ty))
 
 
-FN = re.compile(r"((?:^[ \t]*(?:///|#\[)[^\n]*\n)*)^    pub (?:const )?fn (\w+)(?:<[^(]*>)?\(", re.M)
+FN = re.compile(r"((?:^[ \t]*(?:///|#\[)[^\n]*\n)*)^    pub (?:const )?fn (\w+)(?:<([^{};]*?)>)?\(", re.M)
 
 
 def methods(name: str, files: list[tuple[Path, str]]) -> list[tuple[str, str, bool]]:
@@ -118,15 +120,18 @@ def methods(name: str, files: list[tuple[Path, str]]) -> list[tuple[str, str, bo
                     depth += {"(": 1, ")": -1}.get(body[j], 0)
                     j += 1
                 args = split_args(re.sub(r"//[^\n]*", "", body[f.end() : j - 1]))
+                bounds = dict(re.findall(r"(\w+): IntoIterator<Item = (\([^)]*\)|\w+)>", f.group(3) or ""))
                 has_self = bool(args) and re.fullmatch(r"(?:mut )?&?(?:mut )?self", args[0]) is not None
                 shown = []
                 for a in args[1:] if has_self else args:
                     n, _, t = a.partition(":")
                     t = short(t.strip())
+                    if t in bounds:
+                        t = f"[{bounds[t]}]"
                     shown.append(t if t.startswith("|") else f"{n.strip().removeprefix('mut ')}: {t}")
                 ret = re.match(r"\s*->\s*([^{]+?)\s*(?:where[^{]*)?\{", body[j:])
                 r = short(ret.group(1)) if ret else ""
-                r = "" if r in ("Self", name, f"{name}<S>") and has_self else (f" -> {r}" if r and r not in ("Self", name, f"{name}<S>") else "")
+                r = f" -> {r}" if r and r not in ("Self", name, f"{name}<S>") else ""
                 found[fn] = (fn, f"({', '.join(shown)}){r}", has_self)
     return list(found.values())
 
@@ -138,6 +143,9 @@ def type_entry(name: str, files: list[tuple[Path, str]], limit: re.Pattern[str] 
     text, m = where
     doc = doc_above(text, m.start())
     line = f"- **`{name}`**" + (f": {doc}" if doc else "")
+    if name == "AppSpec":
+        public = re.findall(r"^    pub (\w+):", block(text, m.start()), re.M)
+        line += " Fields: `" + "` `".join(public) + "`."
     if text[m.start() :].startswith("pub enum"):
         body = re.sub(r"//[^\n]*|#\[[^\]]*\]", "", block(text, m.start()))
         names = [re.match(r"\w+", v) for v in split_args(body.replace("{", "(").replace("}", ")"))]
@@ -168,7 +176,7 @@ EL_GROUPS: list[tuple[str, str]] = [
     ("Paint", r"^(fill|gradient|radius|corners|continuous_corners|border|border_sides|box_shadow|opacity|layer_opacity|clip|clip_rounded|backdrop_blur|scroll_edge_fade)$"),
     ("Text", r"^(font|color|truncate|wrap|align|max_lines|selectable|tabular\w*)$"),
     ("Input", r"^(on_press|on_press_tx|on_double_press|on_long_press\w*|on_context_menu\w*|on_hover\w*|hover|hover_fill|press|press_fill|cursor|focusable|focus_ring|disabled|on_escape|on_swipe\w*|hit_outset|window_drag|help|on_visible)$"),
-    ("Scroll and rows", r"^(scroll|scroll_x|virtual_rows|virtual_sections|stick_bottom)$"),
+    ("Scroll and rows", r"^(scroll|scroll_x|virtual_rows|virtual_cols|virtual_grid|virtual_items|virtual_sections|stick_bottom)$"),
     ("Motion", r"^(motion|transition|transition_motion|animate_layout|matched|press_motion|scale|offset|rotate)$"),
     ("Identity and accessibility", r"^(key|role|label|description|checked|expanded|selected|a11y_hidden|live_region|modal)$"),
     ("Media", r"^(pixels|pixels_fit|image\w*|shape|canvas)$"),
@@ -185,7 +193,7 @@ def el_entry(files: list[tuple[Path, str]]) -> list[str]:
 
 
 LIMITS = {
-    "Kit": r"^(panel|icon_badge|icon_badge_in|interactive|focus_ring|alpha|elevate|scroll_bar|neutral|from_palette)$",
+    "Kit": r"^(panel|icon_badge|icon_badge_in|interactive|focus_ring|alpha|elevate|scroll_bar|neutral|for_cx|from_palette)$",
     "App": r"^(new|on_ready|on_back|app_id|handle|run|on_quit|on_open_url\w*|on_lifecycle\w*|titlebar|commands)$",
     "AppHandle": r"^(update|update_if|wake|set_color_scheme|watch_dev_reload)$",
     "Tx": r"^(instant|animate|focus|focused|announce|copy|clipboard_text|open_url|wake_after|wake_at|clock|live_only|scroll_to\w*|quit|close|haptic\w*|set_color_scheme|share\w*|open_file\w*|save_file\w*)$",
@@ -233,6 +241,7 @@ def render() -> str:
         out += [f"## {title} (`hobel`)", ""]
         out += [type_entry(n, core, limit(n)) for n in names]
         out.append("")
+    out += ["## App directories (`use hobel::dirs::AppDirs`)", "", type_entry("AppDirs", core), ""]
     out += ["## Icons (`hobel_icons`)", ""]
     out += [f"- {g}: `" + "` `".join(sorted(names)) + "`" for g, names in sorted(groups.items())]
     return "\n".join(out).rstrip() + "\n"
