@@ -121,7 +121,7 @@ hobel build aab --abi all --release --build-number 2 --build-name 1.0.1
 - Upgrades need the same signing key. Local builds reuse `~/.android/debug.keystore`; even a `--release` build uses that debug key unless you provide a distribution key. If an old APK used a different key, reinstalling it with the same package name requires removing the old app and its data first.
 - For distribution, set `HOBEL_ANDROID_KS`, `HOBEL_ANDROID_KS_ALIAS`, and `HOBEL_ANDROID_KS_PASS` in your shell or CI secret store. Set `HOBEL_ANDROID_KEY_PASS` if the private key has a different password.
 - For an Android App Bundle, install `bundletool` on `PATH` or set `BUNDLETOOL_JAR` to the [standalone JAR](https://github.com/google/bundletool/releases). Use the APK for `adb install`; the bundle is for an app store or `bundletool build-apks`.
-- Set `id`, `name` and `icon` under `[app]` in `Hobel.toml`. The packager creates launcher images for six Android densities. Supply your own adaptive icon layers in `res/` and reference them from your manifest if you need an adaptive icon.
+- Set `id`, `name` and `icon` under `[app]` in `Hobel.toml`. The packager makes an adaptive icon from the PNG, so it fills whatever shape the launcher uses. Draw a full square, 1024 px wide, and keep the mark in the middle two thirds; a logo on transparency is placed on white. To draw your own layers, put `mipmap-anydpi-v26/hobel_launcher.xml` in the `res/` folder beside `AndroidManifest.xml`; it replaces the generated one.
 
 Run `hobel build --help` for CLI options. The lower-level `scripts/android-app --help` lists additional packaging flags.
 
