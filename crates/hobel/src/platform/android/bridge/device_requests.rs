@@ -26,6 +26,7 @@ struct Launcher {
 
 // SAFETY: Both handles are immutable, valid process-wide JNI handles.
 unsafe impl Send for Launcher {}
+// SAFETY: Both handles are immutable, valid process-wide JNI handles.
 unsafe impl Sync for Launcher {}
 
 static CAMERA: OnceLock<Launcher> = OnceLock::new();
@@ -199,9 +200,10 @@ impl FileHandleProvider for CapturedPhoto {
 impl Drop for CapturedPhoto {
     fn drop(&mut self) {
         let path = std::mem::take(&mut self.0);
-        let _ = hobel_core::task::spawn("hobel-capture-cleanup", move || {
-            let _ = std::fs::remove_file(path);
-        });
+        hobel_core::task::spawn("hobel-capture-cleanup", move || {
+            std::fs::remove_file(path).ok();
+        })
+        .ok();
     }
 }
 

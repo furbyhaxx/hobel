@@ -187,7 +187,7 @@ fn linux_icon(
     nominal_px: u32,
     scale: u32,
     raster_px: u32,
-) -> Result<(u32, u32, Option<[f32; 2]>, Vec<u8>), DecodeFailure> {
+) -> Result<super::freedesktop::IconRaster, DecodeFailure> {
     let file = if path.extension().is_some_and(|e| e == "desktop") {
         let dirs = super::freedesktop::data_dirs();
         let home = super::freedesktop::home_dir();

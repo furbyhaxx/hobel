@@ -52,7 +52,7 @@ pub trait ShaderParams: Pod {
 #[doc(hidden)]
 pub fn validate_params<T: ShaderParams>() -> Result<(), String> {
     let size = size_of::<T>();
-    if size > crate::MAX_SHADER_UNIFORM_BYTES || size % 4 != 0 {
+    if size > crate::MAX_SHADER_UNIFORM_BYTES || !size.is_multiple_of(4) {
         return Err(format!("shader parameters have invalid size {size} (maximum 256 bytes, aligned to 4)"));
     }
     let mut end = 0usize;
@@ -77,7 +77,7 @@ pub fn validate_params<T: ShaderParams>() -> Result<(), String> {
         }
         struct_align = struct_align.max(align);
     }
-    if size % struct_align != 0 {
+    if !size.is_multiple_of(struct_align) {
         return Err(format!("shader parameter size {size} is not a multiple of struct alignment {struct_align}"));
     }
     Ok(())
@@ -284,6 +284,7 @@ impl ElementShaderDraw {
     }
 }
 
+#[allow(clippy::too_many_arguments, reason = "each argument is one part of the hashed draw state")]
 fn hash_draw_state(
     spec_hash: u64,
     reach: f32,

@@ -17,14 +17,14 @@ pub(super) fn start() {
             if let Some(window) = web_sys::window() { publish(read(&window)); }
         });
         let callback = update.as_ref().unchecked_ref();
-        let _ = window.add_event_listener_with_callback("online", callback);
-        let _ = window.add_event_listener_with_callback("offline", callback);
+        window.add_event_listener_with_callback("online", callback).ok();
+        window.add_event_listener_with_callback("offline", callback).ok();
         if let Ok(connection) = get(window.as_ref(), "navigator").and_then(|nav| get(&nav, "connection"))
             && let Some(target) = connection.dyn_ref::<web_sys::EventTarget>()
         {
-            let _ = target.add_event_listener_with_callback("change", callback);
+            target.add_event_listener_with_callback("change", callback).ok();
         }
-        let _ = slot.set(update);
+        slot.set(update).ok();
         true
     });
     if listener { publish(read(&window)); }

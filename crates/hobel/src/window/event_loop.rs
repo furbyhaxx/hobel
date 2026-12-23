@@ -26,7 +26,7 @@ pub(crate) fn run_windows(factory: Factory, args: Args, options: crate::RunOptio
     #[cfg(target_os = "android")]
     {
         let _ = (args, options);
-        return crate::platform::android::run_windows(factory);
+        crate::platform::android::run_windows(factory)
     }
     #[cfg(not(target_os = "android"))]
     run_configured(factory, args, options.accessory, true, true)

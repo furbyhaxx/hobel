@@ -65,12 +65,12 @@ pub(crate) enum EnterRouting {
     /// Tear down any active hover on our surface and track the offer solely to destroy it on
     /// leave/replacement — do NOT send `accept(None)` / `set_actions(None)`, which on wlroots
     /// compositors can overwrite the sibling surface's drag acceptance.
-    ForeignSurface,
+    Foreign,
     /// Drag entered our overlay surface while overlay input is disabled or while our own outgoing
     /// `!within_app` drag is active: reject the offer explicitly on our surface.
-    RejectOwnSurface,
+    RejectOwn,
     /// Drag entered our overlay surface and may be accepted if it offers `text/uri-list`.
-    AcceptOwnSurface,
+    AcceptOwn,
 }
 
 /// Classifies how a layer-shell surface should handle `wl_data_device.enter`.
@@ -81,11 +81,11 @@ pub(crate) const fn classify_enter(
     muted_self_drag: bool,
 ) -> EnterRouting {
     if !is_own_surface {
-        EnterRouting::ForeignSurface
+        EnterRouting::Foreign
     } else if !want_overlay_pointer || muted_self_drag {
-        EnterRouting::RejectOwnSurface
+        EnterRouting::RejectOwn
     } else {
-        EnterRouting::AcceptOwnSurface
+        EnterRouting::AcceptOwn
     }
 }
 

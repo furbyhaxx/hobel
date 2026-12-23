@@ -62,7 +62,7 @@ pub(super) fn apply(shared: &Arc<Shared>) {
     if shared.kind == Kind::Audio {
         drive(shared);
     } else if let Some(wake) = &lock(&shared.native).wake {
-        let _ = wake.try_send(());
+        wake.try_send(()).ok();
     }
 }
 
@@ -71,7 +71,7 @@ pub(super) fn preload(shared: &Arc<Shared>) { drive(shared); }
 pub(super) fn drive(shared: &Arc<Shared>) {
     let mut native = lock(&shared.native);
     if let Some(wake) = &native.wake {
-        let _ = wake.try_send(());
+        wake.try_send(()).ok();
         return;
     }
     if lock(&shared.ctl).failed() { return; }
@@ -130,6 +130,7 @@ struct Movie {
 }
 
 #[derive(Default)]
+#[allow(clippy::large_enum_variant, reason = "one per open movie, inside the boxed `Movie`")]
 enum MovieSound {
     #[default]
     Idle,
@@ -137,6 +138,7 @@ enum MovieSound {
     Unavailable,
 }
 
+#[allow(clippy::large_enum_variant, reason = "one per open player")]
 enum Clip {
     Video(Box<Movie>),
     Audio(Sound),

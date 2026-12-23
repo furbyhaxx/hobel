@@ -362,14 +362,13 @@ fn edit(s: &Clock, d: &Draft, k: &Kit) -> El {
                 if let Some(h) = s.handle.clone() {
                     alarms::next(when, move |result| {
                         h.update(move |s, _| {
-                            if let Page::Editor(d) = &s.page {
-                                if (d.hour.text.clone(), d.minute.text.clone(), d.days) == signature
-                                {
-                                    s.next = match result {
-                                        Ok(next) => next,
-                                        Err(e) => format!("Unable to calculate: {e}"),
-                                    };
-                                }
+                            if let Page::Editor(d) = &s.page
+                                && (d.hour.text.clone(), d.minute.text.clone(), d.days) == signature
+                            {
+                                s.next = match result {
+                                    Ok(next) => next,
+                                    Err(e) => format!("Unable to calculate: {e}"),
+                                };
                             }
                         })
                     });

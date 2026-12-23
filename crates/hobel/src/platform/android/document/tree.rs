@@ -46,8 +46,8 @@ fn list(view: &Arc<Mutex<Option<ViewBridge>>>, uri: &str) -> io::Result<Vec<Fold
             Ok(rows)
         }
     }).ok_or(io::ErrorKind::NotConnected)??;
-    if raw.len() % 5 != 0 { return Err(io::Error::other("Android returned an incomplete tree listing")); }
-    Ok(raw.chunks_exact(5).map(|row| {
+    let (rows, []) = raw.as_chunks::<5>() else { return Err(io::Error::other("Android returned an incomplete tree listing")) };
+    Ok(rows.iter().map(|row| {
         let uri = row[0].clone();
         let name = if row[1].is_empty() { fallback_display_name(&uri) } else { row[1].clone() };
         if row[2] == "vnd.android.document/directory" {
@@ -75,6 +75,7 @@ unsafe extern "system" fn native_folder(env: *mut JNIEnv, _: jobject, request_id
         let Ok(id) = u64::try_from(request_id) else { return };
         // SAFETY: ART supplies local JNI strings for this callback.
         let Some(uri) = unsafe { from_jstring(env, uri) }.filter(|uri| uri.starts_with("content://")) else { return };
+        // SAFETY: ART supplies local JNI strings for this callback.
         let name = unsafe { from_jstring(env, name) }.unwrap_or_default();
         host::deliver_file_pick_from_jni(env, id, PickAnswer::Tree(PickedDocument { uri, name }));
     });

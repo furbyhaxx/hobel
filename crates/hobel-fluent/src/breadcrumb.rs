@@ -143,10 +143,11 @@ impl<S: 'static> BreadcrumbOverflow<S> {
             })
             .collect();
         let mut visible = fit_overflow(&groups, available, 4.0, 32.0, self.state.is_open());
-        if self.state.is_open() && visible.iter().all(|show| *show) {
-            if let Some(last) = visible.last_mut() {
-                *last = false;
-            }
+        if self.state.is_open()
+            && visible.iter().all(|show| *show)
+            && let Some(last) = visible.last_mut()
+        {
+            *last = false;
         }
         self.build_fitted(ancestors, visible, theme, kit, layer)
     }

@@ -37,7 +37,7 @@ impl Extents {
         let mut i = row + 1;
         while i <= self.len() {
             self.0[i - 1] += delta;
-            i += i & i.wrapping_neg();
+            i += i.isolate_lowest_one();
         }
     }
 

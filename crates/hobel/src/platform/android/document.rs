@@ -69,7 +69,7 @@ impl Document {
         };
 
         // SAFETY: `env` is attached and `local_view` is a valid local ref owned here.
-        let result = unsafe {
+        unsafe {
             let Some(uri_jstr) = new_jstring(env, &self.uri) else {
                 delete_local_ref(env, local_view);
                 return Err(io::Error::other("failed to allocate JNI string for document URI"));
@@ -101,8 +101,7 @@ impl Document {
                 // this open file descriptor to Rust; `File` closes it on drop.
                 Ok(std::fs::File::from_raw_fd(fd))
             }
-        };
-        result
+        }
     }
 }
 

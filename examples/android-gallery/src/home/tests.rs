@@ -41,8 +41,7 @@ fn successive_new_routes_preserve_independent_drafts_without_creating_sessions()
 
 #[test]
 fn opens_reorder_recents_and_missing_or_unauthorized_targets_do_not_open() {
-    let mut home = Home::default();
-    home.signed_in = true;
+    let mut home = Home { signed_in: true, ..Home::default() };
     assert_eq!(home.open(Route::Session("c9")), Some("c9"));
     assert_eq!(home.recents, ["c9", "a7", "b2"]);
     home.sessions.retain(|s| s.id != "a7");

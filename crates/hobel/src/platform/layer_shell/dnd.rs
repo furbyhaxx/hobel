@@ -541,16 +541,16 @@ impl Dispatch<WlDataDevice, ()> for State {
                 let offer_id = id.as_ref().map(|o| o.id().protocol_id());
                 let offer_info = offer_id.and_then(|oid| state.dnd.pending_offers.take(oid));
                 match routing {
-                    EnterRouting::ForeignSurface => {
+                    EnterRouting::Foreign => {
                         state.dnd.clear_foreign_offer();
                         state.step_drop(DropEvent::Leave);
                         if let Some(oid) = offer_id {
                             state.dnd.foreign_offer = Some(oid);
                         }
                     }
-                    EnterRouting::RejectOwnSurface | EnterRouting::AcceptOwnSurface => {
+                    EnterRouting::RejectOwn | EnterRouting::AcceptOwn => {
                         state.dnd.clear_foreign_offer();
-                        let target = (routing == EnterRouting::AcceptOwnSurface)
+                        let target = (routing == EnterRouting::AcceptOwn)
                             .then_some(LAYER_SURFACE_TOKEN);
                         state.step_drop(DropEvent::Enter {
                             serial,
@@ -574,16 +574,14 @@ impl Dispatch<WlDataDevice, ()> for State {
                 state.dnd.clear_foreign_offer();
                 state.step_drop(DropEvent::Drop);
             }
-            wl_data_device::Event::Selection { id } => {
-                if let Some(offer) = id {
-                    let offer_id = offer.id().protocol_id();
-                    let _ = state.dnd.pending_offers.take(offer_id);
-                    if state.dnd.offers.contains_key(&offer_id) {
-                        state.dnd.destroy_offer(offer_id);
-                    } else {
-                        offer.destroy();
-                        state.dnd.needs_flush = true;
-                    }
+            wl_data_device::Event::Selection { id: Some(offer) } => {
+                let offer_id = offer.id().protocol_id();
+                let _ = state.dnd.pending_offers.take(offer_id);
+                if state.dnd.offers.contains_key(&offer_id) {
+                    state.dnd.destroy_offer(offer_id);
+                } else {
+                    offer.destroy();
+                    state.dnd.needs_flush = true;
                 }
             }
             _ => {}

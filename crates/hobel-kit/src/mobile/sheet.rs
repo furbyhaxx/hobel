@@ -263,9 +263,7 @@ fn step(state: &mut State, event: SheetEvent, detents: &[f32]) -> Effects<SheetE
         if f == 0.0 { Effects::one(SheetEffect::Dismiss) } else { Effects::one(SheetEffect::Snap(next)) }
     };
     match (*state, event) {
-        (State::Rest(d), SheetEvent::Close | SheetEvent::Open(SheetDetent::Closed)) if d == SheetDetent::Closed => {
-            Effects::none()
-        }
+        (State::Rest(SheetDetent::Closed), SheetEvent::Close | SheetEvent::Open(SheetDetent::Closed)) => Effects::none(),
         (_, SheetEvent::Close) => snap(state, 0.0),
         (State::Rest(d), SheetEvent::Open(next)) if next.fraction() == d.fraction() => Effects::none(),
         (_, SheetEvent::Open(d)) => snap(state, d.fraction()),

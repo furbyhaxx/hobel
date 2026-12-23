@@ -267,10 +267,10 @@ impl PlayerIface {
 
 fn build_metadata(meta: Option<&MediaMetadata>) -> HashMap<String, OwnedValue> {
     let mut map = HashMap::new();
-    if let Ok(path) = ObjectPath::try_from(TRACK_PATH) {
-        if let Ok(val) = OwnedValue::try_from(Value::from(path)) {
-            map.insert("mpris:trackid".into(), val);
-        }
+    if let Ok(path) = ObjectPath::try_from(TRACK_PATH)
+        && let Ok(val) = OwnedValue::try_from(Value::from(path))
+    {
+        map.insert("mpris:trackid".into(), val);
     }
     let Some(meta) = meta else { return map };
     map.insert("xesam:title".into(), OwnedValue::from(Str::from(meta.title_str().to_owned())));

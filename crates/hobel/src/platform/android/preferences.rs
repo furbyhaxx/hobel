@@ -51,8 +51,7 @@ pub(super) fn sanitize_font_scale(scale: f32) -> f32 {
 /// Window Extensions reports physical edges followed by FoldingFeature type and state.
 pub(super) fn display_features(values: &[i32], density: f32) -> Vec<crate::DisplayFeature> {
     use crate::{DisplayFeature, FoldOrientation, FoldPosture, Rect};
-    values.chunks_exact(6).filter_map(|record| {
-        let &[left, top, right, bottom, kind, state] = record else { return None };
+    values.as_chunks::<6>().0.iter().filter_map(|&[left, top, right, bottom, kind, state]| {
         if left < 0 || top < 0 || right < left || bottom < top || (left == right && top == bottom) {
             return None;
         }

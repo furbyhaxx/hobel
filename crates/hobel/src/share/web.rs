@@ -25,16 +25,16 @@ pub(super) fn share(request: ShareRequest, reply: impl FnOnce(ShareResult) + 'st
     let data = js_sys::Object::new();
     if !request.attachments().is_empty() {
         match shareable_files(&nav, &request) {
-            Ok(Some(files)) => { let _ = js_sys::Reflect::set(&data, &"files".into(), &files); }
+            Ok(Some(files)) => { js_sys::Reflect::set(&data, &"files".into(), &files).ok(); }
             Ok(None) => { reply(ShareResult::Unsupported); return; }
             Err(err) => { reply(classify_js_error(err)); return; }
         }
     }
     if !request.text_content().is_empty() {
-        let _ = js_sys::Reflect::set(&data, &"text".into(), &request.text_content().into());
+        js_sys::Reflect::set(&data, &"text".into(), &request.text_content().into()).ok();
     }
     if let Some(title) = request.title_text().or_else(|| request.subject_text()) {
-        let _ = js_sys::Reflect::set(&data, &JsValue::from_str("title"), &JsValue::from_str(title));
+        js_sys::Reflect::set(&data, &JsValue::from_str("title"), &JsValue::from_str(title)).ok();
     }
     let promise = match func.call1(&nav, &data) {
         Ok(val) => match val.dyn_into::<js_sys::Promise>() {

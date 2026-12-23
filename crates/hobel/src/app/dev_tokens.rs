@@ -93,7 +93,7 @@ mod desktop {
     impl Drop for Session {
         fn drop(&mut self) {
             if let Some(stream) = self.0.get() {
-                let _ = stream.shutdown(Shutdown::Both);
+                stream.shutdown(Shutdown::Both).ok();
             }
         }
     }
@@ -119,9 +119,9 @@ mod desktop {
             return;
         };
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        let (Ok(addr), Ok(secret)) = (
-            std::env::var("HOBEL_DEV_TOKENS_ADDR"),
-            std::env::var("HOBEL_DEV_TOKENS_SECRET"),
+        let (Some(addr), Some(secret)) = (
+            crate::env::var("HOBEL_DEV_TOKENS_ADDR"),
+            crate::env::var("HOBEL_DEV_TOKENS_SECRET"),
         ) else {
             return;
         };

@@ -105,6 +105,7 @@ pub(crate) fn expand_shader_damage(rects: &mut [[i32; 4]], shaders: &[crate::ren
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn offscreen_shader_input_changed<'a>(pairs: impl Iterator<Item = (&'a Instance, &'a Instance)>, shaders: &[crate::render::ElementShaderDraw], size: (u32, u32)) -> bool {
     if !shaders.iter().any(|shader| shader.spec.reach() > 0.0) { return false; }
     let offscreen = |i: &Instance| {
@@ -115,6 +116,7 @@ pub(crate) fn offscreen_shader_input_changed<'a>(pairs: impl Iterator<Item = (&'
 }
 
 impl Plan {
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn expand_shader_damage(&mut self, shaders: &[crate::render::ElementShaderDraw], size: (u32, u32)) {
         if let Self::Part { draw, present } = self {
             expand_shader_damage(present, shaders, size);
@@ -126,6 +128,7 @@ impl Plan {
 }
 
 impl Damage {
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn offscreen_shader_input_changed(&self, instances: &[Instance], shaders: &[crate::render::ElementShaderDraw], size: (u32, u32)) -> bool {
         if !shaders.iter().any(|shader| shader.spec.reach() > 0.0) { return false; }
         if self.last.len() != instances.len() { return true; }

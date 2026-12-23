@@ -71,7 +71,7 @@ fn poll(s: &mut State, dt: f64, tx: &mut Tx) -> bool {
             Workload::HeavyCommit => {
                 // Trigger a real state commit every 4th frame (~15 commits/sec at 60 Hz) as if
                 // typing or receiving streaming updates into a dense unmemoized screen.
-                if s.tick % 4 == 0 {
+                if s.tick.is_multiple_of(4) {
                     let probes = ["", "1", "12", "0", "2", "3", ""];
                     let next = probes[((s.tick / 4) as usize) % probes.len()];
                     s.search.replace_text(next);
@@ -108,7 +108,7 @@ fn poll(s: &mut State, dt: f64, tx: &mut Tx) -> bool {
         s.metrics.record_step(dt, cpu_ms);
     }
 
-    if s.tick % 10 == 0 {
+    if s.tick.is_multiple_of(10) {
         s.refresh_hud();
     }
 

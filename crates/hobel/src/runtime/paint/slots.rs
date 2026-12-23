@@ -96,6 +96,7 @@ pub(in crate::runtime) fn push_backdrop_effect(
 /// `radii` (continuous when `continuous`), cut by `clip`, the soft edges `fade` from
 /// `fade_origin` and an ancestor's rounded clip `rounded`, at `k_px` device pixels per point and
 /// opacity `o`. Returns the signed corner radius an outer shadow leaves clear over the blur.
+#[allow(clippy::too_many_arguments, reason = "the parts of one blur record, already grouped where they belong together")]
 pub(in crate::runtime) fn push_backdrop_blur(
     instances: &mut Vec<Instance>,
     sigma: f32,

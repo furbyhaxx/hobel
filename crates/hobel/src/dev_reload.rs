@@ -62,7 +62,7 @@ impl DevReload {
         )
     }
 
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
     pub(crate) fn parse(line: &[u8]) -> Option<Self> {
         let mut result = Self {
             status: Some(Ok(())),
@@ -97,7 +97,7 @@ impl DevReload {
             }
             remaining = remaining.checked_sub(bytes.len() / 2)?;
             let mut data = Vec::with_capacity(bytes.len() / 2);
-            for pair in bytes.chunks_exact(2) {
+            for pair in bytes.as_chunks::<2>().0 {
                 let digit = |c: u8| (c as char).to_digit(16).map(|n| n as u8);
                 data.push(digit(pair[0])? << 4 | digit(pair[1])?);
             }

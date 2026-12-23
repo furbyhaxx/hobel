@@ -548,6 +548,7 @@ impl<S: 'static> LayerHost<S> {
     }
 
     #[cfg(target_os = "android")]
+    #[allow(clippy::too_many_arguments, reason = "the arguments of `from_native_window` and the app's configuration")]
     pub(crate) unsafe fn from_native_window_configured(
         native_window: *mut c_void,
         spec: &AppSpec<S>,

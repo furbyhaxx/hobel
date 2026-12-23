@@ -370,10 +370,11 @@ fn save(home: &mut Home, reset: bool) {
 }
 
 fn dispatch(home: &mut Home, route: Route<'_>) {
-    if let Route::Session(id) = route {
-        if home.session(id).is_none() && SAMPLE.iter().any(|&(known, _)| known == id) {
-            app_shortcuts::disable(id, reply(home, false, "Disable unavailable pin"));
-        }
+    if let Route::Session(id) = route
+        && home.session(id).is_none()
+        && SAMPLE.iter().any(|&(known, _)| known == id)
+    {
+        app_shortcuts::disable(id, reply(home, false, "Disable unavailable pin"));
     }
     if let Some(id) = home.open(route) {
         save(home, false);
@@ -563,18 +564,18 @@ pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
         .child(button("New composer", |s| { s.home.open(Route::New); }))
         .child(button("Session list", |s| { s.home.open(Route::List); }));
 
-    if let Destination::Composer(index) = home.destination {
-        if let Some(draft) = home.drafts.get(index) {
-            content = content.child(
-                TextInput::new(draft)
-                    .label("Draft")
-                    .placeholder("Write a note")
-                    .on_edit(move |s: &mut Hub| &mut s.home.drafts[index])
-                    .build(&k)
-                    .key(format!("home-draft-{index}"))
-                    .w_full(),
-            );
-        }
+    if let Destination::Composer(index) = home.destination
+        && let Some(draft) = home.drafts.get(index)
+    {
+        content = content.child(
+            TextInput::new(draft)
+                .label("Draft")
+                .placeholder("Write a note")
+                .on_edit(move |s: &mut Hub| &mut s.home.drafts[index])
+                .build(&k)
+                .key(format!("home-draft-{index}"))
+                .w_full(),
+        );
     }
     if !home.drafts.is_empty() {
         content = content.child(small("Earlier drafts".into()));

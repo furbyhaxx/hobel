@@ -149,11 +149,9 @@ impl WidgetStore {
     pub fn edit_mut(&mut self, key: &str) -> &mut TextEdit {
         self.generation = self.generation.wrapping_add(1);
         let seeded = self.handle.inner.borrow_mut().pending_edit_inits.remove(key);
-        let edit = self
-            .edits
+        self.edits
             .entry(key.to_owned())
-            .or_insert_with(|| TextEdit::new(seeded.unwrap_or_default()));
-        edit
+            .or_insert_with(|| TextEdit::new(seeded.unwrap_or_default()))
     }
 
     /// Updates the read snapshot for `key` immediately after an edit or change callback.

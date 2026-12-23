@@ -159,11 +159,12 @@ impl crate::Tx {
     /// [`screen_orientation`].
     pub fn set_screen_orientation(&mut self, orientation: ScreenOrientation) {
         ORIENTATION.set(orientation);
-        if headless() { return; }
-        #[cfg(target_os = "android")]
-        crate::platform::android::system_api::set_screen_orientation(orientation);
-        #[cfg(target_arch = "wasm32")]
-        web::apply_orientation(orientation);
+        if !headless() {
+            #[cfg(target_os = "android")]
+            crate::platform::android::system_api::set_screen_orientation(orientation);
+            #[cfg(target_arch = "wasm32")]
+            web::apply_orientation(orientation);
+        }
     }
 
     /// Shows or hides Android system bars. On web, `Hidden` and `Immersive` both request
@@ -171,11 +172,12 @@ impl crate::Tx {
     /// [`system_bars`].
     pub fn set_system_bars(&mut self, mode: SystemBarsMode) {
         BARS.set(mode);
-        if headless() { return; }
-        #[cfg(target_os = "android")]
-        crate::platform::android::system_api::set_system_bars(mode);
-        #[cfg(target_arch = "wasm32")]
-        web::apply_bars(mode);
+        if !headless() {
+            #[cfg(target_os = "android")]
+            crate::platform::android::system_api::set_system_bars(mode);
+            #[cfg(target_arch = "wasm32")]
+            web::apply_bars(mode);
+        }
     }
 
     /// Sets the icon contrast policy for Android's transparent status and navigation bars,
@@ -191,9 +193,10 @@ impl crate::Tx {
             return;
         }
         BARS_APPEARANCE.set(appearance);
-        if headless() { return; }
-        #[cfg(target_os = "android")]
-        crate::platform::android::system_api::set_system_bars_appearance(appearance);
+        if !headless() {
+            #[cfg(target_os = "android")]
+            crate::platform::android::system_api::set_system_bars_appearance(appearance);
+        }
     }
 }
 

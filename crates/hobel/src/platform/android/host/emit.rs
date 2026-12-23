@@ -20,14 +20,14 @@ use crate::platform::android::ime_window::SelectionState;
 use crate::platform::android::machine::{self, Effect, Event, Surface};
 use crate::platform::android::picker::{PickAnswer, PickRequest, PickStep};
 use crate::platform::android::pointer;
-use crate::platform::android::selection::{self, Presentation, Source};
+use crate::platform::android::selection::{self, Source};
 use crate::platform::android::selection_jni;
 use crate::platform::android::stack::BackOutcome;
 use crate::platform::android::surface::AndroidSurface;
 use crate::platform::android::a11y;
 
 use super::jni::deliver_file_pick_from_jni;
-use super::selection::step_selection;
+use super::selection::{PendingUi, step_selection};
 use super::system_api;
 use super::{HOST, Host, ViewBridge};
 
@@ -172,7 +172,7 @@ fn trim_memory(host: &mut Host, all: bool, memory_warning: bool) {
     host.stack.trim_memory(all, memory_warning, device);
 }
 
-fn press_source(host: &mut Host, source: Source, pending_ui: &mut Option<(Arc<Mutex<Option<ViewBridge>>>, f32, Presentation)>) {
+fn press_source(host: &mut Host, source: Source, pending_ui: &mut Option<PendingUi>) {
     if let (Some(p), _) = step_selection(host, selection::Event::Press(source)) {
         *pending_ui = Some((Arc::clone(&host.bridge), host.current_scale(), p));
     }
@@ -194,7 +194,7 @@ pub(super) fn dispatch(
     let mut pending_keep_awake = None;
     let mut pending_picks: Vec<(Arc<Mutex<Option<ViewBridge>>>, PickRequest)> = Vec::new();
     let mut shutdown_bridge = ShutdownBridgeGuard { env, bridge: None };
-    let mut pending_ui: Option<(Arc<Mutex<Option<ViewBridge>>>, f32, Presentation)> = None;
+    let mut pending_ui: Option<PendingUi> = None;
     let mut pending_autofill = None;
     #[cfg(feature = "accessibility")]
     let mut queued_a11y_events: Option<accesskit_android::QueuedEvents> = None;

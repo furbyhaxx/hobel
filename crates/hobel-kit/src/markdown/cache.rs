@@ -341,7 +341,7 @@ fn cached(c: &mut Cache, src: &str, parse: fn(&str, bool, bool) -> ParsedDoc, st
         .filter(|k| k.hard_breaks == hard_breaks && src.len() > k.src.len() && src.starts_with(&*k.src))
         .cloned()
         .collect();
-    candidates.sort_unstable_by(|a, b| b.src.len().cmp(&a.src.len()));
+    candidates.sort_unstable_by_key(|k| std::cmp::Reverse(k.src.len()));
     let mut parsed = None;
     for last in &candidates {
         if let Some(base) = c.docs.peek(last)

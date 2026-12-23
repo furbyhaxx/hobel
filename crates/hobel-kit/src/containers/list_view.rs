@@ -9,6 +9,9 @@ use std::borrow::Cow;
 
 use hobel::{col, El, GrowthSpec, ScrollSpec};
 
+type KeyFn<S> = Box<dyn for<'a> Fn(&'a S, usize) -> Cow<'a, str>>;
+type BuildFn<S> = Box<dyn Fn(&S, usize) -> El>;
+
 /// Scrollable, virtualized-by-default vertical list builder.
 ///
 /// ```
@@ -33,8 +36,8 @@ pub struct ListView<S: 'static> {
     key: String,
     count: usize,
     estimated_row_height: f32,
-    key_fn: Box<dyn for<'a> Fn(&'a S, usize) -> Cow<'a, str>>,
-    build_fn: Box<dyn Fn(&S, usize) -> El>,
+    key_fn: KeyFn<S>,
+    build_fn: BuildFn<S>,
     gap: f32,
     padding: [f32; 4],
     stick_bottom: bool,
