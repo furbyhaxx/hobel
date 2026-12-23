@@ -1,1 +1,0 @@
-- **`Progress` and `ProgressCircle` use the brand colour in a `Brand` kit:** they were grey. `Progress::color` and `Metrics::progress_fill` set another one.

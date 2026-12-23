@@ -1,1 +1,0 @@
-- Android: the packager makes an adaptive launcher icon from the app's PNG, so it fills the launcher's shape instead of sitting in a white ring. An app's own `res/mipmap-anydpi-v26/hobel_launcher.xml` replaces it. An APK build no longer prints thousands of D8 notes about the Android library; a failing D8 still prints everything.

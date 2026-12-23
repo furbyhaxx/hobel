@@ -1,1 +1,0 @@
-- Web builds use the `icon` from `Hobel.toml` as favicon and home-screen icon and write `app.webmanifest`, so the page can be installed as an app.

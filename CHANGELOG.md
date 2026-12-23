@@ -5,6 +5,44 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.30 — 2026-12-23
+
+- `TestApp` lists matching names, keys and hidden controls when a selector misses or matches more than once. The error now points to the test and omits the full element tree.
+
+- `Adaptive::tiles` fits columns to the widest formatted number, so amounts and times stay readable. Switches have a 44 pt touch target, and brand colours keep switch labels and subtle badges legible on raised cards.
+
+- `hobel audit` accepts chart and hover-card callbacks that report the hovered item. The examples now size controls for touch, and the CLI's fallback pin list and published setup instructions include the Unix and Android accessibility patches.
+
+- Android: the packager makes an adaptive launcher icon from the app's PNG, so it fills the launcher's shape instead of sitting in a white ring. An app's own `res/mipmap-anydpi-v26/hobel_launcher.xml` replaces it. An APK build no longer prints thousands of D8 notes about the Android library; a failing D8 still prints everything.
+
+- `hobel-kit`: a `Modal` opens in its first text field where a mouse drives the window, and Return presses its primary button. `Modal::destructive` asks for something that can't be taken back in red and leaves Return alone. `Dialog::focus_field` and `El::modal_focus_field` do the same for other modals. A `TextArea` without `on_submit` now breaks the line on Return; before, Return did nothing there or pressed the window's default button.
+
+- **Android Back closes the keyboard before anything else:** with a dialog or page open and the keyboard up, one Back closed the dialog and dropped what was typed. The first Back now only hides the keyboard.
+
+- **`Progress` and `ProgressCircle` use the brand colour in a `Brand` kit:** they were grey. `Progress::color` and `Metrics::progress_fill` set another one.
+
+- **`Brand` follows the text size set in the system:** type grows up to twice its size, controls grow with it, list rows wrap, and `Adaptive` gives large text fewer columns. Screen titles, tab labels and segments grow less so they still fit a phone. Labels and help text of kit controls get taller lines when a kit's type is larger than the built-in 13 / 11, so wrapped help text no longer touches.
+
+- **`TestApp::a11y_issues` accepts a floating button over scrolling rows:** a control without a hit outset that stays put while a list scrolls under it no longer counts as `HitAreasOverlap`. Overlaps inside one scroll view are still reported.
+
+- **`ListTile` rows take a checkbox and a selection:** `.control(..)` places a checkbox or radio button first in the row with its own press, `.selected(..)` marks the row whose detail is on screen, and `.wrap()` gives long text the lines it needs. Long titles no longer run into the trailing control. A checkbox with a hidden label drops the gap it kept beside it, the clear and copy buttons of `TextInput` have a 44 pt touch area, and `Brand` keeps muted text readable on pressed and selected rows. The clear button of `TextInput` empties the field by itself when no `on_action` is set, and then shows only while there is text.
+
+- **`hobel build web` ships the full Inter faces for apps that pin Hobel by revision:** Cargo leaves git and registry crates out of dep-info, so these apps loaded without the faces and logged three 404s. They are now found through `cargo metadata`, as `scripts/web-build.sh` already did.
+
+- `hobel create` now writes a small finished app instead of a switch: sidebar or tab bar, overview, list and detail, forms, saving, dark mode, app icon, scenes and tests, for desktop, Android, web and iOS (`--platforms` still narrows it). The app is `examples/starter`. New projects depend on `hobel-kit`, `hobel-icons` and `serde`, and their editable screens are in `src/ui/`, not `src/view.rs`.
+
+- `hobel review` builds an app once, renders every named scene on phone, tablet and desktop in light and dark, reports cut off text, low contrast, small touch targets, overlaps and raw colours, and writes one contact sheet per scene to `target/hobel-review/`.
+
+- `hobel-kit`: `Brand` builds a whole look from one hue, corners and tint, and `Brand::app_icon` draws the app icon. New screen blocks `Adaptive`, `Screen`, `Section`, `ListGroup`, `StatTile`, `ListDetail` and `Modal` lay themselves out for phones, tablets and wide windows. `Scaffold::primary_action`, `NavigationBar::brand` and `footer`, `Scaffold::toasts` with `ToastQueue::build` (cards above the floating button, with one action such as Undo), `Field::error` and `Metrics::well` are new.
+
+- `hobel-kit`: with touch metrics, `TextInput` and `TextArea` report their whole box as touch target, and `ListTile` keeps 12 pt before its trailing control so hit areas no longer overlap. Selected navigation items, their badges and selected `Chip`s darken or lighten their accent text until it has 4.6:1 contrast, which changes their colour in palettes that missed it.
+
+- The `hobel` skill now leads from a vague idea to a finished app: what to decide first, which block fits which screen, rules for a finished look, and a review loop over screenshots. It ships an API index generated from the sources and recipes that compile as doctests.
+
+- Web builds use the `icon` from `Hobel.toml` as favicon and home-screen icon and write `app.webmanifest`, so the page can be installed as an app.
+
+- `hobel-icons` grows from 196 to 376 icons: people, health, home and food, money, places, learning, weather and time, development and more actions.
+
 ## v0.0.29 — 2026-12-22
 
 - Avoid a Vulkan driver crash during debug texture creation on x86_64 Android emulators by disabling Vulkan debug object names on that ABI.

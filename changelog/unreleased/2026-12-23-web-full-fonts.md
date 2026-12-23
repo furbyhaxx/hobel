@@ -1,1 +1,0 @@
-- **`hobel build web` ships the full Inter faces for apps that pin Hobel by revision:** Cargo leaves git and registry crates out of dep-info, so these apps loaded without the faces and logged three 404s. They are now found through `cargo metadata`, as `scripts/web-build.sh` already did.
