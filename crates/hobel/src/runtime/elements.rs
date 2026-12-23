@@ -680,6 +680,13 @@ impl RuntimeCore {
         for read in tx.take_cold(|cold| &mut cold.pick_reads) {
             ran_any = true;
             let ok = self.run_guarded_handler(app, tx, |this, app, out| match read {
+                crate::el::PickRead::Local { within, point, marker, f } => {
+                    if let Some(f) = f.take() {
+                        let picked = this.pick_local(&within, point, marker);
+                        f(app.states(), picked, out);
+                        this.commit.dirty = true;
+                    }
+                }
                 crate::el::PickRead::Element { within, x, y, pick, f } => {
                     let picked = this.element_at_within(within.as_deref(), x, y, pick);
                     if let Some(f) = f.take() { f(app.states(), picked, out); this.commit.dirty = true; }

@@ -85,13 +85,16 @@ pub(crate) fn transform_module<'a>(
         templates: Vec::new(),
         template_ids: BTreeMap::new(),
         template_prefix: None,
+        jsx_debug: Vec::new(),
+        debug_name: String::new(),
+        debug_cursor: (0, 1, 1),
     };
     c.visit_program(&ret.program);
     if let Some(err) = c.error {
         return Err(err);
     }
     let mut freeze_param = None;
-    if c.has_esm || !c.templates.is_empty() {
+    if c.has_esm || !c.templates.is_empty() || !c.jsx_debug.is_empty() {
         let mut preamble = String::new();
         if c.has_esm {
             preamble.push_str("\"use strict\"; ");
@@ -114,6 +117,13 @@ pub(crate) fn transform_module<'a>(
                 write!(preamble, "const {prefix}{id} = {freeze}({body}); ").ok();
             }
             freeze_param = Some(freeze);
+        }
+        if !c.jsx_debug.is_empty() {
+            write!(preamble, ";const {}=[", c.debug_name).ok();
+            for (line, column, tag) in &c.jsx_debug {
+                write!(preamble, "[{line},{column},{}],", js_string_literal(tag)).ok();
+            }
+            write!(preamble, "];const {}_file={};", c.debug_name, js_string_literal(path)).ok();
         }
         c.insert(pos, preamble);
     }
@@ -217,6 +227,9 @@ struct Collector<'s> {
     templates: Vec<String>,
     template_ids: BTreeMap<String, usize>,
     template_prefix: Option<String>,
+    jsx_debug: Vec<(usize, usize, &'s str)>,
+    debug_name: String,
+    debug_cursor: (usize, usize, usize),
 }
 
 impl<'s> Collector<'s> {

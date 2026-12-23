@@ -48,6 +48,14 @@ fn main() {
 - Scripts reach your app only through `@hobel/preview`: implement `PreviewHost` (`submit`, `draft`, `notify`, `state`) and pass it in `SurfaceOptions::host`. `require("fs")` and any other module fail with "module not found".
 - `Viewport` sets the size in points, pixel ratio, platform (`preview.viewport()`), dark appearance, text size (scales the built-in widgets' type), and safe-area insets.
 
+### Pick a JSX element
+
+With a runtime, call `surface.pick(PickPoint::new(runtime, [x, y]))` to query the last presented frame synchronously.
+In a pointer or press handler use `surface.pick_in(tx, [x, y], |state, hit, tx| { ... })` before the next view commit.
+Both take surface-local points and return `Option<Picked>` with a local `[left, top, width, height]` rect, tag, key path and optional source (`file`, one-based `line` and UTF-16 `column`).
+Native details such as a button's label resolve to their authored parent. Blank surface space returns `container` with an empty path and no source; outside returns `None`.
+Use explicit `key`s for stable paths: unkeyed siblings use positional `#N` segments. A source edit that only moves lines does not change paths.
+
 ## The player
 
 `hobel preview <dir>` builds and serves the player (`player` feature, off by default): one surface in preview chrome with a Desktop / Phone (`390×844`) / Split switcher, theme and dark toggles, and `--frameless`.

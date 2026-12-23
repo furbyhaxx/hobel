@@ -7,6 +7,17 @@ use crate::el::{PickFn, PickRead, PickStackFn, TextLineFn, TextOffsetFn};
 use crate::Tx;
 
 impl Tx {
+    /// Handler equivalent of [`Runtime::pick_local`](crate::Runtime::pick_local).
+    /// Runs after this handler and before its view commit, like [`Tx::element_at`].
+    pub fn pick_local<T: 'static, S: 'static>(&mut self, within: impl Into<String>, point: [f32; 2], f: impl FnOnce(&mut S, Option<crate::Picked>, &mut Tx) + 'static) {
+        let f: PickFn = Box::new(move |s, picked, tx| {
+            if let Some(s) = s.cast::<S>() { f(s, picked, tx); }
+        });
+        self.cold_mut().pick_reads.push(PickRead::Local {
+            within: within.into(), point, marker: std::any::TypeId::of::<T>(), f: Rc::new(Cell::new(Some(f))),
+        });
+    }
+
     /// Pick from the last presented frame, with the geometry and visibility rules of
     /// [`Runtime::element_at`](crate::Runtime::element_at). Runs `f` after this handler,
     /// before its view commit. Pass `PointerEvent::window_x` and `window_y`, not local points.

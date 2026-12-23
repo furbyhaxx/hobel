@@ -357,6 +357,12 @@ pub(crate) type PresentedReadFn = Box<dyn FnOnce(crate::states::States<'_>, Opti
 
 #[derive(Clone)]
 pub(crate) enum PickRead {
+    Local {
+        within: String,
+        point: [f32; 2],
+        marker: std::any::TypeId,
+        f: Rc<std::cell::Cell<Option<PickFn>>>,
+    },
     Element {
         within: Option<String>,
         x: f32,
@@ -397,6 +403,7 @@ pub(crate) enum PickRead {
 impl std::fmt::Debug for PickRead {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Local { .. } => f.write_str("PickRead::Local"),
             Self::Element { .. } => f.write_str("PickRead::Element"),
             Self::Stack { .. } => f.write_str("PickRead::Stack"),
             Self::TextOffset { .. } => f.write_str("PickRead::TextOffset"),

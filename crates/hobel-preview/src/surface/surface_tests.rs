@@ -137,6 +137,45 @@ fn focused_path(app: &TestApp<Host>) -> Option<String> {
 }
 
 #[test]
+fn pick_follows_the_presented_button_across_reload() {
+    let mut app = host_app(&Rc::default());
+    let surface = app.state().desktop.clone();
+    let pick = |app: &TestApp<Host>| {
+        let [x, y, w, h] = inside(app, &surface, "ping").rect;
+        let [left, top, ..] = inside(app, &surface, surface.key()).rect;
+        let point = [x + w / 2.0 - left, y + h / 2.0 - top];
+        let hit = surface
+            .pick(crate::PickPoint::new(app.runtime(), point))
+            .unwrap();
+        assert_eq!(hit.tag, "button");
+        assert_eq!(hit.rect, [x - left, y - top, w, h]);
+        assert_eq!(hit.key_path.last().unwrap(), "ping");
+        hit
+    };
+    let first = pick(&app);
+    let source = first.source.unwrap();
+    assert_eq!(source.file, "init.tsx");
+    assert_eq!((source.line, source.column), (7, 9));
+    let blank = surface
+        .pick(crate::PickPoint::new(app.runtime(), [30.0, 800.0]))
+        .unwrap();
+    assert_eq!(blank.tag, "container");
+    assert_eq!(blank.source, None);
+    assert!(
+        surface
+            .pick(crate::PickPoint::new(app.runtime(), [-1.0, 2.0]))
+            .is_none()
+    );
+    surface
+        .apply_bundle(bundle(&format!("\n\n{SCREEN}")))
+        .unwrap();
+    app.settle();
+    let moved = pick(&app);
+    assert_eq!(first.key_path, moved.key_path);
+    assert_eq!(moved.source.unwrap().line, 9);
+}
+
+#[test]
 fn surfaces_of_one_bundle_render_at_their_viewports() {
     let app = host_app(&Rc::default());
     let s = app.state();

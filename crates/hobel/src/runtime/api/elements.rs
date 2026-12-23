@@ -31,6 +31,13 @@ impl<S: 'static> Runtime<S> {
     #[inline(always)]
     pub fn element_at_in_with(&self, within: &str, x: f32, y: f32, pick: Pick) -> Option<Picked> { self.core().element_at_in_with(within, x, y, pick) }
 
+    /// Finds the nearest ancestor of the topmost hit (including itself) carrying
+    /// [`El::data`] of type `T`, falling back to `within`. Both `point` and the returned
+    /// rect are relative to `within`, in its unscaled layout points. Outside returns `None`.
+    pub fn pick_local<T: 'static>(&self, within: &str, point: [f32; 2]) -> Option<Picked> {
+        self.core().pick_local(within, point, std::any::TypeId::of::<T>())
+    }
+
     /// Every element drawn at window point (`x`, `y`) in points as of the last frame, topmost
     /// first, with the geometry, clipping and visibility rules of [`Runtime::element_at`].
     /// Running handlers can use [`Tx::elements_at`](crate::Tx::elements_at) or

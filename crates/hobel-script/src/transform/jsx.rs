@@ -142,6 +142,41 @@ impl<'c, 's> Emitter<'c, 's> {
             return;
         }
         self.sync_line(el.span.start as usize);
+        self.emit_debug(el);
+        self.emit_node(el);
+        self.out.push(')');
+    }
+
+    fn emit_debug(&mut self, el: &JSXElement<'_>) {
+        use std::fmt::Write;
+
+        let c = &mut self.collector;
+        if c.jsx_debug.is_empty() {
+            c.debug_name = super::pick_fresh_ident(c.source, "__hobel_debug");
+        }
+        let start = el.span.start as usize;
+        let (cursor, line, column) = &mut c.debug_cursor;
+        if start < *cursor {
+            (*cursor, *line, *column) = (0, 1, 1);
+        }
+        for ch in c.source[*cursor..start].chars() {
+            if ch == '\n' {
+                *line += 1;
+                *column = 1;
+            } else {
+                *column += ch.len_utf16();
+            }
+        }
+        *cursor = start;
+        let name = el.opening_element.name.span();
+        let tag = &c.source[name.start as usize..name.end as usize];
+        let index = c.jsx_debug.len();
+        c.jsx_debug.push((*line, *column, tag));
+        let table = &c.debug_name;
+        write!(self.out, "__hobel_source({table}_file,{table}[{index}],").ok();
+    }
+
+    fn emit_node(&mut self, el: &JSXElement<'_>) {
         let attrs = &el.opening_element.attributes;
         if is_hoistable_tag(&el.opening_element.name)
             && let Some(split) = split_static_attrs(attrs)

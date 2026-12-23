@@ -52,6 +52,12 @@ For Rust app edits using `Hobel.toml`, `watch_dev_reload` or `dev_literal!`, use
 - Inspect `errors[path]` (`line`, `column`, `message`) before applying a bundle. Healthy scripts still have `bytecode`, and `.toml`, `.json`, `.md` are text in `files`. Headless `error` stays null even when `errors` is nonempty. The browser player gets the first error in `error`.
 - `hobel preview ./round1 --emit-bundle preview.bundle --no-watch` writes one headless bundle and exits. `hobel --version --json` returns `version`, the full build `rev` (null if unknown), and the bundle `format`.
 
+## Pick a rendered JSX element
+
+- With a runtime use `surface.pick(PickPoint::new(runtime, [x, y]))` for a synchronous query of the presented frame.
+- In pointer handlers use `surface.pick_in(tx, [x, y], |state, hit, tx| { ... })`. Both the point and `Picked.rect` are local to the surface, before host zoom and offset.
+- `Picked` gives `key_path`, `tag` and `source` (`file`, one-based `line` and UTF-16 `column`). Give authored elements stable keys. A button's internal label picks the button. Empty space picks `container` without a source and a point outside returns `None`.
+
 ## Embed surfaces in an app
 
 `crates/hobel-preview` is also a library: a `PreviewSurface<S>` is one live screen inside any Hobel app whose state is `S` (no trait on `S`). Depend on `hobel-preview` without features (the `player` feature is only for the `hobel preview` player and custom player crates).

@@ -233,7 +233,36 @@ impl RuntimeCore {
             Some(key) => Some(self.tree.selects_index(key)?),
             None => None,
         };
-        let hit = if pick.interactive || pick.drop_targets {
+        self.hit_index(scope, x, y, pick).map(|i| self.picked(i, x, y))
+    }
+
+    pub(super) fn pick_local(&self, within: &str, [x, y]: [f32; 2], marker: std::any::TypeId) -> Option<Picked> {
+        let scope = self.tree.selects_index(within)?;
+        self.paint.drawn.get(scope)?;
+        let scale = self.paint.drawn_scale.get(scope).copied().unwrap_or(1.0).max(1e-4);
+        let (bounds, _, _) = self.unturned_box_and_point(scope, 0.0, 0.0);
+        let (x, y) = (bounds[0] + x * scale, bounds[1] + y * scale);
+        let (x, y) = if let Some(turn) = self.turn_of(scope) {
+            let [a, b, c, d, u, v] = turn.mat;
+            (a * x + b * y + u / self.env.scale, c * x + d * y + v / self.env.scale)
+        } else { (x, y) };
+        let pick = Pick::default();
+        if !self.pickable(scope, x, y, pick) { return None; }
+        let mut i = self.hit_index(Some(scope), x, y, pick)?;
+        while i != scope {
+            let node = &self.tree.nodes[i];
+            if node.cold.get().is_some_and(|c| c.data.iter().any(|v| (**v).type_id() == marker)) { break; }
+            i = node.parent?;
+        }
+        let mut hit = self.picked(i, x, y);
+        let [left, top, w, h] = hit.rect;
+        let [left, top] = self.to_local(scope, left, top);
+        hit.rect = [left, top, w / scale, h / scale];
+        Some(hit)
+    }
+
+    fn hit_index(&self, scope: Option<usize>, x: f32, y: f32, pick: Pick) -> Option<usize> {
+        if pick.interactive || pick.drop_targets {
             let resolve = |id: NodeId| {
                 let i = *self.tree.node_index.get(&id)?;
                 (self.paint.drawn.get(i).is_some()
@@ -261,8 +290,7 @@ impl RuntimeCore {
                 scope.is_none_or(|scope| self.tree.is_descendant(i, scope))
                     && self.pickable(i, x, y, pick)
             })
-        };
-        hit.map(|i| self.picked(i, x, y))
+        }
     }
 
     /// Every element drawn at window point (`x`, `y`) in points, topmost first, with the same
