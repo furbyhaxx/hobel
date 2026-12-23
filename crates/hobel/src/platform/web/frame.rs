@@ -110,8 +110,12 @@ impl Running {
         }
     }
 
-    pub(super) fn sync_web_images(&mut self) {
-        self.web_images.sync(&self.input.handle, self.app.rt().paint.web_images());
+    /// Lays the DOM layers over the canvas (`El::web_image` images, `El::web_frame` pages) where
+    /// this frame drew their elements.
+    pub(super) fn sync_dom_layers(&mut self) {
+        let paint = &self.app.rt().paint;
+        self.web_images.sync(&self.input.handle, paint.web_images());
+        self.web_frames.sync(&self.input.handle, paint.web_frames.draws());
     }
 
     pub(super) fn apply_frame_requests(&mut self, window: &Window) {
@@ -262,7 +266,7 @@ impl FrameHost for WebFrameHost<'_> {
         let mut info = *info;
         self.sync_after_step(&mut info);
         self.r.sync_band(self.window);
-        self.r.sync_web_images();
+        self.r.sync_dom_layers();
         if self.r.app.rt_mut().shell_request.take().is_some() {
             self.should_end = true;
             return;
@@ -618,7 +622,7 @@ impl FrameHost for WebFrameHost<'_> {
         }
         // In the same commit as the frame: the canvas moves to where this frame drew it.
         self.r.sync_band(self.window);
-        self.r.sync_web_images();
+        self.r.sync_dom_layers();
         // Only an ambient loop's step (a frame its wake asked for, no commit, nothing else moving).
         let ambient = {
             let rt = self.r.app.rt();

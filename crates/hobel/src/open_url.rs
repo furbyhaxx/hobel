@@ -141,10 +141,10 @@ pub(crate) fn check_same_tab(url: &str) -> Result<String, OpenUrlError> { check_
 /// `https:`, `mailto:`, or a relative path/query/fragment that isn't scheme-relative (`//`).
 pub(crate) fn check_href(url: &str) -> Result<String, OpenUrlError> { check_link(url, true) }
 
-/// `check` for a display-only web `<img src>` (`El::web_image`): `http:`, `https:`, or a
-/// relative path/query/fragment that isn't scheme-relative (`//`). Rejects `mailto:` and
-/// non-HTTP schemes.
-pub(crate) fn check_image_url(url: &str) -> Result<String, OpenUrlError> {
+/// `check` for a URL the page loads into the canvas's DOM layers (`El::web_image`'s `<img src>`,
+/// `El::web_frame`'s `<iframe src>`): `http:`, `https:`, or a relative path/query/fragment that
+/// isn't scheme-relative (`//`). Rejects `mailto:` and non-HTTP schemes.
+pub(crate) fn check_embed_url(url: &str) -> Result<String, OpenUrlError> {
     let checked = check_link(url, true)?;
     if checked.starts_with("mailto:") {
         return Err(OpenUrlError::UnsupportedScheme("mailto".into()));

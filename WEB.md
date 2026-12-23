@@ -283,6 +283,51 @@ System `Cursor` variants map to their CSS `cursor` keywords (including `ew-resiz
 `cursor` to the PNG at 2x (`image-set(url(blob:…) 2x)`), so the browser decodes it and draws
 it at its size in points on any display.
 
+## Web pages
+
+`web_frame(url)`, or `El::web_frame(WebFrame::new(url).title("Preview"))` on any element, shows a
+web page in the element's box. The canvas can't draw a page, so on the web Hobel lays a sandboxed
+`<iframe>` over the canvas (`[data-hobel-web-frames]`) and moves it with the element every frame
+it moves: while the app scrolls, resizes or zooms, the page follows, and enclosing scroll views
+and clips cut it (CSS `clip-path`). The page sits inside the element's border and takes its
+corner radii. It takes the pointer, keys and focus while the user works in it; click the app to
+take them back.
+
+```rust
+use hobel::{WebFrame, WebFramePermission, WebFrameSandbox, el, text};
+
+let preview = el()
+    .key("preview")
+    .w_full()
+    .h(600.0)
+    .fill(hobel::Color::WHITE)
+    .web_frame(
+        WebFrame::new("https://preview.example.com/p/home.html")
+            .title("Home screen")
+            .sandbox(WebFrameSandbox::STRICT.allow(WebFramePermission::Modals)),
+    )
+    .child(text("Open this page in the browser"));
+```
+
+- **Sandbox:** the frame always has a `sandbox` attribute. The default, `WebFrameSandbox::STRICT`,
+  is `allow-scripts allow-forms`: the page runs in an opaque origin of its own, without popups,
+  dialogs, downloads or navigating the app's tab. `allow(..)` and `deny(..)` change it;
+  `WebFrameSandbox::LOCKED` turns scripts off too. Changing the sandbox reloads the page.
+  The frame also sends no referrer. Accepted URLs are `http:`, `https:` and relative ones.
+- **Overlays:** a DOM element can't sit between two canvas draw calls, so while an app overlay
+  lies above the page (an anchored popover or menu, a modal surface, a `raise()`d panel, or a
+  later filled layer covering the page, such as a dialog's scrim) the page hides and the
+  element's own fill, border and children show instead. While a modal elsewhere is open, the
+  page stays visible and the pointer goes to the app, so a press over it closes a popover.
+- **Lifetime:** the page stays loaded while its element is mounted, also when it is scrolled out
+  of sight or covered, and its `<iframe>` is removed when the element unmounts.
+- **Limits:** a wheel over the page scrolls the page, not the Hobel scroll view around it; canvas
+  effects (blur, shaders, tint) don't apply to it. Hobel never reads a frame's pixels.
+- **Native:** nothing shows a page. `web_frame_supported()` is `false`, the element draws its fill,
+  border and children, and an app offers to open the URL in the browser instead.
+
+`examples/web-frame` shows a page in a scroll view next to an app text field and a popover.
+
 ## Fonts and browser input
 
 Web includes subsetted Inter Regular, Medium and SemiBold plus IBM Plex Mono Regular (the `embedded-fonts` feature). There is

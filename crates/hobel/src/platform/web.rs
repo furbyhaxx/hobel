@@ -28,6 +28,7 @@ mod page_fonts;
 mod pipelines;
 pub(crate) mod platform;
 mod recovery;
+mod web_frames;
 mod web_images;
 pub(crate) use hobel_text::segmenter;
 pub use crate::IslandHandle;
@@ -331,6 +332,7 @@ struct Running {
     shortcuts: crate::shortcuts::Guard,
     input: input::Bridge,
     web_images: web_images::WebImagesSync,
+    web_frames: web_frames::WebFramesSync,
     clipboard: crate::clipboard::Client,
     frame_capture: crate::frame::capture::CaptureClient,
 }
@@ -580,7 +582,7 @@ impl Browser {
         if keep_awake { input::sync_keep_awake(&input.handle, true); }
         #[cfg(debug_assertions)]
         let _dev_state = dev_state_key.map(|key| dev_state::install(key, Rc::downgrade(&self.running)));
-        *self.running.borrow_mut() = Some(Running { draw, app, shared: self.shared.clone(), input, web_images: Default::default(), clipboard, frame_capture,
+        *self.running.borrow_mut() = Some(Running { draw, app, shared: self.shared.clone(), input, web_images: Default::default(), web_frames: Default::default(), clipboard, frame_capture,
             clock: crate::frame::clock::FrameClock::new(now), suspended: false, full_redraw: true, embedded: self.embedded,
             document, presented: false, cpu_blocked_on_gpu: false, last_presented: None, window_key: "main".into(), owns_gpu_device, band: None, size: physical, on_ready, frame_reports, observability, frame_seq: 0,
             late_fonts, fonts: page_fonts, cursor, #[cfg(debug_assertions)] _dev_state, _menus: menus, shortcuts });

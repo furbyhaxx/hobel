@@ -136,6 +136,7 @@ impl RuntimeCore {
         let saved_has_materials = self.paint.has_materials;
         let saved_has_compositor = self.paint.has_compositor_markers;
         let saved_web_images_len = self.paint.web_images.len();
+        let saved_web_frames_len = self.paint.web_frames.len();
         let saved_videos_active = self.paint.videos_active;
         let saved_animated_icons = self.paint.animated_icons;
         let saved_animated_icons_shown = self.paint.animated_icons_shown;
@@ -167,6 +168,7 @@ impl RuntimeCore {
         self.paint.has_materials = saved_has_materials;
         self.paint.has_compositor_markers = saved_has_compositor;
         self.paint.web_images.truncate(saved_web_images_len);
+        self.paint.web_frames.truncate(saved_web_frames_len);
         self.paint.videos_active = saved_videos_active;
         self.paint.animated_icons = saved_animated_icons;
         self.paint.animated_icons_shown = saved_animated_icons_shown;

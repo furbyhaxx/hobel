@@ -258,6 +258,7 @@ pub(super) fn static_ok(n: &Node) -> bool {
             && vc.shader.is_none()
             && vc.pixels.is_none()
             && vc.web_image.is_none()
+            && vc.web_frame.is_none()
     });
     let text_cold_ok = n.text.as_ref().and_then(|t| t.cold.get()).is_none_or(|tc| {
         tc.links.is_empty()

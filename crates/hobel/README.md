@@ -263,6 +263,11 @@ consumes them:
   `NativeSurface` imports zero-copy GPU video frames (macOS `IOSurface` via `CVMetalTextureCache`,
   Windows D3D shared textures, Linux dmabufs; see `examples/video-tiles`); `hobel-media` provides
   `Player`, `Thumbnails`, `Recorder`, and `AudioOutput`.
+- **Web pages:** `web_frame(url)` / `El::web_frame(WebFrame)` shows a page in a sandboxed
+  `<iframe>` (default `WebFrameSandbox::STRICT`: scripts and forms only) that follows its element
+  through scrolling, resizing and zoom, is cut by its scroll views, hides while an app overlay lies
+  above it, and goes when the element unmounts. Web only: on native `web_frame_supported()` is
+  `false` and the element draws its placeholder (see `examples/web-frame`, `WEB.md`).
 
 ## Accessibility
 

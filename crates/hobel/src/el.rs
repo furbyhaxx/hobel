@@ -68,6 +68,7 @@ pub(crate) mod virtual_rows;
 pub use virtual_rows::ScrollSection;
 mod visual;
 mod visuals;
+pub(crate) mod web_frame;
 
 pub use a11y::{AutoComplete, Current, HasPopup, LiveRegion, Orientation};
 pub(crate) use a11y::{A11y, Checked};
@@ -123,6 +124,7 @@ pub(crate) use visual::{PaintContain, VisualFlags};
 pub use visual::{Visual, VisualCold};
 pub(crate) use visuals::{GradientGeometry, RadialGradient};
 pub use visuals::{Outline, RadialRadius, Shadow};
+pub use web_frame::{WebFrame, WebFrameDraw, WebFramePermission, WebFrameSandbox, WebFrameState, web_frame, web_frame_supported};
 
 /// Transparent glyph-less text layer backed by app-placed character boxes
 /// ([`PositionedText`](crate::PositionedText)), for selectable, copyable, and accessible text over
