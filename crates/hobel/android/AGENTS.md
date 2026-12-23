@@ -19,7 +19,8 @@ Kotlin host (`dev.hobel.*`) driving `hobel::embed::LayerHost` over `ANativeWindo
 - `src/main/java/dev/hobel/HobelNotify.kt`: channels, runtime permission and click intents; JNI signatures in `crates/hobel-notify/src/android.rs`.
 - `src/main/java/dev/hobel/HobelPermissions.kt`: multiplexed runtime permission requests for `HobelActivity`, bound by `crates/hobel/src/platform/android/permissions.rs` (`hobel::android::permissions`).
 - `src/main/java/dev/hobel/HobelCredentials.kt`: Android Keystore (AES-256-GCM) + app-private `SharedPreferences` credential store backing `hobel::credentials::Credentials::system()` (`crates/hobel/src/credentials/android.rs`).
-- `src/main/java/dev/hobel/HobelMediaService.kt`: AndroidX-free `MediaSession`, `Notification.MediaStyle` foreground service (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`), `AudioManager` focus manager, and `ACTION_AUDIO_BECOMING_NOISY` receiver backing `hobel::MediaControls` (`crates/hobel-media/src/session/android.rs`).
+- `src/main/java/dev/hobel/HobelMediaService.kt`: AndroidX-free `MediaSession`, `Notification.MediaStyle` foreground service (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`), `AudioManager` focus requests, and `ACTION_AUDIO_BECOMING_NOISY` receiver backing `hobel::MediaControls` (`crates/hobel-media/src/session/android.rs`). Audio focus lives in the companion and outlives the service.
+- `src/main/java/dev/hobel/HobelAudioFocus.kt`: holds the one focus request and ties each reply and focus change to its attempt. It has no service or `Context` dependency, so `HobelAudioFocusTests` drives it with a fake manager.
 
 ## Invariants & cross-updates
 - Keep `dev.hobel.*` free of AndroidX dependencies so Gradle-less builds (`scripts/android-app`) keep working.

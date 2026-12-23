@@ -2,9 +2,5 @@
 - B-0004 feature P3 — Optional companion crates for specialized device APIs (Contacts, Calendar, Telephony, Health, NFC, BLE, Sensors) → .project/backlog/B-0004-specialized-device-apis.md
 - B-0023 feature P2 — Extract reusable Fluent title-bar search → .project/backlog/B-0023-fluent-title-bar-search.md
 - B-0026 chore P2 — Verify Fluent accessibility across controls and layouts → .project/backlog/B-0026-fluent-accessibility-verification.md
-- B-0042 bug P1 — Wait for an Android audio focus grant before reporting success → .project/backlog/B-0042-android-focus-result.md
-- B-0043 bug P1 — Preserve resume intent when acknowledging a transient audio interruption → .project/backlog/B-0043-transient-pause-intent.md
-- B-0044 bug P2 — Keep the Android playback clock stable across metadata updates → .project/backlog/B-0044-android-metadata-clock.md
-- B-0045 feature P2 — Let apps choose Android system bar icon contrast independently of system theme → .project/backlog/B-0045-android-bar-icon-contrast.md
 - B-0046 chore P2 — Verify mobile gestures, live edits and physical frame cadence → .project/backlog/B-0046-mobile-device-verification.md
 - B-0052 chore P2 — Replace log dev-dependency with tracing or isolate wgpu-hal log capture → .project/backlog/B-0052-diagnostics-tracing-instead-of-log.md

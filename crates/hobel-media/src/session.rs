@@ -411,6 +411,9 @@ impl MediaControls {
     }
 
     /// Installs or replaces the waker notified when OS media actions arrive.
+    ///
+    /// A UI waker only runs while the app's UI loop does. Android stops that loop while the app
+    /// is hidden, so a player that must answer in the background signals its own thread here.
     pub fn set_waker(&self, waker: hobel_core::Waker) {
         self.0.waker.set(waker);
         let gen_id = self.0.generation.load(Ordering::Acquire);
@@ -447,6 +450,10 @@ impl MediaControls {
     }
 
     /// Requests OS audio focus explicitly.
+    ///
+    /// Android answers later: [`focus_state`](Self::focus_state) is `Pending` until
+    /// `FocusGained` or `FocusLost` arrives through [`take_actions`](Self::take_actions), and a
+    /// request made while one is pending is ignored. Other backends grant before this returns.
     pub fn request_focus(&self) {
         let effects = {
             let mut state = lock(&self.0.state);

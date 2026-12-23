@@ -324,7 +324,17 @@ impl Native {
         })
     }
 
+    /// Only the newest session drives the process-wide service; a replaced one stays silent.
+    fn is_active(&self) -> bool {
+        lock(&ACTIVE)
+            .as_ref()
+            .is_some_and(|owner| Weak::ptr_eq(owner, &self.owner))
+    }
+
     pub(super) fn set_metadata(&mut self, meta: &MediaMetadata) {
+        if !self.is_active() {
+            return;
+        }
         with_bridge(|env, b| unsafe {
             let Some(call) = (**env).CallStaticVoidMethodA else {
                 return;
@@ -369,6 +379,9 @@ impl Native {
             MediaPlaybackStatus::Paused => 1,
             MediaPlaybackStatus::Playing => 2,
         };
+        if !self.is_active() {
+            return;
+        }
         let pos_ms = (position_secs.max(0.0) * 1000.0).round() as i64;
         let speed = rate as f32;
         with_bridge(|env, b| unsafe {
@@ -386,6 +399,9 @@ impl Native {
     }
 
     pub(super) fn set_skip_intervals(&mut self, backward_secs: f64, forward_secs: f64) {
+        if !self.is_active() {
+            return;
+        }
         with_bridge(|env, b| unsafe {
             let Some(call) = (**env).CallStaticVoidMethodA else {
                 return;
@@ -397,10 +413,7 @@ impl Native {
     }
 
     pub(super) fn request_deferred(&mut self, attempt: u32) -> bool {
-        if !lock(&ACTIVE)
-            .as_ref()
-            .is_some_and(|owner| Weak::ptr_eq(owner, &self.owner))
-        {
+        if !self.is_active() {
             return false;
         }
         let mut submitted = false;
@@ -437,10 +450,7 @@ impl Native {
     }
 
     pub(super) fn stop(&mut self) {
-        if !lock(&ACTIVE)
-            .as_ref()
-            .is_some_and(|owner| Weak::ptr_eq(owner, &self.owner))
-        {
+        if !self.is_active() {
             return;
         }
         with_bridge(|env, b| unsafe {

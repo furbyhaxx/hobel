@@ -1,7 +1,10 @@
 //! The gallery's first page: what the platform reports (app directories, languages, text and
 //! motion settings, insets, links, lifecycle) and a button for every demo page.
 
-use hobel::{col, row, text, App, AppSpec, Cx, El, LiveRegion, ScrollSpec, Tx, WindowSpec};
+use hobel::{
+    col, row, text, App, AppSpec, Cx, El, LiveRegion, ScrollSpec, SystemBarsAppearance, Tx,
+    WindowSpec,
+};
 use hobel_kit::{root, Button, ButtonVariant, Kit};
 
 /// Lifecycle events kept on screen, newest first.
@@ -30,6 +33,8 @@ pub(crate) fn app() -> App<Hub> {
     app.on_ready(move |_| {
         let h = handle.clone();
         handle.update(move |s, tx| {
+            // Android keeps the icon choice of a page that a recreated activity no longer shows.
+            tx.set_system_bars_appearance(SystemBarsAppearance::AUTO);
             #[cfg(target_os = "android")]
             s.alarms.ready(h.clone());
             crate::home::set_handle(s, h);
@@ -95,6 +100,8 @@ const DEMOS: &[(&str, fn())] = &[
     ("Mobile shell", crate::mobile_shell::open),
     ("Keyboard dialog", crate::keyboard_dialog::open),
     ("Native message dialog", crate::dialog_scene::open),
+    ("Media session", crate::media_session::open),
+    ("System bar icons", crate::system_bars::open),
     #[cfg(target_os = "android")]
     ("Notifications", crate::notify_scene::open),
     #[cfg(target_os = "android")]

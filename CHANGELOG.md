@@ -5,6 +5,8 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+- `MediaControls` on Android: a focus change that arrives while a focus request is pending no longer counts as its answer, a repeated transient loss sends no second `Pause`, and audio focus stays held when Android stops the paused notification service in the background. Only the newest `MediaControls` drives the system session; an older one no longer overwrites its metadata or playback state. `examples/android-gallery` gains a Media session page and a System bar icons page.
+
 ## v0.0.30 — 2026-12-23
 
 - `TestApp` lists matching names, keys and hidden controls when a selector misses or matches more than once. The error now points to the test and omits the full element tree.

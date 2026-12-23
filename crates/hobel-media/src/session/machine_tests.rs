@@ -72,6 +72,233 @@ fn deferred_focus_fences_replies_and_withholds_playing() {
     assert!(collect(step(&mut state, reply(4, true))).is_empty());
 }
 
+fn publish(status: MediaPlaybackStatus, position_secs: f64) -> Event {
+    Event::SetPlayback {
+        status,
+        position_secs,
+        rate: 1.0,
+    }
+}
+
+fn emitted(effects: &[Effect], action: &MediaAction) -> usize {
+    effects
+        .iter()
+        .filter(|effect| matches!(effect, Effect::EmitAction(sent) if sent == action))
+        .count()
+}
+
+#[test]
+fn focus_changes_cannot_answer_a_pending_request() {
+    use AudioFocusEvent::{Duck, Gained, Lost, LostTransient};
+    let pending = FocusState::Pending {
+        attempt: 5,
+        publish_playing: true,
+    };
+    let mut state = State::default();
+    step(&mut state, Event::RequestDeferred(5));
+    step(&mut state, publish(MediaPlaybackStatus::Playing, 3.0));
+    for stray in [Gained, Lost, LostTransient, Duck] {
+        assert!(collect(step(&mut state, Event::OsFocus(stray))).is_empty());
+        assert_eq!(state.focus, pending);
+    }
+    assert_eq!(state.playback.status, MediaPlaybackStatus::Stopped);
+
+    let denied = Event::FocusResult {
+        attempt: 5,
+        granted: false,
+    };
+    assert_eq!(
+        collect(step(&mut state, denied)),
+        vec![Effect::EmitAction(MediaAction::FocusLost)]
+    );
+    assert_eq!(state.focus, FocusState::Unfocused);
+    assert_eq!(state.playback.status, MediaPlaybackStatus::Stopped);
+
+    assert_eq!(
+        collect(step(&mut state, Event::RequestDeferred(6))),
+        vec![Effect::RequestDeferred(6)]
+    );
+    step(&mut state, publish(MediaPlaybackStatus::Playing, 3.0));
+    let granted = Event::FocusResult {
+        attempt: 6,
+        granted: true,
+    };
+    assert_eq!(
+        collect(step(&mut state, granted)),
+        vec![
+            Effect::EmitAction(MediaAction::FocusGained),
+            Effect::SyncPlayback
+        ]
+    );
+    assert_eq!(state.playback.status, MediaPlaybackStatus::Playing);
+}
+
+#[test]
+fn transient_interruptions_resume_only_the_uninterrupted_intent() {
+    use AudioFocusEvent::{BecomingNoisy, Duck, Gained, Lost, LostTransient};
+    use MediaPlaybackStatus::{Paused, Playing, Stopped};
+
+    struct Case {
+        name: &'static str,
+        start: MediaPlaybackStatus,
+        events: Vec<Event>,
+        plays: usize,
+        pauses: usize,
+        unducks: usize,
+    }
+    let case = |name, events, plays, pauses| Case {
+        name,
+        start: Playing,
+        events,
+        plays,
+        pauses,
+        unducks: 0,
+    };
+    let os = Event::OsFocus;
+    let ack = || publish(Paused, 12.0);
+
+    let cases = [
+        case(
+            "acknowledged pause",
+            vec![os(LostTransient), ack(), os(Gained)],
+            1,
+            1,
+        ),
+        case(
+            "gain twice",
+            vec![os(LostTransient), ack(), os(Gained), os(Gained)],
+            1,
+            1,
+        ),
+        case(
+            "duplicate loss, late position and delayed acknowledgement",
+            vec![
+                os(LostTransient),
+                os(LostTransient),
+                publish(Playing, 11.0),
+                ack(),
+                os(Gained),
+            ],
+            1,
+            1,
+        ),
+        case(
+            "headset pause during loss",
+            vec![
+                os(LostTransient),
+                ack(),
+                Event::OsAction(MediaAction::Pause),
+                os(Gained),
+            ],
+            0,
+            2,
+        ),
+        case(
+            "app pause during loss",
+            vec![os(LostTransient), Event::CancelResume, ack(), os(Gained)],
+            0,
+            1,
+        ),
+        Case {
+            start: Paused,
+            ..case("initially paused", vec![os(LostTransient), os(Gained)], 0, 0)
+        },
+        Case {
+            unducks: 1,
+            ..case(
+                "loss while ducked",
+                vec![os(Duck), os(LostTransient), ack(), os(Gained)],
+                1,
+                1,
+            )
+        },
+        case(
+            "noisy route during loss",
+            vec![os(LostTransient), ack(), os(BecomingNoisy), os(Gained)],
+            0,
+            1,
+        ),
+        case(
+            "stop published during loss",
+            vec![os(LostTransient), publish(Stopped, 12.0), os(Gained)],
+            0,
+            1,
+        ),
+        case(
+            "stop action during loss",
+            vec![
+                os(LostTransient),
+                ack(),
+                Event::OsAction(MediaAction::Stop),
+                os(Gained),
+            ],
+            0,
+            1,
+        ),
+        case(
+            "permanent loss during loss",
+            vec![os(LostTransient), ack(), os(Lost), os(Gained)],
+            0,
+            1,
+        ),
+        case(
+            "abandoned for a replacement session",
+            vec![os(LostTransient), ack(), Event::AbandonFocus, os(Gained)],
+            0,
+            1,
+        ),
+        case(
+            "session stopped",
+            vec![os(LostTransient), Event::StopSession, os(Gained)],
+            0,
+            1,
+        ),
+        case(
+            "new request during loss",
+            vec![
+                os(LostTransient),
+                ack(),
+                Event::RequestDeferred(7),
+                Event::FocusResult {
+                    attempt: 7,
+                    granted: true,
+                },
+                os(Gained),
+            ],
+            0,
+            1,
+        ),
+    ];
+
+    for case in cases {
+        let mut state = State::default();
+        step(&mut state, publish(case.start, 10.0));
+        let effects: Vec<Effect> = case
+            .events
+            .into_iter()
+            .flat_map(|event| step(&mut state, event))
+            .collect();
+        assert_eq!(
+            emitted(&effects, &MediaAction::Play),
+            case.plays,
+            "{}: Play",
+            case.name
+        );
+        assert_eq!(
+            emitted(&effects, &MediaAction::Pause),
+            case.pauses,
+            "{}: Pause",
+            case.name
+        );
+        assert_eq!(
+            emitted(&effects, &MediaAction::FocusDuck(false)),
+            case.unducks,
+            "{}: unduck",
+            case.name
+        );
+    }
+}
+
 #[test]
 fn playing_requests_focus_and_syncs_playback() {
     let mut state = State::default();
@@ -406,6 +633,15 @@ fn media_controls_waker_fires_and_drains_actions() {
     controls.stop();
     assert_eq!(controls.playback_status(), MediaPlaybackStatus::Stopped);
     assert_eq!(controls.focus_state(), FocusState::Unfocused);
+}
+
+#[test]
+fn focus_is_granted_at_once_without_a_deferred_backend() {
+    let controls = MediaControls::new("OpenAudible");
+    assert!(!controls.has_focus());
+    controls.request_focus();
+    assert!(controls.has_focus());
+    assert!(controls.take_actions().is_empty());
 }
 
 #[cfg(all(target_os = "linux", feature = "dbus"))]

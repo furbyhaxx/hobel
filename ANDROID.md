@@ -52,7 +52,8 @@ hobel run -d android
 
 The gallery opens on a page that shows what Android reports to Hobel (app data folder,
 languages, text size, reduced motion, insets, the last link) and a button for each demo:
-the component gallery, a keyboard dialog, a native message dialog, notifications, and media.
+the component gallery, a keyboard dialog, a native message dialog, a media session, system bar
+icons, notifications, and media.
 
 Or use the installed [Hobel CLI](crates/hobel-cli/README.md) in your own app:
 
@@ -698,6 +699,66 @@ Call `Recorder::to_file(path).start()` in response to a user action. Hobel reque
 
 Custom embedding activities using `HobelView` call `HobelPermissions.attach(this)` before creating the view, forward `onRequestPermissionsResult` to `HobelPermissions.deliver`, and call `HobelPermissions.detach(this)` during destruction. `HobelActivity` does this for you.
 
+### Show lock-screen controls and share the speaker
+
+`MediaControls` puts your player on the lock screen and in the notification shade, and tells you when another app needs the speaker. Set `media_playback = true` under `[app.capabilities]` in `Hobel.toml`.
+
+```rust,no_run
+# use hobel::{MediaAction, MediaControls, MediaPlaybackStatus};
+# struct Player { controls: MediaControls, wants_play: bool, position: f64 }
+# impl Player {
+# fn start_output(&mut self) {}
+# fn stop_output(&mut self) {}
+/// The user pressed play.
+fn play(&mut self) {
+    self.wants_play = true;
+    self.controls.request_focus();
+    if self.controls.has_focus() {
+        self.start(); // Linux and web grant at once.
+    }
+}
+
+fn start(&mut self) {
+    self.wants_play = false;
+    self.start_output();
+    self.controls.set_playback(MediaPlaybackStatus::Playing, self.position, 1.0);
+}
+
+/// Call on your player thread each time the waker passed to `set_waker` fires.
+fn on_actions(&mut self) {
+    for action in self.controls.take_actions() {
+        match action {
+            MediaAction::FocusGained if self.wants_play => self.start(),
+            MediaAction::FocusLost => self.wants_play = false,
+            MediaAction::Play => self.play(),
+            MediaAction::Pause => {
+                self.stop_output();
+                self.controls.set_playback(MediaPlaybackStatus::Paused, self.position, 1.0);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The user pressed pause in your own UI.
+fn user_pause(&mut self) {
+    self.controls.cancel_resume();
+    self.stop_output();
+    self.controls.set_playback(MediaPlaybackStatus::Paused, self.position, 1.0);
+}
+# }
+```
+
+- **Answer on your player thread.** Android stops the UI loop while the app is hidden or the screen is off, so `poll` does not run then. Pass `set_waker` a waker that signals a thread of your own, and call `take_actions` there. A call or a headset button then pauses playback with the screen off.
+- **Ask before you play.** Android answers `request_focus()` later, with `MediaAction::FocusGained` or `MediaAction::FocusLost`. `has_focus()` is false until the answer arrives. A phone call refuses the request: stay paused and let the user try again.
+- **Acknowledge a system pause.** A call or a navigation prompt sends `Pause`. Stop output and publish `Paused`. When the interruption ends, the session sends `Play` once.
+- **Cancel on a user pause.** If the user pauses or opens another book during the interruption, call `cancel_resume()` so nothing restarts. Unplugged headphones, `Stop` and losing focus to another player cancel it too.
+- **Lower the volume when asked.** `FocusDuck(true)` asks for quieter output, `FocusDuck(false)` restores it.
+- **Publish the position on transport changes only:** start, pause, seek and rate. Android runs the lock-screen clock forward from the last published position. `set_metadata` and `set_skip_intervals` leave that clock alone, so update the chapter title or the cover whenever they change.
+- **One session at a time.** A new `MediaControls` takes over the system controls. An older one no longer reaches Android.
+
+The Media session page of `examples/android-gallery` runs this flow with a test tone.
+
 ### Play video and load thumbnails
 
 Use `Player::file(path)` for a local MP4, draw it with `.video(&player, SurfaceFit::Fit)`, and call `player.play()` to start. Videos start muted; call `player.set_muted(false)` if you want their audio. `Thumbnails::request(path).at(seconds).start()` extracts a still without playing the clip.
@@ -770,6 +831,8 @@ Authentication uses the system prompt on Android 9 and later. Android 10 and lat
 - Call `tx.open_app_settings()` after a denied permission to give the person a way to change it. It returns `false` if Android couldn't open the settings page.
 - Set `App::keep_awake(true)` to keep the screen on while that page is visible, or toggle it with `tx.set_keep_awake(on)`.
 - Call `tx.set_screen_orientation(hobel::ScreenOrientation::Landscape)` to request landscape; reset with `Auto`. Use `tx.set_system_bars(hobel::SystemBarsMode::Immersive)` to hide the bars until the user swipes; reset with `Normal`.
+- Hobel draws under the transparent status and navigation bars, and their icons follow the system's light or dark mode. If your page keeps its own palette, choose the icon colour: `tx.set_system_bars_appearance(SystemBarsAppearance::both(SystemBarIcons::Dark))` draws dark icons for a light page and `Light` draws white icons for a dark page. `SystemBarsAppearance::new(status, navigation)` sets each bar, and `SystemBarsAppearance::AUTO` follows the system again.
+- The icon choice is separate from `set_system_bars` and survives rotation, immersive mode and activity recreation. A recreated activity starts your app again at its first page, with the old choice still applied. Set the choice for that page when the app starts. Android calls dark icons the *light* appearance (`APPEARANCE_LIGHT_STATUS_BARS`); Hobel names the icon colour. Other platforms record the request without applying it. The System bar icons page of `examples/android-gallery` shows every combination.
 
 ### Credentials, runtime permissions, and sharing
 

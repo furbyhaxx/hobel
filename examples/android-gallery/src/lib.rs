@@ -1,7 +1,7 @@
 //! Native Android gallery: a first page with what the platform reports and a button for each
 //! demo page (the `kit-gallery` components, mobile shell, keyboard dialog, native message dialog,
-//! notifications and media), exercising touch, insets, links and lifecycle through
-//! `HobelView` / `HobelActivity`.
+//! media session, system bar icons, notifications and media), exercising touch, insets, links and
+//! lifecycle through `HobelView` / `HobelActivity`.
 //!
 //! Run `hobel run -d android` here to include the gallery's home and alarm configuration.
 
@@ -15,10 +15,12 @@ mod hub;
 mod keyboard_dialog;
 #[cfg(target_os = "android")]
 mod media;
+mod media_session;
 mod mobile_shell;
 #[cfg(target_os = "android")]
 mod notify_scene;
 mod platform_apis;
+mod system_bars;
 
 pub fn start() {
     #[cfg(target_os = "android")]
