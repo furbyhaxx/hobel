@@ -84,6 +84,10 @@ hobel skill install --global
 
 The skill turns the sentence into screens, starts from the app `hobel create` writes, and works through `hobel review` until the pictures look right. `hobel create my-app --with-skill` puts the skills into the project instead. OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI and GitHub Copilot find them by themselves.
 
+Here are two apps an agent built from short prompts with the skill. Both run in Chrome with sample data. The phone library puts the current book and Resume first. The desktop chat keeps the conversation list beside the messages.
+
+<img src="demo/agent-apps.png" alt="An audiobook shelf on a phone in light mode and a three-column team chat on desktop in dark mode" width="100%">
+
 | Skill | For |
 |---|---|
 | `hobel` | Every app: from the idea to screens, data, tests and builds. Start here. |
