@@ -266,8 +266,13 @@ impl Recording {
             if ink[i] && let Some(p) = e.parent.filter(|&p| p < els.len()) { ink[p] = true; }
         }
         for (i, e) in els.iter().enumerate() {
-            let path = if e.exiting && live.contains(e.path.as_str()) { format!("{} (leaving)", e.path) } else { e.path.clone() };
             let parent = e.parent.and_then(|p| ids.get(p).copied()).filter(|&p| p != usize::MAX);
+            // Hobel's wrappers around the view draw nothing, so nothing shows as they come and go.
+            if crate::runtime::element_path::wraps_view(e.key.as_deref()) {
+                ids[i] = parent.unwrap_or(usize::MAX);
+                continue;
+            }
+            let path = if e.exiting && live.contains(e.path.as_str()) { format!("{} (leaving)", e.path) } else { e.path.clone() };
             let t = self.track(&path, parent);
             ids[i] = t;
             let mut flags = 0;

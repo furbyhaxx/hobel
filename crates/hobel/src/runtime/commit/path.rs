@@ -122,7 +122,7 @@ pub(super) const KEYBOARD_KEY: &str = "hobel-keyboard-avoid";
 /// They stand outside the motion too. One comes and goes at once, since a fade would take the
 /// view along, and [`nearest_unwrapped`] is the parent of what it holds.
 #[inline]
-pub(in crate::runtime) fn wraps_view(key: Option<&str>) -> bool {
+pub(crate) fn wraps_view(key: Option<&str>) -> bool {
     matches!(key, Some(crate::titlebar::FRAME_KEY | OVERLAYS_KEY | KEYBOARD_KEY))
 }
 
