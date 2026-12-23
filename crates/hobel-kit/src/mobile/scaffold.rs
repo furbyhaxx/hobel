@@ -529,13 +529,23 @@ pub struct Scaffold<S> {
     bottom: Option<El>,
     floating: Option<FloatingActionButton>,
     primary: Option<(String, &'static Icon, Acts)>,
+    toasts: Option<El>,
     breakpoint: f32,
 }
 
 impl<S: 'static> Scaffold<S> {
     /// Creates a shell for `body` with no bars.
     pub fn new(body: El) -> Self {
-        Self { body, top: None, navigation: None, bottom: None, floating: None, primary: None, breakpoint: crate::SIDEBAR_BREAKPOINT }
+        Self {
+            body,
+            top: None,
+            navigation: None,
+            bottom: None,
+            floating: None,
+            primary: None,
+            toasts: None,
+            breakpoint: crate::SIDEBAR_BREAKPOINT,
+        }
     }
 
     /// Sets the width in logical points at which the navigation moves to the sidebar.
@@ -584,6 +594,13 @@ impl<S: 'static> Scaffold<S> {
         self
     }
 
+    /// Places a [`ToastQueue`](crate::ToastQueue)'s cards over the bottom of the body: across it
+    /// and above the floating button on phones, in the corner of a wide window.
+    pub fn toasts(mut self, cards: El) -> Self {
+        self.toasts = Some(cards);
+        self
+    }
+
     /// Reads the window size, safe area, keyboard inset and pointer density from `cx`.
     pub fn build(mut self, k: &Kit, cx: &Cx<S>) -> El {
         let width = cx.window_size().0;
@@ -625,6 +642,7 @@ impl<S: 'static> Scaffold<S> {
             let nav_margin_bottom = bottom.max(12.0);
             let mut chrome =
                 col().key("scaffold-bottom-chrome").pin(Some(0.0), None, Some(0.0), Some(nav_margin_bottom)).gap(8.0);
+            chrome = chrome.children(self.toasts.map(|cards| col().w_full().px(16.0).child(cards.w_full())));
             if let Some(fab) = self.floating {
                 chrome =
                     chrome.child(row().w_full().justify_end().px(16.0).mb(4.0).child(fab.build(k).key("scaffold-fab")));
@@ -675,8 +693,18 @@ impl<S: 'static> Scaffold<S> {
             .grow(1.0)
             .min_h(0.0)
             .child(self.body.w_full().grow(1.0).min_h(0.0));
+        let floats = self.floating.is_some();
         if let Some(fab) = self.floating {
             body = body.child(fab.build(k).key("scaffold-fab").pin(None, None, Some(16.0), Some(16.0)));
+        }
+        if let Some(cards) = self.toasts {
+            let edge = if compact { 16.0 } else { 24.0 };
+            let above = if floats { 16.0 + 56.0 + 12.0 } else { edge };
+            body = body.child(if compact {
+                cards.pin(Some(edge), None, Some(edge), Some(above))
+            } else {
+                cards.w(crate::overlays::toast::queue::WIDE_CARD).pin(None, None, Some(edge), Some(above))
+            });
         }
         let mut main = col()
             .key("scaffold-main")

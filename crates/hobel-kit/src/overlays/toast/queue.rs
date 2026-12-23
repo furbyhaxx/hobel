@@ -2,11 +2,10 @@
 
 use std::rc::Rc;
 
-use hobel::{Cx, LiveRegion, Tx};
+use hobel::{col, icon, row, text, Cx, Edge, El, LiveRegion, Spring, Transition, Tx};
 
 use super::stack::{ToastEntry, ToastEvent, ToastStack};
-use super::{Toast, ToastRegion};
-use crate::{glyphs, Kit};
+use crate::{glyphs, Button, IconButton, IconButtonVariant, Kit};
 
 /// The four severities shared by inline and transient notifications.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -161,6 +160,12 @@ impl<S: 'static> ToastQueue<S> {
         self.stack.front().map_or(0, |entry| entry.id)
     }
 
+    /// Shows `notice` until it is dismissed, without a clock or an announcement: for a scene that
+    /// `hobel review` draws.
+    pub fn stage(&mut self, notice: ToastNotice<S>) {
+        self.stack.step(ToastEvent::Shown { key: "staged".into(), options: notice, secs: None, now: 0.0 });
+    }
+
     pub fn dismiss(&mut self, id: u64, tx: &mut Tx) {
         self.stack.step(ToastEvent::Dismissed { id: Some(id), now: tx.clock() });
         if self.entries().is_empty() {
@@ -193,48 +198,49 @@ impl<S: 'static> ToastQueue<S> {
         self.entries().len() != prior
     }
 
-    /// Draws the queue over the window, clear of the safe areas and `bottom` points of bottom bars.
-    /// `queue` finds it in the state again, for the action and close buttons. Call [`Self::poll`]
-    /// from `AppSpec::poll` so toasts expire.
+    /// Builds the cards for [`Scaffold::toasts`](crate::Scaffold::toasts), which places them.
+    /// `queue` finds the queue in the state again, for the buttons and for holding the clock while
+    /// the pointer or the keyboard is on a card. Call [`Self::poll`] from `AppSpec::poll` so toasts
+    /// expire.
     ///
     /// ```
-    /// # use hobel::Cx;
-    /// # use hobel_kit::{Kit, ToastQueue};
+    /// # use hobel::{Cx, El};
+    /// # use hobel_kit::{Kit, Scaffold, ToastQueue};
     /// # struct App { toasts: ToastQueue<App> }
-    /// # fn overlays(s: &App, k: &Kit, cx: &mut Cx<App>) {
-    /// s.toasts.mount(k, cx, 0.0, |s: &mut App| &mut s.toasts);
+    /// # fn shell(s: &App, screen: El, k: &Kit, cx: &mut Cx<App>) -> El {
+    /// Scaffold::new(screen).toasts(s.toasts.build(k, |s| &mut s.toasts)).build(k, cx)
     /// # }
     /// ```
-    pub fn mount(&self, k: &Kit, cx: &mut Cx<S>, bottom: f32, queue: fn(&mut S) -> &mut ToastQueue<S>) {
+    pub fn build(&self, k: &Kit, queue: fn(&mut S) -> &mut ToastQueue<S>) -> El {
+        const KEY: &str = "toasts";
+        let region = col().key(KEY);
         if self.entries().is_empty() {
-            return;
+            return region;
         }
-        let [_, right, safe_bottom, left] = cx.safe_area();
-        let edge = 16.0;
-        let mut region = ToastRegion::new().spacing([edge, right + edge, safe_bottom + bottom + edge, left + edge], 8.0);
-        for entry in self.entries() {
-            let (id, notice) = (entry.id, &entry.options);
-            let (glyph, colors) = match notice.intent {
-                NoticeIntent::Info => (&glyphs::CHECK, k.c.info),
-                NoticeIntent::Success => (&glyphs::CHECK, k.c.success),
-                NoticeIntent::Warning => (&glyphs::CIRCLE_X, k.c.warning),
-                NoticeIntent::Error => (&glyphs::CIRCLE_X, k.c.danger),
-            };
-            let mut toast = Toast::new(format!("toast-{id}"), notice.title.clone())
-                .lead(hobel::icon(glyph, 18.0).color(colors.icon).a11y_hidden());
-            if let Some(body) = &notice.body {
-                toast = toast.description(body.clone());
-            }
-            if let Some(label) = notice.action_label() {
-                toast = toast.action(k, label, true, move |s: &mut S, tx| {
-                    if let Some(run) = queue(s).take_action(id, tx) {
-                        run(s, tx);
-                    }
-                });
-            }
-            region = region.toast(toast.on_close_tx(move |s: &mut S, tx| queue(s).dismiss(id, tx)).build(k));
-        }
-        region.mount(k, cx);
+        region
+            .role("region")
+            .label("Notifications")
+            .gap(8.0)
+            .children(self.entries().iter().map(|entry| card(k, entry.id, &entry.options, queue)))
+            .on_hover_change(move |s: &mut S, over, tx| {
+                queue(s).hold(over || tx.focus_within(KEY), tx);
+                tx.live_only();
+            })
+            .on_focus_within_change(move |s: &mut S, within, tx| {
+                queue(s).hold(within || tx.is_hovered(KEY), tx);
+                tx.live_only();
+            })
+    }
+
+    /// Places the cards at the bottom of a window that has no [`Scaffold`](crate::Scaffold), clear
+    /// of the safe areas and the keyboard.
+    pub fn mount(&self, k: &Kit, cx: &mut Cx<S>, queue: fn(&mut S) -> &mut ToastQueue<S>) {
+        let wide = cx.window_size().0 >= crate::SIDEBAR_BREAKPOINT;
+        let cards = self.build(k, queue);
+        let cards = if wide { cards.w(WIDE_CARD) } else { cards.w_full() };
+        let edge = if wide { 24.0 } else { 16.0 };
+        let layer = col().absolute(0.0, 0.0).w_full().h_full().window_inset_padding([edge; 4]).justify_end();
+        cx.push_overlay(layer.child(row().w_full().justify_end().child(cards)));
     }
 
     fn schedule(&self, tx: &mut Tx) {
@@ -242,4 +248,57 @@ impl<S: 'static> ToastQueue<S> {
             tx.wake_at(due);
         }
     }
+}
+
+/// How wide a card is where the window has room to spare.
+pub(crate) const WIDE_CARD: f32 = 360.0;
+
+/// One line in most cases: what happened, and the one thing to do about it. A notice that doesn't
+/// leave by itself has a close button.
+fn card<S: 'static>(k: &Kit, id: u64, notice: &ToastNotice<S>, queue: fn(&mut S) -> &mut ToastQueue<S>) -> El {
+    let (glyph, colors) = match notice.intent {
+        NoticeIntent::Info => (&glyphs::CHECK, k.c.info),
+        NoticeIntent::Success => (&glyphs::CHECK, k.c.success),
+        NoticeIntent::Warning => (&glyphs::CIRCLE_X, k.c.warning),
+        NoticeIntent::Error => (&glyphs::CIRCLE_X, k.c.danger),
+    };
+    let title = text(notice.title.clone()).font(crate::leading(k.ty.ui_medium, 20.0, 13.0)).color(k.c.text_base);
+    let body = notice.body.clone().map(|body| text(body).font(crate::leading(k.ty.ui, 20.0, 13.0)).color(k.c.text_muted));
+    let words = std::iter::once(title).chain(body).map(|line| line.wrap().w_full());
+    let action = notice.action_label().map(|label| {
+        Button::new(label)
+            .on_press_tx(move |s: &mut S, tx| {
+                if let Some(run) = queue(s).take_action(id, tx) {
+                    run(s, tx);
+                }
+            })
+            .build(k)
+    });
+    let close = (notice.dismissible || notice.duration.is_none()).then(|| {
+        IconButton::new(k.glyph.close)
+            .variant(IconButtonVariant::Ghost)
+            .label(hobel::labels::label(hobel::Label::Close))
+            .on_press_tx(move |s: &mut S, tx| queue(s).dismiss(id, tx))
+            .build(k)
+    });
+    let end = if action.is_some() || close.is_some() { 8.0 } else { 16.0 };
+    let card = row()
+        .key(format!("toast-{id}"))
+        .role("status")
+        .label(notice.title.clone())
+        .description(notice.body.clone().unwrap_or_default())
+        .w_full()
+        .min_h(52.0)
+        .pl(16.0)
+        .pr(end)
+        .py(8.0)
+        .gap(12.0)
+        .center_y()
+        .radius(k.radius.lg)
+        .fill(k.c.layer_01)
+        .child(icon(glyph, 20.0).color(colors.icon).a11y_hidden())
+        .child(col().grow(1.0).shrink().min_w(0.0).gap(2.0).children(words).a11y_hidden())
+        .children(action)
+        .children(close);
+    k.elevate(card, &k.elevation.floating).transition(Transition::move_edge(Edge::Bottom)).motion(Spring::new(0.28, 0.0))
 }
