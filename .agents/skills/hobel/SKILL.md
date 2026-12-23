@@ -58,11 +58,11 @@ Pick blocks by what the screen is for. Signatures are in [api-index.md](referenc
 | An overview | `a.tiles([StatTile..])`, then `a.grid(360.0, [Section..])` with a list and a `BarChart` or `LineChart` |
 | Things to open | `ListDetail` with `ListGroup` and `ListTile`: icon badge, title, subtitle, trailing; `.control(checkbox)` when a row is also ticked off, `.selected(..)` beside its detail, `.wrap()` for long text |
 | Pictures to browse | `a.grid(150.0, cards)` with covers |
-| A form or a question | `Modal` with `Field`s; it is a dialog on wide windows and a sheet on phones |
+| A form or a question | `Modal` with `Field`s; it is a dialog on wide windows and a sheet on phones, and Return saves. `.destructive(..)` instead of `.primary(..)` asks before something that can't be undone |
 | A conversation, log or terminal | `Screen::fixed()`, a scroll area that sticks to the bottom, a composer under it |
 | Nothing yet, no match, no connection | `EmptyState` with an icon, one sentence and the action that helps |
 | Waiting | `Skeleton` rows in the shape of the content, not a lone spinner |
-| "Done", "Deleted, Undo" | `ToastQueue` |
+| "Done", "Deleted, Undo" | `ToastQueue`, handed to `Scaffold::toasts`, which keeps the cards clear of the main button and the bars |
 
 ## 3. Rules that make it look finished
 
@@ -128,7 +128,7 @@ Reading the framework's source costs more than it gives. These cover it:
 
 1. **Slow work in a handler or a view freezes the app.** Files, requests and parsing go through `hobel::task::spawn`, `ehttp` or a `serve` queue like `store.rs`, and land with `AppHandle::update`. Start them from `on_ready`.
 2. **A scroll area with no height collapses to nothing.** Every column above it needs `.min_h(0.0)` and a height or `.grow(1.0)`. `Screen` does this for you.
-3. **Overlays belong to the window.** Mount `Modal`, `Menu`, `Select` and toasts with `.mount(k, cx)` from the shell, never inside a card.
+3. **Overlays belong to the window.** Mount `Modal`, `Menu` and `Select` with `.mount(k, cx)` from the shell, never inside a card.
 4. **Keys must be unique and stable.** Use the thing's id (`format!("habit-{id}")`), never its position.
 5. **Lists past a few hundred rows** use `virtual_rows`; see the recipes.
 6. **`std::fs`, sockets and threads don't exist on the web.** Use `Prefs`, `ehttp` and `hobel::task`. A feature the browser can't have says so on its screen, and the rest still works.

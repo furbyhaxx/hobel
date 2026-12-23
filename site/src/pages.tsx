@@ -250,6 +250,29 @@ export function HomeView() {
       </section>
 
       <section className="home-section">
+        <SectionHead id="start" title="Start an app">
+          <p>
+            <code>hobel create my-app</code> writes a small finished app for desktop, Android, web and iOS: a sidebar
+            that becomes a tab bar on phones, a list with its detail, a form, saving, dark mode, an icon and tests.
+            Then <code>hobel review</code> draws every screen on a phone, a tablet and a desktop, light and dark, and
+            lists what is cut off, too small to tap or hard to read.
+          </p>
+        </SectionHead>
+        <figure className="shot">
+          <img
+            src={withBase("/shots/starter.png")}
+            alt="The starter's Today screen on a phone, a tablet and a desktop, in light above and in dark below"
+            width={1440}
+            height={1042}
+            loading="lazy"
+          />
+          <figcaption>
+            One sheet from <code>hobel review</code>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section className="home-section">
         <SectionHead id="frame" title="From your code to the screen" />
         <PipelineDiagram />
       </section>
