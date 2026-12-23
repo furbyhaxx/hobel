@@ -117,6 +117,8 @@ impl std::error::Error for CliError {}
 
 /// Parses `argv` (including `argv[0]`) and executes the requested subcommand.
 pub fn run(argv: &[String]) -> Result<(), CliError> {
+    #[cfg(windows)]
+    dev::proc::keep_output_handles_private();
     let command = args::parse(argv)?;
     match command {
         args::Command::Help(topic) => {

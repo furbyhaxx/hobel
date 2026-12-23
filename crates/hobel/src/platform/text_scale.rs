@@ -244,7 +244,7 @@ mod win {
 
     pub(super) fn refresh() {
         if let Some(sender) = SETTINGS.get().and_then(Option::as_ref) {
-            let _ = sender.try_send(());
+            sender.try_send(()).ok();
         }
     }
 
@@ -255,11 +255,11 @@ mod win {
 
         let Ok(settings) = UISettings::new() else { return };
         let handler = TypedEventHandler::<UISettings, IInspectable>::new(move |_, _| {
-            let _ = notifications.try_send(());
+            notifications.try_send(()).ok();
             Ok(())
         });
-        let _ = settings.TextScaleFactorChanged(&handler);
-        let _ = settings.ColorValuesChanged(&handler);
+        settings.TextScaleFactorChanged(&handler).ok();
+        settings.ColorValuesChanged(&handler).ok();
         // Keep the WinRT instance and the thread that registered its callbacks alive. Native
         // theme broadcasts also send here when WinRT misses a color change.
         loop {

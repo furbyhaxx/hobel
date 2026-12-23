@@ -121,8 +121,9 @@ fn column_rules_place_height_width_invariance_and_rtl() {
             let rule = find_by_suffix(&rt_rtl, &format!("/{row}/c{j}/rule"));
             let cell_right = cell.rect[0] + cell.rect[2];
             let rule_right = rule.rect[0] + rule.rect[2];
+            // Layout snaps to 1/64 point, so the two edges can end one step apart.
             assert!(
-                (rule_right - cell_right).abs() < 0.01,
+                (rule_right - cell_right).abs() <= 1.0 / 64.0,
                 "RTL rule sits at cell right edge ({row}/c{j}): rule={:?} cell={:?}",
                 rule.rect,
                 cell.rect

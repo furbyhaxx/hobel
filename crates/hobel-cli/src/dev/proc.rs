@@ -171,6 +171,28 @@ fn terminate_tree(child: &mut Child, grace: Duration) {
     child.kill().ok();
 }
 
+/// Keeps our own output handles out of the processes we start; children still get the ones passed
+/// to them. Windows hands every inheritable handle down, so a server that outlives us (adb starts
+/// one) would hold our output pipe open and leave whoever reads it waiting forever.
+#[cfg(windows)]
+#[allow(unsafe_code, reason = "std cannot clear a handle's inherit flag")]
+pub fn keep_output_handles_private() {
+    use std::os::windows::io::{AsRawHandle, RawHandle};
+    const HANDLE_FLAG_INHERIT: u32 = 1;
+    unsafe extern "system" {
+        fn SetHandleInformation(h_object: RawHandle, dw_mask: u32, dw_flags: u32) -> i32;
+    }
+    let handles = [
+        std::io::stdout().as_raw_handle(),
+        std::io::stderr().as_raw_handle(),
+    ];
+    for handle in handles.into_iter().filter(|handle| !handle.is_null()) {
+        // SAFETY: the handle is this process's own standard handle, which nothing here closes, and
+        // the call only clears its inherit flag. A handle that does not allow it fails with 0.
+        unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) };
+    }
+}
+
 #[cfg(windows)]
 const CTRL_C_EVENT: u32 = 0;
 
