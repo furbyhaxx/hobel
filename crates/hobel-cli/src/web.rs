@@ -46,6 +46,17 @@ enum TargetKind {
     Example,
 }
 
+pub(crate) const WASM_OPT_HINT: &str = "install Binaryen, for example with `pacman -S binaryen`, `apt install binaryen` or `brew install binaryen`, or set `opt = false` under `[build.web]` in Hobel.toml";
+
+pub(crate) fn require_wasm_opt() -> Result<(), CliError> {
+    match crate::doctor::tool_version("wasm-opt", &["--version"]) {
+        Some(_) => Ok(()),
+        None => Err(CliError::new(format!(
+            "wasm-opt is missing: {WASM_OPT_HINT}"
+        ))),
+    }
+}
+
 /// Runs `hobel build web` or `hobel run -d web`.
 pub fn run(args: &WebArgs) -> Result<(), CliError> {
     let cwd = env::current_dir()

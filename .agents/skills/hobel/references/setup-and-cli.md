@@ -115,7 +115,7 @@ features = []
 
 [build.web]
 out = "target/web"
-opt = true
+opt = true               # wasm-opt -Oz on release builds; needs Binaryen
 html = true
 names = false
 features = []
@@ -176,7 +176,7 @@ define = { API_URL = "https://staging.example.com" }
 | `hobel test [--headless]` | Run `cargo test` with `HOBEL_PAINT_KEEP_STRICT=1` (`--headless` adds `HOBEL_ALLOW_NO_GPU=1`). |
 | `hobel check [--pins-only] [--audit]` | Validate `Hobel.toml`, `[patch.crates-io]` + `Cargo.lock` pins, and `cargo check`. |
 | `hobel audit [--strict] [path]` | Static performance audit over Rust sources. |
-| `hobel doctor [--android] [--web] [--ios]` | Diagnose Rust, platform libs, `dx`, `wasm32`/`wasm-bindgen`, Android SDK/NDK, Xcode, and pins. |
+| `hobel doctor [--android] [--web] [--ios]` | Diagnose Rust, platform libs, `dx`, `wasm32`/`wasm-bindgen`/`wasm-opt`, Android SDK/NDK, Xcode, and pins. |
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus hot-reload mirror. |
 | `hobel screenshot [-o out.png] [--tree]` | Headless PNG and element tree; add `--device` or `--socket` to capture the running app instead. |
 | `hobel inspect [options]` | Use `--ui` with connection options to open the native inspector. Omit it to query, capture, or drive a running debug app. Use `--device` for mobile or `--socket` for a local endpoint. |

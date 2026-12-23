@@ -54,6 +54,10 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
         &opts.defines,
     )?;
 
+    if matches!(opts.target, BuildTarget::Web) && runs_wasm_opt(opts, &hobel_cfg) {
+        crate::web::require_wasm_opt()?;
+    }
+
     let bundle = Bundle::discover_build(opts, &pkg.manifest_path, &hobel_cfg, &flavor_features)?;
     match opts.target {
         BuildTarget::Desktop => build_desktop(
@@ -234,6 +238,11 @@ fn build_desktop(
     }
 }
 
+fn runs_wasm_opt(opts: &BuildArgs, hobel_cfg: &HobelConfig) -> bool {
+    let dev = opts.debug && !opts.release;
+    !dev && (opts.opt || hobel_cfg.build.web.opt == Some(true))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_web(
     bundle: &Bundle,
@@ -251,11 +260,7 @@ fn build_web(
         &opts.features,
     ]);
     let dev = opts.debug && !opts.release;
-    let opt = if opts.opt {
-        true
-    } else {
-        hobel_cfg.build.web.opt.unwrap_or(false) && !dev
-    };
+    let opt = runs_wasm_opt(opts, hobel_cfg);
     let out = opts.out.clone().or_else(|| {
         hobel_cfg.build.web.out.as_ref().map(|p| {
             if p.is_absolute() {

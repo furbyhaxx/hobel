@@ -306,3 +306,51 @@ fn hobel_create_multiplatform_scaffolds_desktop_android_and_web_targets() {
     assert!(lib_rs.contains("hobel::android_main!(start);"));
     assert!(lib_rs.contains("wasm_bindgen(start)"));
 }
+
+#[test]
+fn missing_wasm_opt_is_named_before_the_build_and_by_doctor() {
+    let tmp = TempDir::new("shrink");
+    let app_dir = tmp.path().join("web-app");
+    new::run(&CreateArgs {
+        target: app_dir.clone(),
+        name: None,
+        app_id: None,
+        rev: Some("0123456789abcdef0123456789abcdef01234567".to_string()),
+        git: None,
+        hobel_path: None,
+        platforms: vec![Platform::Desktop, Platform::Web],
+        force: false,
+        no_git: true,
+        no_lockfile: true,
+        with_skill: false,
+    })
+    .unwrap();
+    let hobel = |args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_hobel"))
+            .args(args)
+            .arg("--manifest-path")
+            .arg(app_dir.join("Cargo.toml"))
+            .env("PATH", tmp.path())
+            .output()
+            .unwrap()
+    };
+
+    let build = hobel(&["build", "web"]);
+    let stderr = String::from_utf8_lossy(&build.stderr);
+    assert!(!build.status.success());
+    assert!(
+        stderr.contains("wasm-opt is missing: install Binaryen"),
+        "{stderr}"
+    );
+
+    let doctor = hobel(&["doctor", "--web"]);
+    let stdout = String::from_utf8_lossy(&doctor.stdout);
+    assert!(stdout.contains("[err]  wasm-opt: missing"), "{stdout}");
+
+    let config = app_dir.join(CONFIG_FILE_NAME);
+    let text = fs::read_to_string(&config).unwrap();
+    fs::write(&config, text.replace("opt = true", "opt = false")).unwrap();
+    let doctor = hobel(&["doctor", "--web"]);
+    let stdout = String::from_utf8_lossy(&doctor.stdout);
+    assert!(!stdout.contains("wasm-opt"), "{stdout}");
+}

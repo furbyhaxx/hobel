@@ -30,7 +30,7 @@ Installing `hobel-cli` puts both `hobel` and `cargo-hobel` on `PATH`, so `hobel 
 | `hobel test [--headless]` | Run `cargo test` with `HOBEL_PAINT_KEEP_STRICT=1` (and `HOBEL_ALLOW_NO_GPU=1` under `--headless`). |
 | `hobel check [--pins-only] [--audit]` | Validate `Hobel.toml`, Hobel git URL/rev/`[patch.crates-io]`/`Cargo.lock` alignment, and `cargo check`. |
 | `hobel audit [--strict] [path]` | Static performance checks over Rust sources (blocking calls near `view`/`poll`, whole-rect layout reads, missing `live_only`, unbounded static maps). |
-| `hobel doctor [--android] [--web] [--ios]` | Diagnose `rustc`, `cargo`, platform libraries, `dx` 0.7.10, `wasm32`/`wasm-bindgen`, Android SDK/NDK, Xcode, and project pins. |
+| `hobel doctor [--android] [--web] [--ios]` | Diagnose `rustc`, `cargo`, platform libraries, `dx` 0.7.10, `wasm32`/`wasm-bindgen`/`wasm-opt`, Android SDK/NDK, Xcode, and project pins. |
 | `hobel clean` | Run `cargo clean` and remove `target/{web,android,ios}` plus the hot-reload staging mirror. |
 | `hobel screenshot [-o out.png] [--tree]` | Render headlessly. Add `--device` or `--socket` to capture a running debug app instead. |
 | `hobel review [--strict] [--json]` | Render contact sheets across devices and themes and check layout, typography, contrast and accessibility. |
@@ -213,7 +213,7 @@ features = []
 
 [build.web]
 out = "target/web"
-opt = true
+opt = true               # wasm-opt -Oz on release builds; needs Binaryen
 html = true
 names = false
 

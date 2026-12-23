@@ -9,6 +9,7 @@ rustup target add wasm32-unknown-unknown
 # Match wasm-bindgen-cli strictly to the wasm-bindgen version in Cargo.lock:
 hobel doctor --web
 hobel run -d web --open
+# `opt = true` in Hobel.toml, which `hobel create` writes, needs wasm-opt from Binaryen:
 hobel build web --release
 ```
 

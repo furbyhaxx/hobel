@@ -79,7 +79,7 @@ A Hobel app for desktop, phone, tablet and web from one codebase. Load the `hobe
         }
         if self.opts.has_web() {
             run.push_str("hobel run -d web --open      # browser\n");
-            build.push_str("hobel build web\n");
+            build.push_str("hobel build web              # needs wasm-opt from Binaryen\n");
         }
         if self.opts.has_ios() {
             run.push_str("hobel run -d ios             # iOS simulator, on a Mac\n");
