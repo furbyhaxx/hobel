@@ -1,1 +1,0 @@
-- `hobel preview --bundles-only --port 0 --json` serves compiled scripts and data (including TOML) without a player, reports the bound port and each rebuild, and keeps healthy files available alongside per-file diagnostics. Use `--emit-bundle <file> --no-watch` for one build and `hobel --version --json` to check the full revision and bundle format.

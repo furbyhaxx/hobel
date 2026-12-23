@@ -1,1 +1,0 @@
-- On Windows, `hobel devices` and the other commands that use adb end for whoever reads their output, also when they had to start the adb server first. The server used to hold the output open, so a script or an agent waited forever.

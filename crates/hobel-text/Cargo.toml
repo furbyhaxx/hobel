@@ -1,6 +1,6 @@
 [package]
 name = "hobel-text"
-version = "0.0.34"
+version = "0.0.35"
 edition.workspace = true
 license.workspace = true
 description = "GPU-free text shaping, layout, font discovery, glyph rasterization, outline filling, and icon rendering for Hobel."

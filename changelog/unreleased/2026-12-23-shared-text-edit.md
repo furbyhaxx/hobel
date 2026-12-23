@@ -1,1 +1,0 @@
-- `El::on_edit_shared(Rc<RefCell<TextEdit>>)` (and `hobel_kit::TextInput::on_edit_shared` / `TextArea::on_edit_shared`) binds a text field to a `TextEdit` a component owns instead of the app state, so state-free components get typing, IME composition, paste and undo in any app; change and submit handlers may read and write the same cell.

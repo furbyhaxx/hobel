@@ -1,6 +1,6 @@
 [package]
 name = "hobel-spell"
-version = "0.0.34"
+version = "0.0.35"
 edition.workspace = true
 license.workspace = true
 description = "Platform spell checking for Hobel: Windows ISpellChecker, macOS NSSpellChecker, Android SpellCheckerSession, and Hunspell via spellbook."

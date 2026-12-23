@@ -1,6 +1,6 @@
 [package]
 name = "hobel-script"
-version = "0.0.34"
+version = "0.0.35"
 edition.workspace = true
 license.workspace = true
 description = "Sandboxed pure-Rust JS/TS/JSX/TSX scripting for Hobel UIs, with direct element builders, native Promises, async task scheduling, and hot reload."

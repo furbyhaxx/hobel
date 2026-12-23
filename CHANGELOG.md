@@ -5,6 +5,24 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.35 — 2026-12-24
+
+- On Windows, `hobel devices` and the other commands that use adb end for whoever reads their output, also when they had to start the adb server first. The server used to hold the output open, so a script or an agent waited forever.
+
+- Render TSX previews to PNGs without a display, server or browser using `hobel preview --snapshot pictures --size 390x844@3 --tree --json`. Repeat `--size` for more screens and use the report to locate script, layout and accessibility problems.
+
+- Supply `tokens.json` in a preview bundle to restyle widgets using light and dark DTCG groups and aliases. Scripts can read custom values with `preview.token(key)`. Invalid updates keep the previous theme and show the failing line and key.
+
+- Pick a JSX element in an embedded preview with `PreviewSurface::pick` or `pick_in`. Results include the key path, local rectangle, tag and original source position, including for precompiled modules. `Runtime::pick_local` and `Tx::pick_local` support typed markers on other canvases.
+
+- `hobel::web_frame(url)` and `El::web_frame(WebFrame)` show a web page in an element's box: on the web a sandboxed `<iframe>` (default `WebFrameSandbox::STRICT`, `allow-scripts allow-forms`; `WebFramePermission` grants more) follows the element through scrolling, resizing and zoom, is cut by its scroll views and clips, hides while an app overlay lies above it (`WebFrameState::Covered`), passes the pointer to the app while a modal elsewhere is open (`WebFrameState::Inert`), stays loaded out of view, and goes when the element unmounts; `Runtime::web_frames` lists the frames as `WebFrameDraw`. On native targets `web_frame_supported()` is `false` and the element draws only its own fill, border and children, so an app offers "Open in browser". New example `examples/web-frame`.
+
+- `hobel preview --bundles-only --port 0 --json` serves compiled scripts and data (including TOML) without a player, reports the bound port and each rebuild, and keeps healthy files available alongside per-file diagnostics. Use `--emit-bundle <file> --no-watch` for one build and `hobel --version --json` to check the full revision and bundle format.
+
+- `hobel-preview` is a library: `PreviewSurface<S>` embeds a live preview screen in any Hobel app, several at once, native and `wasm32`, each with its own VM, `WidgetStore`, theme, `Viewport` and element key namespace; scripts reach the app only through `PreviewHost` (`submit`, `draft`, `notify`, `state`), and bundles carry `format` (`BUNDLE_FORMAT`, a mismatch shows `SurfaceError::Format`). **BREAKING:** the player (`PreviewApp`, `PreviewState`, the binary and the browser bridge) moved behind the `player` feature and the built-in browser start entry behind `player-entry` (custom player crates enable `hobel-preview/player`); `WidgetStore` is now a cheap shared handle replacing `StoreHandle` and `HasWidgetStore`, `register_all_widgets` and `default_placeholder_sources` are gone, and `@hobel/preview` gains `state()` and `device()` while `viewport()` reports `desktop`, `tablet` or `phone`.
+
+- `El::on_edit_shared(Rc<RefCell<TextEdit>>)` (and `hobel_kit::TextInput::on_edit_shared` / `TextArea::on_edit_shared`) binds a text field to a `TextEdit` a component owns instead of the app state, so state-free components get typing, IME composition, paste and undo in any app; change and submit handlers may read and write the same cell.
+
 ## v0.0.34 — 2026-12-24
 
 - `Tx::key_from_back` tells Android's Back from the Escape key, which both arrive as `Key::Escape`. A terminal can send Escape to its program and leave Back to the app. `Runtime::back` presses it, and `TestApp::press_back` now returns whether anything took it.

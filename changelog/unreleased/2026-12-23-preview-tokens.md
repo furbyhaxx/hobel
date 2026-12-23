@@ -1,1 +1,0 @@
-- Supply `tokens.json` in a preview bundle to restyle widgets using light and dark DTCG groups and aliases. Scripts can read custom values with `preview.token(key)`. Invalid updates keep the previous theme and show the failing line and key.

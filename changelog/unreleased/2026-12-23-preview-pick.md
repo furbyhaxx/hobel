@@ -1,1 +1,0 @@
-- Pick a JSX element in an embedded preview with `PreviewSurface::pick` or `pick_in`. Results include the key path, local rectangle, tag and original source position, including for precompiled modules. `Runtime::pick_local` and `Tx::pick_local` support typed markers on other canvases.
