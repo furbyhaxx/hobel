@@ -55,7 +55,7 @@ Pick blocks by what the screen is for. Signatures are in [api-index.md](referenc
 | The screen shows | Use |
 | --- | --- |
 | Any screen | `Screen::new(key, title)` with `.subtitle` `.action` `.toolbar`; `.narrow()` for forms and settings, `.wide()` for boards and tables, `.fixed()` when the content scrolls itself |
-| An overview | `a.tiles([StatTile..])`, then `a.grid(360.0, [Section..])` with a list and a `BarChart` or `LineChart` |
+| An overview | `a.tiles(k, [StatTile::new("Spent", amount), …])` measures values before choosing columns. Pass unbuilt tiles. Use `a.grid(360.0, [list, chart])` for built cards. |
 | Things to open | `ListDetail` with `ListGroup` and `ListTile`: icon badge, title, subtitle, trailing; `.control(checkbox)` when a row is also ticked off, `.selected(..)` beside its detail, `.wrap()` for long text |
 | Pictures to browse | `a.grid(150.0, cards)` with covers |
 | A form or a question | `Modal` with `Field`s; it is a dialog on wide windows and a sheet on phones, and Return saves. `.destructive(..)` instead of `.primary(..)` asks before something that can't be undone |
@@ -75,6 +75,7 @@ Pick blocks by what the screen is for. Signatures are in [api-index.md](referenc
 - **Words are the app's:** "Add habit", "3 of 5 done today", "Tomorrow, 07:30". No "Submit", "Item", "Data", raw timestamps, ids or enum names. Errors say what happened and what to do.
 - **Everything visible works.** No dead buttons, no "coming soon", no fake values. Cut a feature rather than fake it.
 - **Name every icon button.** Use `.label("Add habit")` or `.help("Add habit")` for a tooltip too. With both, the label names the action and help gives extra detail. Give custom pressables `.role("button").label(..)`.
+- **Leave room for fingers.** Allow at least 44 pt per segment on touch devices, plus padding on the container. If the choices don't fit, use wrapping chips or `Select`. A `Button::new("Save")` already has a name. Handlers outlive the view: move an owned id into the closure and look up the item in `s`.
 
 ## 4. Review until it is right
 

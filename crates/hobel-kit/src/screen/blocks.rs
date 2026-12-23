@@ -135,21 +135,31 @@ impl StatTile {
         self
     }
 
-    /// Builds the tile. Lay several out with [`Adaptive::grid`](crate::Adaptive::grid).
+    pub(super) fn value_width(&self, k: &Kit) -> f32 {
+        hobel::text::measure(&self.value, &[], k.ty.title(), None).0.ceil()
+    }
+
+    /// Builds a single tile. For several, pass them to [`crate::Adaptive::tiles`] before building.
     pub fn build(self, k: &Kit) -> El {
-        // The number keeps 72 pt, so tiles in a narrow row stack their icon above it together.
+        self.build_in(k, f32::INFINITY, 72.0)
+    }
+
+    pub(super) fn build_in(self, k: &Kit, width: f32, value_width: f32) -> El {
         let copy = col()
-            .grow(1.0)
-            .min_w(72.0)
+            .min_w(0.0)
             .gap(2.0)
-            .child(text(self.value.clone()).font(k.ty.title()).color(k.c.text_base).truncate().w_full())
+            .child(text(self.value.clone()).font(k.ty.title()).color(k.c.text_base).w_full().wrap())
             .child(text(self.label.clone()).font(k.ty.small_medium).color(k.c.text_muted).w_full().wrap())
             .children(self.note.map(|(note, color)| {
                 text(note).font(k.ty.caption()).color(color.unwrap_or(k.c.text_muted)).w_full().wrap()
             }));
-        let tile = k.panel().child(
-            row().w_full().flex_wrap().gap(12.0).center_y().children(self.icon.map(|i| k.icon_badge(i))).child(copy),
-        );
+        let icon = self.icon.map(|i| k.icon_badge(i));
+        let content = if width < 32.0 + 40.0 + 12.0 + value_width {
+            col().w_full().gap(12.0).children(icon).child(copy.w_full())
+        } else {
+            row().w_full().flex_wrap().gap(12.0).center_y().children(icon).child(copy.grow(1.0).min_w(72.0))
+        };
+        let tile = k.panel().child(content);
         if self.acts.is_empty() {
             tile
         } else {

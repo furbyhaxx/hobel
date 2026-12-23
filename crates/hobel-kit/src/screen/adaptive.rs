@@ -1,5 +1,8 @@
 use hobel::{col, row, Cx, El, GridTrack};
 
+use super::StatTile;
+use crate::Kit;
+
 /// Width of the sidebar a [`Scaffold`](crate::Scaffold) shows in place of its bottom tabs.
 pub const SIDEBAR_WIDTH: f32 = 240.0;
 /// Window width in points from which a [`Scaffold`](crate::Scaffold) shows that sidebar.
@@ -91,20 +94,26 @@ impl Adaptive {
 
     /// How many columns at least `min_width` wide fit between the gutters, at least one.
     pub fn columns(&self, min_width: f32) -> usize {
+        self.fit_columns(min_width * self.text_scale)
+    }
+
+    fn fit_columns(&self, min_width: f32) -> usize {
         let gap = GRID_GAP;
-        let min_width = min_width * self.text_scale;
         let room = self.width.min(super::STANDARD_WIDTH) - 2.0 * self.gutter();
         (((room + gap) / (min_width + gap)).floor() as usize).max(1)
     }
 
-    /// Lays out a handful of [`StatTile`](crate::StatTile)s or other small cards: all in one row
-    /// where each gets at least 104 pt, else in even rows of two, or below each other when large
-    /// text leaves no room for two.
-    pub fn tiles(&self, items: impl IntoIterator<Item = El>) -> El {
-        let items: Vec<El> = items.into_iter().collect();
-        let fit = self.columns(104.0);
-        let columns = if fit >= items.len() { items.len() } else { fit.min(2) };
-        rows(columns, items)
+    /// Fits the widest formatted value before choosing columns and placing the icons.
+    /// Pass the tiles themselves. For a grid of already built cards, use [`Self::grid`].
+    pub fn tiles(&self, k: &Kit, items: impl IntoIterator<Item = StatTile>) -> El {
+        let items: Vec<_> = items.into_iter().collect();
+        let value = items.iter().map(|item| item.value_width(k)).fold(72.0 * self.text_scale, f32::max);
+        let card = value + 32.0;
+        let fit = self.fit_columns(card);
+        let columns = if fit >= items.len() { items.len().max(1) } else { fit.min(2) };
+        let room = self.width.min(super::STANDARD_WIDTH) - 2.0 * self.gutter();
+        let width = (room + GRID_GAP) / columns as f32 - GRID_GAP;
+        rows(columns, items.into_iter().map(|item| item.build_in(k, width, value)))
     }
 
     /// Lays `items` out in as many equal columns of at least `min_width` as fit ([`Self::columns`]).

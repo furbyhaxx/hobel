@@ -25,10 +25,10 @@ pub fn screen(s: &State, k: &Kit, a: &Adaptive) -> El {
     }
 
     let finished: u32 = s.data.week.iter().sum();
-    let stats = a.tiles([
-        StatTile::new("Open", open.to_string()).icon(&icons::LIST_TODO).build(k),
-        StatTile::new("Done", s.data.done_count().to_string()).icon(&icons::CIRCLE_CHECK).build(k),
-        StatTile::new("This week", finished.to_string()).icon(&icons::FLAME).build(k),
+    let stats = a.tiles(k, [
+        StatTile::new("Open", open.to_string()).icon(&icons::LIST_TODO),
+        StatTile::new("Done", s.data.done_count().to_string()).icon(&icons::CIRCLE_CHECK),
+        StatTile::new("This week", finished.to_string()).icon(&icons::FLAME),
     ]);
     let next = ListGroup::new().rows(s.data.open().take(UP_NEXT).map(|p| plan_row(p, false, k)));
     let next = Section::new("Up next")

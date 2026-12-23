@@ -121,6 +121,7 @@ impl Brand {
         c.submit_highlight = Color::WHITE.alpha(0.0);
         for under in [bg, raised] {
             c.text_muted = readable(crate::over(c.pressed, under), c.text_muted, 4.6);
+            c.text_muted = readable(crate::over(c.layer_03, under), c.text_muted, 4.6);
         }
         c.submit_hover = if dark { Color::WHITE.alpha(0.14) } else { Color::BLACK.alpha(0.10) };
 

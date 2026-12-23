@@ -1,0 +1,1 @@
+- `Adaptive::tiles` fits columns to the widest formatted number, so amounts and times stay readable. Switches have a 44 pt touch target, and brand colours keep switch labels and subtle badges legible on raised cards.

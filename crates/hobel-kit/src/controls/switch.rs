@@ -105,7 +105,7 @@ impl Switch {
         let (lf, lc) = if self.standard {
             (crate::leading(k.ty.text_small, 16.0, 13.0), c.std_text)
         } else {
-            (crate::leading(k.ty.small, 16.0, 11.0), c.text_faint)
+            (crate::leading(k.ty.small, 16.0, 11.0), c.text_muted)
         };
         let (mut root, label_el, desc_el) = label_texts(
             row().role("switch").checked(self.checked).gap(8.0).center_y(),
@@ -122,6 +122,9 @@ impl Switch {
             root = root.child(d.shrink().a11y_hidden());
         }
         root = root.child(control.key("control").a11y_hidden());
+        if crate::mobile::touch_metrics(k) {
+            root = root.min_w(44.0).min_h(44.0);
+        }
         self.acts.apply(root.focusable(!disabled).disabled(disabled), !disabled)
     }
 

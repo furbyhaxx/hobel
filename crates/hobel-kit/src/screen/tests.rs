@@ -49,8 +49,10 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
                 .key(format!("row-{i}"))
         });
         let search = TextInput::new(&s.query).label("Search").on_edit(|s: &mut App| &mut s.query).clear_button().build(&k);
-        let tiles = ["Open", "Done", "This week"].map(|l| StatTile::new(l, "12").icon(&crate::glyphs::SEARCH).build(&k).key(l));
-        Screen::new("list", "List").toolbar(search).child(a.tiles(tiles)).child(ListGroup::new().rows(rows).build(&k)).build(&k, a)
+        let tiles = ["Open", "Done", "This week"].map(|l| {
+            StatTile::new(l, "12").icon(&crate::glyphs::SEARCH).on_press(|s: &mut App| s.open = Some(0))
+        });
+        Screen::new("list", "List").toolbar(search).child(a.tiles(&k, tiles)).child(ListGroup::new().rows(rows).build(&k)).build(&k, a)
     };
     let detail = |a: &Adaptive| {
         let screen = Screen::new("detail", format!("Detail {}", s.open.unwrap_or_default()));
@@ -217,9 +219,41 @@ fn tiles_in_a_row_share_one_layout() {
         TestApp::tablet(App::default(), view),
         TestApp::new((1280.0, 800.0), App::default(), view),
     ] {
-        let heights = ["Open", "Done", "This week"].map(|key| app.find_key(key).unwrap().rect[3]);
+        let buttons = app.find_role("button");
+        let heights = ["Open: 12", "Done: 12", "This week: 12"].map(|label| {
+            buttons.iter().find(|b| b.label.as_deref() == Some(label)).unwrap().rect[3]
+        });
         assert!(heights.iter().all(|h| (h - heights[0]).abs() < 0.5), "{heights:?}");
     }
+}
+
+#[test]
+fn stat_values_fit_before_icons_go_beside_them() {
+    const VALUES: [&str; 3] = ["$2,819.09", "$93.96", "2 h 35 min"];
+    fn stats(_: &(), cx: &mut Cx<()>) -> El {
+        let k = BRAND.kit(false, cx);
+        let a = Adaptive::full(cx);
+        let tiles = VALUES.map(|v| StatTile::new("Total", v).icon(&crate::glyphs::SEARCH));
+        hobel::col().w_full().px(a.gutter()).child(a.tiles(&k, tiles))
+    }
+    for app in [TestApp::phone((), stats), TestApp::tablet((), stats), TestApp::new((1280.0, 800.0), (), stats)] {
+        for value in VALUES {
+            let info = app.find_text(value).unwrap();
+            let font = BRAND.kit_for(false, true).ty.title();
+            assert!(!info.text_cut && info.rect[2] >= hobel::text::measure(value, &[], font, None).0, "{value}: {:?}", info.rect);
+        }
+    }
+}
+
+#[test]
+fn switches_have_touch_targets_with_and_without_visible_labels() {
+    fn switches(_: &bool, cx: &mut Cx<bool>) -> El {
+        let k = BRAND.kit(false, cx);
+        let toggle = |name| crate::Switch::new(false).label(name).on_toggle(|s: &mut bool| *s = !*s);
+        hobel::col().child(toggle("Favourite").build(&k)).child(toggle("Mute").hide_label().build(&k))
+    }
+    let app = TestApp::phone(false, switches);
+    assert!(app.a11y_issues().is_empty(), "{:?}", app.a11y_issues());
 }
 
 #[test]
@@ -230,6 +264,10 @@ fn selected_navigation_text_reads_in_every_hue() {
             let k: Kit = Brand::new(hue as f32).kit_for(dark, true);
             let badge = k.alpha(k.c.bg_accent, 0.16);
             let pill = crate::over(k.c.layer_03, k.c.layer_01);
+            for under in [k.c.page, k.c.surface_raised] {
+                let ratio = contrast(k.c.text_muted, crate::over(k.c.layer_03, under));
+                assert!(ratio >= 4.5, "subtle badge hue {hue} dark {dark}: {ratio}");
+            }
             for (fill, under) in [(k.c.layer_03, k.c.layer_01), (badge, k.c.layer_01), (badge, pill)] {
                 let ink = crate::mobile::accent_text(&k, fill, under);
                 let ratio = contrast(ink, crate::over(fill, under));

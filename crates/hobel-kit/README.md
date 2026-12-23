@@ -28,10 +28,10 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
     let k = BRAND.kit(cx.system_dark(), cx);
     let a = Adaptive::of(cx);
     let habit = |h: &Habit| ListTile::new(&h.name).subtitle(&h.when).leading(k.icon_badge(&icons::FLAME)).build(&k);
-    let streak = StatTile::new("Longest streak", "21 days").icon(&icons::TROPHY).build(&k);
-    let done = StatTile::new("Done today", "3 of 5").icon(&icons::CIRCLE_CHECK).build(&k);
+    let streak = StatTile::new("Longest streak", "21 days").icon(&icons::TROPHY);
+    let done = StatTile::new("Done today", "3 of 5").icon(&icons::CIRCLE_CHECK);
     Screen::new("today", "Today")
-        .child(a.tiles([streak, done]))
+        .child(a.tiles(&k, [streak, done]))
         .child(ListGroup::new().rows(s.habits.iter().map(habit)).build(&k))
         .build(&k, &a)
 }
@@ -42,7 +42,7 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
 | `Scaffold`, `NavigationBar` | The shell: tab bar on phones, sidebar on wide windows, one main action. |
 | `Screen`, `Section` | A titled page with margins, actions and a pinned toolbar; a titled part of it. |
 | `ListGroup`, `ListTile` | Rows on a card: icon, title, subtitle, checkbox, trailing control, selection. |
-| `StatTile` | One number that matters. |
+| `StatTile` | One number that matters. `Adaptive::tiles` measures the formatted values before choosing columns. |
 | `ListDetail` | A list with the open item beside it, or on its own page when there is no room. |
 | `Modal`, `Field` | A form with errors: a dialog on wide windows, a sheet on phones. |
 | `EmptyState`, `Skeleton`, `ToastQueue` | Nothing yet, loading, done. |
