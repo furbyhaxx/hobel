@@ -24,6 +24,7 @@ pub struct SurfaceOptions {
     registry: PreviewRegistry,
     theme: PreviewTheme,
     host: Option<Rc<dyn PreviewHost>>,
+    pub(crate) report_unknown_props: bool,
 }
 
 impl SurfaceOptions {
@@ -220,6 +221,7 @@ impl<S: 'static> PreviewSurface<S> {
             viewport: Rc::clone(&viewport),
         };
         let opts = ScriptOptions::new()
+            .strict_props(cfg!(debug_assertions) && !options.report_unknown_props)
             .palette(palette_for(
                 Rc::clone(&theme),
                 Rc::clone(&custom_themes),

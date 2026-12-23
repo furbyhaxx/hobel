@@ -449,6 +449,14 @@ pub struct PreviewArgs {
     pub json: bool,
     /// Write one compiled bundle here instead of starting a server.
     pub emit_bundle: Option<std::path::PathBuf>,
+    /// Write native, offscreen preview images to this directory.
+    pub snapshot: Option<std::path::PathBuf>,
+    /// Logical dimensions and pixel ratios, in command-line order.
+    pub sizes: Vec<String>,
+    /// Named state exposed through preview.state().
+    pub state: Option<String>,
+    /// Include authored elements in the snapshot report.
+    pub tree: bool,
 }
 
 impl Default for PreviewArgs {
@@ -476,6 +484,10 @@ impl Default for PreviewArgs {
             bundles_only: false,
             json: false,
             emit_bundle: None,
+            snapshot: None,
+            sizes: Vec::new(),
+            state: None,
+            tree: false,
         }
     }
 }

@@ -289,6 +289,13 @@ impl RuntimeCore {
         out
     }
 
+    pub(super) fn element_data<T: std::any::Any>(&self) -> impl Iterator<Item = (&str, &T)> {
+        self.tree.nodes.iter().filter_map(|node| {
+            let value = node.cold.get()?.data.iter().find_map(|d| d.downcast_ref::<T>())?;
+            Some((node.path.as_str(), value))
+        })
+    }
+
     pub fn elements(&self) -> Vec<ElementInfo> {
         #[cfg(test)]
         ELEMENTS_BUILDS.with(|c| c.set(c.get() + 1));

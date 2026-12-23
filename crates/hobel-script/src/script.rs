@@ -257,6 +257,12 @@ impl Script {
         ran.unwrap_or_else(|| Err(self.inner.not_running()))
     }
 
+    /// First module and one-based line in an error message or stack from this script.
+    pub fn error_location(&self, message: &str) -> Option<(String, usize)> {
+        crate::card::extract_location(message, |file| self.inner.has_source(file))
+            .map(|loc| (loc.file, loc.line))
+    }
+
     pub fn error(&self) -> Option<ScriptError> {
         self.inner.failed.borrow().clone()
     }

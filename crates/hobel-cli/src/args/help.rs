@@ -213,7 +213,11 @@ Options:
   --catalog                    Print machine-readable JSON catalog of all widgets and themes
   --rebuild-player             Force rebuild of the cached WASM player
   --bundles-only               Serve only /api/bundle and /api/events without building a player
-  --json                       Print listening and bundle events as JSON lines (implies --bundles-only)
+  --snapshot <out-dir>         Render PNGs offscreen without a server or player (default feature snapshot)
+  --size WxH[@dpr]             Logical size and scale, repeat for several PNGs (default: 1440x900@1)
+  --state <name>               Snapshot state returned by preview.state()
+  --tree                       Include snapshot elements with bounds, text and source positions
+  --json                       Print one snapshot report, or JSON lines in server mode (implies --bundles-only there)
   --emit-bundle <file>         With --no-watch, write one bundle and exit without starting a server
   --no-watch                   Disable live file watching
   -h, --help                   Show this help message

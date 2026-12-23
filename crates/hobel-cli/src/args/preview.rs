@@ -29,6 +29,10 @@ pub(super) fn parse(args: &[String]) -> Result<Command, CliError> {
         match flag {
             "-h" | "--help" => return Ok(Command::Help(Some("preview".to_string()))),
             "--entry" => out.entry = Some(next_val(&mut i, "--entry")?),
+            "--snapshot" => out.snapshot = Some(next_val(&mut i, flag)?.into()),
+            "--size" => out.sizes.push(next_val(&mut i, flag)?),
+            "--tree" => out.tree = true,
+            "--state" => out.state = Some(next_val(&mut i, flag)?),
             "--host" => out.host = next_val(&mut i, "--host")?,
             "-p" | "--port" => {
                 let raw = next_val(&mut i, "--port")?;
@@ -53,7 +57,9 @@ pub(super) fn parse(args: &[String]) -> Result<Command, CliError> {
             "--frameless" => out.frameless = true,
             "--title" => out.title = Some(next_val(&mut i, "--title")?),
             "--answers" => out.answers = Some(PathBuf::from(next_val(&mut i, "--answers")?)),
-            "--widgets" => out.widgets.push(PathBuf::from(next_val(&mut i, "--widgets")?)),
+            "--widgets" => out
+                .widgets
+                .push(PathBuf::from(next_val(&mut i, "--widgets")?)),
             "--player" => out.player = Some(next_val(&mut i, "--player")?),
             "--player-manifest" => {
                 out.player_manifest = Some(PathBuf::from(next_val(&mut i, "--player-manifest")?));
@@ -88,6 +94,28 @@ pub(super) fn parse(args: &[String]) -> Result<Command, CliError> {
         i += 1;
     }
 
+    if out.snapshot.is_some() {
+        if out.desktop
+            || out.catalog
+            || out.open
+            || out.emit_bundle.is_some()
+            || out.bundles_only
+            || out.player.is_some()
+            || out.player_dir.is_some()
+            || out.player_manifest.is_some()
+            || out.rebuild_player
+        {
+            return Err(CliError::usage(
+                "--snapshot cannot be combined with player, server or bundle output modes",
+            ));
+        }
+        return Ok(Command::Preview(out));
+    }
+    if !out.sizes.is_empty() || out.state.is_some() || out.tree {
+        return Err(CliError::usage(
+            "--size, --state and --tree require --snapshot",
+        ));
+    }
     if out.emit_bundle.is_some() && out.watch {
         return Err(CliError::usage("--emit-bundle requires --no-watch"));
     }

@@ -1,0 +1,1 @@
+- Render TSX previews to PNGs without a display, server or browser using `hobel preview --snapshot pictures --size 390x844@3 --tree --json`. Repeat `--size` for more screens and use the report to locate script, layout and accessibility problems.

@@ -237,8 +237,10 @@ hobel preview --catalog
 
 ### Headless preview
 
+For native PNGs, run `hobel preview ./round1 --snapshot pictures --entry init.tsx --size 390x844@3 --size 1440x900 --state empty --dark --tree --json`. It prints one object with `pictures` and `findings`, without a server or browser. `snapshot` is a default `hobel-cli` feature; enable it explicitly when rebuilding a lean CLI.
+
 Run `hobel preview ./round1 --bundles-only --port 0 --json` for an embedded player.
-`--json` implies `--bundles-only`: no browser, WASM build or Cargo child. Read the bound
+In server mode `--json` implies `--bundles-only`: no browser, WASM build or Cargo child. Read the bound
 port from `{"event":"listening","port":N}` and the failed-file count from each
 `{"event":"bundle","rev":N,"errors":N}` line, including revision 1. Stop with Ctrl+C
 or SIGTERM. Only `GET /api/bundle` and `GET /api/events` (SSE `connected` with `rev`,

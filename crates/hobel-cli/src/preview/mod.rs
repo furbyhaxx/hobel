@@ -7,6 +7,8 @@
 #![allow(clippy::disallowed_methods)]
 
 pub mod server;
+#[cfg(feature = "snapshot")]
+mod snapshot;
 
 use std::collections::BTreeMap;
 use std::env;
@@ -88,6 +90,13 @@ pub fn run(args: &PreviewArgs) -> Result<(), CliError> {
                 wp.display()
             )));
         }
+    }
+
+    if let Some(output) = &args.snapshot {
+        #[cfg(feature = "snapshot")]
+        return snapshot::run(args, output, &watch_dir, forced_entry, &widgets_abs);
+        #[cfg(not(feature = "snapshot"))]
+        return Err(CliError::new(format!("cannot render {}: rebuild hobel-cli with --features snapshot", output.display())));
     }
 
     if args.desktop {

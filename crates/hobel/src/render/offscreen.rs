@@ -106,6 +106,17 @@ impl Offscreen {
 }
 
 impl super::Renderer {
+    /// Open a headless device and compile its renderer, trying other adapters (including
+    /// software) on recoverable setup failures, just as the screenshot command does.
+    pub fn for_offscreen(
+        features: wgpu::Features,
+        format: wgpu::TextureFormat,
+    ) -> std::io::Result<(super::Gpu, Self)> {
+        super::Gpu::for_headless_setup(features, |gpu| {
+            Self::try_new_classified(&gpu.device, format).map_err(super::SurfaceSetupError::from_shader)
+        }).map_err(|e| std::io::Error::other(e.message))
+    }
+
     /// Uploads `rt`'s images, native surfaces, glyph atlas, fade stops and instances, renders the
     /// frame into `target`, copies it into `target`'s readback buffer, and submits the command
     /// buffer on `queue`.

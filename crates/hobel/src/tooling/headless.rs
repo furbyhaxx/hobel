@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::render::{Gpu, OFFSCREEN_FORMAT, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer};
+use crate::render::{OFFSCREEN_FORMAT, OFFSCREEN_FORMAT_LINEAR, Offscreen, Renderer};
 use crate::runtime::RuntimeCore;
 use crate::time::Instant;
 
@@ -294,9 +294,7 @@ fn run_headless_pool(
             (gpu, renderer)
         }
         None => {
-            let (gpu, renderer) = Gpu::for_headless_setup(features, |gpu| {
-                Renderer::try_new_classified(&gpu.device, target_format).map_err(crate::render::SurfaceSetupError::from_shader)
-            }).map_err(|e| e.message)?;
+            let (gpu, renderer) = Renderer::for_offscreen(features, target_format).map_err(|e| e.to_string())?;
             (Arc::new(gpu), renderer)
         }
     };

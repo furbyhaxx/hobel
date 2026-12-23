@@ -26,8 +26,13 @@ pkg-fmt = "zip"
 [package.metadata.binstall.overrides.aarch64-pc-windows-msvc]
 pkg-fmt = "zip"
 
+[features]
+default = ["snapshot"]
+snapshot = ["dep:hobel-preview"]
+
 [dependencies]
 hobel = { workspace = true, default-features = true }
+hobel-preview = { workspace = true, optional = true }
 hobel-script = { workspace = true, default-features = false, features = ["compiler"] }
 image = { workspace = true, features = ["png"] }
 blake3 = { workspace = true }

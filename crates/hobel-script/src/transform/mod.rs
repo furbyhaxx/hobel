@@ -14,6 +14,7 @@ use oxc_ast_visit::Visit;
 use oxc_parser::{ParseOptions, Parser};
 use oxc_span::{SourceType, Span};
 
+pub(crate) mod inspect;
 mod jsx;
 mod text;
 mod visitor;

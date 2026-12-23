@@ -199,3 +199,203 @@ fn version_json_reports_build_and_bundle_revisions() -> Result<()> {
     assert_eq!(version["format"], 1);
     Ok(())
 }
+
+#[cfg(feature = "snapshot")]
+mod snapshots {
+    use super::*;
+    #[cfg(debug_assertions)]
+    use hobel::{App, AppSpec, Cx, El};
+    #[cfg(debug_assertions)]
+    use hobel_preview::{PreviewSurface, Sources, SurfaceOptions, Viewport};
+
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new(name: &str, source: &str) -> Result<Self> {
+            let dir = std::env::temp_dir().join(format!("hobel-{name}-{}", std::process::id()));
+            fs::create_dir(&dir)?;
+            let folder = Self(dir);
+            fs::write(folder.0.join("init.tsx"), source)?;
+            Ok(folder)
+        }
+
+        fn command(&self) -> Command {
+            let mut command = preview(&self.0);
+            command.args(["--snapshot", "out", "--entry", "init.tsx", "--json"]);
+            command
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            drop(fs::remove_dir_all(&self.0));
+        }
+    }
+
+    #[test]
+    fn snapshot_links_geometry_and_accessibility_findings_to_authored_nodes() -> Result<()> {
+        let folder = Folder::new(
+            "snapshot-findings",
+            r##"export default {render(){return (
+          <col key="panel" w={80} h={40} fill="#ffffff">
+            <text key="caption" w={200} h={80} color="#c0c0c0">Low contrast</text>
+            <button key="empty" />
+            {[1,2].map(n => <text>{n}</text>)}
+          </col>);}};"##,
+        )?;
+        fs::write(folder.0.join("other.tsx"), "export default <buton />;")?;
+        let output = folder.command().args(["--size", "390x844"]).output()?;
+        let report: Value = serde_json::from_slice(&output.stdout)?;
+        assert!(output.status.success(), "{report}");
+        let issues = report["findings"].as_array().ok_or("missing findings")?;
+        for (kind, line) in [
+            ("overflow", 2),
+            ("contrast", 3),
+            ("missing_label", 4),
+            ("touch_target", 4),
+            ("missing_key", 5),
+        ] {
+            assert!(
+                issues
+                    .iter()
+                    .any(|i| i["kind"] == kind && i["line"] == line),
+                "{report}"
+            );
+        }
+        assert!(issues.iter().any(|i| {
+            i["key_path"] == json!(["panel"])
+                && i["message"]
+                    .as_str()
+                    .is_some_and(|s| s.contains("120.0 pt"))
+        }));
+        assert!(!issues.iter().any(|i| i["file"] == "other.tsx"));
+        assert!(report["pictures"][0].get("tree").is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn snapshot_reports_script_error_with_line_and_no_picture() -> Result<()> {
+        let folder = Folder::new(
+            "snapshot-error",
+            "export default { render() {\n throw new Error('bad screen');\n} };",
+        )?;
+        let output = folder.command().output()?;
+        let report: Value = serde_json::from_slice(&output.stdout)?;
+        assert_eq!(output.status.code(), Some(1), "{report}");
+        assert_eq!(report["pictures"], json!([]));
+        assert_eq!(report["findings"][0]["line"], 2, "{report}");
+        assert!(
+            report["findings"][0]["message"]
+                .as_str()
+                .is_some_and(|s| s.contains("bad screen"))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn snapshot_preserves_state_and_suggests_the_catalog_prop() -> Result<()> {
+        let folder = Folder::new(
+            "snapshot-prop",
+            r#"const preview = require("@hobel/preview");
+export default { render() { return <col key="page">
+  <button key="send" label={preview.state()} lable="typo" />
+</col>; } };"#,
+        )?;
+        let output = folder
+            .command()
+            .args([
+                "--size",
+                "390x844@3",
+                "--size",
+                "900x700",
+                "--tree",
+                "--state",
+                "Ready",
+            ])
+            .output()?;
+        let report: Value = serde_json::from_slice(&output.stdout)?;
+        assert!(output.status.success(), "{report}");
+        let pictures = report["pictures"].as_array().ok_or("missing pictures")?;
+        assert_eq!(pictures.len(), 2);
+        for (picture, expected) in pictures.iter().zip([(1170, 2532), (900, 700)]) {
+            let path = folder
+                .0
+                .join(picture["path"].as_str().ok_or("missing path")?);
+            assert_eq!(image::image_dimensions(path)?, expected);
+            let button = &picture["tree"][1];
+            assert_eq!(button["key_path"], json!(["page", "send"]), "{report}");
+            assert_eq!(button["source"]["line"], 3);
+            assert_eq!(button["text"], "Ready");
+        }
+        assert!(
+            report["findings"]
+                .as_array()
+                .is_some_and(|items| items.iter().any(|item| {
+                    item["kind"] == "unknown_prop"
+                        && item["line"] == 3
+                        && item["message"]
+                            .as_str()
+                            .is_some_and(|s| s.contains("lable") && s.contains("label"))
+                })),
+            "{report}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    fn snapshot_matches_the_app_screenshot_at_phone_scale() -> Result<()> {
+        const SOURCE: &str = r#"export default { render() { return <col pad={16} gap={10}>
+          <text>Project setup</text><button key="save" label="Save" />
+        </col>; } };"#;
+        struct Screen(PreviewSurface<Screen>);
+        fn init() -> Screen {
+            Screen(PreviewSurface::from_sources(
+                Sources::new().with("init.tsx", SOURCE).entry("init.tsx"),
+                Viewport::phone(),
+                SurfaceOptions::new(),
+            ))
+        }
+        fn view(s: &Screen, cx: &mut Cx<Screen>) -> El {
+            s.0.view(cx)
+        }
+        let folder = Folder::new("snapshot-pixels", SOURCE)?;
+        let reference = folder.0.join("reference.png");
+        App::new(AppSpec::new("Reference", (390.0, 844.0), init, view))
+            .args([
+                "--snap".into(),
+                reference.to_string_lossy().into_owned(),
+                "--scale".into(),
+                "3".into(),
+                "--theme".into(),
+                "light".into(),
+                "--settle".into(),
+            ])
+            .try_run()?;
+        let output = folder
+            .command()
+            .args(["--size", "390x844@3", "--light"])
+            .output()?;
+        let report: Value = serde_json::from_slice(&output.stdout)?;
+        assert!(output.status.success(), "{report}");
+        let pixels = image::open(
+            folder.0.join(
+                report["pictures"][0]["path"]
+                    .as_str()
+                    .ok_or("missing PNG")?,
+            ),
+        )?
+        .into_rgba8();
+        let expected = image::open(reference)?.into_rgba8();
+        assert_eq!(pixels.dimensions(), (1170, 2532));
+        assert_eq!(pixels.dimensions(), expected.dimensions());
+        let max_delta = pixels
+            .as_raw()
+            .iter()
+            .zip(expected.as_raw())
+            .map(|(a, b)| a.abs_diff(*b))
+            .max();
+        assert_eq!(max_delta, Some(0));
+        Ok(())
+    }
+}

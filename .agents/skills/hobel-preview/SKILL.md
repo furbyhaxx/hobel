@@ -51,6 +51,7 @@ For Rust app edits using `Hobel.toml`, `watch_dev_reload` or `dev_literal!`, use
 - Connect to `GET /api/events`. On `connected`, fetch `GET /api/bundle` if the revision is new. Each SSE `reload` carries a full bundle. No other endpoints are available.
 - Inspect `errors[path]` (`line`, `column`, `message`) before applying a bundle. Healthy scripts still have `bytecode`, and `.toml`, `.json`, `.md` are text in `files`. Headless `error` stays null even when `errors` is nonempty. The browser player gets the first error in `error`.
 - `hobel preview ./round1 --emit-bundle preview.bundle --no-watch` writes one headless bundle and exits. `hobel --version --json` returns `version`, the full build `rev` (null if unknown), and the bundle `format`.
+- `hobel preview ./round1 --snapshot pictures --entry init.tsx --size 390x844@3 --size 1440x900 --dark --state empty --tree --json` writes native PNGs without a server or browser. Read the single JSON object: `pictures[].tree` has JSX keys, bounds in points, text and source locations; `findings` reports script errors, unknown tags or props, missing list keys, overflow, labels, phone target sizes and contrast. Fix findings even on exit 0; exit 1 means no picture. On Ubuntu without a GPU install `mesa-vulkan-drivers` and `libvulkan1`.
 
 ## Pick a rendered JSX element
 

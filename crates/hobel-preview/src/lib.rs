@@ -21,6 +21,8 @@ mod catalog;
 mod js_api;
 #[cfg(feature = "player")]
 mod player;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod snapshot;
 mod store;
 mod surface;
 mod theme;

@@ -43,15 +43,17 @@ pub struct Picked {
 }
 
 impl Picked {
-    fn from_hit(hit: &hobel::Picked, key: &str) -> Self {
-        let origin = hit.data::<JsxSource>();
-        let key_path = hit
-            .path()
-            .split('/')
+    pub(crate) fn path_in(path: &str, key: &str) -> Vec<String> {
+        path.split('/')
             .skip_while(|segment| *segment != key)
             .skip(3)
             .map(str::to_owned)
-            .collect();
+            .collect()
+    }
+
+    fn from_hit(hit: &hobel::Picked, key: &str) -> Self {
+        let origin = hit.data::<JsxSource>();
+        let key_path = Self::path_in(hit.path(), key);
         Self {
             key_path,
             rect: hit.rect(),

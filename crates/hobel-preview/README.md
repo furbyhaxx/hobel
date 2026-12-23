@@ -48,6 +48,10 @@ fn main() {
 - Scripts reach your app only through `@hobel/preview`: implement `PreviewHost` (`submit`, `draft`, `notify`, `state`) and pass it in `SurfaceOptions::host`. `require("fs")` and any other module fail with "module not found".
 - `Viewport` sets the size in points, pixel ratio, platform (`preview.viewport()`), dark appearance, text size (scales the built-in widgets' type), and safe-area insets.
 
+### Render a snapshot
+
+`hobel preview examples/preview-surfaces --entry screen.tsx --snapshot pictures --size 390x844@3 --tree --json` renders the same surface without a window, server or browser. Repeat `--size` for more outputs, pass `--dark` for dark mode and `--state empty` to make `preview.state()` return `"empty"`. Read `pictures[].tree` for source positions and bounds in points, and `findings` for script, layout and accessibility issues. Native Rust callers can use `snapshot::capture` directly.
+
 ### Pick a JSX element
 
 With a runtime, call `surface.pick(PickPoint::new(runtime, [x, y]))` to query the last presented frame synchronously.

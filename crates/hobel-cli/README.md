@@ -147,6 +147,19 @@ hobel preview --catalog
 - Built-in widgets cover `hobel-kit`, `hobel-theme-opencode`, `hobel-fluent`, `hobel-islands`, Markdown, Mermaid, and Charts. Add custom TSX components via `--widgets <file>` (imported as `@hobel/widgets`) or custom Rust widgets & themes by building a thin crate on `hobel-preview` (`PreviewApp::with_widget` / `with_theme`) and passing `--player <pkg>`.
 - Calling `await require("@hobel/preview").submit(payload)` appends a timestamped JSONL record to `--answers` (`POST /api/answers`).
 
+### Render a preview without a server
+
+```sh
+hobel preview examples/preview-surfaces --entry screen.tsx --snapshot pictures \
+  --size 390x844@3 --size 1440x900 --dark --state empty --tree --json
+```
+
+Each size is in points. The first PNG is 1170×2532 pixels. The shorter side below 600 points selects the phone preset, including its safe area. The default is a light 1440×900 desktop at 1×. Scripts read the named state with `preview.state()`.
+
+`--json` prints one object, not an event stream. `pictures` lists `path`, `size`, pixel `width` and `height`, plus `tree` when requested. Each tree entry contains `key_path`, `tag`, `[left, top, width, height]` in points, `text` and `source` (file, one-based line and UTF-16 column). `findings` identifies overflow, missing labels, phone controls under 44 points, text contrast below 4.5:1, script errors, misspelled tags and props, and missing list keys. The command exits 0 if it wrote any picture, 1 if it wrote none.
+
+Snapshots use the native offscreen renderer, not a browser or Cargo child. On Ubuntu without a GPU, install `mesa-vulkan-drivers` and `libvulkan1`. Windows can use D3D12 WARP. The `snapshot` feature is on by default; `--no-default-features` builds a CLI without preview rendering.
+
 ### Drive a preview from another program
 
 ```sh

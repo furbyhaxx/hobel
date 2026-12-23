@@ -146,6 +146,10 @@ pub use sources::Sources;
 pub use sources::precompile_module;
 #[cfg(feature = "compiler")]
 pub use sources::precompile_module_stripped;
+#[cfg(feature = "compiler")]
+pub use transform::inspect::JsxOpening;
+#[cfg(feature = "compiler")]
+pub use transform::inspect::inspect_jsx;
 #[cfg(feature = "runtime")]
 pub use ui::Palette;
 #[cfg(feature = "runtime")]

@@ -1943,6 +1943,7 @@ dependencies = [
  "ctrlc",
  "getrandom 0.4.3",
  "hobel",
+ "hobel-preview",
  "hobel-script",
  "image",
  "libc",

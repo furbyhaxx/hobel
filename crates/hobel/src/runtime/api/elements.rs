@@ -10,6 +10,11 @@ impl<S: 'static> Runtime<S> {
     #[inline(always)]
     pub fn elements(&self) -> Vec<ElementInfo> { self.core().elements() }
 
+    /// Values attached directly with [`El::data`], indexed by full element path.
+    pub fn element_data<T: std::any::Any>(&self) -> impl Iterator<Item = (&str, &T)> {
+        self.core().element_data()
+    }
+
     #[inline(always)]
     pub fn matched_handovers(&self) -> Vec<MatchedHandover> { self.core().matched_handovers() }
 
