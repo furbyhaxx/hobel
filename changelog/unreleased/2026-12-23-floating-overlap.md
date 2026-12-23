@@ -1,0 +1,1 @@
+- **`TestApp::a11y_issues` accepts a floating button over scrolling rows:** a control without a hit outset that stays put while a list scrolls under it no longer counts as `HitAreasOverlap`. Overlaps inside one scroll view are still reported.

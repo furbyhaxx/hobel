@@ -2,7 +2,7 @@
 //! overlap checks, and that nothing is drawn differently.
 
 use hobel::test::{A11yIssueKind, TestApp};
-use hobel::{Color, Cx, El, Key, col, el, row};
+use hobel::{Color, Cx, El, Key, ScrollSpec, col, el, row};
 
 fn icon(key: &'static str, outset: f32) -> El {
     let icon = el().key(key).role("button").label(key).size(20.0, 20.0).on_press(|_: &mut ()| {});
@@ -83,6 +83,21 @@ fn hit_areas_that_overlap_another_control_are_an_issue_of_their_own() {
     );
     let shown = issues.iter().find(|i| i.key.as_deref() == Some("close-a")).unwrap().to_string();
     assert!(shown.contains("close-a") && shown.contains("close-b") && shown.contains("8.0x44.0"), "{shown}");
+}
+
+#[test]
+fn a_floating_button_over_scrolling_rows_is_no_overlap() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let rows = (0..30).map(|i| {
+            row().key(format!("row-{i}")).w_full().h(60.0).justify_end().center_y().pr(20.0).child(
+                el().key(format!("tick-{i}")).role("checkbox").label(format!("tick {i}")).size(20.0, 20.0).hit_outset(12.0).on_press(|_: &mut ()| {}),
+            )
+        });
+        let list = col().key("list").w_full().h_full().scroll(ScrollSpec::default()).children(rows);
+        let add = el().key("add").role("button").label("add").size(56.0, 56.0).on_press(|_: &mut ()| {});
+        col().w_full().h_full().child(list).child(add.pin(None, None, Some(16.0), Some(16.0)))
+    }
+    assert_eq!(TestApp::phone((), view).a11y_issues(), []);
 }
 
 fn rgb(r: f32, g: f32, b: f32) -> Color {
