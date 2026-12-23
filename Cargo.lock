@@ -6259,6 +6259,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "web-frame"
+version = "0.0.29"
+dependencies = [
+ "hobel",
+ "hobel-kit",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "web-hello"
 version = "0.0.29"
 dependencies = [
