@@ -8,7 +8,7 @@ Read this reference when choosing a design system, theming with `Kit`, picking `
 | --- | --- | --- |
 | Any app of its own (desktop, phone, tablet, web) | `hobel-kit` with `Brand::new(hue)` and `BRAND.kit(cx.system_dark(), cx)` | One hue gives colours, type, corners and control sizes for light, dark, touch and high contrast. This is what `hobel create` sets up. |
 | A palette that is already fixed | `Kit::from_palette(PaletteSeed { bg, fg, accent })` | Derives the other colours from three. Control sizes stay the kit's defaults. |
-| Gallery or tool with no look of its own | `Kit::for_cx(cx.system_dark(), cx)` | Neutral grey. |
+| Gallery or tool with no look of its own | `Kit::for_cx(cx.system_dark(), cx)` | Neutral grey with touch sizing. Reserve `Kit::neutral(dark)` for tests and code without a `Cx`. |
 | Windows / Fluent 2 desktop workspace | `hobel-fluent` (load skill `hobel-fluent`) | Fluent 2 visual tokens, `TitleBar`, `NavigationView`, `CommandBar`/`Ribbon`, `DataGrid`, Windows Mica/Acrylic. |
 | OpenCode aesthetic reference | `themes/opencode` (`hobel-theme-opencode`) | Reference external theme crate proving how brand tokens, fonts, and SVG icons plug into `Kit`. |
 
@@ -22,7 +22,7 @@ Read this reference when choosing a design system, theming with `Kit`, picking `
 ## `hobel-kit` component selection guide
 
 ### Controls and forms
-- **Actions:** `Button` (variants + 5 `ControlSize`s, optional `.shortcut(..)`), `IconButton` (always pass `.label(..)`), `FloatingActionButton`, `ProgressButton`.
+- **Actions:** `Button`, `IconButton`, `FloatingActionButton`, `ProgressButton`. `Button` and `IconButton` take `.control_size(ControlSize::Regular)` or another of five sizes. Name each icon button with `.label(..)` or `.help(..)`. Help doubles as a tooltip. With both, the label is the name and help is the description.
 - **Selection:** `Switch` (compact/standard/`.flat()`), `Checkbox` (supports tri-state mixed), `RadioGroup`/`RadioItem`, `SegmentedControl` (`.as_tabs()`), `Slider`, `Chip` (`ChipVariant::Filter`, etc.).
 - **Text & structured input:** `TextInput` and `TextArea` (wrapping `hobel::TextEdit` with marks, `Mark::Pill` chips, `.password_reveal()`, `.plain()`), wrapped in `Field` + `FieldBinding` for labels, helper text, and validation (prefer `Field` + `TextInput` over legacy `TextField`). Also `NumberField` (stepper + scrub), `DateField`/`DatePicker`/`MonthGrid`, `TimeField`/`TimePickerState`/`DateTimeField`, `ColorPicker`/`ColorFields`, `SearchBar`, `ShortcutRecorder`.
 

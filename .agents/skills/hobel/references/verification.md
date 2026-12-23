@@ -5,7 +5,7 @@ Read this reference when writing widget tests, capturing screenshots or motion s
 ## Verification ladder (cheapest first)
 
 1. **Pins & `Hobel.toml`:** `hobel check --pins-only` (or `hobel check --audit`).
-2. **Static performance audit:** `hobel audit --strict` — scans `.rs` files (skipping tests/benches) for blocking UI-thread calls, pre-built `.virtualize`, unconditional `<= 33 ms` `wake_after`, whole-rect `.layout()` / `.window_layout()`, missing `live_only()`, hover kept in state, and unbounded static map caches.
+2. **Static performance audit:** `hobel audit --strict` scans `.rs` files (skipping tests/benches) for blocking UI-thread calls, pre-built `.virtualize`, unconditional `<= 33 ms` `wake_after`, whole-rect `.layout()` / `.window_layout()`, missing `live_only()`, hover styling stored in state, and unbounded static map caches. A chart readout or a menu's active row needs a state update. Never add `live_only()` to suppress a finding when the view needs to change.
 3. **In-process headless tests (`TestApp`):** `hobel test --headless` (enforces `HOBEL_PAINT_KEEP_STRICT=1` and `HOBEL_ALLOW_NO_GPU=1` on GPU-less hosts).
 4. **Headless PNG + tree verification:** `hobel screenshot -o preview.png --tree` or running the binary with `--snap`/`--tree`/`--script`/`--strip`, then **visually inspecting the rendered PNG**.
 5. **Live surface verification:** `hobel run`, `hobel run --mobile phone`, `HOBEL_INSPECT=1` + `hobel inspect`, `hobel run -d web`, or `hobel run -d android`.

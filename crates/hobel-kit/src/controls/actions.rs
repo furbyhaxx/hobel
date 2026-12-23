@@ -469,7 +469,7 @@ pub enum IconButtonVariant {
     GhostMuted,
 }
 
-/// A square icon-only button: `IconButton::new(&icons::PLUS).build(&kit)`.
+/// A square icon-only button: `IconButton::new(&icons::PLUS).label("Add").build(&kit)`.
 ///
 /// Per-[`ControlSize`] dimensions, corner radii and glyph sizes default to
 /// [`IconButtonMetrics::kit`](crate::IconButtonMetrics::kit) and can be themed via

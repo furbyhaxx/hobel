@@ -31,7 +31,7 @@ struct State {
 }
 
 fn view(_: &State, cx: &mut Cx<State>) -> El {
-    let k = Kit::neutral(cx.system_dark());
+    let k = Kit::for_cx(cx.system_dark(), cx);
     col().w_full().h_full().fill(k.c.page).child(
         col().w_full().h_full().scroll(ScrollSpec { stick_bottom: false })
             .child(col().w_full().padding(24.0).child(Markdown::new(DOC).build(&k))),

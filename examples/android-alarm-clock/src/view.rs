@@ -6,7 +6,7 @@ use crate::model::{Draft, Sound};
 use crate::{Clock, Page, editor, one_minute, refresh, save, unit_action};
 
 pub(crate) fn view(s: &Clock, cx: &mut Cx<Clock>) -> El {
-    let k = Kit::neutral(cx.system_dark());
+    let k = Kit::for_cx(cx.system_dark(), cx);
     let [top, right, bottom, left] = cx.safe_area();
     let content = match &s.page {
         Page::List => list(s, &k).key("alarms"),

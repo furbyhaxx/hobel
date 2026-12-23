@@ -1,0 +1,1 @@
+- `hobel audit` accepts chart and hover-card callbacks that report the hovered item. The examples now size controls for touch, and the CLI's fallback pin list and published setup instructions include the Unix and Android accessibility patches.

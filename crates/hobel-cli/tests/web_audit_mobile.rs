@@ -159,7 +159,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     tx.wake_after(Duration::from_millis(16));
     let list = col().virtualize(40.0).child(text("row"));
     list.on_layout(|_, _| {})
-        .on_hover(|_, _| {})
+        .on_hover(|_| {})
 }
 
 #[cfg(test)]
@@ -196,7 +196,12 @@ mod tests {
         r#"
 fn view(s: &State, cx: &mut Cx<State>) -> El {
     let _size = cx.layout_size("box");
-    col().on_layout_tx(|_, _, tx| { tx.live_only(); })
+    let panel = col().on_layout_tx(|_, _, tx| { tx.live_only(); });
+    let chart = BarChart::new().hovered(s.bar).on_hover(|s: &mut State, bar| s.bar = bar);
+    let card = HoverCard::new("preview").on_hover(
+        move |s: &mut State, over| s.open = over,
+    );
+    panel.child(chart.build(k)).child(card.build(k))
 }
 "#,
         &mut clean,

@@ -102,7 +102,7 @@ const DEMOS: &[(&str, fn())] = &[
 ];
 
 pub(crate) fn view(s: &Hub, cx: &mut Cx<Hub>) -> El {
-    let k = Kit::neutral(cx.system_dark());
+    let k = Kit::for_cx(cx.system_dark(), cx);
     if cx.is_round_screen() {
         let (w, h) = cx.window_size();
         return hobel_kit::WearScaffold::new()

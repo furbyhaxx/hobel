@@ -68,7 +68,11 @@ function flush(   i, j, n, v, only, uses, win, cond, ms, evicts, entry) {
     if (!evicts && L[i] ~ /static .*(HashMap|BTreeMap)/) hit("static map cache with no eviction in file", i)
     if (L[i] ~ /\.window_layout\(/) hit("window_layout read (re-runs each scroll frame)", i)
     if (L[i] ~ /\.on_(layout|drawn_layout)(_tx)?(::<[^>]*>)?\(/ && !near(i, 0, 8, "live_only")) hit("layout handler without live_only", i)
-    if (L[i] ~ /\.on_hover(_change)?(::<[^>]*>)?\(/ && !near(i, 0, 6, "live_only")) hit("hover kept in state", i)
+    if (L[i] ~ /\.on_hover(_change)?(::<[^>]*>)?\(/ && !near(i, 0, 6, "live_only")) {
+      n = L[i]
+      if (n ~ /\.on_hover\([ \t]*$/) n = n L[i+1]
+      if (n !~ /\.on_hover\([ \t]*(move[ \t]+)?\|[^|]*,[ \t]*[^|, \t][^|]*\|/) hit("hover kept in state", i)
+    }
     if (L[i] ~ /scroll_to_instant\(/ && near(i, 10, 10, "wake_after\\(")) hit("instant scroll stepped by wake_after", i)
   }
 }

@@ -379,7 +379,8 @@ export function FastAppsView() {
             </li>
             <li>
               <code>window_layout(</code>; <code>on_layout</code>, <code>on_drawn_layout</code>,{" "}
-              <code>on_hover</code> or <code>on_hover_change</code> with no <code>live_only</code> just after; and{" "}
+              <code>on_hover</code> or <code>on_hover_change</code> with no <code>live_only</code> just after
+              (except two-argument <code>on_hover</code> callbacks such as chart readouts); and{" "}
               <code>scroll_to_instant</code> near a <code>wake_after</code>.
             </li>
           </ul>

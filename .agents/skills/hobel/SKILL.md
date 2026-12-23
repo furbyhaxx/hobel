@@ -21,7 +21,7 @@ Work in this order. Steps 1 to 3 make it right, step 4 proves it.
 
 ## 1. Decide what the app is
 
-A vague request is normal. Don't ask and don't stall: decide these seven things, write them at the top of the app's `README.md`, and name them in your final report.
+A vague request is normal. Make reversible design choices yourself. Record the following seven decisions in the app's `README.md`. Ask before doing anything that needs access to a real account or service.
 
 1. **Person and moment.** One sentence: who opens it, when, to do what.
 2. **The thing.** The noun the app is about (habit, server, book) and its 3 to 6 fields.
@@ -29,7 +29,7 @@ A vague request is normal. Don't ask and don't stall: decide these seven things,
 4. **Main action.** One verb and noun: "Add habit". It becomes `primary_action`.
 5. **What makes it worth opening twice.** A streak, a total, a chart, "continue where you left off". It goes on the first screen.
 6. **Look.** A hue that fits the subject, corners (`Sharp` tools, `Soft` most apps, `Round` friendly), and one icon as the mark. Never keep the starter's green and sprout.
-7. **Data.** What stays on the device and what comes from a server. Build the real client. Without an account to test with, the scenes use sample data and the app opens on a real connect screen.
+7. **Data.** What stays on the device and what comes from a server. Build the real client. Use sample data in scenes and a real connect screen at launch. Never search other projects, preferences, logs or session history for credentials. Test with a local fixture or a test account the user explicitly supplied for this purpose.
 
 ## 2. Turn the starter into it
 
@@ -39,7 +39,7 @@ hobel create my-app          # desktop, Android, web and iOS; --platforms narrow
 cd my-app && hobel review    # builds, then writes pictures to target/hobel-review/
 ```
 
-Read `src/` once (about 700 lines), then change the files in this order and run `cargo check` after each:
+Read `src/` once. Change these files together, then compile with `hobel review`. Use `cargo check` for a quick compiler pass when you don't need pictures.
 
 | File | What you do |
 | --- | --- |
@@ -74,7 +74,7 @@ Pick blocks by what the screen is for. Signatures are in [api-index.md](referenc
 - **Every state is designed:** empty, one entry, many, long text, loading, failed. Each gets a scene.
 - **Words are the app's:** "Add habit", "3 of 5 done today", "Tomorrow, 07:30". No "Submit", "Item", "Data", raw timestamps, ids or enum names. Errors say what happened and what to do.
 - **Everything visible works.** No dead buttons, no "coming soon", no fake values. Cut a feature rather than fake it.
-- **Anything icon-only has a label**, and every custom pressable has `.role("button").label(..)`.
+- **Name every icon button.** Use `.label("Add habit")` or `.help("Add habit")` for a tooltip too. With both, the label names the action and help gives extra detail. Give custom pressables `.role("button").label(..)`.
 
 ## 4. Review until it is right
 
@@ -103,6 +103,8 @@ hobel build apk                                      # needs the Android SDK; `h
 ```
 
 Report what works, what you decided, and anything you could not check.
+
+The review matrix simulates sizes and themes. It can't prove a native keyboard, Back gesture, browser or media backend works. Exercise the main flow on the requested targets and name the ones you couldn't run.
 
 ## Look it up, don't search for it
 

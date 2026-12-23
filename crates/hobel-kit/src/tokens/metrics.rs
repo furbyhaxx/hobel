@@ -89,7 +89,7 @@ impl ButtonMetrics {
 ///     large: ib(36.0, 10.0, 18.0),
 ///     extra_large: ib(40.0, 10.0, 20.0),
 /// });
-/// let _ = IconButton::new(k.glyph.close).control_size(ControlSize::Regular).build(&k);
+/// let _ = IconButton::new(k.glyph.close).label("Close").control_size(ControlSize::Regular).build(&k);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct IconButtonMetrics {

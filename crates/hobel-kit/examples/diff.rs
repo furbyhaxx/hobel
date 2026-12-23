@@ -220,7 +220,7 @@ fn init() -> Review {
 }
 
 fn view(s: &Review, cx: &mut Cx<Review>) -> El {
-    let k = Kit::neutral(cx.system_dark());
+    let k = Kit::for_cx(cx.system_dark(), cx);
     let split = s.diff.mode() == DiffMode::Split;
     let modes = SegmentedControl::new(&["Unified", "Split"], Some(split as usize)).width(Some(160.0)).on_pick(
         |s: &mut Review, i, tx: &mut Tx| {

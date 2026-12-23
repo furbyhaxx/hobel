@@ -15,6 +15,8 @@ Complete screens and data code to copy and rename. Every Rust block compiles in 
 
 ## Data from a server
 
+Test against a local fixture first. Include connection, loading, populated, empty, expired session and retry scenes. Use invented account details. Keep real tokens out of scenes, screenshots, URLs, logs and source control.
+
 `ehttp` is one client for desktop, Android and web. Add it with `cargo add ehttp --no-default-features --features rustls-ring`. Keep an `AppHandle<State>` in the state (from `app.handle()` in `start`, handed over in `on_ready`).
 
 ```rust
@@ -179,7 +181,7 @@ Create the cache in `AppSpec::setup`, which hands you the waker: `setup: Some(|s
 
 ## Playing audio
 
-`Player` streams a URL or file on every platform. Keep it in the state, show its time, and put the bar into `Scaffold::bottom_bar` so it stays while people browse.
+Keep `Player::audio` in the state, show its time, and put the bar into `Scaffold::bottom_bar` so it stays while people browse. Desktop and Android have native playback. Web needs `web-video` (on by default), a user gesture and a same-origin or CORS-enabled URL without custom headers. iOS has no playback backend yet. Handle `PlayerState::Failed` and tell people when playback is unavailable.
 
 ```rust
 use hobel::{col, row, text, El, Player, Tx};

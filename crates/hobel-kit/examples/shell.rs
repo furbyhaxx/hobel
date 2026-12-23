@@ -267,7 +267,7 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
     if s.page {
         return settings_page(cx.system_dark(), cx.titlebar_inset());
     }
-    let k = Kit::neutral(cx.system_dark());
+    let k = Kit::for_cx(cx.system_dark(), cx);
     let c = &k.c;
     let title = s.sessions.iter().find(|x| x.id == s.selected).map_or("", |x| x.title.as_str());
     let line = |t: &str, ink| text(t.to_owned()).font(k.ty.body).color(ink).wrap();

@@ -15,7 +15,9 @@ const FALLBACK_PATCHES: &[&str] = &[
     "parley_engine",
     "accesskit_windows",
     "accesskit_atspi_common",
+    "accesskit_unix",
     "accesskit_macos",
+    "accesskit_android",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
