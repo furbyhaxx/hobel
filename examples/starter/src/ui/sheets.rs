@@ -11,7 +11,6 @@ pub fn mount(s: &State, k: &Kit, cx: &mut Cx<State>) {
         .label("Title")
         .placeholder("What do you want to get done?")
         .on_edit(|s: &mut State| &mut s.draft_title)
-        .on_submit(|s: &mut State, tx| s.add_plan(tx))
         .build(k);
     let note = TextArea::new(&s.draft_note)
         .label("Note")
@@ -38,6 +37,6 @@ pub fn mount(s: &State, k: &Kit, cx: &mut Cx<State>) {
         .open(s.sheet == Sheet::ConfirmReset)
         .on_close(|s: &mut State| s.sheet = Sheet::None)
         .secondary(Button::new("Keep them").on_press(|s: &mut State| s.sheet = Sheet::None))
-        .primary_tx("Delete all", true, |s: &mut State, tx| s.reset(tx))
+        .destructive_tx("Delete all", |s: &mut State, tx| s.reset(tx))
         .mount(k, cx);
 }

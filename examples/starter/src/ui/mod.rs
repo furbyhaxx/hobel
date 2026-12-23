@@ -8,9 +8,9 @@ mod today;
 
 use hobel::{Cx, El};
 use hobel_icons as icons;
-use hobel_kit::{Adaptive, NavDestination, NavigationBar, Scaffold, SIDEBAR_BREAKPOINT};
+use hobel_kit::{Adaptive, NavDestination, NavigationBar, Scaffold, ToastNotice, SIDEBAR_BREAKPOINT};
 
-use crate::app::{Sheet, State, Tab};
+use crate::app::{State, Tab};
 use crate::model::{Appearance, Data};
 use crate::theme;
 
@@ -32,6 +32,11 @@ pub const SCENES: &[(&str, fn(&mut State))] = &[
     ("new-plan", |s| {
         s.loaded(Data::sample(), None);
         s.start_plan();
+    }),
+    ("deleted", |s| {
+        s.loaded(Data::sample(), None);
+        s.tab = Tab::Plans;
+        s.toasts.stage(ToastNotice::new("Deleted “Water the plants”").action("Undo", |_, _| {}).duration(Some(8.0)));
     }),
     ("empty", |s| {
         s.loaded(Data::default(), None);
@@ -58,7 +63,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     if open > 0 {
         plans = plans.badge(open.to_string());
     }
-    let mut shell = Scaffold::new(screen).navigation(
+    let mut shell = Scaffold::new(screen).toasts(s.toasts.build(&k, |s| &mut s.toasts)).navigation(
         NavigationBar::new("Main", s.tab.id())
             .docked()
             .brand(theme::APP_NAME, theme::APP_MARK)
@@ -71,10 +76,6 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     if !phone || (s.tab != Tab::Settings && s.open_plan.is_none()) {
         shell = shell.primary_action("New plan", &icons::PLUS, State::start_plan);
     }
-
     sheets::mount(s, &k, cx);
-    if s.sheet == Sheet::None {
-        s.toasts.mount(&k, cx, if phone { 64.0 } else { 0.0 }, |s| &mut s.toasts);
-    }
     shell.build(&k, cx)
 }

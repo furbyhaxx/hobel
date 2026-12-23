@@ -76,9 +76,10 @@ impl State {
         self.open_plan = Some(id);
     }
 
+    /// Opens the form with new fields, so neither the last plan's text nor its undo steps come back.
     pub fn start_plan(&mut self) {
-        self.draft_title.clear();
-        self.draft_note.clear();
+        self.draft_title = TextEdit::default();
+        self.draft_note = TextEdit::default();
         self.draft_area = self.area.unwrap_or_default();
         self.sheet = Sheet::NewPlan;
     }

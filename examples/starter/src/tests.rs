@@ -23,6 +23,13 @@ fn a_plan_is_added_opened_deleted_and_brought_back() {
     assert_eq!(app.state().data.plans.len(), before + 1);
     assert_eq!(app.state().sheet, Sheet::None);
 
+    app.click(By::role_and_name("button", "New plan"));
+    app.settle();
+    let title = &app.state().draft_title;
+    assert!(title.text.is_empty() && !title.focused, "a new form is empty and leaves the keyboard down");
+    app.press_back();
+    app.settle();
+
     app.tap_text("Water the plants");
     app.settle();
     assert_eq!(app.state().tab, Tab::Plans);
