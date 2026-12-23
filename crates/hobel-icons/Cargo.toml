@@ -1,6 +1,6 @@
 [package]
 name = "hobel-icons"
-version = "0.1.24"
+version = "0.1.25"
 edition.workspace = true
 license.workspace = true
 description = "Curated Lucide vector icon catalog for Hobel apps."
