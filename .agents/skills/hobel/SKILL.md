@@ -48,7 +48,7 @@ Read `src/` once. Change these files together, then compile with `hobel review`.
 | `src/theme.rs` | Name, id, `BRAND` hue and corners, mark, category icons and colours. |
 | `src/ui/*.rs` | One file per screen, from the blocks below. Delete the starter's plans. |
 | `src/ui/mod.rs` | Destinations, and `SCENES`: each screen, an open detail, each form, the empty state, loading and error if there are any. |
-| `src/tests.rs` | The main flow, and keep the accessibility test over all scenes. |
+| `src/tests.rs` | Write and run the main flow as soon as the first screen works. Keep the accessibility test over all scenes. |
 
 Pick blocks by what the screen is for. Signatures are in [api-index.md](references/api-index.md), complete screens in [recipes.md](references/recipes.md).
 
@@ -76,6 +76,8 @@ Pick blocks by what the screen is for. Signatures are in [api-index.md](referenc
 - **Everything visible works.** No dead buttons, no "coming soon", no fake values. Cut a feature rather than fake it.
 - **Name every icon button.** Use `.label("Add habit")` or `.help("Add habit")` for a tooltip too. With both, the label names the action and help gives extra detail. Give custom pressables `.role("button").label(..)`.
 - **Leave room for fingers.** Allow at least 44 pt per segment on touch devices, plus padding on the container. If the choices don't fit, use wrapping chips or `Select`. A `Button::new("Save")` already has a name. Handlers outlive the view: move an owned id into the closure and look up the item in `s`.
+
+Run `cargo test --lib` before taking pictures. Start at launch, tap the main action, submit the form, and check where the result appears. Use the accessible names from the screen, including counts and subtitles. When a selector misses, read its candidate list. Scroll to an offscreen action before tapping it. Test Back and Undo where available. A scene that opens directly on the result can't prove the action works.
 
 ## 4. Review until it is right
 
