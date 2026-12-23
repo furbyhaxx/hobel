@@ -856,7 +856,7 @@ tx.share(ShareRequest::text("Sketch").file(ShareFile::from_bytes("sketch.png", "
 
 Use `Tx::share_then` if you need the result. Android opens its chooser with read-only attachment URIs, backed by up to 512 cached files and 128 MiB. A later share clears files more than a day old. The web uses the browser's file-share support when available. Desktop and headless runs return `ShareResult::Unsupported`.
 
-Run `scripts/android-app my-app --share-target` to appear in the Android chooser for `text/plain` and `image/*`. Repeat `--share-target application/pdf` to add another type. Handle the launch share and later shares with `App::on_receive_share(|state, content, tx| ...)`. Read `content.files()` on a worker or with `FileHandle::read`; copy the contents if you need to keep them after the URI grant expires.
+Run `scripts/android-app my-app --share-target` to appear in the Android chooser for `text/plain` and `image/*`. Repeat `--share-target application/pdf` to add another type. Handle the launch share and later shares with `App::on_receive_share(|state, content, tx| ...)`. Read `content.files()` on a worker or with `FileHandle::read`; copy the contents if you need to keep them after the URI grant expires. `FileHandle::name` is what the sending app calls the file. Hobel replaces slashes and control characters in it, as it does for picked files and folders, so joining it to one of your folders stays inside that folder.
 
 In a custom activity, forward send intents to the default `HobelActivity` or use its share intent filters with the default host. AAR builds already declare `HobelCaptureProvider`, which also serves outgoing attachments.
 

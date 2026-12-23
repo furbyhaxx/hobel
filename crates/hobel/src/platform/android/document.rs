@@ -133,7 +133,7 @@ pub(crate) fn reopen_file(name: String, uri: String) -> Option<crate::FileHandle
     }
     let bridge = host::view_bridge_global()?;
     let display = if name.is_empty() {
-        super::picker::fallback_display_name(&uri)
+        super::picker::document_name("", &uri)
     } else {
         name
     };

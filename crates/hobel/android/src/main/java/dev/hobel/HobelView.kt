@@ -1004,8 +1004,17 @@ open class HobelView(
         } catch (_: RuntimeException) { false }
     }
 
-    internal fun deliverIncomingShare(text: String?, subject: String?, mime: String?, uris: Array<String>) {
-        nativeReceiveShare(text, subject, mime, uris)
+    /** Delivers what another app shared, once that app has named its files off the UI thread. */
+    internal fun deliverIncomingShare(text: String?, subject: String?, mime: String?, uris: List<Uri>) {
+        val uriStrings = Array(uris.size) { i -> uris[i].toString() }
+        if (uris.isEmpty()) {
+            nativeReceiveShare(text, subject, mime, uriStrings, uriStrings)
+            return
+        }
+        Thread({
+            val names = Array(uris.size) { i -> queryDisplayName(uris[i]) }
+            mainHandler.post { nativeReceiveShare(text, subject, mime, uriStrings, names) }
+        }, "hobel-share-names").start()
     }
 
     fun postAuthSession(id: Long, url: String): Boolean = mainHandler.post {
@@ -1338,7 +1347,7 @@ open class HobelView(
         if (nativeOpenUrl(url)) authSession.consumed()
     }
 
-    /** Returns true if Hobel consumed Back (routed as Escape); false lets the Activity go back. */
+    /** Returns true if Hobel consumed Back (an Escape to the app, marked as Back); false lets the Activity go back. */
     fun handleBack(): Boolean {
         if (!keyboardShown()) return nativeBack()
         hideKeyboard()
@@ -1425,7 +1434,7 @@ open class HobelView(
     private external fun nativeAttachMediaContext(context: Context)
     private external fun nativeAuthSessionResult(id: Long, code: Int, message: String?)
     private external fun nativeFolderPicked(id: Long, uri: String, name: String)
-    private external fun nativeReceiveShare(text: String?, subject: String?, mime: String?, uris: Array<String>)
+    private external fun nativeReceiveShare(text: String?, subject: String?, mime: String?, uris: Array<String>, names: Array<String>)
     private external fun nativeShareResult(id: Long, error: String?)
 
     private external fun nativeInit(

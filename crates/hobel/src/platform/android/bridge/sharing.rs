@@ -7,7 +7,7 @@ use std::sync::Arc;
 use jni_sys::{JNIEnv, JNINativeMethod, jlong, jobject, jobjectArray, jsize, jstring, jvalue};
 
 use crate::share::{ShareRequest, ShareResult, SharedContent, incoming::INBOX};
-use crate::platform::android::{document::{Document, read_jstring_array}, host, jni_strings::to_jstring_array, picker::fallback_display_name, system_api::with_view};
+use crate::platform::android::{document::{Document, read_jstring_array}, host, jni_strings::to_jstring_array, picker::document_name, system_api::with_view};
 
 use super::{LocalFrame, from_jstring, jni_clear_exception, jni_delete_local_ref, jni_guard, jni_method, to_jstring};
 
@@ -80,7 +80,7 @@ unsafe fn byte_arrays(env: *mut JNIEnv, request: &ShareRequest) -> Option<jobjec
 pub(in crate::platform::android) fn native_methods() -> [JNINativeMethod; 2] {
     [
         jni_method(c"nativeShareResult", c"(JLjava/lang/String;)V", native_result as *const () as *mut c_void),
-        jni_method(c"nativeReceiveShare", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V", native_receive as *const () as *mut c_void),
+        jni_method(c"nativeReceiveShare", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)V", native_receive as *const () as *mut c_void),
     ]
 }
 
@@ -92,15 +92,15 @@ unsafe extern "system" fn native_result(env: *mut JNIEnv, _: jobject, id: jlong,
     });
 }
 
-unsafe extern "system" fn native_receive(env: *mut JNIEnv, _: jobject, text: jstring, subject: jstring, mime: jstring, uris: jobjectArray) {
+unsafe extern "system" fn native_receive(env: *mut JNIEnv, _: jobject, text: jstring, subject: jstring, mime: jstring, uris: jobjectArray, names: jobjectArray) {
     jni_guard((), || {
         let Some(view) = host::view_bridge() else { return };
         // SAFETY: ART supplies valid references for this callback, or null strings.
-        let (text, subject, mime, uris) = unsafe {
-            (from_jstring(env, text), from_jstring(env, subject), from_jstring(env, mime), read_jstring_array(env, uris))
+        let (text, subject, mime, uris, names) = unsafe {
+            (from_jstring(env, text), from_jstring(env, subject), from_jstring(env, mime), read_jstring_array(env, uris), read_jstring_array(env, names))
         };
-        let files = uris.into_iter().filter(|uri| uri.starts_with("content://")).map(|uri| {
-            crate::FileHandle::from_provider(fallback_display_name(&uri), Document::new(Arc::clone(&view), uri))
+        let files = uris.into_iter().zip(names).filter(|(uri, _)| uri.starts_with("content://")).map(|(uri, name)| {
+            crate::FileHandle::from_provider(document_name(&name, &uri), Document::new(Arc::clone(&view), uri))
         }).collect();
         INBOX.receive(SharedContent { text, subject, mime, files });
     });

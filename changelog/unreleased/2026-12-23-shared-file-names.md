@@ -1,0 +1,1 @@
+- Android: files another app shares (`App::on_receive_share`) have their real names. They used to be named after the last part of their address, often just a number. Slashes and control characters in the names of shared and picked files and folders are now replaced by `_`, so another app can't point your app outside its folder with a name.

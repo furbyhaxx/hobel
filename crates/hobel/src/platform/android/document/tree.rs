@@ -5,12 +5,12 @@ use std::sync::{Arc, Mutex};
 use jni_sys::{JNIEnv, JNINativeMethod, jlong, jobject, jstring, jvalue};
 
 use crate::{FileHandle, FolderEntry, FolderHandle};
-use crate::platform::android::{bridge::{self, LocalRef, from_jstring, jni_guard, jni_method, to_jstring}, host::{self, ViewBridge}, picker::{PickAnswer, PickedDocument, fallback_display_name}};
+use crate::platform::android::{bridge::{self, LocalRef, from_jstring, jni_guard, jni_method, to_jstring}, host::{self, ViewBridge}, picker::{PickAnswer, PickedDocument, document_name}};
 
 use super::{Document, delete_local_ref, read_jstring_array, take_jni_exception};
 
 pub(in crate::platform::android) fn handle(bridge: Arc<Mutex<Option<ViewBridge>>>, doc: PickedDocument) -> FolderHandle {
-    let name = if doc.name.is_empty() { fallback_display_name(&doc.uri) } else { doc.name };
+    let name = document_name(&doc.name, &doc.uri);
     let uri = doc.uri;
     FolderHandle::from_provider(name, uri.clone(), move || list(&bridge, &uri))
 }
@@ -49,10 +49,10 @@ fn list(view: &Arc<Mutex<Option<ViewBridge>>>, uri: &str) -> io::Result<Vec<Fold
     let (rows, []) = raw.as_chunks::<5>() else { return Err(io::Error::other("Android returned an incomplete tree listing")) };
     Ok(rows.iter().map(|row| {
         let uri = row[0].clone();
-        let name = if row[1].is_empty() { fallback_display_name(&uri) } else { row[1].clone() };
         if row[2] == "vnd.android.document/directory" {
-            FolderEntry::Folder(handle(Arc::clone(view), PickedDocument { name, uri }))
+            FolderEntry::Folder(handle(Arc::clone(view), PickedDocument { name: row[1].clone(), uri }))
         } else {
+            let name = document_name(&row[1], &uri);
             let size = row[3].parse::<u64>().ok();
             let modified_ms = row[4].parse::<u64>().ok();
             FolderEntry::File(

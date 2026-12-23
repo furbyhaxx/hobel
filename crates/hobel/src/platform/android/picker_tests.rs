@@ -11,7 +11,7 @@ use crate::{Cx, El, Env, Runtime, el};
 
 use super::picker::{
     PickAction, PickAnswer, PickIntent, PickStep, PickedDocument, create_mime_type, deliver_pick,
-    fallback_display_name, open_mime_types, take_pick,
+    document_name, open_mime_types, take_pick,
 };
 
 #[derive(Default)]
@@ -464,16 +464,17 @@ fn mime_mapping_covers_single_multi_wildcards_unknown_and_save_fallbacks() {
 }
 
 #[test]
-fn fallback_display_name_decodes_saf_uris_and_handles_empty_names() {
+fn a_document_without_a_name_is_called_what_its_uri_says() {
     assert_eq!(
-        fallback_display_name("content://com.android.externalstorage.documents/document/primary%3ADownloads%2Fmy%20note.txt"),
+        document_name("", "content://com.android.externalstorage.documents/document/primary%3ADownloads%2Fmy%20note.txt"),
         "my note.txt",
     );
     assert_eq!(
-        fallback_display_name("content://provider/document/primary%3A%E5%BD%95%E9%9F%B3.txt?foo=1"),
+        document_name("", "content://provider/document/primary%3A%E5%BD%95%E9%9F%B3.txt?foo=1"),
         "录音.txt",
     );
-    assert_eq!(fallback_display_name("content://provider/"), "document");
+    assert_eq!(document_name("", "content://provider/"), "document");
+    assert_eq!(document_name("..", "content://provider/%2E%2E"), "document");
 
     // Empty name in PickedDocument falls back to decoded URI name.
     let store = Arc::new(Store::default());
@@ -496,6 +497,23 @@ fn fallback_display_name_decodes_saf_uris_and_handles_empty_names() {
     rt.frame(1.0 / 60.0);
     let handle = rt.state.single[0].as_ref().unwrap().as_ref().unwrap();
     assert_eq!(handle.name(), "report.pdf");
+}
+
+#[test]
+fn a_document_name_from_another_app_is_one_file_name() {
+    const URI: &str = "content://media/external/downloads/31";
+    for (given, name) in [
+        ("Q3 report: final (2).pdf", "Q3 report: final (2).pdf"),
+        ("../../databases/app.db", ".._.._databases_app.db"),
+        ("/data/data/app/key", "_data_data_app_key"),
+        ("..\\..\\key", ".._.._key"),
+        ("two\nlines\0.txt", "two_lines_.txt"),
+        (".profile", ".profile"),
+        ("..", "31"),
+        (" ", "31"),
+    ] {
+        assert_eq!(document_name(given, URI), name, "{given:?}");
+    }
 }
 
 #[test]
