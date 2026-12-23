@@ -108,6 +108,7 @@ impl PreviewRegistry {
 /// Shared runtime environment captured by built-in and custom widget closures.
 #[derive(Clone)]
 pub(crate) struct WidgetEnv {
+    pub(crate) tokens: crate::tokens::SharedTokens,
     pub(crate) active_theme: Rc<RefCell<PreviewTheme>>,
     pub(crate) custom_themes: Rc<Vec<CustomTheme>>,
     pub(crate) store: WidgetStore,
@@ -118,7 +119,9 @@ impl WidgetEnv {
     pub(crate) fn resolved(&self, args: &NodeArgs) -> ResolvedTheme {
         let current = self.active_theme.borrow().clone();
         let text_scale = self.viewport.borrow().text_scale;
-        ResolvedTheme::resolve(&current, args.dark(), &self.custom_themes).text_scaled(text_scale)
+        ResolvedTheme::resolve(&current, args.dark(), &self.custom_themes)
+            .with_tokens(self.tokens.borrow().mode(args.dark()))
+            .text_scaled(text_scale)
     }
 
     pub(crate) fn context(&self, args: &NodeArgs) -> WidgetContext {

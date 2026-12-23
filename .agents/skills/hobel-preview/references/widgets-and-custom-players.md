@@ -83,6 +83,7 @@ preview.notify("Saved decision #1");
 const theme: string = preview.theme();       // "kit" | "fluent" | "islands" | ...
 const vp: string = preview.viewport();       // "desktop" | "tablet" | "phone"
 const dark: boolean = preview.dark();
+const tip = preview.token("copy.tip");       // resolved tokens.json value, undefined if absent
 const state: string | null = preview.state(); // named state the host asks for, or null
 const device = preview.device();             // { width, height, scale, platform, dark, textScale, safeArea }
 ```

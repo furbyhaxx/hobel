@@ -235,11 +235,7 @@ impl PreviewState {
 
     /// The chrome's theme.
     pub fn resolved_theme(&self, system_dark: bool) -> ResolvedTheme {
-        ResolvedTheme::resolve(
-            &self.surface.theme(),
-            self.effective_dark(system_dark),
-            &self.registry.custom_themes,
-        )
+        self.surface.resolved_theme(self.effective_dark(system_dark))
     }
 
     /// Runs the surface's scripts and picks up `preview.notify` toasts.

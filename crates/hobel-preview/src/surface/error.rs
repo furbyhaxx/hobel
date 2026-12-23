@@ -7,6 +7,15 @@ use std::fmt;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SurfaceError {
+    /// A malformed `tokens.json` file or invalid token.
+    Tokens {
+        /// One-based line number.
+        line: usize,
+        /// Dotted key, or `$` for a document syntax error.
+        key: String,
+        /// Diagnostic for this key.
+        reason: String,
+    },
     /// The bundle names a layout this `hobel-preview` doesn't read.
     Format {
         /// The bundle's `format`.
@@ -34,6 +43,7 @@ pub enum SurfaceError {
 impl fmt::Display for SurfaceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Tokens { line, key, reason } => write!(f, "tokens.json:{line}: {key}: {reason}"),
             Self::Format { found, expected } => write!(
                 f,
                 "bundle format {found} is not supported: this hobel-preview reads format {expected}; update the bundle producer or hobel"

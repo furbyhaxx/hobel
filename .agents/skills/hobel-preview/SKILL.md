@@ -58,6 +58,12 @@ For Rust app edits using `Hobel.toml`, `watch_dev_reload` or `dev_literal!`, use
 - In pointer handlers use `surface.pick_in(tx, [x, y], |state, hit, tx| { ... })`. Both the point and `Picked.rect` are local to the surface, before host zoom and offset.
 - `Picked` gives `key_path`, `tag` and `source` (`file`, one-based `line` and UTF-16 `column`). Give authored elements stable keys. A button's internal label picks the button. Empty space picks `container` without a source and a point outside returns `None`.
 
+## Override a preview theme
+
+Put DTCG `tokens.json` next to `init.tsx`. Use `$type` on a group or leaf, `$value` on a leaf, and `{brand.blue}` aliases. `light` and `dark` groups override shared keys. A broken reload reports `tokens.json:line`, key and reason and keeps the previous theme.
+
+`color.accent` styles primary/default buttons and card rules. Use `color.card`, `color.text`, `color.onAccent`, `radius.md`, `spacing.md`, `type.size.ui` and `font.family.body` to override Kit values. Read custom keys with `preview.token("copy.tip")`. See `examples/preview-surfaces` for both tokens and picking.
+
 ## Embed surfaces in an app
 
 `crates/hobel-preview` is also a library: a `PreviewSurface<S>` is one live screen inside any Hobel app whose state is `S` (no trait on `S`). Depend on `hobel-preview` without features (the `player` feature is only for the `hobel preview` player and custom player crates).

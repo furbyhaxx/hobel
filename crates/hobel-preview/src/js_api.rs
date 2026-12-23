@@ -16,6 +16,7 @@ const NO_HOST: &str = "this preview surface has no host to receive it";
 /// What `@hobel/preview` reads and calls, shared with the surface that owns the VM.
 #[derive(Clone)]
 pub(crate) struct PreviewModuleEnv {
+    pub(crate) tokens: crate::tokens::SharedTokens,
     pub(crate) theme: Rc<RefCell<PreviewTheme>>,
     pub(crate) viewport: Rc<RefCell<Viewport>>,
     pub(crate) store: WidgetStore,
@@ -126,7 +127,21 @@ pub(crate) fn install_preview_module(
         Ok(device.to_val(ctx))
     });
 
+    let tokens = Rc::clone(&env.tokens);
+    let viewport = Rc::clone(&env.viewport);
+    let get_token = ctx.new_local_fn("token", move |ctx, args| {
+        let Some(key) = ctx.as_str(args.get(0)) else {
+            return Ok(Val::UNDEFINED);
+        };
+        let tokens = tokens.borrow();
+        let mode = tokens.mode(viewport.borrow().dark);
+        Ok(mode
+            .values
+            .get(&key)
+            .map_or(Val::UNDEFINED, |value| value.to_val(ctx)))
+    });
     let module = ctx.new_object(11);
+    ctx.obj_set_str(module, "token", get_token);
     ctx.obj_set_str(module, "submit", submit_fn);
     ctx.obj_set_str(module, "draft", draft_fn);
     ctx.obj_set_str(module, "fieldValue", field_value);

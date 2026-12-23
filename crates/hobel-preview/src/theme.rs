@@ -211,6 +211,157 @@ impl ResolvedTheme {
         self
     }
 
+    pub(crate) fn with_tokens(mut self, mode: &crate::tokens::Mode) -> Self {
+        if mode.values.is_empty() {
+            return self;
+        }
+        self.apply_colors(mode);
+        if !mode.dimensions.is_empty() || !mode.families.is_empty() {
+            self.apply_metrics(mode);
+        }
+        self
+    }
+
+    fn apply_colors(&mut self, mode: &crate::tokens::Mode) {
+        let c = &mut self.kit.c;
+        for (name, &value) in &mode.colors {
+            match name.as_str() {
+                "color.accent" => {
+                    self.accent = value;
+                    c.bg_accent = value;
+                    c.bg_contrast = value;
+                    c.text_accent = value;
+                    c.icon_accent = value;
+                    c.border_focus = value;
+                }
+                "color.onAccent" => {
+                    self.on_accent = value;
+                    c.text_contrast = value;
+                }
+                "color.background" | "color.canvas" => {
+                    self.canvas = value;
+                    c.bg_base = value;
+                }
+                "color.surface" => {
+                    self.surface = value;
+                    c.layer_01 = value;
+                }
+                "color.card" => {
+                    self.card = value;
+                    c.layer_02 = value;
+                }
+                "color.border" => {
+                    self.border = value;
+                    c.border_base = value;
+                }
+                "color.text" => {
+                    self.text = value;
+                    c.text_base = value;
+                }
+                "color.textSecondary" => {
+                    self.text_secondary = value;
+                    c.text_muted = value;
+                }
+                "color.danger" => {
+                    self.danger = value;
+                    c.danger.fg = value;
+                }
+                "color.warning" => {
+                    self.warning = value;
+                    c.warning.fg = value;
+                }
+                "color.success" => {
+                    self.success = value;
+                    c.success.fg = value;
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn apply_metrics(&mut self, mode: &crate::tokens::Mode) {
+        let dims = &mode.dimensions;
+        if !dims.is_empty() {
+            let mut buttons = self
+                .kit
+                .metrics
+                .button
+                .unwrap_or_else(|| hobel_kit::ButtonMetrics::kit(&self.kit));
+            let r = &mut self.kit.radius;
+            for (radius, spacing, slot, button) in [
+                ("radius.xs", "spacing.xs", &mut r.xs, &mut buttons.mini),
+                ("radius.sm", "spacing.sm", &mut r.sm, &mut buttons.small),
+                ("radius.md", "spacing.md", &mut r.md, &mut buttons.regular),
+                ("radius.lg", "spacing.lg", &mut r.lg, &mut buttons.large),
+                (
+                    "radius.xl",
+                    "spacing.xl",
+                    &mut r.xl,
+                    &mut buttons.extra_large,
+                ),
+            ] {
+                if let Some(&value) = dims.get(radius) {
+                    *slot = value;
+                    button.radius = value;
+                }
+                if let Some(&value) = dims.get(spacing) {
+                    button.padding_x = value;
+                }
+            }
+            self.kit.metrics.button = Some(buttons);
+        }
+        let ty = &mut self.kit.ty;
+        let style = |items: &mut [&mut hobel::TextStyle], size: &str, alt: &str, family: &str| {
+            let size = dims.get(size).or_else(|| dims.get(alt));
+            let face = mode
+                .families
+                .get(family)
+                .or_else(|| mode.families.get("font.family"));
+            for item in items {
+                if let Some(&size) = size {
+                    if item.size > 0.0 {
+                        item.line_height *= size / item.size;
+                    }
+                    item.size = size;
+                }
+                if let Some(&face) = face {
+                    item.family = face;
+                }
+            }
+        };
+        style(
+            &mut [&mut ty.ui, &mut ty.ui_medium, &mut ty.ui_compact],
+            "type.size.ui",
+            "font.size.ui",
+            "font.family.ui",
+        );
+        style(
+            &mut [&mut ty.body, &mut ty.body_medium],
+            "type.size.body",
+            "font.size.body",
+            "font.family.body",
+        );
+        style(
+            &mut [
+                &mut ty.small,
+                &mut ty.small_medium,
+                &mut ty.text_small,
+                &mut ty.text_small_medium,
+                &mut ty.text_xsmall,
+                &mut ty.text_xsmall_medium,
+            ],
+            "type.size.small",
+            "font.size.small",
+            "font.family.ui",
+        );
+        style(
+            &mut [&mut ty.mono],
+            "type.size.mono",
+            "font.size.mono",
+            "font.family.mono",
+        );
+    }
+
     /// Semantic colour lookup for `@hobel/ui` colour token props (`fill: "card"`, `color: "accent"`, etc.).
     pub fn lookup(&self, name: &str) -> Option<Color> {
         let c = &self.kit.c;
@@ -244,8 +395,42 @@ impl ResolvedTheme {
 pub fn palette_for(
     active: Rc<std::cell::RefCell<PreviewTheme>>,
     customs: Rc<Vec<CustomTheme>>,
+    tokens: crate::tokens::SharedTokens,
 ) -> Palette {
     Rc::new(move |name, dark| {
+        let tokens = tokens.borrow();
+        let mode = tokens.mode(dark);
+        if let Some(&color) = mode.colors.get(name) {
+            return Some(color);
+        }
+        if !mode.colors.is_empty() {
+            let key = match name {
+                "accent" | "accent-soft" | "badge-bg" => "color.accent",
+                "on-accent" => "color.onAccent",
+                "bg" | "canvas" => "color.canvas",
+                "surface" | "layer-1" => "color.surface",
+                "card" | "layer-2" => "color.card",
+                "card-border" | "border" | "separator" => "color.border",
+                "text" | "fg" => "color.text",
+                "text-secondary" | "muted" => "color.textSecondary",
+                "danger" | "error" => "color.danger",
+                "warning" | "warn" => "color.warning",
+                "success" | "ok" => "color.success",
+                _ => "",
+            };
+            if let Some(&color) = mode.colors.get(key) {
+                return Some(match name {
+                    "accent-soft" => color.alpha(0.14),
+                    "badge-bg" => color.alpha(0.16),
+                    _ => color,
+                });
+            }
+            if key == "color.canvas"
+                && let Some(&color) = mode.colors.get("color.background")
+            {
+                return Some(color);
+            }
+        }
         let current = active.borrow().clone();
         if let PreviewTheme::Custom(ref custom_name) = current
             && let Some(custom) = customs

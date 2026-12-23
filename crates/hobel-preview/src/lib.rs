@@ -24,6 +24,7 @@ mod player;
 mod store;
 mod surface;
 mod theme;
+mod tokens;
 mod widgets;
 
 #[cfg(all(test, feature = "player"))]
