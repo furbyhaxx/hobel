@@ -212,6 +212,9 @@ Options:
   --open                       Open default browser automatically
   --catalog                    Print machine-readable JSON catalog of all widgets and themes
   --rebuild-player             Force rebuild of the cached WASM player
+  --bundles-only               Serve only /api/bundle and /api/events without building a player
+  --json                       Print listening and bundle events as JSON lines (implies --bundles-only)
+  --emit-bundle <file>         With --no-watch, write one bundle and exit without starting a server
   --no-watch                   Disable live file watching
   -h, --help                   Show this help message
 ",
@@ -261,7 +264,7 @@ Commands:
 
 Flags:
   -h, --help        Show help
-  -V, --version     Show version and pinned Hobel revision
+  -V, --version     Show version and pinned Hobel revision; add --json for full rev and bundle format
 ",
     }
 }

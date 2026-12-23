@@ -66,6 +66,11 @@ pub(super) fn parse(args: &[String]) -> Result<Command, CliError> {
             "--catalog" => out.catalog = true,
             "--rebuild-player" => out.rebuild_player = true,
             "--no-watch" => out.watch = false,
+            "--bundles-only" => out.bundles_only = true,
+            "--json" => out.json = true,
+            "--emit-bundle" => {
+                out.emit_bundle = Some(PathBuf::from(next_val(&mut i, "--emit-bundle")?));
+            }
             other if other.starts_with('-') => {
                 return Err(CliError::usage(format!(
                     "unknown flag '{other}' for `hobel preview`. Run `hobel preview --help`."
@@ -83,5 +88,14 @@ pub(super) fn parse(args: &[String]) -> Result<Command, CliError> {
         i += 1;
     }
 
+    if out.emit_bundle.is_some() && out.watch {
+        return Err(CliError::usage("--emit-bundle requires --no-watch"));
+    }
+    out.bundles_only |= out.json || out.emit_bundle.is_some();
+    if out.bundles_only && (out.desktop || out.catalog || out.open) {
+        return Err(CliError::usage(
+            "bundle output cannot be combined with --desktop, --catalog or --open",
+        ));
+    }
     Ok(Command::Preview(out))
 }

@@ -51,7 +51,10 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
             COMPREPLY=( $(compgen -W "--name --platforms --app-id --rev --git --path --force --no-git --no-lockfile --with-skill --help" -- "$cur") )
             ;;
         preview)
-            COMPREPLY=( $(compgen -W "--entry --host -p --port --theme --dark --light --viewport --frameless --title --answers --widgets --player --player-manifest --player-dir --desktop --open --catalog --rebuild-player --no-watch --help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "--entry --host -p --port --theme --dark --light --viewport --frameless --title --answers --widgets --player --player-manifest --player-dir --desktop --open --catalog --rebuild-player --bundles-only --json --emit-bundle --no-watch --help" -- "$cur") )
+            ;;
+        version|--version|-V)
+            COMPREPLY=( $(compgen -W "--json" -- "$cur") )
             ;;
         skill)
             if [[ $COMP_CWORD -eq $((offset + 1)) ]]; then
@@ -167,7 +170,10 @@ _hobel() {
                 '--settle[Wait for idle]::timeout ms:' '--settle-ms[Wait for idle]:timeout ms:' '*--script[Run a JSON flow]:file:_files'
             ;;
         preview)
-            _arguments '--entry[Entry script]:file:_files' '--host[Bind host]:host:' '(-p --port)'{-p,--port}'[HTTP port]:port:' '--theme[Theme]:theme:(kit opencode fluent islands islands-navy islands-slate)' '--dark[Force dark mode]' '--light[Force light mode]' '--viewport[Viewport]:mode:(desktop phone split)' '--frameless[Hide toolbar]' '--title[Page title]:title:' '--answers[JSONL answers path]:file:_files' '*--widgets[Custom TSX widget module]:file:_files' '--player[Custom Rust player crate]:pkg:' '--player-manifest[Player Cargo.toml]:file:_files' '--player-dir[Prebuilt WASM player dir]:dir:_files -/' '--desktop[Run native desktop window]' '--open[Open browser]' '--catalog[Print JSON widget catalog]' '--rebuild-player[Force WASM player rebuild]' '--no-watch[Disable watcher]'
+            _arguments '--entry[Entry script]:file:_files' '--host[Bind host]:host:' '(-p --port)'{-p,--port}'[HTTP port]:port:' '--theme[Theme]:theme:(kit opencode fluent islands islands-navy islands-slate)' '--dark[Force dark mode]' '--light[Force light mode]' '--viewport[Viewport]:mode:(desktop phone split)' '--frameless[Hide toolbar]' '--title[Page title]:title:' '--answers[JSONL answers path]:file:_files' '*--widgets[Custom TSX widget module]:file:_files' '--player[Custom Rust player crate]:pkg:' '--player-manifest[Player Cargo.toml]:file:_files' '--player-dir[Prebuilt WASM player dir]:dir:_files -/' '--desktop[Run native desktop window]' '--open[Open browser]' '--catalog[Print JSON widget catalog]' '--rebuild-player[Force WASM player rebuild]' '--bundles-only[Serve bundles without a player]' '--json[Print JSON events]' '--emit-bundle[Write one bundle]:file:_files' '--no-watch[Disable watcher]'
+            ;;
+        version|--version|-V)
+            _arguments '--json[Print full revision and bundle format]'
             ;;
         skill)
             if (( CURRENT == 3 )); then
@@ -204,6 +210,9 @@ complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "clean" 
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "screenshot" -d "Render a headless or live PNG"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "inspect" -d "Inspect, capture, or drive a running debug app"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "preview" -d "Serve live GPU UI preview from TSX/JSX scripts"
+complete -c hobel -n "__fish_seen_subcommand_from preview" -l bundles-only -l json -l no-watch
+complete -c hobel -n "__fish_seen_subcommand_from preview" -l emit-bundle -r
+complete -c hobel -n "__fish_seen_subcommand_from version --version -V" -l json
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "skill" -d "List or install bundled Hobel Agent Skills"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "completions" -d "Print shell completions"
 complete -c hobel -n "__fish_seen_subcommand_from skill" -a "list install"
@@ -277,7 +286,10 @@ const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandNam
             @('--socket','-d','--device','--port','--token','--ui','--snapshot','--pick','--frames','--record','--gestures','--highlight','--hover','--motion-scale','--duration-ms','--screenshot','--snap','--crop','--burst','--cols','--gap','--query','--tap','--double-tap','--tap-text','--tap-role','--swipe','--steps','--scroll','--type','--key','--action','--target','--value','--settle','--settle-ms','--script','--help') | Where-Object { $_ -like "$wordToComplete*" }
         }
         'preview' {
-            @('--entry','--host','-p','--port','--theme','--dark','--light','--viewport','--frameless','--title','--answers','--widgets','--player','--player-manifest','--player-dir','--desktop','--open','--catalog','--rebuild-player','--no-watch','--help') | Where-Object { $_ -like "$wordToComplete*" }
+            @('--entry','--host','-p','--port','--theme','--dark','--light','--viewport','--frameless','--title','--answers','--widgets','--player','--player-manifest','--player-dir','--desktop','--open','--catalog','--rebuild-player','--bundles-only','--json','--emit-bundle','--no-watch','--help') | Where-Object { $_ -like "$wordToComplete*" }
+        }
+        { $_ -in 'version','--version','-V' } {
+            '--json' | Where-Object { $_ -like "$wordToComplete*" }
         }
         'skill' {
             @('list','install','--dir','--global','--only','--claude-symlink','--help') | Where-Object { $_ -like "$wordToComplete*" }

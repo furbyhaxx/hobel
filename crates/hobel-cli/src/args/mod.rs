@@ -443,6 +443,12 @@ pub struct PreviewArgs {
     pub catalog: bool,
     pub rebuild_player: bool,
     pub watch: bool,
+    /// Serve only the bundle and reload stream, without a player.
+    pub bundles_only: bool,
+    /// Write one JSON event per stdout line instead of human-readable status.
+    pub json: bool,
+    /// Write one compiled bundle here instead of starting a server.
+    pub emit_bundle: Option<std::path::PathBuf>,
 }
 
 impl Default for PreviewArgs {
@@ -467,6 +473,9 @@ impl Default for PreviewArgs {
             catalog: false,
             rebuild_player: false,
             watch: true,
+            bundles_only: false,
+            json: false,
+            emit_bundle: None,
         }
     }
 }
@@ -492,6 +501,8 @@ pub enum Command {
     Completions(ShellKind),
     Help(Option<String>),
     Version,
+    /// Report the full build revision and preview bundle format as JSON.
+    VersionJson,
 }
 
 /// Parses command-line arguments (including `argv[0]`).
@@ -515,7 +526,11 @@ pub fn parse(argv: &[String]) -> Result<Command, CliError> {
     match first {
         "-h" | "--help" => Ok(Command::Help(None)),
         "help" => Ok(Command::Help(slice.get(1).cloned())),
-        "-V" | "--version" | "version" => Ok(Command::Version),
+        "-V" | "--version" | "version" => match &slice[1..] {
+            [] => Ok(Command::Version),
+            [flag] if flag == "--json" => Ok(Command::VersionJson),
+            _ => Err(CliError::usage("usage: hobel --version [--json]")),
+        },
         "create" => parse::parse_create(&slice[1..]),
         "run" => parse::parse_run(&slice[1..]),
         "build" => parse::parse_build(&slice[1..]),

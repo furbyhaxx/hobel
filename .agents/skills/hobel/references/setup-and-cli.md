@@ -235,6 +235,23 @@ hobel preview --catalog
 - Custom widgets work in two modes: zero-compile TSX modules (`--widgets ./widgets.tsx` or local `widgets.tsx`, imported via `@hobel/widgets`) and custom Rust widgets via `hobel_preview::PreviewApp::with_widget(...)` + `--player <crate>`.
 - `@hobel/preview` exports `submit(payload)` (appends JSONL to `--answers`), `draft(payload)`, `fieldValue(key)`, `setFieldValue(key, value)`, `notify(msg)`, `theme()`, `viewport()`, and `dark()`.
 
+### Headless preview
+
+Run `hobel preview ./round1 --bundles-only --port 0 --json` for an embedded player.
+`--json` implies `--bundles-only`: no browser, WASM build or Cargo child. Read the bound
+port from `{"event":"listening","port":N}` and the failed-file count from each
+`{"event":"bundle","rev":N,"errors":N}` line, including revision 1. Stop with Ctrl+C
+or SIGTERM. Only `GET /api/bundle` and `GET /api/events` (SSE `connected` with `rev`,
+then `reload` with the complete bundle) are served.
+
+`hobel preview ./round1 --emit-bundle preview.bundle --no-watch` writes the same JSON
+once, without a server. Both modes set `error` to null **even if `errors` has entries**:
+use `errors[path]` to show a failed screen's `line`, `column` and `message` without
+discarding healthy `bytecode`. Paths use `/`; positions are one-based or null for file-wide
+errors. The browser player also receives the first diagnostic in `error`, null on success.
+The `files` map includes `.toml`, `.json` and `.md` text. Check compatibility with
+`hobel --version --json` (`version`, full Git `rev` or null when unavailable, numeric `format`).
+
 ## Debug reload for Rust apps
 
 Desktop hot mode uses native filesystem notifications with periodic reconciliation and a polling fallback. Rust function-body patches still use the AST guard and compiler. Structural edits restart the app.

@@ -38,6 +38,7 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 syn = { version = "2", features = ["full", "visit", "visit-mut"] }
 toml_edit = "0.25"
+ctrlc = { version = "3.5.4", features = ["termination"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }
