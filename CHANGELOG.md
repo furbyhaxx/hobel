@@ -5,6 +5,12 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.33 — 2026-12-23
+
+- `hobel preview` prints `hobel-preview: not watching <folder>: <reason>` when it can't watch the preview folder. It used to stay silent, and later edits just didn't show up.
+
+- `vendor/winit.patch` now holds the macOS back and forward swipe. It was only in `vendor/winit`, so a winit copy made from the patch, or the next winit update, would have lost it. Hobel's own builds are unchanged.
+
 ## v0.0.32 — 2026-12-23
 
 - `hobel build web` looks for `wasm-opt` before it compiles and says how to install Binaryen when it's missing. It used to stop after the whole build with `No such file or directory`. `hobel doctor --web` reports it too. Projects from `hobel create` need it, because they set `opt = true`.
