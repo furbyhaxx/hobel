@@ -99,7 +99,7 @@ impl RuntimeCore {
         let keep = std::iter::successors(Some(i), |&j| self.tree.nodes[j].parent)
             .find_map(|j| self.tree.nodes[j].handlers.on_spellcheck_languages.clone());
         let (a, b, caret, word, suggestions, has_selection) = {
-            let e = access(app.states());
+            let e = access.edit(app.states());
             let (a, b) = e.range();
             let word = spell
                 .then(|| crate::spell::misspelled(&e.text, None))
@@ -191,14 +191,14 @@ impl RuntimeCore {
             self.set_focus(app, Some(path.clone()), false);
         }
         let (changed_sel, hit_offset) = {
-            let e = access(app.states());
+            let mut e = access.edit(app.states());
             e.set_single_line(single);
             let before = (e.anchor, e.focus);
             let mut hit_offset = None;
             if let (Some([tx, ty]), Some(l)) = (point, layout.as_ref().map(TextLayout::view))
                 && e.preedit().is_none()
             {
-                let h = hit(e, l, tx, ty, s, single);
+                let h = hit(&e, l, tx, ty, s, single);
                 let caret = h.caret;
                 hit_offset = Some(caret);
                 let (a, b) = e.range();
@@ -210,7 +210,7 @@ impl RuntimeCore {
                     let word = spell
                         .then(|| crate::spell::misspelled_at(&e.text, caret))
                         .flatten()
-                        .or_else(|| select_word.then(|| Self::field_word_hit(e, l, h, tx, ty, s, single)).flatten());
+                        .or_else(|| select_word.then(|| Self::field_word_hit(&e, l, h, tx, ty, s, single)).flatten());
                     match word {
                         Some((wa, wb)) => e.set_selection(wa, wb),
                         None => {
@@ -416,7 +416,7 @@ impl RuntimeCore {
         }
         let access = self.focused_input()?.access.clone()?;
         let secure_ancestor = self.focused_is_secure();
-        let edit = access(app.states());
+        let mut edit = access.edit(app.states());
         edit.sync_invariants();
         Some((secure_ancestor || edit.is_secure(), edit.has_any_selection(), !edit.text.is_empty()))
     }

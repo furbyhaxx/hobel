@@ -345,7 +345,7 @@ impl RuntimeCore {
                 // the composition in place.
                 self.finish_field_composition(app, one);
                 let changed_sel = {
-                    let e = access(app.states());
+                    let mut e = access.edit(app.states());
                     e.set_single_line(single);
                     e.break_history_group();
                     e.clear_typing_style();
@@ -366,7 +366,7 @@ impl RuntimeCore {
                     });
                     let before = e.carets();
                     if let (Some(l), Some([tx, ty])) = (layout, point) {
-                        let h = hit(e, l.view(), tx, ty, s, single);
+                        let h = hit(&e, l.view(), tx, ty, s, single);
                         if shift {
                             let anchor = e.anchor;
                             self.edit.input_click.unit = Unit::Char;
@@ -378,7 +378,7 @@ impl RuntimeCore {
                                 2 => Unit::Word,
                                 _ => Unit::Paragraph,
                             };
-                            let origin = unit_at(e, h, unit);
+                            let origin = unit_at(&e, h, unit);
                             // Not after a pill or replacement span: each is an atomic unit of its own.
                             let is_atomic = e.pills().any(|(r, _)| (r.start, r.end) == origin)
                                 || e.replacements().iter().any(|(r, _)| (r.start, r.end) == origin);
@@ -410,7 +410,7 @@ impl RuntimeCore {
                     return false;
                 }
                 let changed_sel = {
-                    let e = access(app.states());
+                    let mut e = access.edit(app.states());
                     e.set_single_line(single);
                     if e.preedit().is_some() {
                         self.edit.clear_input_click();
@@ -427,8 +427,8 @@ impl RuntimeCore {
                         e.set_replacements(reps);
                         prev
                     });
-                    let h = hit(e, l.view(), tx, ty, s, single);
-                    let at = unit_at(e, h, self.edit.input_click.unit);
+                    let h = hit(&e, l.view(), tx, ty, s, single);
+                    let at = unit_at(&e, h, self.edit.input_click.unit);
                     let (anchor, focus) = extend(self.edit.input_click.origin, at);
                     let before = e.carets();
                     e.set_selection(anchor, focus);

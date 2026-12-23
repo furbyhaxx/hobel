@@ -67,13 +67,14 @@ impl RuntimeCore {
             && let Some(access) = inp.access.clone()
         {
             let selection_change = inp.selection_change.clone();
-            let e = access(app.states());
+            let mut e = access.edit(app.states());
             if e.preedit().is_some() || e.anchor == e.focus {
                 return false;
             }
             let focus = e.focus;
             e.set_caret(focus);
             e.break_history_group();
+            drop(e);
             self.field_selection_changed(app, selection_change);
             return true;
         }
