@@ -91,3 +91,8 @@ pub(crate) mod slider;
 pub(crate) mod switch;
 pub(crate) mod text_input;
 pub(crate) mod time_field;
+
+/// The width a text field draws at: its own (`Some(None)` fills the parent), else the kit's default.
+pub(crate) fn field_width(k: &crate::Kit, own: Option<Option<f32>>) -> Option<f32> {
+    own.unwrap_or_else(|| (!k.metrics.fill_width).then_some(280.0))
+}

@@ -2,9 +2,11 @@
 
 use std::rc::Rc;
 
-use hobel::{LiveRegion, Tx};
+use hobel::{Cx, LiveRegion, Tx};
 
 use super::stack::{ToastEntry, ToastEvent, ToastStack};
+use super::{Toast, ToastRegion};
+use crate::{glyphs, Kit};
 
 /// The four severities shared by inline and transient notifications.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -189,6 +191,50 @@ impl<S: 'static> ToastQueue<S> {
         self.stack.step(ToastEvent::Tick { now });
         self.schedule(tx);
         self.entries().len() != prior
+    }
+
+    /// Draws the queue over the window, clear of the safe areas and `bottom` points of bottom bars.
+    /// `queue` finds it in the state again, for the action and close buttons. Call [`Self::poll`]
+    /// from `AppSpec::poll` so toasts expire.
+    ///
+    /// ```
+    /// # use hobel::Cx;
+    /// # use hobel_kit::{Kit, ToastQueue};
+    /// # struct App { toasts: ToastQueue<App> }
+    /// # fn overlays(s: &App, k: &Kit, cx: &mut Cx<App>) {
+    /// s.toasts.mount(k, cx, 0.0, |s: &mut App| &mut s.toasts);
+    /// # }
+    /// ```
+    pub fn mount(&self, k: &Kit, cx: &mut Cx<S>, bottom: f32, queue: fn(&mut S) -> &mut ToastQueue<S>) {
+        if self.entries().is_empty() {
+            return;
+        }
+        let [_, right, safe_bottom, left] = cx.safe_area();
+        let edge = 16.0;
+        let mut region = ToastRegion::new().spacing([edge, right + edge, safe_bottom + bottom + edge, left + edge], 8.0);
+        for entry in self.entries() {
+            let (id, notice) = (entry.id, &entry.options);
+            let (glyph, colors) = match notice.intent {
+                NoticeIntent::Info => (&glyphs::CHECK, k.c.info),
+                NoticeIntent::Success => (&glyphs::CHECK, k.c.success),
+                NoticeIntent::Warning => (&glyphs::CIRCLE_X, k.c.warning),
+                NoticeIntent::Error => (&glyphs::CIRCLE_X, k.c.danger),
+            };
+            let mut toast = Toast::new(format!("toast-{id}"), notice.title.clone())
+                .lead(hobel::icon(glyph, 18.0).color(colors.icon).a11y_hidden());
+            if let Some(body) = &notice.body {
+                toast = toast.description(body.clone());
+            }
+            if let Some(label) = notice.action_label() {
+                toast = toast.action(k, label, true, move |s: &mut S, tx| {
+                    if let Some(run) = queue(s).take_action(id, tx) {
+                        run(s, tx);
+                    }
+                });
+            }
+            region = region.toast(toast.on_close_tx(move |s: &mut S, tx| queue(s).dismiss(id, tx)).build(k));
+        }
+        region.mount(k, cx);
     }
 
     fn schedule(&self, tx: &mut Tx) {

@@ -201,6 +201,26 @@ impl Type {
     pub fn caption(&self) -> TextStyle {
         self.small.lh(16.0)
     }
+
+    /// One big number or a hero title: 2.3 times [`Self::body`], bold.
+    pub fn display(&self) -> TextStyle {
+        self.step(2.3, 700.0, 1.14, -0.022)
+    }
+
+    /// The title of a screen: 1.75 times [`Self::body`], bold.
+    pub fn title(&self) -> TextStyle {
+        self.step(1.75, 700.0, 1.2, -0.018)
+    }
+
+    /// The title of a section, dialog or card: 1.2 times [`Self::body`], semibold.
+    pub fn heading(&self) -> TextStyle {
+        self.step(1.2, 620.0, 1.3, -0.008)
+    }
+
+    fn step(&self, scale: f32, weight: f32, leading: f32, tracking: f32) -> TextStyle {
+        let size = (self.body.size * scale).round();
+        TextStyle { size, weight, line_height: (size * leading).round(), tracking: size * tracking, ..self.body }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

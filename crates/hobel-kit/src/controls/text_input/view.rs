@@ -17,7 +17,7 @@ impl TextInput {
     /// Builds the existing editor with optional field semantics and a custom surface.
     /// The painter receives the box, whether it is invalid, and whether it is disabled.
     pub fn build_with(
-        self,
+        mut self,
         k: &Kit,
         binding: Option<&crate::FieldBinding>,
         paint: impl FnOnce(El, bool, bool) -> El,
@@ -43,6 +43,12 @@ impl TextInput {
             .grow(1.0)
             .shrink()
             .min_w(0.0);
+        let field = if crate::mobile::touch_metrics(k) {
+            let slack = ((height - style.line_px()) / 2.0).max(0.0);
+            field.hit_outset_sides(0.0, slack, 0.0, slack)
+        } else {
+            field
+        };
         let mut field =
             name_field(field, self.label.as_deref(), &self.placeholder, self.description.as_deref(), disabled)
                 .invalid(invalid)
@@ -60,6 +66,7 @@ impl TextInput {
         if let Some(key) = self.active.clone() {
             field = field.active_descendant(key);
         }
+        let clear = std::mem::take(&mut self.edits.clear);
         let field = self.edits.apply(field, disabled);
         // The value stops at the box's padding: a placeholder or value longer than the box is cut
         // there, as an `input` cuts its own text, rather than running on to the border.
@@ -81,14 +88,14 @@ impl TextInput {
         value = value.child(field);
         // The editor inside carries the name; the box only routes presses to it.
         let mut e = row().role("textbox").h(height).pr(padding_x).py(padding_y).gap(8.0).child(value);
-        e = match self.width {
+        e = match crate::controls::field_width(k, self.width) {
             Some(w) => e.w(w),
             None => e.w_full(),
         };
         if let Some(t) = self.trailing {
             e = e.child(trailing_slot(t));
         }
-        if (self.copy && !(self.secure || self.edit.is_secure())) || self.clear {
+        if (self.copy && !(self.secure || self.edit.is_secure())) || (self.clear && !self.edit.text.is_empty()) {
             let (label, glyph, side, radius) = if self.clear {
                 (hobel::Label::Clear, k.glyph.clear, 28.0, k.radius.md)
             } else {
@@ -98,7 +105,7 @@ impl TextInput {
                 k,
                 ActionButton { key: "action", label, glyph, side, radius, icon_color: c.icon_muted },
                 disabled,
-                self.copy_acts,
+                if self.clear && self.copy_acts.is_empty() { clear } else { self.copy_acts },
             )
             .self_center()
             // Inside, clear of the field's edge it sits on (`text-input.css`, opencode#64909).

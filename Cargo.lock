@@ -1207,6 +1207,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
+name = "ehttp"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8cb73c2ecc635ddc82e3a81ba05abef30cea17635c8bc8efd4dc9831c78a562d"
+dependencies = [
+ "document-features",
+ "js-sys",
+ "rustls",
+ "ureq",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1351,12 +1366,10 @@ dependencies = [
 name = "fetch"
 version = "0.0.29"
 dependencies = [
+ "ehttp",
  "hobel",
- "js-sys",
  "serde_json",
  "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]
@@ -2093,8 +2106,10 @@ dependencies = [
 name = "hobel-kit"
 version = "0.0.29"
 dependencies = [
+ "ehttp",
  "hobel",
  "hobel-highlights",
+ "hobel-icons",
  "hobel-mermaid",
  "hobel-motion",
  "hobel-theme-opencode",
@@ -2104,6 +2119,7 @@ dependencies = [
  "procwatch",
  "pulldown-cmark",
  "resvg",
+ "serde",
  "serde_json",
  "skrifa",
  "tiny-skia",
@@ -4841,6 +4857,7 @@ dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
+ "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -5230,6 +5247,17 @@ dependencies = [
  "libc",
  "psm",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "starter"
+version = "0.0.29"
+dependencies = [
+ "hobel",
+ "hobel-icons",
+ "hobel-kit",
+ "serde",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -5865,6 +5893,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d14ef2a0a9a4a8ae4425f87bf7e33a29dcbb7ccfa382d5becaae62dca7e588a4"
 dependencies = [
  "base64 0.23.1",
+ "flate2",
  "log",
  "percent-encoding",
  "rustls",

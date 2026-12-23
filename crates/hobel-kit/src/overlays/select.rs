@@ -50,7 +50,7 @@ pub struct Select {
     key: String,
     options: Vec<(Option<String>, String)>,
     details: Vec<Option<String>>,
-    width: f32,
+    width: Option<f32>,
     fill: bool,
     menu_width: Option<f32>,
     current: Option<String>,
@@ -78,7 +78,7 @@ impl Select {
             key: key.into(),
             options: options.iter().map(|o| (None, o.as_ref().to_owned())).collect(),
             details: Vec::new(),
-            width: 280.0,
+            width: None,
             fill: false,
             menu_width: None,
             current: None,
@@ -114,7 +114,7 @@ impl Select {
     /// The field trigger's width in points (default 280). Ignored when [`Self::fill`] is set
     /// or when the appearance is [`SelectAppearance::Inline`].
     pub fn width(mut self, w: f32) -> Self {
-        self.width = w;
+        self.width = Some(w);
         self
     }
     /// The [`SelectAppearance::Field`] trigger fills its parent's width instead of using
@@ -456,19 +456,21 @@ impl Select {
                 k.overlay_state(t, self.state, hover, !disabled)
             }
             SelectAppearance::Field => {
-                let t = if self.fill { trigger.w_full().shrink() } else { trigger.w(self.width) };
+                let fill = self.fill || (self.width.is_none() && k.metrics.fill_width);
+                let t = if fill { trigger.w_full().shrink() } else { trigger.w(self.width.unwrap_or(280.0)) };
+                let field = k.metrics.field;
                 let mut t = t
-                    .h(28.0)
+                    .h(field.map_or(28.0, |f| f.height))
                     .pr(6.0)
                     .gap(8.0)
-                    .radius(k.radius.md)
+                    .radius(field.map_or(k.radius.md, |f| f.radius))
                     .fill(if self.open || self.state == State::Hover { over(c.hover, c.bg_base) } else { c.bg_base })
                     .child(
                         row()
                             .key("value")
                             .grow(1.0)
                             .shrink()
-                            .pl(8.0)
+                            .pl(field.map_or(8.0, |f| f.padding_x))
                             .child(text(label).font(k.ty.ui_compact).color(ink).truncate())
                             .a11y_hidden(),
                     )

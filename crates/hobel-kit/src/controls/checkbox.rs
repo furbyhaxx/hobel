@@ -71,18 +71,20 @@ impl Checkbox {
             State::Hover if custom => (crate::over(c.hover, checked.fill), checked.border, checked.mark),
             State::Hover => (c.surface_hover, c.border_hover, c.std_icon),
             _ if on => (checked.fill, checked.border, checked.mark),
+            _ if k.metrics.checkbox_size.is_some() => (Color::TRANSPARENT, c.icon_faint, c.std_icon),
             _ => (Color::TRANSPARENT, c.border_weak, c.std_icon),
         };
+        let side = k.metrics.checkbox_size.unwrap_or(16.0);
         let mark = match self.glyph {
-            Some(g) => icon(g, 14.0),
-            None if self.indeterminate => icon(k.glyph.dash, 10.0),
-            None => icon(k.glyph.check, 10.0),
+            Some(g) => icon(g, side - 2.0),
+            None if self.indeterminate => icon(k.glyph.dash, side * 0.625),
+            None => icon(k.glyph.check, side * 0.625),
         };
         let mut control = el()
             .key("control")
-            .size(16.0, 16.0)
+            .size(side, side)
             .center()
-            .radius(k.radius.sm)
+            .radius(k.radius.sm.min(side * 0.3))
             .fill(fill)
             .border(1.0, border)
             .token_motion(k.motion.control)
@@ -109,6 +111,15 @@ impl Checkbox {
             root = r.child(content);
         } else if let Some(d) = &self.description {
             root = root.description(d.clone());
+        }
+        if crate::mobile::touch_metrics(k) {
+            let labelled = self.label.is_some() && !self.hide_label;
+            root = root.min_h(side).hit_outset_sides(
+                if labelled { 0.0 } else { (44.0 - side) / 2.0 },
+                (44.0 - side) / 2.0,
+                if labelled { 0.0 } else { (44.0 - side) / 2.0 },
+                (44.0 - side) / 2.0,
+            );
         }
         self.acts.apply(root.focusable(!disabled).disabled(disabled), !disabled)
     }

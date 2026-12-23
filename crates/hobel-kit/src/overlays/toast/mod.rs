@@ -53,6 +53,13 @@ impl Toast {
         self.close = Some(a);
         self
     }
+    /// [`Self::on_close`] with access to the transaction.
+    pub fn on_close_tx<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
+        let mut a = Acts::default();
+        a.press_tx(f);
+        self.close = Some(a);
+        self
+    }
     /// Shows the close button without a handler (galleries).
     pub fn closable(mut self) -> Self {
         self.close.get_or_insert_with(Acts::default);

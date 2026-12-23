@@ -81,6 +81,10 @@ name = "markdown_large_bench"
 required-features = ["markdown"]
 
 [dev-dependencies]
+# The recipes in the bundled `hobel` skill compile as doctests.
+ehttp = { workspace = true }
+hobel-icons = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
 hobel = { workspace = true, default-features = true }
 procwatch = { workspace = true }
 # The accessibility tree tests read and write `Runtime::accessibility_json` (tests/a11y).

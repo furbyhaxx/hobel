@@ -75,6 +75,7 @@ members = [
     "examples/motion-bento/chaos",
     "examples/site-scenes",
     "examples/script-panel",
+    "examples/starter",
 ]
 # Default cargo check/test targets: the core framework, libraries and theme.
 # Excludes examples/*, www/app, hobel-script (optional pure-Rust JS/TS/JSX scripting crate), hobel-notify/hobel-mac
@@ -256,6 +257,7 @@ hobel-theme-opencode = { path = "themes/opencode" }
 blake3 = "1"
 block2 = "0.6"
 bytemuck = { version = "1.25", features = ["derive"] }
+ehttp = { version = "0.8", default-features = false, features = ["rustls-ring"] }
 half = "2"
 image = { version = "0.25", default-features = false }
 js-sys = "0.3"

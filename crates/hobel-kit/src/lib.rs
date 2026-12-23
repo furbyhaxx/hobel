@@ -45,6 +45,7 @@ pub mod nav;
 #[cfg(feature = "markdown")]
 pub mod notes;
 mod overlays;
+mod screen;
 mod scroll_bar;
 pub mod search;
 pub mod shell;
@@ -319,6 +320,16 @@ pub use overlays::toast::stack::ToastPlacement;
 pub use overlays::toast::stack::ToastStack;
 pub use overlays::toast::stack::ToastStackState;
 pub use overlays::toast::stack::ToastTimer;
+pub use screen::Adaptive;
+pub use screen::ListDetail;
+pub use screen::ListGroup;
+pub use screen::Modal;
+pub use screen::SIDEBAR_BREAKPOINT;
+pub use screen::SIDEBAR_WIDTH;
+pub use screen::Screen;
+pub use screen::Section;
+pub use screen::StatTile;
+pub use screen::WidthClass;
 pub use scroll_bar::ScrollBar;
 pub use scroll_bar::ScrollBarStyle;
 pub use scroll_bar::scroll_bar;
@@ -369,6 +380,8 @@ pub use terminal::TerminalViewState;
 pub use terminal::encode_focus;
 pub use terminal::encode_key;
 pub use terminal::encode_paste;
+pub use tokens::brand::Brand;
+pub use tokens::brand::Corners;
 pub use tokens::css;
 pub use tokens::glyphs;
 pub use tokens::kit;
@@ -400,6 +413,7 @@ pub use tokens::metrics::StandardSwitchMetrics;
 pub use tokens::metrics::SwitchLook;
 pub use tokens::metrics::SwitchMetrics;
 pub use tokens::metrics::TextAreaMetrics;
+pub use tokens::metrics::WellColors;
 pub use tokens::palette::PaletteFocus;
 pub use tokens::palette::PaletteSeed;
 pub use tokens::parts::ButtonPartStyle;
@@ -537,3 +551,7 @@ pub fn root(base: El, overlays: impl IntoIterator<Item = El>) -> El {
         None => root,
     }
 }
+
+#[cfg(doctest)]
+#[doc = include_str!("../../../.agents/skills/hobel/references/recipes.md")]
+pub struct SkillRecipes;

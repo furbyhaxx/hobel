@@ -65,7 +65,8 @@ impl ListTile {
             (false, true) => 48.0,
             (false, false) => 40.0,
         };
-        let title_font = TextStyle { size: 15.0, weight: 500.0, line_height: 20.0, ..k.ty.body_medium };
+        let title_size = k.ty.body.size.max(15.0);
+        let title_font = TextStyle { size: title_size, weight: 500.0, line_height: title_size + 5.0, ..k.ty.body_medium };
         let subtitle_font = TextStyle { size: 13.0, weight: 400.0, line_height: 18.0, ..k.ty.ui };
         let mut copy = col()
             .grow(1.0)
@@ -88,7 +89,13 @@ impl ListTile {
             );
         }
         let content = if let Some(trailing) = self.trailing {
-            row().w_full().center_y().pr(16.0).gap(8.0).child(primary.grow(1.0).key("tile-primary")).child(trailing)
+            row()
+                .w_full()
+                .center_y()
+                .pr(16.0)
+                .gap(if touch_metrics(k) { 12.0 } else { 8.0 })
+                .child(primary.grow(1.0).key("tile-primary"))
+                .child(trailing)
         } else {
             primary.w_full()
         };
@@ -296,7 +303,7 @@ impl Chip {
         let height = if touch_metrics(k) { 44.0 } else { 30.0 };
         let radius = 999.0;
         let fill = if self.selected { k.c.bg_accent.alpha(if k.dark { 0.20 } else { 0.16 }) } else { k.c.layer_02 };
-        let ink = if self.selected { k.c.text_accent } else { k.c.text_base };
+        let ink = if self.selected { super::accent_text(k, fill, k.c.bg_base) } else { k.c.text_base };
         let glyph =
             self.icon.or_else(|| (self.selected && self.variant == ChipVariant::Filter).then_some(k.glyph.check));
         let mut primary = row()
@@ -351,7 +358,11 @@ pub struct FloatingActionButton {
 impl FloatingActionButton {
     /// Creates an icon button with an accessible name.
     pub fn new(icon: &'static Icon, label: impl Into<String>) -> Self {
-        Self { icon, label: label.into(), extended: false, acts: Acts::new() }
+        Self::with_acts(icon, label, Acts::new())
+    }
+
+    pub(crate) fn with_acts(icon: &'static Icon, label: impl Into<String>, acts: Acts) -> Self {
+        Self { icon, label: label.into(), extended: false, acts }
     }
 
     /// Shows the label next to the icon.

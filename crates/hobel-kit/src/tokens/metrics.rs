@@ -301,6 +301,18 @@ impl SegmentedMetrics {
     }
 }
 
+/// Colours of sunken parts, set with [`Metrics::well`]. Translucent fills read on the page and on a
+/// card alike.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WellColors {
+    /// Field and track fill.
+    pub fill: Color,
+    /// Hairline edge.
+    pub edge: Color,
+    /// The selected segment on a track.
+    pub thumb: Color,
+}
+
 /// A linear [`Progress`](crate::Progress) bar's track height, rim width and fill corner radius.
 ///
 /// ```
@@ -473,6 +485,14 @@ pub struct Metrics {
     pub text_area: Option<TextAreaMetrics>,
     /// Checked [`Checkbox`](crate::Checkbox) colours; else [`CheckboxColors::kit`].
     pub checkbox: Option<CheckboxColors>,
+    /// [`Checkbox`](crate::Checkbox) box side; else `16.0`.
+    pub checkbox_size: Option<f32>,
+    /// [`TextInput`](crate::TextInput), [`TextArea`](crate::TextArea),
+    /// [`SegmentedControl`](crate::SegmentedControl) and [`Select`](crate::Select) without a width
+    /// of their own fill their parent; else they take their built-in widths.
+    pub fill_width: bool,
+    /// Fill, edge and thumb of sunken parts: boxed fields and segment tracks; else the page colour.
+    pub well: Option<WellColors>,
 
     /// Use a flat radio indicator with an inset one-point border and this center diameter.
     /// The indicator keeps its outer diameter when selection changes.
@@ -579,6 +599,7 @@ impl Metrics {
                 inset: 2.0,
             }),
             popup_row: Some(PopupRowMetrics { height: 44.0, radius: k.radius.md }),
+            checkbox_size: Some(22.0),
             ..k.metrics
         }
     }

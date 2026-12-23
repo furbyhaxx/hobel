@@ -70,12 +70,13 @@ pub struct Field {
     info: bool,
     prefix: Option<String>,
     suffix: Option<String>,
+    error: Option<String>,
     control: Option<El>,
 }
 
 impl Field {
     pub fn new() -> Field {
-        Field { label: None, info: false, prefix: None, suffix: None, control: None }
+        Field { label: None, info: false, prefix: None, suffix: None, error: None, control: None }
     }
     pub fn label(mut self, l: impl Into<String>) -> Self {
         self.label = Some(l.into());
@@ -94,6 +95,12 @@ impl Field {
         self.suffix = Some(s.into());
         self
     }
+    /// What is wrong with the value and how to fix it, in the danger colour below the control and
+    /// in place of [`Self::suffix`]. `None` shows nothing. Also set `invalid` on the control.
+    pub fn error(mut self, message: Option<impl Into<String>>) -> Self {
+        self.error = message.and_then(crate::nonblank);
+        self
+    }
     /// The field's control (a `TextInput`, `TextArea`, …), built with `invalid` set as needed.
     pub fn control(mut self, c: El) -> Self {
         self.control = Some(c);
@@ -105,7 +112,7 @@ impl Field {
         // A group named by the label and described by the help text around the control, which
         // a reader hears on entering it.
         let mut root = col().role("group").gap(8.0).w_full().items_start();
-        let help: Vec<&str> = [self.prefix.as_deref(), self.suffix.as_deref()].into_iter().flatten().collect();
+        let help: Vec<&str> = [self.prefix.as_deref(), self.error.as_deref().or(self.suffix.as_deref())].into_iter().flatten().collect();
         root = root.description(help.join(". "));
         if let Some(l) = self.label {
             root = root.label(l.clone());
@@ -125,7 +132,18 @@ impl Field {
         if let Some(control) = self.control {
             root = root.child(control);
         }
-        if let Some(s) = self.suffix {
+        if let Some(error) = self.error {
+            root = root.child(
+                text(error)
+                    .key("error")
+                    .role("alert")
+                    .w_full()
+                    .font(k.ty.small)
+                    .color(c.danger.fg)
+                    .wrap()
+                    .transition(hobel::Transition::opacity()),
+            );
+        } else if let Some(s) = self.suffix {
             root = root.child(aside("suffix", s));
         }
         root

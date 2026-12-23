@@ -26,7 +26,7 @@ impl PaletteSeed {
     }
 }
 
-fn readable(bg: Color, ink: Color, minimum: f32) -> Color {
+pub(crate) fn readable(bg: Color, ink: Color, minimum: f32) -> Color {
     let ink = ink.alpha(1.0);
     if contrast(bg, ink) >= minimum { return ink; }
     // Luminance is linear along this mix. Aim just above the floor to cover rounding.
@@ -40,7 +40,7 @@ fn readable(bg: Color, ink: Color, minimum: f32) -> Color {
     ink.mix(end, ((target - start) / (end.luminance() - start)).clamp(0.0, 1.0))
 }
 
-fn contrast(a: Color, b: Color) -> f32 {
+pub(crate) fn contrast(a: Color, b: Color) -> f32 {
     let (a, b) = (a.luminance(), b.luminance());
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }

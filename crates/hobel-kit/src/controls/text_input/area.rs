@@ -21,7 +21,7 @@ pub struct TextArea {
     label: Option<String>,
     description: Option<String>,
     placeholder: String,
-    width: Option<f32>,
+    width: Option<Option<f32>>,
     rows: usize,
     grow: Option<(usize, usize)>,
     max_height: Option<f32>,
@@ -102,7 +102,7 @@ impl TextArea {
             label: None,
             description: None,
             placeholder: String::new(),
-            width: Some(280.0),
+            width: None,
             rows: 3,
             grow: None,
             max_height: None,
@@ -148,7 +148,7 @@ impl TextArea {
         self
     }
     pub fn width(mut self, w: Option<f32>) -> Self {
-        self.width = w;
+        self.width = Some(w);
         self
     }
     pub fn rows(mut self, r: usize) -> Self {
@@ -350,6 +350,10 @@ impl TextArea {
         };
         let field = self.edits.apply(field, disabled);
         let line = style.line_px();
+        // A tap anywhere in the box edits, and the editor's own touch target says so.
+        let touch = crate::mobile::touch_metrics(k);
+        let fill = |field: El, h: f32| if touch { field.min_h(h) } else { field };
+        let field = if touch { field.hit_outset_sides(0.0, padding_y, 0.0, padding_y) } else { field };
         let bar_style = match self.scroll_bar {
             AreaScrollBar::None => None,
             AreaScrollBar::Kit => Some(ScrollBarStyle::from_kit(k)),
@@ -377,11 +381,12 @@ impl TextArea {
                 .min_h(min_inner)
                 .max_h(max_inner)
                 .scroll(hobel::ScrollSpec { stick_bottom: false })
-                .child(field.animate_edit_layout());
+                .child(fill(field.animate_edit_layout(), min_inner));
             (attach_bar(viewport), Some(min_inner + 2.0 * padding_y))
         } else {
             // A <textarea rows=3>: rows of its line height plus padding, at least min_height.
-            (field, Some((self.rows as f32 * line + 2.0 * padding_y).max(min_height)))
+            let box_h = (self.rows as f32 * line + 2.0 * padding_y).max(min_height);
+            (fill(field, box_h - 2.0 * padding_y), Some(box_h))
         };
         let mut e = if let Some(t) = self.trailing {
             row()
@@ -397,7 +402,7 @@ impl TextArea {
         if let Some(h) = min_h {
             e = e.min_h(h);
         }
-        e = match self.width {
+        e = match crate::controls::field_width(k, self.width) {
             Some(w) => e.w(w),
             None => e.w_full(),
         };

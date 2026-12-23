@@ -1,0 +1,1 @@
+- `hobel-kit`: with touch metrics, `TextInput` and `TextArea` report their whole box as touch target, and `ListTile` keeps 12 pt before its trailing control so hit areas no longer overlap. Selected navigation items, their badges and selected `Chip`s darken or lighten their accent text until it has 4.6:1 contrast, which changes their colour in palettes that missed it.

@@ -170,13 +170,14 @@ impl Dialog {
         if let Some(description) = self.description.clone() {
             title = title.child(text(description).font(k.ty.ui.lh(20.0)).color(k.c.text_muted).wrap().w_full());
         }
-        let mut header = row().key("header").w_full().padding(dm.padding).items_start().child(title);
+        let close_size = k.metrics.icon_button.map_or(20.0, |ib| ib.get(ControlSize::Regular).size.max(20.0));
+        let mut header = row().key("header").w_full().padding(dm.padding).child(title);
+        header = if close_size > 20.0 && self.description.is_none() { header.center_y() } else { header.items_start() };
         if let Some(button) = self.button.filter(|_| self.close_button) {
             let close_label = self
                 .close_label
                 .filter(|l| !l.trim().is_empty())
                 .unwrap_or_else(|| hobel::labels::label(hobel::Label::Close));
-            let close_size = k.metrics.icon_button.map_or(20.0, |ib| ib.get(ControlSize::Regular).size.max(20.0));
             let dismiss = IconButton::new(k.glyph.close)
                 .variant(IconButtonVariant::Ghost)
                 .control_size(ControlSize::Regular)
