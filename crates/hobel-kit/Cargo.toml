@@ -1,6 +1,6 @@
 [package]
 name = "hobel-kit"
-version = "0.0.29"
+version = "0.0.32"
 edition.workspace = true
 license.workspace = true
 description = "Generic, themable components for Hobel. Components read only semantic tokens (`Kit`); a theme crate supplies them."
@@ -81,6 +81,11 @@ name = "markdown_large_bench"
 required-features = ["markdown"]
 
 [dev-dependencies]
+# The recipes in the bundled `hobel` skill compile as doctests.
+chrono = { version = "0.4", features = ["serde"] }
+ehttp = { workspace = true }
+hobel-icons = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
 hobel = { workspace = true, default-features = true }
 procwatch = { workspace = true }
 # The accessibility tree tests read and write `Runtime::accessibility_json` (tests/a11y).

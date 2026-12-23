@@ -12,7 +12,7 @@ pub use pager::{Pager, PagerPhase, PagerState, SwipeableTabView};
 
 use crate::{ControlSize, Kit};
 
-fn touch_metrics(k: &Kit) -> bool {
+pub(crate) fn touch_metrics(k: &Kit) -> bool {
     k.icon_button_metrics(ControlSize::Regular).size >= 44.0 || k.button_metrics(ControlSize::Regular).height >= 44.0
 }
 
@@ -24,6 +24,14 @@ pub(crate) fn scale_alpha(c: hobel::Color, factor: f32) -> hobel::Color {
 /// Subtle glass rim hairline suitable for floating frosted pills and overlays.
 pub(crate) fn glass_rim(k: &Kit) -> hobel::Color {
     if k.dark { k.c.white.alpha(0.11) } else { k.c.black.alpha(0.08) }
+}
+
+/// Accent-coloured text on `fill` over `under`, shifted towards black or white until it reads.
+pub(crate) fn accent_text(k: &Kit, fill: hobel::Color, under: hobel::Color) -> hobel::Color {
+    if k.forced.is_some() {
+        return k.c.text_accent;
+    }
+    crate::tokens::palette::readable(crate::over(fill, under), k.c.text_accent, 4.6)
 }
 
 /// High-contrast foreground ink (`white` or `black`) for an accent fill colour.

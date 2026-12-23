@@ -102,7 +102,7 @@ pub(super) fn collect_issues<S: 'static>(rt: &Runtime<S>, policy: &A11yPolicy) -
         .as_ref()
         .map_or_else(|| update.nodes.first().map_or(NodeId(1), |(id, _)| *id), |t| t.root);
 
-    let mut walk = Walk { nodes: &nodes, touch_mode, policy, issues: Vec::new(), targets: Vec::new(), ancestors: Vec::new() };
+    let mut walk = Walk { nodes: &nodes, touch_mode, policy, issues: Vec::new(), targets: Vec::new(), ancestors: Vec::new(), scrollers: Vec::new() };
     walk.visit(root, [0.0, 0.0], true);
     let outset: HashSet<u64> = rt.core().a11y_outset_ids().into_iter().collect();
     overlap_issues(&walk.targets, &outset, &mut walk.issues);
@@ -118,14 +118,25 @@ struct Target {
     edges: [f32; 4],
     /// The ids of the elements it sits inside, outermost first.
     ancestors: Vec<u64>,
+    /// The innermost scroll view it moves with.
+    scroller: Option<u64>,
+}
+
+impl Target {
+    /// Whether `other` scrolls away under this control, as list rows do under a floating button.
+    fn floats_over(&self, other: &Self) -> bool {
+        other.scroller.is_some_and(|id| self.scroller != Some(id) && !self.ancestors.contains(&id))
+    }
 }
 
 /// Reports each element with a hit outset whose hit area meets another control's, once per pair.
+/// A control without an outset that floats over scrolling content covers what it draws over, so it is no issue.
 fn overlap_issues(targets: &[Target], outset: &HashSet<u64>, issues: &mut Vec<A11yIssue>) {
     for (k, a) in targets.iter().enumerate().filter(|(_, a)| outset.contains(&a.id)) {
         for (j, b) in targets.iter().enumerate() {
             let paired = outset.contains(&b.id) && j < k;
-            if j == k || paired || a.ancestors.contains(&b.id) || b.ancestors.contains(&a.id) {
+            let floats = !outset.contains(&b.id) && b.floats_over(a);
+            if j == k || paired || floats || a.ancestors.contains(&b.id) || b.ancestors.contains(&a.id) {
                 continue;
             }
             let width = a.edges[2].min(b.edges[2]) - a.edges[0].max(b.edges[0]);
@@ -150,6 +161,7 @@ struct Walk<'a> {
     issues: Vec<A11yIssue>,
     targets: Vec<Target>,
     ancestors: Vec<u64>,
+    scrollers: Vec<u64>,
 }
 
 impl Walk<'_> {
@@ -179,7 +191,7 @@ impl Walk<'_> {
             let key = node.author_id().map(str::to_owned);
             let role = format!("{:?}", node.role());
             if let Some([x, y, w, h]) = bounds.filter(|b| b[2] > 0.0 && b[3] > 0.0) {
-                self.targets.push(Target { id: id.0, role: role.clone(), key: key.clone(), edges: [x, y, x + w, y + h], ancestors: self.ancestors.clone() });
+                self.targets.push(Target { id: id.0, role: role.clone(), key: key.clone(), edges: [x, y, x + w, y + h], ancestors: self.ancestors.clone(), scroller: self.scrollers.last().copied() });
             }
 
             if self.policy.require_names && !has_accessible_name(node, self.nodes, 0) {
@@ -207,11 +219,16 @@ impl Walk<'_> {
             }
         }
 
+        let scrolls = node.role() == Role::ScrollView;
         self.ancestors.push(id.0);
+        self.scrollers.extend(scrolls.then_some(id.0));
         for &child in node.children() {
             self.visit(child, origin, false);
         }
         self.ancestors.pop();
+        if scrolls {
+            self.scrollers.pop();
+        }
     }
 }
 

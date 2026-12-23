@@ -5,6 +5,10 @@ use hobel::{Color, El, Icon, RichStyle, Span, TextEdit, TextStyle, Tx, icon, row
 
 use crate::{Acts, InputPartStyle, Kit, State};
 
+/// What a scroll area leaves clear around the caret's line, so the whole field shows when the
+/// keyboard comes up under it.
+pub(crate) const CARET_MARGIN: f32 = 20.0;
+
 pub(crate) fn kit_rich_style(k: &Kit) -> RichStyle {
     RichStyle {
         link: k.c.text_accent,
@@ -25,13 +29,14 @@ pub(crate) fn shell(k: &Kit, e: El, state: State, invalid: bool, focused: bool) 
     let hover = state == State::Hover && !invalid && !focused;
     let e = k.hover_surface(
         e.radius(m.radius).token_motion(k.motion.control),
-        c.bg_base,
+        k.metrics.well.map_or(c.bg_base, |w| w.fill),
         c.hover,
         hover,
         state == State::Rest && !invalid && !focused,
     );
     if state == State::Disabled {
-        return k.disabled_dim(k.elevate(e, k.elevation.input()), true);
+        let e = if k.metrics.well.is_some() { e } else { k.elevate(e, k.elevation.input()) };
+        return k.disabled_dim(e, true);
     }
     if let Some(highlight) = k.forced {
         let e = if invalid { e.border(2.0, c.text_base).border_dash(4.0, 3.0) } else { e.border(1.0, c.text_base) };
@@ -41,6 +46,8 @@ pub(crate) fn shell(k: &Kit, e: El, state: State, invalid: bool, focused: bool) 
         e.outline(m.focus_width, m.focus_offset, c.danger.fg)
     } else if focused || state == State::Focus {
         e.outline(m.focus_width, m.focus_offset, c.border_focus)
+    } else if let Some(well) = k.metrics.well {
+        e.border(1.0, well.edge)
     } else {
         k.elevate(e, k.elevation.input())
     }
@@ -451,18 +458,25 @@ pub use field::TextField;
 /// Edit bindings collected for the inner text field.
 #[derive(Default)]
 struct EditActs {
+    clear: Acts,
     handlers: Vec<Box<dyn FnOnce(El) -> El>>,
     visual: Vec<Box<dyn FnOnce(El) -> El>>,
+    submits: bool,
 }
 
 impl EditActs {
     fn edit<S: 'static>(&mut self, f: impl for<'a> Fn(&'a mut S) -> &'a mut TextEdit + 'static) {
-        self.handlers.push(Box::new(move |e: El| e.on_edit(f)));
+        let f = std::rc::Rc::new(f);
+        let clear = f.clone();
+        self.clear = Acts::new();
+        self.clear.press(move |s: &mut S| clear(s).clear());
+        self.handlers.push(Box::new(move |e: El| e.on_edit(move |s: &mut S| f(s))));
     }
     fn edit_shared(&mut self, edit: std::rc::Rc<std::cell::RefCell<TextEdit>>) {
         self.handlers.push(Box::new(move |e: El| e.on_edit_shared(edit)));
     }
     fn submit<S: 'static>(&mut self, f: impl Fn(&mut S, &mut Tx) + 'static) {
+        self.submits = true;
         self.handlers.push(Box::new(move |e: El| e.on_submit(f)));
     }
     fn key<S: 'static>(&mut self, f: impl Fn(&mut S, &hobel::KeyEvent, &mut Tx) -> bool + 'static) {
@@ -543,7 +557,7 @@ pub struct TextInput {
     large: bool,
     style: Option<TextStyle>,
     height: Option<f32>,
-    width: Option<f32>,
+    width: Option<Option<f32>>,
     leading: Option<&'static Icon>,
     leading_size: f32,
     plain: bool,
@@ -624,7 +638,7 @@ impl TextInput {
             large: false,
             style: None,
             height: None,
-            width: Some(280.0),
+            width: None,
             leading: None,
             leading_size: 16.0,
             plain: false,
@@ -685,7 +699,7 @@ impl TextInput {
     }
     /// Width in points (default 280); `None` fills the parent.
     pub fn width(mut self, w: Option<f32>) -> Self {
-        self.width = w;
+        self.width = Some(w);
         self
     }
     pub fn leading_icon(mut self, i: &'static Icon) -> Self {
@@ -719,6 +733,8 @@ impl TextInput {
         self.copy = true;
         self
     }
+    /// Shows a clear button while the field has text, which empties the text of [`Self::on_edit`].
+    /// With [`Self::on_action`] it runs that instead, and also shows on an empty field.
     pub fn clear_button(mut self) -> Self {
         self.clear = true;
         self

@@ -429,15 +429,22 @@ pub fn resolve_app_identity(
 pub fn resolve_run_config(opts: &RunOverrides, cwd: &Path) -> Result<ResolvedRunConfig, CliError> {
     let manifest_path = find_manifest(opts.manifest_path.as_deref(), cwd)?;
     let ws = load_workspace_meta(&manifest_path)?;
+    resolve_workspace_run(opts, &manifest_path, &ws)
+}
 
-    let prelim_dir = manifest_path.parent().unwrap_or(cwd);
+pub(crate) fn resolve_workspace_run(
+    opts: &RunOverrides,
+    manifest_path: &Path,
+    ws: &WorkspaceMeta,
+) -> Result<ResolvedRunConfig, CliError> {
+    let prelim_dir = manifest_path.parent().unwrap_or(&ws.workspace_root);
     let preliminary_hobel = load_hobel_toml(prelim_dir, &ws.workspace_root)?;
     let desired_pkg = opts
         .package
         .as_deref()
         .or_else(|| preliminary_hobel.as_ref().and_then(|(_, c)| c.run.package.as_deref()));
 
-    let pkg = ws.select_package(desired_pkg, &manifest_path)?;
+    let pkg = ws.select_package(desired_pkg, manifest_path)?;
     let hobel_loaded = load_hobel_toml(&pkg.crate_dir, &ws.workspace_root)?;
     let (config_source, hobel_config) = match hobel_loaded {
         Some((p, c)) => (Some(p), c),
@@ -458,7 +465,7 @@ pub fn resolve_run_config(opts: &RunOverrides, cwd: &Path) -> Result<ResolvedRun
         &opts.defines,
     )?;
 
-    let meta = CrateMeta::from_ws(&ws, pkg);
+    let meta = CrateMeta::from_ws(ws, pkg);
     let package = opts
         .package
         .clone()

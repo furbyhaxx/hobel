@@ -1,6 +1,6 @@
 # hobel-icons
 
-A lean, `#![forbid(unsafe_code)]` catalog of 196 curated [Lucide](https://lucide.dev) vector icons packaged as `pub static` `hobel_text::Icon` constants for Hobel apps.
+A lean, `#![forbid(unsafe_code)]` catalog of 376 curated [Lucide](https://lucide.dev) vector icons packaged as `pub static` `hobel_text::Icon` constants for Hobel apps.
 
 ## Usage
 
@@ -13,9 +13,28 @@ use hobel_icons::{HOME, PLAY, SEARCH, SETTINGS};
 let el = icon(&PLAY, 20.0);
 ```
 
-All icons are re-exported flat at the crate root and also grouped by category modules (`nav`, `media`, `editor`, `files`, `system`). `hobel_icons::ALL` lists every icon in the catalog for galleries and tests.
+All icons are re-exported flat at the crate root and also grouped by category modules (`actions`, `dev`, `editor`, `files`, `health`, `home_food`, `learning`, `media`, `money`, `nav`, `people`, `places`, `system`, `weather_time`). `hobel_icons::ALL` lists every icon in the catalog for galleries and tests.
 
 Every icon uses a 24×24 viewBox with 2 px rounded strokes in `currentColor`, so it inherits the element's foreground colour and scales cleanly through Hobel's monochrome icon atlas (including `El::icon_stroke_scale`).
+
+## Catalog
+
+| Module | Count | Constants |
+| --- | ---: | --- |
+| `actions` | 16 | `ARCHIVE_ARROW_UP`, `BELL_RING`, `CIRCLE_CHECK`, `CIRCLE_DASHED`, `CIRCLE_DOT`, `CIRCLE_MINUS`, `CIRCLE_PLUS`, `CIRCLE_QUESTION_MARK`, `ELLIPSIS`, `ELLIPSIS_VERTICAL`, `FLAG`, `LIST_FILTER`, `LOADER_CIRCLE`, `LOCK_OPEN`, `MOVE`, `SQUARE_PEN` |
+| `dev` | 32 | `ACTIVITY`, `BOX`, `BOXES`, `BRIEFCASE`, `BUG`, `BUILDING_COMPLEX`, `CLIPBOARD_LIST`, `CODE_XML`, `CONTAINER`, `CPU`, `FACTORY`, `FINGERPRINT_PATTERN`, `GIT_BRANCH`, `GIT_COMMIT_HORIZONTAL`, `GIT_MERGE`, `GIT_PULL_REQUEST`, `HAMMER`, `KANBAN`, `LAYERS`, `LAYOUT_DASHBOARD`, `MEMORY_STICK`, `NETWORK`, `PLUG`, `QR_CODE`, `ROCKET`, `ROUTER`, `SCAN`, `SQUARE_TERMINAL`, `UNPLUG`, `WEBHOOK`, `WORKFLOW`, `WRENCH` |
+| `editor` | 51 | `ALIGN_CENTER`, `ALIGN_LEFT`, `ALIGN_RIGHT`, `ARCHIVE`, `ARROW_UP_DOWN`, `BOLD`, `CHECK_SQUARE`, `CLIPBOARD`, `CLIPBOARD_CHECK`, `CODE`, `CODE_2`, `COPY`, `COPY_CHECK`, `EDIT_3`, `ERASER`, `FILE_TEXT`, `FILTER`, `HASH`, `HEADING_1`, `HEADING_2`, `HEADING_3`, `HIGHLIGHTER`, `IMAGE`, `ITALIC`, `LINK`, `LIST_CHECKS`, `LIST_ORDERED`, `LIST_TODO`, `NOTEBOOK`, `NOTEBOOK_PEN`, `PAPERCLIP`, `PENCIL`, `PEN_LINE`, `PIN`, `PIN_OFF`, `QUOTE`, `REDO_2`, `SCISSORS`, `SEARCH`, `SLIDERS_HORIZONTAL`, `SORT_ASC`, `SORT_DESC`, `STICKY_NOTE`, `STRIKETHROUGH`, `TABLE`, `TAG`, `TAGS`, `TRASH_2`, `UNDERLINE`, `UNDO_2`, `UNLINK` |
+| `files` | 26 | `CLOUD`, `CLOUD_DOWNLOAD`, `CLOUD_OFF`, `CLOUD_UPLOAD`, `DATABASE`, `DOWNLOAD`, `FILE`, `FILE_CHECK`, `FILE_CODE`, `FILE_PLUS`, `FOLDER`, `FOLDER_MINUS`, `FOLDER_OPEN`, `FOLDER_PLUS`, `HARD_DRIVE`, `INBOX`, `REFRESH_CCW`, `REFRESH_CW`, `SAVE`, `SEND`, `SERVER`, `SHARE`, `SHARE_2`, `UPLOAD`, `WIFI`, `WIFI_OFF` |
+| `health` | 19 | `APPLE`, `AWARD`, `BED`, `BRAIN`, `DROPLET`, `DROPLETS`, `DUMBBELL`, `FACE_NEUTRAL`, `FACE_SLIGHTLY_FROWNING`, `FACE_SLIGHTLY_SMILING`, `FLAME`, `FOOTPRINTS`, `HEART_PULSE`, `LEAF`, `MEDAL`, `PILL`, `TARGET`, `TROPHY`, `WEIGHT` |
+| `home_food` | 36 | `ARMCHAIR`, `BATH`, `BEEF`, `BEER`, `CAKE`, `CARROT`, `CHEF_HAT`, `COFFEE`, `COOKIE`, `COOKING_POT`, `CUP_SODA`, `EGG`, `FISH`, `GIFT`, `HOUSE_PLUG`, `ICE_CREAM_CONE`, `KEY_ROUND`, `LAMP`, `MILK`, `PACKAGE`, `PIZZA`, `REFRIGERATOR`, `SALAD`, `SANDWICH`, `SCALE`, `SHOPPING_BAG`, `SHOPPING_CART`, `SOFA`, `SOUP`, `STORE`, `TRUCK`, `UTENSILS`, `UTENSILS_CROSSED`, `WASHING_MACHINE`, `WHEAT`, `WINE` |
+| `learning` | 21 | `BABY`, `BRUSH`, `CAT`, `CLAPPERBOARD`, `DICES`, `DOG`, `FILM`, `FLOWER_2`, `GAMEPAD_2`, `GRADUATION_CAP`, `IMAGES`, `LIGHTBULB`, `NEWSPAPER`, `PAW_PRINT`, `PEN_TOOL`, `PUZZLE`, `RABBIT`, `RSS`, `SPROUT`, `TREE_PINE`, `WAND_SPARKLES` |
+| `media` | 43 | `AIRPLAY`, `AUDIO_LINES`, `BLUETOOTH`, `BOOK`, `BOOKMARK`, `BOOKMARK_CHECK`, `BOOKMARK_MINUS`, `BOOKMARK_PLUS`, `BOOK_HEADPHONES`, `BOOK_OPEN`, `CAPTIONS`, `CAST`, `CIRCLE_PLAY`, `CLOCK`, `DISC_3`, `FAST_FORWARD`, `GAUGE`, `HEADPHONES`, `HEART`, `HISTORY`, `LIBRARY`, `LIST_MUSIC`, `MOON`, `MUSIC`, `PAUSE`, `PLAY`, `PODCAST`, `RADIO`, `REPEAT`, `REPEAT_1`, `REWIND`, `ROTATE_CCW`, `ROTATE_CW`, `SHUFFLE`, `SKIP_BACK`, `SKIP_FORWARD`, `SPEAKER`, `SQUARE`, `STAR`, `TIMER`, `VOLUME_1`, `VOLUME_2`, `VOLUME_X` |
+| `money` | 17 | `ARROW_LEFT_RIGHT`, `BANKNOTE`, `CHART_COLUMN`, `CHART_LINE`, `CHART_PIE`, `COINS`, `CREDIT_CARD`, `DOLLAR_SIGN`, `EURO`, `HAND_COINS`, `LANDMARK`, `PERCENT`, `PIGGY_BANK`, `RECEIPT`, `TRENDING_DOWN`, `TRENDING_UP`, `WALLET` |
+| `nav` | 34 | `ARROW_DOWN`, `ARROW_LEFT`, `ARROW_RIGHT`, `ARROW_UP`, `ARROW_UP_RIGHT`, `CHECK`, `CHEVRONS_LEFT`, `CHEVRONS_RIGHT`, `CHEVRONS_UP_DOWN`, `CHEVRON_DOWN`, `CHEVRON_LEFT`, `CHEVRON_RIGHT`, `CHEVRON_UP`, `COMPASS`, `CORNER_DOWN_LEFT`, `CORNER_UP_LEFT`, `EXTERNAL_LINK`, `GRIP_VERTICAL`, `HOME`, `LAYOUT_GRID`, `LIST`, `MAXIMIZE_2`, `MENU`, `MINIMIZE_2`, `MINUS`, `MORE_HORIZONTAL`, `MORE_VERTICAL`, `PANEL_BOTTOM`, `PANEL_LEFT`, `PANEL_LEFT_CLOSE`, `PANEL_LEFT_OPEN`, `PANEL_RIGHT`, `PLUS`, `X` |
+| `people` | 12 | `AT_SIGN`, `FACE_SLIGHTLY_SMILING_PLUS`, `MEGAPHONE`, `MESSAGES_SQUARE`, `MESSAGE_CIRCLE`, `PARTY_POPPER`, `PHONE`, `REPLY`, `THUMBS_DOWN`, `THUMBS_UP`, `USER_PLUS`, `VIDEO` |
+| `places` | 14 | `BUS`, `CAR`, `FUEL`, `HOTEL`, `LUGGAGE`, `MAP`, `MAP_PIN`, `MOUNTAIN`, `NAVIGATION`, `PLANE`, `SHIP`, `TENT`, `TICKET`, `TRAIN_FRONT` |
+| `system` | 42 | `ALERT_CIRCLE`, `ALERT_TRIANGLE`, `BELL`, `BELL_OFF`, `CALENDAR`, `CAMERA`, `CHECK_CIRCLE_2`, `EYE`, `EYE_OFF`, `GLOBE`, `HELP_CIRCLE`, `INFO`, `KEY`, `KEYBOARD`, `LANGUAGES`, `LOADER_2`, `LOCK`, `LOG_IN`, `LOG_OUT`, `MAIL`, `MESSAGE_SQUARE`, `MIC`, `MIC_OFF`, `MONITOR`, `PALETTE`, `SETTINGS`, `SHIELD`, `SHIELD_CHECK`, `SMARTPHONE`, `SPARKLES`, `SUN`, `SUN_MOON`, `TABLET`, `TERMINAL`, `TYPE`, `UNLOCK`, `USER`, `USERS`, `X_CIRCLE`, `ZAP`, `ZOOM_IN`, `ZOOM_OUT` |
+| `weather_time` | 13 | `ALARM_CLOCK`, `CALENDAR_CHECK`, `CALENDAR_DAYS`, `CALENDAR_PLUS`, `CLOUD_RAIN`, `CLOUD_SUN`, `HOURGLASS`, `SNOWFLAKE`, `SUNRISE`, `SUNSET`, `THERMOMETER`, `UMBRELLA`, `WIND` |
 
 ## License & Attribution
 

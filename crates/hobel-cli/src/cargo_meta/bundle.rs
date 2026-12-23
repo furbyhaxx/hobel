@@ -241,8 +241,8 @@ impl Bundle {
         {
             let mut selected = opts.clone();
             selected.abi = Some(
-                std::env::var("HOBEL_ANDROID_DEFAULT_ABI")
-                    .ok()
+                std::env::var_os("HOBEL_ANDROID_DEFAULT_ABI")
+                    .and_then(|v| v.into_string().ok())
                     .filter(|s| !s.is_empty())
                     .unwrap_or_else(|| "arm64-v8a".into()),
             );

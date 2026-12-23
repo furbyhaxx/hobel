@@ -103,15 +103,17 @@ pub struct Query<'a> {
 }
 
 impl<'a> Query<'a> {
-    fn matching(&self) -> impl Iterator<Item = &ElementInfo> {
+    fn visible(element: &ElementInfo) -> bool {
+        element.opacity > 0.0 && element.layer_opacity > 0.0 && element.visible[2] > 0.0 && element.visible[3] > 0.0
+    }
+
+    fn name<'e>(&'e self, element: &'e ElementInfo) -> Option<&'e str> {
+        self.names.get(&element.path).map(String::as_str).or(element.label.as_deref()).or(element.text.as_deref())
+    }
+
+    fn scoped(&self) -> impl Iterator<Item = &ElementInfo> {
         self.elements.iter().filter(move |element| {
-            if element.exiting
-                || (!self.selector.include_hidden
-                    && (element.opacity <= 0.0
-                        || element.layer_opacity <= 0.0
-                        || element.visible[2] <= 0.0
-                        || element.visible[3] <= 0.0))
-            {
+            if element.exiting {
                 return false;
             }
             if self.selector.parent.is_some() {
@@ -131,30 +133,64 @@ impl<'a> Query<'a> {
                     return false;
                 }
             }
-            (self.selector.matches)(element)
-                && self.selector.name.is_none_or(|name| {
-                    self.names
-                        .get(&element.path)
-                        .map(String::as_str)
-                        .or(element.label.as_deref())
-                        .or(element.text.as_deref())
-                        == Some(name)
-                })
+            true
         })
     }
 
-    /// Returns the unique match, panicking with candidates if there is not exactly one.
+    fn matching(&self) -> impl Iterator<Item = &ElementInfo> {
+        self.scoped().filter(|element| {
+            (self.selector.include_hidden || Self::visible(element))
+                && (self.selector.matches)(element)
+                && self.selector.name.is_none_or(|name| self.name(element) == Some(name))
+        })
+    }
+
+    #[cold]
+    fn candidates<'e>(&'e self, elements: impl Iterator<Item = &'e ElementInfo>) -> String {
+        use std::fmt::Write;
+        let mut summary = String::new();
+        for (index, e) in elements.enumerate() {
+            if index == 12 {
+                summary.push_str("\n  … more candidates omitted");
+                break;
+            }
+            let path = e.test_id.as_deref().or(e.key.as_deref()).unwrap_or(&e.path);
+            let hidden = if Self::visible(e) { "" } else { " (hidden or offscreen)" };
+            let name = self.name(e).unwrap_or("");
+            let name = name.split_at(name.floor_char_boundary(100)).0;
+            write!(summary, "\n  {} {name:?} [{path:.80}]{hidden}", e.role).ok();
+        }
+        if summary.is_empty() {
+            summary.push_str(" none in scope");
+        }
+        summary
+    }
+
+    /// Returns the unique match, panicking with a short list of candidates otherwise.
+    #[track_caller]
     pub fn one(&self) -> ElementInfo {
         let mut matches = self.matching();
         let first = matches.next();
         let count = usize::from(first.is_some()) + matches.count();
-        if count != 1 {
+        if let (Some(element), 1) = (first, count) {
+            element.clone()
+        } else {
+            let candidates = if count == 0 {
+                self.candidates(self.scoped().filter(|e| {
+                    if let Some(name) = self.selector.name {
+                        (self.selector.matches)(e) || self.name(e) == Some(name)
+                    } else {
+                        self.name(e).is_some() || e.key.is_some() || e.test_id.is_some()
+                    }
+                }))
+            } else {
+                self.candidates(self.matching())
+            };
             panic!(
-                "expected one element matching {}, found {}; candidates: {:#?}",
-                self.selector.description, count, self.elements
+                "expected one element matching {}, found {count}; candidates:{candidates}",
+                self.selector.description
             );
         }
-        first.unwrap().clone()
     }
 
     /// Returns the first matching element, if any.
@@ -282,6 +318,7 @@ impl<S: 'static> TestApp<S> {
     }
 
     /// Taps the visible center of the uniquely matching element.
+    #[track_caller]
     pub fn click(&mut self, selector: By<'_>) {
         let element = self.query(selector).one();
         assert!(

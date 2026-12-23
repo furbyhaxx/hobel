@@ -314,20 +314,25 @@ impl RuntimeCore {
         cb_dirty
     }
 
-    /// What modal `modal_path` focuses: its `El::autofocus` control, else under `Cx::web_focus`
-    /// its first text field and otherwise its first Tab stop inside the modal, else the modal
-    /// itself, as a web dialog focuses its content (Kobalte's `onOpenAutoFocus` in OpenCode's
-    /// `Dialog`).
+    /// What modal `modal_path` focuses: its `El::autofocus` control, else its first text field
+    /// (with `El::modal_focus_field` or under `Cx::web_focus`), else its first Tab stop. Under
+    /// `Cx::web_focus` a modal with neither focuses itself, as a web dialog focuses its content
+    /// (Kobalte's `onOpenAutoFocus` in OpenCode's `Dialog`).
     fn modal_initial_focus(&self, modal_path: &str) -> Option<String> {
+        let nodes = &self.tree.nodes;
         let i = self.node_index(modal_path).or_else(|| self.active_modal())?;
         let inside = |j: usize| j != i && self.modal_own_member(i, j);
-        let autofocus = (0..self.tree.nodes.len()).find(|&j| inside(j) && self.tree.nodes[j].focus.autofocus && self.can_focus(j));
-        let first = if self.commit.defaults.web_focus {
-            (0..self.tree.nodes.len()).find(|&j| inside(j) && self.tree.nodes[j].input.is_some() && self.can_focus(j))
-        } else {
-            self.tab_order().into_iter().find(|&j| inside(j))
-        };
-        Some(autofocus.or(first).map_or_else(|| self.tree.nodes[i].path.clone(), |j| self.tree.nodes[j].path.clone()))
+        let find = |wanted: &dyn Fn(usize) -> bool| (0..nodes.len()).find(|&j| inside(j) && wanted(j) && self.can_focus(j));
+        let web = self.commit.defaults.web_focus;
+        let field = web || nodes[i].handlers.get().and_then(|h| h.modal.as_ref()).is_some_and(|m| m.focus_field);
+        let mut first = find(&|j| nodes[j].focus.autofocus);
+        if first.is_none() && field {
+            first = find(&|j| nodes[j].input.is_some());
+        }
+        if first.is_none() && !web {
+            first = self.tab_order().into_iter().find(|&j| inside(j));
+        }
+        Some(nodes[first.unwrap_or(i)].path.clone())
     }
 }
 

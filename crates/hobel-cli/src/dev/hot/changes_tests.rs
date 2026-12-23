@@ -64,13 +64,13 @@ fn native_atomic_replace_reaches_guard_and_releases_directory() {
     let mut watch = SourceWatch::new(&entries);
     assert!(matches!(watch.backend, Backend::Native { .. }));
     // Suppress the periodic fallback to prove an actual OS notification arrived.
-    watch.reconcile_at = Instant::now() + Duration::from_secs(30);
+    watch.reconcile_at = monotonic_now() + Duration::from_secs(30);
     let temp = layout.base.join("src/save.tmp");
     fs::write(&temp, "struct Added; fn main() {}").expect("save");
     fs::rename(&temp, layout.base.join("src/main.rs")).expect("replace");
-    let until = Instant::now() + Duration::from_secs(5);
+    let until = monotonic_now() + Duration::from_secs(5);
     while !watch.refresh(layout, &mut cache, &mut current) {
-        assert!(Instant::now() < until, "missing source notification");
+        assert!(monotonic_now() < until, "missing source notification");
     }
     assert!(matches!(
         classify_change("external", &["src/main.rs".into()], &before, &current),
@@ -90,7 +90,7 @@ fn polling_confirms_deletions_and_recovers_missed_additions() {
         backend: Backend::Poll,
         keys: BTreeMap::new(),
         excluded: BTreeSet::new(),
-        reconcile_at: Instant::now(),
+        reconcile_at: monotonic_now(),
     };
     let path = layout.base.join("src/main.rs");
     fs::remove_file(&path).expect("remove");
@@ -143,7 +143,7 @@ fn overdue_reconciliation_runs_even_with_queued_notifications() {
     tx.send(Ok(Event::new(notify::EventKind::Any).add_path(path.clone())))
         .expect("late wake");
     fs::write(path, "fn main() { let _ = 7; }").expect("change");
-    watch.reconcile_at = Instant::now();
+    watch.reconcile_at = monotonic_now();
     assert!(watch.refresh(layout, &mut cache, &mut current));
     assert!(!watch.refresh(layout, &mut cache, &mut current));
 }

@@ -88,8 +88,8 @@ fn scaffold_adapts_to_width_safe_area_and_keyboard() {
     let desktop = TestApp::new((1280.0, 800.0), Shell::default(), shell);
     for app in [tablet, desktop] {
         assert!(app.find_key("navigation-bar").is_none());
-        assert_eq!(app.key("navigation-sidebar").rect[2], 224.0);
-        assert_eq!(app.key("scaffold-body").rect[0], 224.0);
+        assert_eq!(app.key("navigation-sidebar").rect[2], hobel_kit::SIDEBAR_WIDTH);
+        assert_eq!(app.key("scaffold-body").rect[0], hobel_kit::SIDEBAR_WIDTH);
         assert!(app.key("notes").rect[1] > app.key("library").rect[1]);
     }
 }
@@ -134,7 +134,7 @@ fn scaffold_supports_docked_nav_and_top_bar_styles() {
 
     let desktop = TestApp::new((1280.0, 800.0), Shell::default(), docked_shell);
     assert!(desktop.find_key("sidebar-header").is_some());
-    assert_eq!(desktop.key("navigation-sidebar").rect[2], 224.0);
+    assert_eq!(desktop.key("navigation-sidebar").rect[2], hobel_kit::SIDEBAR_WIDTH);
 }
 
 #[test]

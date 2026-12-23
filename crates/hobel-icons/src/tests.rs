@@ -7,8 +7,8 @@ use crate::{ALL, CHECK, HOME, PLAY, SEARCH, SETTINGS};
 #[test]
 fn every_icon_has_unique_metadata_and_rasterizes_non_empty() {
     assert!(
-        (160..=220).contains(&ALL.len()),
-        "expected 160..=220 curated icons, got {}",
+        (350..=400).contains(&ALL.len()),
+        "expected 350..=400 curated icons, got {}",
         ALL.len()
     );
 

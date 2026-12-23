@@ -6,11 +6,11 @@ Read this reference when diagnosing a measured Hobel performance issue (scroll j
 
 | Audit rule | Why it hurts | Fix |
 | --- | --- | --- |
-| `virtualize over built rows` | Builds all `El` rows upfront before virtualizing | Use `El::virtual_rows` / `virtual_list` and build each row inside its closure. |
+| `virtualize over built rows` | Builds all `El` rows upfront before virtualizing | Use `El::virtual_rows` (or `virtual_grid`, `virtual_sections`) and build each row inside its closure. |
 | `blocking call near view/poll/init` | Stalls the UI thread on disk/network/process I/O | Move to `App::on_ready`, `hobel::task::spawn`, `hobel::task::serve`, or `hobel::Latest<T>`. |
 | `wake_after <= 33 ms, unconditional` | Polling loop burns CPU/GPU at idle | Wait on events/wakers or gate timers on active work; return `false` from `poll` at rest. |
 | `layout rect read for one size` / `window_layout read` | Invalidates and rebuilds `view` on every scroll frame | Use `Cx::layout_size(key)` or `Cx::layout_with(key, ..)`. |
-| `layout handler without live_only` / `hover kept in state` | Forces full commit/layout on pointer move or scroll | Drive continuous updates via `Live<T>` + `Tx::live_only()`, and use `.hover_fill(..)` / `.press_fill(..)` instead of storing hover in `S`. |
+| `layout handler without live_only` / `hover kept in state` | Forces full commit/layout on pointer move or scroll | Drive continuous updates via `Live<T>` + `Tx::live_only()`, and use `.hover_fill(..)` / `.press_fill(..)` instead of storing how something looks while hovered in `S`. What a chart or hover card reports (`.on_hover(\|s, item\| ..)`) belongs in `S` and isn't flagged. |
 | `instant scroll stepped by wake_after` | Rebuilds and janks manual scroll animations | Use `Tx::scroll_to` (built-in spring/momentum) or `Live<f32>`. |
 | `static map cache with no eviction in file` | Unbounded RSS growth over long sessions | Bound caches in **both** entry count and decoded pixel bytes. |
 

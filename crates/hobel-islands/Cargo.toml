@@ -1,6 +1,6 @@
 [package]
 name = "hobel-islands"
-version = "0.0.29"
+version = "0.0.32"
 edition.workspace = true
 license.workspace = true
 description = "IDE-grade Islands shell, docked workbench skins, and mobile drawer/dock components for Hobel"

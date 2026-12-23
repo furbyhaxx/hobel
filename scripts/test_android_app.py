@@ -6,14 +6,20 @@ from __future__ import annotations
 import argparse
 import json
 from dataclasses import replace
+import re
+import shutil
+import struct
 import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+import zlib
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import android_app
+import android_icon
 
 
 class ExtraKotlinSourcesTests(unittest.TestCase):
@@ -615,6 +621,46 @@ class CapabilityManifestTests(unittest.TestCase):
         self.assertEqual(
             providers[0].get(a + "authorities"), "com.example.notes.hobel.capture"
         )
+
+
+@unittest.skipUnless(shutil.which("java"), "needs a JDK")
+class LauncherIconTests(unittest.TestCase):
+    def stage(self, root: Path, pixel: Callable[[int, int], tuple[int, int, int, int]]) -> Path:
+        def chunk(kind: bytes, data: bytes) -> bytes:
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+        rows = b"".join(b"\0" + b"".join(bytes(pixel(x, y)) for x in range(64)) for y in range(64))
+        icon = root / "icon.png"
+        icon.write_bytes(
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", 64, 64, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows))
+            + chunk(b"IEND", b"")
+        )
+        return android_icon.stage_resources("java", icon, root)
+
+    def background(self, resources: Path) -> str:
+        text = (resources / "values" / "hobel_launcher.xml").read_text(encoding="utf-8")
+        return re.findall(r"#[0-9A-F]{6}", text)[0]
+
+    def test_a_filled_icon_reaches_the_launcher_shape_in_its_own_colour(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            mark = lambda x, y: (255, 255, 255, 255) if 24 <= x < 40 and 24 <= y < 40 else (16, 32, 48, 255)
+            out = self.stage(Path(tmp), mark)
+            self.assertEqual(self.background(out), "#102030")
+            layer = (out / "mipmap-xxxhdpi" / "hobel_launcher_foreground.png").read_bytes()
+            self.assertEqual(struct.unpack(">II", layer[16:24]), (432, 432))
+            self.assertTrue((out / "mipmap-anydpi-v26" / "hobel_launcher.xml").is_file())
+
+    def test_a_logo_on_transparency_sits_on_white(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ring = lambda x, y: (200, 0, 0, 255 if 20 < abs(complex(x - 32, y - 32)) < 28 else 0)
+            self.assertEqual(self.background(self.stage(Path(tmp), ring)), "#FFFFFF")
+
+    def test_an_empty_icon_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(android_app.AndroidError):
+                self.stage(Path(tmp), lambda x, y: (0, 0, 0, 0))
 
 
 if __name__ == "__main__":

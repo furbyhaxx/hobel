@@ -26,7 +26,9 @@ sctk-adwaita = { git = "https://github.com/furbyhaxx/hobel", rev = "{{REV}}" }
 parley_engine = { git = "https://github.com/furbyhaxx/hobel", rev = "{{REV}}" }
 accesskit_windows = { git = "https://github.com/furbyhaxx/hobel", rev = "{{REV}}" }
 accesskit_atspi_common = { git = "https://github.com/furbyhaxx/hobel", rev = "{{REV}}" }
+accesskit_unix = { git = "https://github.com/furbyhaxx/hobel", rev = "{{REV}}" }
 accesskit_macos = { git = "https://github.com/furbyhaxx/hobel", rev = "{{REV}}" }
+accesskit_android = { git = "https://github.com/furbyhaxx/hobel", rev = "{{REV}}" }
 ```
 
 The library target is named `hobel`, so Rust code imports `use hobel::...;` directly:

@@ -1339,13 +1339,34 @@ open class HobelView(
     }
 
     /** Returns true if Hobel consumed Back (routed as Escape); false lets the Activity go back. */
-    fun handleBack(): Boolean = nativeBack()
+    fun handleBack(): Boolean {
+        if (!keyboardShown()) return nativeBack()
+        hideKeyboard()
+        return true
+    }
+
+    private fun keyboardShown(): Boolean =
+        Build.VERSION.SDK_INT >= 30 && rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+
+    private fun hideKeyboard() {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(windowToken, 0)
+    }
 
     internal enum class BackPhase(val code: Int) { START(0), PROGRESS(1), CANCEL(2), COMMIT(3) }
 
     internal fun canHandleBack(): Boolean = nativeCanHandleBack()
 
     internal fun handleBackGesture(phase: BackPhase, progress: Float = 0f, edge: Int = 0): Boolean {
+        // The keyboard's own Back callback loses to one the app registers after it, so Back is
+        // checked here too: closing a form while its keyboard is open would discard the text.
+        if (phase != BackPhase.CANCEL && keyboardShown()) {
+            if (phase == BackPhase.COMMIT) {
+                nativeBackGesture(BackPhase.CANCEL.code, 0f, 0)
+                hideKeyboard()
+            }
+            return true
+        }
         val consumed = nativeBackGesture(phase.code, progress, edge)
         if (phase == BackPhase.CANCEL || phase == BackPhase.COMMIT) onBackSync?.invoke()
         return consumed

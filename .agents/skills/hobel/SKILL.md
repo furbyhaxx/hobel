@@ -1,152 +1,141 @@
 ---
 name: "hobel"
-description: "Build, style, optimize, and verify cross-platform Rust UI applications with Hobel, hobel-kit, and hobel-cli across desktop (macOS, Windows, Linux), mobile (Android, iOS, Wear OS), and WebAssembly. Use whenever scaffolding a Hobel app, editing Hobel.toml or [patch.crates-io] pins, configuring dependency assets or debug reload, resolving gesture conflicts, building mixed virtual viewports and anchored overlays, writing plain-Rust views with El/Tx/Cx, Taffy layout, hobel-kit components, springs, accessibility, or verifying UI headlessly with hobel screenshot, TestApp, and hobel audit. Deep dives live in sibling skills hobel-mobile, hobel-fluent, hobel-islands, hobel-graphics, hobel-preview, and hobel-performance."
+description: "Build finished-looking cross-platform apps in Rust with Hobel: one codebase for desktop (Linux, macOS, Windows), phone, tablet, web and Android/iOS. Covers turning a vague app idea into screens, `hobel create`, the hobel-kit screen blocks (Brand, Scaffold, Screen, ListGroup, ListDetail, Modal), icons, saving, HTTP, media, `hobel review` screenshots on every device, tests, and web/APK builds. Use whenever creating, designing, changing, fixing or checking a Hobel app or anything that depends on hobel, hobel-kit or hobel-cli, including Hobel.toml, [patch.crates-io] pins, theming, layout, overlays, accessibility and TestApp. Load it first; sibling skills go deeper: hobel-mobile, hobel-fluent, hobel-islands, hobel-graphics, hobel-preview, hobel-performance."
 license: "MIT"
 compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot"
 metadata:
-  version: "1.1.0"
+  version: "2.0.0"
   created: "2026-12-13T20:48:00+01:00"
-  updated: "2026-12-13T20:48:00+01:00"
-  verified: "2026-12-13"
+  updated: "2026-12-23T17:00:00+01:00"
+  verified: "2026-12-23"
   owner: "hobel"
   delete-when: "Hobel ships built-in compiler/LSP guidance that supersedes this skill."
-  keywords: "hobel,virtual-sections,gesture-arbitration,anchor-follower,dev-reload,hobel-kit,hobel-cli,rust,ui,gui,wgpu,taffy,parley,accesskit,springs,cross-platform,desktop,android,ios,wasm,webgpu"
+  keywords: "hobel,hobel-kit,hobel-cli,rust,ui,app,desktop,android,ios,web,wasm,phone,tablet,design,review"
 ---
 
-# Building Applications with Hobel
+# Build an app with Hobel
 
-Hobel is a native GPU-rendered Rust UI framework (Taffy layout, Parley text, AccessKit accessibility, analytic springs, wgpu + native Apple Metal) for macOS, Windows, Linux, Android, iOS, and WebAssembly. Views are plain Rust functions returning `El` — no view macros, no hidden reactive signal graphs.
+`hobel create` writes a finished small app: sidebar on wide windows, tab bar on phones, list and detail, forms, saving, dark mode, tests and pictures of every state. Your job is to turn it into the app that was asked for. Don't start from an empty view, and don't rebuild what it already does.
 
-This skill sits on top of the `rust` skill and pairs with `ui-ux-design`, `ui-ux-implementation`, and `ui-ux-testing` when available. It teaches **building apps with Hobel**; framework-contributor rules live in the Hobel repository's `AGENTS.md`.
+Work in this order. Steps 1 to 3 make it right, step 4 proves it.
 
-- **Installing Hobel CLI & skills:** install `hobel` / `cargo-hobel` once with `cargo install --git https://github.com/furbyhaxx/hobel --branch dev hobel-cli` (or `--rev <dev-rev>` / `--path <checkout>/crates/hobel-cli`, or `cargo binstall hobel-cli`). Install the matching skills into a project with `hobel skill install --claude-symlink` (or `hobel create my-app --with-skill`), or user-wide with `hobel skill install --global`.
+## 1. Decide what the app is
 
-## Workflow
+A vague request is normal. Make reversible design choices yourself. Record the following seven decisions in the app's `README.md`. Ask before doing anything that needs access to a real account or service.
 
-1. **Install CLI if missing, then inspect or scaffold.** Check `command -v hobel`; if absent, install `hobel-cli` from git (`cargo install --git https://github.com/furbyhaxx/hobel --branch dev hobel-cli`) or a local checkout (`cargo install --path crates/hobel-cli`). For a new app, scaffold with `hobel create <path> --platforms desktop,android,web` (add `--with-skill` to copy the Hobel skills into the new repo). For an existing app, check `Hobel.toml`, `[patch.crates-io]` pin alignment (`hobel check --pins-only`), and existing theme/shell patterns before editing.
-2. **Model plain state `S` and explicit state machines.** Keep app state in one plain Rust struct `S`. Model modal or timed behavior (drags, retries, delays, sheets) as `hobel::machine` (`enum State` + `fn step(&mut State, Event) -> Effects<Effect>` fenced by `Attempt`). Move slow or blocking work off the UI thread with `App::on_ready`, `hobel::task::spawn`, `hobel::task::serve`, and `hobel::Latest<T>`.
-3. **Choose the design system and shell for the target.**
-   - Custom-branded or cross-platform apps: use `hobel-kit` (`Kit::for_cx`, `Kit::from_palette`, `Kit::neutral`).
-   - Windows / Fluent 2 desktop apps: load `hobel-fluent`.
-   - JetBrains Islands desktop/web/mobile workbenches: load `hobel-islands`.
-   - Deep Android/iOS/Wear OS apps: load `hobel-mobile`.
-   - Custom GPU effects, shaders, lighting, canvas, or live video/camera: load `hobel-graphics`.
-   - Zero-recompile live TSX/JSX GPU UI previews, visual choice rounds, or custom preview players: load `hobel-preview`.
-4. **Build responsive, accessible, 120 Hz UI.** Use explicit `.key(..)` strings, `Cx::layout_size` for dimensions, `Live<T>` + `Tx::live_only()` for continuous motion, `El::virtual_rows` / `hobel::memo` for large lists, `hobel_kit::root(body, overlays)` for popovers/dialogs/menus/toasts, semantic `role`/`label` on custom controls, and respect `Cx::system_dark()`, `Cx::is_reduced_motion()`, `Cx::system_text_scale()`, and `Cx::safe_area()`.
-5. **Run the verification gate before calling work done.** Run `hobel check --pins-only`, `hobel audit --strict`, `hobel test --headless`, and render + inspect headless PNG/tree output (`hobel screenshot -o preview.png --tree`). For a measured jank, cold-start, or memory pass, load `hobel-performance`.
+1. **Person and moment.** One sentence: who opens it, when, to do what.
+2. **The thing.** The noun the app is about (habit, server, book) and its 3 to 6 fields.
+3. **Destinations.** Two to four. The first answers the question people open the app with; the last is usually Settings.
+4. **Main action.** One verb and noun: "Add habit". It becomes `primary_action`.
+5. **What makes it worth opening twice.** A streak, a total, a chart, "continue where you left off". It goes on the first screen.
+6. **Look.** A hue that fits the subject, corners (`Sharp` tools, `Soft` most apps, `Round` friendly), and one icon as the mark. Never keep the starter's green and sprout.
+7. **Data.** What stays on the device and what comes from a server. Build the real client. Use sample data in scenes and a real connect screen at launch. Never search other projects, preferences, logs or session history for credentials. Test with a local fixture or a test account the user explicitly supplied for this purpose.
 
-### Choose the relevant workflow
+## 2. Turn the starter into it
 
-- For a feed mixing grids, variable-height rows and pinned headers, use `El::virtual_sections` and `ScrollSection`. Keep row keys stable across sections. For controls that follow a scrolling row, mount an `anchor_follower` outside the clip. See [core architecture](references/core-architecture.md) for placement, nested scrolling and gesture arbitration.
-- For an embedded canvas, attach typed markers via `El::data` and use `Runtime::pick_local::<Marker>(key, [x, y])` or `Tx::pick_local::<Marker, State>(key, [x, y], callback)` to get the nearest marked ancestor in local coordinates. For TSX use `PreviewSurface::pick` or `pick_in` (see `hobel-preview`).
-- For Rust debug edits, use `[run]` in `Hobel.toml` and register one callback on ready. See [setup and CLI](references/setup-and-cli.md) for theme tokens, assets, `dev_literal!`, inspector traces and Cargo dependency packaging. Use `hobel-mobile` for the device launch steps.
-
-### Read on demand
-
-| Task | Read |
-| --- | --- |
-| Project setup, `Hobel.toml`, `[patch.crates-io]` pins, `hobel` CLI | [references/setup-and-cli.md](./references/setup-and-cli.md) |
-| State `S`, `El`, Taffy layout rules, `Tx`/`Cx`, `Live<T>`, `memo`, `virtual_rows`, `machine`, `Latest`, persistence | [references/core-architecture.md](./references/core-architecture.md) |
-| UI/UX craft, `Kit` theming, `hobel-kit` component selection, springs & `Scene` transitions, accessibility, i18n/RTL | [references/ui-ux-craft.md](./references/ui-ux-craft.md) |
-| Desktop shells (`SplitView`, `Sidebar`, `Titlebar`, multi-window, menus, trays, shortcuts, `SystemMaterial`, overlays) | [references/platform-desktop.md](./references/platform-desktop.md) |
-| WebAssembly (`wasm32`, `CpuFirst`, `web-build.sh`, `dev_state`, DOM a11y, browser limits) | [references/platform-web.md](./references/platform-web.md) |
-| Headless `--snap`/`--tree`/`--script`/`--trace`/`--strip`, `TestApp`, `hobel inspect`, `hobel audit`, `--mobile` preview | [references/verification.md](./references/verification.md) |
-| Android, iOS, and Wear OS UX, insets, predictive back, SAF/camera/audio/alarms/widgets, APK/AAB/IPA packaging | skill `hobel-mobile` |
-| Fluent 2 desktop apps (`hobel-fluent`, `FluentTheme`, `FluentScope`, `TitleBar`, `NavigationView`, `DataGrid`, Mica) | skill `hobel-fluent` |
-| Islands desktop/web/mobile workbenches (`hobel-islands`, `IslandsTheme`, `IslandsScope`, `ToolStripe`, `EditorTabs`, `QuestionnaireDock`) | skill `hobel-islands` |
-| Custom GPU passes (`Compositor`), `hobel-fx`, `hobel-light`, WGSL `El::shader`, vector `Shape`/`canvas`, media | skill `hobel-graphics` |
-| Live TSX/JSX GPU UI previews, clickable design rounds, custom TSX/Rust widgets (`hobel preview`, `crates/hobel-preview`, `answers.jsonl`) | skill `hobel-preview` |
-| Profiling, `--profile perf` paired medians, `hobel audit`, `scripts/motion-audit`, cold-start & idle optimization | skill `hobel-performance` |
-
-## Minimal runnable starter
-
-```rust,hobel-skill-check
-use hobel::{App, AppSpec, Cx, El, col, text};
-use hobel::tok::motion;
-use hobel_kit::{Button, ButtonVariant, Kit, Switch, root};
-
-#[derive(Default)]
-pub struct State {
-    enabled: bool,
-    count: u32,
-}
-
-fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let k = Kit::for_cx(cx.system_dark(), cx);
-    let overlays = Vec::new();
-    let body = col()
-        .w_full()
-        .h_full()
-        .center()
-        .gap(16.0)
-        .padding(24.0)
-        .fill(k.c.bg_base)
-        .child(
-            text(format!("Clicks: {}", s.count))
-                .key("counter")
-                .font(k.ty.ui_medium)
-                .color(k.c.text_strong),
-        )
-        .child(
-            Switch::new(s.enabled)
-                .label("Sync")
-                .on_toggle(|s: &mut State| s.enabled = !s.enabled)
-                .build(&k),
-        )
-        .child(
-            Button::new("Increment")
-                .variant(ButtonVariant::Contrast)
-                .on_press(|s: &mut State| s.count += 1)
-                .build(&k)
-                .motion(motion::SNAPPY),
-        );
-    root(body, overlays)
-}
-
-pub fn build_app() -> App<State> {
-    App::new(AppSpec::new("Counter", (360.0, 260.0), State::default, view))
-        .on_ready(|_| {
-            // Start network, indexing, or background services here — after frame 1.
-        })
-}
+```sh
+command -v hobel || cargo install --git https://github.com/furbyhaxx/hobel --branch dev hobel-cli
+hobel create my-app          # desktop, Android, web and iOS; --platforms narrows it
+cd my-app && hobel review    # builds, then writes pictures to target/hobel-review/
 ```
 
-## Efficient-by-construction invariants
+Read `src/` once. Change these files together, then compile with `hobel review`. Use `cargo check` for a quick compiler pass when you don't need pictures.
 
-Apply these from the first line (and verify with `hobel audit --strict`):
+| File | What you do |
+| --- | --- |
+| `src/model.rs` | Your thing, its fields, the questions screens ask. Write `sample()` with 6 to 12 believable entries: real names, dates, long and short text. No "Item 1", no lorem ipsum. |
+| `src/app.rs` | `Tab`, `Sheet` and `State`; one method per user action. |
+| `src/theme.rs` | Name, id, `BRAND` hue and corners, mark, category icons and colours. |
+| `src/ui/*.rs` | One file per screen, from the blocks below. Delete the starter's plans. |
+| `src/ui/mod.rs` | Destinations, and `SCENES`: each screen, an open detail, each form, the empty state, loading and error if there are any. |
+| `src/tests.rs` | Write and run the main flow as soon as the first screen works. Keep the accessibility test over all scenes. |
 
-- **Fast frame 1:** start slow work (network, disk indexing, status polls) from `App::on_ready`, after the first frame. Land data that arrives immediately after launch with `tx.instant()` so startup does not visibly pop or bounce.
-- **Zero work at rest:** `poll` returns `true` only when visible state changed; stop repeating timers and custom `Compositor::animating` loops once settled. An idle window submits zero GPU frames.
-- **Never rebuild views to animate or scroll:** views declare target styles on commits; `Spring` tracks, `Live<T>`, and scroll physics advance between commits without calling `view`. Read sizes with `Cx::layout_size` or `Cx::layout_with` (never full `.layout()` rects or `.window_layout()`) so scroll does not trigger view rebuilds, and call `tx.live_only()` in handlers that only mutate `Live<T>`.
-- **Mount only visible rows:** use `El::virtual_rows` (building row content inside its closure, never pre-building a `Vec<El>` and passing it to `.virtualize`) and `hobel::memo` for rows or panes that rarely change.
-- **Zero file I/O in the frame loop:** never read, stat, write, sync, or rename files on the UI thread during frames, input, or animation. Run persistence off-thread via `hobel::task::spawn`, and keep persistence APIs free of `std::fs`/`PathBuf` in code shared with `wasm32`.
-- **Bound every cache:** bound in-memory caches in both entries and decoded pixel bytes (never encoded file size).
+Pick blocks by what the screen is for. Signatures are in [api-index.md](references/api-index.md), complete screens in [recipes.md](references/recipes.md).
 
-## High-signal gotchas
+| The screen shows | Use |
+| --- | --- |
+| Any screen | `Screen::new(key, title)` with `.subtitle` `.action` `.toolbar`; `.narrow()` for forms and settings, `.wide()` for boards and tables, `.fixed()` when the content scrolls itself |
+| An overview | `a.tiles(k, [StatTile::new("Spent", amount), …])` measures values before choosing columns. Pass unbuilt tiles. Use `a.grid(360.0, [list, chart])` for built cards. |
+| Things to open | `ListDetail` with `ListGroup` and `ListTile`: icon badge, title, subtitle, trailing; `.control(checkbox)` when a row is also ticked off, `.selected(..)` beside its detail, `.wrap()` for long text |
+| Pictures to browse | `a.grid(150.0, cards)` with covers |
+| A form or a question | `Modal` with `Field`s; it is a dialog on wide windows and a sheet on phones, and Return saves. `.destructive(..)` instead of `.primary(..)` asks before something that can't be undone |
+| A conversation, log or terminal | `Screen::fixed()`, a scroll area that sticks to the bottom, a composer under it |
+| Nothing yet, no match, no connection | `EmptyState` with an icon, one sentence and the action that helps |
+| Waiting | `Skeleton` rows in the shape of the content, not a lone spinner |
+| "Done", "Deleted, Undo" | `ToastQueue`, handed to `Scaffold::toasts`, which keeps the cards clear of the main button and the bars |
 
-1. **Cargo ignores `[patch.crates-io]` inside dependencies.** Every workspace depending on Hobel must repeat all 10 patched crates at the exact same git URL and `rev` in its root `Cargo.toml` (`references/setup-and-cli.md`), then confirm with `hobel check --pins-only`.
-2. **`Hobel.toml` has a capital `H` and strict keys.** Unknown keys and lowercase `hobel.toml` fail with an error.
-3. **Scroll views inside flex columns collapse to `0 pt` unless bounded.** `.grow(1.0)` sets `flex-basis: 0`; give an ancestor `.h(..)` or `.h_full()` and put `.min_h(0.0)` on every intermediate flex column above `.scroll(..)`.
-4. **Mount overlays at the root.** `hobel-kit` overlays (`Dialog`, `Popover`, `Menu`, `Select`, `Combobox`, `Tooltip`, `HoverCard`, `ToastRegion`) take `&mut layer` and must be mounted via `hobel_kit::root(body, layer)` (or `BottomSheet::mount`) so they escape ancestor clips and sort above siblings.
-5. **Do not add safe area and keyboard inset together.** Use `bottom = safe_area[2].max(cx.keyboard_inset())` on mobile; Hobel already pads fixed-height content above the soft keyboard unless the view reads `cx.keyboard_inset()`.
-6. **Return immediately from `hobel::android_main!`.** `App::run` / `try_run` only register the app on Android and return immediately; never block, start another loop, or call `std::process::exit`.
-7. **Do not assume struct-literal stability on builder-extended types.** Prefer constructors and builder methods on `AppSpec`, `Env`, `Elevation`, `PaletteSeed`, `OverlaySpec`, `TextStyle`, `RunOptions`, `ScrollSpec`, `Span`, `ByteFrame`, `SurfaceDraw`, and `LayerSpec`.
-8. **Scope element keys.** Use stable, unique `.key(..)` values (`"sidebar/item-42"`) on animated, stateful, or list elements so springs retarget cleanly and never collide with internal component keys.
-9. **Keep flex/markdown nesting shallow on mobile and web.** `wasm32`, iOS, and Android run without Taffy stack continuation.
-10. **Icon-only controls need `.label(..)`.** Screen readers and `TestApp::a11y_issues` flag unnamed interactive controls; use `Kit::for_cx` so touch targets automatically scale to >=44 pt on touch devices, and give a control that must stay drawn small its 44 pt with `El::hit_outset`.
+## 3. Rules that make it look finished
 
-## Required verification gate
+- **Colours, sizes and type come from `k`.** No hex, `rgb` or font size in a screen: `k.c.*`, `k.ty.*`, `k.radius.*`. Category colours live in `theme.rs`.
+- **Icons come from `hobel_icons`.** All names are in the API index. Never use emoji, Unicode symbols (`✓ → ⚙ ×`) or letters as icons. Destinations, list rows, empty states and main buttons have one.
+- **One primary button per screen.** Everything else is `.quiet()`, a default button or a row. Deleting is `.destructive()` or offers Undo.
+- **Never ask which platform it is.** Ask `Adaptive` for room (`a.is_compact()`, `a.columns(..)`). A wide window shows more at once: list beside detail, cards side by side. It is never a stretched phone.
+- **Spacing is 4, 8, 12, 16, 24 or 32.** `Screen`, `Section` and `ListGroup` already space their content; add no padding around them.
+- **Every state is designed:** empty, one entry, many, long text, loading, failed. Each gets a scene.
+- **Words are the app's:** "Add habit", "3 of 5 done today", "Tomorrow, 07:30". No "Submit", "Item", "Data", raw timestamps, ids or enum names. Errors say what happened and what to do.
+- **Everything visible works.** No dead buttons, no "coming soon", no fake values. Cut a feature rather than fake it.
+- **Name every icon button.** Use `.label("Add habit")` or `.help("Add habit")` for a tooltip too. With both, the label names the action and help gives extra detail. Give custom pressables `.role("button").label(..)`.
+- **Leave room for fingers.** Allow at least 44 pt per segment on touch devices, plus padding on the container. If the choices don't fit, use wrapping chips or `Select`. A `Button::new("Save")` already has a name. Handlers outlive the view: move an owned id into the closure and look up the item in `s`.
 
-Before reporting a Hobel app or UI change done:
+Run `cargo test --lib` before taking pictures. Start at launch, tap the main action, submit the form, and check where the result appears. Use the accessible names from the screen, including counts and subtitles. When a selector misses, read its candidate list. Scroll to an offscreen action before tapping it. Test Back and Undo where available. A scene that opens directly on the result can't prove the action works.
 
-1. **Pins & config:** `hobel check --pins-only` (or `hobel check --audit`).
-2. **Static perf audit:** `hobel audit --strict` — fix every finding (blocking UI-thread I/O, whole-rect layout reads, missing `live_only`, unbounded static maps, pre-built virtual rows).
-3. **Tests with strict paint-reuse check:** `hobel test --headless` (runs with `HOBEL_PAINT_KEEP_STRICT=1` and `HOBEL_ALLOW_NO_GPU=1`), plus `TestApp` interaction and `a11y_issues` assertions.
-4. **Visual & semantic proof:** render representative states and viewports headlessly and **inspect the PNG images** plus element tree:
-   ```sh
-   hobel screenshot -o preview.png --tree
-   # Or directly on a debug/tooling binary:
-   cargo run -- --snap light.png --theme light --size 1280x800 --settle
-   cargo run -- --snap mobile.png --mobile phone --theme dark --settle
-   ```
-5. **Interactive check when live surfaces matter:** `hobel run` (desktop hot-patch), `hobel run --mobile phone` (desktop mobile preview with `F8` virtual keyboard), `hobel run -d web --open`, or `hobel run -d android`.
+## 4. Review until it is right
+
+```sh
+hobel review                       # all scenes on phone, tablet and desktop, light and dark
+hobel review --scenes today,plan   # only these, while fixing
+```
+
+1. Fix every error it lists, then every warning you can't justify.
+2. **Open each `target/hobel-review/sheet-*.png` with your image tool and look.** The checks don't see ugly. If you can't open images, read `report.md` and the `*.json` trees.
+3. For each sheet, answer honestly:
+   - Is it clear within two seconds what the screen is for and what to press?
+   - Does the desktop use its width, and does the tablet?
+   - Is anything cut off, overlapping, misaligned, lonely in a corner or stretched?
+   - Does it look like this app, or like the starter with other words?
+   - Would you show it to the person who asked?
+4. Fix and repeat. Expect three rounds. Stop when a round finds nothing.
+
+Then prove the rest:
+
+```sh
+hobel test
+hobel screenshot --example icon -o assets/icon.png   # the app icon, from theme.rs; look at it
+hobel build web                                      # target/web
+hobel build apk                                      # needs the Android SDK; `hobel doctor --android` says what is missing
+```
+
+Report what works, what you decided, and anything you could not check.
+
+The review matrix simulates sizes and themes. It can't prove a native keyboard, Back gesture, browser or media backend works. Exercise the main flow on the requested targets and name the ones you couldn't run.
+
+## Look it up, don't search for it
+
+Reading the framework's source costs more than it gives. These cover it:
+
+| You need | Read |
+| --- | --- |
+| A type, builder method, token or icon name | [api-index.md](references/api-index.md) |
+| A chat, library, player, HTTP request, pictures, long list, loading and errors | [recipes.md](references/recipes.md) |
+| CLI flags, `Hobel.toml`, version pins, live reload | [setup-and-cli.md](references/setup-and-cli.md) |
+| How state, layout, overlays, tasks and timers work | [core-architecture.md](references/core-architecture.md) |
+| Motion, theming beyond `Brand`, more components, i18n | [ui-ux-craft.md](references/ui-ux-craft.md) |
+| Tests, screenshots, scripts, the live inspector | [verification.md](references/verification.md) |
+| Windows, menus, trays, title bars, shortcuts | [platform-desktop.md](references/platform-desktop.md) |
+| Browser limits and storage | [platform-web.md](references/platform-web.md) |
+| Camera, notifications, widgets, signing, Wear OS | skill `hobel-mobile` |
+| Windows-style or JetBrains-style apps | skills `hobel-fluent`, `hobel-islands` |
+| Shaders, effects, canvas, video | skill `hobel-graphics` |
+| Clickable design rounds without compiling | skill `hobel-preview` |
+| Stutter, slow start, memory | skill `hobel-performance` |
+
+## Mistakes that cost the most
+
+1. **Slow work in a handler or a view freezes the app.** Files, requests and parsing go through `hobel::task::spawn`, `ehttp` or a `serve` queue like `store.rs`, and land with `AppHandle::update`. Start them from `on_ready`.
+2. **A scroll area with no height collapses to nothing.** Every column above it needs `.min_h(0.0)` and a height or `.grow(1.0)`. `Screen` does this for you.
+3. **Overlays belong to the window.** Mount `Modal`, `Menu` and `Select` with `.mount(k, cx)` from the shell, never inside a card.
+4. **Keys must be unique and stable.** Use the thing's id (`format!("habit-{id}")`), never its position.
+5. **Lists past a few hundred rows** use `virtual_rows`; see the recipes.
+6. **`std::fs`, sockets and threads don't exist on the web.** Use `Prefs`, `ehttp` and `hobel::task`. A feature the browser can't have says so on its screen, and the rest still works.
+7. **Every `[patch.crates-io]` line in `Cargo.toml` keeps the same source and `rev` as `hobel`.** `hobel check --pins-only` verifies it.
+8. **`poll` returns true only when something visible changed.** Otherwise the app draws forever and drains the battery; `hobel audit --strict` finds this and other slow patterns.

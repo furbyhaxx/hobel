@@ -75,7 +75,7 @@ fn totals(m: &TreeModel<FileNode<Change>>, id: &str) -> (u32, u32) {
 }
 
 fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let k = Kit::neutral(cx.system_dark());
+    let k = Kit::for_cx(cx.system_dark(), cx);
     let c = k.c;
     let row_query = s.query.text.trim().to_lowercase();
     let status_font = k.ty.text_xsmall_medium;

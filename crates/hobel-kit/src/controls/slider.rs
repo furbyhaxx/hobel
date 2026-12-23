@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
-use hobel::{Direction, Drag, El, Phase, TextStyle, Tx, col, el, text};
+use hobel::{Direction, Drag, El, Phase, Tx, col, el, text};
 
 use crate::{ControlSize, Kit, State};
 
@@ -383,7 +383,7 @@ impl Slider {
                 .child(
                     text(l)
                         .key("label")
-                        .font(TextStyle { line_height: 16.0, ..k.ty.small })
+                        .font(crate::leading(k.ty.small, 16.0, 11.0))
                         .color(if disabled { c.text_muted } else { c.text_base })
                         .a11y_hidden(),
                 )

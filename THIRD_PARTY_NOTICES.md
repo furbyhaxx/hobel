@@ -70,7 +70,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## 4. Lucide Icons (`crates/hobel-icons/src/`)
 
-196 curated SVG icon definitions in `crates/hobel-icons` are sourced from **Lucide Icons v1.88.0** (`https://github.com/lucide-icons/lucide`).
+376 curated SVG icon definitions in `crates/hobel-icons` are sourced from **Lucide Icons v1.88.0** (`https://github.com/lucide-icons/lucide`).
 
 - **Lucide Icons** — **ISC License**
 

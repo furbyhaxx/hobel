@@ -247,6 +247,7 @@ fn run_web_target(args: &RunArgs, cfg: &ResolvedRunConfig) -> Result<(), CliErro
         web_port: Some(cfg.web_port),
         open: args.open,
         title: Some(cfg.app.name.clone()),
+        icon: cfg.app.icon.clone(),
         defines: cfg.app.defines.clone(),
     };
     crate::web::run(&web_args)

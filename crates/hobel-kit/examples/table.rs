@@ -87,7 +87,7 @@ fn sort(s: &mut State, col: &str, dir: SortDir) {
 }
 
 fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let k = Kit::neutral(cx.system_dark());
+    let k = Kit::for_cx(cx.system_dark(), cx);
     let badge_k = k.clone();
     let table = Table::new(|s: &State| &s.table, |s: &mut State| &mut s.table, |s: &State| s.rows.len(), |s: &State, i| Cow::Borrowed(s.rows[i].id.as_str()))
         .name("Build artifacts")

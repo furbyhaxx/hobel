@@ -11,12 +11,13 @@ use crate::build_cmd::apply_define_envs;
 const DRIVER: &str = include_str!("../../../scripts/android_app.py");
 const CHECKER: &str = include_str!("../../../scripts/check_android_so.py");
 const CAPABILITIES: &str = include_str!("../../../scripts/android_capabilities.py");
+const ICON: &str = include_str!("../../../scripts/android_icon.py");
 pub(crate) const MANIFEST: &str = include_str!("../../../scripts/android-manifest.xml");
 
 const BOOTSTRAP: &str = r#"
 import json, sys, types
-checker, capabilities, reload_source, driver, template, session = json.load(sys.stdin.buffer)
-for name, source in [('check_android_so', checker), ('android_capabilities', capabilities), ('android_reload', reload_source), ('android_app', driver)]:
+checker, capabilities, icon, reload_source, driver, template, session = json.load(sys.stdin.buffer)
+for name, source in [('check_android_so', checker), ('android_capabilities', capabilities), ('android_icon', icon), ('android_reload', reload_source), ('android_app', driver)]:
     module = sys.modules[name] = types.ModuleType(name)
     exec(compile(source, name + '.py', 'exec'), module.__dict__)
 module.RELOAD_SESSION = session
@@ -60,7 +61,7 @@ pub(crate) fn invoke_with_reload(
         let session = server.map(|server| (server.addr.port(), &server.secret));
         serde_json::to_writer(
             &mut stdin,
-            &(CHECKER, CAPABILITIES, reload, DRIVER, MANIFEST, session),
+            &(CHECKER, CAPABILITIES, ICON, reload, DRIVER, MANIFEST, session),
         )?;
         stdin.flush()
     });

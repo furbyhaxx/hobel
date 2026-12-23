@@ -5,7 +5,7 @@ Read this reference when writing widget tests, capturing screenshots or motion s
 ## Verification ladder (cheapest first)
 
 1. **Pins & `Hobel.toml`:** `hobel check --pins-only` (or `hobel check --audit`).
-2. **Static performance audit:** `hobel audit --strict` — scans `.rs` files (skipping tests/benches) for blocking UI-thread calls, pre-built `.virtualize`, unconditional `<= 33 ms` `wake_after`, whole-rect `.layout()` / `.window_layout()`, missing `live_only()`, hover kept in state, and unbounded static map caches.
+2. **Static performance audit:** `hobel audit --strict` scans `.rs` files (skipping tests/benches) for blocking UI-thread calls, pre-built `.virtualize`, unconditional `<= 33 ms` `wake_after`, whole-rect `.layout()` / `.window_layout()`, missing `live_only()`, hover styling stored in state, and unbounded static map caches. A chart readout or a menu's active row needs a state update. Never add `live_only()` to suppress a finding when the view needs to change.
 3. **In-process headless tests (`TestApp`):** `hobel test --headless` (enforces `HOBEL_PAINT_KEEP_STRICT=1` and `HOBEL_ALLOW_NO_GPU=1` on GPU-less hosts).
 4. **Headless PNG + tree verification:** `hobel screenshot -o preview.png --tree` or running the binary with `--snap`/`--tree`/`--script`/`--strip`, then **visually inspecting the rendered PNG**.
 5. **Live surface verification:** `hobel run`, `hobel run --mobile phone`, `HOBEL_INSPECT=1` + `hobel inspect`, `hobel run -d web`, or `hobel run -d android`.
@@ -51,6 +51,7 @@ pub fn verify_counter() {
 
 - **Device presets:** `TestApp::phone(..)` (`390x844`, touch + safe area), `TestApp::tablet(..)` (`820x1180`), `TestApp::watch(..)` (`227x227`, round screen), or `TestApp::new(..)` for desktop.
 - **Queries:** `By::key`, `By::role`, `By::role_and_name`, `By::text`, `By::predicate`, scoped with `.within(&parent)` and `.include_hidden()`. Check uniqueness with `.one()`.
+- **A missed tap:** `.one()` and `app.click()` report candidate names and keys. A row's accessible name can include its subtitle. If the control is hidden or offscreen, scroll it into view or open its panel first. Use `.include_hidden()` to inspect the tree, not to tap through it.
 - **Settling & a11y:** `app.pump_and_settle(max)` fails with active spring keys and pending timers if motion never settles (catching idle-drain bugs); `app.a11y_issues()` flags unnamed interactive controls and undersized touch targets (<44 pt, measured on the bounds assistive technology gets, so an `El::hit_outset` counts) and `El::hit_outset` areas that overlap another control (`A11yIssueKind::HitAreasOverlap`).
 
 ## Headless CLI flags (debug builds, or release with feature `tooling`)

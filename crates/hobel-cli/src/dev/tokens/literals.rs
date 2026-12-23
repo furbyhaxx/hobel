@@ -56,7 +56,7 @@ impl TokenServer {
         }
         let keep = active.error.is_some();
         drop(active);
-        let _ = self.wake.try_send(());
+        self.wake.try_send(()).ok();
         keep
     }
 
@@ -94,7 +94,7 @@ impl TokenServer {
             Edit::Compile => return false,
         };
         drop(active);
-        let _ = self.wake.try_send(());
+        self.wake.try_send(()).ok();
         handled
     }
 }

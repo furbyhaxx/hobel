@@ -10,10 +10,22 @@ use crate::{Kit, State};
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Width {
     Points(f32),
+    /// 232 points, or the parent's width when the kit's fields fill theirs.
+    Auto,
     /// The parent's width.
     Fill,
     /// Equal segments, each as wide as the widest segment needs.
     Fit,
+}
+
+impl Width {
+    fn resolve(self, k: &Kit) -> Self {
+        match self {
+            Width::Auto if k.metrics.fill_width => Width::Fill,
+            Width::Auto => Width::Points(232.0),
+            own => own,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -30,7 +42,8 @@ type Pick = Box<dyn Fn(usize) -> Box<dyn FnOnce(El) -> El>>;
 
 /// The type segment labels are set in.
 fn label_font(k: &Kit) -> TextStyle {
-    TextStyle { line_height: 13.0, ..k.ty.ui }
+    // Segments share a fixed width, so their labels stop growing with the text size early.
+    TextStyle { size: k.ty.ui.size.min(15.0), line_height: 13.0, ..k.ty.ui }
 }
 
 /// A horizontal row of mutually exclusive segments with a sliding raised indicator.
@@ -68,7 +81,7 @@ impl SegmentedControl {
         SegmentedControl {
             labels: labels.iter().map(|l| l.as_ref().to_owned()).collect(),
             selected,
-            width: Width::Points(232.0),
+            width: Width::Auto,
             states: Vec::new(),
             segments: Vec::new(),
             as_tabs: false,
@@ -292,7 +305,7 @@ impl SegmentedControl {
     /// a width that fills the parent, and when a segment has a trailing element (its width isn't
     /// known before layout).
     pub fn labels_fit(&self, k: &Kit) -> bool {
-        match self.width {
+        match self.width.resolve(k) {
             Width::Points(w) => self.needs(k).is_none_or(|need| {
                 let room = self.room(k, w);
                 if k.segments_fit_labels {
@@ -302,7 +315,7 @@ impl SegmentedControl {
                     need.iter().all(|&x| x <= share + 0.01)
                 }
             }),
-            Width::Fill | Width::Fit => true,
+            Width::Auto | Width::Fill | Width::Fit => true,
         }
     }
 
@@ -344,7 +357,8 @@ impl SegmentedControl {
         Some(need.iter().map(|x| x + (room - total) / n).collect())
     }
 
-    pub fn build(self, k: &Kit) -> El {
+    pub fn build(mut self, k: &Kit) -> El {
+        self.width = self.width.resolve(k);
         let sized = match self.width {
             Width::Points(w) => self.sized(k, w),
             _ => None,
@@ -363,12 +377,12 @@ impl SegmentedControl {
             .h(height)
             .center_y()
             .radius(radius)
-            .fill(c.layer_01)
+            .fill(k.metrics.well.map_or(c.layer_01, |w| w.fill))
             .padding(inset)
             .gap(gap)
             .box_shadow(hobel::Shadow {
                 spread: 0.5,
-                color: c.border_base,
+                color: k.metrics.well.map_or(c.border_base, |w| w.edge),
                 ..Default::default()
             });
         if self.as_tabs {
@@ -379,15 +393,19 @@ impl SegmentedControl {
         }
         root = match self.width {
             Width::Points(w) => root.w(w),
-            Width::Fill => root.w_full(),
+            Width::Auto | Width::Fill => root.w_full(),
             Width::Fit => root.equal_columns(n),
         };
         let indicator = || {
             el().key("indicator")
                 .h(inner_h)
                 .radius(inner_r)
-                .fill(c.bg_base)
-                .box_shadow(hobel::Shadow { spread: 0.5, color: c.border_strong, ..Default::default() })
+                .fill(k.metrics.well.map_or(c.bg_base, |w| w.thumb))
+                .box_shadow(hobel::Shadow {
+                    spread: 0.5,
+                    color: k.metrics.well.map_or(c.border_strong, |w| w.edge),
+                    ..Default::default()
+                })
                 .token_motion(k.motion.control)
                 .a11y_hidden()
         };
@@ -488,9 +506,9 @@ impl SegmentedControl {
                 seg = seg.grid_cell(i);
             }
             if self.width == Width::Fill && on {
-                seg = seg.fill(c.bg_base).box_shadow(hobel::Shadow {
+                seg = seg.fill(k.metrics.well.map_or(c.bg_base, |w| w.thumb)).box_shadow(hobel::Shadow {
                     spread: 0.5,
-                    color: c.border_strong,
+                    color: k.metrics.well.map_or(c.border_strong, |w| w.edge),
                     ..Default::default()
                 });
             }

@@ -169,7 +169,7 @@ pub(crate) fn open() {
 }
 
 fn view(s: &PlatformScene, cx: &mut Cx<PlatformScene>) -> El {
-    let k = Kit::neutral(cx.system_dark());
+    let k = Kit::for_cx(cx.system_dark(), cx);
     let [top, right, bottom, left] = cx.safe_area();
     let shared = SHARED_LOG
         .lock()

@@ -61,6 +61,7 @@ internal class HobelAlarmOutput(
     init {
         if (vibrate && vibrator.hasVibrator()) {
             try {
+                @Suppress("DEPRECATION")
                 vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 500), 0), attributes)
             } catch (_: RuntimeException) { }
         }

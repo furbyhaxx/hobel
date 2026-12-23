@@ -449,17 +449,15 @@ page's `viewport-fit=cover` meta tag and the textarea's 16 px font size.
 
 ## HTTP requests (fetch)
 
-Hobel ships no HTTP client of its own. On the web an app calls the browser's `fetch` API (through
-`web_sys` or a wasm HTTP crate) and delivers parsed results back onto the UI thread. Two patterns
-work today:
+Hobel ships no HTTP client of its own. Use [`ehttp`](https://crates.io/crates/ehttp): the same call
+runs on a thread natively and through the browser's `fetch` on the web.
 
-### All browsers: `spawn_local` and `AppHandle::update`
+### One request for every platform: `ehttp` and `AppHandle::update`
 
-Works in every browser that runs WebGPU (no JSPI required). Take `App::handle()` before calling
+Take `App::handle()` before calling
 `app.run()`, pass clones into `App::init` (for user-triggered requests) and `App::on_ready` (to
-start an initial fetch after the first frame presents), run `fetch` in
-`wasm_bindgen_futures::spawn_local`, and write the parsed answer on the UI thread with
-`AppHandle::update` or `AppHandle::update_if`:
+start an initial fetch after the first frame presents), call `ehttp::fetch`, and write the parsed
+answer on the UI thread with `AppHandle::update` or `AppHandle::update_if` in its callback:
 
 ```rust,ignore
 let app = App::new(spec);
@@ -479,9 +477,8 @@ app.init(move || State::new(init_handle))
 Track a request sequence number in state and return `false` from `AppHandle::update_if` when an
 older response finishes after a newer request, so stale answers are dropped without redrawing.
 Call `tx.instant()` when landing an answer that arrives right after launch so the first second
-stays still. On native, pair the same state and view with `hobel::task::spawn` + `AppHandle::update`
-or with `hobel::Latest` calling any blocking Rust HTTP crate. See `examples/fetch` for a complete
-cross-target example (`scripts/web-build.sh fetch --out target/web-fetch`).
+stays still. See `examples/fetch` for a complete example
+(`scripts/web-build.sh fetch --out target/web-fetch`).
 
 ### JSPI fibers: `hobel::task` and `Latest`
 

@@ -32,6 +32,7 @@ function navGroups(pathname: string): NavGroup[] {
       items: [
         page("/", "Overview", [
           spy("app", "A Hobel app"),
+          spy("start", "Start an app"),
           spy("frame", "From code to screen"),
           spy("how", "How do I…"),
           spy("build", "What you can build"),

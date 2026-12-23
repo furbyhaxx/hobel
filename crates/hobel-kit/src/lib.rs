@@ -45,6 +45,7 @@ pub mod nav;
 #[cfg(feature = "markdown")]
 pub mod notes;
 mod overlays;
+mod screen;
 mod scroll_bar;
 pub mod search;
 pub mod shell;
@@ -319,6 +320,16 @@ pub use overlays::toast::stack::ToastPlacement;
 pub use overlays::toast::stack::ToastStack;
 pub use overlays::toast::stack::ToastStackState;
 pub use overlays::toast::stack::ToastTimer;
+pub use screen::Adaptive;
+pub use screen::ListDetail;
+pub use screen::ListGroup;
+pub use screen::Modal;
+pub use screen::SIDEBAR_BREAKPOINT;
+pub use screen::SIDEBAR_WIDTH;
+pub use screen::Screen;
+pub use screen::Section;
+pub use screen::StatTile;
+pub use screen::WidthClass;
 pub use scroll_bar::ScrollBar;
 pub use scroll_bar::ScrollBarStyle;
 pub use scroll_bar::scroll_bar;
@@ -369,6 +380,8 @@ pub use terminal::TerminalViewState;
 pub use terminal::encode_focus;
 pub use terminal::encode_key;
 pub use terminal::encode_paste;
+pub use tokens::brand::Brand;
+pub use tokens::brand::Corners;
 pub use tokens::css;
 pub use tokens::glyphs;
 pub use tokens::kit;
@@ -400,6 +413,7 @@ pub use tokens::metrics::StandardSwitchMetrics;
 pub use tokens::metrics::SwitchLook;
 pub use tokens::metrics::SwitchMetrics;
 pub use tokens::metrics::TextAreaMetrics;
+pub use tokens::metrics::WellColors;
 pub use tokens::palette::PaletteFocus;
 pub use tokens::palette::PaletteSeed;
 pub use tokens::parts::ButtonPartStyle;
@@ -421,7 +435,7 @@ pub use tree::natural_cmp;
 pub use zoom_pan::Canvas;
 pub use zoom_pan::ZoomPan;
 
-use hobel::{Color, El, Shadow, Tx};
+use hobel::{Color, El, Shadow, TextStyle, Tx};
 
 /// A forced visual state (Storybook's `data-state`). `Rest` lets the runtime drive hover/press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -493,6 +507,12 @@ pub(crate) fn shadows(k: &Kit, mut e: El, list: &[Shadow]) -> El {
     e
 }
 
+/// `style` on a `line` pt line, drawn for text of `at` pt. Larger type gets a line of 1.3 times its
+/// size, so labels that wrap or grow with the system's text size keep their distance.
+pub(crate) fn leading(style: TextStyle, line: f32, at: f32) -> TextStyle {
+    style.lh(if style.size > at { line.max((style.size * 1.3).round()) } else { line })
+}
+
 /// The press overlay that, composited over the hover overlay the runtime already shows, gives
 /// `pressed` over the fill (the web swaps hover for pressed rather than stacking them).
 pub fn press_over(hover: Color, pressed: Color) -> Color {
@@ -537,3 +557,7 @@ pub fn root(base: El, overlays: impl IntoIterator<Item = El>) -> El {
         None => root,
     }
 }
+
+#[cfg(doctest)]
+#[doc = include_str!("../../../.agents/skills/hobel/references/recipes.md")]
+pub struct SkillRecipes;

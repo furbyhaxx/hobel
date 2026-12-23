@@ -18,7 +18,7 @@ pub(crate) fn open() {
 }
 
 pub(crate) fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let k = Kit::neutral(cx.system_dark());
+    let k = Kit::for_cx(cx.system_dark(), cx);
     let mut layer = Vec::new();
     if s.open {
         let actions = row().w_full().padding(16.0).gap(8.0).justify_end()

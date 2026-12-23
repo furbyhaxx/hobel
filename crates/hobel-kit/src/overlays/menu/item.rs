@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use hobel::{Direction, El, Icon, Key, KeyEvent, TextStyle, Tx, col, el, icon, row, spacer, text};
+use hobel::{Direction, El, Icon, Key, KeyEvent, Tx, col, el, icon, row, spacer, text};
 
 use super::super::overlay::Placement;
 use super::super::popover::anchored;
@@ -303,7 +303,7 @@ impl MenuItem {
             e = e.child(spacer().a11y_hidden());
         }
         if let Some(s) = self.shortcut {
-            let st = TextStyle { line_height: 11.0, ..k.ty.small_medium };
+            let st = crate::leading(k.ty.small_medium, 11.0, 11.0);
             e = e.child(text(s).key("shortcut").font(st).color(c.text_faint).dir(Direction::Ltr).a11y_hidden());
         }
         if let Some(b) = self.badge {
@@ -311,13 +311,13 @@ impl MenuItem {
                 row()
                     .a11y_hidden()
                     .key("badge")
-                    .h(16.0)
+                    .h(if k.ty.small_medium.size > 11.0 { (k.ty.small_medium.size * 1.3).round() + 3.0 } else { 16.0 })
                     .px(4.0)
                     .center()
                     .radius(2.0)
                     .fill(c.layer_02)
                     .border(0.5, c.border_base)
-                    .child(text(b).font(TextStyle { line_height: 11.0, ..k.ty.small_medium }).color(c.text_muted)),
+                    .child(text(b).font(crate::leading(k.ty.small_medium, 11.0, 11.0)).color(c.text_muted)),
             );
         }
         if let Some(on) = self.checked {

@@ -518,6 +518,7 @@ pub(crate) fn tree_json_core(rt: &crate::runtime::RuntimeCore, real_t: f64) -> V
                 v["label"] = l.clone().into();
             }
             if let Some(t) = &e.text {
+                v["truncated"] = e.text_cut.into();
                 v["text"] = t.clone().into();
             }
             if let Some(c) = e.border_color {

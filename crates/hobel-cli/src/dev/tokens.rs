@@ -10,12 +10,13 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use notify::{RecursiveMode, Watcher};
 
 use crate::CliError;
 use crate::config::{ResolvedRunConfig, strip_windows_verbatim};
+use crate::monotonic_now;
 
 mod literals;
 mod preflight;
@@ -109,7 +110,7 @@ impl TokenServer {
                                     let mut capability = [0];
                                     if stream.set_read_timeout(Some(TIMEOUT)).is_ok()
                                         && stream.read_exact(&mut capability).is_ok()
-                                        && capability == [b'L']
+                                        && capability == *b"L"
                                     {
                                         live.connected.store(true, Ordering::Release);
                                     }
@@ -125,7 +126,7 @@ impl TokenServer {
                             }
                         }
                         Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
-                            let _ = events.recv_timeout(Duration::from_millis(20));
+                            events.recv_timeout(Duration::from_millis(20)).ok();
                         }
                         Err(err) => {
                             eprintln!("hobel run: token listener stopped: {err}");
@@ -165,21 +166,21 @@ impl TokenServer {
 impl Drop for TokenServer {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
-        let _ = self.wake.try_send(());
+        self.wake.try_send(()).ok();
         if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
+            worker.join().ok();
         }
     }
 }
 
 fn authenticate(stream: &mut TcpStream, expected: &[u8]) -> io::Result<()> {
     stream.set_nonblocking(false)?;
-    let deadline = Instant::now() + TIMEOUT;
+    let deadline = monotonic_now() + TIMEOUT;
     let mut request = [0; 65];
     let mut remaining = &mut request[..];
     while !remaining.is_empty() {
         let timeout = deadline
-            .checked_duration_since(Instant::now())
+            .checked_duration_since(monotonic_now())
             .ok_or(io::ErrorKind::TimedOut)?;
         stream.set_read_timeout(Some(timeout))?;
         let n = stream.read(remaining)?;
@@ -250,7 +251,7 @@ fn watch(
         {
             return;
         }
-        let _ = signal.try_send(());
+        signal.try_send(()).ok();
     })?;
     let parents: std::collections::BTreeSet<_> =
         sources.watched().filter_map(|f| f.parent()).collect();

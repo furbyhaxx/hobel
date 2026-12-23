@@ -9,6 +9,7 @@ use crate::args::DoctorArgs;
 use crate::config::{find_manifest, load_crate_meta, load_hobel_toml, CONFIG_FILE_NAME};
 use crate::dx::{self, DxStatus};
 use crate::pins::{check_pins, combine_workspace_and_crate_if_needed, resolve_required_patches};
+use crate::web::WASM_OPT_HINT;
 use crate::{CliError, REQUIRED_DX_VERSION};
 
 pub fn run(opts: &DoctorArgs) -> Result<(), CliError> {
@@ -68,22 +69,21 @@ pub fn run(opts: &DoctorArgs) -> Result<(), CliError> {
 
     let cwd = env::current_dir()
         .map_err(|err| CliError::new(format!("cannot read current directory: {err}")))?;
-    let project_cwd = match find_manifest(opts.manifest_path.as_deref(), &cwd) {
+    let manifest = match find_manifest(opts.manifest_path.as_deref(), &cwd) {
         Ok(manifest) => {
             errors += check_project(&manifest, opts.hobel_manifest.as_deref());
-            manifest.parent().unwrap_or(&cwd).to_path_buf()
+            Some(manifest)
         }
-        Err(err) => {
-            if opts.manifest_path.is_some() {
-                return Err(err);
-            }
+        Err(err) if opts.manifest_path.is_some() => return Err(err),
+        Err(_) => {
             println!("[info] project: no Cargo.toml found in current directory");
-            cwd
+            None
         }
     };
+    let project_cwd = manifest.as_deref().and_then(Path::parent).unwrap_or(&cwd);
 
-    errors += check_web(opts);
-    errors += check_android(opts, &project_cwd);
+    errors += check_web(opts, manifest.as_deref());
+    errors += check_android(opts, project_cwd);
     errors += check_ios(opts);
 
     if errors > 0 {
@@ -93,7 +93,7 @@ pub fn run(opts: &DoctorArgs) -> Result<(), CliError> {
     }
 }
 
-fn check_web(opts: &DoctorArgs) -> usize {
+fn check_web(opts: &DoctorArgs, manifest: Option<&Path>) -> usize {
     let mut errors = 0usize;
     let has_target = Command::new("rustup")
         .args(["target", "list", "--installed"])
@@ -134,7 +134,33 @@ fn check_web(opts: &DoctorArgs) -> usize {
             }
         }
     }
+
+    match tool_version("wasm-opt", &["--version"]) {
+        Some(v) => println!("[ok]   wasm-opt: {v}"),
+        None if needs_wasm_opt(manifest) => {
+            let tag = if opts.web { "[err] " } else { "[warn]" };
+            println!("{tag} wasm-opt: missing ({WASM_OPT_HINT})");
+            if opts.web {
+                errors += 1;
+            }
+        }
+        None => {}
+    }
     errors
+}
+
+/// Without a project the answer is yes, because `hobel create` turns `opt` on.
+fn needs_wasm_opt(manifest: Option<&Path>) -> bool {
+    let Some(manifest) = manifest else {
+        return true;
+    };
+    let Ok(meta) = load_crate_meta(manifest) else {
+        return false;
+    };
+    matches!(
+        load_hobel_toml(&meta.crate_dir, &meta.workspace_root),
+        Ok(Some((_, config))) if config.build.web.opt == Some(true)
+    )
 }
 
 fn check_ios(opts: &DoctorArgs) -> usize {
@@ -304,7 +330,7 @@ fn check_platform_prereqs(host: &str) {
     }
 }
 
-fn tool_version(bin: &str, args: &[&str]) -> Option<String> {
+pub(crate) fn tool_version(bin: &str, args: &[&str]) -> Option<String> {
     let out = Command::new(bin).args(args).output().ok()?;
     if !out.status.success() {
         return None;

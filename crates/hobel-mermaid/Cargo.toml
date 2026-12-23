@@ -1,6 +1,6 @@
 [package]
 name = "hobel-mermaid"
-version = "0.0.29"
+version = "0.0.32"
 edition.workspace = true
 license.workspace = true
 description = "Native Mermaid diagrams for Hobel: flowcharts, sequence diagrams and state diagrams, drawn with Hobel shapes and text."

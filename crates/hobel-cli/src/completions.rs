@@ -22,7 +22,7 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
     COMPREPLY=()
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
-    local cmds="create run build install devices emulators logs test check audit doctor clean screenshot inspect preview skill completions help version"
+    local cmds="create run build install devices emulators logs test check audit doctor clean screenshot review inspect preview skill completions help version"
     local offset=1
     if [[ "${COMP_WORDS[0]}" == *cargo* && "${COMP_WORDS[1]}" == "hobel" ]]; then
         offset=2
@@ -72,6 +72,9 @@ const BASH_COMPLETIONS: &str = r#"_hobel_complete() {
         check)
             COMPREPLY=( $(compgen -W "--pins-only --audit --lock --hobel-manifest --wasm-bindgen-cli --manifest-path --help" -- "$cur") )
             ;;
+        review)
+            COMPREPLY=( $(compgen -W "--scenes --devices --themes -o --out --strict --json --exe -p --package --bin --example -F --features --no-default-features --flavor --manifest-path --help" -- "$cur") )
+            ;;
         screenshot)
             COMPREPLY=( $(compgen -W "-o --out --scene --size --tree --script -d --device --socket --port --token -p --package --bin --example -F --features --manifest-path --help" -- "$cur") )
             ;;
@@ -105,6 +108,7 @@ _hobel() {
         'doctor:Diagnose Rust, dx, web, Android, and iOS toolchains'
         'clean:Clean Cargo and Hobel build staging directories'
         'screenshot:Render a headless PNG screenshot or dump the element tree'
+        'review:Render and lint scenes across devices and themes'
         'inspect:Query a compatible local inspector socket'
         'preview:Serve live GPU UI preview from TSX/JSX scripts'
         'skill:List or install bundled Hobel Agent Skills'
@@ -154,6 +158,12 @@ _hobel() {
                 '--flavor[Hobel.toml flavor]:flavor:' \
                 '*--define[Compile-time HOBEL_DEFINE_<KEY>]:kv:'
             ;;
+        review)
+            _arguments '--scenes[Scenes]:names:' '--devices[Devices]:devices:' '--themes[Themes]:themes:' \
+                '(-o --out)'{-o,--out}'[Output directory]:dir:_files -/' '--strict[Fail on warnings]' '--json[Print JSON]' '--exe[Built app]:file:_files' \
+                '(-p --package)'{-p,--package}'[Package]:name:' '--bin[Binary]:name:' '--example[Example]:name:' \
+                '(-F --features)'{-F,--features}'[Features]:list:' '--no-default-features[Disable default features]' '--flavor[Flavor]:name:' '--manifest-path[Cargo manifest]:file:_files'
+            ;;
         screenshot)
             _arguments '(-o --out)'{-o,--out}'[Output PNG]:file:_files' '(-d --device)'{-d,--device}'[Android serial or iOS device ID]:device:' '--socket[Socket path or loopback port]:path or port:' '--port[Remote inspector port]:port:' '--token[Inspector token]:token:' '--scene[Headless scene]:scene:' '--size[Headless size]:WxH:' '--tree[Dump the headless tree]' '--script[Headless script]:file:_files'
             ;;
@@ -193,7 +203,7 @@ _hobel() {
 _hobel "$@"
 "#;
 
-const FISH_COMPLETIONS: &str = r#"set -l __hobel_cmds create run build install devices emulators logs test check audit doctor clean screenshot inspect preview skill completions help version
+const FISH_COMPLETIONS: &str = r#"set -l __hobel_cmds create run build install devices emulators logs test check audit doctor clean screenshot review inspect preview skill completions help version
 complete -c hobel -f
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "create" -d "Create a new Hobel project"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "run" -d "Run app on desktop, web, Android, or iOS"
@@ -208,6 +218,7 @@ complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "audit" 
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "doctor" -d "Diagnose local toolchains"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "clean" -d "Clean Cargo and Hobel build outputs"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "screenshot" -d "Render a headless or live PNG"
+complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "review" -d "Render and lint scenes across devices and themes"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "inspect" -d "Inspect, capture, or drive a running debug app"
 complete -c hobel -n "not __fish_seen_subcommand_from $__hobel_cmds" -a "preview" -d "Serve live GPU UI preview from TSX/JSX scripts"
 complete -c hobel -n "__fish_seen_subcommand_from preview" -l bundles-only -l json -l no-watch
@@ -221,6 +232,15 @@ complete -c hobel -n "__fish_seen_subcommand_from skill" -a "list install"
 complete -c hobel -n "__fish_seen_subcommand_from build" -a "desktop web apk aab macos ios ipa"
 complete -c hobel -n "__fish_seen_subcommand_from completions" -a "bash zsh fish powershell"
 complete -c hobel -n "__fish_seen_subcommand_from run" -s d -l device -a "desktop web android ios"
+complete -c hobel -n "__fish_seen_subcommand_from review" -s o -l out -r
+complete -c hobel -n "__fish_seen_subcommand_from review" -s p -l package -r
+complete -c hobel -n "__fish_seen_subcommand_from review" -s F -l features -r
+for opt in scenes devices themes exe bin example flavor manifest-path
+    complete -c hobel -n "__fish_seen_subcommand_from review" -l $opt -r
+end
+for opt in strict json no-default-features
+    complete -c hobel -n "__fish_seen_subcommand_from review" -l $opt
+end
 complete -c hobel -n "__fish_seen_subcommand_from screenshot" -s o -l out -r
 complete -c hobel -n "__fish_seen_subcommand_from screenshot" -s d -l device -r
 complete -c hobel -n "__fish_seen_subcommand_from screenshot" -l socket -r
@@ -265,7 +285,7 @@ complete -c hobel -n "__fish_seen_subcommand_from inspect" -l script -r
 
 const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandName hobel,cargo-hobel -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
-    $cmds = @('create','run','build','install','devices','emulators','logs','test','check','audit','doctor','clean','screenshot','inspect','preview','skill','completions','help','version')
+    $cmds = @('create','run','build','install','devices','emulators','logs','test','check','audit','doctor','clean','screenshot','review','inspect','preview','skill','completions','help','version')
     $tokens = $commandAst.CommandElements | ForEach-Object { $_.ToString() }
     $idx = if ($tokens.Count -gt 1 -and $tokens[1] -eq 'hobel') { 2 } else { 1 }
     if ($tokens.Count -le ($idx + 1)) {
@@ -280,6 +300,9 @@ const PWSH_COMPLETIONS: &str = r#"Register-ArgumentCompleter -Native -CommandNam
         }
         'completions' {
             @('bash','zsh','fish','powershell') | Where-Object { $_ -like "$wordToComplete*" }
+        }
+        'review' {
+            @('--scenes','--devices','--themes','-o','--out','--strict','--json','--exe','-p','--package','--bin','--example','-F','--features','--no-default-features','--flavor','--manifest-path','--help') | Where-Object { $_ -like "$wordToComplete*" }
         }
         'screenshot' {
             @('-o','--out','-d','--device','--socket','--port','--token','--scene','--size','--tree','--script','--help') | Where-Object { $_ -like "$wordToComplete*" }

@@ -24,7 +24,7 @@ struct AppState {
 }
 
 fn view(s: &AppState, cx: &mut hobel::Cx<AppState>) -> hobel::El {
-    let k = Kit::neutral(cx.system_dark());
+    let k = Kit::for_cx(cx.system_dark(), cx);
     match &s.doc {
         Some(md) => col()
             .key("viewer")

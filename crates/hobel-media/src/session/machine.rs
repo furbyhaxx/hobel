@@ -212,6 +212,7 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
                 return Effects::none();
             }
             if !granted {
+                state.focus = FocusState::Unfocused;
                 return step_os_focus(state, AudioFocusEvent::Lost);
             }
             state.focus = FocusState::Focused;
@@ -294,6 +295,12 @@ fn step_os_action(state: &mut State, action: MediaAction) -> Effects<Effect> {
 }
 
 fn step_os_focus(state: &mut State, event: AudioFocusEvent) -> Effects<Effect> {
+    // A focus change reports on a granted request. None exists until the pending reply arrives,
+    // so only a route change, which cancels the request, applies.
+    if matches!(state.focus, FocusState::Pending { .. }) && event != AudioFocusEvent::BecomingNoisy
+    {
+        return Effects::none();
+    }
     match event {
         AudioFocusEvent::Lost => {
             let was_ducked = state.focus == FocusState::Ducked;
@@ -309,16 +316,12 @@ fn step_os_focus(state: &mut State, event: AudioFocusEvent) -> Effects<Effect> {
             effects
         }
         AudioFocusEvent::LostTransient => {
+            if matches!(state.focus, FocusState::TransientLoss { .. }) {
+                return Effects::none();
+            }
             let was_ducked = state.focus == FocusState::Ducked;
-            let was_playing = state.playback.status == MediaPlaybackStatus::Playing
-                || matches!(
-                    state.focus,
-                    FocusState::TransientLoss {
-                        resume_on_gain: true
-                    }
-                );
             state.focus = FocusState::TransientLoss {
-                resume_on_gain: was_playing,
+                resume_on_gain: state.playback.status == MediaPlaybackStatus::Playing,
             };
             let mut effects = Effects::none();
             if was_ducked {

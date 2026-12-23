@@ -199,7 +199,29 @@ impl Type {
     /// on a 16 line, so 11 / 16 in the built-in themes. A method rather than a field, so a
     /// theme's own `Type` gets it from its `small`.
     pub fn caption(&self) -> TextStyle {
-        self.small.lh(16.0)
+        self.small.lh((self.small.size * 1.3).round().max(16.0))
+    }
+
+    /// One big number or a hero title: 2.3 times [`Self::body`], bold.
+    pub fn display(&self) -> TextStyle {
+        self.step(2.3, 700.0, 1.14, -0.022)
+    }
+
+    /// The title of a screen: 1.75 times [`Self::body`], bold.
+    pub fn title(&self) -> TextStyle {
+        self.step(1.75, 700.0, 1.2, -0.018)
+    }
+
+    /// The title of a section, dialog or card: 1.2 times [`Self::body`], semibold.
+    pub fn heading(&self) -> TextStyle {
+        self.step(1.2, 620.0, 1.3, -0.008)
+    }
+
+    fn step(&self, scale: f32, weight: f32, leading: f32, tracking: f32) -> TextStyle {
+        // Past 18 pt a title gains only what the body gains, so large text settings keep titles on a phone.
+        let (base, extra) = (self.body.size.min(18.0), (self.body.size - 18.0).max(0.0));
+        let size = (base * scale + extra).round();
+        TextStyle { size, weight, line_height: (size * leading).round(), tracking: size * tracking, ..self.body }
     }
 }
 

@@ -661,7 +661,7 @@ mod tests {
         s.set_read_timeout(Some(Duration::from_secs(3))).ok();
         s.write_all(raw.as_bytes()).expect("write");
         let mut out = String::new();
-        let _ = s.read_to_string(&mut out);
+        s.read_to_string(&mut out).ok();
         out
     }
 
@@ -707,6 +707,6 @@ mod tests {
         assert!(saved.contains("\"notes\":\"looks sharp\""));
 
         srv.shutdown();
-        let _ = fs::remove_dir_all(&tmp);
+        fs::remove_dir_all(&tmp).ok();
     }
 }

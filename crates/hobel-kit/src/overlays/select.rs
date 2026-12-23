@@ -6,7 +6,7 @@
 //! close it, and focus goes back to the trigger, without a ring when the pointer opened it, as
 //! Desktop's menu machine has it (`ui/src/navigation/menu/machine.ts`).
 
-use hobel::{Color, El, Icon, TextStyle, Tx, col, el, icon, row, text};
+use hobel::{Color, El, Icon, Tx, col, el, icon, row, text};
 
 use super::overlay::{Modal, Placement, content_key, dismissal, dismissal_tx, push_anchored_modal, scrim_key, trigger_key};
 use super::popover::fit_scroll_bar;
@@ -50,7 +50,7 @@ pub struct Select {
     key: String,
     options: Vec<(Option<String>, String)>,
     details: Vec<Option<String>>,
-    width: f32,
+    width: Option<f32>,
     fill: bool,
     menu_width: Option<f32>,
     current: Option<String>,
@@ -78,7 +78,7 @@ impl Select {
             key: key.into(),
             options: options.iter().map(|o| (None, o.as_ref().to_owned())).collect(),
             details: Vec::new(),
-            width: 280.0,
+            width: None,
             fill: false,
             menu_width: None,
             current: None,
@@ -114,7 +114,7 @@ impl Select {
     /// The field trigger's width in points (default 280). Ignored when [`Self::fill`] is set
     /// or when the appearance is [`SelectAppearance::Inline`].
     pub fn width(mut self, w: f32) -> Self {
-        self.width = w;
+        self.width = Some(w);
         self
     }
     /// The [`SelectAppearance::Field`] trigger fills its parent's width instead of using
@@ -439,7 +439,7 @@ impl Select {
         }
         trigger = match self.appearance {
             SelectAppearance::Inline => {
-                let font = TextStyle { line_height: 16.0, ..k.ty.ui_medium };
+                let font = crate::leading(k.ty.ui_medium, 16.0, 13.0);
                 let hover = self.state == State::Hover || self.open;
                 // select.css: the inline trigger takes the default ring, 2 out, while closed
                 // (opencode#64909).
@@ -456,19 +456,21 @@ impl Select {
                 k.overlay_state(t, self.state, hover, !disabled)
             }
             SelectAppearance::Field => {
-                let t = if self.fill { trigger.w_full().shrink() } else { trigger.w(self.width) };
+                let fill = self.fill || (self.width.is_none() && k.metrics.fill_width);
+                let t = if fill { trigger.w_full().shrink() } else { trigger.w(self.width.unwrap_or(280.0)) };
+                let field = k.metrics.field;
                 let mut t = t
-                    .h(28.0)
+                    .h(field.map_or(28.0, |f| f.height))
                     .pr(6.0)
                     .gap(8.0)
-                    .radius(k.radius.md)
+                    .radius(field.map_or(k.radius.md, |f| f.radius))
                     .fill(if self.open || self.state == State::Hover { over(c.hover, c.bg_base) } else { c.bg_base })
                     .child(
                         row()
                             .key("value")
                             .grow(1.0)
                             .shrink()
-                            .pl(8.0)
+                            .pl(field.map_or(8.0, |f| f.padding_x))
                             .child(text(label).font(k.ty.ui_compact).color(ink).truncate())
                             .a11y_hidden(),
                     )

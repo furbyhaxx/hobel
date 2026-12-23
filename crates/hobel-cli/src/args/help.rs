@@ -5,7 +5,7 @@ use crate::CliError;
 
 pub fn help_text(topic: Option<&str>) -> &'static str {
     match topic {
-        Some("create") => "Create a new Hobel application project with `Hobel.toml` and pinned dependencies.
+        Some("create") => "Create a Hobel app that already has navigation, screens, saving, scenes and tests.
 
 Usage:
   hobel create <path> [options]
@@ -13,8 +13,8 @@ Usage:
 Options:
   --name <pkg>                 Override Cargo package name (defaults to directory name)
   --app-id <id>                Override reverse-DNS bundle/application ID in Hobel.toml
-  --platforms <a,b,...>        Comma-separated platforms: desktop,android,web,ios (default: desktop)
-  --rev <rev>                  Pin a specific Hobel git revision (defaults to upstream `dev`)
+  --platforms <a,b,...>        Comma-separated platforms: desktop,android,web,ios (default: all)
+  --rev <rev>                  Pin a specific Hobel revision (defaults to the CLI's published revision)
   --git <url>                  Use a custom Hobel git URL or mirror
   --path <hobel-dir>           Depend on a local Hobel checkout instead of git
   --force                      Write into a non-empty target directory
@@ -142,6 +142,25 @@ Usage:
 
 Use --device or --socket for live capture. The default output is screenshot.png.
 ",
+        Some("review") => "Build once and review the app's scenes across devices and themes.
+
+Usage:
+  hobel review [options]
+
+  --scenes <a,b>             Default: default plus all named scenes
+  --devices <list>           Default: phone,tablet,desktop (1280x800)
+  --themes <list>            Default: light,dark
+  -o, --out <dir>            Replace prior review artifacts here (default: target/hobel-review)
+  --strict                   Fail on warnings too; errors always exit 1
+  --json                     Print report.json to stdout
+  --exe <path>               Use an existing debug or tooling-enabled binary; skip building
+  --manifest-path <path>     Cargo.toml of the project to review
+  -p, --package <name>       Workspace member
+  --bin <name> | --example <name>
+  -F, --features <list>      Additional Cargo features
+  --no-default-features      Disable Cargo default features
+  --flavor <name>            Apply a Hobel.toml flavor
+",
         Some("inspect") => "Inspect, drive, or capture a running desktop or mobile debug app.
 
 Usage:
@@ -260,6 +279,7 @@ Commands:
   doctor            Diagnose local Rust, `dx`, web, Android, and iOS toolchains
   clean             Clean Cargo and Hobel build staging directories
   screenshot        Render a headless PNG or capture a running app
+  review            Render scene contact sheets and lint layout, contrast and accessibility
   inspect           Inspect, capture, or drive a running Hobel app
   preview [path]    Serve live GPU UI preview from TSX/JSX scripts with SSE hot reload
   skill             List or install Hobel's bundled Agent Skills (`hobel`, `hobel-*`)

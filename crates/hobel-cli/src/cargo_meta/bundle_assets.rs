@@ -9,7 +9,7 @@ fn io_error(err: io::Error) -> CliError {
 pub(crate) struct Stage(PathBuf);
 impl Drop for Stage {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        fs::remove_dir_all(&self.0).ok();
     }
 }
 

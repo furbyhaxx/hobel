@@ -127,12 +127,19 @@ pub struct Progress {
     label: Option<String>,
     value: Option<f32>,
     show_value: bool,
+    color: Option<Color>,
 }
 
 impl Progress {
+    /// Colours the finished part; else the kit's.
+    pub fn color(mut self, color: Color) -> Self {
+        self.color = Some(color);
+        self
+    }
+
     /// `value` in 0..=1; `None` is indeterminate.
     pub fn new(value: Option<f32>) -> Progress {
-        Progress { label: None, value, show_value: false }
+        Progress { label: None, value, show_value: false, color: None }
     }
     pub fn label(mut self, l: impl Into<String>) -> Self {
         self.label = Some(l.into());
@@ -179,7 +186,8 @@ impl Progress {
         } else {
             track.clip_soft(0.0)
         };
-        let fill = el().key("fill").h_full().radius(fill_radius).fill(c.border_active);
+        let done = self.color.or(k.metrics.progress_fill).unwrap_or(c.border_active);
+        let fill = el().key("fill").h_full().radius(fill_radius).fill(done);
         track = track.child(match self.value {
             Some(v) => fill.w_frac(v.clamp(0.0, 1.0)),
             // A quarter-width segment crosses the whole track, then wraps from the left.
@@ -217,7 +225,7 @@ impl ProgressCircle {
         self
     }
     pub fn build(self, k: &Kit) -> El {
-        let ink = self.color.unwrap_or(k.c.icon_muted);
+        let ink = self.color.or(k.metrics.progress_fill).unwrap_or(k.c.icon_muted);
         let e = report(el().role("progressbar"), Some(self.value));
         let e = match self.label {
             Some(l) => e.label(l),

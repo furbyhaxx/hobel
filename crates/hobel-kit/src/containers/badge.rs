@@ -1,6 +1,6 @@
 //! Badge / tag (`@opencode/ui` data-display/badge) and Divider (`layout/divider`).
 
-use hobel::{Color, El, Orientation, TextStyle, el, row, text};
+use hobel::{Color, El, Orientation, el, row, text};
 
 use crate::Kit;
 
@@ -51,7 +51,10 @@ impl Badge {
         let (h, px, radius, font) = if self.standard {
             (18.0, 6.0, k.radius.xs, k.ty.text_small_medium)
         } else {
-            (16.0, 4.0, 2.0, TextStyle { line_height: 11.0, ..k.ty.small_medium })
+            let font = crate::leading(k.ty.small_medium, 11.0, 11.0);
+            let larger = k.ty.small_medium.size > 11.0;
+            let (px, radius) = if larger { (7.0, k.radius.sm) } else { (4.0, 2.0) };
+            ((font.line_px() + 3.0).max(16.0), px, radius, font)
         };
         let e = row().role("status").label(self.label.clone()).center().gap(4.0).h(h).px(px).radius(radius).fill(fill);
         // A status: assistive technology announces a change to its label, politely.

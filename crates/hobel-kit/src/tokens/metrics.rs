@@ -89,7 +89,7 @@ impl ButtonMetrics {
 ///     large: ib(36.0, 10.0, 18.0),
 ///     extra_large: ib(40.0, 10.0, 20.0),
 /// });
-/// let _ = IconButton::new(k.glyph.close).control_size(ControlSize::Regular).build(&k);
+/// let _ = IconButton::new(k.glyph.close).label("Close").control_size(ControlSize::Regular).build(&k);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct IconButtonMetrics {
@@ -301,6 +301,18 @@ impl SegmentedMetrics {
     }
 }
 
+/// Colours of sunken parts, set with [`Metrics::well`]. Translucent fills read on the page and on a
+/// card alike.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WellColors {
+    /// Field and track fill.
+    pub fill: Color,
+    /// Hairline edge.
+    pub edge: Color,
+    /// The selected segment on a track.
+    pub thumb: Color,
+}
+
 /// A linear [`Progress`](crate::Progress) bar's track height, rim width and fill corner radius.
 ///
 /// ```
@@ -473,6 +485,17 @@ pub struct Metrics {
     pub text_area: Option<TextAreaMetrics>,
     /// Checked [`Checkbox`](crate::Checkbox) colours; else [`CheckboxColors::kit`].
     pub checkbox: Option<CheckboxColors>,
+    /// [`Checkbox`](crate::Checkbox) box side; else `16.0`.
+    pub checkbox_size: Option<f32>,
+    /// [`TextInput`](crate::TextInput), [`TextArea`](crate::TextArea),
+    /// [`SegmentedControl`](crate::SegmentedControl) and [`Select`](crate::Select) without a width
+    /// of their own fill their parent; else they take their built-in widths.
+    pub fill_width: bool,
+    /// Fill, edge and thumb of sunken parts: boxed fields and segment tracks; else the page colour.
+    pub well: Option<WellColors>,
+    /// The finished part of [`Progress`](crate::Progress) and [`ProgressCircle`](crate::ProgressCircle);
+    /// else a neutral.
+    pub progress_fill: Option<Color>,
 
     /// Use a flat radio indicator with an inset one-point border and this center diameter.
     /// The indicator keeps its outer diameter when selection changes.
@@ -579,7 +602,35 @@ impl Metrics {
                 inset: 2.0,
             }),
             popup_row: Some(PopupRowMetrics { height: 44.0, radius: k.radius.md }),
+            checkbox_size: Some(22.0),
             ..k.metrics
+        }
+    }
+}
+
+impl Metrics {
+    /// Makes the controls a [`Brand`](crate::Brand) sizes `by` points taller, for larger text.
+    pub(crate) fn grow_controls(&mut self, by: f32) {
+        if by <= 0.0 {
+            return;
+        }
+        if let Some(b) = &mut self.button {
+            for m in [&mut b.mini, &mut b.small, &mut b.regular, &mut b.large, &mut b.extra_large] {
+                m.height += by;
+            }
+        }
+        if let Some(f) = &mut self.field {
+            f.height += by;
+            f.large_height += by;
+        }
+        if let Some(s) = &mut self.segmented {
+            s.height += by;
+        }
+        if let Some(p) = &mut self.popup_row {
+            p.height += by;
+        }
+        if let Some(h) = &mut self.disclosure_header_height {
+            *h += by;
         }
     }
 }

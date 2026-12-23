@@ -5,7 +5,7 @@ use hobel::{
 };
 
 use super::widgets::FloatingActionButton;
-use crate::{Acts, ControlSize, Kit};
+use crate::{Acts, Button, ControlSize, Kit};
 
 /// Visual presentation of a [`TopAppBar`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -259,7 +259,9 @@ pub struct NavigationBar<S> {
     selected: String,
     style: NavigationBarStyle,
     frosted: bool,
+    brand: Option<(String, &'static Icon)>,
     header: Option<El>,
+    footer: Option<El>,
     destinations: Vec<NavDestination>,
     select: Option<Select<S>>,
 }
@@ -272,7 +274,9 @@ impl<S: 'static> NavigationBar<S> {
             selected: selected.into(),
             style: NavigationBarStyle::Floating,
             frosted: false,
+            brand: None,
             header: None,
+            footer: None,
             destinations: Vec::new(),
             select: None,
         }
@@ -301,6 +305,18 @@ impl<S: 'static> NavigationBar<S> {
     /// Adds an optional header above the destination list when rendered as an expanded sidebar.
     pub fn header(mut self, header: El) -> Self {
         self.header = Some(header);
+        self
+    }
+
+    /// Shows the app's name and mark at the top of the expanded sidebar.
+    pub fn brand(mut self, name: impl Into<String>, mark: &'static Icon) -> Self {
+        self.brand = Some((name.into(), mark));
+        self
+    }
+
+    /// Adds content at the bottom of the expanded sidebar: an account, a sync status.
+    pub fn footer(mut self, footer: El) -> Self {
+        self.footer = Some(footer);
         self
     }
 
@@ -351,20 +367,33 @@ impl<S: 'static> NavigationBar<S> {
         let sidebar_row_h = if touch { 44.0 } else { 38.0 };
         for item in self.destinations {
             let active = item.id == self.selected;
-            let color = if active { k.c.text_accent } else { k.c.text_muted };
+            let active_pill = if sidebar {
+                k.c.layer_03
+            } else if k.c.layer_03.a > 0.9 {
+                k.c.layer_03.alpha(0.85)
+            } else if k.dark {
+                k.c.layer_03
+            } else {
+                k.c.layer_03.alpha(k.c.layer_03.a.min(0.14))
+            };
+            let color = if active { super::accent_text(k, active_pill, k.c.layer_01) } else { k.c.text_muted };
             let ink = if active { k.c.icon_accent } else { k.c.icon_muted };
+            let badge_fill = k.alpha(k.c.bg_accent, 0.16);
             let badge = item.badge.as_ref().map(|value| {
                 text(value.clone())
                     .font(k.ty.small_medium)
-                    .color(k.c.info.fg)
-                    .fill(k.c.info.bg)
+                    .color(super::accent_text(k, badge_fill, if active { crate::over(active_pill, k.c.layer_01) } else { k.c.layer_01 }))
+                    .fill(badge_fill)
                     .px(5.0)
                     .radius(999.0)
                     .a11y_hidden()
             });
             let glyph = icon(item.icon, 20.0).color(ink).a11y_hidden();
+            // Tabs share the phone's width, so their labels stop growing with the text size early, as the systems' do.
+            let tab_size = k.ty.small_medium.size.min(15.0);
+            let tab_font = TextStyle { size: tab_size, line_height: (tab_size * 1.34).round(), ..k.ty.small_medium };
             let label = text(item.label.clone())
-                .font(if sidebar { k.ty.ui_medium } else { k.ty.small_medium })
+                .font(if sidebar { k.ty.ui_medium } else { tab_font })
                 .color(color)
                 .truncate()
                 .a11y_hidden();
@@ -398,15 +427,6 @@ impl<S: 'static> NavigationBar<S> {
                 .checked(active)
                 .focus_selected(active)
                 .radius(tile_radius);
-            let active_pill = if sidebar {
-                k.c.layer_03
-            } else if k.c.layer_03.a > 0.9 {
-                k.c.layer_03.alpha(0.85)
-            } else if k.dark {
-                k.c.layer_03
-            } else {
-                k.c.layer_03.alpha(k.c.layer_03.a.min(0.14))
-            };
             let tile = if active { tile.fill(active_pill) } else { tile };
             let tile = match &self.select {
                 Some(select) => {
@@ -419,14 +439,35 @@ impl<S: 'static> NavigationBar<S> {
         }
         let bar = col().role("navigation").label(self.label);
         if sidebar {
+            let brand = self.brand.map(|(name, mark)| {
+                row()
+                    .w_full()
+                    .gap(10.0)
+                    .center_y()
+                    .px(16.0)
+                    .pt(16.0)
+                    .pb(8.0)
+                    .child(
+                        row()
+                            .size(32.0, 32.0)
+                            .center()
+                            .radius(k.radius.md)
+                            .fill(k.c.bg_accent)
+                            .child(icon(mark, 18.0).color(super::ink_on_accent(k, k.c.bg_accent)))
+                            .a11y_hidden(),
+                    )
+                    .child(text(name).font(k.ty.body_medium).color(k.c.text_base).truncate().grow(1.0))
+            });
             bar.key("navigation-sidebar")
-                .w(224.0)
+                .w(crate::SIDEBAR_WIDTH)
                 .h_full()
                 .min_h(0.0)
                 .fill(k.c.layer_01)
                 .border_sides([0.0, 1.0, 0.0, 0.0], k.c.border_muted)
+                .children(brand)
                 .children(self.header)
                 .child(col().w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(tabs))
+                .children(self.footer.map(|footer| col().w_full().padding(12.0).child(footer)))
         } else if floating {
             let frosted = self.frosted && !reduced_transparency;
             let fill_alpha = if reduced_transparency {
@@ -487,13 +528,24 @@ pub struct Scaffold<S> {
     navigation: Option<NavigationBar<S>>,
     bottom: Option<El>,
     floating: Option<FloatingActionButton>,
+    primary: Option<(String, &'static Icon, Acts)>,
+    toasts: Option<El>,
     breakpoint: f32,
 }
 
 impl<S: 'static> Scaffold<S> {
     /// Creates a shell for `body` with no bars.
     pub fn new(body: El) -> Self {
-        Self { body, top: None, navigation: None, bottom: None, floating: None, breakpoint: 720.0 }
+        Self {
+            body,
+            top: None,
+            navigation: None,
+            bottom: None,
+            floating: None,
+            primary: None,
+            toasts: None,
+            breakpoint: crate::SIDEBAR_BREAKPOINT,
+        }
     }
 
     /// Sets the width in logical points at which the navigation moves to the sidebar.
@@ -528,8 +580,29 @@ impl<S: 'static> Scaffold<S> {
         self
     }
 
+    /// The app's one main action, such as "New note": a floating button above the bottom bar, or an
+    /// accent button at the top of the expanded sidebar.
+    pub fn primary_action(
+        mut self,
+        label: impl Into<String>,
+        icon: &'static Icon,
+        f: impl Fn(&mut S) + 'static,
+    ) -> Self {
+        let mut acts = Acts::new();
+        acts.press(f);
+        self.primary = Some((label.into(), icon, acts));
+        self
+    }
+
+    /// Places a [`ToastQueue`](crate::ToastQueue)'s cards over the bottom of the body: across it
+    /// and above the floating button on phones, in the corner of a wide window.
+    pub fn toasts(mut self, cards: El) -> Self {
+        self.toasts = Some(cards);
+        self
+    }
+
     /// Reads the window size, safe area, keyboard inset and pointer density from `cx`.
-    pub fn build(self, k: &Kit, cx: &Cx<S>) -> El {
+    pub fn build(mut self, k: &Kit, cx: &Cx<S>) -> El {
         let width = cx.window_size().0;
         let compact = width < self.breakpoint;
         let round = cx.is_round_screen();
@@ -543,6 +616,20 @@ impl<S: 'static> Scaffold<S> {
         let has_header = self.top.is_some();
         let mut navigation = self.navigation.filter(|bar| !bar.destinations.is_empty());
         let has_sidebar = !compact && navigation.is_some();
+        if let Some((label, glyph, acts)) = self.primary {
+            match navigation.as_mut().filter(|_| has_sidebar) {
+                Some(bar) => {
+                    let button = Button::new(label).primary().icon(glyph).control_size(ControlSize::Large).build(k);
+                    let button = acts.apply(button.key("scaffold-primary-action").w_full(), true);
+                    let slot = col().w_full().px(12.0).pt(12.0).pb(4.0).child(button);
+                    bar.header = Some(match bar.header.take() {
+                        Some(header) => col().w_full().child(header).child(slot),
+                        None => slot,
+                    });
+                }
+                None => self.floating = Some(FloatingActionButton::with_acts(glyph, label, acts)),
+            }
+        }
         let floating_nav = compact
             && keyboard == 0.0
             && navigation.as_ref().is_some_and(|bar| bar.style == NavigationBarStyle::Floating);
@@ -555,6 +642,7 @@ impl<S: 'static> Scaffold<S> {
             let nav_margin_bottom = bottom.max(12.0);
             let mut chrome =
                 col().key("scaffold-bottom-chrome").pin(Some(0.0), None, Some(0.0), Some(nav_margin_bottom)).gap(8.0);
+            chrome = chrome.children(self.toasts.map(|cards| col().w_full().px(16.0).child(cards.w_full())));
             if let Some(fab) = self.floating {
                 chrome =
                     chrome.child(row().w_full().justify_end().px(16.0).mb(4.0).child(fab.build(k).key("scaffold-fab")));
@@ -605,8 +693,18 @@ impl<S: 'static> Scaffold<S> {
             .grow(1.0)
             .min_h(0.0)
             .child(self.body.w_full().grow(1.0).min_h(0.0));
+        let floats = self.floating.is_some();
         if let Some(fab) = self.floating {
             body = body.child(fab.build(k).key("scaffold-fab").pin(None, None, Some(16.0), Some(16.0)));
+        }
+        if let Some(cards) = self.toasts {
+            let edge = if compact { 16.0 } else { 24.0 };
+            let above = if floats { 16.0 + 56.0 + 12.0 } else { edge };
+            body = body.child(if compact {
+                cards.pin(Some(edge), None, Some(edge), Some(above))
+            } else {
+                cards.w(crate::overlays::toast::queue::WIDE_CARD).pin(None, None, Some(edge), Some(above))
+            });
         }
         let mut main = col()
             .key("scaffold-main")

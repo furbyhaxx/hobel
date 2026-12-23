@@ -2,6 +2,15 @@
 
 Read this reference when designing app state `S`, writing Taffy layouts, handling input/keys, using `Live<T>`, `memo`, `virtual_rows`, `hobel::machine`, background tasks, or persistence.
 
+## Constructing public types
+
+These types support struct literals. Choose the shortest form that makes the values clear:
+
+- `AppSpec`, `Env` and `OverlaySpec` have `new`. Override optional fields with `..AppSpec::new(..)` or `..Env::default()` as appropriate. `OverlaySpec::options` takes `OverlayOptions`.
+- `TextStyle` and `Span` have `new` and chainable methods such as `.italic()`.
+- `Elevation`, `RunOptions`, `LayerSpec` and `ScrollSpec` take `..Default::default()`. `ScrollSpec::stick_bottom()` follows the end of a log.
+- Write the fields of `PaletteSeed`, `ByteFrame` and `SurfaceDraw` directly. `PaletteSeed::from_dynamic_palette` also derives colours from a dynamic palette.
+
 ## Element tree and Taffy layout rules
 
 Hobel runs Taffy 0.15 (`hobel-taffy::LayoutStore`) supporting **Flexbox**, **CSS Grid**, and **Block** layout.
@@ -12,6 +21,7 @@ Hobel runs Taffy 0.15 (`hobel-taffy::LayoutStore`) supporting **Flexbox**, **CSS
 - **Truncation:** `.shrink()`, `.truncate()`, `.truncate_middle()`, `.truncate_head()`, and `.truncate_fade()` enable `flex-shrink: 1` and lower `min-width` to `0` so text does not overflow rows.
 - **Sticky & anchored elements:** `.sticky_top`, `.sticky_bottom`, `.sticky_left` pin headers at paint/hit-test time without re-laying out; `.anchored*` / `.anchored_fit` place popovers/menus against a leader key while flipping inside viewport bounds. Use .anchor_target("row") and .anchor_follower("row", AnchorSpec::new(Side::Bottom, Align::Start, 4.0).fit(true)) outside the scroll clip to hide the follower automatically when the target scrolls away.
 - **Keys:** attach stable `.key("domain/id")` strings to every element that animates, scrolls, holds focus, or appears in a dynamic list. Never use list indices as keys when items reorder or delete.
+- **Picking inside an embedded canvas:** attach a typed marker with `El::data`, then ask `Runtime::pick_local::<Marker>(key, [x, y])` or `Tx::pick_local::<Marker, State>(key, [x, y], callback)` for the nearest marked ancestor in local coordinates. For TSX use `PreviewSurface::pick` or `pick_in` (skill `hobel-preview`).
 
 ## State ownership, `Tx`, and `Cx`
 
@@ -30,7 +40,7 @@ Hobel runs Taffy 0.15 (`hobel-taffy::LayoutStore`) supporting **Flexbox**, **CSS
 
 - **`Live<T>` and `LiveText`:** bind continuous 120 Hz values (scroll-linked headers, pan/zoom offsets, drag transforms, audio levels, timers) directly to `El::live_offset`, `El::live_scale`, `El::live_opacity`, `El::live_fill`, `El::live_rect`, `El::live_text`. Call `live.snap(v)` during active drags and `live.set(v)` on release to spring smoothly, pairing handlers with `tx.live_only()`. Clip scaled children on an **unscaled** parent (`.clip_soft(0.0)` or `.clip_rounded(r)`).
 - **`hobel::memo(key, version, || ...)`:** caches unchanged `El` subtrees and Taffy layout across commits. Always include theme/dark/accent/scale version bits in `version` when the subtree depends on them.
-- **`El::virtual_rows` / `El::virtual_list`:** constructs only mounted viewport rows + overscan inside its closure. Never materialize a `Vec<El>` of thousands of rows before passing to a scroll view.
+- **`El::virtual_rows`** (also `virtual_cols`, `virtual_grid`, `virtual_items`): constructs only mounted viewport rows + overscan inside its closure. Never materialize a `Vec<El>` of thousands of rows before passing to a scroll view.
 - **`El::virtual_sections(estimate, sections)`** mixes `ScrollSection::block(key, |s| ...)` and `ScrollSection::rows(count, key, build)` on a vertical `.growth(GrowthSpec::default())` stack inside a scroll viewport. Use stable keys unique across sections. Row callbacks take local indices. `ScrollSection::sticky_header(key, build)` pins one block until the next header. Rows clip below its visible edge. For a persistent bottom strip use `ScrollSection::collapsing_header(key, min_height, build)`, or `floating_header` to expand immediately on reverse scroll. `ScrollSection::grid(name, count, columns, row_height, key, build)` mounts fixed-height rows of equal-width cells. Use cell item roles such as `listitem` for grid-wide set positions. To reveal a cell, scroll to `format!("{name}:row:{}", i / columns)` for positive column counts. Keys preserve cell identity within one row. Sticky header and set-position indices count the entire stack, including each block and each packed grid row. Accessible set positions span the row runs alone unless `virtual_row_set_pos` overrides them. After a frame, `Runtime::section_geometry(stack_key, section_index)` returns the logical extents, overlap and section-local mounted row range without running a builder.
 
 - Use `El::coordinated_scroll()` on a bounded inner vertical scroll viewport to collapse the outer page first and unwind the list first in reverse. The pair clamps at the ends. Horizontal input and explicit scroll requests keep their own targets.

@@ -10,7 +10,7 @@ use hobel_cli::args::{
 use hobel_cli::audit::{audit_dir, audit_source};
 use hobel_cli::config::{resolve_run_config, RunOverrides, CONFIG_FILE_NAME};
 use hobel_cli::new;
-use hobel_cli::web::{render_index_html, render_index_html_with_title};
+use hobel_cli::web::render_index_html;
 use hobel_cli::web_server::DevHttpServer;
 
 static SEQ: AtomicU64 = AtomicU64::new(0);
@@ -93,9 +93,12 @@ fn parse_verb_first_web_build_and_builtin_dev_http_server() {
         other => panic!("expected Run, got {other:?}"),
     }
 
-    assert!(render_index_html(true).contains("reload.js"));
-    assert!(!render_index_html(false).contains("reload.js"));
-    assert!(render_index_html_with_title(false, "A & B").contains("<title>A &amp; B</title>"));
+    assert!(render_index_html(true, "A", false).contains("reload.js"));
+    let page = render_index_html(false, "A & B", true);
+    assert!(!page.contains("reload.js"));
+    assert!(page.contains("<title>A &amp; B</title>"));
+    assert!(page.contains("rel=\"manifest\""));
+    assert!(!render_index_html(false, "A", false).contains("rel=\"icon\""));
 
     // Verify built-in pure-Rust DevHttpServer serves HTML/WASM with COOP/COEP headers and blocks traversal.
     let tmp = TempDir::new("http-srv");
@@ -156,7 +159,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     tx.wake_after(Duration::from_millis(16));
     let list = col().virtualize(40.0).child(text("row"));
     list.on_layout(|_, _| {})
-        .on_hover(|_, _| {})
+        .on_hover(|_| {})
 }
 
 #[cfg(test)]
@@ -193,7 +196,12 @@ mod tests {
         r#"
 fn view(s: &State, cx: &mut Cx<State>) -> El {
     let _size = cx.layout_size("box");
-    col().on_layout_tx(|_, _, tx| { tx.live_only(); })
+    let panel = col().on_layout_tx(|_, _, tx| { tx.live_only(); });
+    let chart = BarChart::new().hovered(s.bar).on_hover(|s: &mut State, bar| s.bar = bar);
+    let card = HoverCard::new("preview").on_hover(
+        move |s: &mut State, over| s.open = over,
+    );
+    panel.child(chart.build(k)).child(card.build(k))
 }
 "#,
         &mut clean,
@@ -297,4 +305,52 @@ fn hobel_create_multiplatform_scaffolds_desktop_android_and_web_targets() {
     assert!(app_dir.join("AndroidManifest.xml").is_file());
     assert!(lib_rs.contains("hobel::android_main!(start);"));
     assert!(lib_rs.contains("wasm_bindgen(start)"));
+}
+
+#[test]
+fn missing_wasm_opt_is_named_before_the_build_and_by_doctor() {
+    let tmp = TempDir::new("shrink");
+    let app_dir = tmp.path().join("web-app");
+    new::run(&CreateArgs {
+        target: app_dir.clone(),
+        name: None,
+        app_id: None,
+        rev: Some("0123456789abcdef0123456789abcdef01234567".to_string()),
+        git: None,
+        hobel_path: None,
+        platforms: vec![Platform::Desktop, Platform::Web],
+        force: false,
+        no_git: true,
+        no_lockfile: true,
+        with_skill: false,
+    })
+    .unwrap();
+    let hobel = |args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_hobel"))
+            .args(args)
+            .arg("--manifest-path")
+            .arg(app_dir.join("Cargo.toml"))
+            .env("PATH", tmp.path())
+            .output()
+            .unwrap()
+    };
+
+    let build = hobel(&["build", "web"]);
+    let stderr = String::from_utf8_lossy(&build.stderr);
+    assert!(!build.status.success());
+    assert!(
+        stderr.contains("wasm-opt is missing: install Binaryen"),
+        "{stderr}"
+    );
+
+    let doctor = hobel(&["doctor", "--web"]);
+    let stdout = String::from_utf8_lossy(&doctor.stdout);
+    assert!(stdout.contains("[err]  wasm-opt: missing"), "{stdout}");
+
+    let config = app_dir.join(CONFIG_FILE_NAME);
+    let text = fs::read_to_string(&config).unwrap();
+    fs::write(&config, text.replace("opt = true", "opt = false")).unwrap();
+    let doctor = hobel(&["doctor", "--web"]);
+    let stdout = String::from_utf8_lossy(&doctor.stdout);
+    assert!(!stdout.contains("wasm-opt"), "{stdout}");
 }

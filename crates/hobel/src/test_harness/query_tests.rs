@@ -90,7 +90,23 @@ fn selectors_scope_visibility_and_multiplicity() {
     let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         app.query(By::role("button")).one()
     }));
-    assert!(failure.is_err());
+    let message = failure.unwrap_err().downcast::<String>().unwrap();
+    assert!(message.contains("found 2"));
+    assert!(message.contains("button \"Open\" [one]"));
+    assert!(message.contains("button \"Open\" [two]"));
+    assert!(!message.contains("hidden"));
+}
+
+#[test]
+fn missing_action_shows_the_actual_names_and_flags_hidden_controls() {
+    let app = TestApp::new((200.0, 200.0), (), view);
+    let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        app.query(By::role_and_name("button", "Save")).one()
+    }));
+    let message = failure.unwrap_err().downcast::<String>().unwrap();
+    assert!(message.contains("button \"Open\" [one]"));
+    assert!(message.contains("[hidden] (hidden or offscreen)"));
+    assert!(!message.contains("Hello"));
 }
 
 #[test]

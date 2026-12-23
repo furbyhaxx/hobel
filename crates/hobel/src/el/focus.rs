@@ -129,11 +129,12 @@ impl crate::cold::Empty for FocusSpec {
     };
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(crate) struct ModalSpec {
     pub dismiss: Option<PressFn>,
     pub outside: bool,
     pub wheel_outside: bool,
+    pub focus_field: bool,
     pub secondary_repost: Option<bool>,
     pub scope: Option<String>,
 }
@@ -567,8 +568,9 @@ impl El {
         self
     }
     /// The control a [`El::modal`] focuses when it opens, as HTML's `autofocus` attribute in a
-    /// dialog: a Cancel button, say. Without one the modal focuses its first text field, else
-    /// its first Tab stop, or itself under [`Cx::web_focus`](crate::Cx::web_focus).
+    /// dialog: a Cancel button, say. Without one the modal focuses its first text field with
+    /// [`El::modal_focus_field`], else its first Tab stop, or itself under
+    /// [`Cx::web_focus`](crate::Cx::web_focus).
     pub fn autofocus(mut self) -> Self {
         self.cold_mut().focus.autofocus = true;
         self
@@ -685,21 +687,21 @@ impl El {
     /// `has_popup`, and `controls` states, and inert to assistive actionsâ€”while pointer and
     /// keyboard input stay blocked outside the modal.
     pub fn modal<S: 'static>(mut self, click_outside: bool, dismiss: impl Fn(&mut S) + 'static) -> Self {
-        self.handlers.modal = Some(ModalSpec { outside: click_outside, wheel_outside: false, secondary_repost: None, scope: None,
-            dismiss: Some(Rc::new(move |s, _| dismiss(downcast::<S>(s)))) });
+        let dismiss: PressFn = Rc::new(move |s, _| dismiss(downcast::<S>(s)));
+        self.handlers.modal = Some(ModalSpec { outside: click_outside, dismiss: Some(dismiss), ..ModalSpec::default() });
         self
     }
     /// [`El::modal`] whose dismissal gets the change's [`Tx`]: a dialog that closes at once
     /// (`tx.instant()`), say.
     pub fn modal_tx<S: 'static>(mut self, click_outside: bool, dismiss: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
-        self.handlers.modal = Some(ModalSpec { outside: click_outside, wheel_outside: false, secondary_repost: None, scope: None,
-            dismiss: Some(Rc::new(move |s, tx| dismiss(downcast::<S>(s), tx))) });
+        let dismiss: PressFn = Rc::new(move |s, tx| dismiss(downcast::<S>(s), tx));
+        self.handlers.modal = Some(ModalSpec { outside: click_outside, dismiss: Some(dismiss), ..ModalSpec::default() });
         self
     }
     /// Trap focus and make the background inert while mounted, with no Escape or outside-click
     /// dismissal (as HTML's `<dialog closedby="none">`): the modal's own controls close it.
     pub fn modal_trap(mut self) -> Self {
-        self.handlers.modal = Some(ModalSpec { outside: false, wheel_outside: false, secondary_repost: None, scope: None, dismiss: None });
+        self.handlers.modal = Some(ModalSpec::default());
         self
     }
     /// Escape closes this open surface, wherever focus is, as a web popover's light dismiss:
@@ -735,6 +737,13 @@ impl El {
     }
     pub fn modal_click_outside(mut self, enabled: bool) -> Self {
         if let Some(h) = self.handlers.get_mut_if_some() && let Some(m) = &mut h.modal { m.outside = enabled; }
+        self
+    }
+    /// Open this modal with focus in its first text field, for a form: typing starts at once. An
+    /// [`El::autofocus`] control still comes first, and a modal without a field opens as before.
+    /// Off by default: on a touch device a focused field raises the keyboard.
+    pub fn modal_focus_field(mut self, enabled: bool) -> Self {
+        if let Some(h) = self.handlers.get_mut_if_some() && let Some(m) = &mut h.modal { m.focus_field = enabled; }
         self
     }
     /// Dismiss this modal on a non-momentum wheel event outside its scope and route that wheel

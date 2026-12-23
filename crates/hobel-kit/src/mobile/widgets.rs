@@ -1,8 +1,9 @@
-use hobel::{col, el, icon, oklch, row, text, Align, Color, Cursor, El, Icon, Pixels, SurfaceFit, TextStyle, Tx};
+use hobel::{col, el, icon, oklch, row, text, Align, Color, Current, Cursor, El, Icon, Pixels, SurfaceFit, TextStyle, Tx};
 
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::touch_metrics;
+use crate::tokens::palette::readable;
 use crate::{Acts, Button, ButtonVariant, Kit};
 
 /// A list row with leading artwork, text, and a trailing accessory.
@@ -10,15 +11,28 @@ pub struct ListTile {
     title: String,
     subtitle: Option<String>,
     leading: Option<El>,
+    control: Option<El>,
     trailing: Option<El>,
     divider: bool,
+    selected: bool,
+    wrap: bool,
     acts: Acts,
 }
 
 impl ListTile {
     /// Creates a non-interactive tile with a title.
     pub fn new(title: impl Into<String>) -> Self {
-        Self { title: title.into(), subtitle: None, leading: None, trailing: None, divider: false, acts: Acts::new() }
+        Self {
+            title: title.into(),
+            subtitle: None,
+            leading: None,
+            control: None,
+            trailing: None,
+            divider: false,
+            selected: false,
+            wrap: false,
+            acts: Acts::new(),
+        }
     }
 
     /// Shows a line of secondary text below the title.
@@ -33,6 +47,13 @@ impl ListTile {
         self
     }
 
+    /// Places a checkbox or radio button first in the row, with its own focus and press. The rest
+    /// of the tile keeps [`Self::on_press`], so one row can be ticked off and opened.
+    pub fn control(mut self, content: El) -> Self {
+        self.control = Some(content);
+        self
+    }
+
     /// Places an accessory after the title. An interactive accessory has its own focus and press.
     pub fn trailing(mut self, content: El) -> Self {
         self.trailing = Some(content);
@@ -42,6 +63,19 @@ impl ListTile {
     /// Shows a subtle inset hairline separator below the tile.
     pub fn divider(mut self, show: bool) -> Self {
         self.divider = show;
+        self
+    }
+
+    /// Marks the tile whose content is on screen beside the list.
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    /// Gives the title and subtitle the lines they need instead of cutting them at one. Large
+    /// system text always wraps.
+    pub fn wrap(mut self) -> Self {
+        self.wrap = true;
         self
     }
 
@@ -65,17 +99,39 @@ impl ListTile {
             (false, true) => 48.0,
             (false, false) => 40.0,
         };
-        let title_font = TextStyle { size: 15.0, weight: 500.0, line_height: 20.0, ..k.ty.body_medium };
-        let subtitle_font = TextStyle { size: 13.0, weight: 400.0, line_height: 18.0, ..k.ty.ui };
-        let mut copy = col()
-            .grow(1.0)
-            .gap(2.0)
-            .child(text(self.title.clone()).w_full().font(title_font).color(k.c.text_base).truncate());
+        let title_size = k.ty.body.size.max(15.0);
+        let title_font = TextStyle { size: title_size, weight: 500.0, line_height: title_size + 5.0, ..k.ty.body_medium };
+        let subtitle_size = k.ty.small.size.max(13.0);
+        let subtitle_font = TextStyle { size: subtitle_size, weight: 400.0, line_height: (subtitle_size * 1.38).round(), ..k.ty.ui };
+        let fill = if self.selected { k.c.pressed } else { Color::TRANSPARENT };
+        let ink = |on: Color| {
+            if self.selected && k.forced.is_none() {
+                readable(crate::over(fill, k.c.layer_01), on, 4.6)
+            } else {
+                on
+            }
+        };
+        let line = |s: &str, font: TextStyle, color: Color| {
+            let line = text(s.to_owned()).w_full().font(font).color(color);
+            if self.wrap || title_size > 20.0 { line.wrap() } else { line.truncate() }
+        };
+        let title_ink = if self.selected { k.c.text_accent } else { k.c.text_base };
+        let mut copy = col().grow(1.0).shrink().min_w(0.0).gap(2.0).child(line(&self.title, title_font, ink(title_ink)));
         if let Some(subtitle) = &self.subtitle {
-            copy = copy.child(text(subtitle.clone()).w_full().font(subtitle_font).color(k.c.text_muted).truncate());
+            copy = copy.child(line(subtitle, subtitle_font, ink(k.c.text_muted)));
         }
-        let mut primary =
-            row().min_h(height).px(16.0).py(6.0).radius(12.0).center_y().gap(12.0).children(self.leading).child(copy);
+        let mut primary = row()
+            .min_h(height)
+            .min_w(0.0)
+            .shrink()
+            .pl(if self.control.is_some() { 4.0 } else { 16.0 })
+            .pr(16.0)
+            .py(6.0)
+            .radius(12.0)
+            .center_y()
+            .gap(12.0)
+            .children(self.leading)
+            .child(copy);
         if !self.acts.is_empty() {
             primary = self.acts.apply(
                 k.focus_ring(k.interactive(primary), 2.0, -2.0)
@@ -86,12 +142,23 @@ impl ListTile {
                     .cursor(Cursor::Pointer),
                 true,
             );
+            if self.selected {
+                primary = primary.current(Current::True);
+            }
         }
-        let content = if let Some(trailing) = self.trailing {
-            row().w_full().center_y().pr(16.0).gap(8.0).child(primary.grow(1.0).key("tile-primary")).child(trailing)
+        let content = if self.trailing.is_some() || self.control.is_some() {
+            // Both sides leave a small control room for its 44 pt hit area.
+            let gap = if touch_metrics(k) { 13.0 } else { 8.0 };
+            row()
+                .w_full()
+                .center_y()
+                .children(self.control.map(|control| row().pl(16.0).pr(13.0).child(control)))
+                .child(primary.grow(1.0).key("tile-primary"))
+                .children(self.trailing.map(|trailing| row().pl(gap).pr(16.0).child(trailing)))
         } else {
             primary.w_full()
         };
+        let content = if self.selected { content.radius(12.0).fill(fill) } else { content };
         if self.divider {
             col()
                 .w_full()
@@ -296,7 +363,7 @@ impl Chip {
         let height = if touch_metrics(k) { 44.0 } else { 30.0 };
         let radius = 999.0;
         let fill = if self.selected { k.c.bg_accent.alpha(if k.dark { 0.20 } else { 0.16 }) } else { k.c.layer_02 };
-        let ink = if self.selected { k.c.text_accent } else { k.c.text_base };
+        let ink = if self.selected { super::accent_text(k, fill, k.c.bg_base) } else { k.c.text_base };
         let glyph =
             self.icon.or_else(|| (self.selected && self.variant == ChipVariant::Filter).then_some(k.glyph.check));
         let mut primary = row()
@@ -351,7 +418,11 @@ pub struct FloatingActionButton {
 impl FloatingActionButton {
     /// Creates an icon button with an accessible name.
     pub fn new(icon: &'static Icon, label: impl Into<String>) -> Self {
-        Self { icon, label: label.into(), extended: false, acts: Acts::new() }
+        Self::with_acts(icon, label, Acts::new())
+    }
+
+    pub(crate) fn with_acts(icon: &'static Icon, label: impl Into<String>, acts: Acts) -> Self {
+        Self { icon, label: label.into(), extended: false, acts }
     }
 
     /// Shows the label next to the icon.

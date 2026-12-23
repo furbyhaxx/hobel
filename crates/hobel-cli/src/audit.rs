@@ -198,8 +198,8 @@ pub fn audit_source(file: &str, content: &str, out: &mut Vec<Finding>) {
             push_finding(out, "layout handler without live_only", file, idx + 1, line);
         }
 
-        // 8. `.on_hover*(` without `live_only`.
-        if has_hover_handler(line) && !near_contains(&lines, idx, 0, 6, "live_only") {
+        // 8. `.on_hover*(` without `live_only`, unless a component reports what is hovered.
+        if has_hover_handler(line) && !reports_hovered_item(&lines[idx..]) && !near_contains(&lines, idx, 0, 6, "live_only") {
             push_finding(out, "hover kept in state", file, idx + 1, line);
         }
 
@@ -389,6 +389,26 @@ fn has_layout_handler(line: &str) -> bool {
         }
     }
     false
+}
+
+/// `El::on_hover` hands its closure the state alone. A second argument is a component's report, such
+/// as the bar of a chart under the pointer, and the readout it feeds lives in the state.
+fn reports_hovered_item(lines: &[&str]) -> bool {
+    let Some((_, call)) = lines[0].split_once(".on_hover(") else {
+        return false;
+    };
+    let args = if call.trim().is_empty() {
+        lines.get(1).copied().unwrap_or_default()
+    } else {
+        call
+    };
+    args.trim_start()
+        .strip_prefix("move ")
+        .unwrap_or(args.trim_start())
+        .trim_start()
+        .strip_prefix('|')
+        .and_then(|args| args.split_once('|'))
+        .is_some_and(|(args, _)| args.trim_end_matches([',', ' ']).contains(','))
 }
 
 fn has_hover_handler(line: &str) -> bool {

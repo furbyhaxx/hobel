@@ -21,6 +21,7 @@ from typing import TypedDict
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import android_capabilities as capabilities
+import android_icon
 import android_reload
 
 RELOAD_SESSION: tuple[int, str] | None = None
@@ -276,8 +277,10 @@ def command(
     cwd: Path | None = None,
     env: dict[str, str] | None = None,
     capture: bool = False,
+    quiet: bool = False,
     label: str | None = None,
 ) -> str:
+    """Runs a tool. `capture` returns its output; `quiet` shows it only when the tool fails."""
     if os.name == "nt" and isinstance(argv[0], Path) and not argv[0].suffix:
         argv = [executable(argv[0]) or argv[0], *argv[1:]]
     result = subprocess.run(
@@ -286,9 +289,13 @@ def command(
         env=env,
         check=False,
         text=True,
-        stdout=subprocess.PIPE if capture else None,
+        errors="replace",
+        stdout=subprocess.PIPE if capture or quiet else None,
+        stderr=subprocess.STDOUT if quiet else None,
     )
     if result.returncode:
+        if quiet:
+            print(result.stdout, file=sys.stderr, flush=True)
         raise AndroidError(
             f"{label or Path(argv[0]).name} failed (exit {result.returncode})"
         )
@@ -761,37 +768,6 @@ def manifest_for(
     return root, app_id, api
 
 
-ICON_GENERATOR = """
-import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
-import java.nio.file.Path;
-import javax.imageio.ImageIO;
-
-class HobelIcon {
-    public static void main(String[] args) throws Exception {
-        var image = ImageIO.read(Path.of(args[0]).toFile());
-        if (image == null) throw new IllegalArgumentException("Invalid launcher icon PNG: " + args[0]);
-        String[] names = {"ldpi", "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"};
-        int[] sizes = {36, 48, 72, 96, 144, 192};
-        for (int i = 0; i < names.length; i++) {
-            int size = sizes[i];
-            double ratio = (double) size / Math.max(image.getWidth(), image.getHeight());
-            int w = Math.max(1, (int) Math.round(image.getWidth() * ratio));
-            int h = Math.max(1, (int) Math.round(image.getHeight() * ratio));
-            var scaled = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-            var graphics = scaled.createGraphics();
-            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            graphics.drawImage(image, (size - w) / 2, (size - h) / 2, w, h, null);
-            graphics.dispose();
-            var dir = Path.of(args[1], "mipmap-" + names[i]);
-            java.nio.file.Files.createDirectories(dir);
-            ImageIO.write(scaled, "png", dir.resolve("hobel_launcher.png").toFile());
-        }
-    }
-}
-"""
-
-
 def extra_kotlin_sources(app: AppCrate, args: argparse.Namespace) -> list[Path]:
     roots: list[Path] = []
     default_dir = app.manifest.parent / "android" / "src"
@@ -897,6 +873,8 @@ def compile_host(
             stdlib,
             *jars,
         ],
+        # D8 logs a stack trace per class of a Kotlin newer than itself, then dexes it correctly.
+        quiet=True,
         label="Kotlin host dex compilation",
     )
     return sorted(dex.glob("classes*.dex"))
@@ -1167,7 +1145,12 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
         res_args: list[str | Path] = []
         if getattr(args, "hob_assets", None):
             res_args.extend(["-A", args.hob_assets])
+        # Later directories override earlier ones, so an app's own icon resources win.
         resources: list[Path] = []
+        if args.icon:
+            resources.append(
+                android_icon.stage_resources(toolchain.jdk["java"], args.icon, stage)
+            )
         app_res = (
             args.android_manifest or app.manifest.with_name("AndroidManifest.xml")
         ).with_name("res")
@@ -1178,20 +1161,6 @@ def build(args: argparse.Namespace, toolchain: Toolchain, template: str) -> None
         )
         if capability_res is not None:
             resources.append(capability_res)
-        if args.icon:
-            src, icons = stage / "HobelIcon.java", stage / "icons"
-            src.write_text(ICON_GENERATOR, encoding="utf-8")
-            command(
-                [
-                    str(toolchain.jdk["java"]),
-                    "-Djava.awt.headless=true",
-                    src,
-                    args.icon,
-                    icons,
-                ],
-                label="launcher icon generation",
-            )
-            resources.append(icons)
         for index, directory in enumerate(resources):
             compiled = stage / f"res-{index}.zip"
             command(

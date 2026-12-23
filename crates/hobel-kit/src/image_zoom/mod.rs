@@ -435,11 +435,10 @@ impl PreviewCore {
         bar = crate::shadows(k, bar, &k.elevation.floating);
         let glyphs = self.icons.unwrap_or_else(|| default_icons(k));
         let tnum = k.ty.ui.features("'tnum' 1");
-        #[allow(deprecated)]
         let level = bind.fit(
             Button::new(fit.clone())
                 .variant(crate::ButtonVariant::GhostMuted)
-                .size(crate::ButtonSize::Small)
+                .control_size(crate::ControlSize::Regular)
                 .help(fit)
                 .label_with(move |_, ink| text(level).font(tnum).color(ink)),
         )
