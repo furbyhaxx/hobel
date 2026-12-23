@@ -259,7 +259,8 @@ impl TextArea {
         self.edits.handlers.push(Box::new(El::animate_edit_layout));
         self
     }
-    /// Insert a new paragraph on Enter, as in a multiline form input.
+    /// Insert a new paragraph on Enter although the field has [`Self::on_submit`], which then runs
+    /// on Cmd+Enter or Ctrl+Enter. A text area without `on_submit` always does.
     pub fn enter_inserts_newline(mut self) -> Self {
         self.edits.visual(El::enter_inserts_newline);
         self
@@ -298,6 +299,8 @@ impl TextArea {
         self.edits.edit(f);
         self
     }
+    /// Runs `f` on Return, as a chat composer sends; Shift+Return breaks the line. Without it
+    /// Return breaks the line, as in a note.
     pub fn on_submit<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
         self.edits.submit(f);
         self
@@ -348,6 +351,7 @@ impl TextArea {
             Some(binding) => binding.bind(field).invalid(invalid),
             None => field,
         };
+        let field = if self.edits.submits { field } else { field.enter_inserts_newline() };
         let field = self.edits.apply(field, disabled);
         let line = style.line_px();
         // A tap anywhere in the box edits, and the editor's own touch target says so.

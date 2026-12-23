@@ -1,5 +1,5 @@
 use hobel::test::{By, TestApp};
-use hobel::{Cx, El, TextEdit};
+use hobel::{Cx, El, Key, Mods, TextEdit};
 
 use super::Adaptive;
 use crate::{
@@ -125,6 +125,68 @@ fn a_form_reports_its_error_then_saves() {
     app.settle();
     assert_eq!(app.state().saved, ["Rent"]);
     assert!(app.find_key("add-dialog").is_none());
+}
+
+#[test]
+fn a_form_is_filled_in_and_saved_from_the_keyboard() {
+    let mut app = TestApp::new((1280.0, 800.0), App::default(), view);
+    app.click(By::role_and_name("button", "Add a row"));
+    app.settle();
+    app.type_text("Rent");
+    app.press_key(Key::Tab);
+    app.type_text("Due");
+    app.press_key(Key::Enter);
+    app.type_text("monthly");
+    assert!(app.state().saved.is_empty());
+    assert_eq!(app.state().note.text, "Due\nmonthly");
+    app.press_key_with_mods(Key::Tab, Mods { shift: true, ..Mods::default() });
+    app.press_key(Key::Enter);
+    app.settle();
+    assert_eq!(app.state().saved, ["Rent"]);
+}
+
+#[test]
+fn a_form_on_a_phone_opens_with_the_keyboard_down() {
+    let mut app = TestApp::phone(App::default(), view);
+    app.click(By::role_and_name("button", "Add a row"));
+    app.settle();
+    assert!(!app.state().title.focused);
+}
+
+#[test]
+fn a_form_stays_usable_on_a_phone_on_its_side_with_the_keyboard_up() {
+    let mut app = TestApp::new((915.0, 412.0), App::default(), view).touch(true).safe_area([24.0, 0.0, 24.0, 0.0]);
+    app.click(By::role_and_name("button", "Add a row"));
+    app.settle();
+    app.click(By::role_and_name("textbox", "Name"));
+    app.set_keyboard_inset(260.0);
+    app.settle();
+    let [_, top, _, h] = app.find_key("add-dialog").unwrap().rect;
+    assert!(top >= 24.0 && top + h <= 412.0 - 260.0, "dialog from {top} to {}", top + h);
+    let field = app.find_role("textbox").into_iter().find(|e| e.focused).unwrap().rect;
+    assert!(field[1] >= top && field[1] + field[3] <= top + h, "field {field:?} outside {top}..{}", top + h);
+    app.type_text("Rent");
+    app.press_key(Key::Enter);
+    app.settle();
+    assert_eq!(app.state().saved, ["Rent"]);
+}
+
+#[test]
+fn return_leaves_a_destructive_answer_alone() {
+    fn ask(_: &bool, cx: &mut Cx<bool>) -> El {
+        let k = BRAND.kit(false, cx);
+        Modal::new("ask", "Delete plan?")
+            .open(true)
+            .on_close(|_: &mut bool| {})
+            .destructive("Delete plan", |deleted: &mut bool| *deleted = true)
+            .mount(&k, cx);
+        hobel::col()
+    }
+    let mut app = TestApp::new((1280.0, 800.0), false, ask);
+    app.press_key(Key::Enter);
+    assert!(!app.state());
+    app.click(By::role_and_name("button", "Delete plan"));
+    assert!(app.state());
 }
 
 #[test]

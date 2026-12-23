@@ -5,6 +5,10 @@ use hobel::{Color, El, Icon, RichStyle, Span, TextEdit, TextStyle, Tx, icon, row
 
 use crate::{Acts, InputPartStyle, Kit, State};
 
+/// What a scroll area leaves clear around the caret's line, so the whole field shows when the
+/// keyboard comes up under it.
+pub(crate) const CARET_MARGIN: f32 = 20.0;
+
 pub(crate) fn kit_rich_style(k: &Kit) -> RichStyle {
     RichStyle {
         link: k.c.text_accent,
@@ -457,6 +461,7 @@ struct EditActs {
     clear: Acts,
     handlers: Vec<Box<dyn FnOnce(El) -> El>>,
     visual: Vec<Box<dyn FnOnce(El) -> El>>,
+    submits: bool,
 }
 
 impl EditActs {
@@ -468,6 +473,7 @@ impl EditActs {
         self.handlers.push(Box::new(move |e: El| e.on_edit(move |s: &mut S| f(s))));
     }
     fn submit<S: 'static>(&mut self, f: impl Fn(&mut S, &mut Tx) + 'static) {
+        self.submits = true;
         self.handlers.push(Box::new(move |e: El| e.on_submit(f)));
     }
     fn key<S: 'static>(&mut self, f: impl Fn(&mut S, &hobel::KeyEvent, &mut Tx) -> bool + 'static) {

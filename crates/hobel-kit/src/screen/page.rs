@@ -160,6 +160,7 @@ impl Screen {
                 .grow(1.0)
                 .min_h(0.0)
                 .scroll(ScrollSpec::default())
+                .scroll_margin(crate::controls::text_input::CARET_MARGIN)
                 .child(measure(content.pt(8.0).pb(if a.is_compact() { 96.0 } else { 40.0 })))
         } else {
             let content = content.h_full().w_full().px(gutter);

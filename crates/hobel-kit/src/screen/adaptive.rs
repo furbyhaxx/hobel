@@ -32,6 +32,9 @@ pub enum WidthClass {
 pub struct Adaptive {
     /// Width available to the screen or pane, in points.
     pub width: f32,
+    /// Height of the window less the safe areas and the software keyboard, in points. A phone on
+    /// its side has about 380, with its keyboard up about 120.
+    pub height: f32,
     /// Fingers rather than a mouse drive the window.
     pub touch: bool,
     /// The text size set in the system, 1 by default. Larger text gets fewer columns.
@@ -49,14 +52,18 @@ impl Adaptive {
 
     /// The whole window less the side safe areas, for screens without navigation.
     pub fn full<S>(cx: &Cx<S>) -> Self {
-        let [_, right, _, left] = cx.safe_area();
-        let text_scale = cx.system_text_scale().clamp(1.0, 2.0);
-        Self { text_scale, ..Self::for_width(cx.window_size().0 - left - right, cx.touch_controls()) }
+        let [top, right, bottom, left] = cx.safe_area();
+        let (width, height) = cx.window_size();
+        Self {
+            height: height - top - bottom.max(cx.keyboard_inset()),
+            text_scale: cx.system_text_scale().clamp(1.0, 2.0),
+            ..Self::for_width(width - left - right, cx.touch_controls())
+        }
     }
 
-    /// A pane of a known width.
+    /// A pane of a known width in a window tall enough for anything.
     pub const fn for_width(width: f32, touch: bool) -> Self {
-        Self { width, touch, text_scale: 1.0 }
+        Self { width, height: f32::INFINITY, touch, text_scale: 1.0 }
     }
 
     /// The width class.

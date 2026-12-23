@@ -3,6 +3,7 @@
 //! Desktop's dialog stack has it (`ui/src/context/dialog-machine.ts`): the top dialog holds the
 //! trap, opens on its content and hands focus back to where it was before it opened.
 use super::overlay::scrim_key;
+use crate::controls::text_input::CARET_MARGIN;
 use crate::{ControlSize, IconButton, IconButtonVariant, Kit};
 use hobel::{col, el, row, text, El, ScrollSpec, TextStyle, Transition};
 
@@ -23,6 +24,8 @@ pub struct Dialog {
     close: Option<Box<dyn FnOnce(El) -> El>>,
     button: Option<Box<dyn FnOnce(El) -> El>>,
     close_button: bool,
+    focus_field: bool,
+    whole: bool,
 }
 impl Dialog {
     pub fn new(key: impl Into<String>, title: impl Into<String>) -> Self {
@@ -43,6 +46,8 @@ impl Dialog {
             close: None,
             button: None,
             close_button: true,
+            focus_field: false,
+            whole: false,
         }
     }
     pub fn open(mut self, open: bool) -> Self {
@@ -130,6 +135,19 @@ impl Dialog {
         self.close_disabled = disabled;
         self
     }
+    /// Opens with focus in the first text field instead of on the close button, so typing in a
+    /// form starts at once ([`El::modal_focus_field`]). Leave it off where fingers drive the
+    /// window: a focused field raises the keyboard.
+    pub fn focus_field(mut self, on: bool) -> Self {
+        self.focus_field = on;
+        self
+    }
+    /// Scrolls the header and footer along with the body where the `height` left beside the safe
+    /// areas and the keyboard has no room for all three: a phone on its side.
+    pub(crate) fn fit_height(mut self, height: f32) -> Self {
+        self.whole = height < 360.0;
+        self
+    }
     /// Shows the header's close button (the default). `false` leaves it out while Escape and
     /// outside clicks still request dismissal through [`Self::on_close`]: for a dialog whose own
     /// Cancel already says no, so there aren't two ways to.
@@ -193,13 +211,9 @@ impl Dialog {
             };
             header = header.child(dismiss);
         }
-        let body = col()
-            .key("body")
-            .w_full()
-            .shrink()
-            .min_h(0.0)
-            .scroll(ScrollSpec { stick_bottom: false })
-            .children(self.body);
+        let scroll = ScrollSpec { stick_bottom: false };
+        let body = col().key("body").w_full().children(self.body);
+        let body = if self.whole { body } else { body.shrink().min_h(0.0).scroll(scroll).scroll_margin(CARET_MARGIN) };
         let (panel, body) = if self.fit { (col(), body) } else { (col().h(368.0), body.grow(1.0)) };
         let panel = panel.description(self.description.unwrap_or_default());
         let panel = k.elevate(
@@ -219,6 +233,7 @@ impl Dialog {
                 .token_motion(k.motion.overlay),
             &k.elevation.overlay,
         );
+        let panel = if self.whole { panel.scroll(scroll).scroll_margin(CARET_MARGIN) } else { panel };
         let panel = match self.transition {
             Some(transition) => panel.transition(transition),
             None => panel,
@@ -226,7 +241,8 @@ impl Dialog {
         let panel = match (self.close, self.close_disabled) {
             (Some(close), false) => close(panel).modal_click_outside(self.outside),
             _ => panel.modal_trap(),
-        };
+        }
+        .modal_focus_field(self.focus_field);
         layer.push(
             el().key(scrim_key(&self.key))
                 .absolute(0.0, 0.0)
@@ -241,7 +257,7 @@ impl Dialog {
             .absolute(0.0, 0.0)
             .w_full()
             .h_full()
-            .window_inset_padding([16.0; 4])
+            .window_inset_padding([if self.whole { 8.0 } else { 16.0 }; 4])
             .items_center();
         let frame = if self.bottom_aligned { frame.justify_end() } else { frame.center() };
         layer.push(frame.child(panel));
@@ -251,7 +267,7 @@ impl Dialog {
     /// ([`Cx::push_overlay`](hobel::Cx::push_overlay)) without requiring a `&mut Vec<El>`.
     pub fn mount<S: 'static>(self, k: &Kit, cx: &mut hobel::Cx<S>) {
         let mut layer = Vec::new();
-        self.build(k, &mut layer);
+        self.fit_height(crate::Adaptive::full(cx).height).build(k, &mut layer);
         cx.extend_overlays(layer);
     }
 }

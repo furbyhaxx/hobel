@@ -567,6 +567,7 @@ impl<'a, S: 'static> BottomSheet<'a, S> {
             .min_h(0.0)
             .token_motion(resize)
             .scroll(ScrollSpec::default())
+            .scroll_margin(crate::controls::text_input::CARET_MARGIN)
             .label(self.title.clone())
             .focusable(true)
             .children(self.children);
