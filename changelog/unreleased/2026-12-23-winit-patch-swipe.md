@@ -1,0 +1,1 @@
+- `vendor/winit.patch` now holds the macOS back and forward swipe. It was only in `vendor/winit`, so a winit copy made from the patch, or the next winit update, would have lost it. Hobel's own builds are unchanged.
