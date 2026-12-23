@@ -152,7 +152,6 @@ impl Brand {
             padding: 20.0,
             radius: k.radius.xl,
             title: Some(k.ty.heading()),
-            ..DialogMetrics::kit(&k)
         });
         k
     }

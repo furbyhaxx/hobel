@@ -14,8 +14,10 @@ use crate::app::{State, Tab};
 use crate::model::{Appearance, Data};
 use crate::theme;
 
+type Scene = (&'static str, fn(&mut State));
+
 /// Every state worth looking at. `hobel review` renders each on all devices.
-pub const SCENES: &[(&str, fn(&mut State))] = &[
+pub const SCENES: &[Scene] = &[
     ("today", |s| s.loaded(Data::sample(), None)),
     ("plans", |s| {
         s.loaded(Data::sample(), None);

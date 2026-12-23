@@ -158,7 +158,7 @@ impl<'a> Query<'a> {
             let hidden = if Self::visible(e) { "" } else { " (hidden or offscreen)" };
             let name = self.name(e).unwrap_or("");
             let name = name.split_at(name.floor_char_boundary(100)).0;
-            let _ = write!(summary, "\n  {} {name:?} [{path:.80}]{hidden}", e.role);
+            write!(summary, "\n  {} {name:?} [{path:.80}]{hidden}", e.role).ok();
         }
         if summary.is_empty() {
             summary.push_str(" none in scope");
@@ -172,7 +172,9 @@ impl<'a> Query<'a> {
         let mut matches = self.matching();
         let first = matches.next();
         let count = usize::from(first.is_some()) + matches.count();
-        if count != 1 {
+        if let (Some(element), 1) = (first, count) {
+            element.clone()
+        } else {
             let candidates = if count == 0 {
                 self.candidates(self.scoped().filter(|e| {
                     if let Some(name) = self.selector.name {
@@ -189,7 +191,6 @@ impl<'a> Query<'a> {
                 self.selector.description
             );
         }
-        first.unwrap().clone()
     }
 
     /// Returns the first matching element, if any.
