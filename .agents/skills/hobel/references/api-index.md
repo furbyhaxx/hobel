@@ -248,7 +248,7 @@ Constructors: `el()` `row()` `col()` `text(str)` `icon(&ICON, size)` `spacer()` 
   `GridTrack::new(min: f32, share: f32)`, `GridTrack::fixed(width: f32)`
 - **`TestApp`**: Headless driver for testing a Hobel view or `App` without opening a window.
   `TestApp::new(size: (f32, f32), state: S, view: fn(&S, &mut Cx<S>) -> El)`, `TestApp::phone(state: S, view: fn(&S, &mut Cx<S>) -> El)`, `TestApp::tablet(state: S, view: fn(&S, &mut Cx<S>) -> El)`
-  `.dark(dark: bool)` `.state() -> &S` `.state_mut() -> &mut S` `.advance(secs: f32)` `.settle()` `.find_key(key: &str) -> Option<ElementInfo>` `.find_text(needle: &str) -> Option<ElementInfo>` `.tap_key(key: &str)` `.tap_text(needle: &str)` `.type_text(s: &str)` `.press_key(key: Key)` `.press_back()` `.a11y_issues() -> Vec<A11yIssue>` `.pump_and_settle(max_duration: Duration) -> Result<usize, SettleTimeout>` `.query(selector: By<'a>) -> Query<'a>` `.click(selector: By<'_>)`
+  `.dark(dark: bool)` `.state() -> &S` `.state_mut() -> &mut S` `.advance(secs: f32)` `.settle()` `.find_key(key: &str) -> Option<ElementInfo>` `.find_text(needle: &str) -> Option<ElementInfo>` `.tap_key(key: &str)` `.tap_text(needle: &str)` `.type_text(s: &str)` `.press_key(key: Key)` `.press_back() -> bool` `.a11y_issues() -> Vec<A11yIssue>` `.pump_and_settle(max_duration: Duration) -> Result<usize, SettleTimeout>` `.query(selector: By<'a>) -> Query<'a>` `.click(selector: By<'_>)`
 
 ## Pictures and sound (`hobel`)
 

@@ -61,7 +61,7 @@ Use `hobel::machine` for every modal, timed, or multi-step interaction (hover de
 
 Keys route in fixed priority order until consumed:
 1. Active IME composition (`Return`/`Escape` stay in IME).
-2. `App::on_key_capture` (window-wide capture).
+2. `App::on_key_capture` (window-wide capture). `tx.key_from_back()` is true when the `Escape` is Android's Back.
 3. Topmost active `El::key_layer`.
 4. `El::on_key_preview` (outermost-first capture to focused element).
 5. `El::on_key` / `El::on_key_any` (innermost-first bubble, skipped while text input focused).

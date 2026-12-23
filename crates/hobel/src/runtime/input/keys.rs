@@ -475,7 +475,12 @@ impl RuntimeCore {
     }
 
     pub fn key(&mut self, ev: KeyEvent) {
-        self.queue_key(ev, false);
+        self.queue_key(ev, KeySource::Press, false);
+    }
+
+    /// [`Runtime::back`].
+    pub(crate) fn back(&mut self) {
+        self.queue_key(KeyEvent::from(crate::Key::Escape), KeySource::Back, false);
     }
 
     /// Opt into hardware media transport keys (`Key::Media`). Off by default.
@@ -487,7 +492,7 @@ impl RuntimeCore {
     pub(crate) fn media_keys(&self) -> bool { self.kbd.media_keys }
 
     /// [`Runtime::key`]; `stage` routes it to the open playground's stage, for `Play::press`.
-    pub(in crate::runtime) fn queue_key(&mut self, ev: KeyEvent, stage: bool) {
+    pub(in crate::runtime) fn queue_key(&mut self, ev: KeyEvent, source: KeySource, stage: bool) {
         if matches!(ev.key, crate::Key::Media(_)) && !self.kbd.media_keys { return; }
         self.dismiss_help();
         // A key ends a middle-click autoscroll, and does nothing else.
@@ -497,14 +502,14 @@ impl RuntimeCore {
             self.kbd.note_key_consumed(true);
             return;
         }
-        self.frame.queue.push(Action::Key { ev, repeat: false, stage });
+        self.frame.queue.push(Action::Key { ev, source, stage });
     }
 
     /// Queue an auto-repeat of a held key, as the OS sends after the first press. Handlers see
     /// `Tx::key_repeat` true for it.
     pub fn repeat_key(&mut self, ev: KeyEvent) {
         if matches!(ev.key, crate::Key::Media(_)) && !self.kbd.media_keys { return; }
-        self.frame.queue.push(Action::Key { ev, repeat: true, stage: false });
+        self.frame.queue.push(Action::Key { ev, source: KeySource::Repeat, stage: false });
     }
 
     pub fn ime(&mut self, ev: Ime) {

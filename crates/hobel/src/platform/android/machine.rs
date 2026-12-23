@@ -690,8 +690,9 @@ pub(crate) fn step(state: &mut State, event: Event) -> Effects<Effect> {
     effects
 }
 
-/// Routes an Android Back press through `rt` as `Key::Escape` on a synchronous zero-dt frame and
-/// returns whether Hobel consumed the key (`RuntimeCore::take_key_consumed`).
+/// Routes an Android Back press through `rt` as the Escape `Tx::key_from_back` marks, on a
+/// synchronous zero-dt frame, and returns whether Hobel consumed the key
+/// (`RuntimeCore::take_key_consumed`).
 ///
 /// Mirrors the web host's key-consumption contract: active modals, app `on_key` panels, focused
 /// text fields (blur or IME composition), and active drags consume Escape so the Activity stays;
@@ -702,10 +703,7 @@ pub(crate) fn dispatch_back_escape_core(
     app: &mut dyn crate::runtime::AppDriver,
 ) -> bool {
     rt.take_key_consumed();
-    rt.key(crate::KeyEvent {
-        key: crate::Key::Escape,
-        mods: crate::Mods::default(),
-    });
+    rt.back();
     let _ = rt.frame(app, 0.0);
     rt.take_key_consumed()
 }

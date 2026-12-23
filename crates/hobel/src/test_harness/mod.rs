@@ -422,9 +422,13 @@ impl<S: 'static> TestApp<S> {
         self.tick();
     }
 
-    /// Sends a Back / Escape navigation key press and ticks one frame.
-    pub fn press_back(&mut self) {
-        self.press_key(Key::Escape);
+    /// Presses Android's Back ([`Runtime::back`]) and ticks one frame. Returns whether anything
+    /// took it; with `false`, Android leaves the app.
+    pub fn press_back(&mut self) -> bool {
+        self.rt.core_mut().take_key_consumed();
+        self.rt.back();
+        self.tick();
+        self.rt.core_mut().take_key_consumed()
     }
 
     /// Collects accessibility guideline violations using default [`A11yPolicy`].

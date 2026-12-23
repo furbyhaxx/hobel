@@ -223,8 +223,13 @@ reaches Hobel. An open text
 toolbar (Cut, Copy, Paste) closes first, before the keyboard, and the selection collapses to a
 caret at its moving end (selected static text is deselected), as in Android's own text fields.
 
-Hobel routes a committed Back through `Key::Escape`. It cannot know whether an arbitrary
-`on_key`, `on_key_capture`, or other key handler will consume Escape without running it.
+Hobel routes a committed Back through `Key::Escape`. `tx.key_from_back()` tells it from Escape
+on a keyboard, for an app that has its own use for that key: a terminal sends Escape to its
+program and leaves Back alone. In a test, `TestApp::press_back` presses Back and returns whether
+anything took it.
+
+Hobel cannot know whether an arbitrary `on_key`, `on_key_capture`, or other key handler will
+consume Escape without running it.
 When such a handler could take Escape, Hobel registers for Back and calls the handler only
 on commit. If it declines and nothing else handles Back, the Activity goes back without
 the predictive system animation. Prefer a mounted `El::on_escape` for dismissible panels.
