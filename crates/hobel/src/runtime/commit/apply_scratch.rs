@@ -20,6 +20,9 @@ pub(crate) struct ApplyScratch {
     /// Per node: held at its landing width this commit (`El::hold_landing_width`).
     pub(in crate::runtime) held: Vec<bool>,
     pub(in crate::runtime) old_ids: Vec<NodeId>,
+    /// The last tree's wrappers (`path::wraps_view`), each with the first node above it that
+    /// isn't one.
+    pub(in crate::runtime) old_wrappers: Vec<(usize, Option<usize>)>,
     pub(in crate::runtime) moved_spans: Vec<(usize, usize)>,
     pub(in crate::runtime) remap: Vec<Option<usize>>,
     /// What `unseen_before_and_after` works in.
@@ -45,6 +48,7 @@ impl ApplyScratch {
         shrink_clear(&mut self.parent_dh, 64);
         shrink_clear(&mut self.held, 64);
         shrink_clear(&mut self.old_ids, 64);
+        shrink_clear(&mut self.old_wrappers, 64);
         shrink_clear(&mut self.moved_spans, 64);
         shrink_clear(&mut self.remap, 64);
         self.unseen.rest();

@@ -1,6 +1,7 @@
 //! Applying a completed measurement pass to `Scene`, growth stacks, reveals, scroll viewports,
 //! live bindings and retained exits.
 use super::*;
+use super::path::{nearest_unwrapped, wraps_view};
 
 mod exits;
 mod growth;
@@ -263,7 +264,7 @@ impl RuntimeCore {
                 continue;
             }
             let is_virtual = has_virtuals && self.commit.virtuals.contains_key(&nodes[i].path);
-            let parent_id = nodes[i].parent.map(|p| nodes[p].id);
+            let parent_id = nearest_unwrapped(&nodes, nodes[i].parent).map(|p| nodes[p].id);
             let (spring_l, anim_l) = tx.motion.map_or_else(
                 || { let spring = nodes[i].motion; (spring, spring.into()) },
                 |m| (m.spring(), m.anim()),
@@ -322,7 +323,7 @@ impl RuntimeCore {
                     && nodes[i].transition.as_ref().is_none_or(|t| t.insertion == hobel_motion::Effect::IDENTITY)
                     && !was_exiting
                     && !self.reduced_motion;
-                let mount = if enters_at_once || nodes[i].instant_entrances || nodes[i].virtual_mount || quiet_row || self.enters_unseen(&nodes, &unseen, i) { Mount::Initial } else { Mount::Animated };
+                let mount = if enters_at_once || wraps_view(nodes[i].key.as_deref()) || nodes[i].instant_entrances || nodes[i].virtual_mount || quiet_row || self.enters_unseen(&nodes, &unseen, i) { Mount::Initial } else { Mount::Animated };
                 match nodes[i].transition_motion.as_deref() {
                     Some(&(enter, exit)) => self.scene.set_transition_motion(id, enter, exit),
                     None => self.scene.clear_transition_motion(id),

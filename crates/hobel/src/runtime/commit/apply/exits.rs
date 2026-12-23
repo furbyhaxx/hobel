@@ -1,5 +1,6 @@
 //! Live-binding handoff and retiring/concealing removed nodes during `RuntimeCore::apply`.
 use super::*;
+use super::path::wraps_view;
 
 #[derive(Clone, Copy)]
 struct FlexCollapse {
@@ -298,12 +299,17 @@ pub(super) fn retire_removed_nodes(
         node_index, scene, taffy, virtuals, flying, reduced_motion,
         nodes, old_nodes, old_ids, present_len, tx, instant, drew_nothing, exit_parents,
     );
+    let wrappers = &mut scratch.old_wrappers;
+    wrappers.clear();
     // Only the nodes that left are moved out; the rest drop where they are.
     for (oi, mut old) in old_nodes.drain(..).enumerate() {
         if old.is_moved_stub() {
             std::mem::forget(old);
             continue;
         }
+        let wrapper = wraps_view(old.key.as_deref());
+        if let Some(&(_, above)) = old.parent.and_then(|p| wrappers.iter().find(|w| w.0 == p)) { old.parent = above; }
+        if wrapper { wrappers.push((oi, old.parent)); }
         if node_index.contains_key(&old.id) {
             continue;
         }
@@ -321,7 +327,7 @@ pub(super) fn retire_removed_nodes(
             let instant = instant || (parent_now_instant && !kept_its_exit);
             let rides_parent = old_parent_id.is_some_and(|p| exit_parents.contains(&p));
             let is_exiting = matches!(scene.phase(old.id), Some(PresencePhase::Exiting { .. }));
-            if tx.commit.lands() || ((instant || tx.unprompted) && !rides_parent && !is_exiting) || drew_nothing.get(oi).copied().unwrap_or(false) {
+            if wrapper || tx.commit.lands() || ((instant || tx.unprompted) && !rides_parent && !is_exiting) || drew_nothing.get(oi).copied().unwrap_or(false) {
                 scene.unmount(old.id);
             } else {
                 if let Some(t) = old_parent_id.and_then(|pid| node_index.get(&pid)).and_then(|&p| nodes[p].vis.child_exit.as_deref().copied()) {
