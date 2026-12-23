@@ -1,1 +1,0 @@
-- `hobel build web` looks for `wasm-opt` before it compiles and says how to install Binaryen when it's missing. It used to stop after the whole build with `No such file or directory`. `hobel doctor --web` reports it too. Projects from `hobel create` need it, because they set `opt = true`.

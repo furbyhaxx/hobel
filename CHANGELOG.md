@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.32 — 2026-12-23
+
+- `hobel build web` looks for `wasm-opt` before it compiles and says how to install Binaryen when it's missing. It used to stop after the whole build with `No such file or directory`. `hobel doctor --web` reports it too. Projects from `hobel create` need it, because they set `opt = true`.
+
 ## v0.0.31 — 2026-12-23
 
 - `MediaControls` on Android: a focus change that arrives while a focus request is pending no longer counts as its answer, a repeated transient loss sends no second `Pause`, and audio focus stays held when Android stops the paused notification service in the background. Only the newest `MediaControls` drives the system session; an older one no longer overwrites its metadata or playback state. `examples/android-gallery` gains a Media session page and a System bar icons page.
