@@ -1,1 +1,0 @@
-- `Tx::key_from_back` tells Android's Back from the Escape key, which both arrive as `Key::Escape`. A terminal can send Escape to its program and leave Back to the app. `Runtime::back` presses it, and `TestApp::press_back` now returns whether anything took it.
