@@ -1,0 +1,23 @@
+[package]
+name = "preview-surfaces"
+version = "0.0.29"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+hobel = { workspace = true, default-features = true }
+hobel-preview = { workspace = true }
+serde_json = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+
+[build-dependencies]
+hobel-script = { workspace = true, default-features = false, features = ["compiler"] }
+
+[lints]
+workspace = true
