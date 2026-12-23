@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Run from the app's Cargo workspace. Produces a static, HTTPS-hostable folder.
 set -euo pipefail
+# Python on Windows ends its lines with CRLF, and the CR would end up in names and paths.
+case "${OSTYPE:-}" in
+    msys* | cygwin*) python3() { command python3 "$@" | tr -d '\r'; } ;;
+esac
 usage="usage: web-build.sh PACKAGE [--example NAME] [--features LIST] [--no-default-features] [--out DIR] [--opt] [--dev] [--watch] [--no-html] [--names]"
 package=${1:?$usage}
 shift
