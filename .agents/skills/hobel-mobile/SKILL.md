@@ -27,6 +27,8 @@ General Hobel architecture, layout, theming, and headless verification live in t
    - Read `Cx::display_features()` and `Cx::fold_posture()` (`Flat` / `HalfOpened`) to keep panes and dialogs off foldable hinges; test with `TestApp::foldable_book()` and `TestApp::foldable_tabletop()`.
    - Touch scroll defaults to `Overscroll::Auto` (Material edge stretch on Android, rubber-band on Apple; respects `Cx::is_reduced_motion()` by clamping). Override per viewport with `El::scroll_overscroll(Overscroll::Stretch | Clamp | RubberBand)`.
    - Mount dismissible panels with `El::on_escape` or `BottomSheet::mount` / `Navigator` so Android 14+ predictive back (`OnBackAnimationCallback`) claims back only when a target exists and hands root back to the OS cleanly.
+   - Android Back arrives as `Key::Escape`. An app that needs Escape for itself (a terminal, a remote desktop) returns `false` when `tx.key_from_back()` and handles only the keyboard's key. Test Back with `TestApp::press_back`, which returns whether anything took it.
+   - A modal opened by touch leaves the soft keyboard closed: its text field gets the focus only with `El::autofocus` or `El::modal_focus_field(true)`.
 4. **Respect mobile lifecycle & GPU constraints:**
    - Return immediately from the `hobel::android_main!` entry function after `App::run()`; never block or call `std::process::exit`.
    - Wire `App::on_visibility`, `App::on_focus`, `App::on_rest`, `App::on_memory_warning`, `App::on_open_url`, and `App::on_receive_share`.

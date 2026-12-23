@@ -1,0 +1,1 @@
+- A modal opened on a touch device without a keyboard no longer focuses a text field on its own, which raised the soft keyboard over it. `El::autofocus` and `El::modal_focus_field(true)` still do.
