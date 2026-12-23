@@ -627,7 +627,7 @@ fn ui_rich_rejects_invalid_text_and_rolls_back_content_on_error() {
     }
 
     let prefix = "prefix-héllo-";
-    let results: Rc<RefCell<Vec<(bool, String, usize, usize, usize)>>> = Rc::default();
+    let results: Rc<RefCell<Vec<_>>> = Rc::default();
     let sink = Rc::clone(&results);
     let options = ScriptOptions::new()
         .strict_props(true)

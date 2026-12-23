@@ -129,11 +129,10 @@ impl TreeState {
         if self.has_playground { self.app_root } else { self.view_root() }
     }
 
-    /// The node the view returned: the first, or the first inside the frame that holds the
-    /// Windows caption buttons over it (`titlebar::frame`).
+    /// The node the view returned: the first inside whatever Hobel put around it.
     #[inline]
     fn view_root(&self) -> usize {
-        usize::from(self.nodes.first().is_some_and(|n| n.key.as_deref() == Some(crate::titlebar::FRAME_KEY)))
+        self.nodes.iter().take_while(|n| crate::runtime::element_path::wraps_view(n.key.as_deref())).count()
     }
 
     pub(in crate::runtime) fn find_app_root(&mut self) {

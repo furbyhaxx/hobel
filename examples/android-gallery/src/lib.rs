@@ -25,7 +25,9 @@ mod system_bars;
 pub fn start() {
     #[cfg(target_os = "android")]
     {
-        let _ = hobel::background::on_run(platform_apis::on_background_job);
+        if let Err(error) = hobel::background::on_run(platform_apis::on_background_job) {
+            eprintln!("Android gallery background jobs: {error}");
+        }
         let dirs = hobel::dirs::AppDirs::new("dev.hobel.gallery");
         let languages = hobel_i18n::system_languages();
         eprintln!("Android gallery startup: dirs={dirs:?}, languages={languages:?}");

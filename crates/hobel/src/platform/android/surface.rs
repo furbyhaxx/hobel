@@ -194,6 +194,7 @@ pub(crate) fn choreographer_frame_target(
 }
 
 #[cfg(target_os = "android")]
+#[allow(clippy::unnecessary_cast, reason = "32-bit Android has 32-bit `timespec` fields")]
 fn monotonic_nanos() -> i64 {
     let mut ts = libc::timespec {
         tv_sec: 0,
@@ -224,6 +225,11 @@ struct AttachedSurface {
     /// lossless hardware framebuffer compression (UBWC / AFBC) on ordinary frames.
     supported_usages: wgpu::TextureUsages,
 }
+
+/// A configured surface, its alpha pass, whether it is transparent, its size in points and its
+/// scale.
+#[cfg(target_os = "android")]
+type ConfiguredSurface = (AttachedSurface, Option<crate::render::surface_alpha::AlphaSurface>, bool, (f32, f32), f32);
 
 #[cfg(target_os = "android")]
 struct PreparedPageFrame {
@@ -306,16 +312,7 @@ impl AndroidSurface {
         srgb_blend: bool,
         transparent: bool,
         wide_color: bool,
-    ) -> Result<
-        (
-            AttachedSurface,
-            Option<crate::render::surface_alpha::AlphaSurface>,
-            bool,
-            (f32, f32),
-            f32,
-        ),
-        String,
-    > {
+    ) -> Result<ConfiguredSurface, String> {
         let scale = scale.max(1.0);
         let max_dim = gpu.device.limits().max_texture_dimension_2d.max(1);
         let px_w = ((viewport.0.max(1.0) * scale).round() as u32).clamp(1, max_dim);

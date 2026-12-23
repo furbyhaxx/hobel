@@ -165,7 +165,7 @@ pub unsafe fn register_jni(env: *mut c_void) -> bool {
             return false;
         }
 
-        let _ = BRIDGE.set(Bridge {
+        BRIDGE.set(Bridge {
             vm,
             class: global,
             set_metadata,
@@ -174,7 +174,8 @@ pub unsafe fn register_jni(env: *mut c_void) -> bool {
             request_focus,
             abandon_focus,
             stop_session,
-        });
+        })
+        .ok();
         true
     }
 }
@@ -185,7 +186,7 @@ unsafe extern "system" fn native_media_action(
     kind: jint,
     value: jdouble,
 ) {
-    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let Some(inner) = lock(&ACTIVE).as_ref().and_then(Weak::upgrade) else {
             return;
         };
@@ -210,7 +211,8 @@ unsafe extern "system" fn native_media_action(
             ACTION_BECOMING_NOISY => inner.push_os_focus(AudioFocusEvent::BecomingNoisy),
             _ => {}
         }
-    }));
+    }))
+    .ok();
 }
 
 fn with_bridge(f: impl FnOnce(*mut JNIEnv, &Bridge)) {
@@ -335,6 +337,7 @@ impl Native {
         if !self.is_active() {
             return;
         }
+        // SAFETY: `env` is attached on this thread and `b` holds process-wide JNI handles.
         with_bridge(|env, b| unsafe {
             let Some(call) = (**env).CallStaticVoidMethodA else {
                 return;
@@ -384,6 +387,7 @@ impl Native {
         }
         let pos_ms = (position_secs.max(0.0) * 1000.0).round() as i64;
         let speed = rate as f32;
+        // SAFETY: `env` is attached on this thread and `b` holds process-wide JNI handles.
         with_bridge(|env, b| unsafe {
             let Some(call) = (**env).CallStaticVoidMethodA else {
                 return;
@@ -402,6 +406,7 @@ impl Native {
         if !self.is_active() {
             return;
         }
+        // SAFETY: `env` is attached on this thread and `b` holds process-wide JNI handles.
         with_bridge(|env, b| unsafe {
             let Some(call) = (**env).CallStaticVoidMethodA else {
                 return;
@@ -417,6 +422,7 @@ impl Native {
             return false;
         }
         let mut submitted = false;
+        // SAFETY: `env` is attached on this thread and `b` holds process-wide JNI handles.
         with_bridge(|env, b| unsafe {
             let Some(call) = (**env).CallStaticBooleanMethodA else {
                 return;
@@ -437,6 +443,7 @@ impl Native {
         let Some(attempt) = self.attempt.take() else {
             return;
         };
+        // SAFETY: `env` is attached on this thread and `b` holds process-wide JNI handles.
         with_bridge(|env, b| unsafe {
             let Some(call) = (**env).CallStaticVoidMethodA else {
                 return;
@@ -453,6 +460,7 @@ impl Native {
         if !self.is_active() {
             return;
         }
+        // SAFETY: `env` is attached on this thread and `b` holds process-wide JNI handles.
         with_bridge(|env, b| unsafe {
             let Some(call) = (**env).CallStaticVoidMethodA else {
                 return;

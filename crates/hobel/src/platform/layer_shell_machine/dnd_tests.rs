@@ -59,16 +59,16 @@ fn data_device_release_is_used_only_on_v2_and_above() {
 #[test]
 fn enter_routing_distinguishes_foreign_rejected_and_accepted_surfaces() {
     // Foreign surface (another window/overlay/catcher) must never send accept(None).
-    assert_eq!(classify_enter(false, true, false), EnterRouting::ForeignSurface);
-    assert_eq!(classify_enter(false, false, false), EnterRouting::ForeignSurface);
-    assert_eq!(classify_enter(false, true, true), EnterRouting::ForeignSurface);
+    assert_eq!(classify_enter(false, true, false), EnterRouting::Foreign);
+    assert_eq!(classify_enter(false, false, false), EnterRouting::Foreign);
+    assert_eq!(classify_enter(false, true, true), EnterRouting::Foreign);
 
     // Own surface with input disabled or muted self-drag rejects explicitly.
-    assert_eq!(classify_enter(true, false, false), EnterRouting::RejectOwnSurface);
-    assert_eq!(classify_enter(true, true, true), EnterRouting::RejectOwnSurface);
+    assert_eq!(classify_enter(true, false, false), EnterRouting::RejectOwn);
+    assert_eq!(classify_enter(true, true, true), EnterRouting::RejectOwn);
 
     // Own interactive surface without self-drag mute accepts eligible offers.
-    assert_eq!(classify_enter(true, true, false), EnterRouting::AcceptOwnSurface);
+    assert_eq!(classify_enter(true, true, false), EnterRouting::AcceptOwn);
 }
 
 #[test]
@@ -250,7 +250,7 @@ fn layer_shell_drag_source_mutes_self_drop_unless_within_app_and_scales_icon_wit
             if *m == (DND_ACTION_COPY | DND_ACTION_MOVE)
     )));
     assert_eq!(src.active_seat_within_app(), Some((0, false)));
-    assert_eq!(classify_enter(true, true, true), EnterRouting::RejectOwnSurface);
+    assert_eq!(classify_enter(true, true, true), EnterRouting::RejectOwn);
 
     let _ = src_machine::step(&mut src, src_machine::Event::Action { drag_id: 1, mask: DND_ACTION_MOVE });
     let _ = src_machine::step(&mut src, src_machine::Event::DropPerformed { drag_id: 1 });

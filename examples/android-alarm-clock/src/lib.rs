@@ -11,6 +11,7 @@ use hobel::alarms::{self, AlarmClock, Entry, When};
 use hobel::{App, AppHandle, AppSpec};
 use model::Draft;
 
+#[allow(clippy::large_enum_variant, reason = "the app holds a single `Page`, so a box would save nothing")]
 enum Page {
     List,
     Editor(Draft),

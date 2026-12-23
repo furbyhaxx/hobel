@@ -1,4 +1,5 @@
 use super::*;
+use super::path::{KEYBOARD_KEY, OVERLAYS_KEY};
 use crate::el::ElFlags;
 
 mod virtuals;
@@ -205,7 +206,7 @@ impl Measurement<'_> {
             root
         } else {
             let wrapped = crate::el()
-                .key("hobel-overlay-root")
+                .key(OVERLAYS_KEY)
                 .w_full()
                 .h_full()
                 .child(root.w_full().h_full())
@@ -636,6 +637,9 @@ fn avoid_keyboard(mut root: El, inset: f32) -> El {
         // Full-window layers can also be siblings of the app body rather than pushed to Cx.
         if let Some((i, false)) = body {
             root.expand_memo();
+            // The body leaves its siblings but keeps its place among their paths, so a key they
+            // share is told apart here: once wrapped, the check of sibling keys misses it.
+            crate::input::key_diagnostics::rename_duplicates(root.children.iter_mut().filter_map(|c| c.key.as_mut()));
             let body = std::mem::replace(&mut root.children[i], crate::col());
             root.children[i] = keyboard_wrapper(body, inset);
         }
@@ -648,7 +652,7 @@ fn avoid_keyboard(mut root: El, inset: f32) -> El {
 fn keyboard_wrapper(root: El, inset: f32) -> El {
     let within = root.hover_within_curves();
     let wrapped = crate::col()
-        .key("hobel-keyboard-avoid")
+        .key(KEYBOARD_KEY)
         .w_full()
         .h_full()
         .pb(inset)

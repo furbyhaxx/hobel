@@ -28,27 +28,28 @@ pub(super) fn request(
         return;
     };
     let opts = Object::new();
-    let _ = Reflect::set(
+    Reflect::set(
         &opts,
         &"enableHighAccuracy".into(),
         &(accuracy == LocationAccuracy::Fine).into(),
-    );
-    let _ = Reflect::set(&opts, &"timeout".into(), &timeout_ms.into());
+    )
+    .ok();
+    Reflect::set(&opts, &"timeout".into(), &timeout_ms.into()).ok();
     let mut callbacks = None;
     let promise = Promise::new(&mut |resolve, reject| {
         let success = Closure::wrap(Box::new(move |position: JsValue| {
-            let _ = resolve.call1(&JsValue::UNDEFINED, &position);
+            resolve.call1(&JsValue::UNDEFINED, &position).ok();
         }) as Box<dyn FnMut(JsValue)>);
         let error = Closure::wrap(Box::new({
             let reject = reject.clone();
             move |error: JsValue| {
-                let _ = reject.call1(&JsValue::UNDEFINED, &error);
+                reject.call1(&JsValue::UNDEFINED, &error).ok();
             }
         }) as Box<dyn FnMut(JsValue)>);
         match get_position.call3(&geo, success.as_ref(), error.as_ref(), &opts) {
             Ok(_) => callbacks = Some((success, error)),
             Err(err) => {
-                let _ = reject.call1(&JsValue::UNDEFINED, &err);
+                reject.call1(&JsValue::UNDEFINED, &err).ok();
             }
         }
     });

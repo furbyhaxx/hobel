@@ -46,6 +46,16 @@ pub(super) mod titlebar;
 pub(super) mod touch;
 pub(super) mod touch_machine;
 
+/// Where a queued key press comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::runtime) enum KeySource {
+    Press,
+    /// The auto-repeat of a held key.
+    Repeat,
+    /// Android's Back, which reaches the app as Escape.
+    Back,
+}
+
 /// Result of routing a logical key press through handlers and built-in fallbacks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::runtime) enum KeyOutcome {

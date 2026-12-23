@@ -536,9 +536,7 @@ impl<S: 'static> AndroidPage for TypedPage<S> {
     fn run_on_close_request(&mut self, env: StackEnv, wake: &Waker) -> Option<CloseResponse> {
         let f = self.on_close_request?;
         self.ensure_runtime(env, wake);
-        if self.rt.is_none() {
-            return None;
-        }
+        self.rt.as_ref()?;
         self.in_turn(|page| {
             let rt = page.rt.as_mut()?;
             let mut response = CloseResponse::Close;

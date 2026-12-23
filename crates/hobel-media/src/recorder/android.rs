@@ -18,7 +18,7 @@ static HOST: OnceLock<PermissionHost> = OnceLock::new();
 /// Registers the Android Activity callbacks for checking and requesting microphone permission.
 /// Codes are 0 (granted), 1 (denied), 2 (not determined) and 3 (restricted).
 pub fn set_android_mic_permission(query: fn() -> i32, request: fn(PermissionReply)) {
-    let _ = HOST.set(PermissionHost { query, request });
+    HOST.set(PermissionHost { query, request }).ok();
 }
 
 fn permission_code(answer: i32) -> MicPermission {

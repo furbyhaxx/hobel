@@ -135,9 +135,9 @@ impl<S: 'static> EmbedSurface for PageDraw<'_, S> {
         if let Some(alpha) = &self.surface.alpha {
             alpha.draw(&mut prepared.encoder, &prepared.target);
         }
-        match (self.renderer.damage_drawn(), prepared.part.take()) {
-            (Ok(crate::render::KeptDraw::Partial), part) => prepared.present_rect = part,
-            _ => {}
+        let part = prepared.part.take();
+        if let Ok(crate::render::KeptDraw::Partial) = self.renderer.damage_drawn() {
+            prepared.present_rect = part;
         }
         comp_animating
     }

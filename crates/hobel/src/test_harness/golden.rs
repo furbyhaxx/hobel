@@ -45,7 +45,7 @@ impl<S: 'static> TestApp<S> {
             .map_err(|why| format!("CpuPainter cannot render this frame: {why:?}"))?;
 
         let mut rgba = Vec::with_capacity(bgra.len());
-        for px in bgra.chunks_exact(4) {
+        for px in bgra.as_chunks::<4>().0 {
             rgba.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
         }
         Ok((width, height, rgba))
@@ -111,7 +111,7 @@ impl<S: 'static> TestApp<S> {
         let exp_raw = expected.as_raw();
         let mut diff_pixels = 0usize;
         let mut max_diff = 0u8;
-        for (a, b) in actual.chunks_exact(4).zip(exp_raw.chunks_exact(4)) {
+        for (a, b) in actual.as_chunks::<4>().0.iter().zip(exp_raw.as_chunks::<4>().0) {
             let px_max = (0..4).map(|c| a[c].abs_diff(b[c])).max().unwrap_or(0);
             if px_max > max_diff {
                 max_diff = px_max;

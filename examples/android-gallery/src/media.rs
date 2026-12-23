@@ -178,7 +178,7 @@ fn view(state: &Media, cx: &mut Cx<Media>) -> El {
         };
         body = body.child(button("microphone", if recording { "Stop recording" } else { "Record microphone" }, |s, _| {
             if let Some(recorder) = &s.recorder {
-                if recorder.is_recording() { let _ = recorder.stop(); } else { recorder.start(); }
+                if recorder.is_recording() { recorder.stop().ok(); } else { recorder.start(); }
             }
         })).child(label(caption)).child(
             el().key("microphone-meter").size(220.0, 8.0).radius(4.0).fill(oklch(0.51, 0.04, 251.0))

@@ -397,6 +397,12 @@ impl<S: 'static> Runtime<S> {
     pub fn key(&mut self, ev: KeyEvent) {
         self.core_mut().key(ev);
     }
+    /// Presses Android's Back, as its button and gesture do: an Escape that
+    /// [`Tx::key_from_back`](crate::Tx::key_from_back) tells from a keyboard's.
+    #[inline(always)]
+    pub fn back(&mut self) {
+        self.core_mut().back();
+    }
     #[inline(always)]
     pub fn repeat_key(&mut self, ev: KeyEvent) {
         self.core_mut().repeat_key(ev);

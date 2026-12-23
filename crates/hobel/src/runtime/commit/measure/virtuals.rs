@@ -1,6 +1,7 @@
 //! Virtual lists in a measurement: windowing each list before its element expands, building
 //! its rows, and measuring them once laid out.
 use super::*;
+use crate::runtime::element_path::wraps_view;
 
 impl Measurement<'_> {
     /// Finishes all row measurements before scene/growth mutation. Newly measured estimates
@@ -170,10 +171,11 @@ impl Measurement<'_> {
         };
         let child_sx = el.cold.scroll.is_some() && el.cold.scroll_axes.x();
         let child_group = if el.flags.has(ElFlags::SELECTION_GROUP) { Some(path.as_str()) } else { group };
+        let (above, first) = if wraps_view(el.key.as_deref()) { (parent, index) } else { (path.as_str(), 0) };
         for (i, child) in el.children.iter_mut().enumerate() {
             if !child.flags.has(ElFlags::HAS_VIRTUAL) { continue; }
             let cb = (bounds_x.of(child), bounds.of(child));
-            self.window_tree(child, &path, i, scroll, tx, force_all, cb, inert, selection_off, child_group, child_sx, keep_windows, in_region);
+            self.window_tree(child, above, first + i, scroll, tx, force_all, cb, inert, selection_off, child_group, child_sx, keep_windows, in_region);
         }
     }
 

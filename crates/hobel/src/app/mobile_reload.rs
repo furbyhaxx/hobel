@@ -4,7 +4,7 @@ static SESSION: std::sync::OnceLock<(String, String)> = std::sync::OnceLock::new
 
 #[cfg(target_os = "android")]
 pub(crate) fn set_android(port: u16, secret: String) {
-    let _ = SESSION.set((format!("127.0.0.1:{port}"), secret));
+    SESSION.set((format!("127.0.0.1:{port}"), secret)).ok();
 }
 
 pub(super) fn credentials() -> Option<(String, String)> {

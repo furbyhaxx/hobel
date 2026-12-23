@@ -317,8 +317,8 @@ fn search_key<S: 'static>(
     );
     for effect in effects {
         match effect {
-            SuggestionEffect::Reveal(id) => tx.scroll_into_view(option_key(key, &id)),
-            SuggestionEffect::Choose(id) => choose(s, &id, tx),
+            SuggestionEffect::Reveal(id) => tx.scroll_into_view(option_key(key, id)),
+            SuggestionEffect::Choose(id) => choose(s, id, tx),
             SuggestionEffect::Dismissed | SuggestionEffect::SubmitDraft => {}
         }
     }

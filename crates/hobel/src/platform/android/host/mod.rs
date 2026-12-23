@@ -280,7 +280,7 @@ pub(crate) fn run<S: 'static>(app: App<S>) -> Result<(), String> {
 /// Installs windows built by a `run_windows` factory into the Android UI-thread host slot and
 /// returns immediately.
 pub(crate) fn run_windows(
-    factory: Box<dyn FnOnce(&[Display]) -> Vec<AnyWindowSpec>>,
+    factory: impl FnOnce(&[Display]) -> Vec<AnyWindowSpec>,
 ) -> Result<(), String> {
     let display = Display {
         id: None,

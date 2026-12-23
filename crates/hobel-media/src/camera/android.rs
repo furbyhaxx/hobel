@@ -8,7 +8,7 @@ use std::ptr::{self, NonNull};
 use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, LazyLock, Mutex, Weak};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ndk_sys::*;
 use hobel_core::machine::Attempt;
@@ -117,12 +117,12 @@ fn run(
         )
     })?;
 
-    let mut deadline = Instant::now() + FRAME_TIMEOUT;
+    let mut deadline = hobel_core::time::now() + FRAME_TIMEOUT;
     while active(shared, attempt) {
         if let Some(error) = callbacks.failure() {
             return Err(error);
         }
-        let remaining = deadline.saturating_duration_since(Instant::now());
+        let remaining = deadline.saturating_duration_since(hobel_core::time::now());
         if remaining.is_zero() {
             return Err(Failure::Failed(
                 "Android camera stopped delivering frames".into(),
@@ -143,7 +143,7 @@ fn run(
         let Some(shared) = shared.upgrade() else {
             break;
         };
-        deadline = Instant::now() + FRAME_TIMEOUT;
+        deadline = hobel_core::time::now() + FRAME_TIMEOUT;
         shared.opened(attempt, Ok(()));
         if !shared
             .bytes(attempt, frame, camera.orient)
@@ -431,7 +431,9 @@ unsafe fn choose(
                     acamera_metadata_tag::ACAMERA_SCALER_AVAILABLE_STREAM_CONFIGURATIONS,
                 );
                 let size = sizes
-                    .chunks_exact(4)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
                     .filter(|v| {
                         v[0] == YUV
                             && v[3] == 0
@@ -449,8 +451,10 @@ unsafe fn choose(
                         &info,
                         acamera_metadata_tag::ACAMERA_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES,
                     )
-                    .chunks_exact(2)
-                    .map(|r| [r[0], r[1]])
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .copied()
                     .min_by_key(|r| (r[1].abs_diff(fps), r[0].abs_diff(fps)));
                     let rotation =
                         metadata_i32(api, &info, acamera_metadata_tag::ACAMERA_SENSOR_ORIENTATION)

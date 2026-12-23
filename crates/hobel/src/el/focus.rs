@@ -568,9 +568,14 @@ impl El {
         self
     }
     /// The control a [`El::modal`] focuses when it opens, as HTML's `autofocus` attribute in a
-    /// dialog: a Cancel button, say. Without one the modal focuses its first text field with
+    /// dialog: a Cancel button, say. On a box that takes no focus itself, such as the one
+    /// hobel-kit's `TextInput` builds around its editor, it's the first control inside that does.
+    /// Without one the modal focuses its first text field with
     /// [`El::modal_focus_field`], else its first Tab stop, or itself under
     /// [`Cx::web_focus`](crate::Cx::web_focus).
+    ///
+    /// On a touch device without a keyboard attached, a focused text field raises the soft
+    /// keyboard over the modal. There a field gets the focus only when one of these two asks.
     pub fn autofocus(mut self) -> Self {
         self.cold_mut().focus.autofocus = true;
         self
@@ -741,7 +746,8 @@ impl El {
     }
     /// Open this modal with focus in its first text field, for a form: typing starts at once. An
     /// [`El::autofocus`] control still comes first, and a modal without a field opens as before.
-    /// Off by default: on a touch device a focused field raises the keyboard.
+    /// Off by default: on a touch device a focused field raises the keyboard, so a modal that
+    /// doesn't ask for it passes over its fields there.
     pub fn modal_focus_field(mut self, enabled: bool) -> Self {
         if let Some(h) = self.handlers.get_mut_if_some() && let Some(m) = &mut h.modal { m.focus_field = enabled; }
         self

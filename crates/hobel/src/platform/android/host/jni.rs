@@ -8,7 +8,7 @@
 
 use std::ffi::{CStr, c_void};
 use std::ptr;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use jni_sys::{
     JNI_ERR, JNI_FALSE, JNI_OK, JNI_TRUE, JNI_VERSION_1_6, JNIEnv, JavaVM, jboolean, jfloat, jint,
@@ -20,13 +20,13 @@ use crate::platform::android::ime_window::{ImeEdit, ImeWindow};
 use crate::platform::android::input::{self, TextInputAction};
 use crate::platform::android::machine::Event;
 use crate::platform::android::picker::PickAnswer;
-use crate::platform::android::selection::{self, Presentation};
+use crate::platform::android::selection;
 use crate::platform::android::{a11y, back, document, haptics, logcat, pointer, selection_jni};
 use crate::{Key, KeyEvent};
 
 use super::app_context;
 use super::emit::dispatch;
-use super::selection::step_selection;
+use super::selection::{PendingUi, step_selection};
 use super::system_api;
 use super::{APP_ENTRY, HOST, Host, PENDING_SPECS, ViewBridge};
 
@@ -590,7 +590,7 @@ unsafe extern "system" fn native_long_press_timeout(env: *mut JNIEnv, this: jobj
 
 unsafe extern "system" fn native_wake(env: *mut JNIEnv, this: jobject) {
     jni_guard((), || {
-        let mut pending_ui: Option<(Arc<Mutex<Option<ViewBridge>>>, f32, Presentation)> = None;
+        let mut pending_ui: Option<PendingUi> = None;
         HOST.with(|slot| {
             if let Some(host) = slot.borrow_mut().as_mut() {
                 let _ = host.stack.pump();

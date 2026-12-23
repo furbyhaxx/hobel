@@ -899,6 +899,7 @@ pub(crate) fn clipboard_read_text() -> Option<String> {
     .flatten()
 }
 
+#[allow(clippy::type_complexity, reason = "one caller, which takes it apart at once")]
 pub(crate) fn clipboard_read_content(
     include_image: bool,
 ) -> Option<(Option<String>, Option<String>, Option<Vec<u8>>)> {

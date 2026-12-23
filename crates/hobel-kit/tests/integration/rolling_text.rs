@@ -98,8 +98,8 @@ fn a_carry_rolls_every_wheel_one_face_up_together_and_lands_exactly() {
         assert!((p.last().unwrap() - 1.0).abs() < 1e-3, "one face: {}", p.last().unwrap());
         assert!(p[3] > 0.05 && p[3] < 0.9, "and it rolls, not jumps: {}", p[3]);
     }
-    for f in 0..120 {
-        assert!((paths[0][f] - paths[2][f]).abs() < 1e-4 && (paths[1][f] - paths[2][f]).abs() < 1e-4, "the wheels roll together, with no lag (frame {f})");
+    for (f, ((hundreds, tens), ones)) in paths[0].iter().zip(&paths[1]).zip(&paths[2]).enumerate() {
+        assert!((hundreds - ones).abs() < 1e-4 && (tens - ones).abs() < 1e-4, "the wheels roll together, with no lag (frame {f})");
     }
     assert_eq!(shown(&rt, "n"), "200");
     retext(&mut rt, "199");
@@ -167,7 +167,7 @@ fn a_shrinking_number_fades_its_leading_digit_in_place() {
 #[test]
 fn a_burst_retargets_from_where_the_wheel_is_with_its_velocity() {
     let mut rt = runtime("1");
-    let ones = |rt: &Runtime<S>| columns(rt, "n").into_iter().filter(|c| !c.exiting).last().unwrap();
+    let ones = |rt: &Runtime<S>| columns(rt, "n").into_iter().rfind(|c| !c.exiting).unwrap();
     let start = roll(&rt, &ones(&rt));
     let mut ys = Vec::new();
     for (i, v) in ["2", "3", "4", "5", "14", "8"].iter().enumerate() {
@@ -201,7 +201,7 @@ fn reduced_motion_lands_wheels_at_once() {
 #[test]
 fn a_trailing_label_grows_to_the_left_and_its_unit_holds_still() {
     let mut rt = with("9s", false, true);
-    let s_x = |rt: &Runtime<S>| columns(rt, "n").into_iter().filter(|c| !c.exiting).last().unwrap().rect[0];
+    let s_x = |rt: &Runtime<S>| columns(rt, "n").into_iter().rfind(|c| !c.exiting).unwrap().rect[0];
     let x0 = s_x(&rt);
     retext(&mut rt, "10s");
     let mut drift = 0.0f32;

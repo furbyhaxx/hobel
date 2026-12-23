@@ -137,6 +137,7 @@ pub(crate) fn split(text: &str) -> Split {
             tokens.push(token(format!("n{n}c{}", g[k].1), format!("n{n}c"), k, Kind::Symbol));
         }
         let mut place = (start..int_end).filter(|&k| digit_at(k)).count() as i32;
+        #[allow(clippy::needless_range_loop, reason = "`digit_at` and `token` take the index too")]
         for k in start..int_end {
             if digit_at(k) {
                 place -= 1;

@@ -56,7 +56,7 @@ pub(in crate::runtime) enum Action {
     /// An in-app typed payload drag started, hovered, dropped, or ended (`app_drag`).
     AppDrag(app_drag::AppDragAction),
     /// `stage`: a playground step pressed it, for the stage (`Play::press`).
-    Key { ev: KeyEvent, repeat: bool, stage: bool },
+    Key { ev: KeyEvent, source: KeySource, stage: bool },
     KeyUp(KeyEvent),
     /// A wheel delta at window point (x, y) for the `on_wheel` handlers at the pointer,
     /// innermost first, with the gesture's own axis policy: whether the platform reported its
@@ -623,7 +623,9 @@ impl RuntimeCore {
             }
             Action::Files(event) => self.run_files(app, event, one),
             Action::AppDrag(event) => self.run_app_drag(app, event, one),
-            Action::Key { ev, repeat, stage } => {
+            Action::Key { ev, source, stage } => {
+                let repeat = source == KeySource::Repeat;
+                one.key_from_back = source == KeySource::Back;
                 if self.kbd.held_gate(None, Some(&ev.key), repeat) {
                     self.kbd.note_key_consumed(false);
                     return false;

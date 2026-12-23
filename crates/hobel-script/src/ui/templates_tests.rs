@@ -147,7 +147,7 @@ module.exports = {
 #[test]
 fn ui_prop_decode_parity_for_known_unknown_dynamic_and_host_props() {
     let cache: CacheSlot = Rc::new(RefCell::new(None));
-    let seen_host: Rc<RefCell<Vec<(Option<String>, Option<f64>, bool)>>> = Rc::default();
+    let seen_host: Rc<RefCell<Vec<_>>> = Rc::default();
     let cache_in = Rc::clone(&cache);
     let seen_in = Rc::clone(&seen_host);
     let chip = HostNode::new("chip", move |args| {
@@ -476,7 +476,7 @@ fn jsx_hoisted_static_props_populate_and_share_template_cache() {
         *cache_in.borrow_mut() = Some(Rc::clone(&args.env.templates));
         Ok(hobel::el())
     });
-    let seen_chip: Rc<RefCell<Vec<(Option<String>, Option<String>)>>> = Rc::default();
+    let seen_chip: Rc<RefCell<Vec<_>>> = Rc::default();
     let seen_chip_in = Rc::clone(&seen_chip);
     let chip = HostNode::new("chip", move |args| {
         seen_chip_in.borrow_mut().push((

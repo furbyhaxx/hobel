@@ -129,10 +129,10 @@ fn menu_and_context_menu_modal_wheel_outside_dismiss_and_scroll_beneath() {
     );
     settle(&mut rt);
 
-    // Wheel inside menu scrolls its own list without closing. Less than a row, because a submenu
-    // hides together with the row that opened it.
+    // Wheel inside menu scrolls its own list without closing. Not so far that the submenu's row
+    // leaves the menu, which hides the submenu.
     let (mx, my) = rt.find("ctx-menu").expect("menu mounted");
-    rt.wheel(mx, my, -12.0);
+    rt.wheel(mx, my, -10.0);
     settle(&mut rt);
     assert!(rt.state.open && rt.state.closes == 0, "inside wheel must not dismiss Menu");
     assert_eq!(scroll_y(&rt, "tall"), 0.0, "inside wheel must not scroll background");

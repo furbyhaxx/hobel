@@ -418,7 +418,7 @@ fn inspector_snapshot_includes_viewport_insets() {
 
 #[cfg(not(target_os = "android"))]
 fn check_inspector(
-    mut runtime: &mut crate::Runtime<()>,
+    runtime: &mut crate::Runtime<()>,
     mut client: impl std::io::Write,
     mut reader: impl std::io::BufRead,
     events: &std::sync::mpsc::Receiver<()>,
@@ -436,7 +436,7 @@ fn check_inspector(
         reader.read_line(&mut line).unwrap();
         Response::parse(&serde_json::from_str(&line).unwrap()).unwrap()
     };
-    let Response::TreeSnapshot(tree) = exchange(&mut runtime, Request::Snapshot, false) else {
+    let Response::TreeSnapshot(tree) = exchange(runtime, Request::Snapshot, false) else {
         panic!()
     };
     assert_eq!(
@@ -447,11 +447,11 @@ fn check_inspector(
     let semantics = &tree["elements"][1]["accessibility"];
     assert_eq!(semantics["name"], "Lights");
     assert!(semantics["states"].as_array().unwrap().contains(&json!("checked")));
-    let picked = exchange(&mut runtime, Request::PickAt { x: 20.0, y: 20.0 }, false);
+    let picked = exchange(runtime, Request::PickAt { x: 20.0, y: 20.0 }, false);
     assert!(matches!(picked, Response::PickedNode(Some(node)) if node["key"] == "target"));
     assert_eq!(
         exchange(
-            &mut runtime,
+            runtime,
             Request::RecordFrames {
                 enabled: true,
                 max_frames: 2
@@ -461,14 +461,14 @@ fn check_inspector(
         Response::Ack
     );
     assert!(matches!(
-        exchange(&mut runtime, Request::GetFrame { index: 0 }, false),
+        exchange(runtime, Request::GetFrame { index: 0 }, false),
         Response::Error(_)
     ));
     assert_eq!(runtime.stats.commits, commits);
     let count = runtime.instances.len();
     assert_eq!(
         exchange(
-            &mut runtime,
+            runtime,
             Request::Highlight {
                 key: Some(tree["elements"][1]["path"].as_str().unwrap().into())
             },
@@ -477,12 +477,12 @@ fn check_inspector(
         Response::Ack
     );
     assert_eq!(
-        exchange(&mut runtime, Request::SetMotionScale { scale: 0.4 }, false),
+        exchange(runtime, Request::SetMotionScale { scale: 0.4 }, false),
         Response::Ack
     );
     assert_eq!(
         exchange(
-            &mut runtime,
+            runtime,
             Request::Hover {
                 key: Some("target".into())
             },
@@ -498,7 +498,7 @@ fn check_inspector(
     assert_eq!(runtime.instances.len(), count + 2);
     assert_eq!(runtime.time_scale, 0.4);
     assert!(
-        matches!(exchange(&mut runtime, Request::GetFrame {index: 0}, false), Response::FrameRecord(v) if v["rebuilds"] == 1 && v["perf"]["seq"] == 42)
+        matches!(exchange(runtime, Request::GetFrame {index: 0}, false), Response::FrameRecord(v) if v["rebuilds"] == 1 && v["perf"]["seq"] == 42)
     );
     drop(reader);
     drop(client);

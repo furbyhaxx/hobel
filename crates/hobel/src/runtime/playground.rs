@@ -226,7 +226,7 @@ impl RuntimeCore {
         let pressed = playground.take_pressed();
         for ev in pressed {
             self.trace_event(format_args!("press {:?}", ev.key));
-            self.queue_key(ev, true);
+            self.queue_key(ev, input::KeySource::Press, true);
         }
         ran
     }

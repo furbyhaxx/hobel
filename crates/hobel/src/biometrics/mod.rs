@@ -108,10 +108,10 @@ impl BiometricPromptSpec {
         }
         if let Err(error) = self.validate() {
             reply(BiometricResult::Failed(error.into()));
-            return;
+        } else {
+            #[cfg(target_os = "android")]
+            crate::platform::android::system_api::authenticate(self, reply);
         }
-        #[cfg(target_os = "android")]
-        crate::platform::android::system_api::authenticate(self, reply);
     }
 
     fn validate(&self) -> Result<(), &'static str> {

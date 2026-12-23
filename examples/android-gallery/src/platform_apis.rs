@@ -48,7 +48,7 @@ pub(crate) fn on_background_job(id: u32) {
         );
         let (send, receive) = std::sync::mpsc::sync_channel(1);
         hobel::home_widgets::publish("favorites", card, move |result| {
-            let _ = send.send(result);
+            send.send(result).ok();
         });
         let result = receive.recv_timeout(std::time::Duration::from_secs(5));
         eprintln!("Gallery widget sync: {result:?}");

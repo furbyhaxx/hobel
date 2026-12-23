@@ -26,7 +26,7 @@ struct ResolvedModMasks {
 impl ResolvedModMasks {
     fn from_keymap(keymap: &XkbKeymap) -> Self {
         let probe = unsafe { (XKBH.xkb_state_new)(keymap.as_ptr()) };
-        let mut mask_for = |name: &[u8]| -> Option<xkb::xkb_mod_mask_t> {
+        let mask_for = |name: &[u8]| -> Option<xkb::xkb_mod_mask_t> {
             let idx =
                 unsafe { (XKBH.xkb_keymap_mod_get_index)(keymap.as_ptr(), name.as_ptr() as *const c_char) };
             if idx == xkb::XKB_MOD_INVALID {

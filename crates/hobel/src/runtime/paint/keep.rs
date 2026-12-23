@@ -33,7 +33,7 @@ const NONE: u32 = u32::MAX;
 
 #[derive(Clone, Copy)]
 pub(in crate::runtime) struct PaintRec {
-    #[cfg(any(debug_assertions, feature = "tooling"))]
+    #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
     copied: bool,
     id: NodeId,
     epoch: u32,
@@ -61,7 +61,7 @@ pub(in crate::runtime) struct PaintRec {
 impl Default for PaintRec {
     fn default() -> Self {
         PaintRec {
-            #[cfg(any(debug_assertions, feature = "tooling"))]
+            #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
             copied: false,
             id: NodeId(u64::MAX), epoch: 0, up: 0, own: 0, inh: 0, end: 0, inst: [0; 2], hits: [0; 2], wheel: [0; 2], overlay: [0; 2], help: [0; 2], drop: [0; 2], outset: [0; 2], pages: [0; 2], glyphs: [0; 2], fits: false, keep: false }
     }
@@ -455,7 +455,7 @@ impl RuntimeCore {
         if !self.paint.keep.recording { return; }
         let (own, keep) = scan::own_and_keep(self, i);
         let rec = PaintRec {
-            #[cfg(any(debug_assertions, feature = "tooling"))]
+            #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
             copied: false,
             id: self.tree.nodes[i].id,
             epoch: self.tree.nodes[i].epoch,
@@ -607,7 +607,7 @@ impl RuntimeCore {
         for d in 0..len {
             let p = k.prev[o + d];
             k.recs[i + d] = PaintRec {
-                #[cfg(any(debug_assertions, feature = "tooling"))]
+                #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
                 copied: true,
                 end: p.end - o as u32 + i as u32,
                 inst: shift(p.inst, r.inst[0], at[0]),
@@ -632,7 +632,7 @@ impl RuntimeCore {
         k.kept += len;
     }
 
-    #[cfg(any(debug_assertions, feature = "tooling"))]
+    #[cfg(all(any(debug_assertions, feature = "tooling"), not(target_arch = "wasm32")))]
     pub(crate) fn paint_reuse(&self, i: usize) -> &'static str {
         let k = &self.paint.keep;
         match k.recs.get(i) {

@@ -2,7 +2,6 @@
 //! mixed sections. Run with --profile perf. Times include wheel dispatch and
 //! headless frame work, excluding setup, GPU upload and window presentation.
 use hobel::{Cx, El, Env, GrowthSpec, Runtime, ScrollSection, ScrollSpec, col, el};
-use std::time::Instant;
 
 const ITEMS: usize = 100_000;
 const CELLS: usize = 10_000;
@@ -13,7 +12,7 @@ const STEP: f64 = 1.0 / 120.0;
 
 fn item(_: &bool, i: usize) -> El {
     el().w_full()
-        .h(if i % 2 == 0 { 32.0 } else { 48.0 })
+        .h(if i.is_multiple_of(2) { 32.0 } else { 48.0 })
         .role("listitem")
 }
 
@@ -104,7 +103,7 @@ fn sample(mixed: bool, grid: bool) -> [f64; 6] {
     let mut layouts = 0usize;
     for _ in 0..FRAMES {
         let commits = rt.stats.commits;
-        let start = Instant::now();
+        let start = hobel::time::now();
         rt.wheel(120.0, 180.0, -24.0);
         rt.frame(STEP);
         elapsed.push(start.elapsed().as_secs_f64() * 1000.0);
@@ -130,6 +129,7 @@ fn sample(mixed: bool, grid: bool) -> [f64; 6] {
     ]
 }
 
+#[allow(clippy::assertions_on_constants, reason = "a const assertion would break debug checks of this example")]
 fn main() {
     assert!(!cfg!(debug_assertions), "run with --profile perf");
     for grid in [false, true] {

@@ -90,7 +90,9 @@ impl Snapshot {
                 }
                 let bytes = title
                     .as_bytes()
-                    .chunks_exact(2)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
                     .map(|pair| {
                         let digit = |c: u8| match c {
                             b'0'..=b'9' => Some(c - b'0'),
@@ -105,14 +107,12 @@ impl Snapshot {
                     return None;
                 }
                 sessions.push(Session { id, title });
-            } else if let Some(id) = line.strip_prefix("recent ") {
-                let id = known_id(id)?;
+            } else {
+                let id = known_id(line.strip_prefix("recent ")?)?;
                 if recents.contains(&id) {
                     return None;
                 }
                 recents.push(id);
-            } else {
-                return None;
             }
         }
         if sessions.len() != sessions_count

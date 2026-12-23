@@ -70,7 +70,7 @@ pub unsafe fn register_jni(env: *mut jni::sys::JNIEnv) -> bool {
                 },
             ],
         )?;
-        let _ = BRIDGE.set(bridge);
+        BRIDGE.set(bridge).ok();
         Ok(())
     });
     report(&env, "register notifications", result).is_some()
@@ -81,7 +81,7 @@ fn report<T>(env: &JNIEnv<'_>, operation: &str, result: Result<T>) -> Option<T> 
         Ok(value) => Some(value),
         Err(error) => {
             if matches!(error, Error::JavaException) {
-                let _ = env.exception_clear();
+                env.exception_clear().ok();
             }
             eprintln!("hobel-notify: {operation} failed: {error}");
             None

@@ -753,12 +753,12 @@ impl RuntimeCore {
                 if let Some(share) = g.give { gave.push((*id, (h0 - g.h) * share)); }
                 let now_moving = g.moving();
                 if !now_moving { g.give = None; }
-                if g.was_moving && !now_moving {
-                    if let Some(&ri) = self.tree.node_index.get(id)
-                        && self.tree.nodes[ri].handlers.on_growth_settled.is_some()
-                    {
-                        self.frame.queue.push(Action::GrowthSettled(self.tree.nodes[ri].path.clone()));
-                    }
+                if g.was_moving
+                    && !now_moving
+                    && let Some(&ri) = self.tree.node_index.get(id)
+                    && self.tree.nodes[ri].handlers.on_growth_settled.is_some()
+                {
+                    self.frame.queue.push(Action::GrowthSettled(self.tree.nodes[ri].path.clone()));
                 }
                 g.was_moving = now_moving;
                 stack.grown += (g.h - h0).max(0.0);

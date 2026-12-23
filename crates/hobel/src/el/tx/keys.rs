@@ -21,6 +21,25 @@ impl Tx {
     /// handlers (such as a lone Alt tap opening a menu) can ignore releases where this is true.
     pub fn key_inferred(&self) -> bool { self.key_inferred }
 
+    /// Whether the Escape a handler is seeing is Android's Back: its button, its gesture or a
+    /// keyboard's Back key, all of which reach the app as [`Key::Escape`](crate::Key::Escape).
+    /// False for a keyboard's own Escape, any other key and outside key handlers.
+    ///
+    /// Closing or cancelling something treats the two alike. Tell them apart where Escape means
+    /// something of its own, as in a terminal, which sends it to the running program and leaves
+    /// Back to the app:
+    ///
+    /// ```
+    /// use hobel::{Key, KeyEvent, Tx};
+    ///
+    /// fn on_key_capture(sent: &mut Vec<u8>, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    ///     if ev.key != Key::Escape || tx.key_from_back() { return false; }
+    ///     sent.push(0x1b);
+    ///     true
+    /// }
+    /// ```
+    pub fn key_from_back(&self) -> bool { self.key_from_back }
+
     /// In an [`El::on_key`](crate::El::on_key) handler, the layout direction of the focused
     /// element the key arrived at ([`El::dir`](crate::El::dir), inherited), so a handler maps
     /// Left and Right to start and end as Hobel's own focus navigation does: in `Rtl`, Right moves

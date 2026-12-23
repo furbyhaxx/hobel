@@ -223,8 +223,13 @@ reaches Hobel. An open text
 toolbar (Cut, Copy, Paste) closes first, before the keyboard, and the selection collapses to a
 caret at its moving end (selected static text is deselected), as in Android's own text fields.
 
-Hobel routes a committed Back through `Key::Escape`. It cannot know whether an arbitrary
-`on_key`, `on_key_capture`, or other key handler will consume Escape without running it.
+Hobel routes a committed Back through `Key::Escape`. `tx.key_from_back()` tells it from Escape
+on a keyboard, for an app that has its own use for that key: a terminal sends Escape to its
+program and leaves Back alone. In a test, `TestApp::press_back` presses Back and returns whether
+anything took it.
+
+Hobel cannot know whether an arbitrary `on_key`, `on_key_capture`, or other key handler will
+consume Escape without running it.
 When such a handler could take Escape, Hobel registers for Back and calls the handler only
 on commit. If it declines and nothing else handles Back, the Activity goes back without
 the predictive system animation. Prefer a mounted `El::on_escape` for dismissible panels.
@@ -851,7 +856,7 @@ tx.share(ShareRequest::text("Sketch").file(ShareFile::from_bytes("sketch.png", "
 
 Use `Tx::share_then` if you need the result. Android opens its chooser with read-only attachment URIs, backed by up to 512 cached files and 128 MiB. A later share clears files more than a day old. The web uses the browser's file-share support when available. Desktop and headless runs return `ShareResult::Unsupported`.
 
-Run `scripts/android-app my-app --share-target` to appear in the Android chooser for `text/plain` and `image/*`. Repeat `--share-target application/pdf` to add another type. Handle the launch share and later shares with `App::on_receive_share(|state, content, tx| ...)`. Read `content.files()` on a worker or with `FileHandle::read`; copy the contents if you need to keep them after the URI grant expires.
+Run `scripts/android-app my-app --share-target` to appear in the Android chooser for `text/plain` and `image/*`. Repeat `--share-target application/pdf` to add another type. Handle the launch share and later shares with `App::on_receive_share(|state, content, tx| ...)`. Read `content.files()` on a worker or with `FileHandle::read`; copy the contents if you need to keep them after the URI grant expires. `FileHandle::name` is what the sending app calls the file. Hobel replaces slashes and control characters in it, as it does for picked files and folders, so joining it to one of your folders stays inside that folder.
 
 In a custom activity, forward send intents to the default `HobelActivity` or use its share intent filters with the default host. AAR builds already declare `HobelCaptureProvider`, which also serves outgoing attachments.
 

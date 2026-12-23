@@ -13,7 +13,7 @@ pub(super) fn apply_orientation(orientation: ScreenOrientation) {
         ScreenOrientation::Landscape => "landscape",
     };
     if let Some(promise) = promise(&api, "lock", Some(&JsValue::from_str(name))) {
-        spawn_local(async move { let _ = JsFuture::from(promise).await; });
+        spawn_local(async move { JsFuture::from(promise).await.ok(); });
     }
 }
 
@@ -25,7 +25,7 @@ pub(super) fn apply_bars(mode: SystemBarsMode) {
         if fullscreen.as_ref() == Some(root.as_ref())
             && let Some(promise) = promise(document.as_ref(), "exitFullscreen", None)
         {
-            spawn_local(async move { let _ = JsFuture::from(promise).await; });
+            spawn_local(async move { JsFuture::from(promise).await.ok(); });
         }
     } else if let Some(promise) = promise(root.as_ref(), "requestFullscreen", None) {
         spawn_local(async move {

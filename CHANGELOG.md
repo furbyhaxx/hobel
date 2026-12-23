@@ -5,6 +5,22 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.34 — 2026-12-24
+
+- `Tx::key_from_back` tells Android's Back from the Escape key, which both arrive as `Key::Escape`. A terminal can send Escape to its program and leave Back to the app. `Runtime::back` presses it, and `TestApp::press_back` now returns whether anything took it.
+
+- A modal opened on a touch device without a keyboard no longer focuses a text field on its own, which raised the soft keyboard over it. `El::autofocus` and `El::modal_focus_field(true)` still do: add one of them to dialogs people open to type, such as a password question. `El::autofocus` on a box that takes no focus itself, such as what hobel-kit's `TextInput::build` returns, used to do nothing. It now picks the first control inside, as `Tx::focus` does.
+
+- Android: files another app shares (`App::on_receive_share`) have their real names. They used to be named after the last part of their address, often just a number. Slashes and control characters in the names of shared and picked files and folders are now replaced by `_`, so another app can't point your app outside its folder with a name.
+
+- **The first overlay no longer resets the view under it:** when an app pushed its first overlay (`Cx::push_overlay`), or the soft keyboard rose, lists jumped back to the top and the focused control lost its focus. The whole view also faded in again behind that overlay, and the last overlay to close only faded instead of playing its own exit. The wrappers Hobel puts around the app's view then are no longer part of its elements' paths, and they come and go without any motion. Window-level paste, file-drop and window-focus handlers on the view's root also work while an overlay is open. A snapshot that prints paths loses the `hobel-overlay-root`, `hobel-keyboard-avoid` and `hobel-frame` parts.
+
+## v0.0.33 — 2026-12-23
+
+- `hobel preview` prints `hobel-preview: not watching <folder>: <reason>` when it can't watch the preview folder. It used to stay silent, and later edits just didn't show up.
+
+- `vendor/winit.patch` now holds the macOS back and forward swipe. It was only in `vendor/winit`, so a winit copy made from the patch, or the next winit update, would have lost it. Hobel's own builds are unchanged.
+
 ## v0.0.32 — 2026-12-23
 
 - `hobel build web` looks for `wasm-opt` before it compiles and says how to install Binaryen when it's missing. It used to stop after the whole build with `No such file or directory`. `hobel doctor --web` reports it too. Projects from `hobel create` need it, because they set `opt = true`.

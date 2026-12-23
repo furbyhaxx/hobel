@@ -577,7 +577,8 @@ impl<S> Cx<S> {
     /// `<button>` does, unless it says [`El::focusable(false)`](crate::El::focusable) or is
     /// disabled. A modal that opens with no [`El::autofocus`](crate::El::autofocus) control and
     /// no text field focuses itself, as a web dialog does, so Tab enters it at its first control
-    /// rather than landing on its close button. Set it on every run of the view.
+    /// rather than landing on its close button. So does one with a field where focusing it would
+    /// raise the soft keyboard. Set it on every run of the view.
     #[inline(always)]
     pub fn web_focus(&mut self) {
         self.core.web_focus();

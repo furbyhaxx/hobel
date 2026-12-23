@@ -56,7 +56,7 @@ pub(super) fn pack(crop: Crop, [y, u, v]: [Plane<'_>; 3], format: Format, color:
     }
     // NativeSurface's NV12 textures need even dimensions. Rotate atypical sources here too.
     let (width, height, mut bgra) = byte_frame_to_rgba(&frame, orient)?;
-    for pixel in bgra.chunks_exact_mut(4) { pixel.swap(0, 2); }
+    for pixel in bgra.as_chunks_mut::<4>().0 { pixel.swap(0, 2); }
     Ok(ByteFrame { width, height, format: Format::Bgra, color: ColorInfo::default(), planes: [bgra, Vec::new()] })
 }
 

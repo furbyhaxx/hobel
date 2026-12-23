@@ -137,11 +137,7 @@ pub(crate) fn deliver_pick<P: FileHandleProvider + 'static>(
             let handles = docs
                 .into_iter()
                 .map(|doc| {
-                    let name = if doc.name.is_empty() {
-                        fallback_display_name(&doc.uri)
-                    } else {
-                        doc.name
-                    };
+                    let name = document_name(&doc.name, &doc.uri);
                     FileHandle::from_provider(name, make_provider(doc.uri))
                 })
                 .collect();
@@ -344,17 +340,24 @@ pub(crate) fn extension_to_mime(ext: &str) -> Option<&'static str> {
     Some(mime)
 }
 
-/// Derives a fallback display name when a document provider returns no `DISPLAY_NAME` column.
-pub(crate) fn fallback_display_name(uri: &str) -> String {
-    let without_query = uri.split(['?', '#']).next().unwrap_or(uri);
-    let last_segment = without_query.rsplit('/').next().unwrap_or("");
-    let decoded = percent_decode(last_segment);
-    let candidate = decoded.rsplit(['/', ':']).next().unwrap_or("").trim();
-    if candidate.is_empty() {
-        "document".into()
-    } else {
-        candidate.to_owned()
+/// What to call a document: `name` from its provider (`DISPLAY_NAME`), else the name in its URI.
+///
+/// Both come from another app, so what would make a path of them is replaced: an app that joins
+/// the name to one of its folders stays inside that folder.
+pub(crate) fn document_name(name: &str, uri: &str) -> String {
+    file_name(name)
+        .or_else(|| {
+            let last_segment = uri.split(['?', '#']).next()?.rsplit('/').next()?;
+            file_name(percent_decode(last_segment).rsplit(['/', ':']).next()?.trim())
+        })
+        .unwrap_or_else(|| "document".into())
+}
+
+fn file_name(name: &str) -> Option<String> {
+    if matches!(name.trim(), "" | "." | "..") {
+        return None;
     }
+    Some(name.chars().map(|c| if matches!(c, '/' | '\\') || c.is_control() { '_' } else { c }).collect())
 }
 
 fn percent_decode(input: &str) -> String {

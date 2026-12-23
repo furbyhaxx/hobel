@@ -581,7 +581,7 @@ mod tests {
 
     #[test]
     fn direct_children_inline_spill_empty_text_rich_and_host() {
-        let host_counts: Rc<RefCell<Vec<(usize, Option<String>)>>> = Rc::default();
+        let host_counts: Rc<RefCell<Vec<_>>> = Rc::default();
         let host_counts_in = Rc::clone(&host_counts);
         let card = HostNode::new("card", move |a| {
             host_counts_in

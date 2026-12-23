@@ -85,12 +85,11 @@ internal object HobelShare {
             intent.clipData?.let { clip ->
                 for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(uris::add)
             }
-            val urls = uris.filter { it.scheme == "content" && it.authority != null }.map(Uri::toString).toTypedArray()
-            Triple(text, subject, urls)
+            Triple(text, subject, uris.filter { it.scheme == "content" && it.authority != null })
         } catch (_: RuntimeException) {
             return
         }
-        val (text, subject, urls) = content
-        if (text != null || subject != null || urls.isNotEmpty()) view.deliverIncomingShare(text, subject, intent.type, urls)
+        val (text, subject, uris) = content
+        if (text != null || subject != null || uris.isNotEmpty()) view.deliverIncomingShare(text, subject, intent.type, uris)
     }
 }

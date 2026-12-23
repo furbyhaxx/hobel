@@ -323,7 +323,7 @@ impl PageStack {
 
     #[cfg(target_os = "android")]
     pub(crate) fn top_srgb_blend(&self) -> bool {
-        self.top_page().map_or(true, AndroidPage::srgb_blend)
+        self.top_page().is_none_or(AndroidPage::srgb_blend)
     }
 
 
@@ -737,6 +737,7 @@ impl PageStack {
     /// Draws the top visible page onto the shared `AndroidSurface`, then pumps any windows or
     /// close requests queued during the frame.
     #[cfg(target_os = "android")]
+    #[allow(clippy::type_complexity, reason = "one caller, which takes it apart at once")]
     pub(crate) fn draw_top(
         &mut self,
         surface: &mut AndroidSurface,
@@ -746,10 +747,8 @@ impl PageStack {
         let top_slot = *self.visible_stack.last()?;
         let env = self.env;
         let wake = self.waker.clone();
-        let (result, haptics, pick_step) = match self.slots.get_mut(top_slot).and_then(Option::as_mut) {
-            Some(page) => (page.draw(surface, env, &wake, frame_time_nanos), page.take_haptics(), page.take_file_pick()),
-            None => return None,
-        };
+        let page = self.slots.get_mut(top_slot).and_then(Option::as_mut)?;
+        let (result, haptics, pick_step) = (page.draw(surface, env, &wake, frame_time_nanos), page.take_haptics(), page.take_file_pick());
         if let PickStep::Start(ref req) = pick_step {
             self.pending_pick_owner = Some((req.id, top_slot));
         }

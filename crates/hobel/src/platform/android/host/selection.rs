@@ -14,6 +14,9 @@ use crate::platform::android::selection_jni;
 use super::emit::dispatch;
 use super::{HOST, Host, ViewBridge};
 
+/// The view, display scale and selection UI to show once the host borrow ends.
+pub(super) type PendingUi = (Arc<Mutex<Option<ViewBridge>>>, f32, Presentation);
+
 pub(super) fn step_selection(host: &mut Host, event: selection::Event) -> (Option<Presentation>, bool) {
     let mut latest: Option<Presentation> = None;
     let mut needs_frame = false;
@@ -67,7 +70,7 @@ pub(super) fn step_selection(host: &mut Host, event: selection::Event) -> (Optio
 }
 
 fn dispatch_selection_jni(env: *mut JNIEnv, make_event: impl FnOnce(&Host) -> Option<selection::Event>) {
-    let mut pending_ui: Option<(Arc<Mutex<Option<ViewBridge>>>, f32, Presentation)> = None;
+    let mut pending_ui: Option<PendingUi> = None;
     let mut needs_frame = false;
     HOST.with(|slot| {
         let mut borrow = slot.borrow_mut();

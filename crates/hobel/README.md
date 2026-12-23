@@ -212,8 +212,9 @@ consumes them:
 
 1. **Active IME preedit:** `Return` and `Escape` during composition stay inside the input method.
 2. **`App::on_key_capture`:** window-wide capture hook (skipped during IME composition);
-   `tx.text_focused()` reports editor focus, and `tx.key_inferred()` marks modifier releases
-   inferred from state changes or focus loss (`App::modifier_keys`).
+   `tx.text_focused()` reports editor focus, `tx.key_inferred()` marks modifier releases
+   inferred from state changes or focus loss (`App::modifier_keys`), and `tx.key_from_back()`
+   marks an `Escape` that is Android's Back.
 3. **Active `El::key_layer` / `El::key_layer_up`:** routes keys to the topmost non-exiting,
    input-reachable key layer (not behind an open modal or `inert`) before focused routing when
    focus is outside the layer, or at the layer boundary when focus is inside.

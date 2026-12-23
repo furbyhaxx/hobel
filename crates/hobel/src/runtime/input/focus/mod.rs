@@ -189,6 +189,16 @@ fn node_in_subtree(nodes: &[Node], mut candidate: usize, root: usize) -> bool {
     }
 }
 
+/// Whether `El::autofocus` is on node `i` or on a box around it inside `root`.
+pub(super) fn autofocused(nodes: &[Node], mut i: usize, root: usize) -> bool {
+    while i != root {
+        if nodes[i].focus.autofocus { return true; }
+        let Some(p) = nodes[i].parent else { return false };
+        i = p;
+    }
+    false
+}
+
 /// Whether node `n` matches a modal scope selector `key` (key, path, or keyed suffix).
 fn matches_scope_key(n: &Node, key: &str, has_slash: bool) -> bool {
     n.named(key)

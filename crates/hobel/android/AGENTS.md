@@ -3,7 +3,7 @@
 Kotlin host (`dev.hobel.*`) driving `hobel::embed::LayerHost` over `ANativeWindow` + `Choreographer` via JNI.
 
 ## Layout
-- `src/main/java/dev/hobel/HobelActivity.kt`: full-screen edge-to-edge `Activity`, Back -> `Key::Escape`, document/photo picker launcher and camera activity result forwarding.
+- `src/main/java/dev/hobel/HobelActivity.kt`: full-screen edge-to-edge `Activity`, Back -> `Key::Escape` marked by `Tx::key_from_back`, document/photo picker launcher and camera activity result forwarding.
 - `src/main/java/dev/hobel/HobelView.kt`: `SurfaceView` + `Choreographer.FrameCallback`, JNI native method table, insets, touch, IME, accessibility provider.
 - `src/main/java/dev/hobel/HobelInputConnection.kt`: custom `InputConnection` for IME/autocorrect/surrounding text.
 - `src/main/java/dev/hobel/HobelSelectionOverlay.kt`: native selection handles, magnifier, floating `ActionMode` toolbar.
