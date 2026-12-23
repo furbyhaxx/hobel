@@ -328,7 +328,7 @@ impl RuntimeCore {
         let web = self.commit.defaults.web_focus;
         let raises_keyboard = self.host.primary_pointer.touch_controls() && !self.host.hardware_keyboard;
         let asked = nodes[i].handlers.get().and_then(|h| h.modal.as_ref()).is_some_and(|m| m.focus_field);
-        let mut first = find(&|j| nodes[j].focus.autofocus);
+        let mut first = find(&|j| focus::autofocused(nodes, j, i));
         if first.is_none() && (asked || (web && !raises_keyboard)) {
             first = find(&|j| nodes[j].input.is_some());
         }

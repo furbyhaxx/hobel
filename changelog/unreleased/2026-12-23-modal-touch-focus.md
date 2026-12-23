@@ -1,1 +1,1 @@
-- A modal opened on a touch device without a keyboard no longer focuses a text field on its own, which raised the soft keyboard over it. `El::autofocus` and `El::modal_focus_field(true)` still do.
+- A modal opened on a touch device without a keyboard no longer focuses a text field on its own, which raised the soft keyboard over it. `El::autofocus` and `El::modal_focus_field(true)` still do. `El::autofocus` on a box that takes no focus itself, such as what hobel-kit's `TextInput::build` returns, used to do nothing. It now picks the first control inside, as `Tx::focus` does.

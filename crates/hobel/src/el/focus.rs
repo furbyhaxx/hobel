@@ -568,7 +568,9 @@ impl El {
         self
     }
     /// The control a [`El::modal`] focuses when it opens, as HTML's `autofocus` attribute in a
-    /// dialog: a Cancel button, say. Without one the modal focuses its first text field with
+    /// dialog: a Cancel button, say. On a box that takes no focus itself, such as the one
+    /// hobel-kit's `TextInput` builds around its editor, it's the first control inside that does.
+    /// Without one the modal focuses its first text field with
     /// [`El::modal_focus_field`], else its first Tab stop, or itself under
     /// [`Cx::web_focus`](crate::Cx::web_focus).
     ///

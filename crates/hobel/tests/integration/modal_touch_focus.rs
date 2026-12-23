@@ -7,6 +7,7 @@ enum Asks {
     Nothing,
     FirstField,
     Autofocus,
+    AutofocusAround,
 }
 
 struct Form {
@@ -22,7 +23,11 @@ fn view(s: &Form, cx: &mut Cx<Form>) -> El {
     let root = col().w_full().h_full();
     if !s.open { return root; }
     let field = text_input(&s.name, TextStyle::new(14.0, 400.0)).key("name").size(200.0, 44.0).on_edit(|s: &mut Form| &mut s.name);
-    let field = if s.asks == Asks::Autofocus { field.autofocus() } else { field };
+    let field = match s.asks {
+        Asks::Autofocus => field.autofocus(),
+        Asks::AutofocusAround => el().key("box").child(field).autofocus(),
+        _ => field,
+    };
     let save = s.save.then(|| el().key("save").role("button").size(80.0, 44.0).focusable(true).on_press(|_: &mut Form| {}));
     root.child(
         col().key("dialog").role("dialog").size(240.0, 200.0)
@@ -75,6 +80,7 @@ fn a_modal_focuses_its_field_where_typing_is_at_hand_or_the_app_asks() {
         (Case { touch: false, keyboard: true, web: true, ..PHONE }, "a web dialog on a desktop"),
         (Case { asks: Asks::FirstField, ..PHONE }, "`modal_focus_field`"),
         (Case { asks: Asks::Autofocus, ..PHONE }, "`autofocus`"),
+        (Case { asks: Asks::AutofocusAround, ..PHONE }, "`autofocus` on the box around it"),
     ] {
         assert_eq!(focused(case).as_deref(), Some("name"), "{why}");
     }

@@ -82,7 +82,7 @@ impl RuntimeCore {
                 if !within(focused, &anchor.path) { return None; }
                 let inside = (i + 1..nodes.len()).take_while(|&j| within(&nodes[j].path, &n.path))
                     .filter(|&j| node_visible(nodes, j) && self.can_take_focus_in(nodes, j));
-                inside.clone().find(|&j| nodes[j].focus.autofocus).or_else(|| inside.into_iter().next()).map(|j| nodes[j].path.clone())
+                inside.clone().find(|&j| autofocused(nodes, j, i)).or_else(|| inside.into_iter().next()).map(|j| nodes[j].path.clone())
             })
         }).flatten();
         // `Tx::focus`: the first shown element with the key, or its first focusable child,
