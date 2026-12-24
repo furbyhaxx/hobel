@@ -1,11 +1,15 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+use std::sync::Barrier;
 use std::sync::Mutex;
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use super::heap_trim::{
-    PROBE_SIZE, TRIM_MIN_GAP, TrimEffect, TrimEvent, TrimState, env_allows_trim,
-    maybe_trim_heap, probe_glibc_used, set_trim_c_heap, set_trim_enabled, step, test_support,
-    trim_c_heap_enabled, trim_enabled, uses_glibc_allocator,
+    TRIM_MIN_GAP, TrimEffect, TrimEvent, TrimState, env_allows_trim, maybe_trim_heap, same_heap,
+    set_trim_c_heap, set_trim_enabled, step, test_support, trim_c_heap_enabled, trim_enabled,
+    uses_glibc_allocator,
 };
 use super::rest::{self, REST_AFTER, Rest, RestEffect, RestEvent};
 
@@ -119,69 +123,81 @@ fn env_override_and_app_builder_opt_out_toggle_trim_enabled() {
     set_trim_c_heap(false);
 }
 
+/// Free blocks by address. The one freed last comes back first, as in glibc's thread cache.
+struct FakeHeap(RefCell<Vec<usize>>);
+
+impl FakeHeap {
+    fn take(&self) -> *mut u8 {
+        std::ptr::without_provenance_mut(self.0.borrow_mut().pop().unwrap_or(0))
+    }
+
+    fn give(&self, block: *mut u8) {
+        self.0.borrow_mut().push(block.addr());
+    }
+}
+
 #[test]
-fn allocator_probe_detects_glibc_rejects_foreign_allocators_and_handles_concurrent_free_and_wrap() {
-    let mut backing = vec![0u8; PROBE_SIZE + 64];
-    let used = Cell::new(1024usize);
+fn allocator_probe_tells_two_heaps_apart_and_tries_again_after_a_miss() {
+    // The second pair is out of memory: two null blocks don't make one heap.
+    for (rust, glibc) in [(vec![0x9000], vec![0x1000]), (vec![], vec![])] {
+        let [rust, glibc] = [rust, glibc].map(|blocks| FakeHeap(RefCell::new(blocks)));
+        assert!(!same_heap(
+            |_| rust.take(),
+            |block, _| rust.give(block),
+            |_| glibc.take(),
+            |block| glibc.give(block),
+        ));
+    }
 
-    // 1. Glibc-backed allocator: used rises by PROBE_SIZE on alloc and drops on dealloc.
-    let ptr = backing.as_mut_ptr();
-    assert!(probe_glibc_used(
-        usize::MAX,
-        || used.get(),
-        |l| {
-            used.set(used.get() + l.size() + 16);
-            ptr
-        },
-        |_, l| {
-            used.set(used.get() - (l.size() + 16));
-        },
-    ));
-
-    // 2. Foreign / custom / LD_PRELOAD allocator: glibc used bytes never move -> false.
-    let foreign_used = Cell::new(4096usize);
-    assert!(!probe_glibc_used(
-        usize::MAX,
-        || foreign_used.get(),
-        |_| ptr,
-        |_, _| {},
-    ));
-
-    // 3. Concurrent C free spoils attempt 1, attempt 2 succeeds.
-    let attempt = Cell::new(0usize);
-    let noisy_used = Cell::new(200_000usize);
-    assert!(probe_glibc_used(
-        usize::MAX,
-        || noisy_used.get(),
-        |l| {
-            let n = attempt.get();
-            attempt.set(n + 1);
-            if n == 0 {
-                // Concurrent free larger than PROBE_SIZE hides the growth on attempt 1.
-                noisy_used.set(noisy_used.get() - 65_536);
+    // While it serves the first block, glibc fills the thread's cache with others of that size, so
+    // the block goes elsewhere when it is freed.
+    let glibc = FakeHeap(RefCell::new(vec![0x1000, 0x2000]));
+    let cache_is_full = Cell::new(true);
+    assert!(same_heap(
+        |_| glibc.take(),
+        |block, _| {
+            if cache_is_full.replace(false) {
+                glibc.0.borrow_mut().insert(0, block.addr());
             } else {
-                noisy_used.set(noisy_used.get() + l.size() + 16);
+                glibc.give(block);
             }
-            ptr
         },
-        |_, l| {
-            noisy_used.set(noisy_used.get().saturating_sub(l.size() + 16));
-        },
+        |_| glibc.take(),
+        |block| glibc.give(block),
     ));
+}
 
-    // 4. Legacy 32-bit mallinfo wrap across u32::MAX boundary still detects exact delta.
-    let wrap_used = Cell::new((u32::MAX as usize) - 1024);
-    assert!(probe_glibc_used(
-        u32::MAX as usize,
-        || wrap_used.get(),
-        |l| {
-            wrap_used.set(wrap_used.get().wrapping_add(l.size() + 16) & (u32::MAX as usize));
-            ptr
-        },
-        |_, l| {
-            wrap_used.set(wrap_used.get().wrapping_sub(l.size() + 16) & (u32::MAX as usize));
-        },
-    ));
+/// A long-running app's heap is full of holes, and other threads allocate all the time. The probe's
+/// answer is kept for the life of the process: one miss, and freed memory never goes back.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[test]
+fn allocator_probe_recognises_glibc_while_other_threads_allocate() {
+    let mut blocks: Vec<Option<Vec<u8>>> = (0..50_000).map(|n| Some(vec![0; 1100 + n % 900])).collect();
+    blocks.iter_mut().step_by(2).for_each(|block| *block = None);
+    let stop = AtomicBool::new(false);
+    let started = Barrier::new(5);
+    let wrong = std::thread::scope(|scope| {
+        for seed in 1..=4u64 {
+            let (stop, started) = (&stop, &started);
+            scope.spawn(move || {
+                let mut random = seed;
+                let mut held: Vec<Vec<u8>> = Vec::new();
+                started.wait();
+                while !stop.load(Ordering::Relaxed) {
+                    random = random.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+                    held.push(vec![0; 16 << (random >> 60)]);
+                    if held.len() > 100 {
+                        held.truncate((random >> 32) as usize % 100);
+                    }
+                }
+            });
+        }
+        started.wait();
+        let wrong = (0..1000).filter(|_| !super::heap_trim::probe_again()).count();
+        stop.store(true, Ordering::Relaxed);
+        wrong
+    });
+    assert_eq!(wrong, 0, "the probe missed glibc in {wrong} of 1000 tries");
 }
 
 #[test]

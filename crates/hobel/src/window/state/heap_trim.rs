@@ -10,13 +10,12 @@
 //! rest releases finish, guarded by:
 //! - target gate: `#[cfg(all(target_os = "linux", target_env = "gnu"))]` (compiles to nothing
 //!   on macOS, Windows, musl, Android, iOS, and `wasm32`);
-//! - runtime allocator probe (`OnceLock`): resolves `mallinfo2` (falling back to `mallinfo` for
-//!   glibc < 2.33) and `malloc_trim` via `dlsym(RTLD_DEFAULT, ...)`, allocates a 32 KiB block
-//!   through Rust's global allocator, and verifies glibc's `uordblks + hblkhd` grows and drops by
-//!   at least 32 KiB — automatically skipping custom `#[global_allocator]`s (mimalloc, jemalloc)
-//!   and `LD_PRELOAD` allocators unless opted in via
-//!   [`App::trim_c_heap_at_rest(true)`](crate::App::trim_c_heap_at_rest) (which resolves glibc's
-//!   `malloc_trim` directly via `dlsym(RTLD_DEFAULT, ...)` to trim C-library arenas);
+//! - runtime allocator probe (`OnceLock`): frees a block through Rust's global allocator, then asks
+//!   glibc's own `malloc` for one of the same size. It is the same block only if Rust allocates
+//!   from glibc, whatever other threads do meanwhile. Custom `#[global_allocator]`s (mimalloc,
+//!   jemalloc) and `LD_PRELOAD` allocators are skipped unless opted in via
+//!   [`App::trim_c_heap_at_rest(true)`](crate::App::trim_c_heap_at_rest), which trims glibc's
+//!   C-library arenas without asking the probe;
 //! - explicit state machine (`TrimState`): coalesces concurrent multi-window/overlay rests and
 //!   enforces a 30 s cooldown (`TRIM_MIN_GAP`), running once per rest and never on a periodic idle
 //!   timer;
@@ -25,6 +24,8 @@
 
 #[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
 use std::alloc::Layout;
+#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+use std::hint::black_box;
 #[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
@@ -39,15 +40,12 @@ use crate::time::Instant;
 #[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
 pub(crate) const TRIM_MIN_GAP: Duration = Duration::from_secs(30);
 
-/// Probe block size (32 KiB): above glibc's 1,032 B tcache limit and below its 128 KiB
-/// `MMAP_THRESHOLD`, so a glibc-backed Rust global allocator always reflects it in
-/// `uordblks + hblkhd`.
+/// Blocks the allocator probe asks for. glibc keeps a freed small block for the calling thread
+/// alone; the large one decides when that thread cache is switched off.
 #[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
-pub(super) const PROBE_SIZE: usize = 32 * 1024;
+const PROBE_BLOCKS: [Layout; 2] = [Layout::new::<[u64; 8]>(), Layout::new::<[u64; 4096]>()];
 #[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
-const PROBE_MAX_DELTA: usize = 1 << 30;
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
-const PROBE_ATTEMPTS: usize = 8;
+const PROBE_ATTEMPTS: usize = 16;
 
 /// Process-wide enable flag (default `true`; cleared by `App::trim_heap_at_rest(false)`).
 #[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
@@ -169,42 +167,31 @@ pub(crate) fn trim_enabled() -> bool {
         && env_allows_trim(crate::env::var("HOBEL_MALLOC_TRIM").as_deref())
 }
 
-/// Core allocator probe shared by the Linux/glibc runtime check and cross-platform unit tests.
+/// Whether `alloc` and `dealloc` take their blocks from the heap behind `malloc` and `free`: a heap
+/// hands the block this thread just freed out again, and another heap never has it.
 ///
-/// Allocates a 32 KiB block via `alloc`, touches its first and last bytes with volatile writes,
-/// and checks that `sample_used` (masked with `mask`) grows by at least 32 KiB and drops back
-/// by at least 32 KiB after `dealloc`. Runs up to `PROBE_ATTEMPTS` attempts to tolerate concurrent frees across arenas.
+/// The heap's own counters can't tell, because every thread moves them. An attempt can still miss,
+/// when glibc has just filled the thread's cache with other blocks of that size; the next one finds
+/// room there.
 #[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
-#[allow(unsafe_code)]
-pub(super) fn probe_glibc_used(
-    mask: usize,
-    sample_used: impl Fn() -> usize,
+pub(super) fn same_heap(
     alloc: impl Fn(Layout) -> *mut u8,
     dealloc: impl Fn(*mut u8, Layout),
+    malloc: impl Fn(usize) -> *mut u8,
+    free: impl Fn(*mut u8),
 ) -> bool {
-    let Ok(layout) = Layout::from_size_align(PROBE_SIZE, 8) else {
-        return false;
-    };
-    for _ in 0..PROBE_ATTEMPTS {
-        let before = sample_used();
-        let ptr = alloc(layout);
-        if ptr.is_null() {
+    for layout in PROBE_BLOCKS.into_iter().cycle().take(PROBE_ATTEMPTS) {
+        let block = alloc(layout);
+        if block.is_null() {
             continue;
         }
-        // SAFETY: `ptr` is a non-null `PROBE_SIZE`-byte allocation from `alloc(layout)`.
-        unsafe {
-            std::ptr::write_volatile(ptr, 0xA5);
-            std::ptr::write_volatile(ptr.add(PROBE_SIZE - 1), 0x5A);
-        }
-        std::hint::black_box(ptr);
-        let during = sample_used();
-        dealloc(ptr, layout);
-        let after = sample_used();
-        let grew = during.wrapping_sub(before) & mask;
-        let shrank = during.wrapping_sub(after) & mask;
-        if (PROBE_SIZE..PROBE_MAX_DELTA).contains(&grew)
-            && (PROBE_SIZE..PROBE_MAX_DELTA).contains(&shrank)
-        {
+        // The compiler may assume that two allocations never share an address.
+        let freed = black_box(block).addr();
+        dealloc(block, layout);
+        let next = malloc(layout.size());
+        let reused = black_box(next).addr() == freed;
+        free(next);
+        if reused {
             return true;
         }
     }
@@ -214,47 +201,57 @@ pub(super) fn probe_glibc_used(
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 #[allow(unsafe_code)]
 mod glibc {
-    use super::{TrimEffect, TrimEvent, TrimState, probe_glibc_used, step, trim_c_heap_enabled, trim_enabled};
+    use super::{TrimEffect, TrimEvent, TrimState, same_heap, step, trim_c_heap_enabled, trim_enabled};
     use std::ffi::{CStr, c_int};
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{Condvar, Mutex, OnceLock, PoisonError};
     use std::time::Duration;
 
-    /// `struct mallinfo2` from glibc `<malloc.h>` (glibc >= 2.33).
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Mallinfo2 {
-        arena: usize,
-        ordblks: usize,
-        smblks: usize,
-        hblks: usize,
-        hblkhd: usize,
-        usmblks: usize,
-        fsmblks: usize,
-        uordblks: usize,
-        fordblks: usize,
-        keepcost: usize,
-    }
-
-    /// Legacy `struct mallinfo` from glibc `<malloc.h>` (glibc < 2.33 fallback).
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Mallinfo {
-        arena: c_int,
-        ordblks: c_int,
-        smblks: c_int,
-        hblks: c_int,
-        hblkhd: c_int,
-        usmblks: c_int,
-        fsmblks: c_int,
-        uordblks: c_int,
-        fordblks: c_int,
-        keepcost: c_int,
-    }
-
-    type Mallinfo2Fn = unsafe extern "C" fn() -> Mallinfo2;
-    type MallinfoFn = unsafe extern "C" fn() -> Mallinfo;
+    type MallocFn = unsafe extern "C" fn(size: libc::size_t) -> *mut libc::c_void;
+    type FreeFn = unsafe extern "C" fn(block: *mut libc::c_void);
     type MallocTrimFn = unsafe extern "C" fn(pad: libc::size_t) -> c_int;
+
+    /// glibc's own allocator, also when `LD_PRELOAD` or a linked allocator replaces `malloc` for the
+    /// rest of the process.
+    struct Glibc {
+        malloc: MallocFn,
+        free: FreeFn,
+        trim: MallocTrimFn,
+    }
+
+    impl Glibc {
+        /// `None` in a static binary, which loads no `libc.so.6`.
+        fn loaded() -> Option<Self> {
+            // SAFETY: the name is NUL-terminated, and `RTLD_NOLOAD` only finds a library that is
+            // already there.
+            let library = unsafe { libc::dlopen(c"libc.so.6".as_ptr(), libc::RTLD_LAZY | libc::RTLD_NOLOAD) };
+            if library.is_null() {
+                return None;
+            }
+            // SAFETY: the types are those of glibc's `<stdlib.h>` and `<malloc.h>`.
+            unsafe {
+                Some(Self {
+                    malloc: symbol(library, c"malloc")?,
+                    free: symbol(library, c"free")?,
+                    trim: symbol(library, c"malloc_trim")?,
+                })
+            }
+        }
+
+        /// Whether Rust's global allocator takes its blocks from here.
+        fn serves_rust(&self) -> bool {
+            same_heap(
+                // SAFETY: the probe asks for blocks of non-zero size.
+                |layout| unsafe { std::alloc::alloc(layout) },
+                // SAFETY: the probe frees each block once, with the layout it asked for.
+                |block, layout| unsafe { std::alloc::dealloc(block, layout) },
+                // SAFETY: `malloc` takes any size.
+                |size| unsafe { (self.malloc)(size) }.cast(),
+                // SAFETY: `block` is null or came from this `malloc`, and the probe frees it once.
+                |block| unsafe { (self.free)(block.cast()) },
+            )
+        }
+    }
 
     struct Coordinator {
         state: Mutex<TrimState>,
@@ -274,73 +271,34 @@ mod glibc {
         })
     }
 
-    unsafe fn dlsym_default<F: Copy>(symbol: &CStr) -> Option<F> {
+    /// SAFETY: `F` must be the C function type of `name`.
+    unsafe fn symbol<F: Copy>(library: *mut libc::c_void, name: &CStr) -> Option<F> {
         debug_assert_eq!(size_of::<F>(), size_of::<*mut libc::c_void>());
-        // SAFETY: `RTLD_DEFAULT` searches the default loaded symbol scope; `symbol` is
-        // NUL-terminated.
-        let ptr = unsafe { libc::dlsym(libc::RTLD_DEFAULT, symbol.as_ptr()) };
+        // SAFETY: `library` is an open handle, and `name` is NUL-terminated.
+        let ptr = unsafe { libc::dlsym(library, name.as_ptr()) };
         if ptr.is_null() {
             return None;
         }
-        // SAFETY: caller guarantees `F` matches the C ABI of `symbol` and `ptr` is non-null.
+        // SAFETY: caller guarantees `F` matches the C ABI of `name` and `ptr` is non-null.
         Some(unsafe { std::mem::transmute_copy(&ptr) })
     }
 
     fn resolve_glibc_trim() -> Option<MallocTrimFn> {
-        // SAFETY: `malloc_trim`, `mallinfo2`, and `mallinfo` match glibc `<malloc.h>` ABI.
-        let trim_fn: MallocTrimFn = unsafe { dlsym_default(c"malloc_trim")? };
-        // SAFETY: `mallinfo2` matches glibc `<malloc.h>` ABI.
-        let info2 = unsafe { dlsym_default::<Mallinfo2Fn>(c"mallinfo2") };
-        let probed = if let Some(info2) = info2 {
-            probe_glibc_used(
-                usize::MAX,
-                || {
-                    // SAFETY: `mallinfo2` takes no arguments and returns by value.
-                    let info = unsafe { info2() };
-                    info.uordblks.wrapping_add(info.hblkhd)
-                },
-                |layout| {
-                    // SAFETY: `layout` has non-zero size (32 KiB) and valid alignment (8).
-                    unsafe { std::alloc::alloc(layout) }
-                },
-                |ptr, layout| {
-                    // SAFETY: `ptr` was returned by `std::alloc::alloc(layout)`.
-                    unsafe { std::alloc::dealloc(ptr, layout) };
-                },
-            )
-        } else if let Some(info1) = {
-            // SAFETY: `mallinfo` matches glibc `<malloc.h>` ABI.
-            unsafe { dlsym_default::<MallinfoFn>(c"mallinfo") }
-        } {
-            probe_glibc_used(
-                u32::MAX as usize,
-                || {
-                    // SAFETY: `mallinfo` takes no arguments and returns by value.
-                    let info = unsafe { info1() };
-                    (info.uordblks as u32).wrapping_add(info.hblkhd as u32) as usize
-                },
-                |layout| {
-                    // SAFETY: `layout` has non-zero size (32 KiB) and valid alignment (8).
-                    unsafe { std::alloc::alloc(layout) }
-                },
-                |ptr, layout| {
-                    // SAFETY: `ptr` was returned by `std::alloc::alloc(layout)`.
-                    unsafe { std::alloc::dealloc(ptr, layout) };
-                },
-            )
-        } else {
-            false
-        };
-        probed.then_some(trim_fn)
+        Glibc::loaded().filter(Glibc::serves_rust).map(|glibc| glibc.trim)
     }
 
     fn resolve_raw_glibc_trim() -> Option<MallocTrimFn> {
-        // SAFETY: `malloc_trim` matches glibc `<malloc.h>` ABI (`int malloc_trim(size_t)`).
-        unsafe { dlsym_default(c"malloc_trim") }
+        Glibc::loaded().map(|glibc| glibc.trim)
     }
 
     pub(super) fn uses_glibc_allocator() -> bool {
         GLIBC_TRIM.get_or_init(resolve_glibc_trim).is_some()
+    }
+
+    /// Asks the probe again instead of returning its kept answer.
+    #[cfg(test)]
+    pub(super) fn probe_again() -> bool {
+        resolve_glibc_trim().is_some()
     }
 
     pub(super) fn maybe_trim_heap() {
@@ -429,6 +387,12 @@ pub(crate) fn maybe_trim_heap() {}
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 pub(crate) fn uses_glibc_allocator() -> bool {
     glibc::uses_glibc_allocator()
+}
+
+/// The allocator probe's answer right now, not the one kept since the first call.
+#[cfg(all(test, target_os = "linux", target_env = "gnu"))]
+pub(super) fn probe_again() -> bool {
+    glibc::probe_again()
 }
 
 /// Always `false` off Linux/glibc.
