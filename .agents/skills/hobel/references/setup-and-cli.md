@@ -239,6 +239,8 @@ hobel preview --catalog
 
 For native PNGs, run `hobel preview ./round1 --snapshot pictures --entry init.tsx --size 390x844@3 --size 1440x900 --state empty --dark --tree --json`. It prints one object with `pictures` and `findings`, without a server or browser. `snapshot` is a default `hobel-cli` feature; enable it explicitly when rebuilding a lean CLI.
 
+Check `contrast` findings even without `--tree`. Each message names the effective text and background colours or the unknown colour. `--tree` also shows the worst `contrast` pair and ratio on passing labels. See the `hobel-preview` skill for how to correct a finding.
+
 Run `hobel preview ./round1 --bundles-only --port 0 --json` for an embedded player.
 In server mode `--json` implies `--bundles-only`: no browser, WASM build or Cargo child. Read the bound
 port from `{"event":"listening","port":N}` and the failed-file count from each

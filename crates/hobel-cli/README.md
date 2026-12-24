@@ -178,6 +178,8 @@ Each size is in points. The first PNG is 1170×2532 pixels. The shorter side bel
 
 `--json` prints one object, not an event stream. `pictures` lists `path`, `size`, pixel `width` and `height`, plus `tree` when requested. Each tree entry contains `key_path`, `tag`, `[left, top, width, height]` in points, `text` and `source` (file, one-based line and UTF-16 column). `findings` identifies overflow, missing labels, phone controls under 44 points, text contrast below 4.5:1, script errors, misspelled tags and props, and missing list keys. The command exits 0 if it wrote any picture, 1 if it wrote none.
 
+Contrast findings name the text and background colours, or say which is unknown. They include widget labels and use the worst contrast across a gradient. Use `file`, `line`, `key_path` and `size` to find the label. Add `--tree` to see [measured colours and ratios](../hobel-preview/README.md#render-a-snapshot) on passing labels too.
+
 Snapshots use the native offscreen renderer, not a browser or Cargo child. On Ubuntu without a GPU, install `mesa-vulkan-drivers` and `libvulkan1`. Windows can use D3D12 WARP. The `snapshot` feature is on by default; `--no-default-features` builds a CLI without preview rendering.
 
 ### Drive a preview from another program

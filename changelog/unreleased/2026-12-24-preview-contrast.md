@@ -1,0 +1,1 @@
+- `hobel preview --snapshot` checks text and widget labels against solid fills and gradients, including translucent colours. Findings name both colours at the lowest contrast below 4.5:1, or say which colour is unknown. Add `--tree` to see the pair and ratio even on passing labels. Rust tools can read `ElementInfo.backdrop`, `text_rect` and `complex_ink`.

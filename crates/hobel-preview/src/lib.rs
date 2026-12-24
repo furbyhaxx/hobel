@@ -18,6 +18,8 @@
 
 mod bundle;
 mod catalog;
+#[cfg(not(target_arch = "wasm32"))]
+mod contrast;
 mod js_api;
 #[cfg(feature = "player")]
 mod player;

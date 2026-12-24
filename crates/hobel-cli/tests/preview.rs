@@ -233,6 +233,102 @@ mod snapshots {
     }
 
     #[test]
+    fn snapshot_checks_generated_labels_gradients_and_unknown_ink_without_a_tree() -> Result<()> {
+        let folder = Folder::new(
+            "snapshot-contrast",
+            r##"export default {render(){return (
+<col key="page" fill="#ffffff">
+  <text key="low" color="#eeeeee">Sample</text>
+  <button key="submit" variant="primary" fill="#2563eb" label="Sign in" />
+  <text key="pass" color="#000000">Readable</text>
+  <text key="gradient" gradient={["#000000","#ffffff","#000000"]} color="#ffffff">Gradient</text>
+  <rich key="mixed">Plain { { text: "red", color: "#ff0000" } }</rich>
+  <col key="dim" opacity={0.25}><text key="faded" color="#000000">Faded</text></col>
+  <button key="muted" variant="primary" opacity={0.1} label="Cancel" />
+</col>);}};"##,
+        )?;
+        let mut expected = None;
+        for tree in [true, false] {
+            let mut command = folder.command();
+            if tree {
+                command.arg("--tree");
+            }
+            let output = command.args(["--size", "1440x900"]).output()?;
+            let report: Value = serde_json::from_slice(&output.stdout)?;
+            assert!(output.status.success(), "{report}");
+            let findings = report["findings"].as_array().ok_or("missing findings")?;
+            let issue = |line: u64| {
+                findings
+                    .iter()
+                    .find(|f| f["kind"] == "contrast" && f["line"] == line)
+            };
+            let low = issue(3).ok_or_else(|| format!("missing low contrast: {report}"))?;
+            assert_eq!(low["key_path"], json!(["page", "low"]));
+            assert_eq!(low["size"], "1440x900@1");
+            assert_eq!(low["file"], "init.tsx");
+            assert_eq!(
+                low["message"],
+                "text contrast 1.16:1 is below 4.5:1 (text #eeeeee, background #ffffff): \"Sample\""
+            );
+            assert!(issue(5).is_none(), "{report}");
+            assert!(
+                issue(6)
+                    .is_some_and(|f| f["message"].as_str().is_some_and(|m| m.contains("1.00:1"))),
+                "{report}"
+            );
+            assert!(
+                issue(7).is_some_and(|f| f["message"].as_str().is_some_and(
+                    |m| m.starts_with("text contrast unknown (text unknown, background #ffffff): ")
+                )),
+                "{report}"
+            );
+            assert!(
+                issue(8).is_some_and(|f| f["message"]
+                    .as_str()
+                    .is_some_and(|m| m.contains("text #bfbfbf"))),
+                "{report}"
+            );
+            assert!(
+                issue(9).is_some_and(|f| f["key_path"] == json!(["page", "muted"])
+                    && f["message"]
+                        .as_str()
+                        .is_some_and(|m| m.contains("\"Cancel\"") && m.contains("background #"))),
+                "{report}"
+            );
+            let nodes = &report["pictures"][0]["tree"];
+            if tree {
+                let button = &nodes[2];
+                assert_eq!(button["text"], "Sign in");
+                assert_eq!(button["key_path"], json!(["page", "submit"]));
+                let pair = &button["contrast"];
+                let ratio = pair["ratio"]
+                    .as_f64()
+                    .ok_or_else(|| format!("missing button paint: {report}"))?;
+                assert_eq!(pair["foreground"], "#ffffff");
+                assert_eq!(pair["background"], "#4d80ef");
+                assert!((ratio - 3.73).abs() < 0.005, "{report}");
+                assert_eq!(
+                    issue(4).ok_or("missing button finding")?["key_path"],
+                    button["key_path"]
+                );
+                let pass = &nodes[3]["contrast"];
+                assert_eq!(pass["foreground"], "#000000");
+                assert_eq!(pass["background"], "#ffffff");
+                assert!(
+                    pass["ratio"]
+                        .as_f64()
+                        .is_some_and(|r| (21.0 - r).abs() < 0.00001)
+                );
+                expected = Some(findings.clone());
+            } else {
+                assert!(nodes.is_null());
+                assert_eq!(expected.as_ref(), Some(findings));
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn snapshot_links_geometry_and_accessibility_findings_to_authored_nodes() -> Result<()> {
         let folder = Folder::new(
             "snapshot-findings",

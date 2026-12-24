@@ -4,6 +4,7 @@ Embeddable live preview surfaces, the `hobel preview` player, and the host-owned
 
 ## Layout
 - `src/lib.rs`: public API re-exports and the built-in player's `wasm32` `start` (feature `player-entry`).
+- `src/snapshot.rs` and `src/contrast.rs`: native capture and findings from presented elements. Keep checks independent of tree serialization. Exercise both modes with `cargo test -p hobel-cli --test preview snapshots`.
 - `src/surface/`: `PreviewSurface<S>` (`preview_surface.rs`: VM, store, theme, viewport, key namespace, bundle apply), `Viewport` (`viewport.rs`), `PreviewHost`/`HostReply` (`host.rs`), `SurfaceError` (`error.rs`); tests in `surface_tests.rs` drive a two-surface host app.
 - `src/bundle.rs`: `BundlePayload`, `BundleConfig`, `BUNDLE_FORMAT` and bundle -> `Sources`.
 - `src/js_api.rs`: the `@hobel/preview` module (`submit`, `draft`, `notify`, `state`, `fieldValue`, `setFieldValue`, `theme`, `viewport`, `dark`, `device`), the only host module a surface registers.

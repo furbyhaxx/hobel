@@ -4,10 +4,10 @@ description: "Build and serve zero-recompile live GPU UI previews, clickable des
 license: "MIT"
 compatibility: "OpenCode, Claude Code, Codex, Cursor, Antigravity, Pi, oh-my-pi, Gemini CLI, GitHub Copilot"
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   created: "2026-12-21T16:45:00+01:00"
-  updated: "2026-12-23T12:00:00+01:00"
-  verified: "2026-12-23"
+  updated: "2026-12-24T12:00:00+01:00"
+  verified: "2026-12-24"
   owner: "hobel"
   delete-when: "hobel-preview APIs or CLI flags materially change without refreshing this skill."
   keywords: "hobel,tsx-player,hobel-preview,preview,tsx,jsx,hot-reload,sse,wasm,widgets,custom-widgets,design-round,questionnaire,answers.jsonl,fluent,islands"
@@ -52,6 +52,7 @@ For Rust app edits using `Hobel.toml`, `watch_dev_reload` or `dev_literal!`, use
 - Inspect `errors[path]` (`line`, `column`, `message`) before applying a bundle. Healthy scripts still have `bytecode`, and `.toml`, `.json`, `.md` are text in `files`. Headless `error` stays null even when `errors` is nonempty. The browser player gets the first error in `error`.
 - `hobel preview ./round1 --emit-bundle preview.bundle --no-watch` writes one headless bundle and exits. `hobel --version --json` returns `version`, the full build `rev` (null if unknown), and the bundle `format`.
 - `hobel preview ./round1 --snapshot pictures --entry init.tsx --size 390x844@3 --size 1440x900 --dark --state empty --tree --json` writes native PNGs without a server or browser. Read the single JSON object: `pictures[].tree` has JSX keys, bounds in points, text and source locations; `findings` reports script errors, unknown tags or props, missing list keys, overflow, labels, phone target sizes and contrast. Fix findings even on exit 0; exit 1 means no picture. On Ubuntu without a GPU install `mesa-vulkan-drivers` and `libvulkan1`.
+- Check `kind: "contrast"` even without `--tree`. Follow `file`, `line`, `key_path` and `size` to the text or widget. The message gives the effective text and background colours at the worst point, not necessarily the JSX `fill`. Change the ink, the button theme or the gradient stop and rerun at the same size. Aim for at least 4.5:1. `unknown` is not a pass: isolate the label on a solid surface or split styled runs and recheck. With `--tree`, inspect `contrast.{foreground,background,ratio}` even for passing labels.
 
 ## Pick a rendered JSX element
 

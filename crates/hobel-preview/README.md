@@ -52,6 +52,10 @@ fn main() {
 
 `hobel preview examples/preview-surfaces --entry screen.tsx --snapshot pictures --size 390x844@3 --tree --json` renders the same surface without a window, server or browser. Repeat `--size` for more outputs, pass `--dark` for dark mode and `--state empty` to make `preview.state()` return `"empty"`. Read `pictures[].tree` for source positions and bounds in points, and `findings` for script, layout and accessibility issues. Native Rust callers can use `snapshot::capture` directly.
 
+`text contrast 1.16:1 is below 4.5:1 (text #eeeeee, background #ffffff): "Sample"` means the letters are too close to white. Darken the text or change its background, then check again. The finding points to the owning JSX element, including a button whose label the widget draws. It appears with or without `--tree`.
+
+The check blends translucent colours in sRGB and looks for the lowest contrast across the label on a linear or radial gradient. It uses the layout bounds, not glyph pixels. A tree entry's `contrast` gives `foreground`, `background` and the unrounded `ratio`, even for passing labels. An unresolved colour (for example, mixed ink in rich text or overlapping translucent gradients) and its ratio are `null`; the finding says `unknown` rather than guessing.
+
 ### Pick a JSX element
 
 With a runtime, call `surface.pick(PickPoint::new(runtime, [x, y]))` to query the last presented frame synchronously.
