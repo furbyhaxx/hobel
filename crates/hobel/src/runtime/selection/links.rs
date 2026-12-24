@@ -725,6 +725,7 @@ impl RuntimeCore {
                 elements.push(ElementInfo {
                     backdrop_blur: 0.0, stuck: 0.0,
                     material_fallback: false,
+                    backdrop: crate::ElementBackdrop::Plain, text_rect: None, complex_ink: false,
                     border_color: None,
                     description: None,
                     inset: [0.0; 4],

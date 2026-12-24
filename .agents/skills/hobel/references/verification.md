@@ -12,6 +12,8 @@ Read this reference when writing widget tests, capturing screenshots or motion s
 
 ## Semantic widget tests (`hobel::test::{By, TestApp}`)
 
+For contrast checks, use `ElementInfo.text_rect` (aligned layout bounds), `text_color`, `fill` and `backdrop` from the same frame. Account for `opacity` and `layer_opacity`, which already include ancestors. Don't infer a flat colour when `complex_ink` is true or `backdrop` is `ElementBackdrop::Unknown`.
+
 Debug builds and tests drive the real layout, spring, hit-test, and AccessKit pipeline on a deterministic virtual clock:
 
 ```rust,hobel-skill-check

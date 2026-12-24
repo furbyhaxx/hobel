@@ -599,6 +599,7 @@ pub use render::warm_gpu_with;
 pub use runtime::BackEdge;
 pub use runtime::Cx;
 pub use runtime::DisplayFeature;
+pub use runtime::ElementBackdrop;
 pub use runtime::ElementInfo;
 pub use runtime::Env;
 pub use runtime::FoldOrientation;

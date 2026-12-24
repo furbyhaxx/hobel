@@ -59,6 +59,12 @@ pub struct ElementInfo {
     pub backdrop_blur: f32,
     pub radius: f32,
     pub fill: Color,
+    /// Additional background paint before inherited opacity.
+    pub backdrop: ElementBackdrop,
+    /// Aligned layout bounds of non-secure text, in window points before clipping.
+    pub text_rect: Option<[f32; 4]>,
+    /// Whether the base text colour alone cannot describe the ink.
+    pub complex_ink: bool,
     /// Presented border colour, when this element has a non-zero border width.
     pub border_color: Option<Color>,
     pub text_color: Option<Color>,
@@ -418,25 +424,8 @@ impl RuntimeCore {
                     j = pi;
                 }
                 let secure = n.is_secure();
-                let text_size = (!secure).then(|| {
-                    let spec = n.text.as_deref()?;
-                    if let (Some(r), Some((_, at))) = (&n.run_layout, &spec.cold.advance_in)
-                        && let Some(w) = r.advance(*at, s)
-                    {
-                        return Some([w, crate::text::spec_height(&r.layout, spec.style, s, spec.exact_lines) / s]);
-                    }
-                    let laid = n.text_layout.as_ref()?;
-                    let l = laid.view();
-                    // Parley shapes an empty string as a synthetic space to hold line metrics;
-                    // without inline boxes, an empty text node has zero laid-out width.
-                    let w = if spec.content.is_empty() && spec.cold.inline_boxes.is_empty() {
-                        0.0
-                    } else {
-                        text_width(if spec.wrap { l.width() } else { l.full_width() }) / s
-                    };
-                    let h = l.spec_height(spec.style, s, spec.exact_lines) / s;
-                    Some([w, h])
-                }).flatten();
+                let text_size = if secure { None } else { n.inspected_text_size(s) };
+                let scale = if flight.is_some() { 1.0 } else { self.paint.inh_scratch.get(i).map_or(p.transform.scale.x, |h| h.scale) };
                 Some(ElementInfo {
                     trace_name: n.trace_name,
                     trace_namespace: n.trace_namespace,
@@ -464,11 +453,14 @@ impl RuntimeCore {
                     target: [n.target[0], n.target[1], n.target[2] - n.target[0], n.target[3] - n.target[1]],
                     opacity: flight.map_or_else(|| self.paint.inh_scratch.get(i).map_or(p.opacity, |h| h.opacity), |f| f.target_alpha),
                     layer_opacity: if flight.is_some() { 1.0 } else { self.tree.effective_layer_opacity(i) },
-                    scale: if flight.is_some() { 1.0 } else { self.paint.inh_scratch.get(i).map_or(p.transform.scale.x, |h| h.scale) },
+                    scale,
                     blur: if flight.is_some() { 0.0 } else { self.paint.inh_scratch.get(i).map_or(p.blur, |h| self.paint.inh_cold_of(h).blur) },
                     backdrop_blur: if flight.is_some() || self.host.system_reduced_transparency { 0.0 } else { n.vis.backdrop_blur },
                     radius: p.radius.0[0],
                     fill: self.color(n.id, P_FILL, n.vis.fill),
+                    backdrop: self.element_backdrop(n),
+                    complex_ink: n.text.as_ref().is_some_and(|t| t.has_text_gradient() || !t.spans.is_empty()),
+                    text_rect: text_size.and_then(|size| n.inspected_text_rect(rect, size, scale)),
                     border_color: (n.vis.border_width() > 0.0).then(|| self.color(n.id, P_BORDER, n.vis.border())),
                     text_color: paint_tracks::text_color(n)
                         .map(|c| paint_tracks::group_tint(n, self.color(n.id, P_TEXT, c), group_lit(&self.scene, n, self.paint.inh_scratch.get(i).map_or(0.0, |h| h.group)))),
@@ -547,6 +539,7 @@ impl RuntimeCore {
                     (r.edges()[3].min(c[3]) - r.y.max(c[1])).max(0.0)],
                 revealing: true, in_growing_row: false, scrolling: false, scrolled: [0.0; 2], virtual_extent: false, live_intent: 0, caret: None, edit_range: None, drag_out: false,
                 help: None, description: None, selected: None, level: None, expanded: None, item_selected: false, stuck: 0.0, material_fallback: false,
+                backdrop: ElementBackdrop::Plain, text_rect: None, complex_ink: false,
             });
         }
         self.link_elements(&mut elements);
