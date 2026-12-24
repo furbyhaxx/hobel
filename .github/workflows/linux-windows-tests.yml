@@ -71,7 +71,9 @@ jobs:
         run: >-
           cargo test -p hobel -p hobel-core -p hobel-edit -p hobel-image -p hobel-spell -p hobel-text -p hobel-mermaid -p hobel-kit
           --lib --no-fail-fast
+      # Also after a failure, so one red run shows everything that is broken.
       - name: Run hobel-cli unit and integration tests
+        if: ${{ !cancelled() }}
         run: cargo test -p hobel-cli --all-targets --no-fail-fast
 
   windows-tests:
@@ -92,4 +94,5 @@ jobs:
           cargo test -p hobel -p hobel-core -p hobel-edit -p hobel-image -p hobel-spell -p hobel-text -p hobel-mermaid -p hobel-kit
           --lib --no-fail-fast
       - name: Run hobel-cli unit and integration tests
+        if: ${{ !cancelled() }}
         run: cargo test -p hobel-cli --all-targets --no-fail-fast

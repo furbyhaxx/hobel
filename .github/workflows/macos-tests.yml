@@ -1,12 +1,11 @@
 name: macOS tests
 
 # On a schedule and on request, never per pull request or per push (the owner's decision,
-# 2026-11-12): the test job takes over an hour on a Mac runner, Mac runners are scarce and shared
-# across the organisation, and changes merge straight after their pull request, so a run per
-# change (twice: the pull request, then the push to dev) was mostly cancelled or ignored. Every six
-# hours, `changes` (a Linux job) starts the Mac job only when dev is on a commit no run has tested
-# to the end yet; workflow_dispatch always tests. The Rust file-size check that also ran here
-# runs per pull request in file-size.yml.
+# 2026-11-12): the test job takes the better part of an hour on a Mac runner, and changes merge
+# straight after their pull request, so a run per change (twice: the pull request, then the push to
+# dev) was mostly cancelled or ignored. Every six hours, `changes` (a Linux job) starts the Mac job
+# only when dev is on a commit no run has tested to the end yet; workflow_dispatch always tests. The
+# Rust file-size check that also ran here runs per pull request in file-size.yml.
 on:
   schedule:
     - cron: "41 */6 * * *"
@@ -49,7 +48,7 @@ jobs:
   test:
     needs: changes
     if: needs.changes.outputs.test == 'true'
-    runs-on: blacksmith-6vcpu-macos-latest
+    runs-on: macos-latest
     timeout-minutes: 90
     env:
       # One job per core: serial builds ran past the timeout with no cache, so no cache was ever saved.
@@ -70,7 +69,11 @@ jobs:
           cargo test -p hobel -p hobel-core -p hobel-edit -p hobel-gpu -p hobel-image -p hobel-media -p hobel-spell -p hobel-text -p hobel-mermaid -p hobel-kit
           --features hobel/test-gpu-counters,hobel-gpu/test-gpu-counters,hobel-kit/markdown,hobel-kit/mermaid --no-fail-fast
       # Kept outside the main invocation above so hobel-ref (`libm/force-soft-floats`, `serde/derive`)
-      # and hobel-i18n (`icu_provider/sync`) do not alter the core feature set.
-      - run: cargo test -p hobel-ref
-      - run: cargo test -p hobel-i18n
-      - run: cargo test -p hobel-cli --all-targets --no-fail-fast
+      # and hobel-i18n (`icu_provider/sync`) do not alter the core feature set. They run after a
+      # failure too, so one red run shows everything that is broken.
+      - if: ${{ !cancelled() }}
+        run: cargo test -p hobel-ref
+      - if: ${{ !cancelled() }}
+        run: cargo test -p hobel-i18n
+      - if: ${{ !cancelled() }}
+        run: cargo test -p hobel-cli --all-targets --no-fail-fast
