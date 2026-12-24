@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.37 — 2026-12-24
+
+- On Linux, freed memory goes back to the system after a window rests, however busy the app's other threads are. Hobel checks once whether the app uses glibc's allocator. With busy threads that check was wrong up to 12 times in 100, and the app then kept its freed memory until it quit. The new check doesn't depend on other threads. It also no longer takes 2.5 ms or more on the UI thread when the heap is full of holes. Apps don't need to change anything.
+
 ## v0.0.36 — 2026-12-24
 
 - GitHub now runs Clippy over Hobel's web and Android code as well. Two new aliases run the same checks in a checkout: `cargo lint-web`, and `cargo lint-android --target aarch64-linux-android` with the NDK's compiler set. Apps don't need to change anything.
