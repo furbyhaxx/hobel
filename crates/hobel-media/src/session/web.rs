@@ -22,8 +22,10 @@ const ACTIONS: &[&str] = &[
     "nexttrack",
 ];
 
+type Handler = Closure<dyn FnMut(JsValue)>;
+
 thread_local! {
-    static HANDLERS: RefCell<Vec<Closure<dyn FnMut(JsValue)>>> = const { RefCell::new(Vec::new()) };
+    static HANDLERS: RefCell<Vec<Handler>> = const { RefCell::new(Vec::new()) };
 }
 
 pub(super) struct Native {
@@ -42,7 +44,7 @@ impl Native {
             let closure = Closure::wrap(Box::new(move |details: JsValue| {
                 handle_action(&weak, action_name, details);
             }) as Box<dyn FnMut(JsValue)>);
-            let _ = set_handler.call2(&session, &JsValue::from_str(name), closure.as_ref());
+            set_handler.call2(&session, &JsValue::from_str(name), closure.as_ref()).ok();
             closures.push(closure);
         }
 
@@ -66,36 +68,24 @@ impl Native {
         };
 
         let init = Object::new();
-        let _ = Reflect::set(
-            &init,
-            &JsValue::from_str("title"),
-            &JsValue::from_str(meta.title_str()),
-        );
+        set(&init, "title", &JsValue::from_str(meta.title_str()));
         if let Some(artist) = meta.artist_str() {
-            let _ = Reflect::set(
-                &init,
-                &JsValue::from_str("artist"),
-                &JsValue::from_str(artist),
-            );
+            set(&init, "artist", &JsValue::from_str(artist));
         }
         if let Some(album) = meta.album_str() {
-            let _ = Reflect::set(
-                &init,
-                &JsValue::from_str("album"),
-                &JsValue::from_str(album),
-            );
+            set(&init, "album", &JsValue::from_str(album));
         }
         if let Some(url) = meta.artwork_url_str() {
             let item = Object::new();
-            let _ = Reflect::set(&item, &JsValue::from_str("src"), &JsValue::from_str(url));
+            set(&item, "src", &JsValue::from_str(url));
             let list = Array::new();
             list.push(&item);
-            let _ = Reflect::set(&init, &JsValue::from_str("artwork"), &list);
+            set(&init, "artwork", &list);
         }
 
         let args = Array::of1(&init);
         if let Ok(obj) = Reflect::construct(&ctor, &args) {
-            let _ = Reflect::set(&session, &JsValue::from_str("metadata"), &obj);
+            set(&session, "metadata", &obj);
         }
     }
 
@@ -113,15 +103,11 @@ impl Native {
             MediaPlaybackStatus::Paused => "paused",
             MediaPlaybackStatus::Stopped => "none",
         };
-        let _ = Reflect::set(
-            &session,
-            &JsValue::from_str("playbackState"),
-            &JsValue::from_str(state),
-        );
+        set(&session, "playbackState", &JsValue::from_str(state));
 
         if status == MediaPlaybackStatus::Stopped {
             if let Some(set_pos) = get_fn(&session, "setPositionState") {
-                let _ = set_pos.call0(&session);
+                set_pos.call0(&session).ok();
             }
             return;
         }
@@ -130,22 +116,10 @@ impl Native {
         {
             let pos = Object::new();
             let clamped = position_secs.clamp(0.0, duration);
-            let _ = Reflect::set(
-                &pos,
-                &JsValue::from_str("duration"),
-                &JsValue::from_f64(duration),
-            );
-            let _ = Reflect::set(
-                &pos,
-                &JsValue::from_str("playbackRate"),
-                &JsValue::from_f64(rate),
-            );
-            let _ = Reflect::set(
-                &pos,
-                &JsValue::from_str("position"),
-                &JsValue::from_f64(clamped),
-            );
-            let _ = set_pos.call1(&session, &pos);
+            set(&pos, "duration", &JsValue::from_f64(duration));
+            set(&pos, "playbackRate", &JsValue::from_f64(rate));
+            set(&pos, "position", &JsValue::from_f64(clamped));
+            set_pos.call1(&session, &pos).ok();
         }
     }
 
@@ -159,13 +133,9 @@ impl Native {
         let Some(session) = media_session() else {
             return;
         };
-        let _ = Reflect::set(
-            &session,
-            &JsValue::from_str("playbackState"),
-            &JsValue::from_str("none"),
-        );
+        set(&session, "playbackState", &JsValue::from_str("none"));
         if let Some(set_pos) = get_fn(&session, "setPositionState") {
-            let _ = set_pos.call0(&session);
+            set_pos.call0(&session).ok();
         }
     }
 }
@@ -176,11 +146,15 @@ impl Drop for Native {
             && let Some(set_handler) = get_fn(&session, "setActionHandler")
         {
             for &name in ACTIONS {
-                let _ = set_handler.call2(&session, &JsValue::from_str(name), &JsValue::NULL);
+                set_handler.call2(&session, &JsValue::from_str(name), &JsValue::NULL).ok();
             }
         }
         HANDLERS.with(|slot| slot.borrow_mut().clear());
     }
+}
+
+fn set(target: &JsValue, key: &str, value: &JsValue) {
+    Reflect::set(target, &JsValue::from_str(key), value).ok();
 }
 
 fn handle_action(weak: &Weak<Inner>, name: &str, details: JsValue) {

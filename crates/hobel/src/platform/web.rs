@@ -127,6 +127,8 @@ enum Wake {
 /// inline canvas). `globalThis.HOBEL_CPU_FIRST` (`"0"`/`"off"`, `"only"`, `"auto"`) overrides
 /// `App::cpu_first` without a rebuild.
 type Start = crate::window::WebStart;
+/// A replacement WebGPU device, or why there is none, with the recovery attempt that asked.
+type WebGpuAnswer = (crate::machine::Attempt, Result<gpu::ReadyGpu, String>);
 
 fn cpu_first_asked() -> Option<String> {
     js_sys::Reflect::get(&js_sys::global(), &"HOBEL_CPU_FIRST".into()).ok().and_then(|v| v.as_string())
@@ -268,7 +270,7 @@ struct Browser {
     /// Bounded WebGPU device-loss recovery state machine (`GpuLossPolicy::Recover`).
     webgpu_recovery: (crate::machine::Seq, web_math::gpu_recovery::WebGpuRecovery),
     /// Replacement WebGPU device answered by an async recovery probe, tagged with its `Attempt`.
-    pending_webgpu_recovery: Rc<RefCell<Option<(crate::machine::Attempt, Result<gpu::ReadyGpu, String>)>>>,
+    pending_webgpu_recovery: Rc<RefCell<Option<WebGpuAnswer>>>,
     /// Why the browser lost the GPU device or WebGL2 context, until `lost_device` handles it.
     lost: Rc<RefCell<Option<gpu::Loss>>>,
     /// Active `webglcontextlost` / `webglcontextrestored` listeners once WebGL2 has run on the canvas.

@@ -264,6 +264,7 @@ impl Writer {
                     break;
                 }
             }
+            #[allow(clippy::drop_non_drop, reason = "closing the pipe ends ffmpeg's input; the web's stand-in type has no destructor")]
             drop(stdin);
             let status = child.0.wait().map_err(|e| format!("ffmpeg: {e}"))?;
             match (status.success(), failed) {

@@ -204,7 +204,7 @@ mod web {
 
     impl Drop for WebHistoryHost {
         fn drop(&mut self) {
-            let _ = self.window.remove_event_listener_with_callback(POPSTATE, self.listener.as_ref().unchecked_ref());
+            self.window.remove_event_listener_with_callback(POPSTATE, self.listener.as_ref().unchecked_ref()).ok();
         }
     }
 

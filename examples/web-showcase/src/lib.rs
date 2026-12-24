@@ -152,7 +152,7 @@ pub fn start() {
     #[cfg(target_arch = "wasm32")]
     {
         if let Err(error) = hobel::App::new(spec()).canvas_id("hobel-live").fit_content_height().try_run() {
-            web_sys_log(&format!("{error}"));
+            web_sys_log(&error);
         }
     }
     #[cfg(not(target_arch = "wasm32"))]

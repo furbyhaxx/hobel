@@ -12,6 +12,7 @@ use super::{
 };
 
 /// Outcome of applying a CPU-fallback `WebDrawEvent` to [`Draw`].
+#[allow(clippy::large_enum_variant, reason = "made once per fallback and taken apart at once")]
 pub(super) enum CpuFallbackOutcome {
     /// Moved from `Draw::Gpu` or `Draw::HandingOver` to `Draw::Cpu { reason }`, returning the
     /// detached `GpuSide` for cleanup.
@@ -26,6 +27,7 @@ pub(super) enum CpuFallbackOutcome {
 
 /// Who draws the page's frames, and how far the GPU is (the native CPU-first window's
 /// `SurfaceMode`, with two canvases for its two surfaces).
+#[allow(clippy::large_enum_variant, reason = "one per page")]
 pub(super) enum Draw {
     /// The CPU paints into its canvas under the GPU's, which stays see-through and takes the
     /// input. `reason` names why the page is drawing on the CPU (`CpuReason::PendingGpu` while

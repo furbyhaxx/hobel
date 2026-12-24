@@ -581,7 +581,7 @@ impl Browser {
         crate::marks::mark("web.gpu.asked");
         let features = self.requested_features();
         let canvas_now = self.running.borrow().as_ref().map(|r| (r.size, r.app.rt().srgb_blend()));
-        let srgb_blend = canvas_now.map_or(true, |(_, s)| s);
+        let srgb_blend = canvas_now.is_none_or(|(_, s)| s);
         let reject_software = web_math::gpu_recovery::reject_software_adapters(self.start);
         let (pending, warmed, webgpu_err, proxy, shared) = (
             self.pending.clone(),
@@ -613,7 +613,7 @@ impl Browser {
         }
         let features = self.requested_features();
         let canvas_now = self.running.borrow().as_ref().map(|r| (r.size, r.app.rt().srgb_blend()));
-        let srgb_blend = canvas_now.map_or(true, |(_, s)| s);
+        let srgb_blend = canvas_now.is_none_or(|(_, s)| s);
         let reject_software = web_math::gpu_recovery::reject_software_adapters(self.start);
         let (pending, webgpu_err, proxy, shared) = (
             self.pending.clone(),
@@ -654,6 +654,7 @@ impl Browser {
 /// - WebGL2: when `KHR_parallel_shader_compile` is supported, builds and links the real `Renderer`
 ///   once across browser turns via `pipelines::warm_webgl2` and hands it straight into `gpu_side`;
 ///   otherwise yields a browser macrotask so synchronous `Renderer::try_new` runs in its own task.
+#[allow(clippy::too_many_arguments, reason = "a detached task owns everything it needs")]
 async fn deliver_gpu(
     result: Result<(crate::render::Gpu, wgpu::Surface<'static>), String>,
     canvas_now: Option<((u32, u32), bool)>,

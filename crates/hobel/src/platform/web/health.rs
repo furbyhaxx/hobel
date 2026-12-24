@@ -178,7 +178,7 @@ pub(super) fn watch(
     if let Some(js) = js_device(device) {
         let adapter = gpu_summary(js);
         let log = RefCell::new(ErrorLog::default());
-        let lost_slot: std::rc::Rc<RefCell<Option<Box<dyn FnOnce(String)>>>> = std::rc::Rc::new(RefCell::new(Some(Box::new(lost))));
+        let lost_slot = std::rc::Rc::new(RefCell::new(Some(lost)));
         let on_error = {
             let adapter = adapter.clone();
             let lost_slot = std::rc::Rc::clone(&lost_slot);

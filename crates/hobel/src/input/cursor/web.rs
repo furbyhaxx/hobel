@@ -17,10 +17,13 @@ use crate::cursor::CursorImage;
 use crate::cursor::image::{MAX_ENTRIES, css};
 use crate::platform::web::platform::{object_url, revoke_url, set_cursor};
 
+/// An image, with its CSS and the object URL it holds; `None` for one that isn't a PNG Hobel
+/// takes, logged once.
+type Made = (CursorImage, Option<(String, String)>);
+
 thread_local! {
-    /// The CSS for each image set so far, oldest first, with the object URL it holds; `None` for
-    /// an image that isn't a PNG Hobel takes, logged once.
-    static MADE: RefCell<Vec<(CursorImage, Option<(String, String)>)>> = const { RefCell::new(Vec::new()) };
+    /// Each image set so far, oldest first.
+    static MADE: RefCell<Vec<Made>> = const { RefCell::new(Vec::new()) };
 }
 
 pub(super) fn set(window: &Arc<Window>, image: CursorImage, _scale: f32) {

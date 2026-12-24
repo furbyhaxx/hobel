@@ -45,7 +45,7 @@ pub(super) struct PendingApp {
     pub(super) on_ready: Option<OnWindow>,
     /// `App::on_frame_encoded`, told about each frame the page draws.
     pub(super) on_frame_encoded: Option<crate::frame::encoded::OnFrameEncoded>,
-    pub(super) same_tab_router: Option<Box<dyn Fn(&str) -> bool>>,
+    pub(super) same_tab_router: Option<Box<super::page::Route>>,
     pub(super) on_gpu_fallback: Option<crate::app::OnGpuFallback>,
     pub(super) gpu: Option<crate::render::Gpu>,
     pub(super) compositor_features: wgpu::Features,

@@ -10,6 +10,11 @@ type Start = Box<dyn FnOnce() -> Result<(), String>>;
 type AttachIsland = Box<dyn FnMut(super::islands::PendingIsland) -> Result<(), String>>;
 type CanAttachInline = Box<dyn Fn(Option<&str>, bool, bool) -> Result<bool, String>>;
 
+/// `App::same_tab_router`: routes a link inside the page and says whether it did.
+pub(super) type Route = dyn Fn(&str) -> bool;
+/// A canvas's attributes, `None` for one it didn't have.
+type Attributes = Vec<(&'static str, Option<String>)>;
+
 struct ActiveHost {
     attach: AttachIsland,
     can_attach_inline: CanAttachInline,
@@ -21,7 +26,7 @@ struct Page {
     live: Option<Quitting>,
     /// The app to start once the running one has gone.
     next: Option<(Quitting, Start)>,
-    router: Option<std::rc::Rc<dyn Fn(&str) -> bool>>,
+    router: Option<std::rc::Rc<Route>>,
     host: Option<ActiveHost>,
 }
 
@@ -45,7 +50,7 @@ pub(super) fn start(quitting: Quitting, start: Start) -> Result<(), String> {
 }
 
 /// The event loop for `quitting`'s app started.
-pub(super) fn occupy(quitting: Quitting, router: Option<Box<dyn Fn(&str) -> bool>>) {
+pub(super) fn occupy(quitting: Quitting, router: Option<Box<Route>>) {
     PAGE.with_borrow_mut(|page| { page.live = Some(quitting); page.router = router.map(Into::into); });
 }
 
@@ -73,6 +78,7 @@ pub(super) fn can_attach_inline(canvas_id: Option<&str>, embedded: bool, documen
 
 /// Attaches `island` onto the active page host when one is running and not quitting.
 /// Returns `Err(island)` when no live host exists so the caller can start a fresh island host.
+#[allow(clippy::result_large_err, reason = "the caller gets the island back to start it")]
 pub(super) fn try_attach_island(
     island: super::islands::PendingIsland,
 ) -> Result<Result<(), String>, super::islands::PendingIsland> {
@@ -112,7 +118,7 @@ pub(super) fn route(href: &str) -> bool {
 /// What Hobel changed on the page, to put back when the app ends.
 #[derive(Default)]
 pub(super) struct Borrowed {
-    canvas: Option<(web_sys::HtmlCanvasElement, String, Vec<(&'static str, Option<String>)>)>,
+    canvas: Option<(web_sys::HtmlCanvasElement, String, Attributes)>,
     body: Option<String>,
     title: Option<String>,
 }

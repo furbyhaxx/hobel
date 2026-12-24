@@ -44,6 +44,7 @@ pub(super) async fn warm(device: &wgpu::Device, format: wgpu::TextureFormat) -> 
 
 /// Result of preparing a WebGL2 `Renderer` with `KHR_parallel_shader_compile`.
 #[cfg(feature = "webgl")]
+#[allow(clippy::large_enum_variant, reason = "made once per page and taken apart at once")]
 pub(super) enum WebGlWarm {
     /// Extension unavailable: caller should create the renderer synchronously in `gpu_side`.
     Unsupported,

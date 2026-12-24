@@ -120,18 +120,18 @@ fn shape(run: &PlatformText<'_>, out: &mut Vec<PlatformGlyph>) {
         let id = (whole && !word.is_empty()).then(|| unit(word));
         let carrier = if run.rtl { inked.saturating_sub(1) } else { 0 };
         let mut before = 0.0f32;
-        for i in 0..inked {
+        for (i, &grapheme) in graphemes.iter().enumerate().take(inked) {
             let width = widths.get(i).map_or(before, |&w| w as f32);
             let id = match id {
                 Some(id) if i == carrier => id,
                 Some(_) => BLANK,
-                None => unit(&run.text[graphemes[i] as usize..end_of(first + i + 1, run.graphemes).min(word_end)]),
+                None => unit(&run.text[grapheme as usize..end_of(first + i + 1, run.graphemes).min(word_end)]),
             };
             out.push(PlatformGlyph { id, advance: width - before, x_offset: 0.0 });
             before = width;
         }
-        for i in inked..graphemes.len() {
-            let space = &run.text[graphemes[i] as usize..end_of(first + i + 1, run.graphemes).min(end)];
+        for (i, &grapheme) in graphemes.iter().enumerate().skip(inked) {
+            let space = &run.text[grapheme as usize..end_of(first + i + 1, run.graphemes).min(end)];
             let ends = [space.encode_utf16().count() as u32];
             let width = measure_prefixes(&font, space, run.rtl, lang, &ends).first().copied().unwrap_or(0.0) as f32;
             out.push(PlatformGlyph { id: BLANK, advance: width, x_offset: 0.0 });

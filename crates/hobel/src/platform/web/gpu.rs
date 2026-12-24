@@ -650,7 +650,7 @@ impl Readback {
                 for y in 0..h as usize {
                     let g = &gpu[y * row as usize..y * row as usize + w as usize * 4];
                     let c = &cpu[y * w as usize * 4..(y + 1) * w as usize * 4];
-                    for (x, (p, q)) in c.chunks_exact(4).zip(g.chunks_exact(4)).enumerate() {
+                    for (x, (p, q)) in c.as_chunks::<4>().0.iter().zip(g.as_chunks::<4>().0).enumerate() {
                         let q = if rgba { [q[2], q[1], q[0]] } else { [q[0], q[1], q[2]] };
                         let d = p[..3].iter().zip(&q).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0);
                         if d > 1 {
