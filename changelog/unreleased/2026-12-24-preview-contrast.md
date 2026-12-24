@@ -1,1 +1,0 @@
-- `hobel preview --snapshot` now checks text and widget labels against rendered backgrounds, including gradients, translucent layers and overlays. Findings below 4.5:1 name both colours. The check flags invisible text and unknown colours, and skips disabled controls. Add `--tree` to see passing colours and ratios too.

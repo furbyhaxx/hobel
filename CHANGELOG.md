@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.38 — 2026-12-24
+
+- `hobel preview --snapshot` now checks text and widget labels against rendered backgrounds, including gradients, translucent layers and overlays. Findings below 4.5:1 name both colours. The check flags invisible text and unknown colours, and skips disabled controls. Add `--tree` to see passing colours and ratios too.
+
 ## v0.0.37 — 2026-12-24
 
 - On Linux, freed memory goes back to the system after a window rests, however busy the app's other threads are. Hobel checks once whether the app uses glibc's allocator. With busy threads that check was wrong up to 12 times in 100, and the app then kept its freed memory until it quit. The new check doesn't depend on other threads. It also no longer takes 2.5 ms or more on the UI thread when the heap is full of holes. Apps don't need to change anything.
