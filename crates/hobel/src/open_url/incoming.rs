@@ -217,7 +217,7 @@ impl Inbox<String> {
     /// Discards any cold-start links left over after the initial Android pages were registered.
     #[cfg(any(target_os = "android", test))]
     pub(crate) fn settle_urls(&self) {
-        self.settle(&NativeUrl);
+        self.settle(&ActivityUrl);
     }
 
     /// The links the app was launched with, ahead of any that arrived since.
@@ -242,7 +242,7 @@ impl Inbox<String> {
         hook: OnOpenUrl<S>,
         handle: AppHandle<S>,
     ) -> Option<Listening<String>> {
-        self.listen_hook(hook, handle, &NativeUrl)
+        self.listen_hook(hook, handle, &ActivityUrl)
     }
 
     fn listen_hook<S: 'static>(
@@ -343,6 +343,18 @@ impl Glue for NativeUrl {
     fn handled_elsewhere(&self) -> bool { platform::handled_elsewhere() }
     fn install(&self) -> bool { platform::install() }
     fn remove(&self) { platform::remove() }
+}
+
+/// The Android activity hands links over itself, so there is no system handler to install. Its
+/// pages are also tested on desktops, and a Mac's own handler refuses off the main thread.
+#[cfg(any(target_os = "android", test))]
+struct ActivityUrl;
+
+#[cfg(any(target_os = "android", test))]
+impl Glue for ActivityUrl {
+    fn handled_elsewhere(&self) -> bool { false }
+    fn install(&self) -> bool { true }
+    fn remove(&self) {}
 }
 
 struct NativeFiles;
