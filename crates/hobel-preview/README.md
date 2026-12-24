@@ -54,7 +54,11 @@ fn main() {
 
 `text contrast 1.16:1 is below 4.5:1 (text #eeeeee, background #ffffff): "Sample"` means the letters are too close to white. Darken the text or change its background, then check again. The finding points to the owning JSX element, including a button whose label the widget draws. It appears with or without `--tree`.
 
-The check blends translucent colours in sRGB and looks for the lowest contrast across the label on a linear or radial gradient. It uses the layout bounds, not glyph pixels. A tree entry's `contrast` gives `foreground`, `background` and the unrounded `ratio`, even for passing labels. An unresolved colour (for example, mixed ink in rich text or overlapping translucent gradients) and its ratio are `null`; the finding says `unknown` rather than guessing.
+The renderer paints the settled frame three more ways: without text, with solid ink over each label’s layout bounds, and with a contrasting marker that reveals which pixels are covered. These bounds may include empty space after a short wrapped line. The colours include gradients, overlapping layers and group opacity. The check uses the second percentile of contrast across exposed pixels, so isolated edges don’t dominate. It ignores intentional fades at truncation and scroll edges. If the ink matches its background, the finding says “text cannot be seen”.
+
+The check skips disabled controls and labels clipped away or fully covered by paint or a later label’s layout box. Inspect rotated and blurred text by eye: a solid rectangle cannot measure how readable a blurred glyph is. A backdrop blur overlapping even part of a label excludes that label.
+
+A tree entry’s `contrast` gives `foreground`, `background` and the unrounded `ratio`, even for passing labels. An unresolved colour (for example, multicolour runs or text with glyph effects) and its ratio are `null`; the finding says `unknown` rather than guessing.
 
 ### Pick a JSX element
 
