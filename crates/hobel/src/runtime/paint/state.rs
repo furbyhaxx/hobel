@@ -15,6 +15,8 @@ pub(crate) struct PaintState {
     pub(crate) drawn: Vec<[f32; 4]>,
     /// Gamma-space (sRGB) blending for translucent fills, shadows and blurs (on by default).
     pub(in crate::runtime) srgb_blend: bool,
+    pub(in crate::runtime) text_inspection: Option<TextInspection>,
+    pub(in crate::runtime) inspected_ink: HashMap<usize, InspectedInk>,
     /// The shell shows native views for the first `max_native_materials` of `materials`; their
     /// elements skip their fill and cut their shadows out of their interior.
     pub(super) native_materials: bool,
@@ -172,6 +174,8 @@ impl PaintState {
             inh_cold: Vec::new(),
             drawn: Vec::new(),
             srgb_blend: true,
+            text_inspection: None,
+            inspected_ink: HashMap::default(),
             native_materials: false,
             wayland_blur_materials: false,
             #[cfg(any(test, all(target_os = "windows", feature = "windows-system-material")))]

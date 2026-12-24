@@ -63,8 +63,8 @@ impl Default for ElementInfo {
             item_selected: false,
             stuck: 0.0,
             material_fallback: false,
-            backdrop: crate::ElementBackdrop::Plain,
-            text_rect: None,
+            disabled: false,
+            inspected_ink: None,
             complex_ink: false,
         }
     }

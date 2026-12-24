@@ -59,11 +59,12 @@ pub struct ElementInfo {
     pub backdrop_blur: f32,
     pub radius: f32,
     pub fill: Color,
-    /// Additional background paint before inherited opacity.
-    pub backdrop: ElementBackdrop,
-    /// Aligned layout bounds of non-secure text, in window points before clipping.
-    pub text_rect: Option<[f32; 4]>,
-    /// Whether the base text colour alone cannot describe the ink.
+    /// Whether this element or an ancestor is disabled.
+    pub disabled: bool,
+    /// Clipped text edges in device pixels and paint order after a marker inspection.
+    #[doc(hidden)]
+    pub inspected_ink: Option<InspectedInk>,
+    /// Whether gradients, glyph effects or coloured spans rule out one ink colour.
     pub complex_ink: bool,
     /// Presented border colour, when this element has a non-zero border width.
     pub border_color: Option<Color>,
@@ -458,9 +459,10 @@ impl RuntimeCore {
                     backdrop_blur: if flight.is_some() || self.host.system_reduced_transparency { 0.0 } else { n.vis.backdrop_blur },
                     radius: p.radius.0[0],
                     fill: self.color(n.id, P_FILL, n.vis.fill),
-                    backdrop: self.element_backdrop(n),
-                    complex_ink: n.text.as_ref().is_some_and(|t| t.has_text_gradient() || !t.spans.is_empty()),
-                    text_rect: text_size.and_then(|size| n.inspected_text_rect(rect, size, scale)),
+                    disabled: self.node_disabled(i),
+                    complex_ink: n.text.as_ref().is_some_and(|t| t.has_text_gradient() || t.has_glyph_effects()
+                        || t.spans.iter().any(|span| span.color.is_some() || span.bg.is_some())),
+                    inspected_ink: if secure { None } else { self.paint.inspected_ink.get(&i).copied() },
                     border_color: (n.vis.border_width() > 0.0).then(|| self.color(n.id, P_BORDER, n.vis.border())),
                     text_color: paint_tracks::text_color(n)
                         .map(|c| paint_tracks::group_tint(n, self.color(n.id, P_TEXT, c), group_lit(&self.scene, n, self.paint.inh_scratch.get(i).map_or(0.0, |h| h.group)))),
@@ -539,7 +541,7 @@ impl RuntimeCore {
                     (r.edges()[3].min(c[3]) - r.y.max(c[1])).max(0.0)],
                 revealing: true, in_growing_row: false, scrolling: false, scrolled: [0.0; 2], virtual_extent: false, live_intent: 0, caret: None, edit_range: None, drag_out: false,
                 help: None, description: None, selected: None, level: None, expanded: None, item_selected: false, stuck: 0.0, material_fallback: false,
-                backdrop: ElementBackdrop::Plain, text_rect: None, complex_ink: false,
+                disabled: false, inspected_ink: None, complex_ink: false,
             });
         }
         self.link_elements(&mut elements);

@@ -14,8 +14,8 @@ use crate::{
     ViewportPlatform, builtin_widgets,
 };
 
-use crate::contrast::Background;
 pub use crate::contrast::Contrast;
+use crate::contrast::Samples;
 
 /// One authored element in layout order. Coordinates are logical points, not pixels.
 #[derive(Serialize)]
@@ -170,8 +170,8 @@ pub fn capture(
             },
         };
         match engine.write(&mut rt, vp, &path) {
-            Ok((width, height)) => {
-                let elements = analyse(&rt, vp, &size, &mut report.findings);
+            Ok((width, height, mut samples)) => {
+                let elements = analyse(&mut samples, &rt, vp, &size, &mut report.findings);
                 for element in &elements {
                     if !modules.contains(&element.source.file) {
                         modules.insert(element.source.file.clone());
@@ -254,7 +254,7 @@ impl Engine {
         rt: &mut Runtime<Screen>,
         vp: Viewport,
         path: &Path,
-    ) -> Result<(u32, u32), Finding> {
+    ) -> Result<(u32, u32, Samples), Finding> {
         let (w, h) = (
             (vp.w * vp.scale).round() as u32,
             (vp.h * vp.scale).round() as u32,
@@ -279,11 +279,13 @@ impl Engine {
             .render_runtime_to_offscreen(device, &self.gpu.queue, &target, rt);
         write_png(path, w, h, &target.read(device))
             .map_err(|e| Finding::error("capture", format!("{}: {e}", path.display())))?;
-        Ok((w, h))
+        let samples = Samples::capture(&self.gpu, &mut self.renderer, &target, rt);
+        Ok((w, h, samples))
     }
 }
 
 fn analyse(
+    samples: &mut Samples,
     rt: &Runtime<Screen>,
     vp: Viewport,
     size: &str,
@@ -293,18 +295,10 @@ fn analyse(
     let nodes = rt.elements();
     let mut tree = Vec::<Element>::with_capacity(origins.len());
     let mut owners = Vec::<Option<usize>>::with_capacity(nodes.len());
-    let mut backgrounds = Vec::with_capacity(nodes.len());
-    let clear = Background::clear(rt.clear_color());
     let mut interactive = Vec::with_capacity(origins.len());
     let mut overflow = Vec::with_capacity(origins.len());
-    for node in &nodes {
+    for (node, contrast) in nodes.iter().zip(samples.measure(&nodes)) {
         let parent = node.parent.and_then(|p| owners.get(p).copied().flatten());
-        let background = node
-            .parent
-            .and_then(|p| backgrounds.get(p).copied())
-            .unwrap_or(clear)
-            .paint(node);
-        backgrounds.push(background);
         let owner = if let Some(origin) = origins.get(node.path.as_str()) {
             let key_path = crate::Picked::path_in(&node.path, rt.state.0.key());
             tree.push(Element {
@@ -358,7 +352,7 @@ fn analyse(
             overflow[i][0] = overflow[i][0].max(w - node.rect[2]);
             overflow[i][1] = overflow[i][1].max(h - node.rect[3]);
         }
-        if let Some(pair) = background.contrast(node) {
+        if let Some(pair) = contrast {
             if let Some(mut message) = pair.issue() {
                 if let Some(text) = node.text.as_deref() {
                     message.push_str(": \"");

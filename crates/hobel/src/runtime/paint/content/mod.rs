@@ -47,6 +47,7 @@ pub(in crate::runtime) struct LeafBox {
     pub gliding: bool,
     /// Refused for rotation slot recording because the icon isolates itself or sits in a cached/turned layer.
     pub rot_in_layer: bool,
+    pub turned: bool,
     /// Eligible to record a `LoopKind::Rotation` leaf slot for `Runtime::loop_step`.
     pub rot_eligible: bool,
     pub caret: Option<[f32; 4]>,

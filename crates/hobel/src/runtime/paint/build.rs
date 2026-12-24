@@ -9,6 +9,7 @@ pub(in crate::runtime) mod subtree;
 
 impl RuntimeCore {
     pub(in crate::runtime) fn build(&mut self) -> bool {
+        if !self.paint.inspected_ink.is_empty() { self.paint.inspected_ink.clear(); }
         let (_paint_time, _blend) = (crate::frame::profile::Scope::new(crate::frame::profile::Phase::Paint), crate::theme::scope(self.paint.srgb_blend));
         let s = self.env.scale;
         let snap_px = |v: f32| grid(v, s) * s;
@@ -672,7 +673,7 @@ impl RuntimeCore {
                 i, s, now, p: &p, pinh: &pinh, pcold: &pcold, r, r_exact: r_paint_exact, radii, w, h, sc,
                 scale_target: p_scale_tracked.then_some(scale_target),
                 m, effective_opacity, paint_own, hairline_alpha, mark, visible, dissolve,
-                additive_parent, is_flight, allow_cache: true, own_turn,
+                additive_parent, is_flight, allow_cache: self.paint.text_inspection.is_none(), own_turn,
                 node_turn: node_turn.as_ref(),
                 next, scale_motion, vp, paint_state_hash, glyph_count,
                 clip: &mut clip,

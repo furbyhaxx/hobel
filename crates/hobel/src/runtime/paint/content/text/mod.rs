@@ -178,10 +178,33 @@ impl RuntimeCore {
                 self.paint.text_rows.insert(n.id, (leaf.rows.start, leaf.rows.end));
             }
         }
-        self.paint_text_decorations(&mut leaf, &link_fx);
-        self.paint_selectable_text(&mut leaf, sel_ranges, mark_ranges);
-        self.paint_text_glyphs(&leaf, &link_fx, glyph_count);
-        self.paint_text_carets(&leaf);
+        match self.paint.text_inspection {
+            None => {
+                self.paint_text_decorations(&mut leaf, &link_fx);
+                self.paint_selectable_text(&mut leaf, sel_ranges, mark_ranges);
+                self.paint_text_glyphs(&leaf, &link_fx, glyph_count);
+                self.paint_text_carets(&leaf);
+            }
+            Some(_) if b.turned => {}
+            Some(mode) => {
+                if let Some([w, h]) = self.tree.nodes[i].inspected_text_size(s) {
+                    // Full-coverage inspection ink: the rectangle itself must not add edge antialiasing.
+                    let [x, y] = origin.map(f32::round);
+                    let rect = [x, y, (origin[0] + w * s * tk).round() - x, (origin[1] + h * s * tk).round() - y];
+                    let ink = match mode {
+                        TextInspection::Background => Color::TRANSPARENT,
+                        TextInspection::Ink => color,
+                        TextInspection::Marker => {
+                            let bounds = [origin[0], origin[1], origin[0] + w * s * tk, origin[1] + h * s * tk];
+                            let order = self.paint.inspected_ink.len();
+                            self.paint.inspected_ink.insert(i, InspectedInk { bounds: intersect(bounds, clip), order, blurred: false });
+                            if color.g < 0.214 { Color::WHITE } else { Color::BLACK }.alpha(color.a)
+                        }
+                    };
+                    self.instances.push(rect_inst(rect, premul(ink, o, srgb), 0.0, clip, fade));
+                }
+            }
+        }
         if let Some(at) = leaf.inline_image_wake {
             self.wake_clock(now).arm_image_wake(&mut self.paint, &mut self.motion, at);
         }

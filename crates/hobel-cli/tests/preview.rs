@@ -237,14 +237,14 @@ mod snapshots {
         let folder = Folder::new(
             "snapshot-contrast",
             r##"export default {render(){return (
-<col key="page" fill="#ffffff">
+<col key="page" fill="#ffffff" gap={12}>
   <text key="low" color="#eeeeee">Sample</text>
   <button key="submit" variant="primary" fill="#2563eb" label="Sign in" />
   <text key="pass" color="#000000">Readable</text>
   <text key="gradient" gradient={["#000000","#ffffff","#000000"]} color="#ffffff">Gradient</text>
   <rich key="mixed">Plain { { text: "red", color: "#ff0000" } }</rich>
   <col key="dim" opacity={0.25}><text key="faded" color="#000000">Faded</text></col>
-  <button key="muted" variant="primary" opacity={0.1} label="Cancel" />
+  <button key="muted" variant="primary" disabled={true} label="Cancel" />
 </col>);}};"##,
         )?;
         let mut expected = None;
@@ -272,13 +272,15 @@ mod snapshots {
             );
             assert!(issue(5).is_none(), "{report}");
             assert!(
-                issue(6)
-                    .is_some_and(|f| f["message"].as_str().is_some_and(|m| m.contains("1.00:1"))),
+                issue(6).is_some_and(|f| f["message"]
+                    .as_str()
+                    .is_some_and(|m| m.starts_with("text contrast 1.")
+                        && m.contains("text #ffffff, background #"))),
                 "{report}"
             );
             assert!(
                 issue(7).is_some_and(|f| f["message"].as_str().is_some_and(
-                    |m| m.starts_with("text contrast unknown (text unknown, background #ffffff): ")
+                    |m| m.starts_with("text contrast unknown (text unknown, background unknown): ")
                 )),
                 "{report}"
             );
@@ -288,13 +290,7 @@ mod snapshots {
                     .is_some_and(|m| m.contains("text #bfbfbf"))),
                 "{report}"
             );
-            assert!(
-                issue(9).is_some_and(|f| f["key_path"] == json!(["page", "muted"])
-                    && f["message"]
-                        .as_str()
-                        .is_some_and(|m| m.contains("\"Cancel\"") && m.contains("background #"))),
-                "{report}"
-            );
+            assert!(issue(9).is_none(), "{report}");
             let nodes = &report["pictures"][0]["tree"];
             if tree {
                 let button = &nodes[2];
@@ -305,8 +301,15 @@ mod snapshots {
                     .as_f64()
                     .ok_or_else(|| format!("missing button paint: {report}"))?;
                 assert_eq!(pair["foreground"], "#ffffff");
-                assert_eq!(pair["background"], "#4d80ef");
-                assert!((ratio - 3.73).abs() < 0.005, "{report}");
+                let bg =
+                    hobel::color::hex(pair["background"].as_str().ok_or("missing ink backdrop")?)
+                        .ok_or("invalid background colour")?;
+                let expected_ratio = 1.05 / (0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b + 0.05);
+                assert!(
+                    (ratio - f64::from(expected_ratio)).abs() < 0.0001,
+                    "{report}"
+                );
+                assert!((3.65..3.9).contains(&ratio), "{report}");
                 assert_eq!(
                     issue(4).ok_or("missing button finding")?["key_path"],
                     button["key_path"]

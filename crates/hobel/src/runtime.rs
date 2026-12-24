@@ -227,7 +227,7 @@ pub(crate) use cx::CxCore;
 pub(crate) use cx::caret_of;
 use cx::COMMITS;
 pub use display_features::{DisplayFeature, FoldOrientation, FoldPosture};
-pub use element_paint::ElementBackdrop;
+pub use element_paint::{InspectedInk, TextInspection};
 pub use elements::{ElementInfo, MatchedHandover, Pose, ResolvedTextStyle};
 pub use panic_recovery::{PanicPhase, PanicReport};
 pub use pick::{Pick, Picked};

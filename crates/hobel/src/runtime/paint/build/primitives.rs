@@ -566,6 +566,7 @@ impl RuntimeCore {
                 origin_pt,
                 shape_size,
                 direct_turn: direct_shape_turn,
+                turned,
                 rigid: [pinh.rigid[0] * s, pinh.rigid[1] * s + pcold.snap_phase],
                 snaps,
                 radii,

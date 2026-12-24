@@ -2,6 +2,20 @@
 //! and retained paint state.
 use super::*;
 
+impl<S: 'static> Runtime<S> {
+    /// Repaint the current poses without advancing clocks, layout or application state.
+    /// Only for disposable offscreen runtimes: replaces the prepared frame.
+    #[doc(hidden)]
+    pub fn inspect_text_paint(&mut self, mode: TextInspection) {
+        let core = self.core_mut();
+        core.paint.text_inspection = Some(mode);
+        core.paint.keep.off_once = true;
+        core.build();
+        core.paint.keep.off_once = true;
+        core.paint.text_inspection = None;
+    }
+}
+
 pub(super) mod bands;
 pub(super) mod blend;
 pub(super) mod border;

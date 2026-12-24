@@ -1,10 +1,9 @@
 //! Snapshot contrast in the offscreen renderer's premultiplied sRGB blend space.
 
-use hobel::color::{over, srgb_decode};
-use hobel::{Color, ElementBackdrop, ElementInfo};
+use hobel::color::srgb_decode;
+use hobel::{Color, ElementInfo};
 use serde::{Serialize, Serializer};
 
-type Paint = [f32; 4];
 const AA: f32 = 4.5;
 
 /// Effective sRGB colours at the least legible point of a text layout.
@@ -30,11 +29,14 @@ fn serialize_color<S: Serializer>(color: &Option<Color>, serializer: S) -> Resul
     color.map(hex).serialize(serializer)
 }
 
-fn opaque([r, g, b, a]: Paint) -> Option<Color> {
-    (a >= 1.0).then(|| Color {
-        r: srgb_decode(r),
-        g: srgb_decode(g),
-        b: srgb_decode(b),
+fn opaque(pixel: &[u8]) -> Option<Color> {
+    static LINEAR: std::sync::LazyLock<[f32; 256]> =
+        std::sync::LazyLock::new(|| std::array::from_fn(|v| srgb_decode(v as f32 / 255.0)));
+    let channel = |v: u8| LINEAR[usize::from(v)];
+    (pixel[3] == 255).then(|| Color {
+        r: channel(pixel[0]),
+        g: channel(pixel[1]),
+        b: channel(pixel[2]),
         a: 1.0,
     })
 }
@@ -60,6 +62,9 @@ impl Contrast {
     pub(crate) fn issue(&self) -> Option<String> {
         let prefix = match self.ratio {
             Some(ratio) if ratio >= AA => return None,
+            Some(ratio) if self.foreground == self.background => {
+                format!("text contrast {ratio:.2}:1: text cannot be seen against this background")
+            }
             Some(ratio) if ratio >= AA - 0.005 => {
                 format!("text contrast {ratio}:1 is below {AA}:1")
             }
@@ -75,186 +80,132 @@ impl Contrast {
     }
 }
 
-/// A uniform undercoat, at most one varying layer, then any uniform overlays.
-#[derive(Clone, Copy)]
-pub(crate) struct Background<'a> {
-    base: Paint,
-    gradient: Option<&'a ElementInfo>,
-    overlay: Paint,
+pub(crate) struct Samples {
+    width: usize,
+    height: usize,
+    marker: Vec<u8>,
+    background: Vec<u8>,
+    ink: Vec<u8>,
+    ranks: std::collections::BinaryHeap<(u32, usize)>,
 }
 
-fn opacity(node: &ElementInfo) -> f32 {
-    node.opacity * node.layer_opacity
-}
+impl Samples {
+    pub(crate) fn capture<S: 'static>(
+        gpu: &hobel::render::Gpu,
+        renderer: &mut hobel::render::Renderer,
+        target: &hobel::render::Offscreen,
+        rt: &mut hobel::Runtime<S>,
+    ) -> Self {
+        let mut paint = |mode| {
+            rt.inspect_text_paint(mode);
+            renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, target, rt);
+            target.read(&gpu.device)
+        };
+        let background = paint(hobel::TextInspection::Background);
+        let ink = paint(hobel::TextInspection::Ink);
+        let marker = paint(hobel::TextInspection::Marker);
+        Self::new(target.width, target.height, background, ink, marker)
+    }
 
-fn flatten_sheen(node: &ElementInfo) -> bool {
-    matches!(node.backdrop, ElementBackdrop::Vertical(_))
-        && node.fill.a >= 1.0
-        && opacity(node) < 1.0
-}
-
-impl<'a> Background<'a> {
-    pub(crate) fn clear(base: Paint) -> Self {
+    fn new(width: u32, height: u32, background: Vec<u8>, ink: Vec<u8>, marker: Vec<u8>) -> Self {
         Self {
-            base,
-            gradient: None,
-            overlay: [0.0; 4],
+            width: width as usize,
+            height: height as usize,
+            marker,
+            background,
+            ink,
+            ranks: std::collections::BinaryHeap::new(),
         }
     }
 
-    pub(crate) fn paint(mut self, node: &'a ElementInfo) -> Self {
-        let alpha = opacity(node);
-        if node.backdrop_blur > 0.0 {
-            self = Self::clear([0.0; 4]);
-        }
-        let fill = if flatten_sheen(node) {
-            [0.0; 4]
-        } else {
-            node.fill.premul_srgb(alpha)
-        };
-        if fill[3] >= 1.0 || self.gradient.is_none() {
-            self = Self::clear(over(fill, self.base));
-        } else {
-            self.overlay = over(fill, self.overlay);
-        }
-        let stops: &[_] = match &node.backdrop {
-            ElementBackdrop::Plain => return self,
-            ElementBackdrop::Unknown => return Self::clear([0.0; 4]),
-            ElementBackdrop::Vertical(stops) => stops,
-            ElementBackdrop::Linear { stops, .. } | ElementBackdrop::Radial { stops, .. } => stops,
-        };
-        if self.gradient.is_some() {
-            self = Self::clear([0.0; 4]);
-        }
-        if self.base[3] < 1.0 && (alpha < 1.0 || stops.iter().any(|(_, c)| c.a < 1.0)) {
-            return Self::clear([0.0; 4]);
-        }
-        self.gradient = Some(node);
-        self
+    fn pair(&self, offset: usize) -> Contrast {
+        Contrast::new(
+            opaque(&self.ink[offset..]),
+            opaque(&self.background[offset..]),
+        )
     }
 
-    pub(crate) fn contrast(self, node: &ElementInfo) -> Option<Contrast> {
-        if node.text.as_deref()?.trim().is_empty() || opacity(node) == 0.0 {
+    pub(crate) fn measure(&mut self, nodes: &[ElementInfo]) -> Vec<Option<Contrast>> {
+        let mut labels: Vec<_> = nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(i, node)| node.inspected_ink.map(|ink| (ink.order, i)))
+            .collect();
+        labels.sort_unstable();
+        let mut results: Vec<_> = (0..nodes.len()).map(|_| None).collect();
+        // A marker pixel belongs only to the last label drawn there.
+        let mut claimed = vec![0_u64; (self.width * self.height).div_ceil(64)];
+        for (_, i) in labels.into_iter().rev() {
+            results[i] = self.contrast(&nodes[i], &mut claimed);
+        }
+        results
+    }
+
+    fn contrast(&mut self, node: &ElementInfo, claimed: &mut [u64]) -> Option<Contrast> {
+        let probe = node.inspected_ink?;
+        let [x, y, x1, y1] = probe.bounds;
+        // A fractional boundary pixel can include the next row's background or ink.
+        let (left, right) = (x.ceil() as usize, (x1.floor() as usize).min(self.width));
+        let (top, bottom) = (y.ceil() as usize, (y1.floor() as usize).min(self.height));
+        if left >= right || top >= bottom {
             return None;
         }
-        let ink = node
-            .text_color
-            .filter(|_| !node.complex_ink)
-            .map(|c| c.premul_srgb(opacity(node)));
-        let Some(layer) = self.gradient else {
-            return Some(Contrast::new(
-                ink.and_then(|c| opaque(over(c, self.base))),
-                opaque(self.base),
-            ));
-        };
-        let unresolved = || Contrast::new(ink.and_then(opaque), None);
-        let (Some(ink), Some(bounds)) = (ink, node.text_rect) else {
-            return Some(unresolved());
-        };
-        let Some((stops, lo, hi)) = interval(layer, bounds, node.visible) else {
-            return Some(unresolved());
-        };
-        let paint = |c: Color| {
-            let stop = if flatten_sheen(layer) {
-                over(c.premul_srgb(1.0), layer.fill.premul_srgb(1.0)).map(|v| v * opacity(layer))
-            } else {
-                c.premul_srgb(opacity(layer))
-            };
-            over(self.overlay, over(stop, self.base))
-        };
-        let mut best = None;
-        for pair in stops.windows(2) {
-            let [(a, x), (b, y)] = [pair[0], pair[1]];
-            if b < lo || a > hi {
-                continue;
+        let exempt = node.disabled
+            || node.blur > 0.
+            || probe.blurred
+            || node.text.as_deref().is_none_or(|s| s.trim().is_empty());
+        let mut unresolved = None;
+        self.ranks.clear();
+        // Retain only the lowest 2% of the rectangle, even for a full-screen label.
+        let limit = (right - left) * (bottom - top) / 50 + 1;
+        let mut count = 0;
+        for row in top..bottom {
+            for col in left..right {
+                let pixel = row * self.width + col;
+                let word = &mut claimed[pixel / 64];
+                let mask = 1_u64 << (pixel % 64);
+                if *word & mask != 0 {
+                    continue;
+                }
+                let offset = pixel * 4;
+                if self.ink[offset..offset + 4] == self.marker[offset..offset + 4] {
+                    continue;
+                }
+                *word |= mask;
+                if exempt || unresolved.is_some() {
+                    continue;
+                }
+                if node.complex_ink {
+                    unresolved = Some(Contrast::new(None, None));
+                    continue;
+                }
+                let pair = self.pair(offset);
+                let Some(ratio) = pair.ratio else {
+                    unresolved = Some(pair);
+                    continue;
+                };
+                count += 1;
+                // Positive finite ratios have the same bit order as their numeric order.
+                let item = (ratio.to_bits(), offset);
+                if self.ranks.len() < limit {
+                    self.ranks.push(item);
+                } else if let Some(mut largest) = self.ranks.peek_mut()
+                    && item < *largest
+                {
+                    *largest = item;
+                }
             }
-            let (left, right) = (paint(x), paint(y));
-            if a == b {
-                consider(&mut best, ink, left);
-                consider(&mut best, ink, right);
-            } else {
-                let at = |t: f32| mix(left, right, ((t - a) / (b - a)).clamp(0.0, 1.0));
-                worst(&mut best, ink, at(lo), at(hi), 0);
-            }
         }
-        Some(best.unwrap_or_else(unresolved))
-    }
-}
-
-type Interval<'a> = (&'a [(f32, Color)], f32, f32);
-
-fn interval(
-    layer: &ElementInfo,
-    [x, y, w, h]: [f32; 4],
-    [vx, vy, vw, vh]: [f32; 4],
-) -> Option<Interval<'_>> {
-    let [ox, oy, width, height] = layer.rect;
-    let (x0, x1) = (x.max(vx) - ox, (x + w).min(vx + vw) - ox);
-    let (y0, y1) = (y.max(vy) - oy, (y + h).min(vy + vh) - oy);
-    if x1 <= x0 || y1 <= y0 {
-        return None;
-    }
-    let (stops, lo, hi): Interval<'_> = match &layer.backdrop {
-        ElementBackdrop::Vertical(stops) => (stops, y0 / height, y1 / height),
-        ElementBackdrop::Linear { angle, stops } => {
-            let (dx, cos) = angle.sin_cos();
-            let dy = -cos;
-            let span = dx.abs() * width + dy.abs() * height;
-            let mid = 0.5 + (dx * (x0 + x1 - width) + dy * (y0 + y1 - height)) / (2.0 * span);
-            let reach = (dx.abs() * (x1 - x0) + dy.abs() * (y1 - y0)) / (2.0 * span);
-            (stops, mid - reach, mid + reach)
+        if unresolved.is_some() {
+            return unresolved;
         }
-        ElementBackdrop::Radial {
-            center,
-            radius,
-            stops,
-        } => {
-            let (cx, cy) = (center[0] * width, center[1] * height);
-            let distance = |x: f32, y: f32| (x / radius[0]).hypot(y / radius[1]) / layer.scale;
-            let lo = distance(cx - cx.clamp(x0, x1), cy - cy.clamp(y0, y1));
-            let hi = distance(
-                (cx - x0).abs().max((cx - x1).abs()),
-                (cy - y0).abs().max((cy - y1).abs()),
-            );
-            (stops, lo, hi)
+        // Exclude covered pixels from the percentile. If none remain, the label is covered.
+        while self.ranks.len() > count / 50 + 1 {
+            self.ranks.pop();
         }
-        _ => return None,
-    };
-    Some((stops, lo.clamp(0.0, 1.0), hi.clamp(0.0, 1.0)))
-}
-
-fn mix(a: Paint, b: Paint, t: f32) -> Paint {
-    std::array::from_fn(|i| a[i] + t * (b[i] - a[i]))
-}
-
-fn consider(best: &mut Option<Contrast>, ink: Paint, bg: Paint) {
-    let pair = Contrast::new(opaque(over(ink, bg)), opaque(bg));
-    if best.as_ref().is_none_or(|old| pair.ratio < old.ratio) {
-        *best = Some(pair);
+        let offset = self.ranks.peek()?.1;
+        Some(self.pair(offset))
     }
-}
-
-// Each composited channel is affine within a stop interval. Its endpoint range bounds
-// luminance even when the darkest colour or a contrast crossing lies between stops.
-fn worst(best: &mut Option<Contrast>, ink: Paint, a: Paint, b: Paint, depth: u8) {
-    consider(best, ink, a);
-    consider(best, ink, b);
-    let Some(ratio) = best.as_ref().and_then(|p| p.ratio) else {
-        return;
-    };
-    if depth == 16 || ratio == 1.0 || a == b {
-        return;
-    }
-    let low = std::array::from_fn(|i| a[i].min(b[i]));
-    let high = std::array::from_fn(|i| a[i].max(b[i]));
-    let lum = |c| opaque(c).map_or(0.0, brightness);
-    let bound = (lum(over(ink, low)) / lum(high)).max(lum(low) / lum(over(ink, high))) as f32;
-    if bound >= ratio || (bound >= AA || ratio < AA) && ratio - bound < 0.00001 {
-        return;
-    }
-    let mid = mix(a, b, 0.5);
-    worst(best, ink, a, mid, depth + 1);
-    worst(best, ink, mid, b, depth + 1);
 }
 
 #[cfg(test)]

@@ -99,6 +99,13 @@ impl RuntimeCore {
                 instance.fade = packed;
             }
         }
+        // Inspect full ink, not the intentional fade of a truncated or scrolling edge.
+        if self.paint.text_inspection.is_some() && let Some(ink) = self.instances[text_start..].last_mut() {
+            ink.fade = crate::render::pack_fade([0.0; 4], ink.clip, ink.clip);
+            if let Some(probe) = self.paint.inspected_ink.get_mut(&i) {
+                probe.bounds = intersect(probe.bounds, ink.clip);
+            }
+        }
     }
 }
 
