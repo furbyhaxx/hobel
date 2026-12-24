@@ -904,6 +904,8 @@ fn backing_gpu_snapshots_streamed_pending_write_and_falls_back_on_reconstruction
 
     // Force full reconstruction (texture resize / wake / device loss) while stream is trimmed:
     // must fall back to frame 0 (red) and wake pixels.source for a redraw!
+    // The loader wakes subscribers just after `wait` returns, and a pending wake absorbs the next.
+    wake.take_visible();
     let wakes_before = wakes.load(Ordering::SeqCst);
     let mut uploaded_full = Vec::new();
     atlas.drain_page_uploads(placed.page, true, |_, _, w, h, bytes| {
