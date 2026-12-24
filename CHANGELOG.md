@@ -5,6 +5,14 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.39 — 2026-12-24
+
+- `hobel build web`, `apk`, `aab`, `ios` and `ipa` follow `--target-dir` and `--jobs`, and so does `hobel run` on the web, Android and iOS. Both flags did nothing there, so a build filled `target/` although it was told to go elsewhere. A relative `--target-dir` counts from the folder you run the command in. iOS builds now get your `--define` values too. `hobel install` finds the newest APK or Simulator app that `hobel build` wrote. It used to look in a folder where nothing is built and asked you to build first.
+
+- Hobel's lock file no longer names package versions that their authors withdrew: `serde` is now 1.0.230, `pin-project-lite` 0.2.19, `clipboard-win` 5.5.1 and `owned_ttf_parser` 0.25.3, with `ab_glyph` 0.2.33, which needs it. The math module in Hobel Kit is rebuilt with the new `serde`. Windows builds no longer print two compiler warnings from Hobel. An app has its own lock file, so run `cargo update` there to get the same versions.
+
+- On Windows, `hobel_notify::permission()` says `Allowed` for a registered app that has not posted a notification yet. It said `Unavailable`, although the first notification arrives.
+
 ## v0.0.38 — 2026-12-24
 
 - `hobel preview --snapshot` now checks text and widget labels against rendered backgrounds, including gradients, translucent layers and overlays. Findings below 4.5:1 name both colours. The check flags invisible text and unknown colours, and skips disabled controls. Add `--tree` to see passing colours and ratios too.

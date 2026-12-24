@@ -1,1 +1,0 @@
-- On Windows, `hobel_notify::permission()` says `Allowed` for a registered app that has not posted a notification yet. It said `Unavailable`, although the first notification arrives.
