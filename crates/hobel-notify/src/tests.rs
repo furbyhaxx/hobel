@@ -138,6 +138,9 @@ fn windows_notification_setting_maps_to_permission() {
     assert_eq!(windows::permission_from_setting(NotificationSetting::DisabledByGroupPolicy), Permission::Denied);
     assert_eq!(windows::permission_from_setting(NotificationSetting::DisabledByManifest), Permission::Denied);
     assert_eq!(windows::permission_from_setting(NotificationSetting(99)), Permission::Unavailable);
+    let error = |code: u32| ::windows::core::Error::from_hresult(::windows::core::HRESULT(code.cast_signed()));
+    assert_eq!(windows::permission_from_error(&error(0x8007_0490)), Permission::Allowed);
+    assert_eq!(windows::permission_from_error(&error(0x8007_0005)), Permission::Unavailable);
 }
 
 #[cfg(target_os = "macos")]

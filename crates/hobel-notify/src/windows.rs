@@ -70,8 +70,14 @@ pub(super) fn permission() -> Permission {
     };
     match notifier.Setting() {
         Ok(setting) => permission_from_setting(setting),
-        Err(_) => Permission::Unavailable,
+        Err(error) => permission_from_error(&error),
     }
+}
+
+/// Windows has no settings entry for an app until its first toast; that toast is delivered.
+pub(super) fn permission_from_error(error: &windows::core::Error) -> Permission {
+    const ELEMENT_NOT_FOUND: windows::core::HRESULT = windows::core::HRESULT(0x8007_0490_u32.cast_signed());
+    if error.code() == ELEMENT_NOT_FOUND { Permission::Allowed } else { Permission::Unavailable }
 }
 
 pub(super) fn permission_from_setting(setting: NotificationSetting) -> Permission {

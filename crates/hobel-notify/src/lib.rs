@@ -396,7 +396,7 @@ pub fn available() -> bool {
 /// - **Windows:** reads `ToastNotifier::Setting()` for the registered `AppUserModelID`,
 ///   reporting `Allowed` when enabled, `Denied` when disabled (for the app, for the user, by
 ///   group policy, or by manifest), or `Unavailable` before `register`/`adopt` or if the query
-///   fails.
+///   fails. An app that has not posted yet is unknown to Windows and counts as `Allowed`.
 /// - **Linux:** reports `Allowed` when a notification backend answers on the session bus and
 ///   `Unavailable` otherwise. When the backend has not been probed yet, the probe runs on a
 ///   background thread so the calling thread does not block.
