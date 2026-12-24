@@ -315,14 +315,23 @@ fn find_default_apk(cwd: &Path, opts: &InstallArgs) -> Result<PathBuf, CliError>
     let manifest_path = find_manifest(opts.manifest_path.as_deref(), cwd)?;
     let ws = load_workspace_meta(&manifest_path)?;
     let pkg = ws.select_package(opts.package.as_deref(), &manifest_path)?;
-    let android_dir = ws.target_dir.join("android");
-    let suffix = if opts.release { "-release.apk" } else { "-debug.apk" };
-    let candidate = android_dir.join(format!("{}{suffix}", pkg.name));
-    if candidate.is_file() {
-        return Ok(candidate);
-    }
-    let plain = android_dir.join(format!("{}.apk", pkg.name));
-    Ok(plain)
+    let root = ws.target_dir.join("android").join(&pkg.name);
+    let (profile_dir, flag) = if opts.release { ("release", " --release") } else { ("", "") };
+    fs::read_dir(&root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|abi| fs::read_dir(abi.path().join(profile_dir)).ok())
+        .flat_map(|files| files.flatten())
+        .filter(|file| file.path().extension().is_some_and(|ext| ext == "apk"))
+        .max_by_key(|file| file.metadata().and_then(|meta| meta.modified()).ok())
+        .map(|file| file.path())
+        .ok_or_else(|| {
+            CliError::new(format!(
+                "no APK found under {} — run `hobel build apk{flag}` first or pass --apk <file.apk>",
+                root.display()
+            ))
+        })
 }
 
 fn find_default_ios_bundle(cwd: &Path, opts: &InstallArgs) -> Result<PathBuf, CliError> {
@@ -330,7 +339,7 @@ fn find_default_ios_bundle(cwd: &Path, opts: &InstallArgs) -> Result<PathBuf, Cl
     let ws = load_workspace_meta(&manifest_path)?;
     let pkg = ws.select_package(opts.package.as_deref(), &manifest_path)?;
     let prof = if opts.release { "release" } else { "debug" };
-    let dir = ws.target_dir.join("ios").join(&pkg.name).join("sim").join(prof);
+    let dir = ws.target_dir.join("ios").join(&pkg.name).join("aarch64-apple-ios-sim").join(prof);
     if let Ok(entries) = fs::read_dir(&dir) {
         for e in entries.flatten() {
             if e.path().extension().and_then(|s| s.to_str()) == Some("app") {

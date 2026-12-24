@@ -429,7 +429,10 @@ pub fn resolve_app_identity(
 pub fn resolve_run_config(opts: &RunOverrides, cwd: &Path) -> Result<ResolvedRunConfig, CliError> {
     let manifest_path = find_manifest(opts.manifest_path.as_deref(), cwd)?;
     let ws = load_workspace_meta(&manifest_path)?;
-    resolve_workspace_run(opts, &manifest_path, &ws)
+    let mut cfg = resolve_workspace_run(opts, &manifest_path, &ws)?;
+    // Cargo starts in the app's folder or in a copy of it, so a relative path is settled here.
+    cfg.target_dir = cfg.target_dir.map(|dir| cwd.join(dir));
+    Ok(cfg)
 }
 
 pub(crate) fn resolve_workspace_run(

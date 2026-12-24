@@ -23,7 +23,7 @@ Installing `hobel-cli` puts both `hobel` and `cargo-hobel` on `PATH`, so `hobel 
 | `hobel create <path>` | Write a small finished app to build on: adaptive navigation, list and detail, forms, saving, dark mode, icon, review scenes and tests. It covers desktop, Android, web and iOS; `--platforms desktop,web` narrows it. |
 | `hobel run [-d <device>]` | Run on `desktop` (default, guarded live fn-body hot patching via `dx` 0.7.10 or watch-and-restart fallback), `web` (built-in localhost HTTP server + live reload), `android` / `<adb-serial>`, or `ios`. |
 | `hobel build <target>` | Build `desktop`, `web`, `apk`, `aab`, `macos`, `ios`, or `ipa` using `Hobel.toml` metadata, capabilities, and optional `--flavor <name>`. |
-| `hobel install [-d <device>]` | Install a built APK, iOS Simulator `.app`, or macOS `~/Applications` bundle without rebuilding. |
+| `hobel install [-d <device>]` | Install the newest built APK, the iOS Simulator `.app`, or the macOS `~/Applications` bundle without rebuilding. |
 | `hobel devices` | List all available targets (`desktop`, `web`, connected Android ADB devices, and booted iOS Simulators). |
 | `hobel emulators [--launch <id>]` | List or launch Android AVDs and iOS Simulators. |
 | `hobel logs [-d <serial>]` | Stream device logs (defaults to the `Hobel` logcat tag). |

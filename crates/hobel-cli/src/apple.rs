@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::CliError;
+use crate::build_cmd::CargoEnv;
 
 static IOS_STAGE_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -61,13 +62,14 @@ pub fn run_mac_app(args: &[String], cwd: &Path) -> Result<(), CliError> {
 }
 
 /// Runs the embedded `scripts/ios-app` driver on macOS.
-pub fn run_ios_app(args: &[String], cwd: &Path) -> Result<(), CliError> {
-    run_ios_session(args, cwd, None)
+pub fn run_ios_app(args: &[String], cwd: &Path, cargo_env: &CargoEnv) -> Result<(), CliError> {
+    run_ios_session(args, cwd, cargo_env, None)
 }
 
 pub(crate) fn run_ios_session(
     args: &[String],
     cwd: &Path,
+    cargo_env: &CargoEnv,
     server: Option<&crate::dev::tokens::TokenServer>,
 ) -> Result<(), CliError> {
     if !cfg!(target_os = "macos") {
@@ -88,6 +90,7 @@ pub(crate) fn run_ios_session(
     let mut cmd = Command::new("bash");
     cmd.env_remove("HOBEL_SIM_ADDR")
         .env_remove("HOBEL_SIM_SECRET");
+    cargo_env.apply(&mut cmd);
     if let Some(server) = server {
         cmd.env("HOBEL_SIM_ADDR", server.addr.to_string())
             .env("HOBEL_SIM_SECRET", &server.secret);

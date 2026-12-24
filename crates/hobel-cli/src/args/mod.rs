@@ -1,10 +1,10 @@
 //! Argument parser and help text for the `hobel` and `cargo hobel` CLI.
 
-use std::collections::BTreeMap;
 use std::num::NonZeroU16;
 use std::path::PathBuf;
 
 use crate::CliError;
+use crate::build_cmd::CargoEnv;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DevMode {
@@ -358,7 +358,7 @@ pub struct WebArgs {
     pub title: Option<String>,
     /// PNG used as favicon and home-screen icon.
     pub icon: Option<PathBuf>,
-    pub defines: BTreeMap<String, String>,
+    pub cargo_env: CargoEnv,
 }
 
 /// Options for a local inspector query.

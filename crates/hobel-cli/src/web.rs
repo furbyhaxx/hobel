@@ -19,7 +19,7 @@ use serde_json::Value;
 
 use crate::CliError;
 use crate::args::{WebAction, WebArgs};
-use crate::build_cmd::apply_define_envs;
+use crate::build_cmd::CargoEnv;
 use crate::config::{self, DEFAULT_WEB_PORT};
 use crate::web_server::{DevHttpServer, open_browser};
 
@@ -81,7 +81,7 @@ pub fn run(args: &WebArgs) -> Result<(), CliError> {
     };
 
     let cargo = crate::cargo_meta::resolve_cargo();
-    let meta = load_cargo_metadata(&cargo, &manifest_path)?;
+    let meta = load_cargo_metadata(&cargo, &manifest_path, &args.cargo_env)?;
     let selection = select_target(&meta, &package, args.example.as_deref())?;
     let wasm_bindgen_bin = crate::wasm_bindgen::resolve(&selection.workspace_root)?;
 
@@ -101,7 +101,7 @@ pub fn run(args: &WebArgs) -> Result<(), CliError> {
         names: args.names,
         title: args.title.clone().unwrap_or_else(|| "Hobel".to_string()),
         icon: args.icon.clone(),
-        defines: args.defines.clone(),
+        cargo_env: args.cargo_env.clone(),
     };
 
     if !cfg.watch {
@@ -155,7 +155,7 @@ struct BuildConfig {
     names: bool,
     title: String,
     icon: Option<PathBuf>,
-    defines: BTreeMap<String, String>,
+    cargo_env: CargoEnv,
 }
 
 fn build_once(cfg: &BuildConfig) -> Result<(), CliError> {
@@ -224,7 +224,7 @@ fn build_once(cfg: &BuildConfig) -> Result<(), CliError> {
             cmd.arg("--example").arg(&cfg.selection.target_name);
         }
     }
-    apply_define_envs(&mut cmd, &cfg.defines);
+    cfg.cargo_env.apply(&mut cmd);
 
     let status = cmd
         .status()
@@ -394,8 +394,12 @@ fn set_default_env(cmd: &mut Command, key: &str, default_val: &str) {
     }
 }
 
-fn load_cargo_metadata(cargo: &str, manifest_path: &Path) -> Result<Value, CliError> {
-    cargo_metadata(cargo, manifest_path, &["--no-deps"])
+fn load_cargo_metadata(
+    cargo: &str,
+    manifest_path: &Path,
+    cargo_env: &CargoEnv,
+) -> Result<Value, CliError> {
+    cargo_metadata(cargo, manifest_path, cargo_env, &["--no-deps"])
 }
 
 fn load_resolved_metadata(cfg: &BuildConfig) -> Result<Value, CliError> {
@@ -407,11 +411,18 @@ fn load_resolved_metadata(cfg: &BuildConfig) -> Result<Value, CliError> {
     if cfg.no_default_features {
         args.push("--no-default-features");
     }
-    cargo_metadata(&cfg.cargo, &cfg.manifest_path, &args)
+    cargo_metadata(&cfg.cargo, &cfg.manifest_path, &cfg.cargo_env, &args)
 }
 
-fn cargo_metadata(cargo: &str, manifest_path: &Path, args: &[&str]) -> Result<Value, CliError> {
-    let out = Command::new(cargo)
+fn cargo_metadata(
+    cargo: &str,
+    manifest_path: &Path,
+    cargo_env: &CargoEnv,
+    args: &[&str],
+) -> Result<Value, CliError> {
+    let mut cmd = Command::new(cargo);
+    cargo_env.apply(&mut cmd);
+    let out = cmd
         .args(["metadata", "--format-version", "1"])
         .args(args)
         .arg("--manifest-path")

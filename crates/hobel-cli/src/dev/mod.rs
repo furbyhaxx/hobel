@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use crate::CliError;
 use crate::args::{BuildArgs, BuildTarget, DevMode, RunArgs, WebAction, WebArgs};
-use crate::build_cmd::{build_android_packager_args, build_ios_args};
+use crate::build_cmd::{CargoEnv, build_android_packager_args, build_ios_args};
 use crate::config::{ResolvedRunConfig, RunOverrides, resolve_run_config};
 use crate::dx::{self, DxStatus};
 
@@ -211,6 +211,15 @@ fn run_desktop(
     }
 }
 
+/// Jobs only when `-j` was given: `cfg.jobs` falls back to the two jobs of the desktop loop.
+fn cargo_env(args: &RunArgs, cfg: &ResolvedRunConfig) -> CargoEnv {
+    CargoEnv {
+        defines: cfg.app.defines.clone(),
+        target_dir: cfg.target_dir.clone(),
+        jobs: args.jobs,
+    }
+}
+
 fn run_web_target(args: &RunArgs, cfg: &ResolvedRunConfig) -> Result<(), CliError> {
     let cfg_base = cfg
         .config_source
@@ -248,7 +257,7 @@ fn run_web_target(args: &RunArgs, cfg: &ResolvedRunConfig) -> Result<(), CliErro
         open: args.open,
         title: Some(cfg.app.name.clone()),
         icon: cfg.app.icon.clone(),
-        defines: cfg.app.defines.clone(),
+        cargo_env: cargo_env(args, cfg),
     };
     crate::web::run(&web_args)
 }
@@ -306,7 +315,7 @@ fn run_android_target(
     let _stage = bundle.append_args(&mut packager_args)?;
     let server = tokens::TokenServer::for_mobile(cfg)?;
     let code = crate::android::invoke_with_reload(
-        "run", packager_args, &cfg.app.defines, server.as_ref(),
+        "run", packager_args, &cargo_env(args, cfg), server.as_ref(),
     )?;
     if code == 0 {
         Ok(())
@@ -363,7 +372,7 @@ fn run_ios_target(args: &RunArgs, cfg: &ResolvedRunConfig, cwd: &Path) -> Result
     )?;
     let _stage = bundle.append_args(&mut ios_args)?;
     let server = tokens::TokenServer::for_mobile(cfg)?;
-    crate::apple::run_ios_session(&ios_args, cwd, server.as_ref())
+    crate::apple::run_ios_session(&ios_args, cwd, &cargo_env(args, cfg), server.as_ref())
 }
 
 #[cfg(test)]

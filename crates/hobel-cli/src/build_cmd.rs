@@ -18,6 +18,31 @@ pub fn apply_define_envs(cmd: &mut Command, defines: &BTreeMap<String, String>) 
     }
 }
 
+/// What a build hands to Cargo through the environment, which also reaches the Cargo started by
+/// the Android and iOS packagers.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CargoEnv {
+    /// `--define` and flavor pairs.
+    pub defines: BTreeMap<String, String>,
+    /// `--target-dir`, absolute because Cargo starts in the app's folder.
+    pub target_dir: Option<PathBuf>,
+    /// `--jobs`.
+    pub jobs: Option<usize>,
+}
+
+impl CargoEnv {
+    /// Sets the variables on `cmd`.
+    pub fn apply(&self, cmd: &mut Command) {
+        apply_define_envs(cmd, &self.defines);
+        if let Some(dir) = &self.target_dir {
+            cmd.env("CARGO_TARGET_DIR", dir);
+        }
+        if let Some(jobs) = self.jobs {
+            cmd.env("CARGO_BUILD_JOBS", jobs.to_string());
+        }
+    }
+}
+
 /// Executes `hobel build <target>`.
 pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
     let cwd = env::current_dir()
@@ -59,6 +84,11 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
     }
 
     let bundle = Bundle::discover_build(opts, &pkg.manifest_path, &hobel_cfg, &flavor_features)?;
+    let cargo_env = CargoEnv {
+        defines: identity.defines.clone(),
+        target_dir: opts.target_dir.as_ref().map(|dir| cwd.join(dir)),
+        jobs: opts.jobs,
+    };
     match opts.target {
         BuildTarget::Desktop => build_desktop(
             &bundle,
@@ -79,6 +109,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             cfg_base,
             &identity,
             &flavor_features,
+            &cargo_env,
         ),
         BuildTarget::Apk => build_android(
             &bundle,
@@ -90,7 +121,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             cfg_base,
             &identity,
             &flavor_features,
-            &cwd,
+            &cargo_env,
         ),
         BuildTarget::Aab => build_android(
             &bundle,
@@ -102,7 +133,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             cfg_base,
             &identity,
             &flavor_features,
-            &cwd,
+            &cargo_env,
         ),
         BuildTarget::Macos => build_macos(
             &bundle,
@@ -126,6 +157,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             &identity,
             &flavor_features,
             &cwd,
+            &cargo_env,
         ),
         BuildTarget::Ipa => build_ios(
             &bundle,
@@ -138,6 +170,7 @@ pub fn run(opts: &BuildArgs) -> Result<(), CliError> {
             &identity,
             &flavor_features,
             &cwd,
+            &cargo_env,
         ),
     }
 }
@@ -253,6 +286,7 @@ fn build_web(
     cfg_base: &Path,
     identity: &ResolvedAppIdentity,
     flavor_features: &[String],
+    cargo_env: &CargoEnv,
 ) -> Result<(), CliError> {
     let features = merge_features(&[
         &hobel_cfg.build.web.features,
@@ -290,7 +324,7 @@ fn build_web(
         open: false,
         title: Some(identity.name.clone()),
         icon: identity.icon.clone(),
-        defines: identity.defines.clone(),
+        cargo_env: cargo_env.clone(),
     };
     crate::web::run(&web_args)?;
     bundle.publish(
@@ -473,7 +507,7 @@ fn build_android(
     cfg_base: &Path,
     identity: &ResolvedAppIdentity,
     flavor_features: &[String],
-    _cwd: &Path,
+    cargo_env: &CargoEnv,
 ) -> Result<(), CliError> {
     let mut args = build_android_packager_args(
         opts,
@@ -487,7 +521,7 @@ fn build_android(
         flavor_features,
     );
     let _stage = bundle.append_args(&mut args)?;
-    let code = crate::android::invoke_with_defines("build", args, &identity.defines)?;
+    let code = crate::android::invoke_with_env("build", args, cargo_env)?;
     if code == 0 {
         Ok(())
     } else {
@@ -665,6 +699,7 @@ fn build_ios(
     identity: &ResolvedAppIdentity,
     flavor_features: &[String],
     cwd: &Path,
+    cargo_env: &CargoEnv,
 ) -> Result<(), CliError> {
     let mut args = build_ios_args(
         opts,
@@ -678,7 +713,7 @@ fn build_ios(
         flavor_features,
     );
     let _stage = bundle.append_args(&mut args)?;
-    crate::apple::run_ios_app(&args, cwd)
+    crate::apple::run_ios_app(&args, cwd, cargo_env)
 }
 
 fn resolve_rel(base: &Path, p: &Path) -> PathBuf {

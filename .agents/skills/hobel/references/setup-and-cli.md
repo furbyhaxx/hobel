@@ -169,7 +169,7 @@ define = { API_URL = "https://staging.example.com" }
 | `hobel create <path>` | Scaffold an app (`--platforms desktop,android,web,ios`, `--name`, `--app-id`, `--rev`, `--path`, `--with-skill`). |
 | `hobel run [-d <device>]` | Run on `desktop` (guarded live fn-body hot patching or restart), `--mobile phone\|tablet`, `-d web --open`, `-d android`, or `-d ios`. |
 | `hobel build <target>` | Build `desktop`, `web`, `apk`, `aab`, `macos`, `ios`, or `ipa` (`--release`, `--flavor`, `--abi`, `--build-name`, `--build-number`, `--out`). |
-| `hobel install [-d <device>]` | Install a built APK, iOS Simulator `.app`, or macOS bundle without rebuilding. |
+| `hobel install [-d <device>]` | Install the newest built APK, the iOS Simulator `.app`, or the macOS bundle without rebuilding. |
 | `hobel devices` | List available targets (`desktop`, `web`, ADB devices, booted iOS Simulators). |
 | `hobel emulators [--launch <id>]` | List or launch Android AVDs and iOS Simulators. |
 | `hobel logs [-d <serial>]` | Stream device logs (defaults to the `Hobel` logcat tag). |

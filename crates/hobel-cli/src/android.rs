@@ -1,12 +1,11 @@
 //! Runs the embedded Android packager without requiring a Hobel checkout.
 
-use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
 use crate::CliError;
-use crate::build_cmd::apply_define_envs;
+use crate::build_cmd::CargoEnv;
 
 const DRIVER: &str = include_str!("../../../scripts/android_app.py");
 const CHECKER: &str = include_str!("../../../scripts/check_android_so.py");
@@ -28,21 +27,21 @@ pub(crate) fn invoke(
     mode: &str,
     args: impl IntoIterator<Item = impl AsRef<OsStr>>,
 ) -> Result<i32, CliError> {
-    invoke_with_defines(mode, args, &BTreeMap::new())
+    invoke_with_env(mode, args, &CargoEnv::default())
 }
 
-pub(crate) fn invoke_with_defines(
+pub(crate) fn invoke_with_env(
     mode: &str,
     args: impl IntoIterator<Item = impl AsRef<OsStr>>,
-    defines: &BTreeMap<String, String>,
+    cargo_env: &CargoEnv,
 ) -> Result<i32, CliError> {
-    invoke_with_reload(mode, args, defines, None)
+    invoke_with_reload(mode, args, cargo_env, None)
 }
 
 pub(crate) fn invoke_with_reload(
     mode: &str,
     args: impl IntoIterator<Item = impl AsRef<OsStr>>,
-    defines: &BTreeMap<String, String>,
+    cargo_env: &CargoEnv,
     server: Option<&crate::dev::tokens::TokenServer>,
 ) -> Result<i32, CliError> {
     let mut cmd = Command::new("python3");
@@ -50,7 +49,7 @@ pub(crate) fn invoke_with_reload(
     cmd.args(["-B", "-c", BOOTSTRAP, mode])
         .args(args)
         .stdin(Stdio::piped());
-    apply_define_envs(&mut cmd, defines);
+    cargo_env.apply(&mut cmd);
     let mut child = cmd.spawn().map_err(|err| {
         CliError::new(format!(
             "could not start python3 for Android tooling: {err}. Install Python 3.10+ and add it to PATH"

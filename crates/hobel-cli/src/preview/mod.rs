@@ -344,7 +344,7 @@ fn ensure_wasm_player(args: &PreviewArgs, cwd: &Path) -> Result<PathBuf, CliErro
         open: false,
         title: Some("Hobel Preview".to_owned()),
         icon: None,
-        defines: BTreeMap::new(),
+        cargo_env: Default::default(),
     };
     web::run(&web_args)?;
 

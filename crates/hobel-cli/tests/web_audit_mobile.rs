@@ -354,3 +354,126 @@ fn missing_wasm_opt_is_named_before_the_build_and_by_doctor() {
     let stdout = String::from_utf8_lossy(&doctor.stdout);
     assert!(!stdout.contains("wasm-opt"), "{stdout}");
 }
+
+#[cfg(unix)]
+fn write_script(path: &Path, body: &str) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(path.with_file_name(""))?;
+    fs::write(path, format!("#!/bin/sh\n{body}\n"))?;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+}
+
+#[cfg(unix)]
+fn write_plain_app(dir: &Path) -> std::io::Result<PathBuf> {
+    let manifest = dir.join("Cargo.toml");
+    fs::create_dir_all(dir.join("src"))?;
+    fs::write(dir.join("src/main.rs"), "fn main() {}\n")?;
+    fs::write(
+        &manifest,
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n",
+    )?;
+    Ok(manifest)
+}
+
+#[cfg(unix)]
+#[test]
+fn target_dir_jobs_and_defines_reach_cargo_in_web_and_android_builds() {
+    let tmp = TempDir::new("build-flags");
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    let manifest = write_plain_app(&root.join("app")).unwrap();
+    let tools = root.join("tools");
+    write_script(
+        &tools.join("cargo"),
+        r#"[ "$1" = build ] || exec "$REAL_CARGO" "$@"
+wasm="$CARGO_TARGET_DIR/wasm32-unknown-unknown/web-dev/demo.wasm"
+mkdir -p "${wasm%/*}" && echo "jobs=$CARGO_BUILD_JOBS define=$HOBEL_DEFINE_API" > "$wasm""#,
+    )
+    .unwrap();
+    write_script(
+        &tools.join("wasm-bindgen"),
+        r#"cp "$7" "$4/app_bg.wasm" && : > "$4/app.js""#,
+    )
+    .unwrap();
+    write_script(
+        &tools.join("python3"),
+        r#"cat > /dev/null; echo "target=$CARGO_TARGET_DIR jobs=$CARGO_BUILD_JOBS define=$HOBEL_DEFINE_API""#,
+    )
+    .unwrap();
+    let path = format!("{}:{}", tools.display(), std::env::var_os("PATH").unwrap().display());
+    let hobel = |args: &[&str]| {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_hobel"))
+            .args(args)
+            .arg("--manifest-path")
+            .arg(&manifest)
+            .args(["--target-dir", "out", "--jobs", "3", "--define", "API=local"])
+            .current_dir(&root)
+            .env("CARGO", tools.join("cargo"))
+            .env("REAL_CARGO", std::env::var_os("CARGO").unwrap())
+            .env("HOBEL_WASM_BINDGEN", tools.join("wasm-bindgen"))
+            .env("PATH", &path)
+            .env_remove("CARGO_TARGET_DIR")
+            .env_remove("CARGO_BUILD_JOBS")
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{args:?}: {stderr}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+
+    hobel(&["build", "web", "--debug", "--out", "site"]);
+    let wasm = fs::read_to_string(root.join("site/app_bg.wasm")).unwrap();
+    assert_eq!(wasm, "jobs=3 define=local\n");
+    assert!(root.join("out/wasm32-unknown-unknown/web-dev/demo.wasm").is_file());
+
+    let expected = format!("target={}/out jobs=3 define=local\n", root.display());
+    for args in [&["build", "apk"][..], &["build", "aab"], &["run", "-d", "android"]] {
+        assert_eq!(hobel(args), expected, "{args:?}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn install_takes_the_newest_apk_of_the_profile() {
+    let tmp = TempDir::new("install");
+    let manifest = write_plain_app(&tmp.path().join("app")).unwrap();
+    write_script(&tmp.path().join("sdk/platform-tools/adb"), r#"echo "$@""#).unwrap();
+    let built = tmp.path().join("app/target/android/demo");
+    for (minute, apk) in [
+        (2, "x86_64/demo-x86_64.apk"),
+        (3, "all/demo-all.apk"),
+        (1, "arm64-v8a/demo-arm64-v8a.apk"),
+        (4, "arm64-v8a/release/demo-arm64-v8a.apk"),
+    ] {
+        let path = built.join(apk);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(60 * minute);
+        fs::File::create(&path).unwrap().set_modified(time).unwrap();
+    }
+    let install = |args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_hobel"))
+            .arg("install")
+            .args(args)
+            .arg("--manifest-path")
+            .arg(&manifest)
+            .env("ANDROID_HOME", tmp.path().join("sdk"))
+            .env_remove("CARGO_TARGET_DIR")
+            .output()
+            .unwrap()
+    };
+    for (args, apk) in [
+        (&[][..], "android/demo/all/demo-all.apk"),
+        (&["--release"], "android/demo/arm64-v8a/release/demo-arm64-v8a.apk"),
+    ] {
+        let out = install(args);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let adb = stdout.lines().next().unwrap_or_default();
+        assert!(adb.starts_with("install -r") && adb.ends_with(apk), "{stdout}{stderr}");
+    }
+
+    fs::remove_dir_all(&built).unwrap();
+    let out = install(&["--release"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success());
+    assert!(stderr.contains("hobel build apk --release"), "{stderr}");
+}
