@@ -20,7 +20,7 @@ Default steps:
 
 Options:
   --wasm        Also run cargo check-wasm and cargo check-webgl (warnings warn)
-  --strict      Run strict web lints (cargo lint-wasm and cargo lint-webgl, warnings denied)
+  --strict      Run the web lints GitHub runs (cargo lint-wasm, lint-webgl and lint-web)
   --hot         Also run cargo check-hot (hobel with --features hot)
   --features    Also check optional/no-default feature sets (gpu counters, Linux noop, hobel optional features, hobel-kit --all-features)
   --all         Check and lint --workspace --all-targets instead of default members (includes --hot and --features)
@@ -141,6 +141,7 @@ fi
 if [ "$run_strict" -eq 1 ]; then
   run_step "cargo lint-wasm" cargo lint-wasm
   run_step "cargo lint-webgl" cargo lint-webgl
+  run_step "cargo lint-web" cargo lint-web
 elif [ "$run_wasm" -eq 1 ]; then
   run_step "cargo check-wasm" cargo check-wasm
   run_step "cargo check-webgl" cargo check-webgl

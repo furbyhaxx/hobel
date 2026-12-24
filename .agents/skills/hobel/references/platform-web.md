@@ -52,7 +52,7 @@ wasm-bindgen = "0.2"
 ## Verification commands for web
 
 - `cargo check-wasm` and `cargo check-webgl` (fast checks inside a Hobel workspace).
-- `cargo lint-wasm` and `cargo lint-webgl` (strict warnings-denied checks).
+- `cargo lint-wasm` and `cargo lint-webgl` (strict warnings-denied checks for `hobel`), and `cargo lint-web` (Clippy over every workspace crate and example with web code).
 - Always test an interactive browser run (`hobel run -d web --open`) for canvas resize, keyboard/IME input, and dark mode before shipping.
 
 ## Pen input

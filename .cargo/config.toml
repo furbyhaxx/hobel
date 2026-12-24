@@ -10,12 +10,15 @@ linker = "rust-lld"
 [target.aarch64-pc-windows-msvc]
 linker = "rust-lld"
 
-# Opt-in local developer shortcuts (default-members fast paths and wasm/webgl checks).
+# Developer shortcuts (default-members fast paths, web and Android checks). GitHub runs lint-wasm,
+# lint-webgl, lint-web and lint-android as well; lint-android needs a --target.
 [alias]
 lint = "clippy --lib --bins --tests"
 lint-all = "clippy --workspace --all-targets"
 lint-wasm = "clippy -p hobel --no-default-features --target wasm32-unknown-unknown --no-deps -- -A clippy::all -A clippy::unwrap_used -A clippy::expect_used -A clippy::todo -D clippy::disallowed_methods -D clippy::disallowed_types -D warnings"
 lint-webgl = "clippy -p hobel --no-default-features --features webgl --target wasm32-unknown-unknown --no-deps -- -A clippy::all -A clippy::unwrap_used -A clippy::expect_used -A clippy::todo -D clippy::disallowed_methods -D clippy::disallowed_types -D warnings"
+lint-web = "clippy --target wasm32-unknown-unknown -p hobel -p hobel-fx -p hobel-i18n -p hobel-light -p hobel-notify -p hobel-perf -p hobel-ref -p hobel-register -p hobel-www -p fetch -p kit-gallery -p perf-lighthouse -p preview-surfaces -p script-panel -p starter -p web-frame -p web-hello -p web-showcase --features hobel/webgl,hobel/web-video -- -A clippy::arc_with_non_send_sync"
+lint-android = "clippy -p hobel -p hobel-kit -p hobel-islands -p android-alarm-clock -p android-gallery -p android-hello -p starter --features hobel/embedded-fonts,hobel/accessibility,hobel/tooling,hobel/segmenter-dictionaries,hobel/svg,hobel/avif,hobel-kit/markdown,hobel-kit/mermaid"
 check-wasm = "check -p hobel --no-default-features --target wasm32-unknown-unknown"
 check-webgl = "check -p hobel --no-default-features --features webgl --target wasm32-unknown-unknown"
 check-hot = "check -p hobel --features hot --tests"

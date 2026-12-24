@@ -1,6 +1,7 @@
 name: android
 
-# Cross-check core crates (hobel and hobel-kit) and package examples/android-hello for Android.
+# Run Clippy, which reports compile errors too, on the core crates and the Android examples for both
+# Android targets, and package examples/android-hello.
 on:
   push:
     branches: [dev]
@@ -53,11 +54,8 @@ jobs:
           target_env="${target_env//-/_}"
           echo "CC_${target_env}=${cc_path}" >> "$GITHUB_ENV"
           echo "AR_${target_env}=${ar_path}" >> "$GITHUB_ENV"
-      - name: Check hobel and hobel-kit
-        run: >-
-          cargo check --target ${{ matrix.target }}
-          -p hobel -p hobel-kit -p android-gallery -p android-hello
-          --features hobel/embedded-fonts,hobel/accessibility,hobel/tooling,hobel/segmenter-dictionaries,hobel/svg,hobel/avif,hobel-kit/markdown,hobel-kit/mermaid
+      - name: Clippy for the core crates and the Android examples
+        run: cargo lint-android --target ${{ matrix.target }}
 
   apk:
     runs-on: ubuntu-latest

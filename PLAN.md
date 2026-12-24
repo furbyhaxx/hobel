@@ -184,9 +184,9 @@ fn pill(s: &Recorder, _: &mut Cx<Recorder>) -> El {
 ## 8. Performance targets
 
 CI currently runs `scripts/file-size.sh` and `cargo check -p hobel -p hobel-kit` on PRs/pushes,
-Android cross-checks/APK builds (`android.yml`), scheduled/manual macOS test suites
-(`macos-tests.yml`), and `site` / `www` deployments. Reserved-hardware wall-clock gates remain
-**Target**:
+Clippy over the workspace and the web code (`clippy.yml`), Clippy and an APK build for Android
+(`android.yml`), scheduled/manual macOS test suites (`macos-tests.yml`), and `site` / `www`
+deployments. Reserved-hardware wall-clock gates remain **Target**:
 
 | Metric | Target |
 |---|---|

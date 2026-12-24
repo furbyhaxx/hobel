@@ -1,7 +1,8 @@
 name: clippy
 
-# Workspace-wide Clippy check enforcing [workspace.lints.clippy] deny lints on pull requests and
-# pushes to dev. Runs without -D warnings so pre-existing warn lints do not block CI.
+# Clippy over the workspace (Linux) and over every crate and example with web code (wasm32),
+# enforcing [workspace.lints.clippy] deny lints on pull requests and pushes to dev. Runs without
+# -D warnings so pre-existing warn lints do not block CI. android.yml lints the Android code.
 on:
   push:
     branches: [dev]
@@ -32,3 +33,18 @@ jobs:
           shared-key: clippy
           cache-on-failure: true
       - run: cargo clippy --workspace --all-targets
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: clippy-web
+          cache-on-failure: true
+      - run: cargo lint-wasm
+      - run: cargo lint-webgl
+      - run: cargo lint-web
