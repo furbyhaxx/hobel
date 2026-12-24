@@ -1,1 +1,0 @@
-- GitHub now runs Clippy over Hobel's web and Android code as well. Two new aliases run the same checks in a checkout: `cargo lint-web`, and `cargo lint-android --target aarch64-linux-android` with the NDK's compiler set. Apps don't need to change anything.

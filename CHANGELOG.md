@@ -5,6 +5,10 @@ Check these notes before updating: layout, input and golden output can change wi
 
 ## dev
 
+## v0.0.36 — 2026-12-24
+
+- GitHub now runs Clippy over Hobel's web and Android code as well. Two new aliases run the same checks in a checkout: `cargo lint-web`, and `cargo lint-android --target aarch64-linux-android` with the NDK's compiler set. Apps don't need to change anything.
+
 ## v0.0.35 — 2026-12-24
 
 - On Windows, `hobel devices` and the other commands that use adb end for whoever reads their output, also when they had to start the adb server first. The server used to hold the output open, so a script or an agent waited forever.
